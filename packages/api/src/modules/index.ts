@@ -48,6 +48,7 @@ import {
 import { collectRegistrations } from "../utils";
 import {
   createTimeOffSetupService,
+  createTermsPartAdapter,
   createTimeOffService,
   timeOffModule,
   timeOffRecordType,
@@ -169,7 +170,7 @@ export function createModules(
       ...core,
       mode: deployment.mode,
       invites,
-      termsParts: [timeOff.termsPart],
+      termsParts: [createTermsPartAdapter({ orm: core.orm, timeOff })],
     }),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),

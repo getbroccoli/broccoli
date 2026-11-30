@@ -12,7 +12,6 @@ import {
   createEmployeeWorkingPatternService,
   parseTermsSetup,
   SETUP_START_DATE,
-  type TermsPart,
   type TermsSetup,
   type TermsMovePreview,
 } from "../../employees";
@@ -33,7 +32,6 @@ import { listTimeOffTypes, type TimeOffTypeList } from "./listTimeOffTypes";
 import { readTermsTimeOff, type TimeOffWithPolicies } from "./readTermsTimeOff";
 import { type PersonTimeOff, readPersonTimeOff } from "./readPersonTimeOff";
 import { type EmployeeTimeOffType, readTimeOffTypes } from "./readTimeOffTypes";
-import { createTimeOffTermsPart } from "./timeOffTermsPart";
 import { changeType, createType, deleteType } from "./timeOffTypeIdentity";
 
 const employeeSetup = createEmployeeSetupService();
@@ -113,11 +111,6 @@ export interface TimeOffService {
    * employees: deletes every policy and the company's own types, and restores the seeded types.
    */
   resetTimeOff: (ctx: SecurityContext, tx: Tx) => Promise<void>;
-  /**
-   * Time off rules as a part of terms: cloned terms get an unpublished copy of the rules the source
-   * has today for each type, and Publish publishes the terms' unpublished rules with their week.
-   */
-  termsPart: TermsPart;
 }
 
 /** What turning time off on did; the terms ids are in the order of the input's terms. */
@@ -207,11 +200,6 @@ export function createTimeOffService({
       // Time off goes with its people; a reset leaves none of its notes or comments in history.
       await recordHistory.purge(tx, "time_off");
     },
-    termsPart: createTimeOffTermsPart({
-      employeeReads,
-      timeOff: { ensureAllowances, lockPolicies },
-      today,
-    }),
   };
 }
 

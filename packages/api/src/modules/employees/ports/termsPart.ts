@@ -1,10 +1,10 @@
-import type { Orm, Tx } from "../../../../core/db";
-import type { SecurityContext } from "../../../../core/security";
-import type { CalendarDate } from "../../../../utils";
-import type { AssignmentOwner } from "../../domain";
+import type { Orm, Tx } from "../../../core/db";
+import type { SecurityContext } from "../../../core/security";
+import type { CalendarDate } from "../../../utils";
+import type { AssignmentOwner } from "../domain";
 
-/** Another module's part of a set of terms, such as time off rules: locked, copied and published with them. */
-export interface TermsPart {
+/** Another module's part of a set of terms, such as time off rules: locked, copied and published with them; that module fills it. */
+export interface TermsPartPort {
   /** Locks the part's rows before a terms change writes, as publishing and deleting terms take them. */
   lockForWrites(ctx: SecurityContext, tx: Tx): Promise<void>;
   /** Locks the part's rows for a consistent read of what publishing would do. */

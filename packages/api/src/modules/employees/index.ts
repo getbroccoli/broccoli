@@ -19,10 +19,10 @@ import {
   type EmployeeInviteService,
   employeeDirectory,
   employeeRecordType,
-  type TermsPart,
   termsRecordType,
 } from "./app";
 import { invitePlugin } from "./betterAuth";
+import type { TermsPartPort } from "./ports";
 import { createResolvers } from "./graphql";
 import { avatarRouter, inviteRateLimit } from "./http";
 
@@ -99,10 +99,8 @@ export type {
   OwnWorkingWeekService,
   TermsMovePreview,
   TermsOverview,
-  TermsPart,
-  TermsPartPublish,
-  PartReach,
 } from "./app";
+export type { PartReach, TermsPartPort, TermsPartPublish } from "./ports";
 export type {
   Employee,
   EmployeeOrder,
@@ -136,7 +134,7 @@ export function employeesModule({
   /** Built by startup, which setup's last step shares. */
   invites: EmployeeInviteService;
   /** What other modules keep on terms, such as time off rules: locked, copied and published with them. */
-  termsParts: readonly TermsPart[];
+  termsParts: readonly TermsPartPort[];
 }): ModuleManifest {
   const services = {
     ...createEmployeeService(dependencies),

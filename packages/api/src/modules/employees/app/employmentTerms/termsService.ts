@@ -20,7 +20,7 @@ import {
   TermsNameTakenError,
 } from "../../domain";
 import { readTermsOverviews, type TermsOverview } from "./readTermsOverviews";
-import type { TermsPart } from "./termsPart";
+import type { TermsPartPort } from "../../ports";
 import { termsRecordType } from "./termsRecordType";
 
 /** The terms admins see and manage in Settings: each set with its people, locations and working week. */
@@ -73,7 +73,7 @@ export function createTermsService({
   today = todayInLondon,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   /** What other modules keep on terms, such as time off rules: locked and copied with them. */
-  termsParts: readonly TermsPart[];
+  termsParts: readonly TermsPartPort[];
   today?: () => CalendarDate;
 }): TermsService {
   const history = createRecordHistoryReaderService(orm, { terms: termsRecordType(orm, today) });

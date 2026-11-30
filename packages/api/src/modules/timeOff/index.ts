@@ -21,6 +21,7 @@ import { createEmployeeReadService } from "../employees";
 import { createResolvers } from "./graphql";
 
 // Public values.
+export { createTermsPartAdapter } from "./adapters";
 export {
   createAllowanceService,
   createBookTimeOffService,

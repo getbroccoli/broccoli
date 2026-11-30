@@ -5,6 +5,12 @@ export type { PersonTimeOff } from "./readPersonTimeOff";
 export type { TimeOffWithPolicies } from "./readTermsTimeOff";
 export { createTimeOffService, type TimeOffService, type TurnedOnTimeOff } from "./timeOffService";
 export {
+  copyTermsPolicies,
+  planPolicyPublish,
+  readPolicyPublishSuggestions,
+  readTermsWithPolicyDrafts,
+} from "./termsPolicyPublish";
+export {
   createOwnTimeOffRulesService,
   type OwnTimeOffRulesService,
 } from "./ownTimeOffRulesService";

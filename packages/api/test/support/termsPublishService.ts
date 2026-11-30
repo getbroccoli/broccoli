@@ -3,6 +3,7 @@ import { createLogger } from "../../src/core/logger";
 import { createTermsPublishService } from "../../src/modules/employees";
 import { calendarDate } from "./calendarDate";
 import { testTransactor } from "./testTransactor";
+import { createTermsPartAdapter } from "../../src/modules/timeOff";
 import { timeOffService } from "./timeOffService";
 
 /** Publishes the working week and time off rules on the supplied date. */
@@ -17,7 +18,13 @@ export function termsPublishService(
     orm,
     transact,
     logger: createLogger("silent"),
-    termsParts: [timeOffService(orm, { today }).termsPart],
+    termsParts: [
+      createTermsPartAdapter({
+        orm,
+        timeOff: timeOffService(orm, { today }),
+        today: () => calendarDate(today),
+      }),
+    ],
     today: () => calendarDate(today),
   });
 }

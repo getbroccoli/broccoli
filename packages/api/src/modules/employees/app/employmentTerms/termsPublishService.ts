@@ -12,7 +12,7 @@ import {
 } from "../../domain";
 import { createEmployeeReadService, type EmployeeReadService } from "../employeeReadService";
 import type { TermsOverview } from "./readTermsOverviews";
-import type { PartReach, TermsPart } from "./termsPart";
+import type { PartReach, TermsPartPort } from "../../ports";
 import { createWorkingPatternService } from "./workingPatternService";
 
 /** Publishing a set of terms: their unpublished working week and every part's drafts together. */
@@ -59,7 +59,7 @@ export function createTermsPublishService({
   today = todayInLondon,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   /** What other modules keep on terms, such as time off rules, published with the week. */
-  termsParts: readonly TermsPart[];
+  termsParts: readonly TermsPartPort[];
   today?: () => CalendarDate;
 }): TermsPublishService {
   const employeeReads = createEmployeeReadService({ orm });

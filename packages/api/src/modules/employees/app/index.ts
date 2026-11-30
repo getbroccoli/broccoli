@@ -45,7 +45,6 @@ export {
 export { employeeRecordType } from "./employeeRecordType";
 export { EMPLOYEE_TRIGGERING_EVENTS } from "./employeeTriggeringEvents";
 export { createTermsService, type TermsService } from "./employmentTerms/termsService";
-export type { PartReach, TermsPart, TermsPartPublish } from "./employmentTerms/termsPart";
 export {
   createTermsPublishService,
   existingTerms,
