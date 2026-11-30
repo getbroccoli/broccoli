@@ -10,10 +10,10 @@ import {
   WhosOutDocument,
 } from "@/__generated__/graphql";
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
-import type { DialogMode } from "@/features/employees";
+import type { DialogMode } from "../timeOffRequestText";
 import { t } from "@/i18n";
 
-import { evictWhosOut } from "../cache";
+import { forgetPersonTimeOff } from "../cache";
 import { bookedToast, requestedToast } from "../timeOffText";
 import type { BookingDraft } from "./useBookingDraft";
 
@@ -31,8 +31,8 @@ export function useSaveTimeOff({
   viewerEmployeeId: string | null;
   onClose: () => void;
 }) {
-  const update = (cache: Parameters<typeof evictWhosOut>[0]) =>
-    evictWhosOut(cache, draft.employeeId);
+  const update = (cache: Parameters<typeof forgetPersonTimeOff>[0]) =>
+    forgetPersonTimeOff(cache, draft.employeeId);
   const refetch = [WhosOutDocument, EmployeePanelDocument, TimeOffBookingPreviewDocument];
   const [book, booking] = usePayloadMutation(BookTimeOffDocument, { update, refetch });
   // A request gives the requester a task in Waiting on others.

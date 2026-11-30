@@ -22,8 +22,6 @@ export default defineConfig(
     mixedDocuments: [
       "src/features/employees/ChangeTermsDialog/changeTermsDialog.graphql",
       "src/features/employees/EmployeePanel/EmploymentTermsTab/employmentTermsTab.graphql",
-      "src/features/employees/EmployeePanel/allowanceHistory.graphql",
-      "src/features/employees/EmployeePanel/employeePanel.graphql",
       "src/features/imports/SetUpTimeOff/timeOffStep.graphql",
       "src/features/settings/TermsSettings/termsSettings.graphql",
       "src/features/today/today.graphql",

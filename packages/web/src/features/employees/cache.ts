@@ -7,6 +7,7 @@ import {
 } from "@/__generated__/graphql";
 import { evictRecord } from "@/apollo";
 import { addHistoryLine } from "@/features/records";
+import { forgetEmployeeParts } from "@/lib/modules";
 
 /** A history line a change returned, with the employee it is about. */
 type EmployeeHistoryLine = Parameters<typeof addHistoryLine>[1]["line"] & {
@@ -70,20 +71,11 @@ export function forgetHistory(cache: ApolloCache): void {
   cache.gc();
 }
 
-/** Drops what a change to an employee's week or terms leaves stale: history and their who's out. */
+/**
+ * Drops what a change to an employee's week or terms leaves stale: history, and what modules
+ * cached about them, such as their time off.
+ */
 export function forgetTermsChange(cache: ApolloCache, employeeId: string): void {
   forgetHistory(cache);
-  forgetWhosOut(cache, employeeId);
-}
-
-/**
- * Drops an employee's cached who's out, for every month read, so Time off and Today read it again
- * when shown: a change to their time off, week or terms can change what their time off costs.
- */
-export function forgetWhosOut(cache: ApolloCache, employeeId: string): void {
-  cache.evict({
-    id: cache.identify({ __typename: "Employee", id: employeeId }),
-    fieldName: "whosOut",
-  });
-  cache.gc();
+  forgetEmployeeParts(cache, employeeId);
 }

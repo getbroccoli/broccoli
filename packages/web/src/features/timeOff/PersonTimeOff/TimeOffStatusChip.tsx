@@ -1,6 +1,6 @@
 import { cn } from "@/lib/class-names";
 
-import { type RequestEnding, statusLabel, type TimeOffStatus } from "./timeOffRequestText";
+import { type RequestEnding, statusLabel, type TimeOffStatus } from "../timeOffRequestText";
 
 type Props = { status: TimeOffStatus; ending: RequestEnding };
 

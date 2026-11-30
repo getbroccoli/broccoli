@@ -14,6 +14,7 @@ import {
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { addHistoryLine } from "@/features/records";
 import { t, type MessageKey } from "@/i18n";
+import { forgetEmployeeParts } from "@/lib/modules";
 
 import {
   changedFields,
@@ -93,16 +94,20 @@ function useSaveEmployee(employeeId: string) {
   const router = useRouter();
   const { me } = useRouteContext({ from: "/_authenticated" });
   const [updateEmployee] = usePayloadMutation(UpdateEmployeeDocument, {
-    // The saved employee updates in the cache by itself; its new line joins its history.
+    // The saved employee updates in the cache by itself; its new line joins its history, and
+    // what modules show of them, such as allowances after a new start date, is read again.
     update: (cache, { data }) => {
       const line = data?.employees.update.historyLine;
       if (line) addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employeeId, line });
+      forgetEmployeeParts(cache, employeeId);
     },
   });
   const [setPermissionProfiles] = usePayloadMutation(SetPermissionProfilesDocument, {
     update: (cache, { data }) => {
       const line = data?.employees.setPermissionProfiles.historyLine;
       if (line) addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employeeId, line });
+      // What a module shows may hang on their profiles, such as who may book their time off.
+      forgetEmployeeParts(cache, employeeId);
     },
   });
   const [state, setState] = useState<{ saving: boolean; failure: SaveFailure | null }>({

@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { t } from "@/i18n";
 
-import type { DialogMode } from "@/features/employees";
+import type { DialogMode } from "../timeOffRequestText";
 
 import { TypeDot } from "./TypeDot";
 import type { BookingDraft } from "./useBookingDraft";

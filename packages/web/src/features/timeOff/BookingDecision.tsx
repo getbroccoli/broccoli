@@ -8,7 +8,7 @@ import { useCache } from "@/apollo";
 import { DialogFooter } from "@/components/ui/dialog";
 import { TaskDecision } from "@/features/tasks";
 
-import { evictWhosOut } from "./cache";
+import { forgetPersonTimeOff } from "./cache";
 import type { DecisionTask } from "./decisionTaskOf";
 
 type Props = {
@@ -28,7 +28,7 @@ export function BookingDecision({ employeeId, task, onClose }: Props) {
         refetch={DECIDED_REFETCH}
         // Also after a refusal: someone decided or withdrew it first, so the month reloads.
         onSettled={() => {
-          evictWhosOut(cache, employeeId);
+          forgetPersonTimeOff(cache, employeeId);
           onClose();
         }}
       />

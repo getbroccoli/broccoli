@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 
 import { type AllowanceChange, reverseWords } from "./allowanceHistoryText";
 

@@ -1,5 +1,5 @@
 import { t } from "@/i18n";
-import type { DialogMode } from "@/features/employees";
+import type { DialogMode } from "../timeOffRequestText";
 import { cn } from "@/lib/class-names";
 
 import { balanceLines } from "../timeOffText";

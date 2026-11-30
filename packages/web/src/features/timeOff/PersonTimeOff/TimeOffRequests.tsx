@@ -1,12 +1,12 @@
-import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
-import { t } from "@/i18n";
+import type { PersonTimeOff_EmployeeFragment } from "@/__generated__/graphql";
+import { t } from "../i18n";
 import { formatCalendarDate } from "@/lib/formatDate";
 import { formatDays } from "@/lib/formatDays";
 
-import { cancellationLine, decisionLine, isWithdrawn, requestEnding } from "./timeOffRequestText";
+import { cancellationLine, decisionLine, isWithdrawn, requestEnding } from "../timeOffRequestText";
 import { TimeOffStatusChip } from "./TimeOffStatusChip";
 
-type Request = NonNullable<EmployeePanel_EmployeeFragment["timeOffRequests"]>[number];
+type Request = NonNullable<PersonTimeOff_EmployeeFragment["timeOffRequests"]>[number];
 
 type Props = { employeeId: string; requests: readonly Request[] };
 

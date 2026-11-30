@@ -6,6 +6,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { type CopiedLink, CopiedLinkDialog, InviteDialog } from "@/features/invites";
 import { EditBar, FieldValue } from "@/features/records";
 import { t } from "@/i18n";
+import { useWebModules } from "@/lib/modules";
 
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { EmployeeDetails } from "./EmployeeDetails";
@@ -17,7 +18,6 @@ import { EMPLOYEE_DESCRIPTION } from "./employeeDescription";
 import { shownTab } from "./employeePanelSearch";
 import { type EmployeeFieldKey, INPUT_KEYS } from "./employeeDraft";
 import { KeyFacts } from "./KeyFacts";
-import { TimeOffSection } from "./TimeOffSection";
 import { RemoveEmployeeDialog } from "./RemoveEmployeeDialog";
 import { useEmployeeDraft } from "./useEmployeeDraft";
 
@@ -32,6 +32,7 @@ type Props = {
  */
 export function EmployeeRecord({ employee, onClose }: Props) {
   const draft = useEmployeeDraft(employee);
+  const modules = useWebModules();
   const person = { employeeId: employee.id, firstName: employee.firstName };
   const edits = useTermsTabEdits(person);
   const { termsChange, weekEdit, rulesEdit } = edits;
@@ -136,13 +137,9 @@ export function EmployeeRecord({ employee, onClose }: Props) {
             }
           />
 
-          {employee.timeOffTypes && (
-            <TimeOffSection
-              person={employee}
-              timeOffTypes={employee.timeOffTypes}
-              permit={employee.canCreateTimeOff}
-              requests={employee.timeOffRequests ?? null}
-            />
+          {modules.map(
+            ({ id, employeeOverview: Overview }) =>
+              Overview && <Overview key={id} employee={employee} />,
           )}
 
           <EmployeeDetails employee={employee} draft={draft} canEdit={canEdit} />

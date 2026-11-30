@@ -1,0 +1,61 @@
+# A person's time off in their current leave year, as their overview shows it.
+query PersonTimeOff($id: ID!) {
+  employee(id: $id) {
+    id
+    ...PersonTimeOff_employee @unmask
+  }
+}
+
+fragment PersonTimeOff_employee on Employee {
+  id
+  timeOffTypes {
+    id
+    timeOffType {
+      id
+      name
+    }
+    balance
+    allowanceId
+    periodStart
+    periodEnd
+    entitlement
+    bankHolidays
+    remaining
+    used
+    waiting
+  }
+  canCreateTimeOff: canCreate(recordType: TIME_OFF)
+  # The days, not the cost: Who's out costs a booking under today's working weeks.
+  timeOffRequests {
+    id
+    timeOffType {
+      id
+      name
+    }
+    startDate
+    endDate
+    days {
+      date
+      dayPart
+    }
+    status
+    bookedAt
+    decision {
+      decidedBy {
+        id
+        firstName
+        lastName
+      }
+      decidedAt
+      comment
+    }
+    cancellation {
+      cancelledBy {
+        id
+        firstName
+        lastName
+      }
+      cancelledAt
+    }
+  }
+}

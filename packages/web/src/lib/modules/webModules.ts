@@ -1,5 +1,7 @@
+import type { ApolloCache } from "@apollo/client";
 import type { Icon } from "@phosphor-icons/react";
-import { type LinkProps, notFound } from "@tanstack/react-router";
+import { type LinkProps, notFound, useRouteContext } from "@tanstack/react-router";
+import type { ComponentType } from "react";
 
 /** What a module adds to the web app around its own pages; the API's `enabledModules` says whether it runs. */
 export interface WebModule {
@@ -9,6 +11,10 @@ export interface WebModule {
   appNav?: ModuleNavItem[];
   /** Items in Settings' Areas menu, after Terms. */
   settingsNav?: ModuleNavItem[];
+  /** The module's part of a person's overview, under their key facts; it reads its own data. */
+  employeeOverview?: ComponentType<{ employee: { id: string; firstName: string } }>;
+  /** Drops what the module cached about a person, after a change to them that can change it. */
+  forgetEmployee?: (cache: ApolloCache, employeeId: string) => void;
 }
 
 export interface ModuleNavItem {
@@ -30,6 +36,17 @@ export function registerWebModule(module: WebModule): void {
 /** The registered modules the build runs, in registration order. */
 export function webModulesOf(enabledModules: ReadonlySet<string>): WebModule[] {
   return registered.filter(({ id }) => enabledModules.has(id));
+}
+
+/** The registered modules the build runs, for a component. */
+export function useWebModules(): WebModule[] {
+  const { enabledModules } = useRouteContext({ from: "__root__" });
+  return webModulesOf(enabledModules);
+}
+
+/** Lets every module drop what it cached about a person, after a change to them. */
+export function forgetEmployeeParts(cache: ApolloCache, employeeId: string): void {
+  for (const { forgetEmployee } of registered) forgetEmployee?.(cache, employeeId);
 }
 
 /** For a route's `beforeLoad`: a page of a module the build leaves out is not found. */

@@ -1,5 +1,5 @@
 import type { Permit, TimeOffStatus } from "@/__generated__/graphql";
-import { t } from "@/i18n";
+import { t } from "./i18n";
 import { calendarDayOf } from "@/lib/calendarDay";
 import { weekdayDay } from "@/lib/formatDate";
 import { formatDays } from "@/lib/formatDays";

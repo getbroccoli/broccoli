@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { TodayMyTimeOffDocument } from "@/__generated__/graphql";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { modeOf, TimeOffStatusChip } from "@/features/employees";
+import { modeOf, TimeOffStatusChip } from "@/features/timeOff";
 import { t } from "@/i18n";
 import { addDays } from "@/lib/calendarDay";
 import { dateRange } from "@/lib/formatDate";

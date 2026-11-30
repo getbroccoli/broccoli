@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";
 
 import { weekdayDay } from "@/lib/formatDate";
-import { modeOf } from "@/features/employees";
+import { modeOf } from "../timeOffRequestText";
 import { barParts } from "../barParts";
 import { BookingPart } from "./BookingPart";
 import type { WhosOutPerson, WhosOutTimeOff } from "./WhosOutGrid";

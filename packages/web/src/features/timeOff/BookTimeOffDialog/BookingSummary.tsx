@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import type { DialogMode } from "@/features/employees";
+import type { DialogMode } from "../timeOffRequestText";
 import { t } from "@/i18n";
 
 import { costSentence, refusalMessage } from "../timeOffText";
