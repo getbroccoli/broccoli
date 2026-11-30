@@ -170,4 +170,6 @@ export const timeOffEn = {
   "people.panel.timeOff.history.workingPatternChangedUndated": "Working week changed",
   "people.panel.timeOff.history.termsChangedUndated": "Terms changed",
   "people.panel.timeOff.history.timeOffRulesChangedUndated": "Time off rules changed",
+  "people.panel.timeOff.loadFailed":
+    "Time off could not be loaded. Close the panel and open it again.",
 };

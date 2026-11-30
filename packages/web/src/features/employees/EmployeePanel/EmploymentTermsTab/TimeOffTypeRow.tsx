@@ -14,7 +14,7 @@ import {
 } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 
-import { forgetHistory } from "../../cache";
+import { forgetTermsChange } from "../../cache";
 import { describeRules, rowOf } from "./employmentTermsView";
 import { cancellableStarts, versionToEditFrom } from "./ownWeekText";
 import { RulesRowEditor } from "./RulesRowEditor";
@@ -57,7 +57,7 @@ export function TimeOffTypeRow({
   const today = companyToday();
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [cancelChange, { loading }] = usePayloadMutation(CancelOwnRulesChangeDocument, {
-    update: forgetHistory,
+    update: (cache) => forgetTermsChange(cache, employeeId),
   });
   const row = rowOf(
     versions,

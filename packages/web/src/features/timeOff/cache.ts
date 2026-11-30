@@ -10,10 +10,10 @@ import { evictRecord } from "@/apollo";
  */
 export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): void {
   const id = cache.identify({ __typename: "Employee", id: employeeId });
+  // No garbage collection: a bulk change calls this for each person moved.
   for (const fieldName of ["whosOut", "timeOffTypes", "timeOffRequests", "canCreate"]) {
     cache.evict({ id, fieldName });
   }
-  cache.gc();
 }
 
 /** Removes a deleted time off type from every cached list, such as a person's balances. */

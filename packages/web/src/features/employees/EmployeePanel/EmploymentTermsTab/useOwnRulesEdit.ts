@@ -25,7 +25,7 @@ import {
 import { t } from "@/i18n";
 import { addDays } from "@/lib/calendarDay";
 
-import { forgetHistory } from "../../cache";
+import { forgetTermsChange } from "../../cache";
 import {
   ownRulesSavedToast,
   ownRulesSaveLine,
@@ -88,12 +88,14 @@ export function useOwnRulesEdit(person: { employeeId: string; firstName: string 
   const [failure, setFailure] = useState<string | null>(null);
   // A pending save belongs to the opening that submitted it, not a later draft.
   const opening = useRef(0);
-  const [setOwn, setting] = usePayloadMutation(SetOwnRulesDocument, { update: forgetHistory });
+  const [setOwn, setting] = usePayloadMutation(SetOwnRulesDocument, {
+    update: (cache) => forgetTermsChange(cache, employeeId),
+  });
   const [returnToTerms, returning] = usePayloadMutation(UseTermsRulesDocument, {
-    update: forgetHistory,
+    update: (cache) => forgetTermsChange(cache, employeeId),
   });
   const [stopOffering, stopping] = usePayloadMutation(StopOfferingDocument, {
-    update: forgetHistory,
+    update: (cache) => forgetTermsChange(cache, employeeId),
   });
   const today = companyToday();
   const shown = draft ?? closedDraft(today);
