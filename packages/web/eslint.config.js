@@ -1,4 +1,8 @@
-import { eslintConfig, maxLinesPerFunctionConfig } from "@broccoli/config/eslint";
+import {
+  eslintConfig,
+  maxLinesPerFunctionConfig,
+  moduleDocumentsConfig,
+} from "@broccoli/config/eslint";
 import graphql from "@graphql-eslint/eslint-plugin";
 import checkFile from "eslint-plugin-check-file";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -10,6 +14,21 @@ export default defineConfig(
   globalIgnores(["src/__generated__/"]),
   // A component's markup is one level of abstraction, so it may run longer (RULE73).
   maxLinesPerFunctionConfig(50, 170),
+  // A build may leave time off out; these documents still mix it in until its slots take them.
+  moduleDocumentsConfig({
+    schema: "../api/src/**/*.graphql",
+    moduleSdl: "../api/src/modules/timeOff/**",
+    moduleDocuments: "src/features/timeOff/**",
+    mixedDocuments: [
+      "src/features/employees/ChangeTermsDialog/changeTermsDialog.graphql",
+      "src/features/employees/EmployeePanel/EmploymentTermsTab/employmentTermsTab.graphql",
+      "src/features/employees/EmployeePanel/allowanceHistory.graphql",
+      "src/features/employees/EmployeePanel/employeePanel.graphql",
+      "src/features/imports/SetUpTimeOff/timeOffStep.graphql",
+      "src/features/settings/TermsSettings/termsSettings.graphql",
+      "src/features/today/today.graphql",
+    ],
+  }),
   {
     files: ["**/*.{js,ts,tsx}"],
     extends: [
