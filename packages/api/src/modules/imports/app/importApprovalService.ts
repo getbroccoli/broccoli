@@ -1,4 +1,4 @@
-import { ApplicationError } from "../../../core/applicationError";
+import { ApplicationError, invalidInput } from "../../../core/applicationError";
 import type { Tx } from "../../../core/db";
 import {
   type AddApprovedPeople,
@@ -71,7 +71,8 @@ export function createImportApprovalService({
   deleteAllEmployees,
 }: Pick<ModuleDependencies, "transact" | "logger"> & {
   invites: SetupInvites;
-  turnOnTimeOff: TurnOnTimeOff;
+  /** Null in a build without time off, which refuses a time off choice. */
+  turnOnTimeOff: TurnOnTimeOff | null;
   /** Deletes every employee and what goes with them, such as the terms' time off policies. */
   deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
 }): ImportApprovalService {
@@ -143,7 +144,7 @@ export function createImportApprovalService({
  * the invites they chose to send.
  */
 async function addApprovedPeople(
-  { invites, turnOnTimeOff }: { invites: SetupInvites; turnOnTimeOff: TurnOnTimeOff },
+  { invites, turnOnTimeOff }: { invites: SetupInvites; turnOnTimeOff: TurnOnTimeOff | null },
   ctx: SecurityContext,
   tx: Tx,
   finish: SetupFinish,
@@ -154,7 +155,7 @@ async function addApprovedPeople(
   const { readyEmployees, managers } = review;
   if (finish.timeOff) {
     // Locations already have their terms when the new people join them.
-    await turnOnTimeOff(ctx, tx, finish.timeOff);
+    await turnOnChosenTimeOff(turnOnTimeOff, ctx, tx, finish.timeOff);
   }
   const { idsByEmail, ...counts } = await createApprovedEmployees(ctx, tx, review, finish);
   const idOf = (employee: { values: { email: { value: string | null } } }) =>
@@ -216,4 +217,17 @@ function createApprovedEmployees(
     })),
     { kind: "ADDED_FROM_IMPORT" },
   );
+}
+
+/** Turns time off on as the owner chose; refused as invalid input in a build without time off. */
+async function turnOnChosenTimeOff(
+  turnOnTimeOff: TurnOnTimeOff | null,
+  ctx: SecurityContext,
+  tx: Tx,
+  choice: SetupTermsInput,
+): Promise<void> {
+  if (!turnOnTimeOff) {
+    throw invalidInput([{ field: "timeOff", code: "not_offered" }]);
+  }
+  await turnOnTimeOff(ctx, tx, choice);
 }

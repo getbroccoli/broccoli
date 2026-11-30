@@ -4,14 +4,14 @@ test("myLeaveBalance shows the caller's Annual leave figures and how to ask for 
   orm,
   seed,
 }) => {
-  const { agentTools, requester, requesterAgent, input, timeOff } = await leaveRequestSetup(
+  const { leaveTools, requester, requesterAgent, input, timeOff } = await leaveRequestSetup(
     orm,
     seed,
   );
   const figures = await timeOff.readTimeOffTypes(requester, { employeeIds: [input.employeeId] });
   const [annual] = figures.get(input.employeeId)!;
 
-  const balance = await agentTools.myLeaveBalance(requesterAgent);
+  const balance = await leaveTools.myLeaveBalance(requesterAgent);
 
   expect(balance).toEqual({
     today: "2026-11-26",
@@ -38,9 +38,9 @@ test("previewLeave shows each day's cost and the balance after a morning off", a
   orm,
   seed,
 }) => {
-  const { agentTools, requesterAgent, input } = await leaveRequestSetup(orm, seed);
+  const { leaveTools, requesterAgent, input } = await leaveRequestSetup(orm, seed);
 
-  const preview = await agentTools.previewLeave(requesterAgent, decemberLeave(input.timeOffTypeId));
+  const preview = await leaveTools.previewLeave(requesterAgent, decemberLeave(input.timeOffTypeId));
 
   expect(preview).toMatchObject({
     whenYouAsk: "ASK_FOR_APPROVAL",
@@ -66,9 +66,12 @@ test("requestLeave sends the manager a task with the requester's name and a link
   orm,
   seed,
 }) => {
-  const { agentTools, requesterAgent, manager, input, tasks } = await leaveRequestSetup(orm, seed);
+  const { agentTools, leaveTools, requesterAgent, manager, input, tasks } = await leaveRequestSetup(
+    orm,
+    seed,
+  );
 
-  const request = await agentTools.requestLeave(requesterAgent, {
+  const request = await leaveTools.requestLeave(requesterAgent, {
     ...decemberLeave(input.timeOffTypeId),
     expectedDays: 2.5,
   });
@@ -104,11 +107,11 @@ test("requestLeave reports that the request ended without a decision when nobody
   orm,
   seed,
 }) => {
-  const { agentTools, requesterAgent, input } = await leaveRequestSetup(orm, seed);
+  const { leaveTools, requesterAgent, input } = await leaveRequestSetup(orm, seed);
   await seed.owner();
   await seed.manager(input.employeeId, null);
 
-  const request = await agentTools.requestLeave(requesterAgent, {
+  const request = await leaveTools.requestLeave(requesterAgent, {
     ...decemberLeave(input.timeOffTypeId),
     expectedDays: 2.5,
   });

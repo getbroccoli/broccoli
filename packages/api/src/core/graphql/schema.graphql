@@ -74,3 +74,14 @@ enum Operation {
   "Reset setup and Exit demo."
   RESET_WORKSPACE
 }
+
+"A module this build runs."
+type EnabledModule {
+  "The module's name, such as `timeOff`."
+  id: String!
+}
+
+extend type Query {
+  "Every module this build runs; a build may leave some out, such as time off."
+  enabledModules: [EnabledModule!]!
+}

@@ -18,7 +18,7 @@ export interface DemoFillService {
   /**
    * Reads the demo company's avatars, so no file I/O runs while a transaction holds locks, and
    * returns its fill: for an instance without employees, the demo company, with time off turned on
-   * as an owner would: everyone on "England and Wales" terms, Monday to Friday and the UK statutory
+   * as an owner would when the build has it: everyone on "England and Wales" terms, Monday to Friday and the UK statutory
    * minimum, and a few tasks the people asked of each other; otherwise nothing.
    */
   prepareDemoFill: (today?: CalendarDate) => Promise<DemoFill>;
@@ -28,11 +28,12 @@ export function createDemoFillService({
   timeOff,
   tasks,
 }: {
-  timeOff: Pick<TimeOffService, "turnOnTimeOff">;
+  /** Null in a build without time off: the demo people stay on the default terms. */
+  timeOff: Pick<TimeOffService, "turnOnTimeOff"> | null;
   tasks: Pick<TaskService, "createTask">;
 }): DemoFillService {
   async function turnOnDemoTimeOff(ctx: SecurityContext, tx: Tx) {
-    await timeOff.turnOnTimeOff(ctx, tx, {
+    await timeOff?.turnOnTimeOff(ctx, tx, {
       terms: [
         {
           bankHolidayCalendar: "england_and_wales",

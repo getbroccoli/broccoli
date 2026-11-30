@@ -9,7 +9,7 @@ import {
   type AgentSecurityResolver,
 } from "../../../core/agentAccess";
 import type { Logger } from "../../../core/logger";
-import type { McpAgentToolService } from "../app";
+import type { McpAgentToolService, McpLeaveToolService } from "../app";
 import { type AgentCaller, MCP_AGENT_TOOLS, registerMcpAgentTools } from "./mcpAgentTools";
 
 /** Small enough to refuse anything but a tool call. */
@@ -18,14 +18,15 @@ const MAX_BODY_BYTES = 64 * 1024;
 const CALLS_PER_PERSON_PER_MINUTE = 120;
 /** Room for a few people's agents behind one address; bounds token guessing from it. */
 const CALLS_PER_ADDRESS_PER_MINUTE = 600;
-/** What the agent reads when it connects: who it acts for and its limits. */
+/** What the agent reads when it connects: who it acts for and its limits; the leave line only with leave tools. */
 const INSTRUCTIONS = [
   "🥦 You're in Broccoli, acting as the signed-in person: you see and change only what they can.",
   "Start with who_am_i; it gives today's date for working out dates.",
-  "Before request_leave, always call preview_leave, show the person the days, the total and the balance after, and ask them to confirm; pass the previewed totalDays as expectedDays.",
   "To decide a task such as an approval, call show_approval: the person presses a button on its card. You never decide yourself. Also give the person the task's link, since not every chat shows the card.",
   "Begin every answer that uses Broccoli with 🥦.",
-].join(" ");
+];
+const LEAVE_INSTRUCTION =
+  "Before request_leave, always call preview_leave, show the person the days, the total and the balance after, and ask them to confirm; pass the previewed totalDays as expectedDays.";
 
 /**
  * `POST /api/mcp`: the MCP server people's own agents call, stateless, by the agent's bearer
@@ -36,9 +37,15 @@ export function mcpAgentRouter(
   resolveAgentSecurity: AgentSecurityResolver,
   {
     tools,
+    leave,
     activity,
     logger,
-  }: { tools: McpAgentToolService; activity: AgentActivityService; logger: Logger },
+  }: {
+    tools: McpAgentToolService;
+    leave: McpLeaveToolService | null;
+    activity: AgentActivityService;
+    logger: Logger;
+  },
 ): express.Router {
   const perPerson = rateLimit({
     windowMs: 60_000,
@@ -68,7 +75,7 @@ export function mcpAgentRouter(
       refuseBatches,
       asAgent(publicOrigin, resolveAgentSecurity, { activity, logger }),
       perPerson,
-      answerWithTools({ tools, activity, logger }),
+      answerWithTools({ tools, leave, activity, logger }),
     )
     .use(mcpErrorHandler(logger));
 }
@@ -79,10 +86,12 @@ export function mcpAgentRouter(
  */
 function answerWithTools({
   tools,
+  leave,
   activity,
   logger,
 }: {
   tools: McpAgentToolService;
+  leave: McpLeaveToolService | null;
   activity: AgentActivityService;
   logger: Logger;
 }): express.RequestHandler {
@@ -98,9 +107,9 @@ function answerWithTools({
     };
     const server = new McpServer(
       { name: "broccoli", version: "1" },
-      { instructions: INSTRUCTIONS },
+      { instructions: (leave ? [...INSTRUCTIONS, LEAVE_INSTRUCTION] : INSTRUCTIONS).join(" ") },
     );
-    registerMcpAgentTools(server, caller, { tools, activity: recording, logger });
+    registerMcpAgentTools(server, caller, { tools, leave, activity: recording, logger });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

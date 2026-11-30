@@ -7,7 +7,7 @@ import { createTimeOffRequestService, timeOffRecordType } from "../../src/module
 import { STANDARD_TIME_OFF_TYPES } from "../../src/modules/timeOff/domain";
 import { bankHolidayService } from "./bankHolidayService";
 import { calendarDate } from "./calendarDate";
-import { mcpAgentToolService } from "./mcpAgentToolService";
+import { mcpAgentToolService, mcpLeaveToolService } from "./mcpAgentToolService";
 import { approvalService, processService, transactWithApprovals } from "./processService";
 import { taskService } from "./services";
 import { signedIn } from "./signedIn";
@@ -80,7 +80,8 @@ export async function leaveRequestSetup(
     bookings: bookTimeOffService(orm, { today: today(), transact, approvals }),
     tasks,
     timeOff,
-    agentTools: mcpAgentToolService(orm, { transact, today, timeOff, tasks, approvals }),
+    agentTools: mcpAgentToolService(orm, { transact, today, tasks }),
+    leaveTools: mcpLeaveToolService(orm, { transact, today, timeOff, approvals }),
     managerAgent: signedIn(orm, {
       employeeId: rachel.id,
       profiles: ["EMPLOYEE"],
