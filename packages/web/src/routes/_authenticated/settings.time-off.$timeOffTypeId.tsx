@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 
-import { TimeOffTypeStack } from "@/features/settings";
+import { TimeOffTypeStack } from "@/features/timeOff";
 
 export const Route = createFileRoute("/_authenticated/settings/time-off/$timeOffTypeId")({
   component: function TimeOffTypeStackPage() {

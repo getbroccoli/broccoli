@@ -9,7 +9,7 @@ import { OptionCard } from "@/components/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { t, type MessageKey } from "@/i18n";
+import { type MessageKey, t } from "../i18n";
 import {
   ICONS,
   tileStyle,

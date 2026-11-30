@@ -1,4 +1,4 @@
-import type { MessageKey } from "@/i18n";
+import type { MessageKey } from "../i18n";
 
 /** The message for a refused name, by the `name` field's error code; null for any other error. */
 export function nameErrorOf(

@@ -1,4 +1,5 @@
 import "./styles.css";
+import "./modules";
 
 import { ApolloProvider } from "@apollo/client/react";
 import { createRouter, RouterProvider } from "@tanstack/react-router";

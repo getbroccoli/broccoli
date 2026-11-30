@@ -1,6 +1,7 @@
 {
   "elements": {
-    "src/main": ["src/apollo", "src/routeTree.gen", "src/styles.css"],
+    "src/main": ["src/apollo", "src/modules", "src/routeTree.gen", "src/styles.css"],
+    "src/modules": ["src/features/timeOff", "src/lib/modules"],
     "src/routeTree.gen": ["src/routes"],
     "src/routes": [
       "src/features/ai",
@@ -15,6 +16,7 @@
       "src/features/timeOff",
       "src/features/today",
       "src/i18n",
+      "src/lib/modules",
       "src/shell"
     ],
     "src/shell": [
@@ -28,6 +30,7 @@
       "src/features/tasks",
       "src/i18n",
       "src/lib/class-names",
+      "src/lib/modules",
       "src/lib/useSessionChange"
     ],
     "src/features/actingAs": ["src/apollo", "src/components/ui", "src/i18n", "src/lib/postJson"],
@@ -68,6 +71,7 @@
     "src/features/timeOff": [
       "src/__generated__",
       "src/apollo",
+      "src/components/form",
       "src/components/ui",
       "src/features/employees",
       "src/features/tasks",
@@ -76,7 +80,8 @@
       "src/lib/calendarDay",
       "src/lib/class-names",
       "src/lib/formatDate",
-      "src/lib/formatDays"
+      "src/lib/formatDays",
+      "src/lib/modules"
     ],
     "src/features/demo": [
       "src/__generated__",
@@ -183,6 +188,7 @@
       "src/features/employees",
       "src/features/records",
       "src/features/termsDisplay",
+      "src/features/timeOff",
       "src/i18n",
       "src/lib/calendarDay",
       "src/lib/class-names",
@@ -229,7 +235,8 @@
     "src/lib/calendarDay": [],
     "src/lib/sentenceCase": [],
     "src/lib/tenure": ["src/i18n", "src/lib/calendarDay"],
-    "src/lib/useFragmentToken": []
+    "src/lib/useFragmentToken": [],
+    "src/lib/modules": []
   },
   "deepImports": ["src/components/ui", "src/__generated__"]
 }

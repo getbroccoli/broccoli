@@ -97,10 +97,15 @@ const READY = {
 /** Where setup ends: Today. */
 const FINISHED: SetupPath = "/";
 
-/** Setup's pages depend on whether its last step creates an owner or uses the existing account. */
+/**
+ * Setup's pages depend on whether its last step creates an owner or uses the existing account,
+ * and on whether the build has time off.
+ */
 export interface SetupFlow {
   mode: Mode;
   hasOwner: boolean;
+  /** The modules the build runs, as `enabledModules` names them. */
+  enabledModules: ReadonlySet<string>;
 }
 
 type Page =
@@ -168,6 +173,17 @@ export function previousPage(page: SetupStepId, flow: SetupFlow): SetupPath | un
   return previous && isOpenAt(previous, current.step) ? previous.path : undefined;
 }
 
+/**
+ * Whether Back from `page` must reopen the import review: the review comes straight before it,
+ * as Who's does in a build without time off, and Approve has closed it.
+ */
+export function backReopensReview(page: SetupStepId, flow: SetupFlow): boolean {
+  const pages = pagesOf(flow);
+  const current = pageOf(page, flow);
+  const previous = pages[pages.indexOf(current) - 1];
+  return previous === REVIEW && !isOpenAt(previous, current.step);
+}
+
 /** The page after `page`, or Today after the last one. */
 export function nextPage(page: SetupStepId, flow: SetupFlow): SetupPath {
   const pages = pagesOf(flow);
@@ -208,11 +224,16 @@ interface Gate<Me> {
   location: { href: string };
 }
 
-function stepsOf({ mode, hasOwner }: SetupFlow): readonly (PageDefinition | StepDefinition)[] {
+function stepsOf({
+  mode,
+  hasOwner,
+  enabledModules,
+}: SetupFlow): readonly (PageDefinition | StepDefinition)[] {
   const first = mode === "SELF_HOSTED" ? [COMPANY, AI, PEOPLE] : [COMPANY, PEOPLE];
+  const timeOff = enabledModules.has("timeOff");
   return hasOwner
-    ? [...first, TIME_OFF_WITH_OWNER, WHO_WITH_OWNER, READY]
-    : [...first, TIME_OFF_SELF_HOSTED, WHO_SELF_HOSTED, OWNER];
+    ? [...first, ...(timeOff ? [TIME_OFF_WITH_OWNER] : []), WHO_WITH_OWNER, READY]
+    : [...first, ...(timeOff ? [TIME_OFF_SELF_HOSTED] : []), WHO_SELF_HOSTED, OWNER];
 }
 
 function pagesOf(flow: SetupFlow): readonly PageDefinition[] {

@@ -6,7 +6,7 @@ import { TimeOffSettingsDocument } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 
 import { TimeOffTypeRecord } from "./TimeOffTypeRecord";
 

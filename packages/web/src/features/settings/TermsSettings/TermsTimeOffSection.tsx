@@ -10,7 +10,7 @@ import { usePayloadMutation } from "@/apollo";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 
-import { AddTimeOffTypeDialog } from "../TimeOffSettings";
+import { AddTimeOffTypeDialog } from "@/features/timeOff";
 import { TERMS_REFETCH, type Terms, type TimeOffRow } from "./termsQueries";
 import { TimeOffRuleRow } from "./TimeOffRuleRow";
 

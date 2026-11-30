@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 
 import { nameErrorOf } from "./nameError";
 import { daysError } from "@/features/termsDisplay";

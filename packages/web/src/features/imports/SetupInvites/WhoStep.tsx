@@ -26,6 +26,7 @@ import {
 import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";
 
+import { BackToReview } from "../BackToReview";
 import { ImportPersonSearch } from "../ImportReview/ImportPersonSearch";
 import { AudienceOption } from "./AudienceOption";
 import { PeopleNames } from "./PeopleNames";
@@ -51,7 +52,7 @@ export function WhoStep({ search }: Props) {
     fetchPolicy: "cache-and-network",
   });
   const navigate = useNavigate();
-  const { previous, next } = useSetupPages("who");
+  const { previous, next, reopensReview } = useSetupPages("who");
 
   const earlier = search.me === undefined ? data?.import.ownerCandidate : data?.import.chosen;
   const me =
@@ -86,16 +87,11 @@ export function WhoStep({ search }: Props) {
         onSubmit={choose}
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            {previous && (
-              <Link
-                to={previous}
-                search={{ audience, me: me?.id ?? null }}
-                className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-10 gap-2 px-3")}
-              >
-                <ArrowLeft aria-hidden />
-                {t("setup.back")}
-              </Link>
-            )}
+            <WhoBack
+              previous={previous}
+              reopensReview={reopensReview}
+              search={{ audience, me: me?.id ?? null }}
+            />
             <Button
               type="submit"
               size="lg"
@@ -211,5 +207,29 @@ export function WhoStep({ search }: Props) {
         )}
       </SetupStepForm>
     </SetupLayout>
+  );
+}
+
+/** Back from Who: to the page before, or, straight after Approve as without time off, reopening the review. */
+function WhoBack({
+  previous,
+  reopensReview,
+  search,
+}: {
+  previous: ReturnType<typeof useSetupPages>["previous"];
+  reopensReview: boolean;
+  search: { audience: SetupInviteSearch["audience"]; me: string | null };
+}) {
+  if (reopensReview) return <BackToReview />;
+  if (!previous) return null;
+  return (
+    <Link
+      to={previous}
+      search={search}
+      className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-10 gap-2 px-3")}
+    >
+      <ArrowLeft aria-hidden />
+      {t("setup.back")}
+    </Link>
   );
 }
