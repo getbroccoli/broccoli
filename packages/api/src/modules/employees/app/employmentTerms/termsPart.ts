@@ -1,0 +1,53 @@
+import type { Orm, Tx } from "../../../../core/db";
+import type { SecurityContext } from "../../../../core/security";
+import type { CalendarDate } from "../../../../utils";
+import type { AssignmentOwner } from "../../domain";
+
+/** Another module's part of a set of terms, such as time off rules: locked, copied and published with them. */
+export interface TermsPart {
+  /** Locks the part's rows before a terms change writes, as publishing and deleting terms take them. */
+  lockForWrites(ctx: SecurityContext, tx: Tx): Promise<void>;
+  /** Locks the part's rows for a consistent read of what publishing would do. */
+  lockForReads(tx: Tx): Promise<void>;
+  /** Copies the source terms' rows of this part onto a clone. */
+  copy(
+    ctx: SecurityContext,
+    tx: Tx,
+    input: { fromTermsId: string; toTermsId: string },
+  ): Promise<void>;
+  /** The terms among `termsIds` with an unpublished draft of this part. */
+  readUnpublishedTermsIds(db: Orm | Tx, termsIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /** Each owner publishing from `from` would reach, with the version it gets and whom it reaches. */
+  readPublishSuggestions(
+    tx: Tx,
+    input: { termsId: string; from: CalendarDate },
+  ): Promise<PartReach[]>;
+  /** What publishing the terms from `from` would do with this part. */
+  planPublish(tx: Tx, input: { termsId: string; from: CalendarDate }): Promise<TermsPartPublish>;
+}
+
+/** An owner publishing would give one of a part's versions to, and the people it would reach. */
+export interface PartReach {
+  owner: AssignmentOwner;
+  versionId: string;
+  reachedIds: string[];
+}
+
+/** A part's unpublished versions of a set of terms, ready to publish. */
+export interface TermsPartPublish {
+  /** The versions, as Publish takes them. */
+  versions: { id: string; revision: number }[];
+  /** Every owner besides the terms that a version would reach. */
+  owners: AssignmentOwner[];
+  /** Refuses giving the versions to `owners` when the part's own rules forbid it. */
+  refuse(owners: readonly AssignmentOwner[]): void;
+  /**
+   * Publishes the versions to `owners` from `from`, after the working week reached
+   * `weekEmployeeIds`; returns counts for the publish log.
+   */
+  apply(
+    ctx: SecurityContext,
+    tx: Tx,
+    input: { owners: readonly AssignmentOwner[]; from: CalendarDate; weekEmployeeIds: string[] },
+  ): Promise<Record<string, number>>;
+}

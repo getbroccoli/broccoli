@@ -9,6 +9,7 @@ import {
   readAllowances,
   readTermsPolicies,
   test,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
 } from "#test/support";
@@ -210,6 +211,7 @@ async function publishRules(
   rules: number | TimeOffRulesInput,
 ) {
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId,
@@ -222,7 +224,7 @@ async function publishRules(
           }
         : rules,
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate,

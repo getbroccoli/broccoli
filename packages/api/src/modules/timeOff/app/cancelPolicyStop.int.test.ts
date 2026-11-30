@@ -4,11 +4,12 @@ import {
   giveTermsPolicies,
   readTermsPolicies,
   test,
+  termsPublishService,
   timeOffPolicyService,
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
 import type { TimeOffRulesInput } from "../domain";
-import type { TimeOffPolicyService } from "./timeOffPolicyService";
+import type { Orm } from "../../../core/db";
 
 test("cancelling a planned stop makes the last assignment open-ended again", async ({
   orm,
@@ -23,11 +24,12 @@ test("cancelling a planned stop makes the last assignment open-ended again", asy
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const draft = await service.saveTimeOffStop(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2027-01-01",
@@ -57,7 +59,8 @@ test("cancelling a planned stop keeps December's rules open-ended and the previo
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
-  const december = await publishRules(service, {
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
+  const december = await publishRules(orm, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
     startDate: "2026-12-01",
@@ -67,7 +70,7 @@ test("cancelling a planned stop keeps December's rules open-ended and the previo
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2027-01-01",
@@ -110,12 +113,16 @@ test("an open-ended assignment has no planned stop to cancel and stays unchanged
 });
 
 async function publishRules(
-  service: TimeOffPolicyService,
+  orm: Orm,
   input: { termsId: string; timeOffTypeId: string; startDate: string; rules: TimeOffRulesInput },
 ) {
   const { termsId, timeOffTypeId, startDate, rules } = input;
-  const draft = await service.saveTimeOffPolicy(OWNER, { termsId, timeOffTypeId, rules });
-  await service.publishTerms(OWNER, {
+  const draft = await timeOffPolicyService(orm, { today: "2026-11-06" }).saveTimeOffPolicy(OWNER, {
+    termsId,
+    timeOffTypeId,
+    rules,
+  });
+  await termsPublishService(orm, { today: "2026-11-06" }).publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate,

@@ -1,4 +1,4 @@
-import { expect, OWNER, test, timeOffPolicyService, workingPatternService } from "#test/support";
+import { expect, OWNER, test, termsPublishService, workingPatternService } from "#test/support";
 
 test("returns one valid working week on the last calendar day after an ordinary publish", async ({
   orm,
@@ -14,7 +14,7 @@ test("returns one valid working week on the last calendar day after an ordinary 
     minutes: [450, 450, 450, 450, 450, 0, 0],
     bankHolidayCalendar: "england_and_wales",
   });
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-01-01",

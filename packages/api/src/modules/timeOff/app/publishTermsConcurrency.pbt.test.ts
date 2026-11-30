@@ -8,7 +8,7 @@ import {
   saveDrafts,
   seedTermsWithPeople,
   test,
-  timeOffPolicyService,
+  termsPublishService,
   timeOffService,
   transactWithTimeOffEvents,
 } from "#test/support";
@@ -28,7 +28,7 @@ test("property: concurrent publishes of the same drafts leave one winner and con
       async (minutes, halfDays, offsets) => {
         // Arrange
         const place = await seedTermsWithPeople({ orm, seed, transact });
-        await saveDrafts(orm, place.termsId, {
+        const versions = await saveDrafts(orm, place.termsId, {
           week: { minutes: [minutes, 0, 0, 0, 0, 0, 0], bankHolidayCalendar: "scotland" },
           rules: {
             balance: "balance_from_allowance",
@@ -37,7 +37,7 @@ test("property: concurrent publishes of the same drafts leave one winner and con
           },
         });
         const publishers = offsets.map(() =>
-          timeOffPolicyService(orm, { transact: transactWithTimeOffEvents(orm) }),
+          termsPublishService(orm, { transact: transactWithTimeOffEvents(orm) }),
         );
         const suggestions = await publishers[0]!.readPublishSuggestions(OWNER, {
           termsId: place.termsId,
@@ -49,7 +49,7 @@ test("property: concurrent publishes of the same drafts leave one winner and con
           publishers.map((publisher, index) =>
             publisher.publishTerms(OWNER, {
               termsId: place.termsId,
-              versions: suggestions.versions,
+              versions,
               startDate: addDays(calendarDate("2026-01-01"), offsets[index]!),
               owners: suggestions.owners.map(({ owner }) => owner),
             }),

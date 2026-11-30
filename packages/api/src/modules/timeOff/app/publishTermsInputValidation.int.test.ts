@@ -4,6 +4,7 @@ import {
   OWNER,
   seedTimeOffType,
   test,
+  termsPublishService,
   timeOffPolicyService,
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
@@ -13,6 +14,7 @@ test("publish refuses an owner that does not use the policy", async ({ orm, seed
   const otherTermsId = await seed.terms("Other terms");
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -20,7 +22,7 @@ test("publish refuses an owner that does not use the policy", async ({ orm, seed
   });
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [draft],
       startDate: "2026-01-01",
@@ -39,6 +41,7 @@ test("publish cannot apply changes before the current year", async ({ orm, seed 
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -46,7 +49,7 @@ test("publish cannot apply changes before the current year", async ({ orm, seed 
   });
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [draft],
       startDate: "2025-12-31",
@@ -62,6 +65,7 @@ test("an employee cannot publish terms", async ({ orm, seed }) => {
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -69,7 +73,7 @@ test("an employee cannot publish terms", async ({ orm, seed }) => {
   });
 
   await expect(
-    service.publishTerms(EMPLOYEE, {
+    publisher.publishTerms(EMPLOYEE, {
       termsId,
       versions: [draft],
       startDate: "2026-01-01",
@@ -82,7 +86,7 @@ test("publishing unknown terms is refused", async ({ orm }) => {
   const termsId = "00000000-0000-4000-8000-000000000001";
 
   await expect(
-    timeOffPolicyService(orm).publishTerms(OWNER, {
+    termsPublishService(orm).publishTerms(OWNER, {
       termsId,
       versions: [],
       startDate: "2026-01-01",
@@ -101,6 +105,7 @@ test("publish refuses a malformed employee id supplied alongside a valid terms i
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -108,7 +113,7 @@ test("publish refuses a malformed employee id supplied alongside a valid terms i
   });
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [draft],
       startDate: "2026-01-01",

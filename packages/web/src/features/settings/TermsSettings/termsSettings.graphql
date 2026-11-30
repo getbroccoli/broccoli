@@ -262,7 +262,7 @@ mutation CancelTermsTimeOffChange($input: TimeOffPolicyCancelChangeInput!) {
 }
 
 mutation PublishTerms($input: TermsPublishInput!) {
-  timeOff {
+  employees {
     publishTerms(input: $input) {
       terms {
         id

@@ -5,6 +5,7 @@ import {
   seedTermsPolicy,
   seedTimeOffType,
   test,
+  termsPublishService,
   timeOffPolicyService,
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
@@ -41,6 +42,7 @@ test("an unticked terms' overlapping plan does not block publishing to another s
   });
   const before = await repository.findAssignments({ termsIds: [termsId] });
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -51,7 +53,7 @@ test("an unticked terms' overlapping plan does not block publishing to another s
     },
   });
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-07-01",
@@ -80,6 +82,7 @@ test("a stale revision is refused before checking the newer draft's mid-year cou
   const repository = timeOffPolicyRepository(orm);
   const before = await repository.findAssignments({ termsIds: [termsId] });
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const first = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -96,7 +99,7 @@ test("a stale revision is refused before checking the newer draft's mid-year cou
   });
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [first],
       startDate: "2026-07-01",

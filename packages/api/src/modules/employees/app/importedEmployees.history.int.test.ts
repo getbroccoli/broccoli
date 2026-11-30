@@ -5,7 +5,7 @@ import {
   recordHistory,
   seedOwnWeek,
   test,
-  timeOffPolicyService,
+  termsPublishService,
   workingPatternService,
 } from "#test/support";
 import { workingPatternRepository } from "../db";
@@ -25,7 +25,7 @@ test("deleting all employees purges working pattern history", async ({ orm, seed
     minutes: [480, 480, 480, 480, 0, 0, 0],
     bankHolidayCalendar: "scotland",
   });
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
     versions: [{ id: draft.id, revision: draft.revision }],
     startDate: "2026-06-01",

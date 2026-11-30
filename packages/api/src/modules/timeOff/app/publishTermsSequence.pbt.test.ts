@@ -10,6 +10,7 @@ import {
   saveDrafts,
   seedTermsWithPeople,
   test,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
   transactWithTimeOffEvents,
@@ -32,6 +33,7 @@ test("property: after any publishes and cancels, allowances are up to date and m
   // Cancelling a week recalculates allowances through its event, as in production.
   const withEvents = transactWithTimeOffEvents(orm);
   const service = timeOffPolicyService(orm, { transact: withEvents });
+  const publisher = termsPublishService(orm, { transact: withEvents });
   const patterns = workingPatternService(orm, { transact: withEvents });
   const engine = timeOffService(orm);
   const ensure = (employeeIds: string[]) =>
@@ -50,15 +52,15 @@ test("property: after any publishes and cancels, allowances are up to date and m
       // Act
       for (const current of steps) {
         if (current.kind === "publish") {
-          await saveDrafts(orm, place.termsId, current.drafts);
-          const suggestions = await service.readPublishSuggestions(OWNER, {
+          const versions = await saveDrafts(orm, place.termsId, current.drafts);
+          const suggestions = await publisher.readPublishSuggestions(OWNER, {
             termsId: place.termsId,
             from: current.startDate,
           });
           const published = await expectOnlyRefusedAs(
-            service.publishTerms(OWNER, {
+            publisher.publishTerms(OWNER, {
               termsId: place.termsId,
-              versions: suggestions.versions,
+              versions,
               startDate: current.startDate,
               owners: suggestions.owners
                 .filter((_, index) => current.ticks[index])
@@ -66,11 +68,11 @@ test("property: after any publishes and cancels, allowances are up to date and m
             }),
             ["INVALID_INPUT:rules.balance:not_leave_year_start"],
           );
-          for (const { id, timeOffTypeId } of published ? [] : suggestions.versions) {
+          for (const version of published ? [] : versions) {
             // A refused publish leaves its drafts; drop them so the next step starts clean.
-            await (timeOffTypeId === null
-              ? patterns.discardWorkingPattern(OWNER, { versionId: id })
-              : service.discardTimeOffPolicy(OWNER, { versionId: id }));
+            await ("minutes" in version
+              ? patterns.discardWorkingPattern(OWNER, { versionId: version.id })
+              : service.discardTimeOffPolicy(OWNER, { versionId: version.id }));
           }
         } else {
           const { weekAssignments, ruleAssignments } = await readPublishedAssignments(orm, place);

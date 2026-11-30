@@ -9,6 +9,7 @@ import {
   giveTermsPolicies,
   seedTimeOffType,
   test,
+  termsPublishService,
   timeOffPolicyService,
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
@@ -27,6 +28,7 @@ test("changing rules writes one terms history line with both dated settings and 
   });
   const [policy] = await timeOffPolicyRepository(orm).findAll();
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const history = termsService(orm, { today: "2026-11-06" });
 
   const draft1 = await service.saveTimeOffPolicy(OWNER, {
@@ -38,7 +40,7 @@ test("changing rules writes one terms history line with both dated settings and 
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft1],
     startDate: "2026-01-01",
@@ -80,6 +82,7 @@ test("offering a type writes one terms history line with no old settings", async
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const history = termsService(orm, { today: "2026-11-06" });
 
   const draft2 = await service.saveTimeOffPolicy(OWNER, {
@@ -87,7 +90,7 @@ test("offering a type writes one terms history line with no old settings", async
     timeOffTypeId: type.id,
     rules: { balance: "no_balance" },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft2],
     startDate: "2026-07-01",
@@ -130,6 +133,7 @@ test("cancelling planned rules writes one terms history line with the cancelled 
   });
   const [policy] = await timeOffPolicyRepository(orm).findAll();
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const history = termsService(orm, { today: "2026-11-06" });
   const draft3 = await service.saveTimeOffPolicy(OWNER, {
     termsId,
@@ -140,7 +144,7 @@ test("cancelling planned rules writes one terms history line with the cancelled 
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft3],
     startDate: "2027-01-01",
@@ -198,6 +202,7 @@ test("publishing to a person's own assignment writes their history", async ({
     versionId: assignment!.versionId,
   });
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: assignment!.timeOffTypeId,
@@ -208,7 +213,7 @@ test("publishing to a person's own assignment writes their history", async ({
     },
   });
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-01-01",
@@ -252,6 +257,7 @@ test("publishing to a planned policy assignment records its own start date in te
     endDate: null,
   });
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -262,7 +268,7 @@ test("publishing to a planned policy assignment records its own start date in te
     },
   });
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-06-01",

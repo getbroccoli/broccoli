@@ -11,8 +11,7 @@ export function termsService(orm: Orm, { today = "2026-06-01" }: { today?: strin
     orm,
     transact: testTransactor(orm),
     logger: createLogger("silent"),
-    copyTermsParts: timeOffService(orm, { today }).copyTermsPolicies,
-    lockTermsParts: timeOffService(orm, { today }).lockPolicies,
+    termsParts: [timeOffService(orm, { today }).termsPart],
     today: () => calendarDate(today),
   });
 }

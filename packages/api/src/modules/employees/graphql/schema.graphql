@@ -206,6 +206,8 @@ type EmployeesMutations {
   cancelOwnWorkingWeekChange(
     input: EmployeeOwnWorkingWeekCancelChangeInput!
   ): EmployeeOwnWorkingWeekPayload!
+  "Publishes the terms' unpublished working week and every part's drafts, such as time off rules, and gives them from a date to the owners asked: these terms and others using what they replace. Each part refuses what its own rules forbid, such as a change to how a time off type counts partway through a leave year. Refused with a ConflictError when they were saved again since `versions` was read. Admins only."
+  publishTerms(input: TermsPublishInput!): TermsPublishPayload!
 }
 
 "A person's own week from a date: minutes worked each day and whose bank holidays apply."
@@ -502,6 +504,10 @@ type Terms implements AnyRecord {
   access: RecordAccess!
   "Why these terms cannot be deleted; null: they can."
   deleteBlocker: TermsDeleteBlocker
+  "Whether the terms have a working week or a part, such as time off rules, saved and not published yet. Admins only."
+  hasUnpublishedChanges: Boolean!
+  "What publishing the terms from `from` would do: everyone their unpublished working week and parts reach. Admins only."
+  publishSuggestions(from: Date!): PublishSuggestions!
 }
 
 enum TermsDeleteBlocker {
@@ -704,3 +710,52 @@ enum BankHolidayCalendar {
   SCOTLAND
   NORTHERN_IRELAND
 }
+
+"What publishing a set of terms from a date would do."
+type PublishSuggestions {
+  "These terms first, then every other set of terms or person using what a version replaces on that date."
+  owners: [PublishOwner!]!
+}
+
+"Terms or a person publishing can reach, with what they would get."
+type PublishOwner {
+  "Set for terms; null for a person."
+  termsId: ID
+  "Set for a person; null for terms."
+  employeeId: ID
+  "The terms' name, or the person's first and last name."
+  name: String!
+  "The unpublished versions they would get."
+  versionIds: [ID!]!
+  "The people it would reach, on some day from the date on, by name."
+  reached: [Employee!]!
+}
+
+"What publishing a set of terms takes: the unpublished versions it read, the date, and who gets them."
+input TermsPublishInput {
+  termsId: ID!
+  "Every unpublished version of the terms: their working week and each part's, such as time off rules."
+  versions: [TermsPublishVersionInput!]!
+  startDate: Date!
+  "Suggested owners to give the versions to; none publishes without giving them to anyone."
+  owners: [AssignmentOwnerInput!]!
+}
+
+input TermsPublishVersionInput {
+  id: ID!
+  revision: Int!
+}
+
+"Exactly one of a set of terms or a person."
+input AssignmentOwnerInput {
+  termsId: ID
+  employeeId: ID
+}
+
+"The terms as publishing left them, or why it was refused."
+type TermsPublishPayload {
+  terms: Terms
+  error: TermsPublishError
+}
+
+union TermsPublishError = InvalidInputError | ConflictError

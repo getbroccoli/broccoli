@@ -7,6 +7,7 @@ import {
   test,
   bookTimeOffService,
   whosOutService,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
 } from "#test/support";
@@ -27,12 +28,13 @@ test("previews no balance for a year whose policy stops counting", async ({
   });
   const termsId = await seed.defaultTermsId();
   const policies = timeOffPolicyService(orm, { today: "2026-11-09" });
+  const publisher = termsPublishService(orm, { today: "2026-11-09" });
   const draft = await policies.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: person.timeOffTypeId,
     rules: { balance: "no_balance" },
   });
-  await policies.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2027-01-01",

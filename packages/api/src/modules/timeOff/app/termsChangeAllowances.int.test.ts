@@ -6,6 +6,7 @@ import {
   readAllowances,
   termsService,
   test,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
   workingPatternService,
@@ -34,7 +35,8 @@ test("a December terms move splits Annual leave between the old and new terms an
     ({ timeOffType }) => timeOffType.typeKey === "annual_leave",
   )!.timeOffType;
   const policies = timeOffPolicyService(orm, { today: "2026-11-09" });
-  await policies.saveTimeOffPolicy(OWNER, {
+  const publisher = termsPublishService(orm, { today: "2026-11-09" });
+  const rules = await policies.saveTimeOffPolicy(OWNER, {
     termsId: scotland.id,
     timeOffTypeId: annual.id,
     rules: {
@@ -43,13 +45,9 @@ test("a December terms move splits Annual leave between the old and new terms an
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  const suggestions = await policies.readPublishSuggestions(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId: scotland.id,
-    from: "2026-01-01",
-  });
-  await policies.publishTerms(OWNER, {
-    termsId: scotland.id,
-    versions: suggestions.versions,
+    versions: [scotland.unpublishedWorkingWeek!, rules],
     startDate: "2026-01-01",
     owners: [{ termsId: scotland.id }],
   });

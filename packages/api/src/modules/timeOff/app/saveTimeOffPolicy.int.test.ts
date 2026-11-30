@@ -7,6 +7,7 @@ import {
   readTermsPolicies,
   seedTimeOffType,
   test,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
   termsService,
@@ -141,12 +142,13 @@ test("saving after publication leaves the published settings intact", async ({ o
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const first = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
     rules: { balance: "no_balance" },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [first],
     startDate: "2026-01-01",

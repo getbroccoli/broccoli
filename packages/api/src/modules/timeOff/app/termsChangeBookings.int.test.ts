@@ -13,6 +13,7 @@ import {
   test,
   type TestSeed,
   testTransactor,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
   workingPatternService,
@@ -120,6 +121,7 @@ test("refuses publishing a stop that would uncover an incoming employee's booked
   const termsId = await seed.terms("Scotland");
   await giveAnnualLeave(orm, termsId);
   const policies = timeOffPolicyService(orm, { today });
+  const publisher = termsPublishService(orm, { today });
   const stop = await policies.saveTimeOffStop(OWNER, { termsId, timeOffTypeId });
   const move = { employeeIds: [employeeId], termsId, startDate };
   const publish = { termsId, versions: [stop], owners: [{ termsId }], startDate };
@@ -127,7 +129,7 @@ test("refuses publishing a stop that would uncover an incoming employee's booked
   await expectConcurrentBookingConflict(
     orm,
     (pause) => termsChanges(orm, pause).changeTerms(OWNER, move),
-    () => policies.publishTerms(OWNER, publish),
+    () => publisher.publishTerms(OWNER, publish),
   );
 
   const rules = await timeOffService(orm, { today }).readPersonTimeOff(OWNER, {

@@ -9,7 +9,7 @@ import {
   calendarDate,
   giveTermsPolicies,
   readAllowances,
-  timeOffPolicyService,
+  termsPublishService,
 } from "#test/support";
 import { workingPatternRepository } from "../../db";
 
@@ -145,7 +145,7 @@ test("saving after publication creates a new version and never edits the publish
     minutes: [480, 480, 480, 480, 0, 0, 0],
     bankHolidayCalendar: "scotland",
   });
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
     versions: [{ id: first.id, revision: first.revision }],
     startDate: "2026-06-01",
@@ -211,8 +211,8 @@ test("saving before the first planned week starts keeps its pattern and replaces
     bankHolidayCalendar: "scotland",
   });
   const first = terms.unpublishedWorkingWeek!;
-  const publishing = timeOffPolicyService(orm);
-  await publishing.publishTerms(OWNER, {
+  const publisher = termsPublishService(orm);
+  await publisher.publishTerms(OWNER, {
     termsId: terms.id,
     versions: [first],
     startDate: "2026-07-01",
@@ -224,7 +224,7 @@ test("saving before the first planned week starts keeps its pattern and replaces
     minutes: [480, 480, 480, 480, 0, 0, 0],
     bankHolidayCalendar: "scotland",
   });
-  await publishing.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId: terms.id,
     versions: [draft],
     startDate: "2026-07-01",

@@ -8,7 +8,8 @@ import {
   seedWorkingPattern,
   termsService,
   test,
-  timeOffPolicyService,
+  termsPublishService,
+  timeOffService,
   workingPatternService,
 } from "#test/support";
 
@@ -37,7 +38,7 @@ test("publishing a working week keeps earlier days and a later unrelated assignm
     bankHolidayCalendar: "scotland",
   });
 
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-07-01",
@@ -99,13 +100,13 @@ test("publishing reaches a person using an older version of the same working pat
     startDate: "2026-01-01",
   });
   const patterns = workingPatternService(orm);
-  const policies = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const first = await patterns.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [420, 420, 420, 420, 420, 0, 0],
     bankHolidayCalendar: "england_and_wales",
   });
-  await policies.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [first],
     startDate: "2026-01-01",
@@ -117,7 +118,7 @@ test("publishing reaches a person using an older version of the same working pat
     bankHolidayCalendar: "scotland",
   });
 
-  await policies.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [next],
     startDate: "2026-07-01",
@@ -158,17 +159,21 @@ test("a clone suggests only itself for its copied working week and rules", async
   const member = await seed.employee({ startDate: "2025-01-01" });
   await seed.moveToTerms(member.id, clone.id);
 
-  const suggestions = await timeOffPolicyService(orm).readPublishSuggestions(OWNER, {
+  const week = (await termsService(orm).readTerms(OWNER, clone.id))!.unpublishedWorkingWeek!;
+  const rules = (await timeOffService(orm).readTermsTimeOff(OWNER, [clone.id]))
+    .get(clone.id)!
+    .find(({ unpublished }) => unpublished !== null)!.unpublished!;
+  const suggestions = await termsPublishService(orm).readPublishSuggestions(OWNER, {
     termsId: clone.id,
     from: "2026-06-01",
   });
 
-  expect(suggestions.versions).toHaveLength(2);
+  expect(suggestions.owners[0]!.versionIds).toHaveLength(2);
   expect(suggestions.owners).toEqual([
     {
       owner: { termsId: clone.id },
       name: "Senior staff",
-      versionIds: expect.arrayContaining(suggestions.versions.map(({ id }) => id)) as unknown,
+      versionIds: expect.arrayContaining([week.id, rules.id]) as unknown,
       reached: [member],
     },
   ]);

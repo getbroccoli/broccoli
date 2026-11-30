@@ -5,6 +5,7 @@ import {
   readAllowances,
   readTermsPolicies,
   test,
+  termsPublishService,
   timeOffPolicyService,
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
@@ -23,6 +24,7 @@ test("changing Annual leave from this year's start corrects the allowance and re
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   expect(await readAllowances(orm, employee.id)).toMatchObject([{ total: 20 }]);
 
   const draft1 = await service.saveTimeOffPolicy(OWNER, {
@@ -34,7 +36,7 @@ test("changing Annual leave from this year's start corrects the allowance and re
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft1],
     startDate: "2026-01-01",
@@ -69,6 +71,7 @@ test("planning next year's rules leaves this year's allowance untouched", async 
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const before = await readAllowances(orm, employee.id);
 
   const draft2 = await service.saveTimeOffPolicy(OWNER, {
@@ -80,7 +83,7 @@ test("planning next year's rules leaves this year's allowance untouched", async 
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft2],
     startDate: "2027-01-01",
@@ -110,6 +113,7 @@ test("changing rules in July splits this year's allowance at that date", async (
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
 
   const draft3 = await service.saveTimeOffPolicy(OWNER, {
     termsId,
@@ -120,7 +124,7 @@ test("changing rules in July splits this year's allowance at that date", async (
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft3],
     startDate: "2026-07-01",
@@ -159,6 +163,7 @@ test("publishing twice on the same date corrects allowances without editing publ
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const draft4 = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
@@ -168,7 +173,7 @@ test("publishing twice on the same date corrects allowances without editing publ
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft4],
     startDate: "2026-01-01",
@@ -185,7 +190,7 @@ test("publishing twice on the same date corrects allowances without editing publ
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft5],
     startDate: "2026-01-01",
@@ -232,6 +237,7 @@ test("publishing replaces later assignments of the same policy as well as the co
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const draft6 = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
@@ -241,7 +247,7 @@ test("publishing replaces later assignments of the same policy as well as the co
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft6],
     startDate: "2027-01-01",
@@ -257,7 +263,7 @@ test("publishing replaces later assignments of the same policy as well as the co
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft7],
     startDate: "2026-07-01",

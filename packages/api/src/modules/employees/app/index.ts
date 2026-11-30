@@ -44,12 +44,14 @@ export {
 } from "./employmentTerms/ownWorkingWeekService";
 export { employeeRecordType } from "./employeeRecordType";
 export { EMPLOYEE_TRIGGERING_EVENTS } from "./employeeTriggeringEvents";
+export { createTermsService, type TermsService } from "./employmentTerms/termsService";
+export type { PartReach, TermsPart, TermsPartPublish } from "./employmentTerms/termsPart";
 export {
-  type CopyTermsParts,
-  createTermsService,
-  type LockTermsParts,
-  type TermsService,
-} from "./employmentTerms/termsService";
+  createTermsPublishService,
+  type PublishSuggestions,
+  type PublishTermsInput,
+  type TermsPublishService,
+} from "./employmentTerms/termsPublishService";
 export { termsRecordType } from "./employmentTerms/termsRecordType";
 export type { DatedWorkingWeek, TermsOverview } from "./employmentTerms/readTermsOverviews";
 export {

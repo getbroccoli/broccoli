@@ -4,15 +4,15 @@ import type { SetupTermsInput } from "../../../core/instance";
 import type { ModuleDependencies } from "../../../core/moduleManifest";
 import { createRecordHistoryService } from "../../../core/records";
 import type { SecurityContext } from "../../../core/security";
-import { type CalendarDate, coversDate, todayInLondon } from "../../../utils";
+import { type CalendarDate, todayInLondon } from "../../../utils";
 import type { BankHolidayService } from "../../bankHolidays";
 import {
-  type CopyTermsParts,
   createEmployeeReadService,
   createEmployeeSetupService,
   createEmployeeWorkingPatternService,
   parseTermsSetup,
   SETUP_START_DATE,
+  type TermsPart,
   type TermsSetup,
   type TermsMovePreview,
 } from "../../employees";
@@ -33,6 +33,7 @@ import { listTimeOffTypes, type TimeOffTypeList } from "./listTimeOffTypes";
 import { readTermsTimeOff, type TimeOffWithPolicies } from "./readTermsTimeOff";
 import { type PersonTimeOff, readPersonTimeOff } from "./readPersonTimeOff";
 import { type EmployeeTimeOffType, readTimeOffTypes } from "./readTimeOffTypes";
+import { createTimeOffTermsPart } from "./timeOffTermsPart";
 import { changeType, createType, deleteType } from "./timeOffTypeIdentity";
 
 const employeeSetup = createEmployeeSetupService();
@@ -113,10 +114,10 @@ export interface TimeOffService {
    */
   resetTimeOff: (ctx: SecurityContext, tx: Tx) => Promise<void>;
   /**
-   * Gives cloned terms an unpublished copy of the rules the source terms have today for each type,
-   * under a policy of their own. Admins only.
+   * Time off rules as a part of terms: cloned terms get an unpublished copy of the rules the source
+   * has today for each type, and Publish publishes the terms' unpublished rules with their week.
    */
-  copyTermsPolicies: CopyTermsParts;
+  termsPart: TermsPart;
 }
 
 /** What turning time off on did; the terms ids are in the order of the input's terms. */
@@ -145,6 +146,10 @@ export function createTimeOffService({
   const employeeReads = engine.employeeReads;
   const ensureAllowances: TimeOffService["ensureAllowances"] = (_ctx, tx, input) =>
     ensureAllowancesOf(engine, tx, input);
+  const lockPolicies: TimeOffService["lockPolicies"] = async (ctx, tx) => {
+    ctx.requireSetupAccess("MANAGE_WORKSPACE");
+    await timeOffPolicyRepository(tx).lockPolicies();
+  };
   return {
     ensureAllowances,
     async turnOnTimeOff(ctx, tx, input) {
@@ -195,37 +200,18 @@ export function createTimeOffService({
     deleteType: (ctx, input) => deleteType(dependencies, ctx, input),
     listTimeOffTypes: (ctx) => listTimeOffTypes({ transact, today }, ctx),
     readTermsTimeOff: (ctx, termsIds) => readTermsTimeOff({ orm, today }, ctx, termsIds),
-    async lockPolicies(ctx, tx) {
-      ctx.requireSetupAccess("MANAGE_WORKSPACE");
-      await timeOffPolicyRepository(tx).lockPolicies();
-    },
+    lockPolicies,
     async resetTimeOff(ctx, tx) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       await timeOffPolicyRepository(tx).deleteAll();
       // Time off goes with its people; a reset leaves none of its notes or comments in history.
       await recordHistory.purge(tx, "time_off");
     },
-    async copyTermsPolicies(ctx, tx, { fromTermsId, toTermsId }) {
-      ctx.require("MANAGE_WORKSPACE");
-      const repository = timeOffPolicyRepository(tx);
-      // Held as every policy writer holds it, so no version changes between the reads below.
-      await repository.lockPolicies();
-      const versions = new Map(
-        (await repository.findAll()).flatMap(({ versions: all }) => all.map((v) => [v.id, v])),
-      );
-      const date = today();
-      for (const row of await repository.findAssignments({ termsIds: [fromTermsId] })) {
-        if (!coversDate(row, date)) {
-          continue;
-        }
-        const policyId = await repository.insertPolicy({ timeOffTypeId: row.timeOffTypeId });
-        await repository.insertVersion(policyId, {
-          ...versions.get(row.versionId)!,
-          status: "draft",
-          termsId: toTermsId,
-        });
-      }
-    },
+    termsPart: createTimeOffTermsPart({
+      employeeReads,
+      timeOff: { ensureAllowances, lockPolicies },
+      today,
+    }),
   };
 }
 

@@ -41,6 +41,7 @@ export { allowanceInputs, balanceOf, onTopPolicy, calculatedRowsOf } from "./all
 export { seedCurrentAnnualLeaveCard } from "./seedCurrentAnnualLeaveCard";
 export { calendarDate } from "./calendarDate";
 export { recordCloneService } from "./recordCloneService";
+export { termsPublishService } from "./termsPublishService";
 export { termsService } from "./termsService";
 export { seedNoTermsMove, seedBookedTermsDay } from "./seedNoTermsMove";
 export { seedTermsPeriods } from "./seedTerms";
