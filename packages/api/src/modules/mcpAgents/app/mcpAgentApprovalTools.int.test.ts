@@ -58,7 +58,10 @@ test("showApproval gives the holder a card with the request details and a decisi
 });
 
 test("approving on the card charges the requested days to Amira's leave", async ({ orm, seed }) => {
-  const { agentTools, managerAgent, task, requesterAgent } = await pendingRequest(orm, seed);
+  const { agentTools, leaveTools, managerAgent, task, requesterAgent } = await pendingRequest(
+    orm,
+    seed,
+  );
   const { token } = await agentTools.showApproval(managerAgent, { taskId: task.id, origin });
 
   const decision = await agentTools.decideApproval(managerAgent, {
@@ -72,7 +75,7 @@ test("approving on the card charges the requested days to Amira's leave", async 
     status: "DONE",
     result: { label: "Approve", comment: null },
   });
-  expect((await agentTools.myLeaveBalance(requesterAgent)).types).toMatchObject([{ used: 2.5 }]);
+  expect((await leaveTools.myLeaveBalance(requesterAgent)).types).toMatchObject([{ used: 2.5 }]);
 });
 
 test("rejecting on the card requires a comment", async ({ orm, seed }) => {

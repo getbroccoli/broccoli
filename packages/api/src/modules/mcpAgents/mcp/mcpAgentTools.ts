@@ -5,7 +5,7 @@ import type { AgentActivityOutcome, AgentActivityService } from "../../../core/a
 import { ApplicationError, invalidInput } from "../../../core/applicationError";
 import type { Logger } from "../../../core/logger";
 import type { SecurityContext } from "../../../core/security";
-import type { McpAgentToolService } from "../app";
+import type { McpAgentToolService, McpLeaveToolService } from "../app";
 import {
   APPROVAL_CARD_URI,
   DECIDE_APPROVAL,
@@ -19,7 +19,7 @@ import {
   WHO_AM_I,
 } from "./mcpAgentToolDefinitions";
 
-export { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
+export { LEAVE_TOOLS, MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
 
 /** The person an agent's call acts for, which agent it is, and where it reached Broccoli. */
 export interface AgentCaller {
@@ -35,10 +35,16 @@ const APPROVAL_CARD_HTML = readFileSync(new URL("./approvalCard.html", import.me
 export function registerMcpAgentTools(
   server: McpServer,
   caller: AgentCaller,
-  dependencies: { tools: McpAgentToolService; activity: AgentActivityService; logger: Logger },
+  dependencies: {
+    tools: McpAgentToolService;
+    /** Null in a build without time off: no leave tools. */
+    leave: McpLeaveToolService | null;
+    activity: AgentActivityService;
+    logger: Logger;
+  },
 ): void {
   const { ctx } = caller;
-  const { tools } = dependencies;
+  const { tools, leave } = dependencies;
   const run: Run = (call) => resultOf(call, caller, dependencies);
   server.registerTool("who_am_i", WHO_AM_I, () =>
     run({ tool: "who_am_i", answer: () => tools.whoAmI(ctx) }),
@@ -50,15 +56,9 @@ export function registerMcpAgentTools(
       countOf: (found) => found.people.length,
     }),
   );
-  server.registerTool("my_leave_balance", MY_LEAVE_BALANCE, () =>
-    run({ tool: "my_leave_balance", answer: () => tools.myLeaveBalance(ctx) }),
-  );
-  server.registerTool("preview_leave", PREVIEW_LEAVE, (input) =>
-    run({ tool: "preview_leave", answer: () => tools.previewLeave(ctx, input) }),
-  );
-  server.registerTool("request_leave", REQUEST_LEAVE, (input) =>
-    run({ tool: "request_leave", answer: () => tools.requestLeave(ctx, input) }),
-  );
+  if (leave) {
+    registerLeaveTools(server, { ctx, leave, run });
+  }
   server.registerTool("list_my_tasks", LIST_MY_TASKS, () =>
     run({
       tool: "list_my_tasks",
@@ -74,6 +74,22 @@ export function registerMcpAgentTools(
  * The approval card and its two tools: the model shows the card, and only the card decides, with
  * the one-time token Broccoli hands it beside the model's view.
  */
+/** Adds the leave tools: the caller's balance, a preview of their time off, and asking for it. */
+function registerLeaveTools(
+  server: McpServer,
+  { ctx, leave, run }: { ctx: SecurityContext; leave: McpLeaveToolService; run: Run },
+): void {
+  server.registerTool("my_leave_balance", MY_LEAVE_BALANCE, () =>
+    run({ tool: "my_leave_balance", answer: () => leave.myLeaveBalance(ctx) }),
+  );
+  server.registerTool("preview_leave", PREVIEW_LEAVE, (input) =>
+    run({ tool: "preview_leave", answer: () => leave.previewLeave(ctx, input) }),
+  );
+  server.registerTool("request_leave", REQUEST_LEAVE, (input) =>
+    run({ tool: "request_leave", answer: () => leave.requestLeave(ctx, input) }),
+  );
+}
+
 function registerApprovalTools(
   server: McpServer,
   { caller, tools, run }: { caller: AgentCaller; tools: McpAgentToolService; run: Run },

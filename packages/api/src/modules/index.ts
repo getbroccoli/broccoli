@@ -53,6 +53,9 @@ import {
   timeOffModule,
   timeOffRecordType,
 } from "./timeOff";
+import type { EnabledModules } from "./enabledModules";
+
+export { ENABLED_MODULES, type EnabledModules } from "./enabledModules";
 
 const employeeSetup = createEmployeeSetupService();
 
@@ -66,13 +69,23 @@ export interface ModuleSettings {
   broccoliAiUrl: string;
   /** Resend's API, for an owner who chose to send email with their Resend key. */
   resendApiUrl: string;
+  /** The modules this build runs, of those it may leave out. */
+  enabledModules: EnabledModules;
 }
 
 /** Every module of the API, each given only the dependencies it uses. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
 export function createModules(
   core: ModuleDependencies,
-  { deployment, brandLookupUrl, slack, openRouter, broccoliAiUrl, resendApiUrl }: ModuleSettings,
+  {
+    deployment,
+    brandLookupUrl,
+    slack,
+    openRouter,
+    broccoliAiUrl,
+    resendApiUrl,
+    enabledModules,
+  }: ModuleSettings,
 ): Modules {
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, slack });
@@ -83,13 +96,13 @@ export function createModules(
   const bankHolidays = createBankHolidayService({
     bankHolidaySource: createStaticBankHolidaySource(),
   });
-  const timeOff = createTimeOffService({ ...core, bankHolidays });
+  const timeOff = enabledModules.timeOff ? createTimeOffService({ ...core, bankHolidays }) : null;
   const tasks = createTaskService(core);
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = {
     employee: employeeRecordType(core.orm),
     task: taskRecordType(core.orm),
-    time_off: timeOffRecordType(core.orm),
+    ...(timeOff && { time_off: timeOffRecordType(core.orm) }),
   };
   const notificationPeople = createNotificationPeopleAdapter(core);
   const system = PrincipalSecurityContext.system();
@@ -127,14 +140,14 @@ export function createModules(
   // Every path that clears the people resets time off, processes and tasks too, back to a fresh workspace.
   const deleteAllEmployees: typeof employeeSetup.deleteAllEmployees = async (ctx, tx) => {
     // The policies' lock first: turning time off on holds it while its allowances wait on employee rows.
-    await timeOff.lockPolicies(ctx, tx);
+    await timeOff?.lockPolicies(ctx, tx);
     // Then the processes: a run's start locks its process before it creates tasks.
     await processes.lockProcesses(ctx, tx);
     // Then the tasks: a task change can create tasks for employees before it commits.
     await tasks.lockTasks(ctx, tx);
     // Employees next: their assignments, allowances and ledger lines point at the policies.
     await employeeSetup.deleteAllEmployees(ctx, tx);
-    await timeOff.resetTimeOff(ctx, tx);
+    await timeOff?.resetTimeOff(ctx, tx);
     await processes.resetProcesses(ctx, tx);
     await tasks.resetTasks(ctx, tx);
   };
@@ -152,9 +165,25 @@ export function createModules(
     originalFileReader: aiSettings.originalFileReader,
     prepareDemoFill: createDemoFillService({ timeOff, tasks }).prepareDemoFill,
     invites,
-    turnOnTimeOff: timeOff.turnOnTimeOff,
+    turnOnTimeOff: timeOff?.turnOnTimeOff ?? null,
     deleteAllEmployees,
   });
+  const timeOffManifests = timeOff
+    ? [
+        timeOffModule({
+          ...core,
+          timeOff,
+          bankHolidays,
+          approvals,
+          tasks,
+          timeOffSetup: createTimeOffSetupService({
+            ...core,
+            decisions: aiSettings.decisions,
+            bankHolidays,
+          }),
+        }),
+      ]
+    : [];
   const manifests = [
     systemModule({
       ...core,
@@ -170,7 +199,7 @@ export function createModules(
       ...core,
       mode: deployment.mode,
       invites,
-      termsParts: [createTermsPartAdapter({ orm: core.orm, timeOff })],
+      termsParts: timeOff ? [createTermsPartAdapter({ orm: core.orm, timeOff })] : [],
     }),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),
@@ -178,18 +207,7 @@ export function createModules(
     importsModule(importServices),
     externalAgentsModule({ ...core, mode: deployment.mode, imports: importServices }),
     mcpAgentsModule({ ...core, timeOff, bankHolidays, approvals, tasks }),
-    timeOffModule({
-      ...core,
-      timeOff,
-      bankHolidays,
-      approvals,
-      tasks,
-      timeOffSetup: createTimeOffSetupService({
-        ...core,
-        decisions: aiSettings.decisions,
-        bankHolidays,
-      }),
-    }),
+    ...timeOffManifests,
     tasksModule({ orm: core.orm, tasks }),
     processesModule({ logger: core.logger, processes }),
     notificationsModule({ logger: core.logger, notifications }),

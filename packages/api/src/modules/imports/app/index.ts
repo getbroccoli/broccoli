@@ -73,7 +73,8 @@ export function createImportServices({
   jobs: JobQueue;
   prepareDemoFill: () => Promise<DemoFill>;
   invites: SetupInvites;
-  turnOnTimeOff: TurnOnTimeOff;
+  /** Null in a build without time off. */
+  turnOnTimeOff: TurnOnTimeOff | null;
   deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
 }): ImportServices {
   const readUpload = createUploadReader();

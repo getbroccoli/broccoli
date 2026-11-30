@@ -1,7 +1,7 @@
 import { loadEnv } from "./core/env";
 import { createLogger } from "./core/logger";
 import { startServer } from "./core/server";
-import { createModules } from "./modules";
+import { createModules, ENABLED_MODULES } from "./modules";
 
 const env = loadEnv();
 const logger = createLogger(env.logLevel);
@@ -13,6 +13,7 @@ const server = await startServer(env, logger, (core) =>
     openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
     broccoliAiUrl: env.broccoliAiUrl,
     resendApiUrl: "https://api.resend.com",
+    enabledModules: ENABLED_MODULES,
   }),
 );
 logger.info({ url: server.url }, "Broccoli API listening");

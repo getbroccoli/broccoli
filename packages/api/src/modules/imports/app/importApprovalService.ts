@@ -1,4 +1,4 @@
-import { ApplicationError } from "../../../core/applicationError";
+import { ApplicationError, invalidInput } from "../../../core/applicationError";
 import type { Tx } from "../../../core/db";
 import {
   type AddApprovedPeople,
@@ -71,7 +71,8 @@ export function createImportApprovalService({
   deleteAllEmployees,
 }: Pick<ModuleDependencies, "transact" | "logger"> & {
   invites: SetupInvites;
-  turnOnTimeOff: TurnOnTimeOff;
+  /** Null in a build without time off, which refuses a time off choice. */
+  turnOnTimeOff: TurnOnTimeOff | null;
   /** Deletes every employee and what goes with them, such as the terms' time off policies. */
   deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
 }): ImportApprovalService {
@@ -143,19 +144,19 @@ export function createImportApprovalService({
  * the invites they chose to send.
  */
 async function addApprovedPeople(
-  { invites, turnOnTimeOff }: { invites: SetupInvites; turnOnTimeOff: TurnOnTimeOff },
+  { invites, turnOnTimeOff }: { invites: SetupInvites; turnOnTimeOff: TurnOnTimeOff | null },
   ctx: SecurityContext,
   tx: Tx,
   finish: SetupFinish,
 ): Promise<SetupInvite[]> {
   requireImportAccess(ctx);
+  // Before any lock or read: a build without time off refuses the choice outright.
+  refuseUnofferedTimeOff(finish, turnOnTimeOff);
   await lockImport(tx);
   const review = await readImportReview(ctx, tx);
   const { readyEmployees, managers } = review;
-  if (finish.timeOff) {
-    // Locations already have their terms when the new people join them.
-    await turnOnTimeOff(ctx, tx, finish.timeOff);
-  }
+  // Locations already have their terms when the new people join them.
+  await turnOnChosenTimeOff(turnOnTimeOff, ctx, tx, finish.timeOff);
   const { idsByEmail, ...counts } = await createApprovedEmployees(ctx, tx, review, finish);
   const idOf = (employee: { values: { email: { value: string | null } } }) =>
     idsByEmail.get(employee.values.email.value?.toLowerCase() ?? "");
@@ -216,4 +217,23 @@ function createApprovedEmployees(
     })),
     { kind: "ADDED_FROM_IMPORT" },
   );
+}
+
+/** Refuses a time off choice as invalid input in a build without time off. */
+function refuseUnofferedTimeOff(finish: SetupFinish, turnOnTimeOff: TurnOnTimeOff | null): void {
+  if (finish.timeOff && !turnOnTimeOff) {
+    throw invalidInput([{ field: "timeOff", code: "not_offered" }]);
+  }
+}
+
+/** Turns time off on as the owner chose; nothing without a choice. */
+async function turnOnChosenTimeOff(
+  turnOnTimeOff: TurnOnTimeOff | null,
+  ctx: SecurityContext,
+  tx: Tx,
+  choice: SetupTermsInput | null | undefined,
+): Promise<void> {
+  if (choice && turnOnTimeOff) {
+    await turnOnTimeOff(ctx, tx, choice);
+  }
 }

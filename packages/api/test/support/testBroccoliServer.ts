@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Deployment } from "../../src/core/env";
 import { createLogger, type Logger } from "../../src/core/logger";
 import { startServer, type RunningServer } from "../../src/core/server";
-import { createModules } from "../../src/modules";
+import { createModules, type EnabledModules } from "../../src/modules";
 
 export interface Readiness {
   httpStatus: number;
@@ -17,6 +17,7 @@ const STARTUP_TIMEOUT_MS = 10_000;
 const POLL_INTERVAL_MS = 25;
 
 export interface TestBroccoliServerOptions {
+  enabledModules?: EnabledModules;
   /** Captures application logs when a test checks what a failure exposes. */
   logger?: Logger;
   webDir?: string;
@@ -34,12 +35,13 @@ export interface TestBroccoliServerOptions {
 }
 
 /**
- * Starts Broccoli itself, the real API with every module, on a free port and a test
+ * Starts Broccoli itself, the real API, on a free port and a test
  * database. End-to-end tests reach it through `TestEnv`.
  */
 export async function startTestBroccoliServer(
   databaseUrl: string,
   {
+    enabledModules = { timeOff: true },
     logger = createLogger("silent"),
     webDir,
     dataDir,
@@ -74,6 +76,7 @@ export async function startTestBroccoliServer(
     logger,
     (core) =>
       createModules(core, {
+        enabledModules,
         deployment,
         brandLookupUrl,
         broccoliAiUrl,

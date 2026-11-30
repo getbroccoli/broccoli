@@ -9,12 +9,12 @@ import type { ModuleDependencies, ModuleManifest } from "../../core/moduleManife
 import type { TaskService } from "../../core/tasks";
 import type { BankHolidayService } from "../bankHolidays";
 import type { TimeOffService } from "../timeOff";
-import { createMcpAgentToolService } from "./app";
+import { createMcpAgentToolService, createMcpLeaveToolService } from "./app";
 import { createResolvers } from "./graphql";
 import { mcpAgentRouter } from "./mcp";
 
 // Public values.
-export { createMcpAgentToolService } from "./app";
+export { createMcpAgentToolService, createMcpLeaveToolService } from "./app";
 
 /**
  * A person's own agent, such as Claude, ChatGPT, Claude Code or Codex, connected over MCP: it
@@ -22,7 +22,8 @@ export { createMcpAgentToolService } from "./app";
  */
 export function mcpAgentsModule(
   dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
-    timeOff: TimeOffService;
+    /** Null in a build without time off: agents get no leave tools. */
+    timeOff: TimeOffService | null;
     bankHolidays: BankHolidayService;
     approvals: Pick<ApprovalService, "requestApproval" | "cancelApproval">;
     tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone">;
@@ -30,13 +31,15 @@ export function mcpAgentsModule(
 ): ModuleManifest {
   const { logger } = dependencies;
   const tools = createMcpAgentToolService(dependencies);
+  const { timeOff } = dependencies;
+  const leave = timeOff ? createMcpLeaveToolService({ ...dependencies, timeOff }) : null;
   const activity = createAgentActivityService(dependencies);
   return {
     name: "mcpAgents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
     resolvers: createResolvers(createAgentConnectionService(dependencies), activity),
     router: (_resolveSecurity, publicOrigin, resolveAgentSecurity) =>
-      mcpAgentRouter(publicOrigin, resolveAgentSecurity, { tools, activity, logger }),
+      mcpAgentRouter(publicOrigin, resolveAgentSecurity, { tools, leave, activity, logger }),
     jobs: deleteOldAgentActivityJob({ activity, logger }),
   };
 }
