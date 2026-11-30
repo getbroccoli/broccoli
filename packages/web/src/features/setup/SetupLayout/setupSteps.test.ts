@@ -1,14 +1,24 @@
 import { isRedirect } from "@tanstack/react-router";
 import { assert, expect, it } from "vitest";
 
+import type { Mode } from "@/__generated__/graphql";
+
 import {
   nextPage,
   previousPage,
   requireFinishedSetup,
   requireSetupPage,
+  type SetupFlow,
   setupStepPage,
   stepViews,
 } from "./setupSteps";
+
+/** A setup flow in a build with time off. */
+const flow = (mode: Mode, hasOwner: boolean): SetupFlow => ({
+  mode,
+  hasOwner,
+  enabledModules: new Set(["timeOff"]),
+});
 
 it.each([
   ["COMPANY", "SELF_HOSTED", "/setup/company"],
@@ -20,7 +30,7 @@ it.each([
   ["READY", "MANAGED", "/setup/time-off"],
   ["DONE", "MANAGED", "/"],
 ] as const)("enters %s in %s through %s", (step, mode, expected) => {
-  expect(setupStepPage(step, { mode, hasOwner: mode === "MANAGED" })).toBe(expected);
+  expect(setupStepPage(step, flow(mode, mode === "MANAGED"))).toBe(expected);
 });
 
 it.each([
@@ -38,7 +48,7 @@ it.each([
   ["who", "MANAGED", "/setup/time-off"],
   ["ready", "MANAGED", "/setup/who"],
 ] as const)("gives %s in %s the Back destination %s", (page, mode, expected) => {
-  expect(previousPage(page, { mode, hasOwner: mode === "MANAGED" })).toBe(expected);
+  expect(previousPage(page, flow(mode, mode === "MANAGED"))).toBe(expected);
 });
 
 it.each([
@@ -56,7 +66,7 @@ it.each([
   ["who", "MANAGED", "/setup/ready"],
   ["ready", "MANAGED", "/"],
 ] as const)("continues from %s in %s to %s", (page, mode, expected) => {
-  expect(nextPage(page, { mode, hasOwner: mode === "MANAGED" })).toBe(expected);
+  expect(nextPage(page, flow(mode, mode === "MANAGED"))).toBe(expected);
 });
 
 it.each([
@@ -66,14 +76,14 @@ it.each([
   ["who", "/setup/ready"],
   ["ready", "/"],
 ] as const)("continues from %s after reset to %s", (page, destination) => {
-  expect(nextPage(page, { mode: "SELF_HOSTED", hasOwner: true })).toBe(destination);
+  expect(nextPage(page, flow("SELF_HOSTED", true))).toBe(destination);
 });
 
 it("shows setup confirmation instead of account creation after reset", () => {
-  const steps = stepViews("ready", { mode: "SELF_HOSTED", hasOwner: true });
+  const steps = stepViews("ready", flow("SELF_HOSTED", true));
 
   expect(steps.map(({ id }) => id)).toEqual(["company", "ai", "people", "timeOff", "who", "ready"]);
-  expect(previousPage("ready", { mode: "SELF_HOSTED", hasOwner: true })).toBe("/setup/who");
+  expect(previousPage("ready", flow("SELF_HOSTED", true))).toBe("/setup/who");
 });
 
 it("sends a signed-out visitor without setup to login with their destination", () => {
@@ -86,7 +96,7 @@ it("sends a signed-out visitor without setup to login with their destination", (
         me: null,
         holdsSetup: false,
         setupStep: "COMPANY",
-        setupFlow: { mode: "SELF_HOSTED", hasOwner: false },
+        setupFlow: flow("SELF_HOSTED", false),
       },
       location: { href },
     });
@@ -125,7 +135,12 @@ it.each([
   "opens %s at %s in %s for an authorized visitor",
   (page, setupStep, mode, me, holdsSetup) => {
     const result = requireSetupPage(page, {
-      context: { me, holdsSetup, setupStep, setupFlow: { mode, hasOwner: !!me } },
+      context: {
+        me,
+        holdsSetup,
+        setupStep,
+        setupFlow: flow(mode, !!me),
+      },
       location: { href: "/setup" },
     });
 
@@ -146,7 +161,12 @@ it.each([
 
     try {
       requireSetupPage(page, {
-        context: { me, holdsSetup, setupStep, setupFlow: { mode, hasOwner: !!me } },
+        context: {
+          me,
+          holdsSetup,
+          setupStep,
+          setupFlow: flow(mode, !!me),
+        },
         location: { href: "/setup" },
       });
     } catch (error) {
@@ -166,7 +186,7 @@ it("returns the signed-in user when setup is done", () => {
       me,
       holdsSetup: false,
       setupStep: "DONE",
-      setupFlow: { mode: "SELF_HOSTED", hasOwner: true },
+      setupFlow: flow("SELF_HOSTED", true),
     },
     location: { href: "/people" },
   });
@@ -191,7 +211,7 @@ it.each([
           me: { id: "owner" },
           holdsSetup: false,
           setupStep,
-          setupFlow: { mode, hasOwner: true },
+          setupFlow: flow(mode, true),
         },
         location: { href: "/people" },
       });
@@ -218,7 +238,7 @@ it.each([
         me: null,
         holdsSetup,
         setupStep,
-        setupFlow: { mode: "SELF_HOSTED", hasOwner: false },
+        setupFlow: flow("SELF_HOSTED", false),
       },
       location: { href },
     });
@@ -261,7 +281,7 @@ it.each([
 ] as const)(
   "marks the steps and People pages while on %s in %s",
   (page, mode, states, peopleStates) => {
-    const steps = stepViews(page, { mode, hasOwner: mode === "MANAGED" });
+    const steps = stepViews(page, flow(mode, mode === "MANAGED"));
 
     expect(steps.map(({ id }) => id)).toEqual(
       mode === "SELF_HOSTED"
@@ -278,7 +298,7 @@ it.each([
 it.each(["SELF_HOSTED", "MANAGED"] as const)(
   "gives Time off and Who their own steps in %s",
   (mode) => {
-    const timeOff = stepViews("timeOff", { mode, hasOwner: mode === "MANAGED" });
+    const timeOff = stepViews("timeOff", flow(mode, mode === "MANAGED"));
     expect(timeOff.map(({ id }) => id)).toEqual(
       mode === "SELF_HOSTED"
         ? ["company", "ai", "people", "timeOff", "who", "owner"]
@@ -296,7 +316,7 @@ it.each(["SELF_HOSTED", "MANAGED"] as const)(
       pages: [],
     });
 
-    const who = stepViews("who", { mode, hasOwner: mode === "MANAGED" });
+    const who = stepViews("who", flow(mode, mode === "MANAGED"));
     expect(who.find(({ id }) => id === "timeOff")).toMatchObject({
       id: "timeOff",
       state: "done",

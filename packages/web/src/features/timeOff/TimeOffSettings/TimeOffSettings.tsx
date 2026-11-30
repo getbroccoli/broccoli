@@ -5,7 +5,7 @@ import { useState } from "react";
 import { TimeOffSettingsDocument } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 
 import { AddTimeOffTypeDialog } from "./AddTimeOffTypeDialog";
 import { TimeOffTypeTable } from "./TimeOffTypeTable";

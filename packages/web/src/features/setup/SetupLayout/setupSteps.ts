@@ -97,10 +97,15 @@ const READY = {
 /** Where setup ends: Today. */
 const FINISHED: SetupPath = "/";
 
-/** Setup's pages depend on whether its last step creates an owner or uses the existing account. */
+/**
+ * Setup's pages depend on whether its last step creates an owner or uses the existing account,
+ * and on whether the build has time off.
+ */
 export interface SetupFlow {
   mode: Mode;
   hasOwner: boolean;
+  /** The modules the build runs, as `enabledModules` names them. */
+  enabledModules: ReadonlySet<string>;
 }
 
 type Page =
@@ -208,11 +213,16 @@ interface Gate<Me> {
   location: { href: string };
 }
 
-function stepsOf({ mode, hasOwner }: SetupFlow): readonly (PageDefinition | StepDefinition)[] {
+function stepsOf({
+  mode,
+  hasOwner,
+  enabledModules,
+}: SetupFlow): readonly (PageDefinition | StepDefinition)[] {
   const first = mode === "SELF_HOSTED" ? [COMPANY, AI, PEOPLE] : [COMPANY, PEOPLE];
+  const timeOff = enabledModules.has("timeOff");
   return hasOwner
-    ? [...first, TIME_OFF_WITH_OWNER, WHO_WITH_OWNER, READY]
-    : [...first, TIME_OFF_SELF_HOSTED, WHO_SELF_HOSTED, OWNER];
+    ? [...first, ...(timeOff ? [TIME_OFF_WITH_OWNER] : []), WHO_WITH_OWNER, READY]
+    : [...first, ...(timeOff ? [TIME_OFF_SELF_HOSTED] : []), WHO_SELF_HOSTED, OWNER];
 }
 
 function pagesOf(flow: SetupFlow): readonly PageDefinition[] {

@@ -1,4 +1,5 @@
 import { useQuery } from "@apollo/client/react";
+import { useRouteContext } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
 import {
@@ -100,9 +101,15 @@ export function useSetupInvites(
       ownerEmployeeKey: search.me ?? null,
       inviteAudience: search.audience,
       inviteNote: byEmail ? note.trim() || null : null,
-      timeOff: readTimeOffSetup().timeOff ?? null,
+      timeOff: useChosenTimeOff(),
     },
     finish,
     linksDialog,
   };
+}
+
+/** The time off the owner chose; a choice kept from a build with time off never reaches one without. */
+function useChosenTimeOff() {
+  const { enabledModules } = useRouteContext({ from: "__root__" });
+  return enabledModules.has("timeOff") ? (readTimeOffSetup().timeOff ?? null) : null;
 }
