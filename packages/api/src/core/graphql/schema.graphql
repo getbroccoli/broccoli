@@ -82,6 +82,6 @@ type EnabledModule {
 }
 
 extend type Query {
-  "Every module this build runs, those without GraphQL fields too; a build may leave some out, such as time off. Needs a session."
+  "Every module this build runs, those without GraphQL fields too; a build may leave some out, such as time off. Needs a signed-in or setup session."
   enabledModules: [EnabledModule!]!
 }
