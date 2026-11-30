@@ -435,13 +435,6 @@ enum TimeOffBalanceKind {
   NO_BALANCE
 }
 
-"Whose bank holidays apply: one nation's, as GOV.UK publishes them."
-enum BankHolidayCalendar {
-  ENGLAND_AND_WALES
-  SCOTLAND
-  NORTHERN_IRELAND
-}
-
 "A UK working week an owner picks for terms when turning time off on."
 enum StandardWorkingWeek {
   "Monday to Friday, 7.5 hours a day: the week a fresh workspace starts with."
@@ -893,4 +886,9 @@ type PersonTimeOffRules {
 # Time off is a record type.
 enum RecordType {
   TIME_OFF
+}
+
+extend input SetupCompleteInput {
+  "How to turn time off on as setup finishes; none leaves it off."
+  timeOff: TurnOnTimeOffInput
 }

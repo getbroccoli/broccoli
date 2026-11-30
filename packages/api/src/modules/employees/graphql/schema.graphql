@@ -697,3 +697,10 @@ extend type Task {
   "Null once that person is removed."
   doneBy: Employee
 }
+
+"Whose bank holidays apply: one nation's, as GOV.UK publishes them."
+enum BankHolidayCalendar {
+  ENGLAND_AND_WALES
+  SCOTLAND
+  NORTHERN_IRELAND
+}
