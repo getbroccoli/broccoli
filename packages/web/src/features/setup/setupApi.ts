@@ -31,7 +31,8 @@ export interface OwnerSetupChoices {
   ownerEmployeeKey: string | null;
   inviteAudience: SetupInviteAudience;
   inviteNote: string | null;
-  timeOff: TurnOnTimeOffInput | null;
+  /** Left out in a build without time off. */
+  timeOff?: TurnOnTimeOffInput | null;
 }
 
 /** An invite setup sent; the link only when the owner copies it. */

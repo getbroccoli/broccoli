@@ -41,7 +41,8 @@ export interface SetupInvites {
     ownerEmployeeKey: string | null;
     inviteAudience: SetupInviteAudience;
     inviteNote: string | null;
-    timeOff: TurnOnTimeOffInput | null;
+    /** Left out in a build without time off, whose setup input has no such field. */
+    timeOff?: TurnOnTimeOffInput | null;
   };
   /** Waits until the owner has copied the links, or toasts how many emails went. */
   finish: (invites: readonly SentSetupInvite[]) => Promise<void>;
@@ -101,15 +102,18 @@ export function useSetupInvites(
       ownerEmployeeKey: search.me ?? null,
       inviteAudience: search.audience,
       inviteNote: byEmail ? note.trim() || null : null,
-      timeOff: useChosenTimeOff(),
+      ...useChosenTimeOff(),
     },
     finish,
     linksDialog,
   };
 }
 
-/** The time off the owner chose; a choice kept from a build with time off never reaches one without. */
+/**
+ * The time off the owner chose, as a `timeOff` choice; none in a build without time off, whose
+ * setup input has no such field, so a choice kept from a build with it never reaches one without.
+ */
 function useChosenTimeOff() {
   const { enabledModules } = useRouteContext({ from: "__root__" });
-  return enabledModules.has("timeOff") ? (readTimeOffSetup().timeOff ?? null) : null;
+  return enabledModules.has("timeOff") ? { timeOff: readTimeOffSetup().timeOff ?? null } : {};
 }
