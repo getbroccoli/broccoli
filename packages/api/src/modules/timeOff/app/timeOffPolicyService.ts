@@ -72,7 +72,7 @@ export function createTimeOffPolicyService({
   today = todayInLondon,
 }: Dependencies): TimeOffPolicyService {
   const employeeReads = createEmployeeReadService({ orm });
-  const publishing = {
+  const stops = {
     transact,
     logger,
     today,
@@ -128,7 +128,7 @@ export function createTimeOffPolicyService({
       );
     },
 
-    saveTimeOffStop: (ctx, input) => saveTimeOffStop(publishing, ctx, input),
+    saveTimeOffStop: (ctx, input) => saveTimeOffStop(stops, ctx, input),
 
     async cancelPolicyChange(ctx, input) {
       ctx.require("MANAGE_WORKSPACE");
@@ -174,7 +174,7 @@ export function createTimeOffPolicyService({
       );
     },
 
-    cancelPolicyStop: (ctx, input) => cancelPolicyStop(publishing, ctx, input),
+    cancelPolicyStop: (ctx, input) => cancelPolicyStop(stops, ctx, input),
   };
 }
 
