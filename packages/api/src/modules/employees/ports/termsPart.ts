@@ -5,11 +5,11 @@ import type { AssignmentOwner } from "../domain";
 
 /** Another module's part of a set of terms, such as time off rules: locked, copied and published with them; that module fills it. */
 export interface TermsPartPort {
-  /** Locks the part's rows before a terms change writes, as publishing and deleting terms take them. */
+  /** Holds back changes to the part until the transaction ends, before a terms change writes. */
   lockForWrites(ctx: SecurityContext, tx: Tx): Promise<void>;
-  /** Locks the part's rows for a consistent read of what publishing would do. */
+  /** Keeps the part from changing until the transaction ends, for a consistent read of what publishing would do. */
   lockForReads(tx: Tx): Promise<void>;
-  /** Copies the source terms' rows of this part onto a clone. */
+  /** Gives a clone unpublished drafts of what the source has in effect today; planned changes stay behind. */
   copy(
     ctx: SecurityContext,
     tx: Tx,
@@ -40,7 +40,7 @@ export interface TermsPartPublish {
   /** Every owner besides the terms that a version would reach. */
   owners: AssignmentOwner[];
   /** Refuses giving the versions to `owners` when the part's own rules forbid it. */
-  refuse(owners: readonly AssignmentOwner[]): void;
+  refuse(owners: readonly AssignmentOwner[]): Promise<void>;
   /**
    * Publishes the versions to `owners` from `from`, after the working week reached
    * `weekEmployeeIds`; returns counts for the publish log.

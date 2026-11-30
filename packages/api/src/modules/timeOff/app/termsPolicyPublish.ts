@@ -1,4 +1,4 @@
-import type { Orm, Tx } from "../../../core/db";
+import type { Tx } from "../../../core/db";
 import type { SecurityContext } from "../../../core/security";
 import { type CalendarDate, coversDate } from "../../../utils";
 import {
@@ -28,9 +28,11 @@ interface PolicyPublishDependencies {
 
 /** Gives the clone an unpublished copy of the rules the source terms have on `date`, each under a policy of its own. */
 export async function copyTermsPolicies(
+  ctx: SecurityContext,
   tx: Tx,
   { fromTermsId, toTermsId, date }: { fromTermsId: string; toTermsId: string; date: CalendarDate },
 ): Promise<void> {
+  ctx.require("MANAGE_WORKSPACE");
   const repository = timeOffPolicyRepository(tx);
   // Held as every policy writer holds it, so no version changes between the reads below.
   await repository.lockPolicies();
@@ -48,17 +50,6 @@ export async function copyTermsPolicies(
       termsId: toTermsId,
     });
   }
-}
-
-/** The terms among `termsIds` with unpublished time off rules or stops. */
-export async function readTermsWithPolicyDrafts(
-  db: Orm | Tx,
-  termsIds: readonly string[],
-): Promise<Set<string>> {
-  const drafts = (await timeOffPolicyRepository(db).findAll())
-    .flatMap(({ versions }) => versions)
-    .filter(({ status, termsId }) => status === "draft" && termsId && termsIds.includes(termsId));
-  return new Set(drafts.map(({ termsId }) => termsId!));
 }
 
 /** Each owner the terms' unpublished rules would reach from `from`, with whom they reach. */
@@ -87,11 +78,11 @@ export async function planPolicyPublish(
   { termsId, from }: { termsId: string; from: CalendarDate },
 ): Promise<TermsPartPublish> {
   const policies = await planPolicies(tx, termsId, from);
-  const allPolicies = await timeOffPolicyRepository(tx).findAll();
   return {
     versions: policies.map(({ version }) => version),
     owners: policies.flatMap((publish) => publish.owners.map(({ owner }) => owner)),
-    refuse(owners) {
+    async refuse(owners) {
+      const allPolicies = await timeOffPolicyRepository(tx).findAll();
       for (const publish of policies) refuseCountsChangesOf(publish, owners, allPolicies);
     },
     apply: (ctx, publishTx, input) =>

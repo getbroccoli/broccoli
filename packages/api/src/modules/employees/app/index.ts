@@ -48,8 +48,6 @@ export { createTermsService, type TermsService } from "./employmentTerms/termsSe
 export {
   createTermsPublishService,
   existingTerms,
-  type PublishSuggestions,
-  type PublishTermsInput,
   type TermsPublishService,
 } from "./employmentTerms/termsPublishService";
 export { termsRecordType } from "./employmentTerms/termsRecordType";

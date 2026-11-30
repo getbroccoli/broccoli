@@ -102,7 +102,7 @@ export function createTermsPublishService({
           ...(week ? [week.version] : []),
           ...parts.flatMap(({ versions }) => versions),
         ]);
-        for (const part of parts) part.refuse(owners);
+        for (const part of parts) await part.refuse(owners);
         refuseUnsuggestedOwners(owners, [
           { termsId },
           ...(week?.owners.map(({ owner }) => owner) ?? []),

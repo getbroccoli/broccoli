@@ -206,7 +206,7 @@ type EmployeesMutations {
   cancelOwnWorkingWeekChange(
     input: EmployeeOwnWorkingWeekCancelChangeInput!
   ): EmployeeOwnWorkingWeekPayload!
-  "Publishes the terms' unpublished working week and every part's drafts, such as time off rules, and gives them from a date to the owners asked: these terms and others using what they replace. Each part refuses what its own rules forbid, such as a change to how a time off type counts partway through a leave year. Refused with a ConflictError when they were saved again since `versions` was read. Admins only."
+  "Publishes the terms' unpublished working week and every part's drafts, such as time off rules, and gives them, from a date no earlier than `Terms.earliestChange`, to the owners asked: these terms and others using what they replace. Each part refuses what its own rules forbid, such as a change to how a time off type counts partway through a leave year. Refused with a ConflictError when they were saved again since `versions` was read. Admins only."
   publishTerms(input: TermsPublishInput!): TermsPublishPayload!
 }
 
@@ -734,7 +734,7 @@ type PublishOwner {
 "What publishing a set of terms takes: the unpublished versions it read, the date, and who gets them."
 input TermsPublishInput {
   termsId: ID!
-  "Every unpublished version of the terms: their working week and each part's, such as time off rules."
+  "Every unpublished version of the terms with the revision it was read at: `Terms.unpublishedWorkingWeek` and each part's drafts, such as `Terms.timeOff.unpublished`."
   versions: [TermsPublishVersionInput!]!
   startDate: Date!
   "Suggested owners to give the versions to; none publishes without giving them to anyone."

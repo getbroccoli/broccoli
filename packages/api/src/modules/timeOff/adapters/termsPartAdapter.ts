@@ -5,12 +5,11 @@ import {
   copyTermsPolicies,
   planPolicyPublish,
   readPolicyPublishSuggestions,
-  readTermsWithPolicyDrafts,
   type TimeOffService,
 } from "../app";
 import { timeOffPolicyRepository } from "../db";
 
-/** Terms lock, clone and publish their time off rules through this. */
+/** Terms lock, clone and publish their time off rules through this; the locks cover the policy tables whole. */
 export function createTermsPartAdapter({
   orm,
   timeOff,
@@ -23,11 +22,9 @@ export function createTermsPartAdapter({
   return {
     lockForWrites: (ctx, tx) => timeOff.lockPolicies(ctx, tx),
     lockForReads: (tx) => timeOffPolicyRepository(tx).sharePolicies(),
-    async copy(ctx, tx, input) {
-      ctx.require("MANAGE_WORKSPACE");
-      await copyTermsPolicies(tx, { ...input, date: today() });
-    },
-    readUnpublishedTermsIds: readTermsWithPolicyDrafts,
+    copy: (ctx, tx, input) => copyTermsPolicies(ctx, tx, { ...input, date: today() }),
+    readUnpublishedTermsIds: (db, termsIds) =>
+      timeOffPolicyRepository(db).findTermsWithDrafts(termsIds),
     readPublishSuggestions: (tx, input) => readPolicyPublishSuggestions(employeeReads, tx, input),
     planPublish: (tx, input) => planPolicyPublish({ employeeReads, timeOff }, tx, input),
   };
