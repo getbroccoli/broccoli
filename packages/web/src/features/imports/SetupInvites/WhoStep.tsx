@@ -52,7 +52,7 @@ export function WhoStep({ search }: Props) {
     fetchPolicy: "cache-and-network",
   });
   const navigate = useNavigate();
-  const { previous, next } = useSetupPages("who");
+  const { previous, next, reopensReview } = useSetupPages("who");
 
   const earlier = search.me === undefined ? data?.import.ownerCandidate : data?.import.chosen;
   const me =
@@ -87,7 +87,11 @@ export function WhoStep({ search }: Props) {
         onSubmit={choose}
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <WhoBack previous={previous} search={{ audience, me: me?.id ?? null }} />
+            <WhoBack
+              previous={previous}
+              reopensReview={reopensReview}
+              search={{ audience, me: me?.id ?? null }}
+            />
             <Button
               type="submit"
               size="lg"
@@ -209,12 +213,14 @@ export function WhoStep({ search }: Props) {
 /** Back from Who: to the page before, or, straight after Approve as without time off, reopening the review. */
 function WhoBack({
   previous,
+  reopensReview,
   search,
 }: {
   previous: ReturnType<typeof useSetupPages>["previous"];
+  reopensReview: boolean;
   search: { audience: SetupInviteSearch["audience"]; me: string | null };
 }) {
-  if (previous === "/setup/import/review") return <BackToReview />;
+  if (reopensReview) return <BackToReview />;
   if (!previous) return null;
   return (
     <Link

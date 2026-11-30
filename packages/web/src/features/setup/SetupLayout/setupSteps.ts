@@ -173,6 +173,17 @@ export function previousPage(page: SetupStepId, flow: SetupFlow): SetupPath | un
   return previous && isOpenAt(previous, current.step) ? previous.path : undefined;
 }
 
+/**
+ * Whether Back from `page` must reopen the import review: the review comes straight before it,
+ * as Who's does in a build without time off, and Approve has closed it.
+ */
+export function backReopensReview(page: SetupStepId, flow: SetupFlow): boolean {
+  const pages = pagesOf(flow);
+  const current = pageOf(page, flow);
+  const previous = pages[pages.indexOf(current) - 1];
+  return previous === REVIEW && !isOpenAt(previous, current.step);
+}
+
 /** The page after `page`, or Today after the last one. */
 export function nextPage(page: SetupStepId, flow: SetupFlow): SetupPath {
   const pages = pagesOf(flow);
