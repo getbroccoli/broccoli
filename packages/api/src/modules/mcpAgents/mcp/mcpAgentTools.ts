@@ -19,7 +19,7 @@ import {
   WHO_AM_I,
 } from "./mcpAgentToolDefinitions";
 
-export { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
+export { LEAVE_TOOLS, MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
 
 /** The person an agent's call acts for, which agent it is, and where it reached Broccoli. */
 export interface AgentCaller {

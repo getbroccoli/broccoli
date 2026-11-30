@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Deployment } from "../../src/core/env";
 import { createLogger, type Logger } from "../../src/core/logger";
 import { startServer, type RunningServer } from "../../src/core/server";
-import { createModules, ENABLED_MODULES, type EnabledModules } from "../../src/modules";
+import { createModules, type EnabledModules } from "../../src/modules";
 
 export interface Readiness {
   httpStatus: number;
@@ -41,7 +41,7 @@ export interface TestBroccoliServerOptions {
 export async function startTestBroccoliServer(
   databaseUrl: string,
   {
-    enabledModules = ENABLED_MODULES,
+    enabledModules = { timeOff: true },
     logger = createLogger("silent"),
     webDir,
     dataDir,

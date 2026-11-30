@@ -23,6 +23,13 @@ export const MCP_AGENT_TOOLS: Record<string, { scope: AgentScope }> = {
   decide_approval: { scope: "broccoli:write" },
 };
 
+/** The tools only a build with time off offers. */
+export const LEAVE_TOOLS: ReadonlySet<string> = new Set([
+  "my_leave_balance",
+  "preview_leave",
+  "request_leave",
+]);
+
 /** Where the approval card lives among the MCP server's resources. */
 export const APPROVAL_CARD_URI = "ui://broccoli/approval-card";
 

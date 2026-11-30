@@ -10,7 +10,12 @@ import {
 } from "../../../core/agentAccess";
 import type { Logger } from "../../../core/logger";
 import type { McpAgentToolService, McpLeaveToolService } from "../app";
-import { type AgentCaller, MCP_AGENT_TOOLS, registerMcpAgentTools } from "./mcpAgentTools";
+import {
+  type AgentCaller,
+  LEAVE_TOOLS,
+  MCP_AGENT_TOOLS,
+  registerMcpAgentTools,
+} from "./mcpAgentTools";
 
 /** Small enough to refuse anything but a tool call. */
 const MAX_BODY_BYTES = 64 * 1024;
@@ -47,6 +52,7 @@ export function mcpAgentRouter(
     logger: Logger;
   },
 ): express.Router {
+  const offered = offeredTools(leave);
   const perPerson = rateLimit({
     windowMs: 60_000,
     limit: CALLS_PER_PERSON_PER_MINUTE,
@@ -73,9 +79,9 @@ export function mcpAgentRouter(
       }),
       express.json({ limit: MAX_BODY_BYTES }),
       refuseBatches,
-      asAgent(publicOrigin, resolveAgentSecurity, { activity, logger }),
+      asAgent(publicOrigin, resolveAgentSecurity, { offered, activity, logger }),
       perPerson,
-      answerWithTools({ tools, leave, activity, logger }),
+      answerWithTools({ tools, leave, offered, activity, logger }),
     )
     .use(mcpErrorHandler(logger));
 }
@@ -87,11 +93,13 @@ export function mcpAgentRouter(
 function answerWithTools({
   tools,
   leave,
+  offered,
   activity,
   logger,
 }: {
   tools: McpAgentToolService;
   leave: McpLeaveToolService | null;
+  offered: OfferedTools;
   activity: AgentActivityService;
   logger: Logger;
 }): express.RequestHandler {
@@ -114,7 +122,7 @@ function answerWithTools({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
-    const tool = toolCalledBy(request.body);
+    const tool = toolCalledBy(request.body, offered);
     const send = transport.send.bind(transport);
     // Before the answer leaves, so the person's page never reads ahead of the line.
     transport.send = async (message, options) => {
@@ -185,7 +193,11 @@ const refuseBatches: express.RequestHandler = (request, response, next) => {
 function asAgent(
   publicOrigin: (request: express.Request) => Promise<string>,
   resolveAgentSecurity: AgentSecurityResolver,
-  { activity, logger }: { activity: AgentActivityService; logger: Logger },
+  {
+    offered,
+    activity,
+    logger,
+  }: { offered: OfferedTools; activity: AgentActivityService; logger: Logger },
 ): express.RequestHandler {
   return async (request, response, next) => {
     const origin = await publicOrigin(request);
@@ -197,7 +209,7 @@ function asAgent(
       refuse(response, 401, `Bearer ${error}${metadata}`);
       return;
     }
-    const tool = toolCalledBy(request.body);
+    const tool = toolCalledBy(request.body, offered);
     const { security: ctx, clientId } = agent;
     if (tool && !agent.scopes.has(tool.scope)) {
       logger.warn({ reason: "INSUFFICIENT_SCOPE", userId: ctx.user?.userId }, "MCP call refused");
@@ -230,17 +242,27 @@ function agentOf(response: express.Response): AgentCaller {
  * The offered tool a request calls, with the scope it needs; null for a request that runs none,
  * such as a tools list or an unknown tool.
  */
-function toolCalledBy(body: unknown): { name: string; scope: string } | null {
+function toolCalledBy(
+  body: unknown,
+  offered: OfferedTools,
+): { name: string; scope: string } | null {
   const { method, params } = (body ?? {}) as { method?: unknown; params?: { name?: unknown } };
   const name = params?.name;
-  if (
-    method !== "tools/call" ||
-    typeof name !== "string" ||
-    !Object.hasOwn(MCP_AGENT_TOOLS, name)
-  ) {
+  if (method !== "tools/call" || typeof name !== "string" || !Object.hasOwn(offered, name)) {
     return null;
   }
-  return { name, scope: MCP_AGENT_TOOLS[name]!.scope };
+  return { name, scope: offered[name]!.scope };
+}
+
+type OfferedTools = typeof MCP_AGENT_TOOLS;
+
+/** The tools this build offers agents, with their scopes: the leave tools only with time off. */
+function offeredTools(leave: McpLeaveToolService | null): OfferedTools {
+  return leave
+    ? MCP_AGENT_TOOLS
+    : Object.fromEntries(
+        Object.entries(MCP_AGENT_TOOLS).filter(([name]) => !LEAVE_TOOLS.has(name)),
+      );
 }
 
 function refuse(response: express.Response, status: 401 | 403, challenge: string): void {

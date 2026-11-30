@@ -1,6 +1,7 @@
 import {
   approveReviewedImport,
   callMcpMethod,
+  callMcpTool,
   connectAgent,
   expect,
   registerAgentClient,
@@ -162,6 +163,23 @@ withoutTimeOff("an agent is offered no leave tools without time off", async ({ e
   expect(names).not.toContain("preview_leave");
   expect(names).not.toContain("request_leave");
 });
+
+withoutTimeOff(
+  "a read-only agent calling a leave tool without time off is not asked for more access",
+  async ({ env }) => {
+    const { browser } = await env.signInAsOwner();
+    const clientId = await registerAgentClient(env, "Read client");
+    const { accessToken } = await connectAgent(env, browser, {
+      clientId,
+      scope: "broccoli:read offline_access",
+    });
+
+    const response = await callMcpTool(env, accessToken, "request_leave");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("www-authenticate")).toBeNull();
+  },
+);
 
 test("a build lists time off among its modules", async ({ env }) => {
   const { browser } = await env.signInAsOwner();

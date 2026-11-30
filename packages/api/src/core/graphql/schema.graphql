@@ -77,11 +77,11 @@ enum Operation {
 
 "A module this build runs."
 type EnabledModule {
-  "The module's name, such as `timeOff`."
+  "The module's name in the API, such as `employees` or `timeOff`."
   id: String!
 }
 
 extend type Query {
-  "Every module this build runs; a build may leave some out, such as time off."
+  "Every module this build runs, those without GraphQL fields too; a build may leave some out, such as time off. Needs a session."
   enabledModules: [EnabledModule!]!
 }
