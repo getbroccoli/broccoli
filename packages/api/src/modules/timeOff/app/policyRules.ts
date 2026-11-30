@@ -3,7 +3,7 @@ import type { Tx } from "../../../core/db";
 import { createRecordHistoryService } from "../../../core/records";
 import type { SecurityContext } from "../../../core/security";
 import { type CalendarDate, coversDate, parseUuid } from "../../../utils";
-import type { AssignmentOwner, EmployeeReadService } from "../../employees";
+import { type AssignmentOwner, type EmployeeReadService, existingTerms } from "../../employees";
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import {
   type NewPolicyVersion,
@@ -76,19 +76,6 @@ export async function employeesOf(
   return "employeeId" in owner
     ? [owner.employeeId]
     : ((await employeeReads.readTermsMemberIds(tx, owner.termsId)) ?? []);
-}
-
-/** The terms acted on; refuses an id that names none as invalid input. */
-export async function existingTerms(
-  employeeReads: Pick<EmployeeReadService, "readTermsMemberIds">,
-  tx: Tx,
-  id: string,
-): Promise<string> {
-  const termsId = parseUuid(id);
-  if (!termsId || (await employeeReads.readTermsMemberIds(tx, termsId)) === null) {
-    throw invalidInput([{ field: "termsId", code: "not_found" }]);
-  }
-  return termsId;
 }
 
 /** The type acted on; refuses one that does not exist as invalid input. */

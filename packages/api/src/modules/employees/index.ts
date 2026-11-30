@@ -46,6 +46,7 @@ export {
   EMPLOYEE_TRIGGERING_EVENTS,
   employeeDirectory,
   employeeNotFound,
+  existingTerms,
   employeeRecordType,
   termsRecordType,
 } from "./app";

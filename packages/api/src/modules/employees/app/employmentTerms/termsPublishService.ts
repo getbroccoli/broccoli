@@ -138,7 +138,7 @@ export function createTermsPublishService({
 }
 
 /** The terms acted on; refuses terms that do not exist as invalid input. */
-async function existingTerms(
+export async function existingTerms(
   employeeReads: Pick<EmployeeReadService, "readTermsMemberIds">,
   tx: Tx,
   id: string,

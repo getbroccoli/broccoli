@@ -48,6 +48,7 @@ export { createTermsService, type TermsService } from "./employmentTerms/termsSe
 export type { PartReach, TermsPart, TermsPartPublish } from "./employmentTerms/termsPart";
 export {
   createTermsPublishService,
+  existingTerms,
   type PublishSuggestions,
   type PublishTermsInput,
   type TermsPublishService,
