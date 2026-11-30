@@ -9,7 +9,7 @@ import {
 } from "../app";
 import { timeOffPolicyRepository } from "../db";
 
-/** Terms lock, clone and publish their time off rules through this; the locks cover the policy tables whole. */
+/** Terms lock, clone and publish their time off rules through this; both locks hold the `time_off_policies` table, as every policy writer takes it. */
 export function createTermsPartAdapter({
   orm,
   timeOff,
@@ -22,7 +22,7 @@ export function createTermsPartAdapter({
   return {
     lockForWrites: (ctx, tx) => timeOff.lockPolicies(ctx, tx),
     lockForReads: (tx) => timeOffPolicyRepository(tx).sharePolicies(),
-    copy: (ctx, tx, input) => copyTermsPolicies(ctx, tx, { ...input, date: today() }),
+    copy: (ctx, tx, input) => copyTermsPolicies(ctx, tx, { ...input, today }),
     readUnpublishedTermsIds: (db, termsIds) =>
       timeOffPolicyRepository(db).findTermsWithDrafts(termsIds),
     readPublishSuggestions: (tx, input) => readPolicyPublishSuggestions(employeeReads, tx, input),

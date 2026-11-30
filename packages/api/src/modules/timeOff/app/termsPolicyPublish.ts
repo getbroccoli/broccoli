@@ -26,11 +26,15 @@ interface PolicyPublishDependencies {
   timeOff: Pick<TimeOffService, "ensureAllowances">;
 }
 
-/** Gives the clone an unpublished copy of the rules the source terms have on `date`, each under a policy of its own. */
+/** Gives the clone an unpublished copy of the rules the source terms have today, each under a policy of its own. */
 export async function copyTermsPolicies(
   ctx: SecurityContext,
   tx: Tx,
-  { fromTermsId, toTermsId, date }: { fromTermsId: string; toTermsId: string; date: CalendarDate },
+  {
+    fromTermsId,
+    toTermsId,
+    today,
+  }: { fromTermsId: string; toTermsId: string; today: () => CalendarDate },
 ): Promise<void> {
   ctx.require("MANAGE_WORKSPACE");
   const repository = timeOffPolicyRepository(tx);
@@ -39,6 +43,8 @@ export async function copyTermsPolicies(
   const versions = new Map(
     (await repository.findAll()).flatMap(({ versions: all }) => all.map((v) => [v.id, v])),
   );
+  // Today after the lock wait, as the clone's working week reads it.
+  const date = today();
   for (const row of await repository.findAssignments({ termsIds: [fromTermsId] })) {
     if (!coversDate(row, date)) {
       continue;
@@ -82,6 +88,9 @@ export async function planPolicyPublish(
     versions: policies.map(({ version }) => version),
     owners: policies.flatMap((publish) => publish.owners.map(({ owner }) => owner)),
     async refuse(owners) {
+      if (policies.length === 0) {
+        return;
+      }
       const allPolicies = await timeOffPolicyRepository(tx).findAll();
       for (const publish of policies) refuseCountsChangesOf(publish, owners, allPolicies);
     },

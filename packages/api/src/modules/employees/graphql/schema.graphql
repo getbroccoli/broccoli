@@ -206,7 +206,7 @@ type EmployeesMutations {
   cancelOwnWorkingWeekChange(
     input: EmployeeOwnWorkingWeekCancelChangeInput!
   ): EmployeeOwnWorkingWeekPayload!
-  "Publishes the terms' unpublished working week and every part's drafts, such as time off rules, and gives them, from a date no earlier than `Terms.earliestChange`, to the owners asked: these terms and others using what they replace. Each part refuses what its own rules forbid, such as a change to how a time off type counts partway through a leave year. Refused with a ConflictError when they were saved again since `versions` was read. Admins only."
+  "Publishes the terms' unpublished working week and every part's drafts, such as time off rules, and gives them, from a date no earlier than `Terms.earliestChange`, to the owners asked: these terms and others using what they replace. Each part refuses what its own rules forbid: with time off, how a type counts changes only from the start of a leave year (`rules.balance` / `not_leave_year_start`), and a stop ends the owners' rules for its type the day before the date instead (`startDate` / `not_offered` when an owner has none then), refused with a ConflictError when it would leave booked time off without rules. Refused with a ConflictError when the drafts were saved again since `versions` was read. Admins only."
   publishTerms(input: TermsPublishInput!): TermsPublishPayload!
 }
 

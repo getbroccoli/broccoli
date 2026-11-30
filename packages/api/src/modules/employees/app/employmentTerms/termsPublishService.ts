@@ -121,7 +121,7 @@ export function createTermsPublishService({
       });
       logger.info(
         { ...result, startDate: from, ownerCount: owners.length },
-        "Published terms' working week and parts",
+        "Published terms' drafts",
       );
       return (await employeeReads.readTermsOverview(result.termsId, today()))!;
     },

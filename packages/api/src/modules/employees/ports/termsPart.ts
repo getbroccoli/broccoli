@@ -37,13 +37,14 @@ export interface PartReach {
 export interface TermsPartPublish {
   /** The versions, as Publish takes them. */
   versions: { id: string; revision: number }[];
-  /** Every owner besides the terms that a version would reach. */
+  /** Every owner a version would reach, the terms among them when they use it. */
   owners: AssignmentOwner[];
   /** Refuses giving the versions to `owners` when the part's own rules forbid it. */
   refuse(owners: readonly AssignmentOwner[]): Promise<void>;
   /**
-   * Publishes the versions to `owners` from `from`, after the working week reached
-   * `weekEmployeeIds`; returns counts for the publish log.
+   * Publishes the versions, stops among them, to the selected `owners` from `from`, and keeps
+   * whatever depends on the week of `weekEmployeeIds`, whose working week publishing changed;
+   * returns counts for the publish log.
    */
   apply(
     ctx: SecurityContext,
