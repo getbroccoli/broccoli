@@ -15,6 +15,7 @@ import type {
   EmployeeWorkingPatternService,
   LocationService,
   OwnWorkingWeekService,
+  TermsPublishService,
   TermsService,
   WorkingPatternService,
 } from "../app";
@@ -23,6 +24,7 @@ import { avatarUrl } from "../http";
 import { employmentTermsResolvers } from "./employmentTermsResolvers";
 import { WEEK_FIELDS } from "./weekFields";
 import { DEFAULT_TERMS, employeeLoaders } from "./loaders";
+import { termsPublishResolvers } from "./termsPublishResolvers";
 
 export function createResolvers(
   services: EmployeeService &
@@ -34,12 +36,14 @@ export function createResolvers(
     WorkingPatternService &
     EmployeeWorkingPatternService &
     EmployeeTermsService &
-    OwnWorkingWeekService,
+    OwnWorkingWeekService &
+    TermsPublishService,
   invites: EmployeeInviteService,
   actingAs: ActingAsService,
 ): Resolvers {
   const loaders = employeeLoaders(services, invites, actingAs);
   const terms = employmentTermsResolvers(services);
+  const publishing = termsPublishResolvers(services);
   return {
     Query: {
       locations: (_parent, _args, context) => services.listLocations(context.getActor()),
@@ -76,6 +80,7 @@ export function createResolvers(
         (await loaders(context).terms.load(termsId ?? DEFAULT_TERMS))!,
     },
     Terms: {
+      ...publishing.Terms,
       locations: async ({ locations }, _args, context) => {
         const loaded = await Promise.all(
           locations.map(({ id }) => loaders(context).location.load(id)),
@@ -109,6 +114,7 @@ export function createResolvers(
     },
     EmployeesMutations: {
       ...terms.EmployeesMutations,
+      ...publishing.EmployeesMutations,
       create: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["EmployeeCreatePayload"]>(
           async () => ({ employee: await services.createEmployee(context.getActor(), input) }),

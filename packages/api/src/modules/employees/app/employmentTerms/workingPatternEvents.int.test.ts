@@ -3,7 +3,7 @@ import {
   OWNER,
   test,
   workingPatternService,
-  timeOffPolicyService,
+  termsPublishService,
   seedTermsWeek,
 } from "#test/support";
 import { type Orm, transactor } from "../../../../core/db";
@@ -24,7 +24,7 @@ test("publishing a working week publishes its affected employees and earliest da
     bankHolidayCalendar: "england_and_wales",
   });
 
-  await timeOffPolicyService(orm, { transact }).publishTerms(OWNER, {
+  await termsPublishService(orm, { transact }).publishTerms(OWNER, {
     termsId,
     versions: [{ id: draft.id, revision: draft.revision }],
     startDate: "2026-07-01",
@@ -66,7 +66,7 @@ test("publishing only a calendar change publishes affected employees and its dat
     bankHolidayCalendar: "scotland",
   });
 
-  await timeOffPolicyService(orm, { transact }).publishTerms(OWNER, {
+  await termsPublishService(orm, { transact }).publishTerms(OWNER, {
     termsId,
     versions: [{ id: draft.id, revision: draft.revision }],
     startDate: "2026-07-01",

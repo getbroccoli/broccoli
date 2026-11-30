@@ -167,10 +167,6 @@ export function createResolvers({
           await policies.cancelPolicyStop(context.getActor(), input);
           return { reopenedAssignmentId: input.assignmentId };
         }, ["NOT_FOUND", "CONFLICT"]),
-      publishTerms: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["TermsPublishPayload"]>(async () => {
-          return { terms: await policies.publishTerms(context.getActor(), input) };
-        }, ["INVALID_INPUT", "CONFLICT"]),
       ...ownRulesResolvers(ownRules),
     },
     Employee: {
@@ -203,25 +199,6 @@ export function createResolvers({
         return timeOffTypeId
           ? rows.filter(({ timeOffType }) => timeOffType.id === timeOffTypeId)
           : rows;
-      },
-      hasUnpublishedChanges: async (terms, _args, context) =>
-        terms.unpublishedWorkingWeek !== null ||
-        (await loaders(context).termsTimeOff.load(terms.id)).some(
-          ({ unpublished }) => unpublished !== null,
-        ),
-      publishSuggestions: async (terms, { from }, context) => {
-        const suggestions = await policies.readPublishSuggestions(context.getActor(), {
-          termsId: terms.id,
-          from,
-        });
-        return {
-          versions: suggestions.versions,
-          owners: suggestions.owners.map(({ owner, ...rest }) => ({
-            ...rest,
-            termsId: "termsId" in owner ? owner.termsId : null,
-            employeeId: "employeeId" in owner ? owner.employeeId : null,
-          })),
-        };
       },
     },
     TimeOffWithPolicies: {

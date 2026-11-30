@@ -10,6 +10,7 @@ import {
   signedIn,
   termsService,
   test,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
 } from "#test/support";
@@ -57,6 +58,7 @@ test("reads today's rules from the terms followed by a planned rule change", asy
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft1 = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
@@ -66,7 +68,7 @@ test("reads today's rules from the terms followed by a planned rule change", asy
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft1],
     startDate: "2026-09-01",

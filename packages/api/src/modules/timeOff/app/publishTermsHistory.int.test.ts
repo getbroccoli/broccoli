@@ -5,6 +5,7 @@ import {
   readTermsPolicies,
   termsService,
   test,
+  termsPublishService,
   timeOffPolicyService,
   workingPatternService,
 } from "#test/support";
@@ -21,6 +22,7 @@ test("publishing rules records the later policy assignment it cancels", async ({
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const history = termsService(orm);
   const planned = await service.saveTimeOffPolicy(OWNER, {
     termsId,
@@ -31,7 +33,7 @@ test("publishing rules records the later policy assignment it cancels", async ({
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [planned],
     startDate: "2027-01-01",
@@ -48,7 +50,7 @@ test("publishing rules records the later policy assignment it cancels", async ({
   });
   const before = await history.readTermsHistory(OWNER, termsId, {});
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-07-01",
@@ -96,14 +98,14 @@ test("publishing a working week records the later working pattern assignment it 
 }) => {
   const termsId = await seed.defaultTermsId();
   const weeks = workingPatternService(orm);
-  const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const history = termsService(orm);
   const planned = await weeks.saveWorkingPattern(OWNER, {
     termsId,
     minutes: [480, 480, 480, 480, 0, 0, 0],
     bankHolidayCalendar: "england_and_wales",
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [planned],
     startDate: "2027-01-01",
@@ -116,7 +118,7 @@ test("publishing a working week records the later working pattern assignment it 
   });
   const before = await history.readTermsHistory(OWNER, termsId, {});
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-07-01",

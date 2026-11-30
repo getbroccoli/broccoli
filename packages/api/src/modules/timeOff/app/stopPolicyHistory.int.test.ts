@@ -5,6 +5,7 @@ import {
   giveTermsPolicies,
   readTermsPolicies,
   test,
+  termsPublishService,
   timeOffPolicyService,
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
@@ -22,13 +23,14 @@ test("publishing a stop writes one terms history line with the old rules and sto
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const history = termsService(orm, { today: "2026-11-06" });
 
   const draft = await service.saveTimeOffStop(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2027-01-01",
@@ -71,12 +73,13 @@ test("cancelling a planned stop writes one terms history line with the cancelled
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const history = termsService(orm, { today: "2026-11-06" });
   const draft = await service.saveTimeOffStop(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2027-01-01",

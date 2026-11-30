@@ -18,7 +18,7 @@ import {
   test,
   workingPatternService,
   seedWorkingPattern,
-  timeOffPolicyService,
+  termsPublishService,
 } from "#test/support";
 
 import { parseCalendarDate } from "../../../utils";
@@ -41,7 +41,7 @@ test("exiting the demo restores only the default terms on their seeded week with
     minutes: [480, 480, 480, 480, 480, 0, 0],
     bankHolidayCalendar: "england_and_wales",
   });
-  await timeOffPolicyService(orm).publishTerms(owner, {
+  await termsPublishService(orm).publishTerms(owner, {
     termsId,
     versions: [draft],
     startDate: "2026-11-01",

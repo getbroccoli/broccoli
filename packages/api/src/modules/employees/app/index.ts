@@ -23,7 +23,6 @@ export { employeeDirectory } from "./employeeDirectory";
 export { applyAssignmentPlan, firstReplaced } from "./employmentTerms/workingWeekPublish";
 export {
   createWorkingPatternService,
-  type WorkingPatternPublish,
   type WorkingPatternService,
 } from "./employmentTerms/workingPatternService";
 export {
@@ -44,12 +43,12 @@ export {
 } from "./employmentTerms/ownWorkingWeekService";
 export { employeeRecordType } from "./employeeRecordType";
 export { EMPLOYEE_TRIGGERING_EVENTS } from "./employeeTriggeringEvents";
+export { createTermsService, type TermsService } from "./employmentTerms/termsService";
 export {
-  type CopyTermsParts,
-  createTermsService,
-  type LockTermsParts,
-  type TermsService,
-} from "./employmentTerms/termsService";
+  createTermsPublishService,
+  existingTerms,
+  type TermsPublishService,
+} from "./employmentTerms/termsPublishService";
 export { termsRecordType } from "./employmentTerms/termsRecordType";
 export type { DatedWorkingWeek, TermsOverview } from "./employmentTerms/readTermsOverviews";
 export {

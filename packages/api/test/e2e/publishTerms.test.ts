@@ -33,7 +33,6 @@ test("an admin saves two sections and publishes them together, then publishes on
   const suggestions = await browser.graphql(
     `query($id: ID!, $from: Date!) {
     terms(id: $id) { publishSuggestions(from: $from) {
-      versions { id revision timeOffTypeId }
       owners { termsId employeeId name versionIds reached { id } }
     } }
   }`,
@@ -43,10 +42,6 @@ test("an admin saves two sections and publishes them together, then publishes on
     data: {
       terms: {
         publishSuggestions: {
-          versions: expect.arrayContaining([
-            { ...week, timeOffTypeId: null },
-            { ...rules, timeOffTypeId: annual.timeOffType.id },
-          ]) as unknown,
           owners: [
             expect.objectContaining({
               termsId,
@@ -62,7 +57,7 @@ test("an admin saves two sections and publishes them together, then publishes on
 
   const published = await browser.graphql(
     `mutation($id: ID!, $week: ID!, $weekRevision: Int!, $rules: ID!, $rulesRevision: Int!, $from: Date!) {
-    timeOff { publishTerms(input: {
+    employees { publishTerms(input: {
       termsId: $id, versions: [{ id: $week, revision: $weekRevision }, { id: $rules, revision: $rulesRevision }],
       startDate: $from, owners: [{ termsId: $id }]
     }) { terms { id hasUnpublishedChanges } error { __typename } } }
@@ -78,7 +73,7 @@ test("an admin saves two sections and publishes them together, then publishes on
   );
   expect(await published.json()).toEqual({
     data: {
-      timeOff: {
+      employees: {
         publishTerms: {
           terms: { id: termsId, hasUnpublishedChanges: false },
           error: null,
@@ -111,7 +106,7 @@ test("an admin saves two sections and publishes them together, then publishes on
     from: before.earliestChange,
   });
   expect(await single.json()).toMatchObject({
-    data: { timeOff: { publishTerms: { error: null, terms: { hasUnpublishedChanges: false } } } },
+    data: { employees: { publishTerms: { error: null, terms: { hasUnpublishedChanges: false } } } },
   });
   const updated = await readTermsSettings(browser, termsId);
   expect(updated.workingWeek).toMatchObject([{ mondayMinutes: 420 }]);
@@ -164,7 +159,7 @@ test("an admin publishes new terms from their earliest change date", async ({ en
 
   expect(await published.json()).toMatchObject({
     data: {
-      timeOff: {
+      employees: {
         publishTerms: { error: null, terms: { id: terms.id, hasUnpublishedChanges: false } },
       },
     },
@@ -180,7 +175,7 @@ test("an admin publishes new terms from their earliest change date", async ({ en
 });
 
 const publishOne = `mutation($id: ID!, $versionId: ID!, $revision: Int!, $from: Date!) {
-  timeOff { publishTerms(input: { termsId: $id, versions: [{ id: $versionId, revision: $revision }], startDate: $from, owners: [{ termsId: $id }] }) {
+  employees { publishTerms(input: { termsId: $id, versions: [{ id: $versionId, revision: $revision }], startDate: $from, owners: [{ termsId: $id }] }) {
     terms { id hasUnpublishedChanges } error { __typename }
   } }
 }`;

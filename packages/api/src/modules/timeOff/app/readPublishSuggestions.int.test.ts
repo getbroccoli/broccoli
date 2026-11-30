@@ -9,6 +9,7 @@ import {
   seedTimeOffPolicy,
   seedTimeOffType,
   test,
+  termsPublishService,
   timeOffPolicyService,
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
@@ -53,13 +54,14 @@ test("publish suggestions include later joiners, excludes leavers and personal r
     versionId: named.versionId,
   });
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
 
   await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId,
     rules: { balance: "unlimited_balance" },
   });
-  const suggestions = await service.readPublishSuggestions(ADMIN, {
+  const suggestions = await publisher.readPublishSuggestions(ADMIN, {
     termsId,
     from: "2026-11-01",
   });
@@ -104,6 +106,7 @@ test("offer suggestions include later joiners, excludes leavers and personal rul
     versionId: named.versionId,
   });
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const otherTypePolicy = await seedTimeOffPolicy(orm, {
     name: "Other leave",
     balance: "unlimited_balance",
@@ -120,7 +123,7 @@ test("offer suggestions include later joiners, excludes leavers and personal rul
     timeOffTypeId,
     rules: { balance: "unlimited_balance" },
   });
-  const suggestions = await service.readPublishSuggestions(ADMIN, {
+  const suggestions = await publisher.readPublishSuggestions(ADMIN, {
     termsId,
     from: "2026-11-01",
   });
@@ -143,27 +146,27 @@ test("an employee cannot read publish suggestions for existing rules", async ({
     policies: [{ key: "uk_20_days_plus_bank_holidays" }],
     today: "2026-11-06",
   });
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
 
   await expect(
-    service.readPublishSuggestions(EMPLOYEE, { termsId, from: "2026-11-01" }),
+    publisher.readPublishSuggestions(EMPLOYEE, { termsId, from: "2026-11-01" }),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
 test("an employee cannot read publish suggestions for an offer", async ({ orm, seed }) => {
   const termsId = await seed.defaultTermsId();
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
 
   await expect(
-    service.readPublishSuggestions(EMPLOYEE, { termsId, from: "2026-11-01" }),
+    publisher.readPublishSuggestions(EMPLOYEE, { termsId, from: "2026-11-01" }),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
 test("reading unknown terms' publish suggestions is refused", async ({ orm }) => {
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
 
   await expect(
-    service.readPublishSuggestions(ADMIN, {
+    publisher.readPublishSuggestions(ADMIN, {
       termsId: "00000000-0000-4000-8000-000000000001",
       from: "2026-11-01",
     }),

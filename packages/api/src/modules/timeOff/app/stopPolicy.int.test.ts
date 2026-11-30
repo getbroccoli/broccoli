@@ -10,12 +10,13 @@ import {
   seedTimeOffPolicy,
   termsService,
   test,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
 import type { TimeOffRulesInput } from "../domain";
-import type { TimeOffPolicyService } from "./timeOffPolicyService";
+import type { Orm } from "../../../core/db";
 
 test("publishing a future stop ends today's rules and deletes later rows", async ({
   orm,
@@ -29,8 +30,7 @@ test("publishing a future stop ends today's rules and deletes later rows", async
     today: "2026-11-06",
   });
   const [policy] = await readTermsPolicies(orm, termsId);
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
-  await publishRules(service, {
+  await publishRules(orm, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
     startDate: "2027-02-01",
@@ -41,7 +41,7 @@ test("publishing a future stop ends today's rules and deletes later rows", async
     },
   });
 
-  const draft = await publishStop(service, termsId, policy!.timeOffTypeId, "2027-01-01");
+  const draft = await publishStop(orm, termsId, policy!.timeOffTypeId, "2027-01-01");
   const [result] = await timeOffPolicyRepository(orm).findAssignments({ termsIds: [termsId] });
 
   expect(result).toMatchObject({
@@ -67,9 +67,8 @@ test("publishing a stop from today leaves the type not offered from today", asyn
   const termsId = await seed.defaultTermsId();
   await giveTermsPolicies(orm, transact, { termsId, policies: [{ recordOnly: "family_leave" }] });
   const [policy] = await readTermsPolicies(orm, termsId);
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
 
-  await publishStop(service, termsId, policy!.timeOffTypeId, "2026-11-06");
+  await publishStop(orm, termsId, policy!.timeOffTypeId, "2026-11-06");
   const [result] = await timeOffPolicyRepository(orm).findAssignments({ termsIds: [termsId] });
 
   expect(result).toMatchObject({ startDate: "2026-01-01", endDate: "2026-11-05" });
@@ -96,6 +95,7 @@ test.for(["approved", "requested"] as const)(
       days: [{ date: "2027-01-01", dayPart: "full_day" }],
     });
     const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+    const publisher = termsPublishService(orm, { today: "2026-11-06" });
     const draft = await service.saveTimeOffStop(OWNER, {
       termsId,
       timeOffTypeId: policy!.timeOffTypeId,
@@ -106,7 +106,7 @@ test.for(["approved", "requested"] as const)(
     const allowances = await readAllowances(orm, employee.id);
     const history = await termsService(orm).readTermsHistory(OWNER, termsId, {});
 
-    const stopping = service.publishTerms(OWNER, {
+    const stopping = publisher.publishTerms(OWNER, {
       termsId,
       versions: [draft],
       startDate: "2027-01-01",
@@ -141,9 +141,8 @@ test("rejected time off after the stop date does not prevent stopping the type",
     status: "rejected",
     days: [{ date: "2027-01-04", dayPart: "full_day" }],
   });
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
 
-  await publishStop(service, termsId, policy!.timeOffTypeId, "2027-01-01");
+  await publishStop(orm, termsId, policy!.timeOffTypeId, "2027-01-01");
   const [result] = await timeOffPolicyRepository(orm).findAssignments({ termsIds: [termsId] });
 
   expect(result).toMatchObject({ startDate: "2026-01-01", endDate: "2026-12-31" });
@@ -176,9 +175,8 @@ test("a person with their own rules keeps them and their booked time off does no
     days: [{ date: "2027-01-04", dayPart: "full_day" }],
   });
   const before = await timeOffPolicyRepository(orm).findAssignments({ employeeIds: [employee.id] });
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
 
-  await publishStop(service, termsId, policy!.timeOffTypeId, "2027-01-01");
+  await publishStop(orm, termsId, policy!.timeOffTypeId, "2027-01-01");
   const [result] = await timeOffPolicyRepository(orm).findAssignments({ termsIds: [termsId] });
 
   expect(result).toMatchObject({ startDate: "2026-01-01", endDate: "2026-12-31" });
@@ -200,9 +198,8 @@ test("stopping in December takes December's share of a reached person's yearly e
     today: "2026-11-06",
   });
   const [policy] = await readTermsPolicies(orm, termsId);
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
 
-  await publishStop(service, termsId, policy!.timeOffTypeId, "2026-12-01");
+  await publishStop(orm, termsId, policy!.timeOffTypeId, "2026-12-01");
 
   const [allowance] = await readAllowances(orm, employee.id);
   // December's 31 of 365 days at 20 days a year go.
@@ -224,11 +221,10 @@ test("offering a stopped type again from its stop date offers it open-ended", as
   const termsId = await seed.defaultTermsId();
   await giveTermsPolicies(orm, transact, { termsId, policies: [{ recordOnly: "family_leave" }] });
   const [policy] = await readTermsPolicies(orm, termsId);
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
-  await publishStop(service, termsId, policy!.timeOffTypeId, "2026-11-06");
+  await publishStop(orm, termsId, policy!.timeOffTypeId, "2026-11-06");
   const [stopped] = await timeOffPolicyRepository(orm).findAssignments({ termsIds: [termsId] });
 
-  const offer = await publishRules(service, {
+  const offer = await publishRules(orm, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
     startDate: "2026-11-06",
@@ -269,9 +265,8 @@ test("time off booked while a person is on other terms does not block publishing
   });
   const repository = timeOffPolicyRepository(orm);
   const otherAssignments = await repository.findAssignments({ termsIds: [otherTermsId] });
-  const service = timeOffPolicyService(orm, { today: "2026-11-06" });
 
-  await publishStop(service, termsId, policy!.timeOffTypeId, "2027-01-01");
+  await publishStop(orm, termsId, policy!.timeOffTypeId, "2027-01-01");
 
   expect(await repository.findAssignments({ termsIds: [termsId] })).toMatchObject([
     { endDate: "2026-12-31" },
@@ -280,12 +275,16 @@ test("time off booked while a person is on other terms does not block publishing
 });
 
 async function publishRules(
-  service: TimeOffPolicyService,
+  orm: Orm,
   input: { termsId: string; timeOffTypeId: string; startDate: string; rules: TimeOffRulesInput },
 ) {
   const { termsId, timeOffTypeId, startDate, rules } = input;
-  const draft = await service.saveTimeOffPolicy(OWNER, { termsId, timeOffTypeId, rules });
-  await service.publishTerms(OWNER, {
+  const draft = await timeOffPolicyService(orm, { today: "2026-11-06" }).saveTimeOffPolicy(OWNER, {
+    termsId,
+    timeOffTypeId,
+    rules,
+  });
+  await termsPublishService(orm, { today: "2026-11-06" }).publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate,
@@ -294,14 +293,12 @@ async function publishRules(
   return draft;
 }
 
-async function publishStop(
-  service: TimeOffPolicyService,
-  termsId: string,
-  timeOffTypeId: string,
-  startDate: string,
-) {
-  const draft = await service.saveTimeOffStop(OWNER, { termsId, timeOffTypeId });
-  await service.publishTerms(OWNER, {
+async function publishStop(orm: Orm, termsId: string, timeOffTypeId: string, startDate: string) {
+  const draft = await timeOffPolicyService(orm, { today: "2026-11-06" }).saveTimeOffStop(OWNER, {
+    termsId,
+    timeOffTypeId,
+  });
+  await termsPublishService(orm, { today: "2026-11-06" }).publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate,

@@ -64,15 +64,21 @@ export async function seedTermsWithPeople({
 }
 
 export async function saveDrafts(orm: Orm, termsId: string, { week, rules }: Drafts) {
-  if (week) await workingPatternService(orm).saveWorkingPattern(OWNER, { termsId, ...week });
+  const versions = [];
+  if (week) {
+    versions.push(await workingPatternService(orm).saveWorkingPattern(OWNER, { termsId, ...week }));
+  }
   if (rules) {
     const [annualLeave] = await readTermsPolicies(orm, termsId);
-    await timeOffPolicyService(orm).saveTimeOffPolicy(OWNER, {
-      termsId,
-      timeOffTypeId: annualLeave!.timeOffTypeId,
-      rules,
-    });
+    versions.push(
+      await timeOffPolicyService(orm).saveTimeOffPolicy(OWNER, {
+        termsId,
+        timeOffTypeId: annualLeave!.timeOffTypeId,
+        rules,
+      }),
+    );
   }
+  return versions;
 }
 
 /** Each person's working weeks from before this leave year until `until`. */

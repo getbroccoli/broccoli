@@ -32,7 +32,7 @@ test("the owner previews a person's new terms, moves them and cancels the move t
   const termsId = terms.id;
   const published = await browser.graphql(
     `mutation($id: ID!, $versionId: ID!, $revision: Int!, $from: Date!) {
-    timeOff { publishTerms(input: {
+    employees { publishTerms(input: {
       termsId: $id, versions: [{ id: $versionId, revision: $revision }], startDate: $from, owners: [{ termsId: $id }]
     }) { error { __typename } } }
   }`,
@@ -43,7 +43,9 @@ test("the owner previews a person's new terms, moves them and cancels the move t
       from: terms.earliestChange,
     },
   );
-  expect(await published.json()).toEqual({ data: { timeOff: { publishTerms: { error: null } } } });
+  expect(await published.json()).toEqual({
+    data: { employees: { publishTerms: { error: null } } },
+  });
   const input = { employeeIds: [employee.id], termsId, startDate };
 
   const preview = await browser.graphql(

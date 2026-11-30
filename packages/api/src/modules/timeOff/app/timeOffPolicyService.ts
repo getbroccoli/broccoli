@@ -2,12 +2,7 @@ import { ApplicationError } from "../../../core/applicationError";
 import type { ModuleDependencies } from "../../../core/moduleManifest";
 import type { SecurityContext } from "../../../core/security";
 import { addDays, type CalendarDate, parseUuid, todayInLondon } from "../../../utils";
-import {
-  cancelPlannedVersion,
-  createEmployeeReadService,
-  createWorkingPatternService,
-  type TermsOverview,
-} from "../../employees";
+import { cancelPlannedVersion, createEmployeeReadService } from "../../employees";
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import {
   changesCountsMidYear,
@@ -26,18 +21,11 @@ import {
   versionOf,
 } from "./policyRules";
 import { cancelPolicyStop, saveTimeOffStop } from "./policyStop";
-import {
-  publishTerms,
-  type PublishSuggestions,
-  type PublishTermsInput,
-  readPublishSuggestions,
-} from "./termsPublish";
 import type { TimeOffService } from "./timeOffService";
 
 /**
- * The time off rules admins keep on terms: unpublished rules saved and discarded, a planned change
- * cancelled, and Publish, which applies all of a set of terms' unpublished working week and rules
- * from one date. Admins only.
+ * The time off rules admins keep on terms: unpublished rules and stops saved and discarded, and a
+ * planned change cancelled; terms publish them with their working week. Admins only.
  */
 export interface TimeOffPolicyService {
   /**
@@ -69,18 +57,6 @@ export interface TimeOffPolicyService {
    * or after today. CONFLICT when it is no planned stop.
    */
   cancelPolicyStop: (ctx: SecurityContext, input: { assignmentId: string }) => Promise<void>;
-  /** What Publish on the terms would do from `from`: their unpublished versions and every owner it reaches. */
-  readPublishSuggestions: (
-    ctx: SecurityContext,
-    input: { termsId: string; from: string },
-  ) => Promise<PublishSuggestions>;
-  /**
-   * Publishes every unpublished version of the terms, the working week and each type's rules, and
-   * gives each to the `owners` using what it replaces from `startDate`, in one transaction that
-   * keeps their allowances. CONFLICT when the versions are not the ones `versions` names at their
-   * revisions; an owner not suggested is invalid input. Returns the terms as they are afterwards.
-   */
-  publishTerms: (ctx: SecurityContext, input: PublishTermsInput) => Promise<TermsOverview>;
 }
 
 type Dependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
@@ -96,13 +72,12 @@ export function createTimeOffPolicyService({
   today = todayInLondon,
 }: Dependencies): TimeOffPolicyService {
   const employeeReads = createEmployeeReadService({ orm });
-  const publishing = {
+  const stops = {
     transact,
     logger,
     today,
     timeOff,
     employeeReads,
-    workingPatterns: createWorkingPatternService({ transact, logger, today }),
   };
   return {
     async saveTimeOffPolicy(ctx, input) {
@@ -153,7 +128,7 @@ export function createTimeOffPolicyService({
       );
     },
 
-    saveTimeOffStop: (ctx, input) => saveTimeOffStop(publishing, ctx, input),
+    saveTimeOffStop: (ctx, input) => saveTimeOffStop(stops, ctx, input),
 
     async cancelPolicyChange(ctx, input) {
       ctx.require("MANAGE_WORKSPACE");
@@ -199,9 +174,7 @@ export function createTimeOffPolicyService({
       );
     },
 
-    cancelPolicyStop: (ctx, input) => cancelPolicyStop(publishing, ctx, input),
-    readPublishSuggestions: (ctx, input) => readPublishSuggestions(publishing, ctx, input),
-    publishTerms: (ctx, input) => publishTerms(publishing, ctx, input),
+    cancelPolicyStop: (ctx, input) => cancelPolicyStop(stops, ctx, input),
   };
 }
 

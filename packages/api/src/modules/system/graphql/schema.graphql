@@ -175,8 +175,6 @@ input SetupCompleteInput {
   inviteAudience: SetupInviteAudience = ONLY_ADMINS
   "Goes into every invite; plain text, up to 1,000 characters."
   inviteNote: String
-  "How to turn time off on as setup finishes; none leaves it off."
-  timeOff: TurnOnTimeOffInput
 }
 
 "An invite setup sent."

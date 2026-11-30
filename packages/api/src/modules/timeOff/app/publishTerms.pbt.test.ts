@@ -13,6 +13,7 @@ import {
   saveDrafts,
   seedTermsWithPeople,
   test,
+  termsPublishService,
   timeOffPolicyService,
   transactWithTimeOffEvents,
   type Week,
@@ -21,8 +22,7 @@ import {
 
 import { addDays, type CalendarDate } from "../../../utils";
 import { BANK_HOLIDAY_CALENDARS } from "../../bankHolidays";
-import type { WeekdayMinutes } from "../../employees";
-import type { PublishTermsInput } from "./termsPublish";
+import type { AssignmentOwner, WeekdayMinutes } from "../../employees";
 
 const TODAY = "2026-06-01";
 
@@ -31,7 +31,7 @@ test("property: publishing changes only the people listed under ticked owners, a
   seed,
   transact,
 }) => {
-  const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
 
   await fc.assert(
     fc.asyncProperty(
@@ -41,8 +41,8 @@ test("property: publishing changes only the people listed under ticked owners, a
       async (drafts, startDate, ticks) => {
         // Arrange
         const place = await seedTermsWithPeople({ orm, seed, transact });
-        await saveDrafts(orm, place.termsId, drafts);
-        const suggestions = await service.readPublishSuggestions(OWNER, {
+        const versions = await saveDrafts(orm, place.termsId, drafts);
+        const suggestions = await publisher.readPublishSuggestions(OWNER, {
           termsId: place.termsId,
           from: startDate,
         });
@@ -51,9 +51,9 @@ test("property: publishing changes only the people listed under ticked owners, a
         const pastBefore = await readWeeks(orm, place.employeeIds, addDays(startDate, -1));
 
         // Act
-        await service.publishTerms(OWNER, {
+        await publisher.publishTerms(OWNER, {
           termsId: place.termsId,
-          versions: suggestions.versions,
+          versions,
           startDate,
           owners: ticked.map(({ owner }) => owner),
         });
@@ -76,22 +76,18 @@ test("property: a member of ticked terms without a week of their own works the p
   seed,
   transact,
 }) => {
-  const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
 
   await fc.assert(
     fc.asyncProperty(week(), changeDate(), async (drafted, startDate) => {
       // Arrange
       const place = await seedTermsWithPeople({ orm, seed, transact });
-      await saveDrafts(orm, place.termsId, { week: drafted });
-      const suggestions = await service.readPublishSuggestions(OWNER, {
-        termsId: place.termsId,
-        from: startDate,
-      });
+      const versions = await saveDrafts(orm, place.termsId, { week: drafted });
 
       // Act
-      await service.publishTerms(OWNER, {
+      await publisher.publishTerms(OWNER, {
         termsId: place.termsId,
-        versions: suggestions.versions,
+        versions,
         startDate,
         owners: [{ termsId: place.termsId }],
       });
@@ -113,23 +109,15 @@ test("property: a refused publish leaves the terms, their people and their allow
   seed,
   transact,
 }) => {
-  const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
 
   await fc.assert(
     fc.asyncProperty(change(), changeDate(), refusal(), async (drafts, startDate, refused) => {
       // Arrange
       const place = await seedTermsWithPeople({ orm, seed, transact });
-      await saveDrafts(orm, place.termsId, drafts);
-      const suggestions = await service.readPublishSuggestions(OWNER, {
-        termsId: place.termsId,
-        from: startDate,
-      });
-      const input: PublishTermsInput & { owners: PublishTermsInput["owners"][number][] } = {
-        termsId: place.termsId,
-        versions: suggestions.versions,
-        startDate,
-        owners: [{ termsId: place.termsId }],
-      };
+      const versions = await saveDrafts(orm, place.termsId, drafts);
+      const owners: AssignmentOwner[] = [{ termsId: place.termsId }];
+      const input = { termsId: place.termsId, versions, startDate, owners };
       if (refused.kind === "draft_saved_again") await saveDrafts(orm, place.termsId, drafts);
       if (refused.kind === "before_this_leave_year") input.startDate = refused.startDate;
       if (refused.kind === "owner_not_suggested")
@@ -137,7 +125,7 @@ test("property: a refused publish leaves the terms, their people and their allow
       const before = await placeSnapshot(orm, place);
 
       // Act
-      const publishing = service.publishTerms(OWNER, input);
+      const publishing = publisher.publishTerms(OWNER, input);
 
       // Assert
       await expect(publishing).rejects.toThrow();
@@ -154,21 +142,18 @@ test("property: cancelling a planned publish restores the assignments, weeks and
 }) => {
   const withEvents = transactWithTimeOffEvents(orm);
   const service = timeOffPolicyService(orm, { transact: withEvents });
+  const publisher = termsPublishService(orm, { transact: withEvents });
   const patterns = workingPatternService(orm, { transact: withEvents });
 
   await fc.assert(
     fc.asyncProperty(change(), plannedDate(), async (drafts, startDate) => {
       // Arrange
       const place = await seedTermsWithPeople({ orm, seed, transact });
-      await saveDrafts(orm, place.termsId, drafts);
-      const suggestions = await service.readPublishSuggestions(OWNER, {
-        termsId: place.termsId,
-        from: startDate,
-      });
+      const versions = await saveDrafts(orm, place.termsId, drafts);
       const before = await placeSnapshot(orm, place);
-      await service.publishTerms(OWNER, {
+      await publisher.publishTerms(OWNER, {
         termsId: place.termsId,
-        versions: suggestions.versions,
+        versions,
         startDate,
         owners: [{ termsId: place.termsId }],
       });

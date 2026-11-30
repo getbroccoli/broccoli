@@ -8,7 +8,7 @@ import {
   seedOwnWeek,
   test,
   workingPatternService,
-  timeOffPolicyService,
+  termsPublishService,
 } from "#test/support";
 
 test("publish reach includes later joiners, excludes leavers and personal weeks, and sorts by name", async ({
@@ -43,12 +43,12 @@ test("publish reach includes later joiners, excludes leavers and personal weeks,
     bankHolidayCalendar: "scotland",
   });
 
-  const suggestions = await timeOffPolicyService(orm).readPublishSuggestions(ADMIN, {
+  const suggestions = await termsPublishService(orm).readPublishSuggestions(ADMIN, {
     termsId,
     from: "2026-11-01",
   });
 
-  expect(suggestions.versions).toEqual([{ id: draft.id, revision: 1, timeOffTypeId: null }]);
+  expect(suggestions.owners[0]!.versionIds).toEqual([draft.id]);
   expect(suggestions.owners).toHaveLength(1);
   expect(suggestions.owners[0]!.owner).toEqual({ termsId });
   expect(suggestions.owners[0]!.reached.map(({ id }) => id)).toEqual([
@@ -60,7 +60,7 @@ test("publish reach includes later joiners, excludes leavers and personal weeks,
 
 test("an employee cannot read publish suggestions", async ({ orm, seed }) => {
   await expect(
-    timeOffPolicyService(orm).readPublishSuggestions(EMPLOYEE, {
+    termsPublishService(orm).readPublishSuggestions(EMPLOYEE, {
       termsId: await seed.defaultTermsId(),
       from: "2026-06-01",
     }),

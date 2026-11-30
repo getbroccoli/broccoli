@@ -50,6 +50,8 @@ export interface TimeOffPolicyRepository {
   deleteType(id: string): Promise<boolean>;
   /** Every policy with its type and versions, oldest first, drafts among them, each with its rules. */
   findAll(): Promise<TimeOffPolicy[]>;
+  /** The terms among `termsIds` with unpublished rules or a stop saved. */
+  findTermsWithDrafts(termsIds: readonly string[]): Promise<Set<string>>;
   /** Serializes changes to policies until the transaction ends. */
   lockPolicies(): Promise<void>;
   /** Keeps policies from changing until the transaction ends, while others may read them too. */
@@ -167,6 +169,19 @@ export function timeOffPolicyRepository(db: Orm | Tx): TimeOffPolicyRepository {
           .filter((version) => version.timeOffPolicyId === policy.id)
           .map((version) => toVersion(version, rules)),
       }));
+    },
+
+    async findTermsWithDrafts(termsIds) {
+      const drafts = await orm()
+        .selectDistinct({ termsId: timeOffPolicyVersions.termsId })
+        .from(timeOffPolicyVersions)
+        .where(
+          and(
+            eq(timeOffPolicyVersions.status, "draft"),
+            inArray(timeOffPolicyVersions.termsId, [...termsIds]),
+          ),
+        );
+      return new Set(drafts.map(({ termsId }) => termsId!));
     },
 
     async lockPolicies() {

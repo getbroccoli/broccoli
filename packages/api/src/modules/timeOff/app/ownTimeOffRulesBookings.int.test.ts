@@ -11,6 +11,7 @@ import {
   readTermsPolicies,
   seedTimeOffType,
   test,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
 } from "#test/support";
@@ -171,12 +172,13 @@ test("keeps personal Annual leave through a shared change and prorates a dated r
   expect(before.get(colleague.id)).toMatchObject([{ entitlement: 28, used: 0, remaining: 20 }]);
 
   const policies = timeOffPolicyService(orm, { today });
+  const publisher = termsPublishService(orm, { today });
   const draft = await policies.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId,
     rules: { ...twentyFiveDays, entitlementDays: 22 },
   });
-  await policies.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-01-01",

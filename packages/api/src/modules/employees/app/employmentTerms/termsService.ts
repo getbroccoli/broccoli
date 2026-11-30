@@ -20,6 +20,7 @@ import {
   TermsNameTakenError,
 } from "../../domain";
 import { readTermsOverviews, type TermsOverview } from "./readTermsOverviews";
+import type { TermsPartPort } from "../../ports";
 import { termsRecordType } from "./termsRecordType";
 
 /** The terms admins see and manage in Settings: each set with its people, locations and working week. */
@@ -68,14 +69,11 @@ export function createTermsService({
   orm,
   transact,
   logger,
-  copyTermsParts,
-  lockTermsParts,
+  termsParts,
   today = todayInLondon,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
-  /** Copies what other modules keep on terms, such as time off rules, onto cloned terms. */
-  copyTermsParts: CopyTermsParts;
-  /** Locks what other modules keep on terms, such as time off rules, before a terms' row. */
-  lockTermsParts: LockTermsParts;
+  /** What other modules keep on terms, such as time off rules: locked and copied with them. */
+  termsParts: readonly TermsPartPort[];
   today?: () => CalendarDate;
 }): TermsService {
   const history = createRecordHistoryReaderService(orm, { terms: termsRecordType(orm, today) });
@@ -139,7 +137,7 @@ export function createTermsService({
       try {
         await transact(async (tx) => {
           // The time off rules first, as offering a type takes them: deleting cascades into them.
-          await lockTermsParts(ctx, tx);
+          for (const part of termsParts) await part.lockForWrites(ctx, tx);
           const terms = await readOverview(tx, today(), termsId);
           if (!terms) {
             throw termsNotFound();
@@ -171,7 +169,9 @@ export function createTermsService({
       }
       const cloneId = await refuseTakenName(() => termsRepository(tx).insert(name));
       // Before the week: editing time off rules holds the policies, then reads working patterns.
-      await copyTermsParts(ctx, tx, { fromTermsId: sourceId, toTermsId: cloneId });
+      for (const part of termsParts) {
+        await part.copy(ctx, tx, { fromTermsId: sourceId, toTermsId: cloneId });
+      }
       const week = await weekWorkedOn(tx, sourceId, today());
       if (week) {
         await addUnpublishedWeek(tx, cloneId, week);
@@ -202,15 +202,6 @@ async function weekWorkedOn(
   const versions = (await patterns.findPatterns()).flatMap(({ versions: all }) => all);
   return row ? versions.find(({ id }) => id === row.versionId)! : null;
 }
-
-/** Copies the source terms' rows another module owns, such as time off rules, onto the clone. */
-export type CopyTermsParts = (
-  ctx: SecurityContext,
-  tx: Tx,
-  input: { fromTermsId: string; toTermsId: string },
-) => Promise<void>;
-
-export type LockTermsParts = (ctx: SecurityContext, tx: Tx) => Promise<void>;
 
 const recordHistory = createRecordHistoryService();
 

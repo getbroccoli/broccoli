@@ -19,13 +19,15 @@ test("an admin cancels planned working week and time off assignments through Gra
   const rules = await saveTermsRules(browser, termsId, annual.timeOffType.id);
   const published = await browser.graphql(
     `mutation($id: ID!, $week: ID!, $rules: ID!, $from: Date!) {
-    timeOff { publishTerms(input: { termsId: $id, versions: [{ id: $week, revision: 1 }, { id: $rules, revision: 1 }], startDate: $from, owners: [{ termsId: $id }] }) {
+    employees { publishTerms(input: { termsId: $id, versions: [{ id: $week, revision: 1 }, { id: $rules, revision: 1 }], startDate: $from, owners: [{ termsId: $id }] }) {
       error { __typename }
     } }
   }`,
     { id: termsId, week: week.id, rules: rules.id, from },
   );
-  expect(await published.json()).toEqual({ data: { timeOff: { publishTerms: { error: null } } } });
+  expect(await published.json()).toEqual({
+    data: { employees: { publishTerms: { error: null } } },
+  });
   const planned = await readTermsSettings(browser, termsId);
   const weekAssignmentId = planned.workingWeek.find(({ startDate }) => startDate === from)!.id;
   const policyAssignmentId = planned.timeOff

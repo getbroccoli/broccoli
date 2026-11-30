@@ -6,7 +6,7 @@ import {
   scotlandTimeOffSetup,
   test,
   timeOffService,
-  timeOffPolicyService,
+  termsPublishService,
   workingPatternService,
 } from "#test/support";
 import { workingPatternRepository } from "../../db";
@@ -22,7 +22,7 @@ test("publishing a terms' week writes one history line with the old and new sett
     bankHolidayCalendar: "scotland",
   });
 
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
     versions: [{ id: draft.id, revision: draft.revision }],
     startDate: "2026-12-01",
@@ -62,7 +62,7 @@ test("a working week cannot be published before the start of this year", async (
   const before = await termsService(orm).readTerms(OWNER, termsId);
 
   await expect(
-    timeOffPolicyService(orm).publishTerms(OWNER, {
+    termsPublishService(orm).publishTerms(OWNER, {
       termsId,
       versions: [{ id: draft.id, revision: draft.revision }],
       startDate: "2025-12-31",
@@ -89,7 +89,7 @@ test("publishing one terms' week leaves another terms' week unchanged", async ({
     bankHolidayCalendar: "scotland",
   });
 
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId: first!.id,
     versions: [{ id: draft.id, revision: draft.revision }],
     startDate: "2026-12-01",
@@ -119,7 +119,7 @@ test("publishing to a planned working week records its own start date in terms h
     bankHolidayCalendar: "scotland",
   });
 
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-06-01",

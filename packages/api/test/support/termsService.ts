@@ -3,6 +3,7 @@ import { createLogger } from "../../src/core/logger";
 import { createTermsService } from "../../src/modules/employees";
 import { calendarDate } from "./calendarDate";
 import { testTransactor } from "./testTransactor";
+import { createTermsPartAdapter } from "../../src/modules/timeOff";
 import { timeOffService } from "./timeOffService";
 
 /** Employment terms as they stand on the supplied date; cloning copies time off rules on it too. */
@@ -11,8 +12,13 @@ export function termsService(orm: Orm, { today = "2026-06-01" }: { today?: strin
     orm,
     transact: testTransactor(orm),
     logger: createLogger("silent"),
-    copyTermsParts: timeOffService(orm, { today }).copyTermsPolicies,
-    lockTermsParts: timeOffService(orm, { today }).lockPolicies,
+    termsParts: [
+      createTermsPartAdapter({
+        orm,
+        timeOff: timeOffService(orm, { today }),
+        today: () => calendarDate(today),
+      }),
+    ],
     today: () => calendarDate(today),
   });
 }

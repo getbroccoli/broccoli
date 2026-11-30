@@ -11,7 +11,7 @@ import {
   readAllowances,
   test,
   timeOffService,
-  timeOffPolicyService,
+  termsPublishService,
   transactWithTimeOffEvents,
   workingPatternService,
 } from "#test/support";
@@ -214,7 +214,7 @@ test("a September working pattern change reduces the grant and restores December
     bankHolidayCalendar: "england_and_wales",
     minutes: [0, 450, 450, 450, 0, 0, 0],
   });
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-09-01",

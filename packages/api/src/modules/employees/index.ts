@@ -5,8 +5,6 @@ import express from "express";
 import type { Mode } from "../../core/env";
 import { createActingAsService } from "../../core/instance";
 import {
-  type CopyTermsParts,
-  type LockTermsParts,
   createEmployeeManagerService,
   createEmployeePermissionService,
   createEmployeeReadService,
@@ -15,6 +13,7 @@ import {
   createEmployeeWorkingPatternService,
   createLocationService,
   createOwnWorkingWeekService,
+  createTermsPublishService,
   createTermsService,
   createWorkingPatternService,
   type EmployeeInviteService,
@@ -23,6 +22,7 @@ import {
   termsRecordType,
 } from "./app";
 import { invitePlugin } from "./betterAuth";
+import type { TermsPartPort } from "./ports";
 import { createResolvers } from "./graphql";
 import { avatarRouter, inviteRateLimit } from "./http";
 
@@ -41,10 +41,12 @@ export {
   createEmployeeWorkingPatternService,
   createLocationService,
   createOwnWorkingWeekService,
+  createTermsPublishService,
   createTermsService,
   EMPLOYEE_TRIGGERING_EVENTS,
   employeeDirectory,
   employeeNotFound,
+  existingTerms,
   employeeRecordType,
   termsRecordType,
 } from "./app";
@@ -60,7 +62,6 @@ export {
   createPersonTimeline,
   earliestChangeDate,
   employeeFieldErrors,
-  parseChangeDate,
   parseDateField,
   parseEmployeeField,
   parseTermsSetup,
@@ -81,7 +82,6 @@ export {
 
 // Public types.
 export type {
-  CopyTermsParts,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
@@ -90,8 +90,6 @@ export type {
   EmployeeSetupService,
   ImportedEmployees,
   InviteDetails,
-  WorkingPatternPublish,
-  WorkingPatternService,
   EmployeeTermsService,
   EmployeeWorkingPatternService,
   LocationService,
@@ -99,6 +97,7 @@ export type {
   TermsMovePreview,
   TermsOverview,
 } from "./app";
+export type { PartReach, TermsPartPort, TermsPartPublish } from "./ports";
 export type {
   Employee,
   EmployeeOrder,
@@ -125,17 +124,14 @@ export type {
 export function employeesModule({
   mode,
   invites,
-  copyTermsParts,
-  lockTermsParts,
+  termsParts,
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   mode: Mode;
   /** Built by startup, which setup's last step shares. */
   invites: EmployeeInviteService;
-  /** Copies what other modules keep on terms, such as time off rules, onto cloned terms. */
-  copyTermsParts: CopyTermsParts;
-  /** Locks what other modules keep on terms, such as time off rules, before a terms' row. */
-  lockTermsParts: LockTermsParts;
+  /** What other modules keep on terms, such as time off rules: locked, copied and published with them. */
+  termsParts: readonly TermsPartPort[];
 }): ModuleManifest {
   const services = {
     ...createEmployeeService(dependencies),
@@ -143,7 +139,8 @@ export function employeesModule({
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService(dependencies),
     ...createLocationService(dependencies),
-    ...createTermsService({ ...dependencies, copyTermsParts, lockTermsParts }),
+    ...createTermsService({ ...dependencies, termsParts }),
+    ...createTermsPublishService({ ...dependencies, termsParts }),
     ...createWorkingPatternService(dependencies),
     ...createEmployeeWorkingPatternService(dependencies),
     ...createEmployeeTermsService(dependencies),

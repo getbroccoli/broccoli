@@ -9,6 +9,7 @@ import {
   seedTimeOffType,
   termsService,
   test,
+  termsPublishService,
   timeOffPolicyService,
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
@@ -20,12 +21,13 @@ test("saving a stop is refused when the terms do not offer the type today", asyn
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const offer = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
     rules: { balance: "no_balance" },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [offer],
     startDate: "2027-01-01",
@@ -163,16 +165,17 @@ test("publish suggestions list the stop draft, these terms first and people reac
     endDate: null,
   });
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const draft = await service.saveTimeOffStop(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
   });
 
-  const suggestions = await service.readPublishSuggestions(OWNER, { termsId, from: "2027-01-01" });
+  const suggestions = await publisher.readPublishSuggestions(OWNER, {
+    termsId,
+    from: "2027-01-01",
+  });
 
-  expect(suggestions.versions).toEqual([
-    { id: draft.id, revision: 1, timeOffTypeId: policy!.timeOffTypeId },
-  ]);
   expect(suggestions.owners).toMatchObject([
     {
       owner: { termsId },
@@ -201,12 +204,16 @@ test("stop suggestions exclude people whose own assignment of the same version c
     startDate: "2026-11-06",
   });
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   await service.saveTimeOffStop(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
   });
 
-  const suggestions = await service.readPublishSuggestions(OWNER, { termsId, from: "2026-11-06" });
+  const suggestions = await publisher.readPublishSuggestions(OWNER, {
+    termsId,
+    from: "2026-11-06",
+  });
 
   expect(suggestions.owners[0]).toMatchObject({
     owner: { termsId },
@@ -223,11 +230,12 @@ test("publishing a stop is refused when the selected owner no longer offers the 
   await giveTermsPolicies(orm, transact, { termsId, policies: [{ recordOnly: "family_leave" }] });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const first = await service.saveTimeOffStop(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [first],
     startDate: "2027-01-01",
@@ -243,7 +251,7 @@ test("publishing a stop is refused when the selected owner no longer offers the 
   const history = await termsService(orm).readTermsHistory(OWNER, termsId, {});
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [draft],
       startDate: "2027-01-01",

@@ -7,6 +7,7 @@ import {
   seedTimeOffType,
   seedTimeOffAssignment,
   test,
+  termsPublishService,
   timeOffPolicyService,
   workingPatternService,
   termsService,
@@ -22,6 +23,7 @@ test("an offer assigns its published rules from the chosen date and grants an al
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -32,7 +34,7 @@ test("an offer assigns its published rules from the chosen date and grants an al
     },
   });
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-01-01",
@@ -59,13 +61,14 @@ test("an offer may choose how leave counts away from the leave year start", asyn
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
     rules: { balance: "unlimited_balance" },
   });
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-07-01",
@@ -95,6 +98,7 @@ test("an unticked owner keeps its old rules and allowance", async ({ orm, seed, 
   const assignments = await repository.findAssignments({ employeeIds: [employee.id] });
   const before = await readAllowances(orm, employee.id);
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
@@ -105,7 +109,7 @@ test("an unticked owner keeps its old rules and allowance", async ({ orm, seed, 
     },
   });
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-01-01",
@@ -133,13 +137,14 @@ test("publishing with no owners changes no assignments or allowances", async ({
   const assignments = await repository.findAssignments({ termsIds: [termsId] });
   const history = await termsService(orm).readTermsHistory(OWNER, termsId, {});
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
     rules: { balance: "unlimited_balance" },
   });
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-01-01",
@@ -177,7 +182,7 @@ test("a working-week-only publish recalculates every type's allowance", async ({
     bankHolidayCalendar: "england_and_wales",
   });
 
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-01-01",
@@ -207,6 +212,7 @@ test("changing one terms' rules leaves the other terms' policy and allowance unt
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm, { today: "2026-11-06" });
+  const publisher = termsPublishService(orm, { today: "2026-11-06" });
   const otherTermsId = await seed.terms("Scotland");
   const otherEmployee = await seed.employee({ startDate: "2025-01-01" });
   await seed.moveToTerms(otherEmployee.id, otherTermsId);
@@ -232,7 +238,7 @@ test("changing one terms' rules leaves the other terms' policy and allowance unt
       bankHolidays: "bank_holidays_on_top_of_allowance",
     },
   });
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft8],
     startDate: "2026-01-01",

@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput } from "../../../core/applicationError";
+import { invalidInput } from "../../../core/applicationError";
 import type { Tx } from "../../../core/db";
 import { type CalendarDate, coversDate } from "../../../utils";
 import {
@@ -187,35 +187,4 @@ async function laneOf(
 ): Promise<PolicyAssignment[]> {
   const rows = await timeOffPolicyRepository(tx).findAssignments(ownerIds(owner));
   return rows.filter((row) => row.timeOffTypeId === timeOffTypeId);
-}
-
-/** Refuses, with CONFLICT, unpublished versions that are not exactly the ones asked, at their revisions. */
-export function refuseChangedVersions(
-  asked: readonly { id: string; revision: number }[],
-  current: readonly { id: string; revision: number }[],
-) {
-  if (current.length === 0) {
-    throw new ApplicationError("CONFLICT", "These terms have nothing to publish.");
-  }
-  const same =
-    asked.length === current.length &&
-    current.every(({ id, revision }) =>
-      asked.some((version) => version.id === id && version.revision === revision),
-    );
-  if (!same) {
-    throw new ApplicationError(
-      "CONFLICT",
-      "The unpublished changes on these terms changed since you opened them.",
-    );
-  }
-}
-
-/** Refuses an owner Publish does not suggest as invalid input. */
-export function refuseUnsuggestedOwners(
-  owners: readonly AssignmentOwner[],
-  suggested: readonly AssignmentOwner[],
-) {
-  if (owners.some((owner) => !suggested.some((known) => isSameOwner(known, owner)))) {
-    throw invalidInput([{ field: "owners", code: "not_using_policy" }]);
-  }
 }

@@ -9,6 +9,7 @@ import {
   signedIn,
   test,
   bookTimeOffService,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
 } from "#test/support";
@@ -43,6 +44,7 @@ test("books while a policy change runs for the same people without a deadlock", 
   const termsId = await seed.defaultTermsId();
   const bookings = bookTimeOffService(orm);
   const policies = timeOffPolicyService(orm, { today: "2026-11-09" });
+  const publisher = termsPublishService(orm, { today: "2026-11-09" });
 
   const rules = {
     balance: "balance_from_allowance",
@@ -55,7 +57,7 @@ test("books while a policy change runs for the same people without a deadlock", 
     await expect(
       Promise.all([
         bookings.bookTimeOff(OWNER, { ...person, startDate: date, endDate: date }),
-        policies.publishTerms(OWNER, {
+        publisher.publishTerms(OWNER, {
           termsId,
           versions: [draft],
           startDate: "2026-11-09",

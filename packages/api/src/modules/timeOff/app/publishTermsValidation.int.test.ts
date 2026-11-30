@@ -7,6 +7,7 @@ import {
   seedTermsPolicy,
   seedTimeOffType,
   test,
+  termsPublishService,
   timeOffPolicyService,
   workingPatternService,
 } from "#test/support";
@@ -17,7 +18,7 @@ test("publishing terms without unpublished versions is refused", async ({ orm, s
   const termsId = await seed.defaultTermsId();
 
   await expect(
-    timeOffPolicyService(orm).publishTerms(OWNER, {
+    termsPublishService(orm).publishTerms(OWNER, {
       termsId,
       versions: [],
       startDate: "2026-01-01",
@@ -33,6 +34,7 @@ test("a draft saved again since review refuses the whole publish", async ({ orm,
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const first = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -45,7 +47,7 @@ test("a draft saved again since review refuses the whole publish", async ({ orm,
   });
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [first],
       startDate: "2026-01-01",
@@ -63,6 +65,7 @@ test("leaving out a newly saved section refuses the whole publish", async ({ orm
   const termsId = await seed.defaultTermsId();
   const type = await seedTimeOffType(orm, "Study leave");
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -75,7 +78,7 @@ test("leaving out a newly saved section refuses the whole publish", async ({ orm
   });
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [draft],
       startDate: "2026-01-01",
@@ -114,6 +117,7 @@ test("publish checks how leave counts at a later assignment's start", async ({ o
     endDate: null,
   });
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -124,7 +128,7 @@ test("publish checks how leave counts at a later assignment's start", async ({ o
   });
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [draft],
       startDate: "2026-01-01",
@@ -150,6 +154,7 @@ test("publish checks how leave counts at the chosen date", async ({ orm, seed, t
   });
   const [policy] = await readTermsPolicies(orm, termsId);
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: policy!.timeOffTypeId,
@@ -157,7 +162,7 @@ test("publish checks how leave counts at the chosen date", async ({ orm, seed, t
   });
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [draft],
       startDate: "2026-07-01",
@@ -179,6 +184,7 @@ test("an offer that would overlap a later unrelated policy is refused", async ({
     startDate: "2027-01-01",
   });
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -187,7 +193,7 @@ test("an offer that would overlap a later unrelated policy is refused", async ({
   const before = await timeOffPolicyRepository(orm).findAssignments({ termsIds: [termsId] });
 
   await expect(
-    service.publishTerms(OWNER, {
+    publisher.publishTerms(OWNER, {
       termsId,
       versions: [draft],
       startDate: "2026-12-01",
@@ -219,6 +225,7 @@ test("publishing new days compares the neighbouring policy's own rules", async (
     startDate: "2026-07-01",
   });
   const service = timeOffPolicyService(orm, { today: "2026-07-01" });
+  const publisher = termsPublishService(orm, { today: "2026-07-01" });
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
@@ -229,7 +236,7 @@ test("publishing new days compares the neighbouring policy's own rules", async (
     },
   });
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-07-01",
@@ -282,13 +289,14 @@ test("an unticked owner's mid-year counts change does not refuse publishing to t
   });
   const before = await repository.findAssignments({ termsIds: [otherTermsId] });
   const service = timeOffPolicyService(orm);
+  const publisher = termsPublishService(orm);
   const draft = await service.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId: type.id,
     rules: { balance: "unlimited_balance" },
   });
 
-  await service.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-01-01",

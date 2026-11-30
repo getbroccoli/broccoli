@@ -6,6 +6,7 @@ import {
   seedAnnualLeaveAllowance,
   SYSTEM,
   test,
+  termsPublishService,
   timeOffPolicyService,
   timeOffService,
   whosOutService,
@@ -34,6 +35,7 @@ test("keeps booked days and a manual adjustment after the balance goes negative"
   expect(booking.cost).toBe(10);
   const termsId = await seed.defaultTermsId();
   const policies = timeOffPolicyService(orm, { today });
+  const publisher = termsPublishService(orm, { today });
   const draft = await policies.saveTimeOffPolicy(OWNER, {
     termsId,
     timeOffTypeId,
@@ -43,7 +45,7 @@ test("keeps booked days and a manual adjustment after the balance goes negative"
       bankHolidays: "bank_holidays_included_in_allowance",
     },
   });
-  await policies.publishTerms(OWNER, {
+  await publisher.publishTerms(OWNER, {
     termsId,
     versions: [draft],
     startDate: "2026-01-01",

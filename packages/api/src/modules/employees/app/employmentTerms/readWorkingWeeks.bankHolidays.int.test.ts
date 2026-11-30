@@ -5,7 +5,7 @@ import {
   workingPatternService,
   seedWorkingPattern,
   seedOwnWeek,
-  timeOffPolicyService,
+  termsPublishService,
 } from "#test/support";
 
 test("assigning a Scotland pattern changes the calendar from its date despite identical hours", async ({
@@ -57,7 +57,7 @@ test("changing only a pattern's calendar starts a new working week from its date
     minutes: [450, 450, 450, 450, 450, 0, 0],
     bankHolidayCalendar: "scotland",
   });
-  await timeOffPolicyService(orm).publishTerms(OWNER, {
+  await termsPublishService(orm).publishTerms(OWNER, {
     termsId,
     versions: [{ id: draft.id, revision: draft.revision }],
     startDate: "2026-07-01",
