@@ -24,17 +24,19 @@ export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): voi
 }
 
 /**
- * After another feature changed a person's week, terms or profiles: their time off, and their terms,
- * which hold each type's rules and came back from that change without them.
+ * After another feature changed a person's week, terms or profiles: their time off, and each type's
+ * rules on their terms, which that change returned without.
  */
 export function forgetEmployeeTimeOff(cache: ApolloCache, employeeId: string): void {
   forgetPersonTimeOff(cache, employeeId);
-  cache.evict({
+  // Only time off's rules leave their terms: the week and periods that change returned stay.
+  cache.modify<{ employmentTerms: Record<string, unknown> | null }>({
     id: cache.identify({ __typename: "Employee", id: employeeId }),
-    fieldName: "employmentTerms",
+    fields: {
+      employmentTerms: (terms) => withoutTimeOff(terms),
+    },
   });
 }
-
 /**
  * After an own rules change on the Employment terms tab, which returned the person's fresh rules:
  * the history that gained a line, and their figures, which follow the rules.
@@ -70,4 +72,14 @@ export function forgetTimeOffType(cache: ApolloCache, id: string): void {
       evictRecord(cache, "TimeOffType", id);
     },
   });
+}
+
+/** A person's cached terms, an embedded object, without time off's fields, `timeOff({...})` among them. */
+function withoutTimeOff<Terms extends object | null>(terms: Terms): Terms {
+  return (
+    terms &&
+    (Object.fromEntries(
+      Object.entries(terms).filter(([field]) => !field.startsWith("timeOff")),
+    ) as Terms)
+  );
 }
