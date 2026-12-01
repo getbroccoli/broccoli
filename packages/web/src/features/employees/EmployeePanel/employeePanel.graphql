@@ -105,56 +105,6 @@ fragment EmployeePanel_employee on Employee {
     canDelete
     editableFields
   }
-  timeOffTypes {
-    id
-    timeOffType {
-      id
-      name
-    }
-    balance
-    allowanceId
-    periodStart
-    periodEnd
-    entitlement
-    bankHolidays
-    remaining
-    used
-    waiting
-  }
-  canCreateTimeOff: canCreate(recordType: TIME_OFF)
-  # The days, not the cost: Who's out costs a booking under today's working weeks.
-  timeOffRequests {
-    id
-    timeOffType {
-      id
-      name
-    }
-    startDate
-    endDate
-    days {
-      date
-      dayPart
-    }
-    status
-    bookedAt
-    decision {
-      decidedBy {
-        id
-        firstName
-        lastName
-      }
-      decidedAt
-      comment
-    }
-    cancellation {
-      cancelledBy {
-        id
-        firstName
-        lastName
-      }
-      cancelledAt
-    }
-  }
   employmentTerms {
     periods {
       termsId

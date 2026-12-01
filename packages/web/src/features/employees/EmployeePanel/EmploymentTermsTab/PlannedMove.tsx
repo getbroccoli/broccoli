@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CancelChangeDialog, shortDate } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 
-import { forgetHistory } from "../../cache";
+import { forgetTermsChange } from "../../cache";
 import { TermsName } from "./TermsName";
 
 type Props = {
@@ -39,7 +39,7 @@ export function PlannedMove({
 }: Props) {
   const [asking, setAsking] = useState(false);
   const [cancelChange, { loading }] = usePayloadMutation(CancelTermsChangeDocument, {
-    update: forgetHistory,
+    update: (cache) => forgetTermsChange(cache, employeeId),
   });
   const cancel = async () => {
     try {

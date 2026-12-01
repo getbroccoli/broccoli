@@ -14,7 +14,7 @@ import {
 } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 
-import { forgetHistory } from "../../cache";
+import { forgetTermsChange } from "../../cache";
 import { describeWeek, rowOf } from "./employmentTermsView";
 import { WeekRowEditor } from "./WeekRowEditor";
 import { cancellableStarts, versionToEditFrom } from "./ownWeekText";
@@ -54,7 +54,7 @@ export function WeekRow({
   const today = companyToday();
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [cancelChange, { loading }] = usePayloadMutation(CancelOwnWorkingWeekChangeDocument, {
-    update: forgetHistory,
+    update: (cache) => forgetTermsChange(cache, employeeId),
   });
   const row = rowOf(
     workingWeek,

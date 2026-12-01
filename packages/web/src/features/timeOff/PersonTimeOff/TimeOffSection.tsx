@@ -1,17 +1,17 @@
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 
-import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
+import type { PersonTimeOff_EmployeeFragment } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
 import { companyToday } from "@/features/termsDisplay";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 import { formatCalendarDate } from "@/lib/formatDate";
 import { formatDays } from "@/lib/formatDays";
 
 import { AllowanceCard } from "./AllowanceCard";
-import { modeOf, type Permit, recordedLine, waitingLine } from "./timeOffRequestText";
+import { modeOf, type Permit, recordedLine, waitingLine } from "../timeOffRequestText";
 import { TimeOffRequests } from "./TimeOffRequests";
 
-type TimeOffType = NonNullable<EmployeePanel_EmployeeFragment["timeOffTypes"]>[number];
+type TimeOffType = NonNullable<PersonTimeOff_EmployeeFragment["timeOffTypes"]>[number];
 
 type Props = {
   person: { id: string; firstName: string };
@@ -20,7 +20,7 @@ type Props = {
   /** Whether the viewer books this person's time off straight away, asks for it, or neither. */
   permit: Permit;
   /** The person's requests this leave year; null for who may not read them. */
-  requests: EmployeePanel_EmployeeFragment["timeOffRequests"];
+  requests: PersonTimeOff_EmployeeFragment["timeOffRequests"];
 };
 
 /** A person's time off in their current leave year: allowances first, then what is only recorded. */

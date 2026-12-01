@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { companyToday, shortDate } from "@/features/termsDisplay";
 import { t } from "@/i18n";
+import { forgetEmployeeParts } from "@/lib/modules";
 
 import { forgetHistory } from "../cache";
 import { ChangeTermsForm, NO_TERMS } from "../ChangeTermsForm";
@@ -65,7 +66,15 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
   });
   const [changeTerms, { loading, error, payloadError, reset }] = usePayloadMutation(
     BulkChangeTermsDocument,
-    { update: forgetHistory },
+    {
+      update: (cache, { data }) => {
+        const moved = data?.employees.changeTerms.moved ?? [];
+        if (moved.length === 0) return;
+        forgetHistory(cache);
+        // Their allowances, for one, follow their new terms.
+        for (const { employee } of moved) forgetEmployeeParts(cache, employee.id);
+      },
+    },
   );
   const termsName =
     value.termsId === NO_TERMS

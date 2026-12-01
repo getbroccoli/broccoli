@@ -1,18 +1,18 @@
 import { CaretDown } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 
-import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
+import type { PersonTimeOff_EmployeeFragment } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 import { cn } from "@/lib/class-names";
 import { formatDayCount } from "@/lib/formatDays";
 
 import { AdjustAllowanceDialog } from "./AdjustAllowanceDialog";
 import { AllowanceHistory } from "./AllowanceHistory";
 import { TimeOffFigure } from "./TimeOffFigure";
-import { waitingLine } from "./timeOffRequestText";
+import { waitingLine } from "../timeOffRequestText";
 
-type TimeOffType = NonNullable<EmployeePanel_EmployeeFragment["timeOffTypes"]>[number];
+type TimeOffType = NonNullable<PersonTimeOff_EmployeeFragment["timeOffTypes"]>[number];
 
 type Props = {
   employeeId: string;

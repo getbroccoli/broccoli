@@ -108,6 +108,7 @@
       "src/lib/formatDays",
       "src/lib/initials",
       "src/lib/listPage",
+      "src/lib/modules",
       "src/lib/tenure",
       "src/lib/useDebouncedValue"
     ],
@@ -123,6 +124,7 @@
       "src/features/employees",
       "src/features/tasks",
       "src/features/termsDisplay",
+      "src/features/timeOff",
       "src/i18n",
       "src/lib/calendarDay",
       "src/lib/formatDate",

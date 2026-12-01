@@ -5,7 +5,7 @@ import { useState } from "react";
 import { BookingPeopleDocument } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { modeOf } from "@/features/employees";
+import { modeOf } from "../timeOffRequestText";
 import { companyToday } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";

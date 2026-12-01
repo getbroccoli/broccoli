@@ -1,5 +1,5 @@
 import type { AllowanceChangeCause, AllowanceHistoryQuery } from "@/__generated__/graphql";
-import { type MessageKey, t } from "@/i18n";
+import { type MessageKey, t } from "../i18n";
 import { calendarDayOf } from "@/lib/calendarDay";
 import { bookingDates, dateRange, dayMonthYear } from "@/lib/formatDate";
 import { formatDayCount, formatDays } from "@/lib/formatDays";

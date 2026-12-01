@@ -3,7 +3,6 @@ import { toast } from "sonner";
 
 import {
   CancelTimeOffDocument,
-  EmployeePanelDocument,
   MyTasksDocument,
   TimeOffBookingPreviewDocument,
   WhosOutDocument,
@@ -21,14 +20,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { Avatar, decisionLine, TimeOffStatusChip } from "@/features/employees";
+import { Avatar } from "@/features/employees";
+import { decisionLine } from "./timeOffRequestText";
+import { TimeOffStatusChip } from "./PersonTimeOff/TimeOffStatusChip";
 import { t } from "@/i18n";
 import { calendarDayOf } from "@/lib/calendarDay";
 import { cn } from "@/lib/class-names";
 
 import { BookingDecision } from "./BookingDecision";
 import { decisionTaskOf } from "./decisionTaskOf";
-import { evictWhosOut } from "./cache";
+import { forgetCancelledTimeOff } from "./cache";
 import { bookingTotal, cancelDialogWords, dayCostLine } from "./timeOffText";
 import { bookingDates, dateRange, dayMonthYear, weekdayDay } from "@/lib/formatDate";
 import type { WhosOutPerson, WhosOutTimeOff } from "./WhosOutGrid";
@@ -56,11 +57,10 @@ export function BookingDetailsDialog({
 }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [cancel, cancelling] = usePayloadMutation(CancelTimeOffDocument, {
-    update: (cache) => evictWhosOut(cache, employeeId),
+    update: (cache) => forgetCancelledTimeOff(cache, employeeId),
     // An open Book time off may have clashed with this booking; a cancelled request's task ended.
     refetch: [
       WhosOutDocument,
-      EmployeePanelDocument,
       TimeOffBookingPreviewDocument,
       ...(timeOff.status === "REQUESTED" ? [MyTasksDocument] : []),
     ],

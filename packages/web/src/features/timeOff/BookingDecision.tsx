@@ -1,5 +1,4 @@
 import {
-  EmployeePanelDocument,
   MyTasksDocument,
   TimeOffBookingPreviewDocument,
   WhosOutDocument,
@@ -8,7 +7,7 @@ import { useCache } from "@/apollo";
 import { DialogFooter } from "@/components/ui/dialog";
 import { TaskDecision } from "@/features/tasks";
 
-import { evictWhosOut } from "./cache";
+import { forgetPersonTimeOff } from "./cache";
 import type { DecisionTask } from "./decisionTaskOf";
 
 type Props = {
@@ -28,7 +27,7 @@ export function BookingDecision({ employeeId, task, onClose }: Props) {
         refetch={DECIDED_REFETCH}
         // Also after a refusal: someone decided or withdrew it first, so the month reloads.
         onSettled={() => {
-          evictWhosOut(cache, employeeId);
+          forgetPersonTimeOff(cache, employeeId);
           onClose();
         }}
       />
@@ -36,10 +35,5 @@ export function BookingDecision({ employeeId, task, onClose }: Props) {
   );
 }
 
-/** What a decision changes: the month, the person's figures, an open booking's clashes, Tasks. */
-const DECIDED_REFETCH = [
-  WhosOutDocument,
-  EmployeePanelDocument,
-  TimeOffBookingPreviewDocument,
-  MyTasksDocument,
-];
+/** What a decision changes: the month, an open booking's clashes, Tasks; the figures go by cache. */
+const DECIDED_REFETCH = [WhosOutDocument, TimeOffBookingPreviewDocument, MyTasksDocument];

@@ -5,7 +5,7 @@ import { useRouteContext } from "@tanstack/react-router";
 
 import { AllowanceHistoryDocument } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 import { companyToday } from "@/features/termsDisplay";
 
 import { AllowanceChangeRow } from "./AllowanceChangeRow";

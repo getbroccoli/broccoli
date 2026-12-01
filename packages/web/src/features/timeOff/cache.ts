@@ -2,18 +2,24 @@ import type { ApolloCache } from "@apollo/client";
 
 import { TimeOffSettingsDocument } from "@/__generated__/graphql";
 import { evictRecord } from "@/apollo";
-import { forgetWhosOut } from "@/features/employees";
 
 /**
- * Drops a person's cached who's out, for every month read, and their figures, after their time
- * off changes, so a month or the type menu read later asks the API again.
+ * Drops a person's cached time off: who's out for every month read, their figures and requests,
+ * and whether the viewer may book for them, so whatever shows them reads them again. After a
+ * change to their time off, week, terms or profiles.
  */
-export function evictWhosOut(cache: ApolloCache, employeeId: string): void {
-  cache.evict({
-    id: cache.identify({ __typename: "Employee", id: employeeId }),
-    fieldName: "timeOffTypes",
-  });
-  forgetWhosOut(cache, employeeId);
+export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): void {
+  const id = cache.identify({ __typename: "Employee", id: employeeId });
+  // No garbage collection: a bulk change calls this for each person moved.
+  for (const fieldName of ["whosOut", "timeOffTypes", "timeOffRequests", "canCreate"]) {
+    cache.evict({ id, fieldName });
+  }
+}
+
+/** After a cancellation: the person's time off, and the bookings only the calendar held, so a long-lived tab lets them go. */
+export function forgetCancelledTimeOff(cache: ApolloCache, employeeId: string): void {
+  forgetPersonTimeOff(cache, employeeId);
+  cache.gc();
 }
 
 /** Removes a deleted time off type from every cached list, such as a person's balances. */

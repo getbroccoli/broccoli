@@ -17,7 +17,7 @@ import type {
   TimeOffDayPart,
   WhosOutDayKind,
 } from "@/__generated__/graphql";
-import { type DialogMode, modeOf, type Permit, type TimeOffStatus } from "@/features/employees";
+import { type DialogMode, modeOf, type Permit, type TimeOffStatus } from "./timeOffRequestText";
 
 /** One line of the dialog's balance strip. */
 export interface BalanceLine {
