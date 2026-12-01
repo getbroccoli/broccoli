@@ -1,8 +1,7 @@
 import { FieldError } from "@/components/form";
 import { RulesEditor, shortDate } from "@/features/termsDisplay";
+import { ReturnDateField, StartChoice } from "@/features/employees";
 
-import { ReturnDateField } from "./ReturnDateField";
-import { StartChoice } from "./StartChoice";
 import type { OwnRulesEdit } from "./useOwnRulesEdit";
 
 type Props = {

@@ -33,38 +33,6 @@ fragment EmploymentTermsTab_terms on EmployeeEmploymentTerms {
       bankHolidayCalendar
     }
   }
-  timeOff {
-    timeOffType {
-      id
-      name
-      icon
-      colour
-      defaultRules {
-        balance
-        entitlementDays
-        bankHolidays
-      }
-    }
-    versions {
-      source
-      startDate
-      endDate
-      rules {
-        id
-        balance
-        bankHolidays
-        leaveYearStart {
-          kind
-          month
-          day
-        }
-        yearlyEntitlement {
-          days
-          daysPerWeek
-        }
-      }
-    }
-  }
 }
 
 query TermsChangePreview($input: EmployeeTermsChangeInput!) {
@@ -161,98 +129,6 @@ mutation CancelOwnWorkingWeekChange($input: EmployeeOwnWorkingWeekCancelChangeIn
 
 # The person's new week, for the tab and the panel.
 fragment OwnWorkingWeekPayload on EmployeeOwnWorkingWeekPayload {
-  employee {
-    ...EmployeePanel_employee @unmask
-    employmentTerms {
-      ...EmploymentTermsTab_terms @unmask
-    }
-  }
-  error {
-    __typename
-    ... on Error {
-      message
-    }
-    ... on InvalidInputError {
-      fields {
-        field
-        code
-      }
-    }
-  }
-}
-
-# The person's rules from a date on, for how a type counts before an earlier "Applies from".
-query PersonRulesSince($id: ID!, $from: Date!) {
-  employee(id: $id) {
-    id
-    employmentTerms {
-      timeOff(from: $from) {
-        timeOffType {
-          id
-        }
-        versions {
-          source
-          startDate
-          endDate
-          rules {
-            id
-            balance
-          }
-        }
-      }
-    }
-  }
-}
-
-# The terms' rules for a type over time, for what a return to them does.
-query TermsTypeOffer($termsId: ID!, $timeOffTypeId: ID!) {
-  terms(id: $termsId) {
-    id
-    timeOff(timeOffTypeId: $timeOffTypeId) {
-      versions {
-        id
-        startDate
-        endDate
-        balance
-      }
-    }
-  }
-}
-
-mutation SetOwnRules($input: TimeOffOwnRulesSetInput!) {
-  timeOff {
-    setOwnRules(input: $input) {
-      ...OwnRulesPayload @unmask
-    }
-  }
-}
-
-mutation UseTermsRules($input: TimeOffTermsRulesUseInput!) {
-  timeOff {
-    useTermsRules(input: $input) {
-      ...OwnRulesPayload @unmask
-    }
-  }
-}
-
-mutation StopOffering($input: TimeOffOfferStopInput!) {
-  timeOff {
-    stopOffering(input: $input) {
-      ...OwnRulesPayload @unmask
-    }
-  }
-}
-
-mutation CancelOwnRulesChange($input: TimeOffOwnRulesCancelChangeInput!) {
-  timeOff {
-    cancelOwnRulesChange(input: $input) {
-      ...OwnRulesPayload @unmask
-    }
-  }
-}
-
-# The person's new rules, for the tab and the panel.
-fragment OwnRulesPayload on TimeOffOwnRulesPayload {
   employee {
     ...EmployeePanel_employee @unmask
     employmentTerms {

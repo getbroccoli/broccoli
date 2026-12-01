@@ -1,8 +1,12 @@
 export {
+  type EmploymentTermsPart,
+  type EmploymentTermsRowsProps,
   forgetEmployeeParts,
   type ModuleNavItem,
   registerWebModule,
   requireModule,
+  type TermsMove,
+  type TermsTabEdit,
   useWebModules,
   type WebModule,
   webModulesOf,

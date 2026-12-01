@@ -3,7 +3,16 @@ export { EmployeeDirectory } from "./EmployeeDirectory";
 export {
   DEFAULT_EMPLOYEE_PANEL_SEARCH,
   DiscardChangesDialog,
+  cancellableStarts,
+  changeLineOn,
   EmployeePanel,
+  ReturnDateField,
+  rowOf,
+  ruleSourceLabel,
+  StartChoice,
+  TermsRuleRow,
+  versionToEditFrom,
+  withAllowance,
   employeePanelSearch,
   listSearchOf,
 } from "./EmployeePanel";
@@ -14,3 +23,4 @@ export {
   type SortKey,
 } from "./employeeListSearch";
 export { type PersonOption, personName, PersonSearch, usePersonSearch } from "./PersonSearch";
+export { forgetTermsChange } from "./cache";

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import {
   CancelOwnRulesChangeDocument,
-  type EmploymentTermsTab_TermsFragment,
+  type PersonTerms_TimeOffFragment,
 } from "@/__generated__/graphql";
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import {
@@ -12,16 +12,22 @@ import {
   splitVersions,
   TimeOffTypeIcon,
 } from "@/features/termsDisplay";
-import { t } from "@/i18n";
+import {
+  cancellableStarts,
+  forgetTermsChange,
+  rowOf,
+  TermsRuleRow,
+  versionToEditFrom,
+} from "@/features/employees";
+import { t } from "../i18n";
 
-import { forgetTermsChange } from "../../cache";
-import { describeRules, rowOf } from "./employmentTermsView";
-import { cancellableStarts, versionToEditFrom } from "./ownWeekText";
+import { describeRules } from "./ownRulesText";
+
 import { RulesRowEditor } from "./RulesRowEditor";
-import { TermsRuleRow } from "./TermsRuleRow";
+
 import type { OwnRulesEdit, OwnRulesFailure, OwnRulesMode, TermsOn } from "./useOwnRulesEdit";
 
-type TimeOff = NonNullable<EmploymentTermsTab_TermsFragment["timeOff"]>[number];
+type TimeOff = NonNullable<PersonTerms_TimeOffFragment["timeOff"]>[number];
 type Version = TimeOff["versions"][number];
 
 type Props = {

@@ -1,10 +1,11 @@
 import type { EmploymentTermsTab_TermsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { changeLineOn, describeRules, describeWeek, ruleSourceLabel } from "./employmentTermsView";
-import { TimeOffTypeRow } from "./TimeOffTypeRow";
-import type { OwnRulesEdit, TermsOn } from "./useOwnRulesEdit";
+import { type TermsMove, type TermsTabEdit, useWebModules } from "@/lib/modules";
+
+import { changeLineOn, describeWeek, ruleSourceLabel } from "./employmentTermsView";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
+import { isOpen } from "./useTermsTabEdits";
 import { WeekRow } from "./WeekRow";
 
 type Terms = EmploymentTermsTab_TermsFragment;
@@ -19,28 +20,31 @@ type Props = {
   viewerIsPerson: boolean;
   /** A move being edited: the person's terms before and after it, read from its date. */
   change: { before: Terms; after: Terms; date: string } | null;
+  /** The same move as modules preview it; null without one. */
+  move: TermsMove | null;
   employeeId: string;
   /** Admins edit the person's own week; null for everyone else. */
   weekEdit: OwnWeekEdit | null;
-  /** Admins edit the person's own rules for each type; null for everyone else. */
-  rulesEdit: OwnRulesEdit | null;
+  /** Each module's edit, by module id; null for who may not edit. */
+  partEdits: Map<string, TermsTabEdit> | null;
   /** Another edit is open on the tab. */
   locked: boolean;
   earliest: string;
-  termsOn: TermsOn;
+  termsOn: (date: string) => { termsId: string; termsName: string } | null;
 };
 
-/** The working week row, then a row per company time off type, each with what a move changes. */
+/** The working week row, then each module's rows, such as one per time off type, with what a move changes. */
 export function TermsRows({
-  employmentTerms: { workingWeek, timeOff },
+  employmentTerms: { workingWeek },
   termsNameOn,
   currentTermsName,
   firstName,
   viewerIsPerson,
   change,
+  move,
   employeeId,
   weekEdit,
-  rulesEdit,
+  partEdits,
   locked,
   earliest,
   termsOn,
@@ -51,7 +55,8 @@ export function TermsRows({
       viewerIsPerson,
       personFirstName: firstName,
     });
-  const notOffered = t("people.panel.terms.notOfferedLower");
+  const modules = useWebModules();
+  const partOpen = [...(partEdits?.values() ?? [])].some(isOpen);
 
   return (
     <ul>
@@ -71,37 +76,30 @@ export function TermsRows({
           )
         }
         edit={weekEdit}
-        locked={locked || Boolean(rulesEdit?.mode)}
+        locked={locked || partOpen}
         earliest={earliest}
         termsNameOn={termsNameOn}
       />
-      {timeOff?.map((type) => {
-        const sameType = (other: { timeOffType: { id: string } }) =>
-          other.timeOffType.id === type.timeOffType.id;
-        const before = change?.before.timeOff?.find(sameType);
-        const after = change?.after.timeOff?.find(sameType);
+      {modules.map(({ id, employmentTerms }) => {
+        if (!employmentTerms) return null;
+        const { Rows } = employmentTerms;
         return (
-          <TimeOffTypeRow
-            key={type.timeOffType.id}
+          <Rows
+            key={id}
             employeeId={employeeId}
             firstName={firstName}
-            timeOff={type}
-            sourceOf={sourceOf}
-            currentTermsName={currentTermsName}
-            change={
-              change &&
-              changeLineOn(
-                before?.versions ?? [],
-                after?.versions ?? [],
-                change.date,
-                (version) => describeRules(version, notOffered),
-                notOffered,
-              )
+            viewerIsPerson={viewerIsPerson}
+            edit={partEdits?.get(id) ?? null}
+            // Locked while the week or another module's edit is open.
+            locked={
+              locked ||
+              Boolean(weekEdit?.mode) ||
+              [...(partEdits ?? [])].some(([other, edit]) => other !== id && isOpen(edit))
             }
-            edit={rulesEdit}
-            locked={locked || Boolean(weekEdit?.mode)}
             earliest={earliest}
             termsOn={termsOn}
+            currentTermsName={currentTermsName}
+            move={move}
           />
         );
       })}

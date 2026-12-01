@@ -5,13 +5,19 @@ import { evictRecord } from "@/apollo";
 
 /**
  * Drops a person's cached time off: who's out for every month read, their figures and requests,
- * and whether the viewer may book for them, so whatever shows them reads them again. After a
- * change to their time off, week, terms or profiles.
+ * whether the viewer may book for them, and their terms, which hold each type's rules, so whatever
+ * shows them reads them again. After a change to their time off, week, terms or profiles.
  */
 export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): void {
   const id = cache.identify({ __typename: "Employee", id: employeeId });
   // No garbage collection: a bulk change calls this for each person moved.
-  for (const fieldName of ["whosOut", "timeOffTypes", "timeOffRequests", "canCreate"]) {
+  for (const fieldName of [
+    "whosOut",
+    "timeOffTypes",
+    "timeOffRequests",
+    "canCreate",
+    "employmentTerms",
+  ]) {
     cache.evict({ id, fieldName });
   }
 }

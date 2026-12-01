@@ -22,10 +22,10 @@ import {
   rulesValuesOf,
   versionOn,
 } from "@/features/termsDisplay";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 import { addDays } from "@/lib/calendarDay";
+import { forgetTermsChange } from "@/features/employees";
 
-import { forgetTermsChange } from "../../cache";
 import {
   ownRulesSavedToast,
   ownRulesSaveLine,

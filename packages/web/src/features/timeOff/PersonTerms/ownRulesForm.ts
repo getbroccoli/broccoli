@@ -1,5 +1,5 @@
 import { shortDate, versionOn } from "@/features/termsDisplay";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 import { addDays } from "@/lib/calendarDay";
 
 /** Why "Applies from" can't be saved; null when it can. */

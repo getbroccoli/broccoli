@@ -1,22 +1,20 @@
 import { companyToday } from "@/features/termsDisplay";
+import type { TermsTabEdit } from "@/lib/modules";
 
 import { saveLine } from "../ChangeTermsForm";
-import {
-  EditFooter,
-  type OwnRulesEdit,
-  type OwnWeekEdit,
-  type TermsChange,
-} from "./EmploymentTermsTab";
+
+import { EditFooter, type OwnWeekEdit, type TermsChange } from "./EmploymentTermsTab";
 
 type Props = {
   termsChange: TermsChange;
   weekEdit: OwnWeekEdit;
-  rulesEdit: OwnRulesEdit;
+  /** Each module's edit, by module id. */
+  partEdits: Map<string, TermsTabEdit>;
   firstName: string;
 };
 
 /** The panel's footer while an edit on the Employment terms tab is open; nothing otherwise. */
-export function TermsTabFooter({ termsChange, weekEdit, rulesEdit, firstName }: Props) {
+export function TermsTabFooter({ termsChange, weekEdit, partEdits, firstName }: Props) {
   if (termsChange.open) {
     return (
       <div className="border-t border-border px-4 py-3">
@@ -41,7 +39,9 @@ export function TermsTabFooter({ termsChange, weekEdit, rulesEdit, firstName }: 
       </div>
     );
   }
-  const edit = weekEdit.mode ? weekEdit : rulesEdit.mode ? rulesEdit : null;
+  const edit = weekEdit.mode
+    ? weekEdit
+    : ([...partEdits.values()].find(({ mode }) => mode !== null) ?? null);
   if (!edit) return null;
   return (
     <div className="border-t border-border px-4 py-3">

@@ -15,6 +15,61 @@ export interface WebModule {
   employeeOverview?: ComponentType<{ employee: { id: string; firstName: string } }>;
   /** Drops what the module cached about a person, after a change to them that can change it. */
   forgetEmployee?: (cache: ApolloCache, employeeId: string) => void;
+  /** The module's part of a person's Employment terms tab. */
+  employmentTerms?: EmploymentTermsPart;
+}
+
+/** A module's rows on a person's Employment terms tab, with their edit and what a move does to them. */
+export interface EmploymentTermsPart {
+  /** The module's edit on the tab, open one at a time with the others; a hook, called each render. */
+  useEdit: (person: { employeeId: string; firstName: string }) => TermsTabEdit;
+  /** Its rows in the terms card, after the working week; it reads its own data. */
+  Rows: ComponentType<EmploymentTermsRowsProps>;
+  /** A line under the rows, such as when the leave year starts. */
+  Note?: ComponentType<{ employeeId: string }>;
+  /**
+   * What `move` does to the module's settings, for its save line: what of their own the person
+   * keeps, by name, and whether the module applies to them from its date. A hook.
+   */
+  useMoveFacts: (move: TermsMove | null) => { keepsOwn: string[]; applies: boolean };
+}
+
+/** An edit on the Employment terms tab, as the panel's footer and its unsaved-changes check see it. */
+export interface TermsTabEdit {
+  /** What is being edited; null while closed. */
+  mode: string | null;
+  /** It holds changes, so leaving asks first. */
+  changed: boolean;
+  /** What saving does; null while it can't be saved. */
+  line: string | null;
+  saving: boolean;
+  close: () => void;
+  save: () => Promise<void>;
+}
+
+/** A terms change being edited on the tab, as its preview reads it. */
+export interface TermsMove {
+  employeeIds: string[];
+  /** Null: no terms. */
+  termsId: string | null;
+  startDate: string;
+}
+
+export interface EmploymentTermsRowsProps {
+  employeeId: string;
+  firstName: string;
+  /** The person reads about themselves: "Your own". */
+  viewerIsPerson: boolean;
+  /** The module's own edit, from `useEdit`; null for who may not edit. */
+  edit: TermsTabEdit | null;
+  /** Another edit is open on the tab. */
+  locked: boolean;
+  earliest: string;
+  termsOn: (date: string) => { termsId: string; termsName: string } | null;
+  /** The terms the person is on today. */
+  currentTermsName: string;
+  /** A terms change being edited, for what it changes; null without one. */
+  move: TermsMove | null;
 }
 
 export interface ModuleNavItem {
