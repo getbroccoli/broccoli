@@ -68,11 +68,11 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
     BulkChangeTermsDocument,
     {
       update: (cache, { data }) => {
+        const moved = data?.employees.changeTerms.moved ?? [];
+        if (moved.length === 0) return;
         forgetHistory(cache);
         // Their allowances, for one, follow their new terms.
-        for (const { employee } of data?.employees.changeTerms.moved ?? []) {
-          forgetEmployeeParts(cache, employee.id);
-        }
+        for (const { employee } of moved) forgetEmployeeParts(cache, employee.id);
       },
     },
   );

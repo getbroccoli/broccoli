@@ -16,6 +16,12 @@ export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): voi
   }
 }
 
+/** After a cancellation: the person's time off, and the bookings only the calendar held, so a long-lived tab lets them go. */
+export function forgetCancelledTimeOff(cache: ApolloCache, employeeId: string): void {
+  forgetPersonTimeOff(cache, employeeId);
+  cache.gc();
+}
+
 /** Removes a deleted time off type from every cached list, such as a person's balances. */
 export function forgetTimeOffType(cache: ApolloCache, id: string): void {
   cache.batch({

@@ -95,17 +95,20 @@ function useSaveEmployee(employeeId: string) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const [updateEmployee] = usePayloadMutation(UpdateEmployeeDocument, {
     // The saved employee updates in the cache by itself; its new line joins its history, and
-    // what modules show of them, such as allowances after a new start date, is read again.
+    // what modules show of them, such as allowances after a new start date, is read again. A
+    // refused or unchanged save writes no line and changes nothing.
     update: (cache, { data }) => {
       const line = data?.employees.update.historyLine;
-      if (line) addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employeeId, line });
+      if (!line) return;
+      addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employeeId, line });
       forgetEmployeeParts(cache, employeeId);
     },
   });
   const [setPermissionProfiles] = usePayloadMutation(SetPermissionProfilesDocument, {
     update: (cache, { data }) => {
       const line = data?.employees.setPermissionProfiles.historyLine;
-      if (line) addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employeeId, line });
+      if (!line) return;
+      addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employeeId, line });
       // What a module shows may hang on their profiles, such as who may book their time off.
       forgetEmployeeParts(cache, employeeId);
     },

@@ -1,5 +1,4 @@
 import {
-  EmployeePanelDocument,
   MyTasksDocument,
   TimeOffBookingPreviewDocument,
   WhosOutDocument,
@@ -36,10 +35,5 @@ export function BookingDecision({ employeeId, task, onClose }: Props) {
   );
 }
 
-/** What a decision changes: the month, the person's figures, an open booking's clashes, Tasks. */
-const DECIDED_REFETCH = [
-  WhosOutDocument,
-  EmployeePanelDocument,
-  TimeOffBookingPreviewDocument,
-  MyTasksDocument,
-];
+/** What a decision changes: the month, an open booking's clashes, Tasks; the figures go by cache. */
+const DECIDED_REFETCH = [WhosOutDocument, TimeOffBookingPreviewDocument, MyTasksDocument];

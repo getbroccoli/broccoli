@@ -3,7 +3,6 @@ import { toast } from "sonner";
 
 import {
   BookTimeOffDocument,
-  EmployeePanelDocument,
   MyTasksDocument,
   RequestTimeOffDocument,
   TimeOffBookingPreviewDocument,
@@ -33,7 +32,7 @@ export function useSaveTimeOff({
 }) {
   const update = (cache: Parameters<typeof forgetPersonTimeOff>[0]) =>
     forgetPersonTimeOff(cache, draft.employeeId);
-  const refetch = [WhosOutDocument, EmployeePanelDocument, TimeOffBookingPreviewDocument];
+  const refetch = [WhosOutDocument, TimeOffBookingPreviewDocument];
   const [book, booking] = usePayloadMutation(BookTimeOffDocument, { update, refetch });
   // A request gives the requester a task in Waiting on others.
   const [request, requesting] = usePayloadMutation(RequestTimeOffDocument, {

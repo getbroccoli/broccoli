@@ -105,7 +105,6 @@ export const timeOffEn = {
   "people.panel.timeOff.used": "− Used",
   "people.panel.timeOff.remaining": "= Left",
   "people.panel.timeOff.unlimited": "Unlimited · {days} used",
-  "people.panel.timeOff.recorded": "{days} recorded",
   "people.panel.timeOff.adjust.open": "Adjust",
   "people.panel.timeOff.adjust.title": "Adjust {name}’s {type} · {period}",
   "people.panel.timeOff.adjust.days": "Days to add or take away",
@@ -115,7 +114,7 @@ export const timeOffEn = {
   "people.panel.timeOff.adjust.commentHint": "{name}, their managers and admins see this.",
   "people.panel.timeOff.adjust.commentHintSelf": "You, your managers and admins see this.",
   "people.panel.timeOff.adjust.daysInvalid":
-    "Use a number other than 0, with at most two decimals and up to 366.",
+    "You can add or take away up to 366 days: a number other than 0, with at most two decimals.",
   "people.panel.timeOff.adjust.balanceChanged":
     "This balance has changed since you opened it. Close the panel and open it again.",
   "people.panel.timeOff.adjust.alreadySaved":
@@ -152,7 +151,7 @@ export const timeOffEn = {
   "people.panel.timeOff.reverse.done": "Adjustment reversed.",
   "people.panel.timeOff.reverse.failed": "Couldn’t reverse the adjustment. Try again.",
   "people.panel.timeOff.reverse.refused":
-    "This adjustment was reversed or changed meanwhile. Its history is up to date now.",
+    "Couldn’t reverse this adjustment. Its history is being read again.",
   "people.panel.timeOff.history.you": "you",
   "people.panel.timeOff.history.someone": "someone",
   "people.panel.timeOff.history.booked": "Booked {dates}",
@@ -170,6 +169,5 @@ export const timeOffEn = {
   "people.panel.timeOff.history.workingPatternChangedUndated": "Working week changed",
   "people.panel.timeOff.history.termsChangedUndated": "Terms changed",
   "people.panel.timeOff.history.timeOffRulesChangedUndated": "Time off rules changed",
-  "people.panel.timeOff.loadFailed":
-    "Time off could not be loaded. Close the panel and open it again.",
+  "people.panel.timeOff.loadFailed": "Time off could not be loaded.",
 };

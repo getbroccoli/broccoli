@@ -3,7 +3,6 @@ import { toast } from "sonner";
 
 import {
   CancelTimeOffDocument,
-  EmployeePanelDocument,
   MyTasksDocument,
   TimeOffBookingPreviewDocument,
   WhosOutDocument,
@@ -30,7 +29,7 @@ import { cn } from "@/lib/class-names";
 
 import { BookingDecision } from "./BookingDecision";
 import { decisionTaskOf } from "./decisionTaskOf";
-import { forgetPersonTimeOff } from "./cache";
+import { forgetCancelledTimeOff } from "./cache";
 import { bookingTotal, cancelDialogWords, dayCostLine } from "./timeOffText";
 import { bookingDates, dateRange, dayMonthYear, weekdayDay } from "@/lib/formatDate";
 import type { WhosOutPerson, WhosOutTimeOff } from "./WhosOutGrid";
@@ -58,11 +57,10 @@ export function BookingDetailsDialog({
 }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [cancel, cancelling] = usePayloadMutation(CancelTimeOffDocument, {
-    update: (cache) => forgetPersonTimeOff(cache, employeeId),
+    update: (cache) => forgetCancelledTimeOff(cache, employeeId),
     // An open Book time off may have clashed with this booking; a cancelled request's task ended.
     refetch: [
       WhosOutDocument,
-      EmployeePanelDocument,
       TimeOffBookingPreviewDocument,
       ...(timeOff.status === "REQUESTED" ? [MyTasksDocument] : []),
     ],
