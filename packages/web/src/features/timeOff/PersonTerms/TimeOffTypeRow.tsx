@@ -12,13 +12,8 @@ import {
   splitVersions,
   TimeOffTypeIcon,
 } from "@/features/termsDisplay";
-import {
-  cancellableStarts,
-  forgetTermsChange,
-  rowOf,
-  TermsRuleRow,
-  versionToEditFrom,
-} from "@/features/employees";
+import { cancellableStarts, rowOf, TermsRuleRow, versionToEditFrom } from "@/features/employees";
+import { forgetOwnRulesChange } from "../cache";
 import { t } from "../i18n";
 
 import { describeRules } from "./ownRulesText";
@@ -63,7 +58,7 @@ export function TimeOffTypeRow({
   const today = companyToday();
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [cancelChange, { loading }] = usePayloadMutation(CancelOwnRulesChangeDocument, {
-    update: (cache) => forgetTermsChange(cache, employeeId),
+    update: (cache) => forgetOwnRulesChange(cache, employeeId),
   });
   const row = rowOf(
     versions,

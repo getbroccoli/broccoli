@@ -194,4 +194,5 @@ export const timeOffEn = {
   "ownRules.countsDate": "How it counts changes only from the start of a leave year.",
   "ownRules.backHint": "Earlier days keep {name}’s {type} as it is.",
   "ownRules.cancelBody": "{name}’s {type} stays as it was.",
+  "changeTerms.reworked": "{name}’s allowance is worked out again from that date.",
 };

@@ -14,5 +14,4 @@ export {
   StartChoice,
   TermsRuleRow,
   versionToEditFrom,
-  withAllowance,
 } from "./EmploymentTermsTab";

@@ -3,6 +3,7 @@ export {
   type EmploymentTermsRowsProps,
   forgetEmployeeParts,
   type ModuleNavItem,
+  type MoveFacts,
   registerWebModule,
   requireModule,
   type TermsMove,

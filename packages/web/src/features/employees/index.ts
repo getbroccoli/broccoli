@@ -12,7 +12,6 @@ export {
   StartChoice,
   TermsRuleRow,
   versionToEditFrom,
-  withAllowance,
   employeePanelSearch,
   listSearchOf,
 } from "./EmployeePanel";
@@ -23,4 +22,4 @@ export {
   type SortKey,
 } from "./employeeListSearch";
 export { type PersonOption, personName, PersonSearch, usePersonSearch } from "./PersonSearch";
-export { forgetTermsChange } from "./cache";
+export { forgetHistory } from "./cache";

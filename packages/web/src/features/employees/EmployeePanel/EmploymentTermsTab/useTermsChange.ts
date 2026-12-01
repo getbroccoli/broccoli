@@ -12,7 +12,7 @@ import {
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { companyToday, shortDate, versionOn } from "@/features/termsDisplay";
 import { t } from "@/i18n";
-import { type TermsMove, useWebModules } from "@/lib/modules";
+import { type MoveFacts, type TermsMove, useWebModules } from "@/lib/modules";
 
 import { forgetTermsChange } from "../../cache";
 import { NO_TERMS, savedToast, skipError } from "../../ChangeTermsForm";
@@ -93,9 +93,10 @@ export function useTermsChange({
     ...saveFacts(moves[0]?.employmentTerms, value.startDate, facts),
     error:
       error ??
-      (failed ? t("changeTerms.previewFailed") : null) ??
+      (failed || facts.some((fact) => fact.failed) ? t("changeTerms.previewFailed") : null) ??
       (skipped[0] && value.termsId ? skipError({ ...texts, ...skipped[0] }) : null),
-    ready: moves.length > 0 && !loading,
+    // Modules' parts of the save line too, so nothing it should say is missing.
+    ready: moves.length > 0 && !loading && !facts.some(({ pending, failed: f }) => pending || f),
     changed: open && value.termsId !== null,
     saving: mutation.loading,
     start: (earliestChange) => {
@@ -167,7 +168,7 @@ function usePreview(employeeId: string, value: TermsChoice, open: boolean) {
 function saveFacts(
   after: EmploymentTermsTab_TermsFragment | undefined,
   date: string,
-  facts: readonly { keepsOwn: string[]; applies: boolean }[],
+  facts: readonly MoveFacts[],
 ): { keepsOwn: string[]; noWorkingWeek: boolean } {
   if (!after) return { keepsOwn: [], noWorkingWeek: false };
   return {

@@ -29,9 +29,20 @@ export interface EmploymentTermsPart {
   Note?: ComponentType<{ employeeId: string }>;
   /**
    * What `move` does to the module's settings, for its save line: what of their own the person
-   * keeps, by name, and whether the module applies to them from its date. A hook.
+   * keeps, by name, and whether the module applies to them from its date; until read, pending. A hook.
    */
-  useMoveFacts: (move: TermsMove | null) => { keepsOwn: string[]; applies: boolean };
+  useMoveFacts: (move: TermsMove | null) => MoveFacts;
+  /** What saving a change to the person's terms or week from a date does to the module, for save lines. */
+  saveNote?: (change: { firstName: string; startDate: string; today: string }) => string | null;
+}
+
+/** What a terms move does to a module's settings. */
+export interface MoveFacts {
+  keepsOwn: string[];
+  applies: boolean;
+  /** Not read yet, so the move's save line is not complete. */
+  pending: boolean;
+  failed: boolean;
 }
 
 /** An edit on the Employment terms tab, as the panel's footer and its unsaved-changes check see it. */

@@ -2,11 +2,12 @@ import type { ApolloCache } from "@apollo/client";
 
 import { TimeOffSettingsDocument } from "@/__generated__/graphql";
 import { evictRecord } from "@/apollo";
+import { forgetHistory } from "@/features/employees";
 
 /**
  * Drops a person's cached time off: who's out for every month read, their figures and requests,
- * whether the viewer may book for them, and their terms, which hold each type's rules, so whatever
- * shows them reads them again. After a change to their time off, week, terms or profiles.
+ * and whether the viewer may book for them, so whatever shows them reads them again. After a
+ * change to their time off.
  */
 export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): void {
   const id = cache.identify({ __typename: "Employee", id: employeeId });
@@ -20,6 +21,27 @@ export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): voi
   ]) {
     cache.evict({ id, fieldName });
   }
+}
+
+/**
+ * After another feature changed a person's week, terms or profiles: their time off, and their terms,
+ * which hold each type's rules and came back from that change without them.
+ */
+export function forgetEmployeeTimeOff(cache: ApolloCache, employeeId: string): void {
+  forgetPersonTimeOff(cache, employeeId);
+  cache.evict({
+    id: cache.identify({ __typename: "Employee", id: employeeId }),
+    fieldName: "employmentTerms",
+  });
+}
+
+/**
+ * After an own rules change on the Employment terms tab, which returned the person's fresh rules:
+ * the history that gained a line, and their figures, which follow the rules.
+ */
+export function forgetOwnRulesChange(cache: ApolloCache, employeeId: string): void {
+  forgetHistory(cache);
+  forgetPersonTimeOff(cache, employeeId);
 }
 
 /** After a cancellation: the person's time off, and the bookings only the calendar held, so a long-lived tab lets them go. */

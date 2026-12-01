@@ -2,6 +2,7 @@ import { useQuery } from "@apollo/client/react";
 
 import { PersonTermsTimeOffDocument } from "@/__generated__/graphql";
 import { changeLineOn, ruleSourceLabel } from "@/features/employees";
+import { Button } from "@/components/ui/button";
 import type { EmploymentTermsRowsProps } from "@/lib/modules";
 
 import { t } from "../i18n";
@@ -23,12 +24,26 @@ export function TimeOffTermsRows({
   move,
 }: EmploymentTermsRowsProps) {
   // Read each time the tab shows, as the tab reads the rest: Settings may have planned changes.
-  const { data } = useQuery(PersonTermsTimeOffDocument, {
+  const { data, error, refetch } = useQuery(PersonTermsTimeOffDocument, {
     variables: { id: employeeId },
     fetchPolicy: "cache-and-network",
   });
-  const preview = useMovePreview(move);
+  const { preview } = useMovePreview(move);
   const timeOff = data?.employee?.employmentTerms?.timeOff;
+  if (error && !timeOff) {
+    // The working week above stays; only time off's rows could not be read.
+    return (
+      <li
+        role="alert"
+        className="flex items-center gap-2 border-b border-border/60 px-3 py-2.5 text-sm text-muted-foreground last:border-b-0"
+      >
+        {t("people.panel.timeOff.loadFailed")}
+        <Button variant="ghost" size="sm" onClick={() => void refetch()}>
+          {t("people.panel.timeOff.history.retry")}
+        </Button>
+      </li>
+    );
+  }
   if (!timeOff) return null;
   const sourceOf = (version: { source: "FROM_THEIR_TERMS" | "THEIR_OWN"; startDate: string }) =>
     ruleSourceLabel(version.source, {

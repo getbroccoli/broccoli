@@ -1,5 +1,4 @@
 import { ruleSummary, type RuleText, shortDate } from "@/features/termsDisplay";
-import { withAllowance } from "@/features/employees";
 import { t } from "../i18n";
 
 /** What saving own rules does: offers the type, gives or changes them, and the allowance follows. */
@@ -102,4 +101,22 @@ export function describeRules({ rules }: { rules: RuleText | null }, notOffered:
   return {
     text: rules.balance === "NO_BALANCE" ? t("terms.rule.recorded") : ruleSummary(rules),
   };
+}
+
+/** That the person's allowance is worked out again, when a change applies from today or earlier. */
+export function allowanceNote({
+  firstName,
+  startDate,
+  today,
+}: {
+  firstName: string;
+  startDate: string;
+  today: string;
+}): string | null {
+  return startDate <= today ? t("changeTerms.reworked", { name: firstName }) : null;
+}
+
+/** The save line, with the allowance sentence when the change applies from today or earlier. */
+function withAllowance(line: string, firstName: string, startDate: string, today: string): string {
+  return [line, allowanceNote({ firstName, startDate, today })].filter(Boolean).join(" ");
 }

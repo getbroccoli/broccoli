@@ -3,7 +3,12 @@ import type { TermsTabEdit } from "@/lib/modules";
 
 import { saveLine } from "../ChangeTermsForm";
 
-import { EditFooter, type OwnWeekEdit, type TermsChange } from "./EmploymentTermsTab";
+import {
+  EditFooter,
+  type OwnWeekEdit,
+  type TermsChange,
+  useModuleSaveNotes,
+} from "./EmploymentTermsTab";
 
 type Props = {
   termsChange: TermsChange;
@@ -15,7 +20,9 @@ type Props = {
 
 /** The panel's footer while an edit on the Employment terms tab is open; nothing otherwise. */
 export function TermsTabFooter({ termsChange, weekEdit, partEdits, firstName }: Props) {
+  const saveNotes = useModuleSaveNotes();
   if (termsChange.open) {
+    const startDate = termsChange.value.startDate;
     return (
       <div className="border-t border-border px-4 py-3">
         <EditFooter
@@ -24,8 +31,8 @@ export function TermsTabFooter({ termsChange, weekEdit, partEdits, firstName }: 
               ? saveLine({
                   firstName,
                   termsName: termsChange.termsName,
-                  startDate: termsChange.value.startDate,
-                  today: companyToday(),
+                  startDate,
+                  notes: saveNotes({ firstName, startDate, today: companyToday() }),
                   keepsOwn: termsChange.keepsOwn,
                   noWorkingWeek: termsChange.noWorkingWeek,
                 })
