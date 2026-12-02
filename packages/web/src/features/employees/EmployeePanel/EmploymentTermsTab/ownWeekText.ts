@@ -3,42 +3,38 @@ import { shortDate, splitVersions } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 import { addDays } from "@/lib/calendarDay";
 
-/** What saving an own week does: gives or changes it, and the allowance follows from a date that has come. */
+/** What saving an own week does: gives or changes it, then what modules say it does to them. */
 export function ownWeekSaveLine({
   firstName,
   startDate,
-  today,
   alreadyOwn,
+  notes,
 }: {
   firstName: string;
   startDate: string;
-  today: string;
   /** They have their own week on that date already. */
   alreadyOwn: boolean;
+  /** What modules say the change does to them, such as the allowance being worked out again. */
+  notes: readonly string[];
 }): string {
   const values = { name: firstName, date: shortDate(startDate) };
-  return withAllowance(
-    t(alreadyOwn ? "ownWeek.saveChanges" : "ownWeek.saveGives", values),
-    firstName,
-    startDate,
-    today,
-  );
+  return [t(alreadyOwn ? "ownWeek.saveChanges" : "ownWeek.saveGives", values), ...notes].join(" ");
 }
 
-/** What saving a return to the terms' week does. */
+/** What saving a return to the terms' week does, then what modules say it does to them. */
 export function termsWeekSaveLine({
   firstName,
   termsName,
   startDate,
-  today,
+  notes,
 }: {
   firstName: string;
   termsName: string;
   startDate: string;
-  today: string;
+  notes: readonly string[];
 }): string {
   const values = { name: firstName, terms: termsName, date: shortDate(startDate) };
-  return withAllowance(t("ownWeek.saveBack", values), firstName, startDate, today);
+  return [t("ownWeek.saveBack", values), ...notes].join(" ");
 }
 
 /** "Sam’s own working week saved." */
@@ -93,16 +89,6 @@ export function versionToEditFrom<Version extends { startDate: string; endDate?:
 ): Version | null {
   const { current, planned } = splitVersions(versions, today);
   return current ?? planned[0] ?? null;
-}
-
-/** The save line, with the allowance sentence when the change applies from today or earlier. */
-export function withAllowance(
-  line: string,
-  firstName: string,
-  startDate: string,
-  today: string,
-): string {
-  return startDate <= today ? `${line} ${t("changeTerms.reworked", { name: firstName })}` : line;
 }
 
 function endsDayBefore(version: { endDate?: string | null }, date: string): boolean {

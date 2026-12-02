@@ -1,23 +1,28 @@
 import { companyToday } from "@/features/termsDisplay";
+import type { TermsTabEdit } from "@/lib/modules";
 
 import { saveLine } from "../ChangeTermsForm";
+
 import {
   EditFooter,
-  type OwnRulesEdit,
   type OwnWeekEdit,
   type TermsChange,
+  useModuleSaveNotes,
 } from "./EmploymentTermsTab";
 
 type Props = {
   termsChange: TermsChange;
   weekEdit: OwnWeekEdit;
-  rulesEdit: OwnRulesEdit;
+  /** Each module's edit, by module id. */
+  partEdits: Map<string, TermsTabEdit>;
   firstName: string;
 };
 
 /** The panel's footer while an edit on the Employment terms tab is open; nothing otherwise. */
-export function TermsTabFooter({ termsChange, weekEdit, rulesEdit, firstName }: Props) {
+export function TermsTabFooter({ termsChange, weekEdit, partEdits, firstName }: Props) {
+  const saveNotes = useModuleSaveNotes();
   if (termsChange.open) {
+    const startDate = termsChange.value.startDate;
     return (
       <div className="border-t border-border px-4 py-3">
         <EditFooter
@@ -26,8 +31,8 @@ export function TermsTabFooter({ termsChange, weekEdit, rulesEdit, firstName }: 
               ? saveLine({
                   firstName,
                   termsName: termsChange.termsName,
-                  startDate: termsChange.value.startDate,
-                  today: companyToday(),
+                  startDate,
+                  notes: saveNotes({ firstName, startDate, today: companyToday() }),
                   keepsOwn: termsChange.keepsOwn,
                   noWorkingWeek: termsChange.noWorkingWeek,
                 })
@@ -41,7 +46,9 @@ export function TermsTabFooter({ termsChange, weekEdit, rulesEdit, firstName }: 
       </div>
     );
   }
-  const edit = weekEdit.mode ? weekEdit : rulesEdit.mode ? rulesEdit : null;
+  const edit = weekEdit.mode
+    ? weekEdit
+    : ([...partEdits.values()].find(({ mode }) => mode !== null) ?? null);
   if (!edit) return null;
   return (
     <div className="border-t border-border px-4 py-3">

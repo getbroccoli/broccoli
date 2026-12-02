@@ -35,7 +35,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
   const modules = useWebModules();
   const person = { employeeId: employee.id, firstName: employee.firstName };
   const edits = useTermsTabEdits(person);
-  const { termsChange, weekEdit, rulesEdit } = edits;
+  const { termsChange, weekEdit, partEdits } = edits;
   const tabEdits = edits.changedCount;
   const unsaved = draft.changed.length > 0 || tabEdits > 0;
   const [removing, setRemoving] = useState(false);
@@ -153,7 +153,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
               linksToSettings={operations.includes("MANAGE_WORKSPACE")}
               change={operations.includes("MANAGE_WORKSPACE") ? termsChange : null}
               weekEdit={operations.includes("MANAGE_WORKSPACE") ? weekEdit : null}
-              rulesEdit={operations.includes("MANAGE_WORKSPACE") ? rulesEdit : null}
+              partEdits={operations.includes("MANAGE_WORKSPACE") ? partEdits : null}
             />
           </TabsPanel>
         )}
@@ -165,7 +165,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
       <TermsTabFooter
         termsChange={termsChange}
         weekEdit={weekEdit}
-        rulesEdit={rulesEdit}
+        partEdits={partEdits}
         firstName={employee.firstName}
       />
       {!edits.open && draft.changed.length > 0 && (

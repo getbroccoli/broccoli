@@ -5,6 +5,7 @@ import {
   ownRulesSaveLine,
   termsRulesSavedToast,
   termsRulesSaveLine,
+  allowanceNote,
 } from "./ownRulesText";
 
 it("explains giving a person their own rules from a future date", () => {
@@ -144,4 +145,19 @@ it("says the type is no longer offered after returning to terms that do not offe
       startDate: "2027-01-01",
     }),
   ).toBe("Family leave is no longer offered to Sam from 1 Jan 2027.");
+});
+
+it.each([
+  { when: "today", startDate: "2026-11-09" },
+  { when: "in the past", startDate: "2026-03-01" },
+])("says the allowance is worked out again for a change from $when", ({ startDate }) => {
+  expect(allowanceNote({ firstName: "Sam", startDate, today: "2026-11-09" })).toBe(
+    "Sam’s allowance is worked out again from that date.",
+  );
+});
+
+it("says nothing of the allowance for a change still to come", () => {
+  expect(
+    allowanceNote({ firstName: "Sam", startDate: "2026-12-01", today: "2026-11-09" }),
+  ).toBeNull();
 });

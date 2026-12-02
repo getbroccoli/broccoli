@@ -4,21 +4,21 @@ import { t } from "@/i18n";
 
 /**
  * What saving a move does, before it is saved: where the person moves (null terms: off their terms)
- * and from when, that their allowance is worked out again from a date that has come, and what of
- * their own they keep.
+ * and from when, what modules say it does to them, and what of their own they keep.
  */
 export function saveLine({
   firstName,
   termsName,
   startDate,
-  today,
+  notes,
   keepsOwn,
   noWorkingWeek = false,
 }: {
   firstName: string;
   termsName: string | null;
   startDate: string;
-  today: string;
+  /** What modules say the move does to them, such as the allowance being worked out again. */
+  notes: readonly string[];
   /** What the person has of their own on that date, such as "working week" or "Annual leave". */
   keepsOwn: readonly string[];
   /** They are offered time off from that date but have no working week, so it costs no days. */
@@ -27,7 +27,7 @@ export function saveLine({
   const values = { name: firstName, terms: termsName ?? "", date: shortDate(startDate) };
   return [
     t(termsName === null ? "changeTerms.saveLineNoTerms" : "changeTerms.saveLine", values),
-    startDate <= today && t("changeTerms.reworked", { name: firstName }),
+    ...notes,
     keepsOwn.length > 0 && t("changeTerms.keeps", { name: firstName, parts: listOf(keepsOwn) }),
     noWorkingWeek && t("changeTerms.noWorkingWeek"),
   ]

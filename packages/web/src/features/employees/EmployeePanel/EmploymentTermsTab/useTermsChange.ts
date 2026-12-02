@@ -12,6 +12,7 @@ import {
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { companyToday, shortDate, versionOn } from "@/features/termsDisplay";
 import { t } from "@/i18n";
+import { type MoveFacts, type TermsMove, useWebModules } from "@/lib/modules";
 
 import { forgetTermsChange } from "../../cache";
 import { NO_TERMS, savedToast, skipError } from "../../ChangeTermsForm";
@@ -32,6 +33,8 @@ export interface TermsChange {
   /** The person's terms as they are and as they would be after the move, from its date; null until known. */
   before: EmploymentTermsTab_TermsFragment | null;
   after: EmploymentTermsTab_TermsFragment | null;
+  /** The move as modules preview it; null until terms are picked. */
+  move: TermsMove | null;
   /** What of their own the person keeps on that date, for the save line. */
   keepsOwn: string[];
   /** After the move they are offered time off on that date but have no working week. */
@@ -64,6 +67,8 @@ export function useTermsChange({
   // A pending save must not close or report errors in a later opening of the form.
   const opening = useRef(0);
   const { input, termsName, moves, skipped, loading, failed } = usePreview(employeeId, value, open);
+  const move = open && value.termsId ? input : null;
+  const facts = useModuleMoveFacts(move);
   // The payload carries the person's new terms; History reads its new line when shown.
   const [changeTerms, mutation] = usePayloadMutation(ChangeTermsDocument, {
     update: (cache) => forgetTermsChange(cache, employeeId),
@@ -84,13 +89,14 @@ export function useTermsChange({
     termsName,
     before: moves[0]?.currentTerms ?? null,
     after: moves[0]?.employmentTerms ?? null,
-    keepsOwn: moves[0] ? keptOwn(moves[0].employmentTerms, value.startDate) : [],
-    noWorkingWeek: moves[0] ? offeredWithoutWeek(moves[0].employmentTerms, value.startDate) : false,
+    move,
+    ...saveFacts(moves[0]?.employmentTerms, value.startDate, facts),
     error:
       error ??
-      (failed ? t("changeTerms.previewFailed") : null) ??
+      (failed || facts.some((fact) => fact.failed) ? t("changeTerms.previewFailed") : null) ??
       (skipped[0] && value.termsId ? skipError({ ...texts, ...skipped[0] }) : null),
-    ready: moves.length > 0 && !loading,
+    // Modules' parts of the save line too, so nothing it should say is missing.
+    ready: moves.length > 0 && !loading && !facts.some(({ pending, failed: f }) => pending || f),
     changed: open && value.termsId !== null,
     saving: mutation.loading,
     start: (earliestChange) => {
@@ -155,31 +161,35 @@ function usePreview(employeeId: string, value: TermsChoice, open: boolean) {
   };
 }
 
-/** The week and each type the person has their own on `date`, by name; a stop gives them none. */
-function keptOwn(
-  { workingWeek, timeOff }: EmploymentTermsTab_TermsFragment,
+/**
+ * For the save line: what of their own the person keeps on `date`, their week and each module's,
+ * and whether a module applies to them then while no working week does.
+ */
+function saveFacts(
+  after: EmploymentTermsTab_TermsFragment | undefined,
   date: string,
-): string[] {
-  const own = (
-    versions: readonly { source: string; startDate: string; endDate?: string | null }[],
-  ) => versionOn(versions, date)?.source === "THEIR_OWN";
-  return [
-    ...(own(workingWeek) ? [t("changeTerms.workingWeek")] : []),
-    ...(timeOff ?? []).flatMap(({ timeOffType, versions }) =>
-      own(versions) && versionOn(versions, date)?.rules ? [timeOffType.name] : [],
-    ),
-  ];
+  facts: readonly MoveFacts[],
+): { keepsOwn: string[]; noWorkingWeek: boolean } {
+  if (!after) return { keepsOwn: [], noWorkingWeek: false };
+  return {
+    keepsOwn: [...ownWeekOn(after, date), ...facts.flatMap(({ keepsOwn }) => keepsOwn)],
+    noWorkingWeek: !versionOn(after.workingWeek, date) && facts.some(({ applies }) => applies),
+  };
 }
 
-/** Whether some type is offered on `date` while no working week applies, so it would cost no days. */
-function offeredWithoutWeek(
-  { workingWeek, timeOff }: EmploymentTermsTab_TermsFragment,
-  date: string,
-): boolean {
-  return (
-    !versionOn(workingWeek, date) &&
-    (timeOff ?? []).some(({ versions }) => Boolean(versionOn(versions, date)?.rules))
+/** The working week, by name, when the person has their own on `date`. */
+function ownWeekOn({ workingWeek }: EmploymentTermsTab_TermsFragment, date: string): string[] {
+  return versionOn(workingWeek, date)?.source === "THEIR_OWN" ? [t("changeTerms.workingWeek")] : [];
+}
+
+/** What the move does to each enabled module's settings, for the save line. */
+function useModuleMoveFacts(move: TermsMove | null) {
+  const parts = useWebModules().flatMap(({ employmentTerms }) =>
+    employmentTerms ? [employmentTerms.useMoveFacts] : [],
   );
+  // The modules are fixed for the page's life, so each render calls the same hooks in order.
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- see above
+  return parts.map((useMoveFacts) => useMoveFacts(move));
 }
 
 type ChangeTermsError = ChangeTermsMutation["employees"]["changeTerms"]["error"];

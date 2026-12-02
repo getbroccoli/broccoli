@@ -26,6 +26,7 @@ import {
   termsWeekSavedToast,
   termsWeekSaveLine,
 } from "./ownWeekText";
+import { useModuleSaveNotes } from "./useModuleSaveNotes";
 
 /** What the week row edits: the person's own week, or a return to their terms' week. */
 export type OwnWeekMode = "own" | "terms";
@@ -82,11 +83,13 @@ export function useOwnWeekEdit(person: { employeeId: string; firstName: string }
     setDraft(null);
     setFailed(false);
   };
+  const saveNotes = useModuleSaveNotes();
   const lineOf = (mode: OwnWeekMode) => {
-    const values = { firstName, startDate: shown.startDate, today };
+    const values = { firstName, startDate: shown.startDate };
+    const notes = saveNotes({ ...values, today });
     return mode === "own"
-      ? ownWeekSaveLine({ ...values, alreadyOwn: opened?.alreadyOwn ?? false })
-      : termsWeekSaveLine({ ...values, termsName });
+      ? ownWeekSaveLine({ ...values, alreadyOwn: opened?.alreadyOwn ?? false, notes })
+      : termsWeekSaveLine({ ...values, termsName, notes });
   };
 
   return {

@@ -4,6 +4,7 @@ import { companyToday, shortDate } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 import { addDays } from "@/lib/calendarDay";
 import { cn } from "@/lib/class-names";
+import { type TermsTabEdit, useWebModules } from "@/lib/modules";
 
 import { ChangeTermsForm } from "../../ChangeTermsForm";
 import { plannedNoTerms, termsPeriodsOn } from "./employmentTermsView";
@@ -11,9 +12,9 @@ import { PlannedMove } from "./PlannedMove";
 import { TermsLastChange } from "./TermsLastChange";
 import { TermsName } from "./TermsName";
 import { TermsRows } from "./TermsRows";
-import type { OwnRulesEdit } from "./useOwnRulesEdit";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
 import type { TermsChange } from "./useTermsChange";
+import { isOpen } from "./useTermsTabEdits";
 
 type Props = {
   employeeId: string;
@@ -27,13 +28,14 @@ type Props = {
   change: TermsChange | null;
   /** Admins edit the person's own week here; null for everyone else. */
   weekEdit: OwnWeekEdit | null;
-  /** Admins edit the person's own rules here; null for everyone else. */
-  rulesEdit: OwnRulesEdit | null;
+  /** Admins edit what modules keep on the person's terms here, by module id; null for everyone else. */
+  partEdits: Map<string, TermsTabEdit> | null;
 };
 
 /**
- * A person's terms, working week and each time off type's rules, today and planned, and earlier
- * terms; for admins, Change terms opens in place and marks what the move changes.
+ * A person's terms, working week and what modules keep on them, such as each time off type's rules,
+ * today and planned, and earlier terms; for admins, Change terms opens in place and marks what the
+ * move changes.
  */
 export function TermsCard({
   employeeId,
@@ -43,9 +45,10 @@ export function TermsCard({
   linksToSettings,
   change,
   weekEdit,
-  rulesEdit,
+  partEdits,
 }: Props) {
-  const { periods, timeOff } = employmentTerms;
+  const { periods } = employmentTerms;
+  const modules = useWebModules();
   const today = companyToday();
   const { current, planned: plannedPeriods, earlier } = termsPeriodsOn(periods, today);
   const planned = [
@@ -58,12 +61,8 @@ export function TermsCard({
   ].toSorted((a, b) => a.startDate.localeCompare(b.startDate));
   const termsOn = (date: string) => termsPeriodsOn(periods, date).current;
   const termsNameOn = (date: string) => termsOn(date)?.termsName ?? "";
-  // A type without a balance has no leave year; the first one with one says it.
-  const leaveYear = timeOff
-    ?.flatMap(({ versions }) => versions)
-    .find(({ rules }) => rules?.leaveYearStart)?.rules?.leaveYearStart;
   const editing = change?.open ?? false;
-  const otherEdit = Boolean(weekEdit?.mode) || Boolean(rulesEdit?.mode);
+  const otherEdit = Boolean(weekEdit?.mode) || [...(partEdits?.values() ?? [])].some(isOpen);
   const changeDate = change?.value.startDate ?? today;
 
   return (
@@ -143,7 +142,7 @@ export function TermsCard({
           viewerIsPerson={viewerIsPerson}
           employeeId={employeeId}
           weekEdit={weekEdit}
-          rulesEdit={rulesEdit}
+          partEdits={partEdits}
           locked={editing}
           earliest={employmentTerms.earliestChange}
           termsOn={termsOn}
@@ -152,17 +151,11 @@ export function TermsCard({
               ? { before: change.before, after: change.after, date: changeDate }
               : null
           }
+          move={change?.move ?? null}
         />
-        {leaveYear && (
-          <p className="border-t border-border/60 px-3 py-2 text-[13px] text-muted-foreground">
-            {leaveYear.kind === "LEAVE_YEAR_FROM_EMPLOYEE_START_DATE"
-              ? t("people.panel.terms.leaveYearFromStart")
-              : t("people.panel.terms.leaveYear", {
-                  date: DAY_AND_MONTH.format(
-                    Date.UTC(2000, (leaveYear.month ?? 1) - 1, leaveYear.day ?? 1),
-                  ),
-                })}
-          </p>
+        {modules.map(
+          ({ id, employmentTerms }) =>
+            employmentTerms?.Note && <employmentTerms.Note key={id} employeeId={employeeId} />,
         )}
         {earlier.length > 0 && (
           <details className="border-t border-border/60 px-3 py-2 text-[13px]">
@@ -191,10 +184,3 @@ export function TermsCard({
     </section>
   );
 }
-
-// Formatted in UTC from a UTC timestamp, so no time zone moves the calendar day.
-const DAY_AND_MONTH = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  timeZone: "UTC",
-});

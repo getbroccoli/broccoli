@@ -7,7 +7,7 @@ it("says when a future move will apply", () => {
     firstName: "Sam",
     termsName: "Scotland",
     startDate: "2026-12-01",
-    today: "2026-11-09",
+    notes: [],
     keepsOwn: [],
   });
 
@@ -19,7 +19,7 @@ it("warns when moving to No terms keeps own time off without a working week", ()
     firstName: "Sam",
     termsName: null,
     startDate: "2026-12-01",
-    today: "2026-11-09",
+    notes: [],
     keepsOwn: ["Annual leave"],
     noWorkingWeek: true,
   });
@@ -29,20 +29,17 @@ it("warns when moving to No terms keeps own time off without a working week", ()
   );
 });
 
-it.each([
-  { startDate: "2026-11-09", date: "9 Nov 2026" },
-  { startDate: "2026-03-01", date: "1 Mar 2026" },
-])("says a move from $startDate recalculates the allowance", ({ startDate, date }) => {
+it("adds what modules say the move does", () => {
   const line = saveLine({
     firstName: "Sam",
     termsName: "Scotland",
-    startDate,
-    today: "2026-11-09",
+    startDate: "2026-11-09",
+    notes: ["Sam’s allowance is worked out again from that date."],
     keepsOwn: [],
   });
 
   expect(line).toBe(
-    `Saving moves Sam to Scotland from ${date}. Sam’s allowance is worked out again from that date.`,
+    "Saving moves Sam to Scotland from 9 Nov 2026. Sam’s allowance is worked out again from that date.",
   );
 });
 
@@ -58,7 +55,7 @@ it.each([
     firstName: "Sam",
     termsName: "Scotland",
     startDate: "2026-12-01",
-    today: "2026-11-09",
+    notes: [],
     keepsOwn,
   });
 
