@@ -18,7 +18,7 @@ export function useTermsTimeOffPublish(termsId: string, startDate: string | null
     failed: !rows && error !== undefined,
     retry: () => void refetch(),
     drafts: drafts.map(({ id, revision }) => ({ id, revision })),
-    allowedStarts: changesCounts(rows ?? []) ? "PERIOD_START" : "ANY_DAY",
+    allowedStarts: changesCounts(rows ?? []) ? "LEAVE_YEAR_START" : "ANY_DAY",
     removalDraftIds: drafts.filter(({ stops }) => stops).map(({ id }) => id),
     changes: startDate ? (rows ?? []).flatMap((row) => changeOf(row, startDate)) : [],
     refetchAfterPublish: [TermsTimeOffDocument, TermsTimeOffListDocument],

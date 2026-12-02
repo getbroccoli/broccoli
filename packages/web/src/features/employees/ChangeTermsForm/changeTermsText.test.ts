@@ -21,7 +21,7 @@ it("warns when moving to No terms keeps own time off without a working week", ()
     startDate: "2026-12-01",
     notes: [],
     ownSettings: ["Annual leave"],
-    noWorkingWeek: true,
+    noWeekNotes: ["Their own time off counts no days until they have a working week."],
   });
 
   expect(line).toBe(

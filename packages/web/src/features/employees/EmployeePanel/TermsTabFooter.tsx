@@ -29,7 +29,7 @@ export function TermsTabFooter({ termsChange, weekEdit, partEdits, firstName }: 
                   startDate,
                   notes: saveNotes({ firstName, startDate, today: companyToday() }),
                   ownSettings: termsChange.ownSettings,
-                  noWorkingWeek: termsChange.noWorkingWeek,
+                  noWeekNotes: termsChange.noWeekNotes,
                 })
               : null
           }

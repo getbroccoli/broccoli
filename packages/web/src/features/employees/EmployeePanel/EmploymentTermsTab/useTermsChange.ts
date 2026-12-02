@@ -38,8 +38,8 @@ export interface TermsChange {
   move: TermsMove | null;
   /** What of their own the person keeps on that date, for the save line. */
   ownSettings: string[];
-  /** After the move they are offered time off on that date but have no working week. */
-  noWorkingWeek: boolean;
+  /** What modules say about the person having no working week after the move, for the save line. */
+  noWeekNotes: string[];
   error: string | null;
   /** A move is picked that would reach the person. */
   ready: boolean;
@@ -164,17 +164,19 @@ function usePreview(employeeId: string, value: TermsChoice, open: boolean) {
 
 /**
  * For the save line: what of their own the person keeps on `date`, their week and each module's,
- * and whether a module applies to them then while no working week does.
+ * and what modules say when no working week applies then.
  */
 function saveFacts(
   after: EmploymentTermsTab_TermsFragment | undefined,
   date: string,
   facts: readonly MoveFacts[],
-): { ownSettings: string[]; noWorkingWeek: boolean } {
-  if (!after) return { ownSettings: [], noWorkingWeek: false };
+): { ownSettings: string[]; noWeekNotes: string[] } {
+  if (!after) return { ownSettings: [], noWeekNotes: [] };
   return {
     ownSettings: [...ownWeekOn(after, date), ...facts.flatMap(({ ownSettings }) => ownSettings)],
-    noWorkingWeek: !versionOn(after.workingWeek, date) && facts.some(({ applies }) => applies),
+    noWeekNotes: versionOn(after.workingWeek, date)
+      ? []
+      : facts.flatMap(({ noWeekNote }) => (noWeekNote ? [noWeekNote] : [])),
   };
 }
 

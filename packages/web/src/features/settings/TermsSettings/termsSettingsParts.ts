@@ -55,9 +55,9 @@ export interface PublishPart {
   retry: () => void;
   /** The drafts, as Publish takes them. */
   drafts: { id: string; revision: number }[];
-  /** Which start dates its drafts allow: any day, or only the start of a period, such as a leave year. */
-  allowedStarts: "ANY_DAY" | "PERIOD_START";
-  /** Drafts that only remove something: an owner they alone reach starts unticked. */
+  /** Which start dates its drafts allow: any day, or only the start of this or the next leave year. */
+  allowedStarts: "ANY_DAY" | "LEAVE_YEAR_START";
+  /** Drafts that only remove something: another owner only they reach starts unticked. */
   removalDraftIds: string[];
   /** What each draft changes from the date, in list order. */
   changes: PublishChange[];

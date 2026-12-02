@@ -12,7 +12,7 @@ export function saveLine({
   startDate,
   notes,
   ownSettings,
-  noWorkingWeek = false,
+  noWeekNotes = [],
 }: {
   firstName: string;
   termsName: string | null;
@@ -21,8 +21,8 @@ export function saveLine({
   notes: readonly string[];
   /** What the person has of their own on that date, such as "working week" or "Annual leave". */
   ownSettings: readonly string[];
-  /** They are offered time off from that date but have no working week, so it costs no days. */
-  noWorkingWeek?: boolean;
+  /** What modules say about the person having no working week from that date. */
+  noWeekNotes?: readonly string[];
 }): string {
   const values = { name: firstName, terms: termsName ?? "", date: shortDate(startDate) };
   return [
@@ -30,7 +30,7 @@ export function saveLine({
     ...notes,
     ownSettings.length > 0 &&
       t("changeTerms.keeps", { name: firstName, parts: listOf(ownSettings) }),
-    noWorkingWeek && t("changeTerms.noWorkingWeek"),
+    ...noWeekNotes,
   ]
     .filter(Boolean)
     .join(" ");

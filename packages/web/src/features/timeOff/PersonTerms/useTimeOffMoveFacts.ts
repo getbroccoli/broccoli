@@ -5,6 +5,7 @@ import { versionOn } from "@/features/termsDisplay";
 
 import { useMovePreview } from "./useMovePreview";
 import { type MoveFacts, type TermsMove } from "@/features/employees";
+import { t } from "../i18n";
 
 /**
  * What a move does to time off from its date: for one person, the types they keep their own rules
@@ -36,7 +37,9 @@ export function useTimeOffMoveFacts(move: TermsMove | null): MoveFacts {
       const version = versionOn(versions, date);
       return version?.source === "THEIR_OWN" && version.rules ? [timeOffType.name] : [];
     }),
-    applies: after.some(({ versions }) => Boolean(versionOn(versions, date)?.rules)),
+    noWeekNote: after.some(({ versions }) => Boolean(versionOn(versions, date)?.rules))
+      ? t("changeTerms.noWorkingWeek")
+      : null,
     pending: one ? single.loading : Boolean(move) && bulk.loading,
     failed: one ? single.failed : Boolean(move) && Boolean(bulk.error),
   };

@@ -41,7 +41,7 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
   const earliest = terms.earliestChange;
   // Read with no date first, for the default date; the boxes are read again for the date picked.
   const defaults = useModulePublish(terms.id, null);
-  const countsChange = defaults.some(({ allowedStarts }) => allowedStarts === "PERIOD_START");
+  const countsChange = defaults.some(({ allowedStarts }) => allowedStarts === "LEAVE_YEAR_START");
   const options = dateOptions(earliest, countsChange);
   // Every change starts today unless picked otherwise; one that changes how a type counts starts a
   // leave year. Back to the first date offered whenever modules' drafts stop offering the one picked.

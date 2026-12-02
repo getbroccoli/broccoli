@@ -31,7 +31,7 @@ export interface EmploymentTermsPart {
   Note?: ComponentType<{ employeeId: string }>;
   /**
    * What `move` does to the module's settings, for its save line: what of their own the person
-   * keeps, by name, and whether the module applies to them from its date; until read, pending. A hook.
+   * keeps, by name, and what it says if they have no working week from its date; until read, pending. A hook.
    */
   useMoveFacts: (move: TermsMove | null) => MoveFacts;
   /** What saving a change to the person's terms or week from a date does to the module, for save lines. */
@@ -42,8 +42,8 @@ export interface EmploymentTermsPart {
 export interface MoveFacts {
   /** The settings of their own the first person moved keeps, by name, for a one-person save line. */
   ownSettings: string[];
-  /** Whether the module applies to the first person moved from the move's date. */
-  applies: boolean;
+  /** What the module says when the first person moved has no working week from the move's date; null for nothing. */
+  noWeekNote: string | null;
   /** Everyone moved who keeps settings of their own in the module, by employee id. */
   peopleWithOwnSettings: string[];
   /** Not read yet, so the move's save line is not complete. */

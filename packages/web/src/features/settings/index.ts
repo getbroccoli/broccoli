@@ -8,6 +8,5 @@ export {
   type SettingsTerms,
   type TermsSectionEdit,
   type TermsSectionProps,
-  type TermsSettingsPart,
   termsSettingsParts,
 } from "./TermsSettings/termsSettingsParts";

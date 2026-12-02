@@ -86,7 +86,6 @@
       "src/lib/class-names",
       "src/lib/formatDate",
       "src/lib/formatDays",
-      "src/lib/modules",
       "src/shell"
     ],
     "src/features/demo": [
@@ -164,7 +163,6 @@
       "src/lib/class-names",
       "src/lib/formatDate",
       "src/lib/listPage",
-      "src/lib/modules",
       "src/lib/useRouteAction"
     ],
     "src/features/invites": [

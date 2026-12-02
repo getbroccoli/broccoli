@@ -24,7 +24,6 @@ export {
 export { type PersonOption, personName, PersonSearch, usePersonSearch } from "./PersonSearch";
 export { forgetHistory } from "./cache";
 export {
-  type EmploymentTermsPart,
   type EmploymentTermsRowsProps,
   type HistoryChange,
   employmentTermsParts,
@@ -33,5 +32,4 @@ export {
   personCacheParts,
   personHistoryParts,
   personOverviewParts,
-  type TermsTabEdit,
 } from "./EmployeePanel/moduleParts";
