@@ -1,13 +1,13 @@
-import type { EmploymentTermsStackQuery } from "@/__generated__/graphql";
+import type { TermsTimeOffQuery } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";
-import { calendarDayOf, utcDay } from "@/lib/calendarDay";
+import { addDays, calendarDayOf, utcDay } from "@/lib/calendarDay";
 
 /** A working week's minutes per day, Monday first. */
 export type WeekMinutes = Record<(typeof DAY_FIELDS)[number], number>;
 
 /** A time off policy version's rules, as the terms' rows describe them. */
 export type PolicyVersionText = Pick<
-  NonNullable<EmploymentTermsStackQuery["terms"]>["timeOff"][number]["versions"][number],
+  NonNullable<TermsTimeOffQuery["terms"]>["timeOff"][number]["versions"][number],
   "balance" | "bankHolidays" | "leaveYearStart" | "yearlyEntitlement"
 > & {
   /** Unset on unpublished rules, which have no date until they are published. */
@@ -210,3 +210,22 @@ const DAY_AND_MONTH = new Intl.DateTimeFormat("en-GB", {
   month: "long",
   timeZone: "UTC",
 });
+
+/**
+ * The row a cancelled one's days go back to: the one before it, when it ends the day before; null
+ * across a gap, which stays empty.
+ */
+export function rowBefore<V extends { startDate: string; endDate?: string | null }>(
+  rows: readonly V[],
+  startDate: string,
+): V | null {
+  const before = versionBefore(rows, startDate);
+  return before?.endDate === addDays(startDate, -1) ? before : null;
+}
+
+/** The change with " from <date>" when it applies from another day than the one it was made. */
+export function datedChange(change: string, startDate: string | null, madeOn: string): string {
+  return startDate && startDate !== madeOn
+    ? t("terms.history.from", { change, date: shortDate(startDate) })
+    : change;
+}

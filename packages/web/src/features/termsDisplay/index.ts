@@ -1,4 +1,5 @@
 export { CancelChangeDialog } from "./CancelChangeDialog";
+export { DraftPill } from "./DraftPill";
 export { calendarName } from "./calendarName";
 export {
   annualLeaveSummary,
@@ -15,6 +16,8 @@ export {
   shortDate,
   splitVersions,
   storedRuleText,
+  datedChange,
+  rowBefore,
   versionBefore,
   versionOn,
   type WeekMinutes,

@@ -1,0 +1,154 @@
+# Each set of terms' time off rules in the terms list, for its Annual leave column.
+query TermsTimeOffList {
+  allTerms {
+    id
+    timeOff {
+      timeOffType {
+        id
+        typeKey
+      }
+      versions {
+        id
+        startDate
+        endDate
+        balance
+        bankHolidays
+        leaveYearStart {
+          kind
+          month
+          day
+        }
+        yearlyEntitlement {
+          days
+          daysPerWeek
+        }
+      }
+    }
+  }
+}
+
+# One set of terms' rules for each time off type, as its record shows and edits them.
+query TermsTimeOff($id: ID!) {
+  terms(id: $id) {
+    id
+    timeOff {
+      timeOffType {
+        id
+        name
+        icon
+        colour
+        private
+        defaultRules {
+          balance
+          entitlementDays
+          bankHolidays
+        }
+      }
+      unpublished {
+        id
+        revision
+        stops
+        balance
+        bankHolidays
+        leaveYearStart {
+          kind
+          month
+          day
+        }
+        yearlyEntitlement {
+          days
+          daysPerWeek
+        }
+      }
+      versions {
+        id
+        startDate
+        endDate
+        balance
+        bankHolidays
+        leaveYearStart {
+          kind
+          month
+          day
+        }
+        yearlyEntitlement {
+          days
+          daysPerWeek
+        }
+      }
+    }
+  }
+}
+
+fragment TermsTimeOffError on Error {
+  __typename
+  message
+  ... on InvalidInputError {
+    fields {
+      field
+      code
+    }
+  }
+}
+
+mutation SaveTermsTimeOffRules($input: TimeOffPolicySaveInput!) {
+  timeOff {
+    saveTimeOffPolicy(input: $input) {
+      rules {
+        id
+      }
+      error {
+        ...TermsTimeOffError
+      }
+    }
+  }
+}
+
+mutation DiscardTermsTimeOffRules($input: TimeOffPolicyDiscardInput!) {
+  timeOff {
+    discardTimeOffPolicy(input: $input) {
+      discardedVersionId
+      error {
+        ...TermsTimeOffError
+      }
+    }
+  }
+}
+
+mutation SaveTermsTimeOffStop($input: TimeOffStopSaveInput!) {
+  timeOff {
+    saveTimeOffStop(input: $input) {
+      rules {
+        id
+      }
+      error {
+        ...TermsTimeOffError
+      }
+    }
+  }
+}
+
+mutation CancelTermsTimeOffStop($input: TimeOffPolicyCancelStopInput!) {
+  timeOff {
+    cancelPolicyStop(input: $input) {
+      reopenedAssignmentId
+      error {
+        ...TermsTimeOffError
+      }
+    }
+  }
+}
+
+mutation CancelTermsTimeOffChange($input: TimeOffPolicyCancelChangeInput!) {
+  timeOff {
+    cancelPolicyChange(input: $input) {
+      cancelledAssignmentId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

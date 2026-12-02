@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { PublishTermsDocument, TermsPublishSuggestionsDocument } from "@/__generated__/graphql";
 import { evictRecord, PayloadFailure, useCache, usePayloadMutation } from "@/apollo";
 import { t } from "@/i18n";
+import type { PublishPart } from "@/lib/modules";
 import { shortDate } from "@/features/termsDisplay";
 
 import { TERMS_REFETCH, type Terms } from "./termsQueries";
@@ -19,36 +20,38 @@ export interface PublishChoice {
  * refused rather than published unseen. Terms nobody was ever on, whose drafts reach nobody else,
  * publish from their earliest date without asking; the rest open the dialog.
  */
-export function usePublishTerms(terms: Terms, openDialog: () => void) {
+export function usePublishTerms(
+  terms: Terms,
+  /** Modules' parts of Publish, such as time off rules: their drafts and what to read again. */
+  moduleParts: readonly PublishPart[],
+  openDialog: () => void,
+) {
   const cache = useCache();
   const [readSuggestions] = useLazyQuery(TermsPublishSuggestionsDocument, {
     fetchPolicy: "no-cache",
   });
   const [publishTerms, state] = usePayloadMutation(PublishTermsDocument, {
-    refetch: TERMS_REFETCH,
+    refetch: [
+      ...TERMS_REFETCH,
+      ...moduleParts.flatMap(({ refetchAfterPublish }) => refetchAfterPublish),
+    ],
   });
 
   /** Publishes and says so; resolves with whether it published. */
   const publish = async (choice: PublishChoice): Promise<boolean> => {
     try {
-      const versions = draftsOf(terms);
+      const versions = draftsOf(terms, moduleParts);
       await publishTerms({ variables: { input: { termsId: terms.id, versions, ...choice } } });
       toast(t("terms.publish.done", { terms: terms.name }));
       return true;
     } catch (error) {
-      const failure = error instanceof PayloadFailure ? (error.payloadError as Failure) : null;
-      toast.error(failureMessage(failure, terms.earliestChange));
-      if (failure?.__typename === "ConflictError") {
-        // The drafts changed since they were read: read the terms again before publishing.
-        evictRecord(cache, "Terms", terms.id);
-        return true;
-      }
-      return false;
+      return refused(error, terms, cache);
     }
   };
 
   const start = async () => {
-    if (terms.hadPeople) {
+    // Until every module's drafts are read, the dialog waits for them rather than publishing some.
+    if (terms.hadPeople || moduleParts.some(({ pending }) => pending)) {
       openDialog();
       return;
     }
@@ -72,6 +75,18 @@ export function usePublishTerms(terms: Terms, openDialog: () => void) {
   return { start: () => void start(), publish, publishing: state.loading };
 }
 
+/**
+ * Says why a publish was refused; when the drafts changed since they were read, reads the terms
+ * again before publishing and closes the dialog, resolving true.
+ */
+function refused(error: unknown, terms: Terms, cache: ReturnType<typeof useCache>): boolean {
+  const failure = error instanceof PayloadFailure ? (error.payloadError as Failure) : null;
+  toast.error(failureMessage(failure, terms.earliestChange));
+  if (failure?.__typename !== "ConflictError") return false;
+  evictRecord(cache, "Terms", terms.id);
+  return true;
+}
+
 type Failure = {
   __typename: string;
   message: string;
@@ -79,10 +94,15 @@ type Failure = {
 };
 
 /** The terms' drafts as Publish names them: each with the revision the screen shows. */
-function draftsOf(terms: Terms): { id: string; revision: number }[] {
-  return [terms.unpublishedWorkingWeek, ...terms.timeOff.map(({ unpublished }) => unpublished)]
-    .filter((draft) => draft !== null)
-    .map(({ id, revision }) => ({ id, revision }));
+function draftsOf(
+  terms: Terms,
+  moduleParts: readonly PublishPart[],
+): { id: string; revision: number }[] {
+  const week = terms.unpublishedWorkingWeek;
+  return [
+    ...(week ? [{ id: week.id, revision: week.revision }] : []),
+    ...moduleParts.flatMap(({ drafts }) => drafts),
+  ];
 }
 
 /** What a refused publish says: the conflict as the server words it, or what to change. */

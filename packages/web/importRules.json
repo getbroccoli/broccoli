@@ -195,6 +195,7 @@
       "src/lib/calendarDay",
       "src/lib/class-names",
       "src/lib/formatDays",
+      "src/lib/modules",
       "src/lib/useSessionChange"
     ],
     "src/features/termsDisplay": [

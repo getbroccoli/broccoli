@@ -14,24 +14,13 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
-import {
-  companyToday,
-  DateChoice,
-  nextLeaveYear,
-  shortDate,
-  versionOn,
-} from "@/features/termsDisplay";
+import type { PublishPart } from "@/lib/modules";
+import { companyToday, DateChoice, nextLeaveYear, shortDate } from "@/features/termsDisplay";
 
-import {
-  type ChangeBox,
-  longDate,
-  peopleText,
-  rulesChangeBox,
-  stopChangeBox,
-  weekChangeBox,
-} from "./termsDraft";
+import { type ChangeBox, longDate, peopleText, weekChangeBox } from "./termsDraft";
 import type { Terms } from "./termsQueries";
 import type { PublishChoice } from "./usePublishTerms";
+import { useModulePublish } from "./useTermsParts";
 import { WhatChanges } from "./WhatChanges";
 
 type Props = {
@@ -50,26 +39,44 @@ type DateOption = "THIS_LEAVE_YEAR" | "TODAY" | "NEXT_LEAVE_YEAR" | "ANOTHER_DAT
  */
 export function PublishDialog({ terms, open, onClose, publish, publishing }: Props) {
   const earliest = terms.earliestChange;
-  const countsChange = changesCounts(terms);
-  // Every change starts today unless picked otherwise; one that changes how a type counts starts a leave year.
-  const [choice, setChoice] = useState<DateOption>(countsChange ? "THIS_LEAVE_YEAR" : "TODAY");
+  // Read with no date first, for the default date; the boxes are read again for the date picked.
+  const defaults = useModulePublish(terms.id, null);
+  const countsChange = defaults.some(({ startsLeaveYear }) => startsLeaveYear);
+  const options = dateOptions(earliest, countsChange);
+  // Every change starts today unless picked otherwise; one that changes how a type counts starts a
+  // leave year. Back to the first date offered whenever modules' drafts stop offering the one picked.
+  const [picked, setChoice] = useState<DateOption | null>(null);
+  const choice = options.find(({ value }) => value === picked)?.value ?? options[0]!.value;
   const [otherDate, setOtherDate] = useState("");
   // The admin's own ticks; any other owner sharing only stopped rules starts unticked, so a stop
   // ends the type only where it was made, whichever date lists that owner.
   const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
   const startDate = dateOf(choice, earliest, otherDate);
+  const moduleParts = useModulePublish(terms.id, startDate || null);
+  const modulesPending = [...defaults, ...moduleParts].some(({ pending }) => pending);
+  const modulesFailed = defaults.filter(({ failed }) => failed);
+  // Not before modules' drafts are read: they decide which dates are offered.
   const read = useQuery(TermsPublishSuggestionsDocument, {
     variables: { id: terms.id, from: startDate },
-    skip: !open || !startDate,
+    skip: !open || !startDate || modulesPending,
     fetchPolicy: "no-cache",
   });
   const suggestions = read.data?.terms?.publishSuggestions;
   const owners = suggestions?.owners ?? [];
-  const stoppedOnly = onlyStoppedFor(terms, owners);
+  const stoppedOnly = onlyStoppedFor(
+    terms,
+    owners,
+    new Set(moduleParts.flatMap(({ stopVersionIds }) => stopVersionIds)),
+  );
   const isTicked = (owner: Owner) =>
     choices.get(ownerKey(owner)) ?? !stoppedOnly.has(ownerKey(owner));
   const ticked = owners.filter(isTicked);
   const people = suggestions ? reachedBy(ticked) : null;
+
+  const retry = () => {
+    if (read.error) void read.refetch();
+    for (const part of modulesFailed) part.retry();
+  };
 
   const confirm = async () => {
     if (!suggestions || !startDate) return;
@@ -111,38 +118,40 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
               ))}
             </fieldset>
           )}
-          <DateChoice
-            name="publish-start"
-            options={dateOptions(earliest, countsChange)}
-            selected={choice}
-            onSelect={setChoice}
-            hint={t(countsChange ? "terms.publish.countsHint" : "terms.publish.dateHint")}
-            error={
-              startDate && startDate < earliest
-                ? t("terms.edit.tooEarly", { date: shortDate(earliest) })
-                : undefined
-            }
-            picker={
-              !countsChange && (
-                <DatePicker
-                  value={otherDate}
-                  fromDate={earliest}
-                  placeholder={t("terms.edit.pickDate")}
-                  aria-label={t("terms.edit.pickDate")}
-                  onChange={setOtherDate}
-                />
-              )
-            }
-          />
-          {read.error ? (
+          {!modulesPending && (
+            <DateChoice
+              name="publish-start"
+              options={options}
+              selected={choice}
+              onSelect={setChoice}
+              hint={t(countsChange ? "terms.publish.countsHint" : "terms.publish.dateHint")}
+              error={
+                startDate && startDate < earliest
+                  ? t("terms.edit.tooEarly", { date: shortDate(earliest) })
+                  : undefined
+              }
+              picker={
+                !countsChange && (
+                  <DatePicker
+                    value={otherDate}
+                    fromDate={earliest}
+                    placeholder={t("terms.edit.pickDate")}
+                    aria-label={t("terms.edit.pickDate")}
+                    onChange={setOtherDate}
+                  />
+                )
+              }
+            />
+          )}
+          {read.error || modulesFailed.length > 0 ? (
             <div className="flex items-center gap-3 text-sm">
               <p className="text-destructive">{t("terms.publish.loadFailed")}</p>
-              <Button variant="outline" size="sm" onClick={() => void read.refetch()}>
+              <Button variant="outline" size="sm" onClick={retry}>
                 {t("terms.retry")}
               </Button>
             </div>
-          ) : startDate ? (
-            <WhatChanges changes={changesOf(terms, startDate)} people={people} />
+          ) : startDate && !modulesPending ? (
+            <WhatChanges changes={changesOf(terms, startDate, moduleParts)} people={people} />
           ) : (
             <Skeleton className="h-24 w-full" />
           )}
@@ -165,7 +174,7 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
             </DialogClose>
             <Button
               onClick={() => void confirm()}
-              disabled={!suggestions || ticked.length === 0 || publishing}
+              disabled={!suggestions || modulesPending || ticked.length === 0 || publishing}
             >
               {t("terms.publish.publish")}
             </Button>
@@ -190,10 +199,8 @@ function peopleCount(count: number): string {
 function onlyStoppedFor(
   terms: Terms,
   owners: readonly (Owner & { versionIds: readonly string[] })[],
+  stops: ReadonlySet<string>,
 ): ReadonlySet<string> {
-  const stops = new Set(
-    terms.timeOff.flatMap(({ unpublished }) => (unpublished?.stops ? [unpublished.id] : [])),
-  );
   return new Set(
     owners
       .filter(
@@ -217,21 +224,6 @@ function reachedBy(owners: readonly { reached: readonly Reached[] }[]): Reached[
   );
   return [...people.values()].toSorted((a, b) =>
     `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`),
-  );
-}
-
-/** Whether an unpublished type's rules count it differently from today's, so they start a leave year. */
-function changesCounts(terms: Terms): boolean {
-  // Against the rules from this leave year's start to today, which stay before any date picked; a
-  // planned row Publish may replace is checked by the server against the date actually picked.
-  const today = companyToday();
-  return terms.timeOff.some(
-    ({ unpublished, versions }) =>
-      unpublished !== null &&
-      !unpublished.stops &&
-      versions.some(
-        ({ startDate, balance }) => startDate <= today && balance !== unpublished.balance,
-      ),
   );
 }
 
@@ -263,51 +255,33 @@ function dateOf(choice: DateOption, earliest: string, otherDate: string): string
   }
 }
 
-/** What publishing from `startDate` changes on these terms: the week, then each type in list order. */
-function changesOf(terms: Terms, startDate: string): ChangeBox[] {
+/** What publishing from `startDate` changes on these terms: the week, then each module's, in order. */
+function changesOf(
+  terms: Terms,
+  startDate: string,
+  moduleParts: readonly PublishPart[],
+): ChangeBox[] {
   const week = terms.unpublishedWorkingWeek
     ? [
         withReplaced(
           weekChangeBox(terms.unpublishedWorkingWeek, startDate),
-          terms.workingWeek,
-          startDate,
+          terms.workingWeek.filter((row) => row.startDate > startDate).map((row) => row.startDate),
         ),
       ]
     : [];
-  const rules = terms.timeOff.flatMap(({ timeOffType, unpublished, versions }) =>
-    unpublished
-      ? [
-          withReplaced(
-            unpublished.stops
-              ? stopChangeBox(timeOffType.name, startDate)
-              : rulesChangeBox(
-                  timeOffType.name,
-                  unpublished,
-                  versionOn(versions, startDate),
-                  startDate,
-                ),
-            versions,
-            startDate,
-          ),
-        ]
-      : [],
+  const modules = moduleParts.flatMap(({ changes }) =>
+    changes.map(({ replacesPlanned, ...box }) => withReplaced(box, replacesPlanned)),
   );
-  return [...week, ...rules];
+  return [...week, ...modules];
 }
-
-/** The box, saying which planned changes after `startDate` publishing replaces, if any. */
-function withReplaced(
-  box: ChangeBox,
-  rows: readonly { startDate: string }[],
-  startDate: string,
-): ChangeBox {
-  const planned = rows.filter((row) => row.startDate > startDate);
-  return planned.length === 0
+/** The box, saying which planned changes, by start date, publishing replaces, if any. */
+function withReplaced(box: ChangeBox, plannedStarts: readonly string[]): ChangeBox {
+  return plannedStarts.length === 0
     ? box
     : {
         ...box,
         detail: `${box.detail.replace(/\.?$/, ".")} ${t("terms.publish.replacesPlanned", {
-          dates: planned.map((row) => shortDate(row.startDate)).join(", "),
+          dates: plannedStarts.map(shortDate).join(", "),
         })}`,
       };
 }
