@@ -5,17 +5,11 @@ import { Button } from "@/components/ui/button";
 import { t } from "../i18n";
 import { addDays } from "@/lib/calendarDay";
 import { cn } from "@/lib/class-names";
-import {
-  companyToday,
-  DraftPill,
-  plannedLine,
-  ruleLine,
-  shortDate,
-  splitVersions,
-  TimeOffTypeIcon,
-} from "@/features/termsDisplay";
+import { companyToday, DraftPill, shortDate, splitVersions } from "@/features/termsDisplay";
 
 import type { TimeOffRow } from "./termsTimeOffQueries";
+import { TimeOffTypeIcon } from "../Rules/TimeOffTypeIcon";
+import { plannedLine, ruleLine } from "../Rules/rulesText";
 
 type Props = {
   row: TimeOffRow;

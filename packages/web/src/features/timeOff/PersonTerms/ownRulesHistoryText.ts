@@ -1,7 +1,8 @@
-import { ruleSummary, shortDate, storedRuleText } from "@/features/termsDisplay";
+import { shortDate } from "@/features/termsDisplay";
 import type { HistoryChange } from "@/lib/modules";
 
 import { t } from "../i18n";
+import { ruleSummary, storedRuleText } from "../Rules/rulesText";
 
 /**
  * A change to a person's own rules for a type, as the words after its author in their history:

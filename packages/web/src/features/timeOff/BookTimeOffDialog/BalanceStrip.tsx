@@ -1,10 +1,10 @@
-import { t } from "@/i18n";
 import type { DialogMode } from "../timeOffRequestText";
 import { cn } from "@/lib/class-names";
 
 import { balanceLines } from "../timeOffText";
 import { BalanceFigure } from "./BalanceFigure";
 import type { BookingDraft } from "./useBookingDraft";
+import { t } from "../i18n";
 
 type Props = { draft: BookingDraft; firstName: string; mode: DialogMode };
 

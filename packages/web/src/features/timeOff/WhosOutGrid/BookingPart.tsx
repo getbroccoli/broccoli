@@ -1,9 +1,9 @@
-import { tileStyle } from "@/features/termsDisplay";
 import { cn } from "@/lib/class-names";
 
 import type { BarPart } from "../barParts";
 import { bookingTooltip } from "../timeOffText";
 import type { WhosOutTimeOff } from "./WhosOutGrid";
+import { tileStyle } from "../Rules/timeOffTypeLook";
 
 type Props = {
   timeOff: WhosOutTimeOff;

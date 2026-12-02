@@ -1,10 +1,10 @@
 import type { TimeOffBalanceKind } from "@/__generated__/graphql";
 import { FieldError, OptionCard } from "@/components/form";
 import { Input } from "@/components/ui/input";
-import { type MessageKey, t } from "@/i18n";
 import { cn } from "@/lib/class-names";
 
 import { daysError, type RulesValues } from "./rulesValues";
+import { type MessageKey, t } from "../i18n";
 
 type Props<Values extends RulesValues> = {
   values: Values;

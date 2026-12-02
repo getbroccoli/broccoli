@@ -1,5 +1,6 @@
-import { ruleSummary, type RuleText, shortDate } from "@/features/termsDisplay";
+import { shortDate } from "@/features/termsDisplay";
 import { t } from "../i18n";
+import { ruleSummary, type RuleText } from "../Rules/rulesText";
 
 /** What saving own rules does: offers the type, gives or changes them, and the allowance follows. */
 export function ownRulesSaveLine({

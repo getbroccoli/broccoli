@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";
 
 import { type Person, PersonLine } from "./PersonLine";
+import { t } from "../i18n";
 
 type Props = {
   people: Person[];

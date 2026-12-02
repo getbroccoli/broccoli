@@ -1,4 +1,3 @@
-import { type MessageKey, t } from "@/i18n";
 import { dateRange, dayMonthYear, weekdayDay } from "@/lib/formatDate";
 import { formatDays } from "@/lib/formatDays";
 
@@ -18,6 +17,7 @@ import type {
   WhosOutDayKind,
 } from "@/__generated__/graphql";
 import { type DialogMode, modeOf, type Permit, type TimeOffStatus } from "./timeOffRequestText";
+import { type MessageKey, t } from "./i18n";
 
 /** One line of the dialog's balance strip. */
 export interface BalanceLine {

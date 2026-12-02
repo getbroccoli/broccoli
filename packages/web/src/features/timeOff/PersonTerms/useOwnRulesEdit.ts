@@ -14,14 +14,7 @@ import {
   UseTermsRulesDocument,
 } from "@/__generated__/graphql";
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
-import {
-  companyToday,
-  daysError,
-  rulesInputOf,
-  type RulesValues,
-  rulesValuesOf,
-  versionOn,
-} from "@/features/termsDisplay";
+import { companyToday, versionOn } from "@/features/termsDisplay";
 import { t } from "../i18n";
 import { addDays } from "@/lib/calendarDay";
 import { forgetOwnRulesChange } from "../cache";
@@ -34,6 +27,7 @@ import {
   termsRulesSaveLine,
 } from "./ownRulesText";
 import { rulesBefore, rulesDateError } from "./ownRulesForm";
+import { daysError, rulesInputOf, type RulesValues, rulesValuesOf } from "../Rules/rulesValues";
 
 /** Why the server refused an own rules save, as the payload says. */
 export type OwnRulesFailure = NonNullable<OwnRulesPayloadFragment["error"]>;

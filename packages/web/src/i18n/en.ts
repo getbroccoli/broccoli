@@ -16,7 +16,6 @@ import { setupWhoEn } from "./en/setupWho";
 import { tableEn } from "./en/table";
 import { tasksEn } from "./en/tasks";
 import { termsEn } from "./en/terms";
-import { timeOffEn } from "./en/timeOff";
 import { todayEn } from "./en/today";
 import { workspaceEn } from "./en/workspace";
 
@@ -41,6 +40,5 @@ export const en = {
   ...notFoundEn,
   ...settingsEn,
   ...termsEn,
-  ...timeOffEn,
   ...todayEn,
 } as const;

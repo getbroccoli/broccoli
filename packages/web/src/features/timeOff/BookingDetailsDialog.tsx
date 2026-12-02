@@ -23,7 +23,6 @@ import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/u
 import { Avatar } from "@/features/employees";
 import { decisionLine } from "./timeOffRequestText";
 import { TimeOffStatusChip } from "./PersonTimeOff/TimeOffStatusChip";
-import { t } from "@/i18n";
 import { calendarDayOf } from "@/lib/calendarDay";
 import { cn } from "@/lib/class-names";
 
@@ -33,6 +32,7 @@ import { forgetCancelledTimeOff } from "./cache";
 import { bookingTotal, cancelDialogWords, dayCostLine } from "./timeOffText";
 import { bookingDates, dateRange, dayMonthYear, weekdayDay } from "@/lib/formatDate";
 import type { WhosOutPerson, WhosOutTimeOff } from "./WhosOutGrid";
+import { t } from "./i18n";
 
 type Props = {
   employeeId: string;

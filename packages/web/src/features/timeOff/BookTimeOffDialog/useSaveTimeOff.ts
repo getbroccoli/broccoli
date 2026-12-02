@@ -10,11 +10,11 @@ import {
 } from "@/__generated__/graphql";
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import type { DialogMode } from "../timeOffRequestText";
-import { t } from "@/i18n";
 
 import { forgetPersonTimeOff } from "../cache";
 import { bookedToast, requestedToast } from "../timeOffText";
 import type { BookingDraft } from "./useBookingDraft";
+import { t } from "../i18n";
 
 /** Books the draft or asks for it, as the mode says, then says so and closes the dialog. */
 export function useSaveTimeOff({

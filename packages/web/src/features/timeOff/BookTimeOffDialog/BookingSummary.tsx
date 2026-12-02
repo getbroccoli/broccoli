@@ -1,10 +1,10 @@
 import { Button } from "@/components/ui/button";
 import type { DialogMode } from "../timeOffRequestText";
-import { t } from "@/i18n";
 
 import { costSentence, refusalMessage } from "../timeOffText";
 import { BalanceStrip } from "./BalanceStrip";
 import type { BookingDraft } from "./useBookingDraft";
+import { t } from "../i18n";
 
 type Props = {
   draft: BookingDraft;

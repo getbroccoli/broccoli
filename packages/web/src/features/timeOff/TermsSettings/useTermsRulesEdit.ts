@@ -8,7 +8,7 @@ import {
   type TimeOffRulesInput,
 } from "@/__generated__/graphql";
 import { usePayloadMutation } from "@/apollo";
-import { companyToday, ruleLine, rulesInputOf, splitVersions } from "@/features/termsDisplay";
+import { companyToday, splitVersions } from "@/features/termsDisplay";
 import type { SettingsTerms, TermsSectionEdit } from "@/lib/modules";
 
 import { t } from "../i18n";
@@ -20,6 +20,8 @@ import {
   rulesErrors,
   ruleTextOf,
 } from "./termsRulesDraft";
+import { ruleLine } from "../Rules/rulesText";
+import { rulesInputOf } from "../Rules/rulesValues";
 
 /** A type's rules open for editing on a set of terms, with the form. */
 type OpenRules = { timeOffTypeId: string; draft: RulesDraft };

@@ -7,12 +7,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { t } from "@/i18n";
 
 import type { DialogMode } from "../timeOffRequestText";
 
 import { TypeDot } from "./TypeDot";
 import type { BookingDraft } from "./useBookingDraft";
+import { t } from "../i18n";
 
 type Props = { draft: BookingDraft; firstName: string; mode: DialogMode };
 
