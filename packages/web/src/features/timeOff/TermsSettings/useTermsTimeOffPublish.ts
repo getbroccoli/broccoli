@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 
-import { TermsTimeOffDocument } from "@/__generated__/graphql";
+import { TermsTimeOffDocument, TermsTimeOffListDocument } from "@/__generated__/graphql";
 import { companyToday, versionOn } from "@/features/termsDisplay";
 import type { PublishPart } from "@/lib/modules";
 
@@ -16,6 +16,7 @@ export function useTermsTimeOffPublish(termsId: string, startDate: string | null
     startsLeaveYear: changesCounts(rows ?? []),
     stopVersionIds: drafts.filter(({ stops }) => stops).map(({ id }) => id),
     changes: startDate ? (rows ?? []).flatMap((row) => changeOf(row, startDate)) : [],
+    refetchAfterPublish: [TermsTimeOffDocument, TermsTimeOffListDocument],
   };
 }
 

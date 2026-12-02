@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { PublishTermsDocument, TermsPublishSuggestionsDocument } from "@/__generated__/graphql";
 import { evictRecord, PayloadFailure, useCache, usePayloadMutation } from "@/apollo";
 import { t } from "@/i18n";
+import type { PublishPart } from "@/lib/modules";
 import { shortDate } from "@/features/termsDisplay";
 
 import { TERMS_REFETCH, type Terms } from "./termsQueries";
@@ -21,8 +22,8 @@ export interface PublishChoice {
  */
 export function usePublishTerms(
   terms: Terms,
-  /** Modules' drafts on the terms, such as time off rules, published with the week. */
-  moduleDrafts: readonly { id: string; revision: number }[],
+  /** Modules' parts of Publish, such as time off rules: their drafts and what to read again. */
+  moduleParts: readonly PublishPart[],
   openDialog: () => void,
 ) {
   const cache = useCache();
@@ -30,13 +31,16 @@ export function usePublishTerms(
     fetchPolicy: "no-cache",
   });
   const [publishTerms, state] = usePayloadMutation(PublishTermsDocument, {
-    refetch: TERMS_REFETCH,
+    refetch: [
+      ...TERMS_REFETCH,
+      ...moduleParts.flatMap(({ refetchAfterPublish }) => refetchAfterPublish),
+    ],
   });
 
   /** Publishes and says so; resolves with whether it published. */
   const publish = async (choice: PublishChoice): Promise<boolean> => {
     try {
-      const versions = draftsOf(terms, moduleDrafts);
+      const versions = draftsOf(terms, moduleParts);
       await publishTerms({ variables: { input: { termsId: terms.id, versions, ...choice } } });
       toast(t("terms.publish.done", { terms: terms.name }));
       return true;
@@ -91,10 +95,13 @@ type Failure = {
 /** The terms' drafts as Publish names them: each with the revision the screen shows. */
 function draftsOf(
   terms: Terms,
-  moduleDrafts: readonly { id: string; revision: number }[],
+  moduleParts: readonly PublishPart[],
 ): { id: string; revision: number }[] {
   const week = terms.unpublishedWorkingWeek;
-  return [...(week ? [{ id: week.id, revision: week.revision }] : []), ...moduleDrafts];
+  return [
+    ...(week ? [{ id: week.id, revision: week.revision }] : []),
+    ...moduleParts.flatMap(({ drafts }) => drafts),
+  ];
 }
 
 /** What a refused publish says: the conflict as the server words it, or what to change. */

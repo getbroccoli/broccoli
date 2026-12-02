@@ -44,8 +44,8 @@ export function TermsRecord({ terms }: Props) {
   const planned = usePlannedChanges(terms);
   const discarding = useDiscardChanges();
   const [publishing, setPublishing] = useState(false);
-  const moduleDrafts = useModulePublish(terms.id, null).flatMap(({ drafts }) => drafts);
-  const publish = usePublishTerms(terms, moduleDrafts, () => setPublishing(true));
+  const moduleParts = useModulePublish(terms.id, null);
+  const publish = usePublishTerms(terms, moduleParts, () => setPublishing(true));
   const { open } = editing;
   const meta = t(terms.peopleCount === 1 ? "terms.peopleOne" : "terms.people", {
     count: String(terms.peopleCount),

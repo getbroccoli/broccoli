@@ -1,6 +1,7 @@
 import type { ApolloCache } from "@apollo/client";
 import type { Icon } from "@phosphor-icons/react";
 import { type LinkProps, notFound, useRouteContext } from "@tanstack/react-router";
+import type { DocumentNode } from "graphql";
 import type { ComponentType } from "react";
 
 /** What a module adds to the web app around its own pages; the API's `enabledModules` says whether it runs. */
@@ -78,6 +79,8 @@ export interface PublishPart {
   stopVersionIds: string[];
   /** What each draft changes from the date, in list order. */
   changes: PublishChange[];
+  /** The module's queries to read again once the terms are published. */
+  refetchAfterPublish: DocumentNode[];
 }
 
 export interface PublishChange {
