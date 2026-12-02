@@ -83,10 +83,11 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
       : (terms?.allTerms.find(({ id }) => id === value.termsId)?.name ?? "");
   const answer = open && value.termsId ? preview.data?.termsChangePreview : undefined;
   const facts = useModuleMoveFacts(open && value.termsId ? input : null);
-  // Modules' parts too, so nobody who keeps something of their own goes unnamed.
-  const factsPending = facts.some(({ pending }) => pending);
+  // Modules' parts too, read and not failed, so nobody who keeps something of their own goes
+  // unnamed; without groups nothing can be saved.
+  const factsReady = facts.every(({ pending, failed }) => !pending && !failed);
   const groups =
-    answer && !factsPending
+    answer && factsReady
       ? bulkGroups({
           ...answer,
           startDate: value.startDate,
