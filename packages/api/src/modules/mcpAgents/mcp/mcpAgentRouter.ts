@@ -256,10 +256,13 @@ type OfferedTools = typeof MCP_AGENT_TOOLS;
 
 /** The tools this build offers agents, with their scopes: the built-in ones and its modules'. */
 function offeredTools(toolParts: readonly AgentToolPart[]): OfferedTools {
-  return Object.fromEntries([
-    ...Object.entries(MCP_AGENT_TOOLS),
-    ...toolParts.flatMap(({ scopes }) => Object.entries(scopes)),
-  ]);
+  const offered = { ...MCP_AGENT_TOOLS };
+  for (const [name, scope] of toolParts.flatMap(({ scopes }) => Object.entries(scopes))) {
+    // A second declaration would override a tool's scope while another handler answers.
+    if (Object.hasOwn(offered, name)) throw new Error(`The agent tool ${name} is offered twice`);
+    offered[name] = scope;
+  }
+  return offered;
 }
 
 /** What the agent reads when it connects: Broccoli's lines, then each module's. */
