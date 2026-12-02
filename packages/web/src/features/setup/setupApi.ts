@@ -56,15 +56,15 @@ export async function setUpOwner(
   email: string,
   password: string,
   choices: OwnerSetupChoices,
-  /** What modules' setup pages chose, as the sign-up takes it. */
-  moduleInput: Record<string, unknown>,
+  /** Reads what modules' setup pages chose, as the sign-up takes it; a stored choice may be stale. */
+  readModuleInput: () => Record<string, unknown>,
 ): Promise<OwnerSetupOutcome> {
   try {
     const response = await postJson("/api/auth/setup", {
       email,
       password,
       ...choices,
-      ...moduleInput,
+      ...readModuleInput(),
       inviteAudience: AUDIENCES[choices.inviteAudience],
     });
     const body = (await response.json().catch(() => ({}))) as Partial<{
