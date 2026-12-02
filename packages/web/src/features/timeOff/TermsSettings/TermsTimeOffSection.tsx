@@ -47,17 +47,17 @@ export function TermsTimeOffSection({ terms, edit, requestOpen }: TermsSectionPr
         </h3>
         <p className="text-[13px] text-muted-foreground">{t("terms.timeOff.description")}</p>
       </div>
-      {!rows &&
-        (error ? (
-          <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
-            {t("terms.timeOff.loadFailed")}
-            <Button variant="ghost" size="sm" onClick={() => void refetch()}>
-              {t("terms.retry")}
-            </Button>
-          </p>
-        ) : (
-          <Skeleton className="h-32 w-full rounded-xl" />
-        ))}
+      {/* Also over rows already shown: a type just added stays missing until read again. */}
+      {error ? (
+        <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
+          {t("terms.timeOff.loadFailed")}
+          <Button variant="ghost" size="sm" onClick={() => void refetch()}>
+            {t("terms.retry")}
+          </Button>
+        </p>
+      ) : (
+        !rows && <Skeleton className="h-32 w-full rounded-xl" />
+      )}
       <fieldset disabled={changes.busy} className="flex min-w-0 flex-col gap-2.5">
         <ul className="flex flex-col gap-2.5">
           {(rows ?? []).map((row) => (

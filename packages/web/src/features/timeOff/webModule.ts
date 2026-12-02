@@ -11,9 +11,9 @@ import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
 import { useTimeOffMoveFacts } from "./PersonTerms/useTimeOffMoveFacts";
 import { PersonTimeOff } from "./PersonTimeOff/PersonTimeOff";
-import { AnnualLeaveCell } from "./TermsSettings/AnnualLeaveCell";
 import { termsRulesChangeSentence } from "./TermsSettings/termsRulesHistoryText";
 import { TermsTimeOffSection } from "./TermsSettings/TermsTimeOffSection";
+import { useAnnualLeaveColumn } from "./TermsSettings/useAnnualLeaveColumn";
 import { useTermsRulesEdit } from "./TermsSettings/useTermsRulesEdit";
 import { useTermsTimeOffPublish } from "./TermsSettings/useTermsTimeOffPublish";
 
@@ -35,7 +35,7 @@ export const timeOffWebModule: WebModule = {
   termsSettings: {
     useEdit: useTermsRulesEdit,
     Section: TermsTimeOffSection,
-    listColumn: { header: t("terms.column.annualLeave"), Cell: AnnualLeaveCell },
+    listColumn: { header: t("terms.column.annualLeave"), useValues: useAnnualLeaveColumn },
     usePublish: useTermsTimeOffPublish,
     historyChangedAs: termsRulesChangeSentence,
   },

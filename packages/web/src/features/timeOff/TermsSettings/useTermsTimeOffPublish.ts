@@ -9,11 +9,14 @@ import type { TimeOffRow } from "./termsTimeOffQueries";
 
 /** The terms' unpublished rules and stops, and what publishing them from `startDate` does. */
 export function useTermsTimeOffPublish(termsId: string, startDate: string | null): PublishPart {
-  const { data, loading } = useQuery(TermsTimeOffDocument, { variables: { id: termsId } });
+  const { data, error, refetch } = useQuery(TermsTimeOffDocument, { variables: { id: termsId } });
   const rows = data?.terms?.timeOff;
   const drafts = (rows ?? []).flatMap(({ unpublished }) => (unpublished ? [unpublished] : []));
   return {
-    pending: loading && !rows,
+    // Until read, even after a failure: Publish without them would leave their drafts out.
+    pending: !rows,
+    failed: !rows && error !== undefined,
+    retry: () => void refetch(),
     drafts: drafts.map(({ id, revision }) => ({ id, revision })),
     startsLeaveYear: changesCounts(rows ?? []),
     stopVersionIds: drafts.filter(({ stops }) => stops).map(({ id }) => id),

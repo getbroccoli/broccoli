@@ -35,8 +35,8 @@ export interface TermsSettingsPart {
   useEdit: (terms: SettingsTerms) => TermsSectionEdit;
   /** Its section in a set of terms' record, after the working week; it reads its own data. */
   Section: ComponentType<TermsSectionProps>;
-  /** Its column in the terms list, after the working week's. */
-  listColumn?: { header: string; Cell: ComponentType<{ termsId: string }> };
+  /** Its column in the terms list, after the working week's: each terms' text by id, null until read; a hook. */
+  listColumn?: { header: string; useValues: () => ReadonlyMap<string, string> | null };
   /** Its drafts on a set of terms, and what publishing them from `startDate` does; a hook. */
   usePublish: (termsId: string, startDate: string | null) => PublishPart;
   /** How a change it wrote reads in a set of terms' history, made on `madeOn`; null for another's. */
@@ -73,6 +73,9 @@ export interface TermsSectionProps {
 export interface PublishPart {
   /** Not read yet: Publish waits, so it never leaves a draft out. */
   pending: boolean;
+  /** Reading failed; Publish waits for `retry`. */
+  failed: boolean;
+  retry: () => void;
   /** The drafts, as Publish takes them. */
   drafts: { id: string; revision: number }[];
   /** A draft changes how something counts, so Publish starts at a leave year by default. */

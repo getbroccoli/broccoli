@@ -42,10 +42,11 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
   // Read with no date first, for the default date; the boxes are read again for the date picked.
   const defaults = useModulePublish(terms.id, null);
   const countsChange = defaults.some(({ startsLeaveYear }) => startsLeaveYear);
+  const options = dateOptions(earliest, countsChange);
   // Every change starts today unless picked otherwise; one that changes how a type counts starts a
-  // leave year. The default follows modules' drafts as they load, until the admin picks a date.
+  // leave year. Back to the first date offered whenever modules' drafts stop offering the one picked.
   const [picked, setChoice] = useState<DateOption | null>(null);
-  const choice = picked ?? (countsChange ? "THIS_LEAVE_YEAR" : "TODAY");
+  const choice = options.find(({ value }) => value === picked)?.value ?? options[0]!.value;
   const [otherDate, setOtherDate] = useState("");
   // The admin's own ticks; any other owner sharing only stopped rules starts unticked, so a stop
   // ends the type only where it was made, whichever date lists that owner.
@@ -53,9 +54,11 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
   const startDate = dateOf(choice, earliest, otherDate);
   const moduleParts = useModulePublish(terms.id, startDate || null);
   const modulesPending = [...defaults, ...moduleParts].some(({ pending }) => pending);
+  const modulesFailed = defaults.filter(({ failed }) => failed);
+  // Not before modules' drafts are read: they decide which dates are offered.
   const read = useQuery(TermsPublishSuggestionsDocument, {
     variables: { id: terms.id, from: startDate },
-    skip: !open || !startDate,
+    skip: !open || !startDate || modulesPending,
     fetchPolicy: "no-cache",
   });
   const suggestions = read.data?.terms?.publishSuggestions;
@@ -69,6 +72,11 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
     choices.get(ownerKey(owner)) ?? !stoppedOnly.has(ownerKey(owner));
   const ticked = owners.filter(isTicked);
   const people = suggestions ? reachedBy(ticked) : null;
+
+  const retry = () => {
+    if (read.error) void read.refetch();
+    for (const part of modulesFailed) part.retry();
+  };
 
   const confirm = async () => {
     if (!suggestions || !startDate) return;
@@ -110,33 +118,35 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
               ))}
             </fieldset>
           )}
-          <DateChoice
-            name="publish-start"
-            options={dateOptions(earliest, countsChange)}
-            selected={choice}
-            onSelect={setChoice}
-            hint={t(countsChange ? "terms.publish.countsHint" : "terms.publish.dateHint")}
-            error={
-              startDate && startDate < earliest
-                ? t("terms.edit.tooEarly", { date: shortDate(earliest) })
-                : undefined
-            }
-            picker={
-              !countsChange && (
-                <DatePicker
-                  value={otherDate}
-                  fromDate={earliest}
-                  placeholder={t("terms.edit.pickDate")}
-                  aria-label={t("terms.edit.pickDate")}
-                  onChange={setOtherDate}
-                />
-              )
-            }
-          />
-          {read.error ? (
+          {!modulesPending && (
+            <DateChoice
+              name="publish-start"
+              options={options}
+              selected={choice}
+              onSelect={setChoice}
+              hint={t(countsChange ? "terms.publish.countsHint" : "terms.publish.dateHint")}
+              error={
+                startDate && startDate < earliest
+                  ? t("terms.edit.tooEarly", { date: shortDate(earliest) })
+                  : undefined
+              }
+              picker={
+                !countsChange && (
+                  <DatePicker
+                    value={otherDate}
+                    fromDate={earliest}
+                    placeholder={t("terms.edit.pickDate")}
+                    aria-label={t("terms.edit.pickDate")}
+                    onChange={setOtherDate}
+                  />
+                )
+              }
+            />
+          )}
+          {read.error || modulesFailed.length > 0 ? (
             <div className="flex items-center gap-3 text-sm">
               <p className="text-destructive">{t("terms.publish.loadFailed")}</p>
-              <Button variant="outline" size="sm" onClick={() => void read.refetch()}>
+              <Button variant="outline" size="sm" onClick={retry}>
                 {t("terms.retry")}
               </Button>
             </div>

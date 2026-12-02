@@ -22,8 +22,11 @@ export function TermsSettings() {
     fetchPolicy: "cache-and-network",
   });
   const navigate = useNavigate();
+  // Read alongside the list; the modules are fixed for the page's life, so the hooks keep their order.
   const columns = useWebModules().flatMap(({ termsSettings }) =>
-    termsSettings?.listColumn ? [termsSettings.listColumn] : [],
+    termsSettings?.listColumn
+      ? [{ header: termsSettings.listColumn.header, values: termsSettings.listColumn.useValues() }]
+      : [],
   );
   const [creating, setCreating] = useState(false);
   const openTerms = (termsId: string) =>
