@@ -1,5 +1,6 @@
 /** English copy of the Company defaults setup page. */
 export const setupEn = {
+  "setup.timeOff.step": "Company defaults",
   "setup.timeOff.title": "Company defaults",
   "setup.timeOff.description":
     "Choose the holiday and working week most of your people have. All {count} people start on these defaults; you can change them for anyone later.",

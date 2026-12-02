@@ -1,7 +1,8 @@
+import { RuleTester } from "eslint";
 import { parse } from "graphql";
 import { expect, it } from "vitest";
 
-import { mergedSchema, moduleDocumentProblems } from "./moduleDocuments.js";
+import { mergedSchema, moduleDocumentProblems, moduleIdRule } from "./moduleDocuments.js";
 
 const WITHOUT_TIME_OFF = mergedSchema([
   `type Query { me: Employee }
@@ -47,4 +48,22 @@ it("rejects a module field in a fragment spread from another document", () => {
   expect(problemsOf("{ me { id ...Out_employee } }", fragments)).toEqual([
     'Cannot query field "whosOut" on type "Employee".',
   ]);
+});
+
+it("reports a module's id outside its own code, and nothing else", () => {
+  new RuleTester().run("module-id", moduleIdRule, {
+    valid: [{ code: 'const key = "timeOff.title";', options: [{ id: "timeOff" }] }],
+    invalid: [
+      {
+        code: 'enabledModules.has("timeOff");',
+        options: [{ id: "timeOff" }],
+        errors: [
+          {
+            message:
+              "Only the timeOff module and its entry points name it; take its parts through an extension point.",
+          },
+        ],
+      },
+    ],
+  });
 });

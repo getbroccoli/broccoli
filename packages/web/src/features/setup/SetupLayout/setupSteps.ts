@@ -1,7 +1,7 @@
 import { redirect } from "@tanstack/react-router";
 
 import type { Mode, SetupStep } from "@/__generated__/graphql";
-import type { MessageKey } from "@/i18n";
+import { t } from "@/i18n";
 
 /** The path of a setup page, or of Today once setup is done. */
 export type SetupPath =
@@ -17,7 +17,7 @@ export type SetupPath =
 
 interface PageDefinition {
   id: string;
-  title: MessageKey;
+  title: string;
   path: SetupPath;
   /** The server's setup step the page belongs to. */
   step: SetupStep;
@@ -27,56 +27,46 @@ interface PageDefinition {
 
 interface StepDefinition {
   id: string;
-  title: MessageKey;
+  title: string;
   /** The pages of a step that has more than one, in order. */
   pages: readonly PageDefinition[];
 }
 
 const OWNER = {
   id: "owner",
-  title: "setup.owner.title",
+  title: t("setup.owner.title"),
   path: "/setup",
   step: "OWNER",
 } as const satisfies PageDefinition;
 const COMPANY = {
   id: "company",
-  title: "setup.company.title",
+  title: t("setup.company.title"),
   path: "/setup/company",
   step: "COMPANY",
   reopensAt: "IMPORT",
 } as const satisfies PageDefinition;
 const AI = {
   id: "ai",
-  title: "setup.ai.title",
+  title: t("setup.ai.title"),
   path: "/setup/ai",
   step: "IMPORT",
 } as const satisfies PageDefinition;
 const IMPORT = {
   id: "import",
-  title: "setup.import.gather",
+  title: t("setup.import.gather"),
   path: "/setup/import",
   step: "IMPORT",
 } as const satisfies PageDefinition;
 const REVIEW = {
   id: "review",
-  title: "setup.review.title",
+  title: t("setup.review.title"),
   path: "/setup/import/review",
   step: "IMPORT",
 } as const satisfies PageDefinition;
-// Time off and Who come after Approve, so they belong to the server step of setup's last page.
-const TIME_OFF_SELF_HOSTED = {
-  id: "timeOff",
-  title: "setup.timeOff.step",
-  path: "/setup/time-off",
-  step: "OWNER",
-} as const satisfies PageDefinition;
-const TIME_OFF_WITH_OWNER = {
-  ...TIME_OFF_SELF_HOSTED,
-  step: "READY",
-} as const satisfies PageDefinition;
+// Modules' own pages and Who come after Approve, so they belong to the server step of setup's last page.
 const WHO_SELF_HOSTED = {
   id: "who",
-  title: "setup.who.step",
+  title: t("setup.who.step"),
   path: "/setup/who",
   step: "OWNER",
 } as const satisfies PageDefinition;
@@ -84,12 +74,12 @@ const WHO_WITH_OWNER = { ...WHO_SELF_HOSTED, step: "READY" } as const satisfies 
 // Gathering and review, and Setup AI before them, belong to the server's `import` step, until Approve.
 const PEOPLE = {
   id: "people",
-  title: "setup.import.title",
+  title: t("setup.import.title"),
   pages: [IMPORT, REVIEW],
 } as const satisfies StepDefinition;
 const READY = {
   id: "ready",
-  title: "setup.ready.title",
+  title: t("setup.ready.title"),
   path: "/setup/ready",
   step: "READY",
 } as const satisfies PageDefinition;
@@ -99,33 +89,30 @@ const FINISHED: SetupPath = "/";
 
 /**
  * Setup's pages depend on whether its last step creates an owner or uses the existing account,
- * and on whether the build has time off.
+ * and on the setup pages of the modules the build runs.
  */
 export interface SetupFlow {
   mode: Mode;
   hasOwner: boolean;
-  /** The modules the build runs, as `enabledModules` names them. */
-  enabledModules: ReadonlySet<string>;
+  /** The modules' own pages, after Approve and before Who, in order. */
+  modulePages: readonly ModuleSetupPage[];
 }
 
-type Page =
-  | typeof OWNER
-  | typeof COMPANY
-  | typeof AI
-  | typeof IMPORT
-  | typeof REVIEW
-  | typeof TIME_OFF_SELF_HOSTED
-  | typeof WHO_SELF_HOSTED
-  | typeof READY;
+/** A module's own setup page. */
+export interface ModuleSetupPage {
+  id: string;
+  title: string;
+  path: SetupPath;
+}
 
-/** A setup page: a step's own page, or one of its pages. */
-export type SetupStepId = Page["id"];
+/** A setup page: a step's own page, one of its pages, or a module's page. */
+export type SetupStepId = string;
 
 export type StepState = "done" | "current" | "later";
 
 export interface PageView {
   id: string;
-  title: MessageKey;
+  title: string;
   state: StepState;
 }
 
@@ -139,7 +126,7 @@ export function stepViews(current: SetupStepId, flow: SetupFlow): StepView[] {
   const steps = stepsOf(flow);
   const order = pagesOf(flow).map(({ id }) => id);
   const currentIndex = order.indexOf(current);
-  const view = ({ id, title }: { id: string; title: MessageKey }, ids: string[]): PageView => ({
+  const view = ({ id, title }: { id: string; title: string }, ids: string[]): PageView => ({
     id,
     title,
     state: stepState(
@@ -169,7 +156,7 @@ export function setupStepPage(step: SetupStep, flow: SetupFlow): SetupPath {
 export function previousPage(page: SetupStepId, flow: SetupFlow): SetupPath | undefined {
   const pages = pagesOf(flow);
   const current = pageOf(page, flow);
-  const previous = pages[pages.indexOf(current) - 1];
+  const previous = pages[pages.findIndex(({ id }) => id === current.id) - 1];
   return previous && isOpenAt(previous, current.step) ? previous.path : undefined;
 }
 
@@ -180,14 +167,15 @@ export function previousPage(page: SetupStepId, flow: SetupFlow): SetupPath | un
 export function backReopensReview(page: SetupStepId, flow: SetupFlow): boolean {
   const pages = pagesOf(flow);
   const current = pageOf(page, flow);
-  const previous = pages[pages.indexOf(current) - 1];
+  const previous = pages[pages.findIndex(({ id }) => id === current.id) - 1];
   return previous === REVIEW && !isOpenAt(previous, current.step);
 }
 
 /** The page after `page`, or Today after the last one. */
 export function nextPage(page: SetupStepId, flow: SetupFlow): SetupPath {
   const pages = pagesOf(flow);
-  return pages[pages.indexOf(pageOf(page, flow)) + 1]?.path ?? FINISHED;
+  const current = pageOf(page, flow);
+  return pages[pages.findIndex(({ id }) => id === current.id) + 1]?.path ?? FINISHED;
 }
 
 /**
@@ -227,13 +215,13 @@ interface Gate<Me> {
 function stepsOf({
   mode,
   hasOwner,
-  enabledModules,
+  modulePages,
 }: SetupFlow): readonly (PageDefinition | StepDefinition)[] {
   const first = mode === "SELF_HOSTED" ? [COMPANY, AI, PEOPLE] : [COMPANY, PEOPLE];
-  const timeOff = enabledModules.has("timeOff");
+  const own = modulePages.map((page) => ({ ...page, step: hasOwner ? "READY" : "OWNER" }) as const);
   return hasOwner
-    ? [...first, ...(timeOff ? [TIME_OFF_WITH_OWNER] : []), WHO_WITH_OWNER, READY]
-    : [...first, ...(timeOff ? [TIME_OFF_SELF_HOSTED] : []), WHO_SELF_HOSTED, OWNER];
+    ? [...first, ...own, WHO_WITH_OWNER, READY]
+    : [...first, ...own, WHO_SELF_HOSTED, OWNER];
 }
 
 function pagesOf(flow: SetupFlow): readonly PageDefinition[] {

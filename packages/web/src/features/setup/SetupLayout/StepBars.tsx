@@ -10,7 +10,7 @@ export function StepBars({ steps }: { steps: StepView[] }) {
   return (
     <div className="md:hidden">
       <p aria-hidden className="text-sm font-semibold">
-        {current && t(current.title)}
+        {current?.title}
       </p>
       <ol className="mt-1 flex gap-1">
         {steps.map(({ id, title, state }) => (
@@ -29,7 +29,7 @@ export function StepBars({ steps }: { steps: StepView[] }) {
               )}
             />
             <span className="sr-only">
-              {t(title)}
+              {title}
               {state === "done" && ` ${t("setup.completed")}`}
             </span>
           </li>

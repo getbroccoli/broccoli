@@ -19,7 +19,7 @@ export function StepList({ steps }: { steps: StepView[] }) {
             )}
           >
             <StepIcon state={state} />
-            {t(title)}
+            {title}
             {state === "done" && <span className="sr-only"> {t("setup.completed")}</span>}
           </div>
           {state === "current" && pages.length > 0 && (

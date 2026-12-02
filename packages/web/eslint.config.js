@@ -1,7 +1,7 @@
 import {
   eslintConfig,
   maxLinesPerFunctionConfig,
-  moduleDocumentsConfig,
+  optionalModuleConfig,
 } from "@broccoli/config/eslint";
 import graphql from "@graphql-eslint/eslint-plugin";
 import checkFile from "eslint-plugin-check-file";
@@ -14,12 +14,13 @@ export default defineConfig(
   globalIgnores(["src/__generated__/"]),
   // A component's markup is one level of abstraction, so it may run longer (RULE73).
   maxLinesPerFunctionConfig(50, 170),
-  // A build may leave time off out; these documents still mix it in until its slots take them.
-  moduleDocumentsConfig({
+  // A build may leave time off out: only its own code, its routes and the module list name it.
+  optionalModuleConfig({
+    id: "timeOff",
     schema: "../api/src/**/*.graphql",
     moduleSdl: "../api/src/modules/timeOff/**",
-    moduleDocuments: "src/features/timeOff/**",
-    mixedDocuments: [],
+    folder: "src/features/timeOff/**",
+    entryPoints: ["src/modules.ts", "src/routes/**"],
   }),
   {
     files: ["**/*.{js,ts,tsx}"],

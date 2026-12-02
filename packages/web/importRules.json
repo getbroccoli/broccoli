@@ -76,6 +76,7 @@
       "src/features/employees",
       "src/features/imports",
       "src/features/mcpAgents",
+      "src/features/records",
       "src/features/settings",
       "src/features/setup",
       "src/features/tasks",
@@ -185,6 +186,7 @@
       "src/lib/calendarDay",
       "src/lib/class-names",
       "src/lib/formatDate",
+      "src/lib/modules",
       "src/lib/sentenceCase"
     ],
     "src/features/settings": [

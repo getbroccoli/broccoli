@@ -1,0 +1,39 @@
+import { expect, it } from "vitest";
+
+import { backReopensReview, nextPage, setupStepPage } from "./setupSteps";
+
+it.each([
+  ["review", "SELF_HOSTED", "/setup/who"],
+  ["review", "MANAGED", "/setup/who"],
+] as const)(
+  "continues from %s in %s straight to %s without module pages",
+  (page, mode, expected) => {
+    expect(nextPage(page, { mode, hasOwner: mode === "MANAGED", modulePages: [] })).toBe(expected);
+  },
+);
+
+it("enters the owner step of a build without module pages on its Who page", () => {
+  expect(setupStepPage("OWNER", { mode: "SELF_HOSTED", hasOwner: false, modulePages: [] })).toBe(
+    "/setup/who",
+  );
+});
+
+it.each([
+  ["SELF_HOSTED", false],
+  ["MANAGED", true],
+] as const)(
+  "reopens the review going back from Who in %s without module pages",
+  (mode, hasOwner) => {
+    expect(backReopensReview("who", { mode, hasOwner, modulePages: [] })).toBe(true);
+  },
+);
+
+it("goes back from Who to a module's page in a build with one", () => {
+  expect(
+    backReopensReview("who", {
+      mode: "SELF_HOSTED",
+      hasOwner: false,
+      modulePages: [{ id: "extra", title: "Extra", path: "/setup/time-off" }],
+    }),
+  ).toBe(false);
+});

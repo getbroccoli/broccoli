@@ -7,6 +7,7 @@ import {
   personOverviewParts,
 } from "@/features/employees";
 import { agentParts } from "@/features/mcpAgents";
+import { historyCauses } from "@/features/records";
 import { termsSettingsParts } from "@/features/settings";
 import { setupParts } from "@/features/setup";
 import { todayCards } from "@/features/today";
@@ -17,7 +18,11 @@ import { t } from "./i18n";
 import { LeaveYearNote } from "./PersonTerms/LeaveYearNote";
 import { ownRulesChangeSentence } from "./PersonTerms/ownRulesHistoryText";
 import { allowanceNote } from "./PersonTerms/ownRulesText";
-import { clearTimeOffSetup, readTimeOffSetup } from "./SetUpTimeOff/timeOffChoice";
+import {
+  clearTimeOffSetup,
+  lowerCaseTimeOff,
+  readTimeOffSetup,
+} from "./SetUpTimeOff/timeOffChoice";
 import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
 import { useTimeOffMoveFacts } from "./PersonTerms/useTimeOffMoveFacts";
@@ -51,9 +56,15 @@ export function registerTimeOff(): void {
     usePublish: useTermsTimeOffPublish,
     historyChangedAs: termsRulesChangeSentence,
   });
+  historyCauses.add(ID, { TIME_OFF_TURNED_ON: t("records.history.cause.timeOffTurnedOn") });
   todayCards.add(ID, { Main: WhosOutCard, Side: MyTimeOffCard });
   setupParts.add(ID, {
+    page: { id: ID, title: t("setup.timeOff.step"), path: "/setup/time-off" },
     finishInput: () => ({ timeOff: readTimeOffSetup().timeOff ?? null }),
+    ownerInput: () => {
+      const choice = readTimeOffSetup().timeOff;
+      return { timeOff: choice ? lowerCaseTimeOff(choice) : null };
+    },
     forget: clearTimeOffSetup,
   });
   agentParts.add(ID, {
