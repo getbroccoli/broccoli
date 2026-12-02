@@ -175,15 +175,7 @@ export function EmployeeDirectory() {
         }
         emptyState={
           search.after ? (
-            <TableState
-              icon={UserCircle}
-              title={t("people.emptyPage.title")}
-              action={
-                <Button variant="outline" size="sm" onClick={list.pager?.onFirst}>
-                  {t("table.firstPage")}
-                </Button>
-              }
-            />
+            <TableState icon={UserCircle} title={t("people.emptyPage.title")} />
           ) : search.q ? (
             <NoMatchingEmployees query={search.q} onClear={() => list.changeQuery(undefined)} />
           ) : search.department ? (
