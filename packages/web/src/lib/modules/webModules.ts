@@ -26,6 +26,10 @@ export interface WebModule {
   agent?: {
     /** Prompts on Your agent to paste into the agent, before the built-in ones. */
     prompts: string[];
+    /** What Your agent says the agent does with the module, as phrases: "check your leave". */
+    abilities: string[];
+    /** What an agent that may change things changes with the module, as a phrase: "ask for leave". */
+    change: string;
     /** What the Allow page promises an agent that may change things does with the module. */
     writePromise: string;
     /** How a call of each of its tools reads in the person's activity, by tool name. */

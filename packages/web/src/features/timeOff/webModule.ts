@@ -36,6 +36,8 @@ export const timeOffWebModule: WebModule = {
   },
   agent: {
     prompts: [t("mcpAgents.prompts.balance"), t("mcpAgents.prompts.askForLeave")],
+    abilities: [t("mcpAgents.ability.checkLeave"), t("mcpAgents.ability.askForDaysOff")],
+    change: t("mcpAgents.connected.askForLeave"),
     writePromise: t("mcpAgents.allow.asksForLeave"),
     toolLabels: {
       my_leave_balance: t("mcpAgents.activity.myLeaveBalance"),

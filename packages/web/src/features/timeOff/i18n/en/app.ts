@@ -121,6 +121,9 @@ export const appEn = {
   "today.timeOff.nothingBooked": "Nothing booked in the next 2 months.",
   "mcpAgents.allow.asksForLeave":
     "It asks for leave for you, or books it when you’d book it yourself, after showing you the dates and cost.",
+  "mcpAgents.ability.checkLeave": "check your leave",
+  "mcpAgents.ability.askForDaysOff": "ask for days off",
+  "mcpAgents.connected.askForLeave": "ask for leave",
   "mcpAgents.prompts.balance": "How much annual leave do I have left in Broccoli?",
   "mcpAgents.prompts.askForLeave": "Ask for next Friday off in Broccoli.",
   "mcpAgents.activity.myLeaveBalance": "Checked your leave",
