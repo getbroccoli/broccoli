@@ -2,11 +2,12 @@ import { CalendarBlank } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 import { addDays } from "@/lib/calendarDay";
 import { cn } from "@/lib/class-names";
 import {
   companyToday,
+  DraftPill,
   plannedLine,
   ruleLine,
   shortDate,
@@ -14,8 +15,7 @@ import {
   TimeOffTypeIcon,
 } from "@/features/termsDisplay";
 
-import { DraftPill } from "./DraftPill";
-import type { TimeOffRow } from "./termsQueries";
+import type { TimeOffRow } from "./termsTimeOffQueries";
 
 type Props = {
   row: TimeOffRow;

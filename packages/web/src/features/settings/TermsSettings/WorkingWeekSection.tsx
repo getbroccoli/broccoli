@@ -14,9 +14,8 @@ import {
   plannedWeekLine,
   splitVersions,
   weekSummary,
+  DraftPill,
 } from "@/features/termsDisplay";
-
-import { DraftPill } from "./DraftPill";
 
 type Terms = NonNullable<EmploymentTermsStackQuery["terms"]>;
 type Version = Terms["workingWeek"][number];

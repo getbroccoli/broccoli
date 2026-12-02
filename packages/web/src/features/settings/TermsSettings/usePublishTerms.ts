@@ -19,7 +19,12 @@ export interface PublishChoice {
  * refused rather than published unseen. Terms nobody was ever on, whose drafts reach nobody else,
  * publish from their earliest date without asking; the rest open the dialog.
  */
-export function usePublishTerms(terms: Terms, openDialog: () => void) {
+export function usePublishTerms(
+  terms: Terms,
+  /** Modules' drafts on the terms, such as time off rules, published with the week. */
+  moduleDrafts: readonly { id: string; revision: number }[],
+  openDialog: () => void,
+) {
   const cache = useCache();
   const [readSuggestions] = useLazyQuery(TermsPublishSuggestionsDocument, {
     fetchPolicy: "no-cache",
@@ -31,19 +36,12 @@ export function usePublishTerms(terms: Terms, openDialog: () => void) {
   /** Publishes and says so; resolves with whether it published. */
   const publish = async (choice: PublishChoice): Promise<boolean> => {
     try {
-      const versions = draftsOf(terms);
+      const versions = draftsOf(terms, moduleDrafts);
       await publishTerms({ variables: { input: { termsId: terms.id, versions, ...choice } } });
       toast(t("terms.publish.done", { terms: terms.name }));
       return true;
     } catch (error) {
-      const failure = error instanceof PayloadFailure ? (error.payloadError as Failure) : null;
-      toast.error(failureMessage(failure, terms.earliestChange));
-      if (failure?.__typename === "ConflictError") {
-        // The drafts changed since they were read: read the terms again before publishing.
-        evictRecord(cache, "Terms", terms.id);
-        return true;
-      }
-      return false;
+      return refused(error, terms, cache);
     }
   };
 
@@ -72,6 +70,18 @@ export function usePublishTerms(terms: Terms, openDialog: () => void) {
   return { start: () => void start(), publish, publishing: state.loading };
 }
 
+/**
+ * Says why a publish was refused; when the drafts changed since they were read, reads the terms
+ * again before publishing and closes the dialog, resolving true.
+ */
+function refused(error: unknown, terms: Terms, cache: ReturnType<typeof useCache>): boolean {
+  const failure = error instanceof PayloadFailure ? (error.payloadError as Failure) : null;
+  toast.error(failureMessage(failure, terms.earliestChange));
+  if (failure?.__typename !== "ConflictError") return false;
+  evictRecord(cache, "Terms", terms.id);
+  return true;
+}
+
 type Failure = {
   __typename: string;
   message: string;
@@ -79,10 +89,12 @@ type Failure = {
 };
 
 /** The terms' drafts as Publish names them: each with the revision the screen shows. */
-function draftsOf(terms: Terms): { id: string; revision: number }[] {
-  return [terms.unpublishedWorkingWeek, ...terms.timeOff.map(({ unpublished }) => unpublished)]
-    .filter((draft) => draft !== null)
-    .map(({ id, revision }) => ({ id, revision }));
+function draftsOf(
+  terms: Terms,
+  moduleDrafts: readonly { id: string; revision: number }[],
+): { id: string; revision: number }[] {
+  const week = terms.unpublishedWorkingWeek;
+  return [...(week ? [{ id: week.id, revision: week.revision }] : []), ...moduleDrafts];
 }
 
 /** What a refused publish says: the conflict as the server words it, or what to change. */

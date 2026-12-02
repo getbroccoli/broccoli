@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
+import { useWebModules } from "@/lib/modules";
 
 import { NewTermsDialog } from "./NewTermsDialog";
 import { TermsRowCells } from "./TermsRowCells";
@@ -21,6 +22,9 @@ export function TermsSettings() {
     fetchPolicy: "cache-and-network",
   });
   const navigate = useNavigate();
+  const columns = useWebModules().flatMap(({ termsSettings }) =>
+    termsSettings?.listColumn ? [termsSettings.listColumn] : [],
+  );
   const [creating, setCreating] = useState(false);
   const openTerms = (termsId: string) =>
     void navigate({ to: "/settings/terms/$termsId", params: { termsId } });
@@ -52,9 +56,11 @@ export function TermsSettings() {
                   <th scope="col" className="px-4 py-3 font-medium">
                     {t("terms.column.week")}
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
-                    {t("terms.column.annualLeave")}
-                  </th>
+                  {columns.map(({ header }) => (
+                    <th key={header} scope="col" className="px-4 py-3 font-medium">
+                      {header}
+                    </th>
+                  ))}
                   <th scope="col" className="px-4 py-3 text-right font-medium">
                     {t("terms.column.people")}
                   </th>
@@ -67,7 +73,7 @@ export function TermsSettings() {
                     className="cursor-pointer border-b border-border last:border-0 hover:bg-muted/50"
                     onClick={() => openTerms(terms.id)}
                   >
-                    <TermsRowCells terms={terms} />
+                    <TermsRowCells terms={terms} columns={columns} />
                   </tr>
                 ))}
               </tbody>

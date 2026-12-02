@@ -17,6 +17,8 @@ export interface WebModule {
   forgetEmployee?: (cache: ApolloCache, employeeId: string) => void;
   /** The module's part of a person's Employment terms tab. */
   employmentTerms?: EmploymentTermsPart;
+  /** The module's part of Settings › Employment terms. */
+  termsSettings?: TermsSettingsPart;
   /** The module's lines in a person's history. */
   employeeHistory?: {
     /** The fields it writes, which belong with the person's employment terms; `x.*` covers each `x.` field. */
@@ -24,6 +26,65 @@ export interface WebModule {
     /** How a change to one of them reads after its author; null for a field it does not write. */
     changedAs: (change: HistoryChange) => string | null;
   };
+}
+
+/** A module's part of Settings › Employment terms: a section in each terms' record, a list column and Publish. */
+export interface TermsSettingsPart {
+  /** Its section's edit, open one at a time with the working week's; a hook, called each render. */
+  useEdit: (terms: SettingsTerms) => TermsSectionEdit;
+  /** Its section in a set of terms' record, after the working week; it reads its own data. */
+  Section: ComponentType<TermsSectionProps>;
+  /** Its column in the terms list, after the working week's. */
+  listColumn?: { header: string; Cell: ComponentType<{ termsId: string }> };
+  /** Its drafts on a set of terms, and what publishing them from `startDate` does; a hook. */
+  usePublish: (termsId: string, startDate: string | null) => PublishPart;
+  /** How a change it wrote reads in a set of terms' history, made on `madeOn`; null for another's. */
+  historyChangedAs?: (change: HistoryChange & { madeOn: string }) => string | null;
+}
+
+/** A set of terms as a module's section needs it. */
+export interface SettingsTerms {
+  id: string;
+  name: string;
+  peopleCount: number;
+}
+
+/** A section's edit in a set of terms' record, as the record's footer and discard check see it. */
+export interface TermsSectionEdit {
+  open: boolean;
+  /** Changed since it opened, so opening another asks to discard first. */
+  dirty: boolean;
+  canSave: boolean;
+  saving: boolean;
+  save: () => Promise<void>;
+  close: () => void;
+}
+
+export interface TermsSectionProps {
+  terms: SettingsTerms;
+  /** The module's own edit, from `useEdit`. */
+  edit: TermsSectionEdit;
+  /** Opens one of the section's editors once the record allows: after asking to discard another's changes. */
+  requestOpen: (open: () => void) => void;
+}
+
+/** What Publish does with a module's drafts on a set of terms. */
+export interface PublishPart {
+  /** The drafts, as Publish takes them. */
+  drafts: { id: string; revision: number }[];
+  /** A draft changes how something counts, so Publish starts at a leave year by default. */
+  startsLeaveYear: boolean;
+  /** Drafts that only stop something: an owner they alone reach starts unticked. */
+  stopVersionIds: string[];
+  /** What each draft changes from the date, in list order. */
+  changes: PublishChange[];
+}
+
+export interface PublishChange {
+  title: string;
+  detail: string;
+  /** The start dates of planned changes after the date, which publishing replaces. */
+  replacesPlanned: string[];
 }
 
 /** One field's change in a history line, with the names the server gave its old and new values. */

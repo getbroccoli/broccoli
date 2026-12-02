@@ -11,8 +11,13 @@ import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
 import { useTimeOffMoveFacts } from "./PersonTerms/useTimeOffMoveFacts";
 import { PersonTimeOff } from "./PersonTimeOff/PersonTimeOff";
+import { AnnualLeaveCell } from "./TermsSettings/AnnualLeaveCell";
+import { termsRulesChangeSentence } from "./TermsSettings/termsRulesHistoryText";
+import { TermsTimeOffSection } from "./TermsSettings/TermsTimeOffSection";
+import { useTermsRulesEdit } from "./TermsSettings/useTermsRulesEdit";
+import { useTermsTimeOffPublish } from "./TermsSettings/useTermsTimeOffPublish";
 
-/** Time off in the app's menus, a person's overview and their Employment terms tab. */
+/** Time off in the app's menus, a person's overview and Employment terms tab, and terms settings. */
 export const timeOffWebModule: WebModule = {
   id: "timeOff",
   appNav: [{ to: "/time-off", label: t("nav.timeOff"), icon: CalendarBlank }],
@@ -27,4 +32,11 @@ export const timeOffWebModule: WebModule = {
     saveNote: allowanceNote,
   },
   employeeHistory: { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence },
+  termsSettings: {
+    useEdit: useTermsRulesEdit,
+    Section: TermsTimeOffSection,
+    listColumn: { header: t("terms.column.annualLeave"), Cell: AnnualLeaveCell },
+    usePublish: useTermsTimeOffPublish,
+    historyChangedAs: termsRulesChangeSentence,
+  },
 };

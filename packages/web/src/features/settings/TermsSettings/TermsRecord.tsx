@@ -15,27 +15,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { SheetClose, SheetTitle } from "@/components/ui/sheet";
 import { RecordHistory } from "@/features/records";
-import {
-  CancelChangeDialog,
-  companyToday,
-  ruleLine,
-  RulesEditor,
-  splitVersions,
-  WeekEditor,
-} from "@/features/termsDisplay";
+import { CancelChangeDialog, DraftPill, WeekEditor } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 
 import { DefaultPill } from "./DefaultPill";
-import { DraftPill } from "./DraftPill";
 import { PublishDialog } from "./PublishDialog";
 import { TermsMenu } from "./TermsMenu";
-import { TermsTimeOffSection } from "./TermsTimeOffSection";
 import { TERMS_DESCRIPTION } from "./termsDescription";
-import { changesOnlyDays, ruleTextOf } from "./termsDraft";
 import { useDiscardChanges } from "./useDiscardChanges";
 import { usePlannedChanges } from "./usePlannedChanges";
 import { usePublishTerms } from "./usePublishTerms";
 import { useTermsEditing } from "./useTermsEditing";
+import { useModulePublish, useTermsParts } from "./useTermsParts";
 import { WorkingWeekSection } from "./WorkingWeekSection";
 
 type Props = {
@@ -43,16 +34,18 @@ type Props = {
 };
 
 /**
- * One loaded set of terms: header, working week and time off, then their history, as a person's
- * panel reads. One section at a time opens in place and saves unpublished; Publish in the header
- * applies every unpublished change from a date.
+ * One loaded set of terms: header, working week and each module's section, such as time off, then
+ * their history, as a person's panel reads. One section at a time opens in place and saves
+ * unpublished; Publish in the header applies every unpublished change from a date.
  */
 export function TermsRecord({ terms }: Props) {
-  const editing = useTermsEditing(terms);
+  const { parts, edits } = useTermsParts(terms);
+  const editing = useTermsEditing(terms, [...edits.values()]);
   const planned = usePlannedChanges(terms);
   const discarding = useDiscardChanges();
   const [publishing, setPublishing] = useState(false);
-  const publish = usePublishTerms(terms, () => setPublishing(true));
+  const moduleDrafts = useModulePublish(terms.id, null).flatMap(({ drafts }) => drafts);
+  const publish = usePublishTerms(terms, moduleDrafts, () => setPublishing(true));
   const { open } = editing;
   const meta = t(terms.peopleCount === 1 ? "terms.peopleOne" : "terms.people", {
     count: String(terms.peopleCount),
@@ -97,12 +90,12 @@ export function TermsRecord({ terms }: Props) {
               versions={terms.workingWeek}
               unpublished={terms.unpublishedWorkingWeek}
               editor={
-                open?.kind === "week" && (
+                editing.weekDraft && (
                   <div className="flex flex-col gap-5 rounded-xl border border-foreground p-4">
                     <WeekEditor
-                      draft={open.draft}
+                      draft={editing.weekDraft}
                       current={editing.week}
-                      onChange={(draft) => editing.change({ kind: "week", draft })}
+                      onChange={editing.changeWeek}
                     />
                   </div>
                 )
@@ -114,35 +107,14 @@ export function TermsRecord({ terms }: Props) {
                 discarding.discardWeek(terms.unpublishedWorkingWeek.id)
               }
             />
-            <TermsTimeOffSection
-              terms={terms}
-              open={
-                open?.kind === "rules"
-                  ? {
-                      timeOffTypeId: open.timeOffTypeId,
-                      dirty: editing.dirty,
-                      summary: openRowSummary(),
-                      editor: (
-                        <RulesEditor
-                          draft={open.draft}
-                          onChange={(draft) =>
-                            editing.change({
-                              kind: "rules",
-                              timeOffTypeId: open.timeOffTypeId,
-                              draft,
-                            })
-                          }
-                        />
-                      ),
-                    }
-                  : null
-              }
-              onEdit={editing.editRules}
-              onCancelPlanned={planned.askRules}
-              onCancelStop={planned.askStop}
-              onDiscard={discarding.discardRules}
-              onAdded={editing.offerType}
-            />
+            {parts.map(({ id, part: { Section } }) => (
+              <Section
+                key={id}
+                terms={terms}
+                edit={edits.get(id)!}
+                requestOpen={editing.requestOpen}
+              />
+            ))}
           </fieldset>
           <RecordHistory recordType="TERMS" recordId={terms.id} description={TERMS_DESCRIPTION} />
         </div>
@@ -168,7 +140,7 @@ export function TermsRecord({ terms }: Props) {
       </footer>
 
       <AlertDialog
-        open={editing.waiting !== null}
+        open={editing.asking}
         onOpenChange={(isOpen) => !isOpen && editing.keepEditing()}
       >
         <AlertDialogContent>
@@ -201,22 +173,4 @@ export function TermsRecord({ terms }: Props) {
       />
     </>
   );
-
-  /** The line under an open type's name: "Changed: 20 → 22 days" while only its days change. */
-  function openRowSummary(): string {
-    const row = editing.row;
-    if (open?.kind !== "rules" || !row) return "";
-    const current = row.unpublished ?? splitVersions(row.versions, companyToday()).current;
-    if (
-      editing.dirty &&
-      changesOnlyDays(ruleTextOf(open.draft), current) &&
-      open.draft.days.trim() !== ""
-    ) {
-      return t("terms.edit.rules.changedDays", {
-        before: String(current!.yearlyEntitlement?.days ?? 0),
-        after: open.draft.days,
-      });
-    }
-    return current ? ruleLine(current) : t("terms.timeOff.notOffered", { terms: terms.name });
-  }
 }
