@@ -71,6 +71,8 @@ export interface TermsSectionProps {
 
 /** What Publish does with a module's drafts on a set of terms. */
 export interface PublishPart {
+  /** Not read yet: Publish waits, so it never leaves a draft out. */
+  pending: boolean;
   /** The drafts, as Publish takes them. */
   drafts: { id: string; revision: number }[];
   /** A draft changes how something counts, so Publish starts at a leave year by default. */

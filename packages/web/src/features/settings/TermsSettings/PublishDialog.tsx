@@ -40,17 +40,19 @@ type DateOption = "THIS_LEAVE_YEAR" | "TODAY" | "NEXT_LEAVE_YEAR" | "ANOTHER_DAT
 export function PublishDialog({ terms, open, onClose, publish, publishing }: Props) {
   const earliest = terms.earliestChange;
   // Read with no date first, for the default date; the boxes are read again for the date picked.
-  const countsChange = useModulePublish(terms.id, null).some(
-    ({ startsLeaveYear }) => startsLeaveYear,
-  );
-  // Every change starts today unless picked otherwise; one that changes how a type counts starts a leave year.
-  const [choice, setChoice] = useState<DateOption>(countsChange ? "THIS_LEAVE_YEAR" : "TODAY");
+  const defaults = useModulePublish(terms.id, null);
+  const countsChange = defaults.some(({ startsLeaveYear }) => startsLeaveYear);
+  // Every change starts today unless picked otherwise; one that changes how a type counts starts a
+  // leave year. The default follows modules' drafts as they load, until the admin picks a date.
+  const [picked, setChoice] = useState<DateOption | null>(null);
+  const choice = picked ?? (countsChange ? "THIS_LEAVE_YEAR" : "TODAY");
   const [otherDate, setOtherDate] = useState("");
   // The admin's own ticks; any other owner sharing only stopped rules starts unticked, so a stop
   // ends the type only where it was made, whichever date lists that owner.
   const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
   const startDate = dateOf(choice, earliest, otherDate);
   const moduleParts = useModulePublish(terms.id, startDate || null);
+  const modulesPending = [...defaults, ...moduleParts].some(({ pending }) => pending);
   const read = useQuery(TermsPublishSuggestionsDocument, {
     variables: { id: terms.id, from: startDate },
     skip: !open || !startDate,
@@ -138,7 +140,7 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
                 {t("terms.retry")}
               </Button>
             </div>
-          ) : startDate ? (
+          ) : startDate && !modulesPending ? (
             <WhatChanges changes={changesOf(terms, startDate, moduleParts)} people={people} />
           ) : (
             <Skeleton className="h-24 w-full" />
@@ -162,7 +164,7 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
             </DialogClose>
             <Button
               onClick={() => void confirm()}
-              disabled={!suggestions || ticked.length === 0 || publishing}
+              disabled={!suggestions || modulesPending || ticked.length === 0 || publishing}
             >
               {t("terms.publish.publish")}
             </Button>

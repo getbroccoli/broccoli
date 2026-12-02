@@ -11,6 +11,7 @@ import {
 } from "@/__generated__/graphql";
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CancelChangeDialog, ruleSummary, RulesEditor, rowBefore } from "@/features/termsDisplay";
 import type { SettingsTerms, TermsSectionProps } from "@/lib/modules";
 
@@ -29,7 +30,12 @@ type Version = TimeOffRow["versions"][number];
 export function TermsTimeOffSection({ terms, edit, requestOpen }: TermsSectionProps) {
   // The edit time off's `useEdit` made, handed back by the record.
   const rulesEdit = edit as TermsRulesEdit;
-  const rows = useQuery(TermsTimeOffDocument, { variables: { id: terms.id } }).data?.terms?.timeOff;
+  // Read again on each opening, as the record is: types may have been added meanwhile.
+  const { data, error, refetch } = useQuery(TermsTimeOffDocument, {
+    variables: { id: terms.id },
+    fetchPolicy: "cache-and-network",
+  });
+  const rows = data?.terms?.timeOff;
   const [adding, setAdding] = useState(false);
   const changes = useRulesChanges(terms);
   const open = rulesEdit.rules;
@@ -41,6 +47,17 @@ export function TermsTimeOffSection({ terms, edit, requestOpen }: TermsSectionPr
         </h3>
         <p className="text-[13px] text-muted-foreground">{t("terms.timeOff.description")}</p>
       </div>
+      {!rows &&
+        (error ? (
+          <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
+            {t("terms.timeOff.loadFailed")}
+            <Button variant="ghost" size="sm" onClick={() => void refetch()}>
+              {t("terms.retry")}
+            </Button>
+          </p>
+        ) : (
+          <Skeleton className="h-32 w-full rounded-xl" />
+        ))}
       <fieldset disabled={changes.busy} className="flex min-w-0 flex-col gap-2.5">
         <ul className="flex flex-col gap-2.5">
           {(rows ?? []).map((row) => (
@@ -66,7 +83,13 @@ export function TermsTimeOffSection({ terms, edit, requestOpen }: TermsSectionPr
           ))}
         </ul>
       </fieldset>
-      <Button variant="outline" size="sm" className="self-start" onClick={() => setAdding(true)}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
+        disabled={!rows}
+        onClick={() => setAdding(true)}
+      >
         {t("terms.timeOff.add")}
       </Button>
       {adding && (

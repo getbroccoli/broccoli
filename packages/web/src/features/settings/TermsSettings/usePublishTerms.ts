@@ -50,7 +50,8 @@ export function usePublishTerms(
   };
 
   const start = async () => {
-    if (terms.hadPeople) {
+    // Until every module's drafts are read, the dialog waits for them rather than publishing some.
+    if (terms.hadPeople || moduleParts.some(({ pending }) => pending)) {
       openDialog();
       return;
     }

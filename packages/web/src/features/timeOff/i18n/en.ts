@@ -200,4 +200,5 @@ export const timeOffEn = {
   "ownRules.history.back": "put them back on their terms’ {type} from {date}",
   "ownRules.history.stopped": "stopped offering them {type} from {date}",
   "ownRules.history.cancelled": "cancelled the change to their {type} from {date}",
+  "terms.timeOff.loadFailed": "Time off rules could not be loaded.",
 };

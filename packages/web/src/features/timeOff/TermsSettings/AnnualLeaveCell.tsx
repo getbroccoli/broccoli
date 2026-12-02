@@ -5,7 +5,10 @@ import { annualLeaveSummary, companyToday, splitVersions } from "@/features/term
 
 /** A set of terms' Annual leave today, in the terms list. */
 export function AnnualLeaveCell({ termsId }: { termsId: string }) {
-  const terms = useQuery(TermsTimeOffListDocument).data?.allTerms.find(({ id }) => id === termsId);
+  const { data } = useQuery(TermsTimeOffListDocument);
+  // Nothing until read, rather than "Not offered" for rules that are only loading.
+  if (!data) return null;
+  const terms = data.allTerms.find(({ id }) => id === termsId);
   const annualLeave = terms?.timeOff.find(
     ({ timeOffType }) => timeOffType.typeKey === "ANNUAL_LEAVE",
   );
