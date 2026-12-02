@@ -1,7 +1,8 @@
-import { datedChange, ruleSummary, shortDate, storedRuleText } from "@/features/termsDisplay";
+import { datedChange, shortDate } from "@/features/termsDisplay";
 import type { HistoryChange } from "@/lib/modules";
 
 import { t } from "../i18n";
+import { ruleSummary, storedRuleText } from "../Rules/rulesText";
 
 /**
  * A change to a set of terms' rules for a type, or its stop, as the words after its author, dated

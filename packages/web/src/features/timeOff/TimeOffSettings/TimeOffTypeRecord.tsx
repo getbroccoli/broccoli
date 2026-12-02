@@ -20,10 +20,10 @@ import { t } from "../i18n";
 
 import { DeleteTimeOffTypeDialog } from "./DeleteTimeOffTypeDialog";
 import { nameErrorOf } from "./nameError";
-import { daysError, rulesValuesOf } from "@/features/termsDisplay";
 import { typeInputOf } from "./timeOffRules";
 import { TimeOffTypeFields, type TimeOffTypeValues } from "./TimeOffTypeFields";
-import { TimeOffTypeIcon } from "@/features/termsDisplay";
+import { TimeOffTypeIcon } from "../Rules/TimeOffTypeIcon";
+import { daysError, rulesValuesOf } from "../Rules/rulesValues";
 
 type Props = {
   type: TimeOffSettingsQuery["timeOffSettings"]["timeOffTypes"][number]["timeOffType"];

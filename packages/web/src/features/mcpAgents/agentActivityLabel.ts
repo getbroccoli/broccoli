@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { registeredWebModules } from "@/lib/modules";
 
 type AgentCall = { tool: string; resultCount?: number | null };
 
@@ -11,12 +12,6 @@ export function agentActivityLabel({ tool, resultCount }: AgentCall): string {
       return resultCount === null || resultCount === undefined
         ? t("mcpAgents.activity.findPeople")
         : t("mcpAgents.activity.findPeopleFound", { count: String(resultCount) });
-    case "my_leave_balance":
-      return t("mcpAgents.activity.myLeaveBalance");
-    case "preview_leave":
-      return t("mcpAgents.activity.previewLeave");
-    case "request_leave":
-      return t("mcpAgents.activity.requestLeave");
     case "list_my_tasks":
       return resultCount === null || resultCount === undefined
         ? t("mcpAgents.activity.listMyTasks")
@@ -26,6 +21,13 @@ export function agentActivityLabel({ tool, resultCount }: AgentCall): string {
     case "decide_approval":
       return t("mcpAgents.activity.decideApproval");
     default:
-      return t("mcpAgents.activity.otherTool", { tool });
+      return moduleToolLabel(tool) ?? t("mcpAgents.activity.otherTool", { tool });
   }
+}
+
+/** A module's label for its tool, whether the build runs it or not: past calls stay readable. */
+function moduleToolLabel(tool: string): string | undefined {
+  return registeredWebModules()
+    .map(({ agent }) => agent?.toolLabels[tool])
+    .find((label) => label !== undefined);
 }

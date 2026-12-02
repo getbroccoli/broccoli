@@ -1,7 +1,9 @@
 import { useQuery } from "@apollo/client/react";
 
 import { TermsTimeOffListDocument } from "@/__generated__/graphql";
-import { annualLeaveSummary, companyToday, splitVersions } from "@/features/termsDisplay";
+import { companyToday, splitVersions } from "@/features/termsDisplay";
+
+import { annualLeaveSummary } from "../Rules/rulesText";
 
 /** Each set of terms' Annual leave today, by terms id, for the terms list; null until read. */
 export function useAnnualLeaveColumn(): ReadonlyMap<string, string> | null {

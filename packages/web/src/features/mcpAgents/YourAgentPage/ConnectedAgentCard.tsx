@@ -4,7 +4,9 @@ import { useState } from "react";
 import type { YourAgentQuery } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
+import { useWebModules } from "@/lib/modules";
 
+import { agentChanges } from "../agentAbilities";
 import { AgentActivity } from "./AgentActivity";
 import { dateAndTime } from "./dateAndTime";
 import { AgentWelcome } from "./AgentWelcome";
@@ -24,6 +26,7 @@ type Props = {
 
 /** The person's connected agent with Disconnect, a welcome right after connecting, and what it is doing. */
 export function ConnectedAgentCard({ connection, openedAt, personName }: Props) {
+  const modules = useWebModules();
   const [confirming, setConfirming] = useState(false);
   // Decided once per visit, so the welcome stays put while the person reads it.
   const [welcoming, setWelcoming] = useState(
@@ -56,11 +59,9 @@ export function ConnectedAgentCard({ connection, openedAt, personName }: Props) 
                 lastActive: timeAgo(connection.lastUsedAt),
               })}
               {" · "}
-              {t(
-                connection.canChangeThings
-                  ? "mcpAgents.connected.canChangeThings"
-                  : "mcpAgents.connected.canRead",
-              )}
+              {connection.canChangeThings
+                ? t("mcpAgents.connected.canChangeThings", { changes: agentChanges(modules) })
+                : t("mcpAgents.connected.canRead")}
             </span>
           </div>
           <Button

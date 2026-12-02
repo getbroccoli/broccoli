@@ -1,8 +1,8 @@
 import type { BankHolidayCalendar } from "@/__generated__/graphql";
 import { OptionCard } from "@/components/form";
-import { t } from "@/i18n";
 
 import { NATIONS } from "./timeOffOptions";
+import { t } from "../i18n";
 
 type Props = {
   selected: BankHolidayCalendar;

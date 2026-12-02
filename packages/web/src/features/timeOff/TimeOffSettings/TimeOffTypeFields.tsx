@@ -10,15 +10,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { type MessageKey, t } from "../i18n";
+
+import { daysError, type RulesValues } from "../Rules/rulesValues";
+import { TimeOffRulesFields } from "../Rules/TimeOffRulesFields";
+import { TimeOffTypeIcon } from "../Rules/TimeOffTypeIcon";
 import {
   ICONS,
   tileStyle,
   TIME_OFF_TYPE_COLOURS,
   TIME_OFF_TYPE_ICONS,
-  TimeOffTypeIcon,
-} from "@/features/termsDisplay";
-
-import { daysError, type RulesValues, TimeOffRulesFields } from "@/features/termsDisplay";
+} from "../Rules/timeOffTypeLook";
 
 /** What an admin sets on a type: its identity, the same in every set of terms, and default rules. */
 export type TimeOffTypeValues = {

@@ -16,6 +16,7 @@ export {
   type TermsSectionProps,
   type TermsSettingsPart,
   type TermsTabEdit,
+  type TodayCardProps,
   useWebModules,
   type WebModule,
   webModulesOf,

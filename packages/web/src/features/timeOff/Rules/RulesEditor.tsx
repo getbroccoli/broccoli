@@ -1,7 +1,6 @@
-import { t } from "@/i18n";
-
 import type { RulesValues } from "./rulesValues";
 import { TimeOffRulesFields } from "./TimeOffRulesFields";
+import { t } from "../i18n";
 
 type Props<Values extends RulesValues> = {
   draft: Values;

@@ -5,23 +5,28 @@ import { Link } from "@tanstack/react-router";
 import { TodayMyTimeOffDocument } from "@/__generated__/graphql";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { modeOf, TimeOffStatusChip } from "@/features/timeOff";
-import { t } from "@/i18n";
+import { LoadFailed } from "@/features/today";
 import { addDays } from "@/lib/calendarDay";
 import { dateRange } from "@/lib/formatDate";
 import { formatDayCount, formatDays } from "@/lib/formatDays";
+import type { TodayCardProps } from "@/lib/modules";
 
-import { LoadFailed } from "./LoadFailed";
+import { t } from "../i18n";
+import { TimeOffStatusChip } from "../PersonTimeOff/TimeOffStatusChip";
+import { modeOf } from "../timeOffRequestText";
 import { upcomingTimeOff } from "./upcomingTimeOff";
 
-type Props = { employeeId: string; today: string };
-
-/** The signed-in person's leave: what is left of their first allowance, what is coming, and asking for more. */
-export function MyTimeOffCard({ employeeId, today }: Props) {
+/**
+ * The signed-in person's leave: what is left of their first allowance, what is coming, and asking
+ * for more; nothing for an account without an employee.
+ */
+export function MyTimeOffCard({ viewerId: employeeId, today }: TodayCardProps) {
   const { data, error, refetch } = useQuery(TodayMyTimeOffDocument, {
-    variables: { id: employeeId, from: today, until: addDays(today, WHOS_OUT_MAX_DAYS - 1) },
+    variables: { id: employeeId!, from: today, until: addDays(today, WHOS_OUT_MAX_DAYS - 1) },
+    skip: !employeeId,
     fetchPolicy: "cache-and-network",
   });
+  if (!employeeId) return null;
   const employee = data?.employee;
   if (!employee) {
     return (

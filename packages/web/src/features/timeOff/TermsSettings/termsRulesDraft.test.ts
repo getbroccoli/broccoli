@@ -1,7 +1,5 @@
 import { expect, it } from "vitest";
 
-import type { RuleText } from "@/features/termsDisplay";
-
 import {
   changesOnlyDays,
   rulesChangeBox,
@@ -9,6 +7,7 @@ import {
   rulesErrors,
   type RulesDraft,
 } from "./termsRulesDraft";
+import { type RuleText } from "../Rules/rulesText";
 
 it("summarises a days-only change and the bank holidays that stay on top", () => {
   expect(rulesChangeBox("Annual leave", nextRules, currentRules, "2027-01-01")).toEqual({

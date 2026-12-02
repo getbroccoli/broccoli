@@ -74,8 +74,11 @@
       "src/components/form",
       "src/components/ui",
       "src/features/employees",
+      "src/features/imports",
+      "src/features/setup",
       "src/features/tasks",
       "src/features/termsDisplay",
+      "src/features/today",
       "src/i18n",
       "src/lib/calendarDay",
       "src/lib/class-names",
@@ -124,11 +127,11 @@
       "src/features/employees",
       "src/features/tasks",
       "src/features/termsDisplay",
-      "src/features/timeOff",
       "src/i18n",
       "src/lib/calendarDay",
       "src/lib/formatDate",
       "src/lib/formatDays",
+      "src/lib/modules",
       "src/shell"
     ],
     "src/features/mcpAgents": [
@@ -138,6 +141,7 @@
       "src/features/auth",
       "src/i18n",
       "src/lib/class-names",
+      "src/lib/modules",
       "src/lib/postJson",
       "src/lib/useCopyToClipboard",
       "src/shell"
@@ -157,6 +161,7 @@
       "src/lib/class-names",
       "src/lib/formatDate",
       "src/lib/listPage",
+      "src/lib/modules",
       "src/lib/useRouteAction"
     ],
     "src/features/invites": [

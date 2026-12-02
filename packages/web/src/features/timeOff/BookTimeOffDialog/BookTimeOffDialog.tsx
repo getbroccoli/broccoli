@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { modeOf } from "../timeOffRequestText";
 import { companyToday } from "@/features/termsDisplay";
-import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";
 
 import { BookingSummary } from "./BookingSummary";
@@ -22,6 +21,7 @@ import { dateRange } from "@/lib/formatDate";
 import { dialogWords, unpickedMode, modeForType } from "../timeOffText";
 import { useBookingDraft } from "./useBookingDraft";
 import { useSaveTimeOff } from "./useSaveTimeOff";
+import { t } from "../i18n";
 
 type Props = {
   /** The person and day a day click or the panel opens it with. */

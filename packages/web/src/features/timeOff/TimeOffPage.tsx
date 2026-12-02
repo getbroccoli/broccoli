@@ -7,12 +7,12 @@ import { WhosOutDocument, WorkspaceMenuDocument } from "@/__generated__/graphql"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { companyToday } from "@/features/termsDisplay";
-import { t } from "@/i18n";
 
 import { BookingDetailsDialog } from "./BookingDetailsDialog";
 import { BookTimeOffDialog } from "./BookTimeOffDialog";
 import { headerButtons, monthRange, shiftMonth } from "./timeOffText";
 import { WhosOutGrid } from "./WhosOutGrid";
+import { t } from "./i18n";
 
 const MONTH_TITLE = new Intl.DateTimeFormat("en-GB", {
   month: "long",

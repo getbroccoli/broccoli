@@ -12,12 +12,10 @@ import { peopleEn } from "./en/people";
 import { recordsEn } from "./en/records";
 import { settingsEn } from "./en/settings";
 import { setupEn } from "./en/setup";
-import { setupTimeOffEn } from "./en/setupTimeOff";
 import { setupWhoEn } from "./en/setupWho";
 import { tableEn } from "./en/table";
 import { tasksEn } from "./en/tasks";
 import { termsEn } from "./en/terms";
-import { timeOffEn } from "./en/timeOff";
 import { todayEn } from "./en/today";
 import { workspaceEn } from "./en/workspace";
 
@@ -27,7 +25,6 @@ export const en = {
   ...authEn,
   ...actingAsEn,
   ...setupEn,
-  ...setupTimeOffEn,
   ...setupWhoEn,
   ...importsEn,
   ...externalAgentsEn,
@@ -43,6 +40,5 @@ export const en = {
   ...notFoundEn,
   ...settingsEn,
   ...termsEn,
-  ...timeOffEn,
   ...todayEn,
 } as const;

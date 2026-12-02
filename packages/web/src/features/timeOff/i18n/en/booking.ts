@@ -1,5 +1,5 @@
-/** English copy under `timeOff.*`. */
-export const timeOffEn = {
+/** English copy of the Time off page: booking, asking for and deciding time off. */
+export const bookingEn = {
   "timeOff.title": "Time off",
   "timeOff.subtitle": "Everyone's time off at {company}.",
   "timeOff.subtitleNoCompany": "Everyone's time off.",
@@ -126,4 +126,4 @@ export const timeOffEn = {
   "timeOff.cancel.timeOffDone": "Time off cancelled.",
   "timeOff.cancel.keepTimeOff": "Keep time off",
   "timeOff.cancel.failed": "Couldn't cancel it. Check Time off before trying again.",
-} as const;
+};

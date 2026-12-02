@@ -12,7 +12,7 @@ import {
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CancelChangeDialog, ruleSummary, RulesEditor, rowBefore } from "@/features/termsDisplay";
+import { CancelChangeDialog, rowBefore } from "@/features/termsDisplay";
 import type { SettingsTerms, TermsSectionProps } from "@/lib/modules";
 
 import { t } from "../i18n";
@@ -20,6 +20,8 @@ import { AddTimeOffTypeDialog } from "../TimeOffSettings";
 import { TERMS_TIME_OFF_REFETCH, type TimeOffRow } from "./termsTimeOffQueries";
 import { TimeOffRuleRow } from "./TimeOffRuleRow";
 import type { TermsRulesEdit } from "./useTermsRulesEdit";
+import { RulesEditor } from "../Rules/RulesEditor";
+import { ruleSummary } from "../Rules/rulesText";
 
 type Version = TimeOffRow["versions"][number];
 

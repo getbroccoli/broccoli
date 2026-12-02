@@ -1,6 +1,5 @@
-/** English copy under `setup.timeOff.*`, the "Company defaults" setup page. */
-export const setupTimeOffEn = {
-  "setup.timeOff.step": "Company defaults",
+/** English copy of the Company defaults setup page. */
+export const setupEn = {
   "setup.timeOff.title": "Company defaults",
   "setup.timeOff.description":
     "Choose the holiday and working week most of your people have. All {count} people start on these defaults; you can change them for anyone later.",
@@ -57,4 +56,4 @@ export const setupTimeOffEn = {
   "setup.timeOff.weekday.4": "F",
   "setup.timeOff.weekday.5": "S",
   "setup.timeOff.weekday.6": "S",
-} as const;
+};

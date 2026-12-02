@@ -6,12 +6,7 @@ import {
   type PersonTerms_TimeOffFragment,
 } from "@/__generated__/graphql";
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
-import {
-  CancelChangeDialog,
-  companyToday,
-  splitVersions,
-  TimeOffTypeIcon,
-} from "@/features/termsDisplay";
+import { CancelChangeDialog, companyToday, splitVersions } from "@/features/termsDisplay";
 import { cancellableStarts, rowOf, TermsRuleRow, versionToEditFrom } from "@/features/employees";
 import { forgetOwnRulesChange } from "../cache";
 import { t } from "../i18n";
@@ -21,6 +16,7 @@ import { describeRules } from "./ownRulesText";
 import { RulesRowEditor } from "./RulesRowEditor";
 
 import type { OwnRulesEdit, OwnRulesFailure, OwnRulesMode, TermsOn } from "./useOwnRulesEdit";
+import { TimeOffTypeIcon } from "../Rules/TimeOffTypeIcon";
 
 type TimeOff = NonNullable<PersonTerms_TimeOffFragment["timeOff"]>[number];
 type Version = TimeOff["versions"][number];

@@ -1,5 +1,5 @@
 import type { TimeOffBalanceKind, TimeOffRulesInput } from "@/__generated__/graphql";
-import { t } from "@/i18n";
+import { t } from "../i18n";
 
 /** How a type counts as a form holds it: the days as typed. */
 export interface RulesValues {

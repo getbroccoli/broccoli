@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 
 import { Avatar } from "@/features/employees";
-import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";
 
 import { weekdayDay } from "@/lib/formatDate";
@@ -10,6 +9,7 @@ import { modeOf } from "../timeOffRequestText";
 import { barParts } from "../barParts";
 import { BookingPart } from "./BookingPart";
 import type { WhosOutPerson, WhosOutTimeOff } from "./WhosOutGrid";
+import { t } from "../i18n";
 
 type Props = {
   person: WhosOutPerson;

@@ -17,9 +17,9 @@ import {
 import { t } from "../i18n";
 
 import { nameErrorOf } from "./nameError";
-import { daysError } from "@/features/termsDisplay";
 import { typeInputOf } from "./timeOffRules";
 import { TimeOffTypeFields, type TimeOffTypeValues } from "./TimeOffTypeFields";
+import { daysError } from "../Rules/rulesValues";
 
 type Props = {
   /** The shown queries listing types; lists are ordered by name on the server, so they reload. */

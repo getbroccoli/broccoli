@@ -1,4 +1,4 @@
-import { tileStyle } from "@/features/termsDisplay";
+import { tileStyle } from "../Rules/timeOffTypeLook";
 
 type Props = { colour: Parameters<typeof tileStyle>[0] };
 

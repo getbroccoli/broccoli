@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t } from "../i18n";
 
 /** The record-only time off types turning time off on adds next to Annual leave. */
 export function AlsoReady() {

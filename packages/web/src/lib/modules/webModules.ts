@@ -20,6 +20,28 @@ export interface WebModule {
   employmentTerms?: EmploymentTermsPart;
   /** The module's part of Settings › Employment terms. */
   termsSettings?: TermsSettingsPart;
+  /** The module's cards on Today, in the main column and beside it; each reads its own data. */
+  today?: { Main?: ComponentType<TodayCardProps>; Side?: ComponentType<TodayCardProps> };
+  /** What the module lets a person's connected agent do. */
+  agent?: {
+    /** Prompts on Your agent to paste into the agent, before the built-in ones. */
+    prompts: string[];
+    /** What Your agent says the agent does with the module, as phrases: "check your leave". */
+    abilities: string[];
+    /** What an agent that may change things changes with the module, as a phrase: "ask for leave". */
+    change: string;
+    /** What the Allow page promises an agent that may change things does with the module. */
+    writePromise: string;
+    /** How a call of each of its tools reads in the person's activity, by tool name. */
+    toolLabels: Record<string, string>;
+  };
+  /** The module's part of setup, whose own pages the owner fills before finishing. */
+  setup?: {
+    /** What its pages chose, added to what finishing setup sends. */
+    finishInput: () => Record<string, unknown>;
+    /** Forgets what its pages chose, once setup finishes. */
+    forget: () => void;
+  };
   /** The module's lines in a person's history. */
   employeeHistory?: {
     /** The fields it writes, which belong with the person's employment terms; `x.*` covers each `x.` field. */
@@ -170,6 +192,13 @@ export interface EmploymentTermsRowsProps {
   currentTermsName: string;
   /** A terms change being edited, for what it changes; null without one. */
   move: TermsMove | null;
+}
+
+export interface TodayCardProps {
+  /** The signed-in person's employee; null for an account without one. */
+  viewerId: string | null;
+  /** The company's date today. */
+  today: string;
 }
 
 export interface ModuleNavItem {

@@ -1,9 +1,9 @@
-import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";
 
 import { weekdayDay } from "@/lib/formatDate";
 import { isWeekend } from "./calendarDates";
 import type { BookingDraft } from "./useBookingDraft";
+import { t } from "../i18n";
 
 const PARTS = [
   { value: "FULL_DAY", label: "timeOff.dialog.fullDay" },

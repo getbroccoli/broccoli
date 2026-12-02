@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
 
 import type { WhosOutQuery } from "@/__generated__/graphql";
-import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";
 
 import { offCounts } from "../timeOffText";
 import { PersonRow } from "./PersonRow";
+import { t } from "../i18n";
 
 export type WhosOutPerson = WhosOutQuery["employees"]["edges"][number]["node"];
 export type WhosOutTimeOff = WhosOutPerson["whosOut"]["timeOff"][number];

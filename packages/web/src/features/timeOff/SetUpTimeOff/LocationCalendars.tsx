@@ -1,9 +1,9 @@
 import { MapPin } from "@phosphor-icons/react";
 
 import type { BankHolidayCalendar } from "@/__generated__/graphql";
-import { t } from "@/i18n";
 
 import { NATIONS } from "./timeOffOptions";
+import { t } from "../i18n";
 
 type Props = {
   locations: readonly { name: string; peopleCount: number }[];
