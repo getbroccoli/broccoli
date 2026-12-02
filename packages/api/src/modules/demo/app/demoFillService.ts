@@ -5,7 +5,6 @@ import { PrincipalSecurityContext, type SecurityContext } from "../../../core/se
 import { type CalendarDate, parseRasterImage, type RasterImage, todayInUtc } from "../../../utils";
 import { createEmployeeSetupService } from "../../employees";
 import type { TaskService } from "../../../core/tasks";
-import type { TimeOffService } from "../../timeOff";
 import { type DemoTask, demoPeople, demoTasks } from "../domain";
 
 const employeeSetup = createEmployeeSetupService();
@@ -13,37 +12,29 @@ const employeeSetup = createEmployeeSetupService();
 /** Writes the demo company inside the caller's transaction. */
 export type DemoFill = (tx: Tx) => Promise<void>;
 
-/** The demo company's people, with time off on, prepared for a demo start. */
+/** A module's part of the demo company, written once its people exist. */
+export interface DemoPart {
+  fill: (ctx: SecurityContext, tx: Tx) => Promise<void>;
+}
+
+/** The demo company's people, with each module's part, prepared for a demo start. */
 export interface DemoFillService {
   /**
    * Reads the demo company's avatars, so no file I/O runs while a transaction holds locks, and
-   * returns its fill: for an instance without employees, the demo company, with time off turned on
-   * as an owner would when the build has it: everyone on "England and Wales" terms, Monday to Friday and the UK statutory
-   * minimum, and a few tasks the people asked of each other; otherwise nothing.
+   * returns its fill: for an instance without employees, the demo company, each module's part of
+   * it, and a few tasks the people asked of each other; otherwise nothing.
    */
   prepareDemoFill: (today?: CalendarDate) => Promise<DemoFill>;
 }
 
 export function createDemoFillService({
-  timeOff,
+  demoParts,
   tasks,
 }: {
-  /** Null in a build without time off: the demo people stay on the default terms. */
-  timeOff: Pick<TimeOffService, "turnOnTimeOff"> | null;
+  /** The parts of the modules the build runs. */
+  demoParts: readonly DemoPart[];
   tasks: Pick<TaskService, "createTask">;
 }): DemoFillService {
-  async function turnOnDemoTimeOff(ctx: SecurityContext, tx: Tx) {
-    await timeOff?.turnOnTimeOff(ctx, tx, {
-      terms: [
-        {
-          bankHolidayCalendar: "england_and_wales",
-          workingWeek: "monday_to_friday_7_5_hours",
-          annualLeavePolicyKey: "uk_statutory_minimum",
-        },
-      ],
-      locationTerms: [],
-    });
-  }
   return {
     async prepareDemoFill(today = todayInUtc()) {
       const people = demoPeople(today);
@@ -64,7 +55,7 @@ export function createDemoFillService({
           { kind: "ADDED_WITH_DEMO" },
         );
         if (idsByEmail) {
-          await turnOnDemoTimeOff(ctx, tx);
+          for (const { fill } of demoParts) await fill(ctx, tx);
           await addDemoTasks(ctx, tx, tasks, demoTasks(today), idsByEmail);
         }
       };

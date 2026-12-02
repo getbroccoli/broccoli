@@ -8,8 +8,6 @@ export interface SetupPart {
   page: ModuleSetupPage;
   /** What its pages chose, added to what finishing setup sends. */
   finishInput: () => Record<string, unknown>;
-  /** The same, as a self-hosted owner's sign-up takes it, when that differs. */
-  ownerInput?: () => Record<string, unknown>;
   /** Forgets what its pages chose, once setup finishes. */
   forget: () => void;
 }
@@ -17,14 +15,7 @@ export interface SetupPart {
 /** Modules' parts of setup. */
 export const setupParts = extensionPoint<SetupPart>("setup");
 
-/** What the modules' setup pages chose, for finishing setup. */
+/** What the modules' setup pages chose, for finishing setup or a self-hosted owner's sign-up. */
 export function finishInputOf(parts: readonly SetupPart[]): Record<string, unknown> {
   return Object.fromEntries(parts.flatMap((part) => Object.entries(part.finishInput())));
-}
-
-/** What the modules' setup pages chose, for a self-hosted owner's sign-up. */
-export function ownerInputOf(parts: readonly SetupPart[]): Record<string, unknown> {
-  return Object.fromEntries(
-    parts.flatMap((part) => Object.entries((part.ownerInput ?? part.finishInput)())),
-  );
 }

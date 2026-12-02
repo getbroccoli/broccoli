@@ -18,11 +18,7 @@ import { t } from "./i18n";
 import { LeaveYearNote } from "./PersonTerms/LeaveYearNote";
 import { ownRulesChangeSentence } from "./PersonTerms/ownRulesHistoryText";
 import { allowanceNote } from "./PersonTerms/ownRulesText";
-import {
-  clearTimeOffSetup,
-  lowerCaseTimeOff,
-  readTimeOffSetup,
-} from "./SetUpTimeOff/timeOffChoice";
+import { clearTimeOffSetup, readTimeOffSetup } from "./SetUpTimeOff/timeOffChoice";
 import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
 import { useTimeOffMoveFacts } from "./PersonTerms/useTimeOffMoveFacts";
@@ -61,10 +57,6 @@ export function registerTimeOff(): void {
   setupParts.add(ID, {
     page: { id: ID, title: t("setup.timeOff.step"), path: "/setup/time-off" },
     finishInput: () => ({ timeOff: readTimeOffSetup().timeOff ?? null }),
-    ownerInput: () => {
-      const choice = readTimeOffSetup().timeOff;
-      return { timeOff: choice ? lowerCaseTimeOff(choice) : null };
-    },
     forget: clearTimeOffSetup,
   });
   agentParts.add(ID, {

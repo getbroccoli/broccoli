@@ -1,6 +1,7 @@
 import type { ApprovalService } from "../../core/approvals";
 import type { TaskService } from "../../core/tasks";
 import { readSdl } from "../../core/graphql";
+import type { Orm } from "../../core/db";
 import type { ModuleDependencies, ModuleManifest } from "../../core/moduleManifest";
 import type { BankHolidayService } from "../bankHolidays";
 import {
@@ -13,10 +14,12 @@ import {
   createWhosOutService,
   ensureAllowancesJob,
   refuseBookingsWithoutRules,
+  timeOffAppParts,
   timeOffRecordType,
   type TimeOffSetupService,
   type TimeOffService,
 } from "./app";
+import { createTermsPartAdapter } from "./adapters";
 import { createEmployeeReadService } from "../employees";
 import { createResolvers } from "./graphql";
 
@@ -48,6 +51,18 @@ export type {
   TurnedOnTimeOff,
 } from "./app";
 export type { AllowanceCause, StandardLeavePolicyKey } from "./domain";
+
+/**
+ * What time off adds to the modules it extends: setup, the demo company, a workspace reset, the
+ * record types processes run on, and employment terms.
+ */
+export function timeOffParts({ orm, timeOff }: { orm: Orm; timeOff: TimeOffService }) {
+  return {
+    ...timeOffAppParts(timeOff),
+    recordTypes: { time_off: timeOffRecordType(orm) },
+    termsPart: createTermsPartAdapter({ orm, timeOff }),
+  };
+}
 
 /**
  * Time off: turning time off on, which policies terms get, booking and requesting it, and keeping

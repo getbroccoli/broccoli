@@ -55,24 +55,3 @@ const KEY = "broccoli.setup.timeOff";
 const EMPTY: TimeOffSetupState = { picked: {} };
 
 let inMemory = EMPTY;
-
-/** The API takes the time off choice's values in lower case, as it stores them. */
-export function lowerCaseTimeOff({
-  terms,
-  locationTerms,
-  defaultBankHolidayCalendar,
-}: TurnOnTimeOffInput) {
-  return {
-    terms: terms.map((entry) => ({
-      ...entry,
-      bankHolidayCalendar: entry.bankHolidayCalendar.toLowerCase(),
-      workingWeek: entry.workingWeek.toLowerCase(),
-      annualLeavePolicyKey: entry.annualLeavePolicyKey.toLowerCase(),
-    })),
-    locationTerms: locationTerms.map((entry) => ({
-      ...entry,
-      bankHolidayCalendar: entry.bankHolidayCalendar.toLowerCase(),
-    })),
-    defaultBankHolidayCalendar: defaultBankHolidayCalendar?.toLowerCase(),
-  };
-}

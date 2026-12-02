@@ -30,7 +30,7 @@ test("finishing setup gives Glasgow and Leeds their chosen terms and Annual leav
   await imports.approveImport(SETUP_HOLDER, (await imports.reads.readReview(SETUP_HOLDER)).version);
   const timeOff = scotlandTimeOffSetup();
 
-  await finishSelfHostedSetup(orm, { timeOff });
+  await finishSelfHostedSetup(orm, { moduleChoices: { timeOff } });
 
   const employees = employeeServices(orm);
   const { edges } = await employees.listEmployees(OWNER, {});
@@ -107,7 +107,7 @@ test("skipping time off finishes setup without policies, new terms or allowances
   await imports.approveImport(SETUP_HOLDER, (await imports.reads.readReview(SETUP_HOLDER)).version);
   const termsBefore = await readTimeOffTerms(orm);
 
-  await finishSelfHostedSetup(orm, { timeOff: null });
+  await finishSelfHostedSetup(orm, { moduleChoices: { timeOff: null } });
 
   expect((await instances.readInstance(orm)).step).toBe("done");
   expect(await readTimeOffTerms(orm)).toEqual(termsBefore);
@@ -132,7 +132,7 @@ test("a refused time off choice rolls back the people and keeps setup unfinished
   timeOff.terms[1]!.annualLeavePolicyKey = "unknown";
   const termsBefore = await readTimeOffTerms(orm);
 
-  await expect(finishSelfHostedSetup(orm, { timeOff })).rejects.toMatchObject({
+  await expect(finishSelfHostedSetup(orm, { moduleChoices: { timeOff } })).rejects.toMatchObject({
     code: "INVALID_INPUT",
     fieldErrors: [{ field: "annualLeavePolicyKey", code: "invalid" }],
   });

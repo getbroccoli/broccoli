@@ -5,7 +5,6 @@ import {
   createSetupStepService,
   type SetupFinish,
   type SetupInvite,
-  type SetupTermsInput,
 } from "../../../core/instance";
 import type { ModuleDependencies } from "../../../core/moduleManifest";
 import type { SecurityContext } from "../../../core/security";
@@ -34,12 +33,13 @@ export interface AddedPeople extends ImportedEmployees {
 /** Invites the people the owner chose as setup finishes; the employees module provides it. */
 export type SetupInvites = Pick<EmployeeInviteService, "sendAtSetup">;
 
-/** Turns time off on as setup finishes, joining its transaction; the time off module provides it. */
-export type TurnOnTimeOff = (
-  ctx: SecurityContext,
-  tx: Tx,
-  input: SetupTermsInput,
-) => Promise<unknown>;
+/** A module's part of finishing setup: the choice its own setup page made. */
+export interface SetupPart {
+  /** The key of its choice in what finishing setup sends, such as the module's id. */
+  key: string;
+  /** Checks the choice, refusing it as invalid input, and returns how to apply it in setup's transaction. */
+  prepare(choice: unknown): (ctx: SecurityContext, tx: Tx) => Promise<void>;
+}
 
 /** The owner's approval of the reviewed import, the people it adds, and reopening the review. */
 export interface ImportApprovalService {
@@ -67,12 +67,12 @@ export function createImportApprovalService({
   transact,
   logger,
   invites,
-  turnOnTimeOff,
+  setupParts,
   deleteAllEmployees,
 }: Pick<ModuleDependencies, "transact" | "logger"> & {
   invites: SetupInvites;
-  /** Null in a build without time off, which refuses a time off choice. */
-  turnOnTimeOff: TurnOnTimeOff | null;
+  /** The parts of the modules the build runs; a choice for any other is refused. */
+  setupParts: readonly SetupPart[];
   /** Deletes every employee and what goes with them, such as the terms' time off policies. */
   deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
 }): ImportApprovalService {
@@ -108,7 +108,7 @@ export function createImportApprovalService({
       }
     },
     addApprovedPeople: (ctx, tx, finish) =>
-      addApprovedPeople({ invites, turnOnTimeOff }, ctx, tx, finish),
+      addApprovedPeople({ invites, setupParts }, ctx, tx, finish),
     reportAddedPeople({ selected, ownerEmployeeId, invitedEmployeeIds, ...counts }) {
       logger.info(counts, "Added the approved people");
       for (const employee of selected) {
@@ -140,23 +140,23 @@ export function createImportApprovalService({
 }
 
 /**
- * Adds the approved people in `tx`, linking the owner, applying time off choices and returning
+ * Adds the approved people in `tx`, linking the owner, applying modules' choices and returning
  * the invites they chose to send.
  */
 async function addApprovedPeople(
-  { invites, turnOnTimeOff }: { invites: SetupInvites; turnOnTimeOff: TurnOnTimeOff | null },
+  { invites, setupParts }: { invites: SetupInvites; setupParts: readonly SetupPart[] },
   ctx: SecurityContext,
   tx: Tx,
   finish: SetupFinish,
 ): Promise<SetupInvite[]> {
   requireImportAccess(ctx);
-  // Before any lock or read: a build without time off refuses the choice outright.
-  refuseUnofferedTimeOff(finish, turnOnTimeOff);
+  // Before any lock or read: a choice a module does not take is refused outright.
+  const applyChoices = prepareModuleChoices(setupParts, finish.moduleChoices);
   await lockImport(tx);
   const review = await readImportReview(ctx, tx);
   const { readyEmployees, managers } = review;
   // Locations already have their terms when the new people join them.
-  await turnOnChosenTimeOff(turnOnTimeOff, ctx, tx, finish.timeOff);
+  for (const apply of applyChoices) await apply(ctx, tx);
   const { idsByEmail, ...counts } = await createApprovedEmployees(ctx, tx, review, finish);
   const idOf = (employee: { values: { email: { value: string | null } } }) =>
     idsByEmail.get(employee.values.email.value?.toLowerCase() ?? "");
@@ -219,21 +219,18 @@ function createApprovedEmployees(
   );
 }
 
-/** Refuses a time off choice as invalid input in a build without time off. */
-function refuseUnofferedTimeOff(finish: SetupFinish, turnOnTimeOff: TurnOnTimeOff | null): void {
-  if (finish.timeOff && !turnOnTimeOff) {
-    throw invalidInput([{ field: "timeOff", code: "not_offered" }]);
-  }
-}
-
-/** Turns time off on as the owner chose; nothing without a choice. */
-async function turnOnChosenTimeOff(
-  turnOnTimeOff: TurnOnTimeOff | null,
-  ctx: SecurityContext,
-  tx: Tx,
-  choice: SetupTermsInput | null | undefined,
-): Promise<void> {
-  if (choice && turnOnTimeOff) {
-    await turnOnTimeOff(ctx, tx, choice);
-  }
+/**
+ * Each module's choice, checked, as it applies in setup's transaction; a choice for a module the
+ * build does not run is invalid input. A skipped choice (null) applies nothing.
+ */
+function prepareModuleChoices(
+  parts: readonly SetupPart[],
+  choices: Readonly<Record<string, unknown>>,
+): ((ctx: SecurityContext, tx: Tx) => Promise<void>)[] {
+  return Object.entries(choices).flatMap(([key, choice]) => {
+    if (choice === null || choice === undefined) return [];
+    const part = parts.find((candidate) => candidate.key === key);
+    if (!part) throw invalidInput([{ field: key, code: "not_offered" }]);
+    return [part.prepare(choice)];
+  });
 }

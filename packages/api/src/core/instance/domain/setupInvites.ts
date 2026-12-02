@@ -1,18 +1,16 @@
-import type { SetupTermsInput } from "./setupTermsInput";
-
 /** Who the owner invites when setup finishes; a one-time choice, never stored. */
 export const SETUP_INVITE_AUDIENCES = ["only_admins", "admins_and_managers", "everyone"] as const;
 
 export type SetupInviteAudience = (typeof SETUP_INVITE_AUDIENCES)[number];
 
-/** What the owner chose on "Company defaults" and "Who uses Broccoli", sent with setup's last step. */
+/** What the owner chose on modules' setup pages and "Who uses Broccoli", sent with setup's last step. */
 export interface SetupChoices {
   /** The import employee the owner is, whose employee their user is linked to; null for none. */
   ownerEmployeeKey: string | null;
   inviteAudience: SetupInviteAudience;
   inviteNote: string | null;
-  /** How to turn time off on as setup finishes; null when the owner skipped it. */
-  timeOff: SetupTermsInput | null;
+  /** Each module's choice from its own setup page, by the key the module reads, as sent. */
+  moduleChoices: Readonly<Record<string, unknown>>;
 }
 
 /** Finishing setup without inviting anyone or linking the owner. */
@@ -20,7 +18,7 @@ export const NO_SETUP_INVITES: SetupChoices = {
   ownerEmployeeKey: null,
   inviteAudience: "only_admins",
   inviteNote: null,
-  timeOff: null,
+  moduleChoices: {},
 };
 
 /** The choices with what finishing needs: the owner's user and sign-in email, and where invite links point. */

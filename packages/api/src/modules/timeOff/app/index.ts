@@ -39,3 +39,4 @@ export {
   type LocationCalendarSuggestion,
 } from "./timeOffSetupService";
 export { refuseBookingsWithoutRules } from "./termsChangeBookings";
+export { timeOffAppParts } from "./timeOffParts";

@@ -104,7 +104,7 @@ test("attributes the terms set up during owner creation to the new owner", async
       { token: "setup-token", now: new Date("2026-01-02T12:00:00Z") },
       () => insertOwner(tx),
       importServices(orm).addApprovedPeople,
-      { ...CHOICES, timeOff: scotlandTimeOffSetup() },
+      { ...CHOICES, moduleChoices: { timeOff: scotlandTimeOffSetup() } },
     ),
   );
 

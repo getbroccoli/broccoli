@@ -19,7 +19,6 @@ import {
 } from "./setupApi";
 import type { SetupWidth } from "./SetupLayout";
 import { SetupStepForm } from "./SetupStepForm";
-import { ownerInputOf, setupParts } from "./setupParts";
 
 // The API's password policy.
 const PASSWORD_LENGTH = { min: 8, max: 128 };
@@ -82,7 +81,6 @@ export function OwnerSetupForm({
   onNoteRefused,
   submitLabel,
 }: Props) {
-  const parts = setupParts.useParts();
   const emailInput = useRef<HTMLInputElement>(null);
   const enteredEmail = useRef(defaultEmail);
   const enterEmail = (email: string) => {
@@ -93,9 +91,7 @@ export function OwnerSetupForm({
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [createAndReload, creating] = useSessionChange(async (email: string, password: string) => {
     setFailure(null);
-    const { result, invites, fieldErrors } = await setUpOwner(email, password, choices, () =>
-      ownerInputOf(parts),
-    );
+    const { result, invites, fieldErrors } = await setUpOwner(email, password, choices);
     if (result === "ok") {
       await onCreated(invites);
       return true;

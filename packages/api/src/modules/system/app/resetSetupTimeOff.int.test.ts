@@ -36,7 +36,7 @@ test("after reset an existing owner chooses time off before finishing setup agai
 
   await system.completeSetup(owner, {
     ...NO_SETUP_INVITES,
-    timeOff: scotlandTimeOffSetup(),
+    moduleChoices: { timeOff: scotlandTimeOffSetup() },
     linkOrigin: "https://broccoli.example.com",
   });
 

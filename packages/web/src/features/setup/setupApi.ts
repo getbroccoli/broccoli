@@ -26,12 +26,12 @@ export async function startSetup(): Promise<boolean> {
   }
 }
 
-/** What the owner chose on "Who uses Broccoli", sent with their account. */
-export interface OwnerSetupChoices {
+/** What the owner chose on "Who uses Broccoli" and modules' setup pages, sent with their account. */
+export type OwnerSetupChoices = {
   ownerEmployeeKey: string | null;
   inviteAudience: SetupInviteAudience;
   inviteNote: string | null;
-}
+} & Record<string, unknown>;
 
 /** An invite setup sent; the link only when the owner copies it. */
 export interface OwnerSetupInvite {
@@ -56,15 +56,12 @@ export async function setUpOwner(
   email: string,
   password: string,
   choices: OwnerSetupChoices,
-  /** Reads what modules' setup pages chose, as the sign-up takes it; a stored choice may be stale. */
-  readModuleInput: () => Record<string, unknown>,
 ): Promise<OwnerSetupOutcome> {
   try {
     const response = await postJson("/api/auth/setup", {
       email,
       password,
       ...choices,
-      ...readModuleInput(),
       inviteAudience: AUDIENCES[choices.inviteAudience],
     });
     const body = (await response.json().catch(() => ({}))) as Partial<{

@@ -15,6 +15,7 @@ import {
   createTimeOffService,
   createWhosOutService,
   timeOffModule,
+  timeOffParts,
 } from "../../src/modules/timeOff";
 import { employeeTerms } from "../../src/modules/employees/db";
 import {
@@ -248,7 +249,10 @@ export async function readTermsPolicyVersions(orm: Orm, termsId: string) {
 
 /** The demo fill on `orm`, turning time off on for "England and Wales" terms. */
 export function demoFillService(orm: Orm) {
-  return createDemoFillService({ timeOff: timeOffService(orm), tasks: taskService(orm) });
+  return createDemoFillService({
+    demoParts: [timeOffParts({ orm, timeOff: timeOffService(orm) }).demo],
+    tasks: taskService(orm),
+  });
 }
 
 /** Transactions on `orm` whose committed events reach time off's handlers, and no one else's. */
