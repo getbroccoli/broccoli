@@ -1,16 +1,27 @@
+import { useQuery } from "@apollo/client/react";
+
+import { BulkTermsChangeTimeOffPreviewDocument } from "@/__generated__/graphql";
 import { versionOn } from "@/features/termsDisplay";
 import type { MoveFacts, TermsMove } from "@/lib/modules";
 
 import { useMovePreview } from "./useMovePreview";
 
 /**
- * What a move does to time off from its date: for a one-person save line, the types the person keeps
- * their own rules for, by name, and whether any type is offered to them then; and everyone moved who
- * keeps rules of their own.
+ * What a move does to time off from its date: for one person, the types they keep their own rules
+ * for, by name, and whether any type is offered to them then; for several, who keeps rules of
+ * their own, read without the rest of their rules.
  */
 export function useTimeOffMoveFacts(move: TermsMove | null): MoveFacts {
-  const { preview, moves, loading, failed } = useMovePreview(move);
-  const after = preview?.employmentTerms?.timeOff ?? [];
+  const one = move !== null && move.employeeIds.length === 1;
+  const single = useMovePreview(one ? move : null);
+  const bulk = useQuery(BulkTermsChangeTimeOffPreviewDocument, {
+    variables: { input: move ?? { employeeIds: [], termsId: null, startDate: "" } },
+    // Read afresh each time: a save since may have moved some of them.
+    fetchPolicy: "network-only",
+    skip: !move || one,
+  });
+  const moves = one ? single.moves : (move && bulk.data?.termsChangePreview.moves) || [];
+  const after = single.preview?.employmentTerms?.timeOff ?? [];
   const date = move?.startDate ?? "";
   return {
     // Each from their own move date: someone who starts later moves from their start.
@@ -26,7 +37,7 @@ export function useTimeOffMoveFacts(move: TermsMove | null): MoveFacts {
       return version?.source === "THEIR_OWN" && version.rules ? [timeOffType.name] : [];
     }),
     applies: after.some(({ versions }) => Boolean(versionOn(versions, date)?.rules)),
-    pending: loading,
-    failed,
+    pending: one ? single.loading : Boolean(move) && bulk.loading,
+    failed: one ? single.failed : Boolean(move) && Boolean(bulk.error),
   };
 }

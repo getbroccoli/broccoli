@@ -62,6 +62,27 @@ query TermsChangeTimeOffPreview($input: EmployeeTermsChangeInput!) {
   }
 }
 
+# Who keeps rules of their own after a move of several people, each from their own move date.
+query BulkTermsChangeTimeOffPreview($input: EmployeeTermsChangeInput!) {
+  termsChangePreview(input: $input) {
+    moves {
+      startDate
+      employee {
+        id
+      }
+      employmentTerms {
+        timeOff {
+          versions {
+            source
+            startDate
+            endDate
+          }
+        }
+      }
+    }
+  }
+}
+
 # The person's rules from a date on, for how a type counts before an earlier "Applies from".
 query PersonRulesSince($id: ID!, $from: Date!) {
   employee(id: $id) {
