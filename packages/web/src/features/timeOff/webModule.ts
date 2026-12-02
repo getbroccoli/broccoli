@@ -16,8 +16,10 @@ import { TermsTimeOffSection } from "./TermsSettings/TermsTimeOffSection";
 import { useAnnualLeaveColumn } from "./TermsSettings/useAnnualLeaveColumn";
 import { useTermsRulesEdit } from "./TermsSettings/useTermsRulesEdit";
 import { useTermsTimeOffPublish } from "./TermsSettings/useTermsTimeOffPublish";
+import { MyTimeOffCard } from "./Today/MyTimeOffCard";
+import { WhosOutCard } from "./Today/WhosOutCard";
 
-/** Time off in the app's menus, a person's overview and Employment terms tab, and terms settings. */
+/** Time off in the app's menus, a person's overview and Employment terms tab, terms settings and Today. */
 export const timeOffWebModule: WebModule = {
   id: "timeOff",
   appNav: [{ to: "/time-off", label: t("nav.timeOff"), icon: CalendarBlank }],
@@ -31,6 +33,7 @@ export const timeOffWebModule: WebModule = {
     useMoveFacts: useTimeOffMoveFacts,
     saveNote: allowanceNote,
   },
+  today: { Main: WhosOutCard, Side: MyTimeOffCard },
   employeeHistory: { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence },
   termsSettings: {
     useEdit: useTermsRulesEdit,

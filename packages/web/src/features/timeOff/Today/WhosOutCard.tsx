@@ -1,26 +1,52 @@
+import { useQuery } from "@apollo/client/react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import type { TodayPeopleQuery } from "@/__generated__/graphql";
+import { TodayWhosOutDocument, type TodayWhosOutQuery } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/features/employees";
-import { t } from "@/i18n";
+import { fortnightFrom, LoadFailed } from "@/features/today";
 import { dateRange } from "@/lib/formatDate";
+import type { TodayCardProps } from "@/lib/modules";
 
+import { t } from "../i18n";
 import { teamOf } from "./teamOf";
 import { whosOutSoon } from "./whosOutSoon";
 
-type Person = TodayPeopleQuery["employees"]["edges"][number]["node"];
+type Person = TodayWhosOutQuery["employees"]["edges"][number]["node"];
 type Scope = "team" | "everyone";
 
-type Props = { people: readonly Person[]; viewerId: string | null; today: string };
+/** Today's Who's out, once everyone's fortnight has loaded. */
+export function WhosOutCard({ viewerId, today }: TodayCardProps) {
+  // Bookings and decisions change it without a write here, so revisits read it again.
+  const { data, error, refetch } = useQuery(TodayWhosOutDocument, {
+    variables: fortnightFrom(today),
+    fetchPolicy: "cache-and-network",
+  });
+  if (!data) {
+    return (
+      <Card title={t("today.out.title")}>
+        {error && <LoadFailed onRetry={() => void refetch()} />}
+      </Card>
+    );
+  }
+  return (
+    <WhosOut
+      people={data.employees.edges.map(({ node }) => node)}
+      viewerId={viewerId}
+      today={today}
+    />
+  );
+}
+
+type Props = TodayCardProps & { people: readonly Person[] };
 
 /**
  * Others' approved time off today and in the next two weeks, for the viewer's team or everyone;
  * each person opens their panel.
  */
-export function WhosOutCard({ people, viewerId, today }: Props) {
+function WhosOut({ people, viewerId, today }: Props) {
   const team = viewerId ? teamOf(people, viewerId) : new Set<string>();
   const [chosen, setScope] = useState<Scope>("team");
   // Without a team, or once it is gone, everyone is the only choice.

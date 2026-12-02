@@ -20,6 +20,8 @@ export interface WebModule {
   employmentTerms?: EmploymentTermsPart;
   /** The module's part of Settings › Employment terms. */
   termsSettings?: TermsSettingsPart;
+  /** The module's cards on Today, in the main column and beside it; each reads its own data. */
+  today?: { Main?: ComponentType<TodayCardProps>; Side?: ComponentType<TodayCardProps> };
   /** The module's lines in a person's history. */
   employeeHistory?: {
     /** The fields it writes, which belong with the person's employment terms; `x.*` covers each `x.` field. */
@@ -170,6 +172,13 @@ export interface EmploymentTermsRowsProps {
   currentTermsName: string;
   /** A terms change being edited, for what it changes; null without one. */
   move: TermsMove | null;
+}
+
+export interface TodayCardProps {
+  /** The signed-in person's employee; null for an account without one. */
+  viewerId: string | null;
+  /** The company's date today. */
+  today: string;
 }
 
 export interface ModuleNavItem {

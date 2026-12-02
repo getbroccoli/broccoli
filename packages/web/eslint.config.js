@@ -21,7 +21,6 @@ export default defineConfig(
     moduleDocuments: "src/features/timeOff/**",
     mixedDocuments: [
       "src/features/imports/SetUpTimeOff/timeOffStep.graphql",
-      "src/features/today/today.graphql",
     ],
   }),
   {

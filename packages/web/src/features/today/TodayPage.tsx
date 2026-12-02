@@ -7,16 +7,14 @@ import { TasksNeedingYouCard } from "@/features/tasks";
 import { companyToday } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 import { weekdayDayMonth } from "@/lib/formatDate";
+import { useWebModules } from "@/lib/modules";
 import { PageHeader } from "@/shell";
 
 import { ComingUpCard } from "./ComingUpCard";
-import { fortnightFrom } from "./fortnightFrom";
 import { LoadFailed } from "./LoadFailed";
-import { MyTimeOffCard } from "./MyTimeOffCard";
 import { partOfDay } from "./partOfDay";
-import { WhosOutCard } from "./WhosOutCard";
 
-/** The home page: what needs the person, who is out, their own time off and who starts soon. */
+/** The home page: what needs the person, each module's cards, and who starts soon. */
 export function TodayPage() {
   const { me } = useRouteContext({ from: "/_authenticated" });
   // The session already read the employee, so the greeting renders at once.
@@ -25,9 +23,9 @@ export function TodayPage() {
   const viewerId = me.employee?.id ?? null;
   const part = partOfDay(new Date());
   const today = companyToday();
-  // Time off and Tasks change it without a write here, so revisits read it again.
+  const cards = useWebModules().flatMap(({ id, today: card }) => (card ? [{ id, ...card }] : []));
+  // People join and change without a write here, so revisits read it again.
   const { data, error, refetch } = useQuery(TodayPeopleDocument, {
-    variables: fortnightFrom(today),
     fetchPolicy: "cache-and-network",
   });
   const people = data?.employees.edges.map(({ node }) => node);
@@ -45,17 +43,19 @@ export function TodayPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex flex-col gap-4">
           <TasksNeedingYouCard today={today} />
-          {people ? (
-            <WhosOutCard people={people} viewerId={viewerId} today={today} />
-          ) : (
-            <Card title={t("today.out.title")}>
-              {error && <LoadFailed onRetry={() => void refetch()} />}
-            </Card>
-          )}
+          {cards.map(({ id, Main }) => Main && <Main key={id} viewerId={viewerId} today={today} />)}
         </div>
         <div className="flex flex-col gap-4">
-          {viewerId && <MyTimeOffCard employeeId={viewerId} today={today} />}
-          {people && <ComingUpCard people={people} today={today} />}
+          {cards.map(({ id, Side }) => Side && <Side key={id} viewerId={viewerId} today={today} />)}
+          {people ? (
+            <ComingUpCard people={people} today={today} />
+          ) : (
+            error && (
+              <Card title={t("today.comingUp.title")}>
+                <LoadFailed onRetry={() => void refetch()} />
+              </Card>
+            )
+          )}
         </div>
       </div>
     </div>
