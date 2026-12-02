@@ -10,6 +10,7 @@ export const peopleEn = {
   "people.column.signIn": "Sign-in",
   "people.empty.title": "No people yet",
   "people.empty.detail": "People you add appear here.",
+  "people.emptyPage.title": "No people on this page",
   "people.noResults.title": "No people match “{query}”",
   "people.noResults.clear": "Clear search",
   "people.error.title": "Couldn’t load people",
