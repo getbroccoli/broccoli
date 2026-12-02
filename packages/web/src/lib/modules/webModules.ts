@@ -31,6 +31,13 @@ export interface WebModule {
     /** How a call of each of its tools reads in the person's activity, by tool name. */
     toolLabels: Record<string, string>;
   };
+  /** The module's part of setup, whose own pages the owner fills before finishing. */
+  setup?: {
+    /** What its pages chose, added to what finishing setup sends. */
+    finishInput: () => Record<string, unknown>;
+    /** Forgets what its pages chose, once setup finishes. */
+    forget: () => void;
+  };
   /** The module's lines in a person's history. */
   employeeHistory?: {
     /** The fields it writes, which belong with the person's employment terms; `x.*` covers each `x.` field. */

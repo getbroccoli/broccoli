@@ -7,6 +7,7 @@ import { t } from "./i18n";
 import { LeaveYearNote } from "./PersonTerms/LeaveYearNote";
 import { ownRulesChangeSentence } from "./PersonTerms/ownRulesHistoryText";
 import { allowanceNote } from "./PersonTerms/ownRulesText";
+import { clearTimeOffSetup, readTimeOffSetup } from "./SetUpTimeOff/timeOffChoice";
 import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
 import { useTimeOffMoveFacts } from "./PersonTerms/useTimeOffMoveFacts";
@@ -19,7 +20,7 @@ import { useTermsTimeOffPublish } from "./TermsSettings/useTermsTimeOffPublish";
 import { MyTimeOffCard } from "./Today/MyTimeOffCard";
 import { WhosOutCard } from "./Today/WhosOutCard";
 
-/** Time off in the app's menus, a person's overview and Employment terms tab, terms settings and Today. */
+/** Time off in the app's menus, setup, a person's overview and Employment terms tab, terms settings, Today and agents. */
 export const timeOffWebModule: WebModule = {
   id: "timeOff",
   appNav: [{ to: "/time-off", label: t("nav.timeOff"), icon: CalendarBlank }],
@@ -41,6 +42,10 @@ export const timeOffWebModule: WebModule = {
       preview_leave: t("mcpAgents.activity.previewLeave"),
       request_leave: t("mcpAgents.activity.requestLeave"),
     },
+  },
+  setup: {
+    finishInput: () => ({ timeOff: readTimeOffSetup().timeOff ?? null }),
+    forget: clearTimeOffSetup,
   },
   today: { Main: WhosOutCard, Side: MyTimeOffCard },
   employeeHistory: { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence },

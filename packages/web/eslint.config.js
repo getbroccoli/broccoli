@@ -19,9 +19,7 @@ export default defineConfig(
     schema: "../api/src/**/*.graphql",
     moduleSdl: "../api/src/modules/timeOff/**",
     moduleDocuments: "src/features/timeOff/**",
-    mixedDocuments: [
-      "src/features/imports/SetUpTimeOff/timeOffStep.graphql",
-    ],
+    mixedDocuments: [],
   }),
   {
     files: ["**/*.{js,ts,tsx}"],

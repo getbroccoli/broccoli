@@ -74,6 +74,8 @@
       "src/components/form",
       "src/components/ui",
       "src/features/employees",
+      "src/features/imports",
+      "src/features/setup",
       "src/features/tasks",
       "src/features/termsDisplay",
       "src/features/today",
@@ -159,6 +161,7 @@
       "src/lib/class-names",
       "src/lib/formatDate",
       "src/lib/listPage",
+      "src/lib/modules",
       "src/lib/useRouteAction"
     ],
     "src/features/invites": [

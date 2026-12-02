@@ -12,7 +12,6 @@ import { peopleEn } from "./en/people";
 import { recordsEn } from "./en/records";
 import { settingsEn } from "./en/settings";
 import { setupEn } from "./en/setup";
-import { setupTimeOffEn } from "./en/setupTimeOff";
 import { setupWhoEn } from "./en/setupWho";
 import { tableEn } from "./en/table";
 import { tasksEn } from "./en/tasks";
@@ -27,7 +26,6 @@ export const en = {
   ...authEn,
   ...actingAsEn,
   ...setupEn,
-  ...setupTimeOffEn,
   ...setupWhoEn,
   ...importsEn,
   ...externalAgentsEn,

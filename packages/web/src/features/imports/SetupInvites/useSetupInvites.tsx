@@ -1,5 +1,4 @@
 import { useQuery } from "@apollo/client/react";
-import { useRouteContext } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
 import {
@@ -8,12 +7,11 @@ import {
   type SetupPersonFragment,
   type TurnOnTimeOffInput,
 } from "@/__generated__/graphql";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { type CopiedLink, CopyLinks, toastSentInvites } from "@/features/invites";
+import { toastSentInvites } from "@/features/invites";
 import type { SetupInviteSearch } from "@/features/setup";
-import { t } from "@/i18n";
+import { useWebModules, type WebModule } from "@/lib/modules";
 
-import { clearTimeOffSetup, readTimeOffSetup } from "../SetUpTimeOff/timeOffChoice";
+import { type Links, LinksDialog } from "./LinksDialog";
 
 /** An invite setup's last step sent, as the API answers. */
 export interface SentSetupInvite {
@@ -43,7 +41,7 @@ export interface SetupInvites {
     inviteNote: string | null;
     /** Left out in a build without time off, whose setup input has no such field. */
     timeOff?: TurnOnTimeOffInput | null;
-  };
+  } & Record<string, unknown>;
   /** Waits until the owner has copied the links, or toasts how many emails went. */
   finish: (invites: readonly SentSetupInvite[]) => Promise<void>;
   /** The dialog `finish` shows links in; render it on the page. */
@@ -66,11 +64,12 @@ export function useSetupInvites(
     fetchPolicy: "network-only",
   });
   const [note, setNote] = useState("");
-  const [links, setLinks] = useState<{ links: CopiedLink[]; done: () => void } | null>(null);
+  const [links, setLinks] = useState<Links | null>(null);
   const byEmail = data?.setup.inviteDelivery === "SENT_BY_EMAIL";
+  const setupParts = useWebModules().flatMap(({ setup }) => (setup ? [setup] : []));
 
   const finish = async (invites: readonly SentSetupInvite[]) => {
-    clearTimeOffSetup();
+    for (const part of setupParts) part.forget();
     const copied = invites.flatMap(({ employeeId, name, expiresAt, link }) =>
       link ? [{ id: employeeId, name, link, expiresAt }] : [],
     );
@@ -80,14 +79,6 @@ export function useSetupInvites(
       toastSentInvites(invites.length);
     }
   };
-
-  const linksDialog = (
-    <Dialog open={links !== null} onOpenChange={(open) => !open && links?.done()}>
-      <DialogContent className="sm:max-w-lg" closeLabel={t("invites.dialog.close")}>
-        {links && <CopyLinks links={links.links} onDone={links.done} />}
-      </DialogContent>
-    </Dialog>
-  );
 
   return {
     inviting,
@@ -102,18 +93,17 @@ export function useSetupInvites(
       ownerEmployeeKey: search.me ?? null,
       inviteAudience: search.audience,
       inviteNote: byEmail ? note.trim() || null : null,
-      ...useChosenTimeOff(),
+      ...finishInputOf(setupParts),
     },
     finish,
-    linksDialog,
+    linksDialog: <LinksDialog links={links} />,
   };
 }
 
 /**
- * The time off the owner chose, as a `timeOff` choice; none in a build without time off, whose
- * setup input has no such field, so a choice kept from a build with it never reaches one without.
+ * What the modules the build runs chose on their own setup pages, for the finish; a choice kept
+ * from a build with a module never reaches one without, whose setup input has no such field.
  */
-function useChosenTimeOff() {
-  const { enabledModules } = useRouteContext({ from: "__root__" });
-  return enabledModules.has("timeOff") ? { timeOff: readTimeOffSetup().timeOff ?? null } : {};
+function finishInputOf(parts: readonly NonNullable<WebModule["setup"]>[]): Record<string, unknown> {
+  return Object.fromEntries(parts.flatMap((part) => Object.entries(part.finishInput())));
 }

@@ -1,7 +1,7 @@
 import { OptionCard } from "@/components/form";
-import { t } from "@/i18n";
 
 import type { Policy } from "./timeOffOptions";
+import { t } from "../i18n";
 
 type Props = {
   /** Most common first. */
