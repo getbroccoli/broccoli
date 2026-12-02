@@ -7,7 +7,7 @@ import { t } from "@/i18n";
 import { shortDate } from "@/features/termsDisplay";
 import { calendarDayOf } from "@/lib/calendarDay";
 
-import { EMPLOYMENT_TERMS_FIELDS } from "../employeeHistoryArea";
+import { employmentTermsFields } from "../employeeHistoryArea";
 
 type Props = {
   employeeId: string;
@@ -22,7 +22,7 @@ export function TermsLastChange({ employeeId }: Props) {
       recordType: "EMPLOYEE",
       recordId: employeeId,
       first: 1,
-      changingAnyOf: EMPLOYMENT_TERMS_FIELDS,
+      changingAnyOf: employmentTermsFields(),
     },
     fetchPolicy: "cache-and-network",
   });

@@ -49,6 +49,9 @@ query TermsChangeTimeOffPreview($input: EmployeeTermsChangeInput!) {
   termsChangePreview(input: $input) {
     moves {
       startDate
+      employee {
+        id
+      }
       employmentTerms {
         ...PersonTerms_timeOff @unmask
       }

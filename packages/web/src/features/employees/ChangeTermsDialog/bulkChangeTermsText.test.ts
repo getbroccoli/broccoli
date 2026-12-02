@@ -23,12 +23,17 @@ it.each([
 it("groups a person who is already on the chosen terms", () => {
   const skipped = [
     {
-      employee: { firstName: "Priya", lastName: "Shah" },
+      employee: { id: "priya", firstName: "Priya", lastName: "Shah" },
       reason: "ALREADY_ON_TERMS" as const,
     },
   ];
 
-  const groups = bulkGroups({ moves: [], skipped, startDate: "2026-12-01" });
+  const groups = bulkGroups({
+    moves: [],
+    skipped,
+    startDate: "2026-12-01",
+    keepingOwnInModules: new Set(),
+  });
 
   expect(groups).toEqual({ ...emptyGroups, alreadyOn: ["Priya Shah"] });
 });
@@ -36,12 +41,17 @@ it("groups a person who is already on the chosen terms", () => {
 it("groups a person who left before the move date", () => {
   const skipped = [
     {
-      employee: { firstName: "Alex", lastName: "Morgan" },
+      employee: { id: "alex", firstName: "Alex", lastName: "Morgan" },
       reason: "LEFT_BEFORE_DATE" as const,
     },
   ];
 
-  const groups = bulkGroups({ moves: [], skipped, startDate: "2026-12-01" });
+  const groups = bulkGroups({
+    moves: [],
+    skipped,
+    startDate: "2026-12-01",
+    keepingOwnInModules: new Set(),
+  });
 
   expect(groups).toEqual({ ...emptyGroups, left: ["Alex Morgan"] });
 });
@@ -49,11 +59,16 @@ it("groups a person who left before the move date", () => {
 it("groups a person whose move waits until their later start date", () => {
   const later = {
     ...move,
-    employee: { firstName: "Jo", lastName: "Clarke" },
+    employee: { id: "jo", firstName: "Jo", lastName: "Clarke" },
     startDate: "2027-01-10",
   };
 
-  const groups = bulkGroups({ moves: [later], skipped: [], startDate: "2026-12-01" });
+  const groups = bulkGroups({
+    moves: [later],
+    skipped: [],
+    startDate: "2026-12-01",
+    keepingOwnInModules: new Set(),
+  });
 
   expect(groups).toEqual({ ...emptyGroups, moving: 1, startLater: ["Jo Clarke"] });
 });
@@ -67,23 +82,23 @@ it("groups a person who keeps their own working week on the move date", () => {
     },
   };
 
-  const groups = bulkGroups({ moves: [ownWeek], skipped: [], startDate: "2026-12-01" });
+  const groups = bulkGroups({
+    moves: [ownWeek],
+    skipped: [],
+    startDate: "2026-12-01",
+    keepingOwnInModules: new Set(),
+  });
 
   expect(groups).toEqual({ ...emptyGroups, moving: 1, keepOwn: ["Sam Patel"] });
 });
 
-it("groups a person who keeps their own time off rules on the move date", () => {
-  const ownRules = {
-    ...move,
-    employmentTerms: {
-      ...move.employmentTerms,
-      timeOff: [
-        { versions: [{ source: "THEIR_OWN" as const, startDate: "2026-12-01", endDate: null }] },
-      ],
-    },
-  };
-
-  const groups = bulkGroups({ moves: [ownRules], skipped: [], startDate: "2026-12-01" });
+it("groups a person who keeps something of their own in a module, such as time off rules", () => {
+  const groups = bulkGroups({
+    moves: [move],
+    skipped: [],
+    startDate: "2026-12-01",
+    keepingOwnInModules: new Set([move.employee.id]),
+  });
 
   expect(groups).toEqual({ ...emptyGroups, moving: 1, keepOwn: ["Sam Patel"] });
 });
@@ -91,7 +106,7 @@ it("groups a person who keeps their own time off rules on the move date", () => 
 it("names the first later terms move that stays", () => {
   const later = {
     ...move,
-    employee: { firstName: "Jo", lastName: "Clarke" },
+    employee: { id: "jo", firstName: "Jo", lastName: "Clarke" },
     employmentTerms: {
       ...move.employmentTerms,
       periods: [
@@ -112,7 +127,12 @@ it("names the first later terms move that stays", () => {
     },
   };
 
-  const groups = bulkGroups({ moves: [later], skipped: [], startDate: "2026-12-01" });
+  const groups = bulkGroups({
+    moves: [later],
+    skipped: [],
+    startDate: "2026-12-01",
+    keepingOwnInModules: new Set(),
+  });
 
   expect(groups).toEqual({
     ...emptyGroups,
@@ -137,13 +157,23 @@ it("names a later move to No terms when the person's last terms period ends", ()
     },
   };
 
-  const groups = bulkGroups({ moves: [later], skipped: [], startDate: move.startDate });
+  const groups = bulkGroups({
+    moves: [later],
+    skipped: [],
+    startDate: move.startDate,
+    keepingOwnInModules: new Set(),
+  });
 
   expect(groups.laterMoves).toEqual(["Sam Patel has no terms from 1 Feb 2027"]);
 });
 
 it("counts a plain move without adding a reason line", () => {
-  const groups = bulkGroups({ moves: [move], skipped: [], startDate: "2026-12-01" });
+  const groups = bulkGroups({
+    moves: [move],
+    skipped: [],
+    startDate: "2026-12-01",
+    keepingOwnInModules: new Set(),
+  });
 
   expect(groups).toEqual({ ...emptyGroups, moving: 1 });
 });
@@ -255,11 +285,10 @@ const emptyGroups = {
 };
 
 const move = {
-  employee: { firstName: "Sam", lastName: "Patel" },
+  employee: { id: "sam", firstName: "Sam", lastName: "Patel" },
   startDate: "2026-12-01",
   employmentTerms: {
     periods: [{ termsId: "scotland", termsName: "Scotland", startDate: "2026-12-01" }],
     workingWeek: [{ source: "FROM_THEIR_TERMS" as const, startDate: "2026-12-01", endDate: null }],
-    timeOff: [],
   },
 };

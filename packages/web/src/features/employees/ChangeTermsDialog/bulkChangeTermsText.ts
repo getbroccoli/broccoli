@@ -9,12 +9,11 @@ type Person = { firstName: string; lastName: string };
 
 /** A person the preview would move, as they would be after it from its date on. */
 type Move = {
-  employee: Person;
+  employee: Person & { id: string };
   startDate: string;
   employmentTerms: {
     periods: readonly TermsPeriod[];
     workingWeek: readonly Version[];
-    timeOff?: readonly { versions: readonly Version[] }[] | null;
   };
 };
 
@@ -48,10 +47,13 @@ export function bulkGroups({
   moves,
   skipped,
   startDate,
+  keepingOwnInModules,
 }: {
   moves: readonly Move[];
   skipped: readonly Skip[];
   startDate: string;
+  /** Who keeps something of their own in a module, such as time off rules, by employee id. */
+  keepingOwnInModules: ReadonlySet<string>;
 }): BulkGroups {
   const skippedFor = (reason: Skip["reason"]) =>
     skipped.filter((skip) => skip.reason === reason).map(({ employee }) => nameOf(employee));
@@ -60,7 +62,9 @@ export function bulkGroups({
     alreadyOn: [...skippedFor("ALREADY_ON_TERMS"), ...skippedFor("ALREADY_ON_NO_TERMS")],
     left: skippedFor("LEFT_BEFORE_DATE"),
     startLater: moves.filter((move) => move.startDate > startDate).map(personOf),
-    keepOwn: moves.filter(keepsOwn).map(personOf),
+    keepOwn: moves
+      .filter((move) => keepsOwnWeek(move) || keepingOwnInModules.has(move.employee.id))
+      .map(personOf),
     laterMoves: moves.flatMap((move) => {
       const later = move.employmentTerms.periods.find(
         (period) => period.startDate != null && period.startDate > move.startDate,
@@ -163,10 +167,8 @@ function peopleCount(count: number): string {
     : t("changeTerms.bulk.people", { count: String(count) });
 }
 
-function keepsOwn({ startDate, employmentTerms: { workingWeek, timeOff } }: Move): boolean {
-  const own = (versions: readonly Version[]) =>
-    versionOn(versions, startDate)?.source === "THEIR_OWN";
-  return own(workingWeek) || (timeOff ?? []).some(({ versions }) => own(versions));
+function keepsOwnWeek({ startDate, employmentTerms: { workingWeek } }: Move): boolean {
+  return versionOn(workingWeek, startDate)?.source === "THEIR_OWN";
 }
 
 function personOf({ employee }: Move): string {

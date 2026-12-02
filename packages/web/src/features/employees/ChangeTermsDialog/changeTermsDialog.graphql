@@ -20,13 +20,6 @@ query BulkTermsChangePreview($input: EmployeeTermsChangeInput!) {
           startDate
           endDate
         }
-        timeOff {
-          versions {
-            source
-            startDate
-            endDate
-          }
-        }
       }
     }
     skipped {

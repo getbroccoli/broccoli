@@ -5,6 +5,7 @@ import type { WebModule } from "@/lib/modules";
 import { forgetEmployeeTimeOff } from "./cache";
 import { t } from "./i18n";
 import { LeaveYearNote } from "./PersonTerms/LeaveYearNote";
+import { ownRulesChangeSentence } from "./PersonTerms/ownRulesHistoryText";
 import { allowanceNote } from "./PersonTerms/ownRulesText";
 import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
@@ -25,4 +26,5 @@ export const timeOffWebModule: WebModule = {
     useMoveFacts: useTimeOffMoveFacts,
     saveNote: allowanceNote,
   },
+  employeeHistory: { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence },
 };

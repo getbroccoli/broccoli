@@ -195,4 +195,9 @@ export const timeOffEn = {
   "ownRules.backHint": "Earlier days keep {name}’s {type} as it is.",
   "ownRules.cancelBody": "{name}’s {type} stays as it was.",
   "changeTerms.reworked": "{name}’s allowance is worked out again from that date.",
+  "ownRules.history.gave": "gave them their own {type}, {rule}, from {date}",
+  "ownRules.history.changed": "changed their own {type} to {rule}, from {date}",
+  "ownRules.history.back": "put them back on their terms’ {type} from {date}",
+  "ownRules.history.stopped": "stopped offering them {type} from {date}",
+  "ownRules.history.cancelled": "cancelled the change to their {type} from {date}",
 };

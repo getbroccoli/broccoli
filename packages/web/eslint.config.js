@@ -20,7 +20,6 @@ export default defineConfig(
     moduleSdl: "../api/src/modules/timeOff/**",
     moduleDocuments: "src/features/timeOff/**",
     mixedDocuments: [
-      "src/features/employees/ChangeTermsDialog/changeTermsDialog.graphql",
       "src/features/imports/SetUpTimeOff/timeOffStep.graphql",
       "src/features/settings/TermsSettings/termsSettings.graphql",
       "src/features/today/today.graphql",
