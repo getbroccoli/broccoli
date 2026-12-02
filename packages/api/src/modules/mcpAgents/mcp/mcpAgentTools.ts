@@ -25,8 +25,8 @@ export interface AgentToolPart {
   instruction?: string;
   /** Each tool, with the scope its token must hold. */
   scopes: Record<string, { scope: AgentScope }>;
-  /** Adds the tools to `server`, each acting as `ctx` and answering through `run`. */
-  register: (server: McpServer, ctx: SecurityContext, run: Run) => void;
+  /** Adds the tools to `server`, each acting as `ctx` and answering through `run`; only tools in `scopes`. */
+  register: (server: Pick<McpServer, "registerTool">, ctx: SecurityContext, run: Run) => void;
 }
 
 /** The person an agent's call acts for, which agent it is, and where it reached Broccoli. */
@@ -64,7 +64,7 @@ export function registerMcpAgentTools(
       countOf: (found) => found.people.length,
     }),
   );
-  for (const part of toolParts) part.register(server, ctx, run);
+  for (const part of toolParts) part.register(scopedTools(server, part.scopes), ctx, run);
   server.registerTool("list_my_tasks", LIST_MY_TASKS, () =>
     run({
       tool: "list_my_tasks",
@@ -74,6 +74,24 @@ export function registerMcpAgentTools(
     }),
   );
   registerApprovalTools(server, { caller, tools, run });
+}
+
+/**
+ * `server` for a module's tools, refusing one the module gave no scope: the scope check only knows
+ * tools with a scope, so an unscoped tool would answer any token.
+ */
+function scopedTools(
+  server: McpServer,
+  scopes: AgentToolPart["scopes"],
+): Pick<McpServer, "registerTool"> {
+  return {
+    registerTool: (name, config, callback) => {
+      if (!Object.hasOwn(scopes, name)) {
+        throw new Error(`The agent tool ${name} has no scope`);
+      }
+      return server.registerTool(name, config, callback);
+    },
+  };
 }
 
 /**
