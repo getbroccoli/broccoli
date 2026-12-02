@@ -33,6 +33,15 @@ export const timeOffWebModule: WebModule = {
     useMoveFacts: useTimeOffMoveFacts,
     saveNote: allowanceNote,
   },
+  agent: {
+    prompts: [t("mcpAgents.prompts.balance"), t("mcpAgents.prompts.askForLeave")],
+    writePromise: t("mcpAgents.allow.asksForLeave"),
+    toolLabels: {
+      my_leave_balance: t("mcpAgents.activity.myLeaveBalance"),
+      preview_leave: t("mcpAgents.activity.previewLeave"),
+      request_leave: t("mcpAgents.activity.requestLeave"),
+    },
+  },
   today: { Main: WhosOutCard, Side: MyTimeOffCard },
   employeeHistory: { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence },
   termsSettings: {

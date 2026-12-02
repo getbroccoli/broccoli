@@ -6,8 +6,6 @@ export const mcpAgentsEn = {
   "mcpAgents.allow.clientNamed": "“{client}” is the name the app gave itself.",
   "mcpAgents.allow.notYou": "Not you?",
   "mcpAgents.allow.reads": "It reads what you can read in Broccoli, as you.",
-  "mcpAgents.allow.asksForLeave":
-    "It asks for leave for you, or books it when you’d book it yourself, after showing you the dates and cost.",
   "mcpAgents.allow.youDecide":
     "In chats that show cards, it shows you approvals with Approve and Reject buttons; elsewhere it gives you the link. You decide, not it.",
   "mcpAgents.allow.widenTitle": "Allow {client} to also change things for you?",
@@ -67,8 +65,6 @@ export const mcpAgentsEn = {
   "mcpAgents.welcome.detail": "Start a new chat with it and ask something below.",
   "mcpAgents.welcome.dismiss": "Dismiss",
   "mcpAgents.prompts.title": "Try asking:",
-  "mcpAgents.prompts.balance": "How much annual leave do I have left in Broccoli?",
-  "mcpAgents.prompts.askForLeave": "Ask for next Friday off in Broccoli.",
   "mcpAgents.prompts.tasks": "What do I need to do in Broccoli today?",
   "mcpAgents.prompts.copy": "Copy prompt: {prompt}",
   "mcpAgents.connected.label": "Your connected agent",
@@ -80,9 +76,6 @@ export const mcpAgentsEn = {
   "mcpAgents.activity.whoAmI": "Looked you up",
   "mcpAgents.activity.findPeople": "Searched people",
   "mcpAgents.activity.findPeopleFound": "Searched people · {count} found",
-  "mcpAgents.activity.myLeaveBalance": "Checked your leave",
-  "mcpAgents.activity.previewLeave": "Worked out a leave request",
-  "mcpAgents.activity.requestLeave": "Asked for leave",
   "mcpAgents.activity.listMyTasks": "Listed your tasks",
   "mcpAgents.activity.listMyTasksFound": "Listed your tasks · {count} found",
   "mcpAgents.activity.showApproval": "Showed you an approval",

@@ -215,4 +215,11 @@ export const timeOffEn = {
   "today.timeOff.seeAll": "See all",
   "today.timeOff.left": "of {days} of {name} left",
   "today.timeOff.nothingBooked": "Nothing booked in the next 2 months.",
+  "mcpAgents.allow.asksForLeave":
+    "It asks for leave for you, or books it when you’d book it yourself, after showing you the dates and cost.",
+  "mcpAgents.prompts.balance": "How much annual leave do I have left in Broccoli?",
+  "mcpAgents.prompts.askForLeave": "Ask for next Friday off in Broccoli.",
+  "mcpAgents.activity.myLeaveBalance": "Checked your leave",
+  "mcpAgents.activity.previewLeave": "Worked out a leave request",
+  "mcpAgents.activity.requestLeave": "Asked for leave",
 };

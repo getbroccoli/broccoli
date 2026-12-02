@@ -139,6 +139,7 @@
       "src/features/auth",
       "src/i18n",
       "src/lib/class-names",
+      "src/lib/modules",
       "src/lib/postJson",
       "src/lib/useCopyToClipboard",
       "src/shell"

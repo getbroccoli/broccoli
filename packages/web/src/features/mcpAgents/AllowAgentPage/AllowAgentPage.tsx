@@ -6,6 +6,7 @@ import { AllowAgentDocument } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth";
 import { t } from "@/i18n";
+import { useWebModules } from "@/lib/modules";
 import { AuthCard } from "@/shell";
 
 import { answerAgent, readAgentClientName } from "./allowAgentApi";
@@ -27,6 +28,7 @@ export function AllowAgentPage({ signedRequest }: Props) {
   const scopes = new Set((request.get("scope") ?? "").split(" "));
   const clientName = useAgentClientName(clientId);
   const { data, error } = useQuery(AllowAgentDocument);
+  const writePromises = useWebModules().flatMap(({ agent }) => (agent ? [agent.writePromise] : []));
   const [answering, setAnswering] = useState(false);
   const [outcome, setOutcome] = useState<"expired" | "failed" | null>(null);
   const client = clientName ?? t("mcpAgents.allow.unnamedClient");
@@ -96,10 +98,10 @@ export function AllowAgentPage({ signedRequest }: Props) {
           </p>
         )}
         <ul className="flex flex-col gap-2.5 text-sm">
-          {allowPromises(scopes).map((promise) => (
+          {allowPromises(scopes, writePromises).map((promise) => (
             <li key={promise} className="flex gap-2.5">
               <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-brand" aria-hidden />
-              {t(promise)}
+              {promise}
             </li>
           ))}
         </ul>

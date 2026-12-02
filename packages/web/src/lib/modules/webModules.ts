@@ -22,6 +22,15 @@ export interface WebModule {
   termsSettings?: TermsSettingsPart;
   /** The module's cards on Today, in the main column and beside it; each reads its own data. */
   today?: { Main?: ComponentType<TodayCardProps>; Side?: ComponentType<TodayCardProps> };
+  /** What the module lets a person's connected agent do. */
+  agent?: {
+    /** Prompts on Your agent to paste into the agent, before the built-in ones. */
+    prompts: string[];
+    /** What the Allow page promises an agent that may change things does with the module. */
+    writePromise: string;
+    /** How a call of each of its tools reads in the person's activity, by tool name. */
+    toolLabels: Record<string, string>;
+  };
   /** The module's lines in a person's history. */
   employeeHistory?: {
     /** The fields it writes, which belong with the person's employment terms; `x.*` covers each `x.` field. */
