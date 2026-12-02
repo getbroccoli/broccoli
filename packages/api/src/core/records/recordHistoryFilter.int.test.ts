@@ -39,18 +39,16 @@ test("matches every field under a name ending in *", async ({ orm, transact }) =
       recordType: "example",
       operation: "UPDATED",
       cause: { kind: "EDITED_DIRECTLY" },
-      records: ["timeOff.annual", "timeOff.sickness", "timeOff", "timeOffExtra.annual"].map(
-        (field) => ({
-          recordId: EXAMPLE_RECORD.recordId,
-          changes: [{ field, oldValue: null, newValue: "Changed" }],
-        }),
-      ),
+      records: ["leave.annual", "leave.sickness", "leave", "leaveExtra.annual"].map((field) => ({
+        recordId: EXAMPLE_RECORD.recordId,
+        changes: [{ field, oldValue: null, newValue: "Changed" }],
+      })),
     }),
   );
   const reader = createRecordHistoryReaderService(orm, { example: EXAMPLE_REGISTRATION });
 
   const page = await reader.readHistory(SYSTEM, "example", EXAMPLE_RECORD.recordId, {
-    changingAnyOf: ["timeOff.*"],
+    changingAnyOf: ["leave.*"],
   });
 
   expect(page.edges.map(({ node }) => node)).toEqual([lines[1], lines[0]]);
@@ -65,8 +63,8 @@ test("reads only lines that change none of the listed fields", async ({ orm, tra
       records: [
         ["firstName", "startDate"],
         ["firstName", "terms"],
-        ["timeOff.annual"],
-        ["timeOff"],
+        ["leave.annual"],
+        ["leave"],
       ].map((fields) => ({
         recordId: EXAMPLE_RECORD.recordId,
         changes: fields.map((field) => ({ field, oldValue: null, newValue: "Changed" })),
@@ -76,7 +74,7 @@ test("reads only lines that change none of the listed fields", async ({ orm, tra
   const reader = createRecordHistoryReaderService(orm, { example: EXAMPLE_REGISTRATION });
 
   const page = await reader.readHistory(SYSTEM, "example", EXAMPLE_RECORD.recordId, {
-    changingNoneOf: ["terms", "timeOff.*"],
+    changingNoneOf: ["terms", "leave.*"],
   });
 
   expect(page.edges.map(({ node }) => node)).toEqual([lines[3], lines[0]]);

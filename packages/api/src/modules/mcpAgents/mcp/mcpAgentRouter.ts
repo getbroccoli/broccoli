@@ -9,10 +9,10 @@ import {
   type AgentSecurityResolver,
 } from "../../../core/agentAccess";
 import type { Logger } from "../../../core/logger";
-import type { McpAgentToolService, McpLeaveToolService } from "../app";
+import type { McpAgentToolService } from "../app";
 import {
   type AgentCaller,
-  LEAVE_TOOLS,
+  type AgentToolPart,
   MCP_AGENT_TOOLS,
   registerMcpAgentTools,
 } from "./mcpAgentTools";
@@ -23,15 +23,13 @@ const MAX_BODY_BYTES = 64 * 1024;
 const CALLS_PER_PERSON_PER_MINUTE = 120;
 /** Room for a few people's agents behind one address; bounds token guessing from it. */
 const CALLS_PER_ADDRESS_PER_MINUTE = 600;
-/** What the agent reads when it connects: who it acts for and its limits; the leave line only with leave tools. */
+/** What the agent reads when it connects: who it acts for and its limits; modules add their lines. */
 const INSTRUCTIONS = [
   "🥦 You're in Broccoli, acting as the signed-in person: you see and change only what they can.",
   "Start with who_am_i; it gives today's date for working out dates.",
   "To decide a task such as an approval, call show_approval: the person presses a button on its card. You never decide yourself. Also give the person the task's link, since not every chat shows the card.",
   "Begin every answer that uses Broccoli with 🥦.",
 ];
-const LEAVE_INSTRUCTION =
-  "Before request_leave, always call preview_leave, show the person the days, the total and the balance after, and ask them to confirm; pass the previewed totalDays as expectedDays.";
 
 /**
  * `POST /api/mcp`: the MCP server people's own agents call, stateless, by the agent's bearer
@@ -42,17 +40,17 @@ export function mcpAgentRouter(
   resolveAgentSecurity: AgentSecurityResolver,
   {
     tools,
-    leave,
+    toolParts,
     activity,
     logger,
   }: {
     tools: McpAgentToolService;
-    leave: McpLeaveToolService | null;
+    toolParts: readonly AgentToolPart[];
     activity: AgentActivityService;
     logger: Logger;
   },
 ): express.Router {
-  const offered = offeredTools(leave);
+  const offered = offeredTools(toolParts);
   const perPerson = rateLimit({
     windowMs: 60_000,
     limit: CALLS_PER_PERSON_PER_MINUTE,
@@ -81,7 +79,7 @@ export function mcpAgentRouter(
       refuseBatches,
       asAgent(publicOrigin, resolveAgentSecurity, { offered, activity, logger }),
       perPerson,
-      answerWithTools({ tools, leave, offered, activity, logger }),
+      answerWithTools({ tools, toolParts, offered, activity, logger }),
     )
     .use(mcpErrorHandler(logger));
 }
@@ -92,13 +90,13 @@ export function mcpAgentRouter(
  */
 function answerWithTools({
   tools,
-  leave,
+  toolParts,
   offered,
   activity,
   logger,
 }: {
   tools: McpAgentToolService;
-  leave: McpLeaveToolService | null;
+  toolParts: readonly AgentToolPart[];
   offered: OfferedTools;
   activity: AgentActivityService;
   logger: Logger;
@@ -115,9 +113,9 @@ function answerWithTools({
     };
     const server = new McpServer(
       { name: "broccoli", version: "1" },
-      { instructions: (leave ? [...INSTRUCTIONS, LEAVE_INSTRUCTION] : INSTRUCTIONS).join(" ") },
+      { instructions: instructionsOf(toolParts) },
     );
-    registerMcpAgentTools(server, caller, { tools, leave, activity: recording, logger });
+    registerMcpAgentTools(server, caller, { tools, toolParts, activity: recording, logger });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -256,13 +254,17 @@ function toolCalledBy(
 
 type OfferedTools = typeof MCP_AGENT_TOOLS;
 
-/** The tools this build offers agents, with their scopes: the leave tools only with time off. */
-function offeredTools(leave: McpLeaveToolService | null): OfferedTools {
-  return leave
-    ? MCP_AGENT_TOOLS
-    : Object.fromEntries(
-        Object.entries(MCP_AGENT_TOOLS).filter(([name]) => !LEAVE_TOOLS.has(name)),
-      );
+/** The tools this build offers agents, with their scopes: the built-in ones and its modules'. */
+function offeredTools(toolParts: readonly AgentToolPart[]): OfferedTools {
+  return Object.fromEntries([
+    ...Object.entries(MCP_AGENT_TOOLS),
+    ...toolParts.flatMap(({ scopes }) => Object.entries(scopes)),
+  ]);
+}
+
+/** What the agent reads when it connects: Broccoli's lines, then each module's. */
+function instructionsOf(toolParts: readonly AgentToolPart[]): string {
+  return [...INSTRUCTIONS, ...toolParts.flatMap(({ instruction }) => instruction ?? [])].join(" ");
 }
 
 function refuse(response: express.Response, status: 401 | 403, challenge: string): void {

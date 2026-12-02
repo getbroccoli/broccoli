@@ -4,11 +4,8 @@ import type { ModuleDependencies } from "../../../core/moduleManifest";
 import type { SecurityContext } from "../../../core/security";
 import { type CalendarDate, todayInLondon } from "../../../utils";
 import type { BankHolidayService } from "../../bankHolidays";
-import {
-  createBookTimeOffService,
-  createTimeOffRequestService,
-  type TimeOffService,
-} from "../../timeOff";
+import { NO_EMPLOYEE } from "../../mcpAgents";
+import { createBookTimeOffService, createTimeOffRequestService, type TimeOffService } from "../app";
 import {
   bookingOf,
   type LeaveBalance,
@@ -17,11 +14,10 @@ import {
   type LeaveRequestInput,
   type LeaveRequestResult,
   leaveTypeOf,
-  NO_EMPLOYEE,
   previewOf,
   requestOutcomeOf,
   WHEN_YOU_ASK,
-} from "./agentAnswers";
+} from "./leaveAnswers";
 
 /** The caller's own time off, as their agent reads and asks for it; only in a build with time off. */
 export interface McpLeaveToolService {

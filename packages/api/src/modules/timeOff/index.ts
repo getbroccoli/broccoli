@@ -24,6 +24,8 @@ import { createEmployeeReadService } from "../employees";
 import { createResolvers } from "./graphql";
 
 // Public values.
+export { leaveAgentTools } from "./agent/leaveTools";
+export { createMcpLeaveToolService } from "./agent/leaveToolService";
 export { createTermsPartAdapter } from "./adapters";
 export {
   createAllowanceService,

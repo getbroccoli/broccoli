@@ -70,19 +70,18 @@
     "src/modules/mcpAgents": [
       "src/core/*",
       "!src/core/server",
-      "src/modules/bankHolidays",
       "src/modules/employees",
-      "src/modules/timeOff",
       "src/utils"
     ],
     "src/modules/slack": ["src/core/*", "!src/core/server", "src/integrations/slack", "src/utils"],
     "src/modules/system": ["src/core/*", "!src/core/server"],
     "src/modules/timeOff": [
-      "src/core/*",
       "!src/core/server",
+      "src/core/*",
       "src/integrations/ai",
       "src/modules/bankHolidays",
       "src/modules/employees",
+      "src/modules/mcpAgents",
       "src/utils"
     ],
     "src/integrations/ai": ["src/utils"],
