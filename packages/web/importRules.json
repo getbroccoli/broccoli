@@ -1,7 +1,7 @@
 {
   "elements": {
     "src/main": ["src/apollo", "src/modules", "src/routeTree.gen", "src/styles.css"],
-    "src/modules": ["src/features/timeOff", "src/lib/modules"],
+    "src/modules": ["src/features/timeOff"],
     "src/routeTree.gen": ["src/routes"],
     "src/routes": [
       "src/features/ai",
@@ -75,6 +75,8 @@
       "src/components/ui",
       "src/features/employees",
       "src/features/imports",
+      "src/features/mcpAgents",
+      "src/features/settings",
       "src/features/setup",
       "src/features/tasks",
       "src/features/termsDisplay",
@@ -84,7 +86,8 @@
       "src/lib/class-names",
       "src/lib/formatDate",
       "src/lib/formatDays",
-      "src/lib/modules"
+      "src/lib/modules",
+      "src/shell"
     ],
     "src/features/demo": [
       "src/__generated__",
@@ -195,7 +198,6 @@
       "src/features/employees",
       "src/features/records",
       "src/features/termsDisplay",
-      "src/features/timeOff",
       "src/i18n",
       "src/lib/calendarDay",
       "src/lib/class-names",
@@ -219,6 +221,7 @@
       "src/features/company",
       "src/i18n",
       "src/lib/class-names",
+      "src/lib/modules",
       "src/lib/postJson",
       "src/lib/useCopyToClipboard",
       "src/lib/useSessionChange"

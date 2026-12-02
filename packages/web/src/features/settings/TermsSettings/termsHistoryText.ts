@@ -1,6 +1,5 @@
 import type { BankHolidayCalendar } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { registeredWebModules } from "@/lib/modules";
 import {
   calendarName,
   DAY_FIELDS,
@@ -11,6 +10,8 @@ import {
   weekSummary,
   datedChange,
 } from "@/features/termsDisplay";
+
+import { termsSettingsParts } from "./termsSettingsParts";
 
 /**
  * A change to the terms' working week or a type's rules as the words after its author, naming only
@@ -40,9 +41,10 @@ export function termsChangeSentence(
     return datedChange(weekChange(week, before), week.startDate, madeOn);
   }
   return (
-    registeredWebModules()
-      .map(({ termsSettings }) =>
-        termsSettings?.historyChangedAs?.({ field, oldValue, newValue, newLabel, madeOn }),
+    termsSettingsParts
+      .allParts()
+      .map(({ historyChangedAs }) =>
+        historyChangedAs?.({ field, oldValue, newValue, newLabel, madeOn }),
       )
       .find(Boolean) ?? null
   );

@@ -1,4 +1,4 @@
-import { registeredWebModules } from "@/lib/modules";
+import { personHistoryParts } from "./moduleParts";
 
 /**
  * The fields of a person's history lines that are about their employment terms, modules' among
@@ -9,7 +9,7 @@ export function employmentTermsFields(): string[] {
     "terms",
     "workingPattern",
     "workingWeek",
-    ...registeredWebModules().flatMap(({ employeeHistory }) => employeeHistory?.fields ?? []),
+    ...personHistoryParts.allParts().flatMap(({ fields }) => fields),
   ];
 }
 

@@ -1,9 +1,8 @@
 import { useQuery } from "@apollo/client/react";
 
 import { PersonTermsTimeOffDocument } from "@/__generated__/graphql";
-import { changeLineOn, ruleSourceLabel } from "@/features/employees";
+import { changeLineOn, ruleSourceLabel, type EmploymentTermsRowsProps } from "@/features/employees";
 import { Button } from "@/components/ui/button";
-import type { EmploymentTermsRowsProps } from "@/lib/modules";
 
 import { t } from "../i18n";
 import { describeRules } from "./ownRulesText";

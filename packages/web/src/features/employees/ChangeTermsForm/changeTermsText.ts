@@ -11,7 +11,7 @@ export function saveLine({
   termsName,
   startDate,
   notes,
-  keepsOwn,
+  ownSettings,
   noWorkingWeek = false,
 }: {
   firstName: string;
@@ -20,7 +20,7 @@ export function saveLine({
   /** What modules say the move does to them, such as the allowance being worked out again. */
   notes: readonly string[];
   /** What the person has of their own on that date, such as "working week" or "Annual leave". */
-  keepsOwn: readonly string[];
+  ownSettings: readonly string[];
   /** They are offered time off from that date but have no working week, so it costs no days. */
   noWorkingWeek?: boolean;
 }): string {
@@ -28,7 +28,8 @@ export function saveLine({
   return [
     t(termsName === null ? "changeTerms.saveLineNoTerms" : "changeTerms.saveLine", values),
     ...notes,
-    keepsOwn.length > 0 && t("changeTerms.keeps", { name: firstName, parts: listOf(keepsOwn) }),
+    ownSettings.length > 0 &&
+      t("changeTerms.keeps", { name: firstName, parts: listOf(ownSettings) }),
     noWorkingWeek && t("changeTerms.noWorkingWeek"),
   ]
     .filter(Boolean)

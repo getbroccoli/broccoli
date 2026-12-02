@@ -1,5 +1,6 @@
 import { t } from "@/i18n";
-import { registeredWebModules } from "@/lib/modules";
+
+import { agentParts } from "./agentParts";
 
 type AgentCall = { tool: string; resultCount?: number | null };
 
@@ -27,7 +28,8 @@ export function agentActivityLabel({ tool, resultCount }: AgentCall): string {
 
 /** A module's label for its tool, whether the build runs it or not: past calls stay readable. */
 function moduleToolLabel(tool: string): string | undefined {
-  return registeredWebModules()
-    .map(({ agent }) => agent?.toolLabels[tool])
+  return agentParts
+    .allParts()
+    .map(({ toolLabels }) => toolLabels[tool])
     .find((label) => label !== undefined);
 }

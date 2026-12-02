@@ -7,12 +7,12 @@ import { TasksNeedingYouCard } from "@/features/tasks";
 import { companyToday } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 import { weekdayDayMonth } from "@/lib/formatDate";
-import { useWebModules } from "@/lib/modules";
 import { PageHeader } from "@/shell";
 
 import { ComingUpCard } from "./ComingUpCard";
 import { LoadFailed } from "./LoadFailed";
 import { partOfDay } from "./partOfDay";
+import { todayCards } from "./todayCards";
 
 /** The home page: what needs the person, each module's cards, and who starts soon. */
 export function TodayPage() {
@@ -23,7 +23,7 @@ export function TodayPage() {
   const viewerId = me.employee?.id ?? null;
   const part = partOfDay(new Date());
   const today = companyToday();
-  const cards = useWebModules().flatMap(({ id, today: card }) => (card ? [{ id, ...card }] : []));
+  const cards = todayCards.useParts();
   // People join and change without a write here, so revisits read it again.
   const { data, error, refetch } = useQuery(TodayPeopleDocument, {
     fetchPolicy: "cache-and-network",
@@ -43,10 +43,10 @@ export function TodayPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="flex flex-col gap-4">
           <TasksNeedingYouCard today={today} />
-          {cards.map(({ id, Main }) => Main && <Main key={id} viewerId={viewerId} today={today} />)}
+          {cards.map(({ Main }, i) => Main && <Main key={i} viewerId={viewerId} today={today} />)}
         </div>
         <div className="flex flex-col gap-4">
-          {cards.map(({ id, Side }) => Side && <Side key={id} viewerId={viewerId} today={today} />)}
+          {cards.map(({ Side }, i) => Side && <Side key={i} viewerId={viewerId} today={today} />)}
           {people ? (
             <ComingUpCard people={people} today={today} />
           ) : (

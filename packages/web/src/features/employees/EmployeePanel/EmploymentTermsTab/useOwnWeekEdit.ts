@@ -26,7 +26,7 @@ import {
   termsWeekSavedToast,
   termsWeekSaveLine,
 } from "./ownWeekText";
-import { useModuleSaveNotes } from "./useModuleSaveNotes";
+import { useModuleSaveNotes } from "../moduleParts";
 
 /** What the week row edits: the person's own week, or a return to their terms' week. */
 export type OwnWeekMode = "own" | "terms";

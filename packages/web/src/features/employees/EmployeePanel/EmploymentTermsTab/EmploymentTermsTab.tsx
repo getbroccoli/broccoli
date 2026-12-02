@@ -4,11 +4,11 @@ import { EmploymentTermsTabDocument } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
-import type { TermsTabEdit } from "@/lib/modules";
 
 import { TermsCard } from "./TermsCard";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
 import type { TermsChange } from "./useTermsChange";
+import { type TermsTabEdit, type EmploymentTermsPart } from "../moduleParts";
 
 type Props = {
   employeeId: string;
@@ -21,8 +21,8 @@ type Props = {
   change: TermsChange | null;
   /** Admins edit the person's own week on the tab; null for everyone else. */
   weekEdit: OwnWeekEdit | null;
-  /** Admins edit what modules keep on the person's terms on the tab, by module id; null for everyone else. */
-  partEdits: Map<string, TermsTabEdit> | null;
+  /** Admins edit what modules keep on the person's terms on the tab, by its part; null for everyone else. */
+  partEdits: Map<EmploymentTermsPart, TermsTabEdit> | null;
 };
 
 /**

@@ -1,4 +1,4 @@
-import { type TermsTabEdit, useWebModules } from "@/lib/modules";
+import { type EmploymentTermsPart, employmentTermsParts, type TermsTabEdit } from "../moduleParts";
 
 import { type OwnWeekEdit, useOwnWeekEdit } from "./useOwnWeekEdit";
 import { type TermsChange, useTermsChange } from "./useTermsChange";
@@ -7,8 +7,8 @@ import { type TermsChange, useTermsChange } from "./useTermsChange";
 export interface TermsTabEdits {
   termsChange: TermsChange;
   weekEdit: OwnWeekEdit;
-  /** Each module's edit, such as time off's own rules, by module id. */
-  partEdits: Map<string, TermsTabEdit>;
+  /** Each module's edit, such as time off's own rules, by its part. */
+  partEdits: Map<EmploymentTermsPart, TermsTabEdit>;
   /** How many hold changes, so leaving asks first. */
   changedCount: number;
   /** One is open, so the panel's footer is theirs. */
@@ -41,12 +41,8 @@ export function isOpen(edit: TermsTabEdit): boolean {
 
 /** Each enabled module's edit on the tab. */
 function useModuleTermsEdits(person: { employeeId: string; firstName: string }) {
-  const parts = useWebModules().flatMap(({ id, employmentTerms }) =>
-    employmentTerms ? [{ id, useEdit: employmentTerms.useEdit }] : [],
-  );
-  const edits = new Map<string, TermsTabEdit>();
+  const edits = new Map<EmploymentTermsPart, TermsTabEdit>();
   // The modules are fixed for the page's life, so each render calls the same hooks in order.
-  // eslint-disable-next-line react-hooks/rules-of-hooks -- see above
-  for (const { id, useEdit } of parts) edits.set(id, useEdit(person));
+  for (const part of employmentTermsParts.useParts()) edits.set(part, part.useEdit(person));
   return edits;
 }

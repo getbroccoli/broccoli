@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 
 import { YourAgentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { useWebModules } from "@/lib/modules";
 import { PageHeader } from "@/shell";
 
 import { agentAbilities } from "../agentAbilities";
@@ -13,6 +12,7 @@ import { CopyableText } from "./CopyableText";
 import { LastEndingNote } from "./LastEndingNote";
 import { SelfHostedNote } from "./SelfHostedNote";
 import { WaitingForAgent } from "./WaitingForAgent";
+import { agentParts } from "../agentParts";
 
 /** Where a person connects their own agent, sees it connected, and disconnects it. */
 export function YourAgentPage() {
@@ -23,7 +23,7 @@ export function YourAgentPage() {
   useRefetchOnFocus(refetch);
   // Calls from before this moment are history, not live.
   const [openedAt] = useState(Date.now);
-  const modules = useWebModules();
+  const parts = agentParts.useParts();
   // The address the browser is on: the one an agent's token is issued for.
   const address = `${window.location.origin}/api/mcp`;
   const connection = data?.myAgentConnection;
@@ -35,7 +35,7 @@ export function YourAgentPage() {
     <div className="flex max-w-2xl flex-col">
       <PageHeader
         title={t("mcpAgents.page.title")}
-        description={t("mcpAgents.page.description", { abilities: agentAbilities(modules) })}
+        description={t("mcpAgents.page.description", { abilities: agentAbilities(parts) })}
       />
       {error && !data && (
         <p role="alert" className="text-sm text-destructive">

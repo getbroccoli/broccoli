@@ -1,20 +1,15 @@
 import { companyToday } from "@/features/termsDisplay";
-import type { TermsTabEdit } from "@/lib/modules";
 
 import { saveLine } from "../ChangeTermsForm";
 
-import {
-  EditFooter,
-  type OwnWeekEdit,
-  type TermsChange,
-  useModuleSaveNotes,
-} from "./EmploymentTermsTab";
+import { EditFooter, type OwnWeekEdit, type TermsChange } from "./EmploymentTermsTab";
+import { type EmploymentTermsPart, type TermsTabEdit, useModuleSaveNotes } from "./moduleParts";
 
 type Props = {
   termsChange: TermsChange;
   weekEdit: OwnWeekEdit;
-  /** Each module's edit, by module id. */
-  partEdits: Map<string, TermsTabEdit>;
+  /** Each module's edit, by its part. */
+  partEdits: Map<EmploymentTermsPart, TermsTabEdit>;
   firstName: string;
 };
 
@@ -33,7 +28,7 @@ export function TermsTabFooter({ termsChange, weekEdit, partEdits, firstName }: 
                   termsName: termsChange.termsName,
                   startDate,
                   notes: saveNotes({ firstName, startDate, today: companyToday() }),
-                  keepsOwn: termsChange.keepsOwn,
+                  ownSettings: termsChange.ownSettings,
                   noWorkingWeek: termsChange.noWorkingWeek,
                 })
               : null

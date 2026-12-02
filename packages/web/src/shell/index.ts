@@ -3,3 +3,4 @@ export { AuthCard } from "./AuthCard";
 export { NotFoundPage } from "./NotFoundPage";
 export { PageHeader } from "./PageHeader";
 export { UnreachablePage } from "./UnreachablePage";
+export { appMenuItems, settingsMenuItems } from "./moduleMenus";

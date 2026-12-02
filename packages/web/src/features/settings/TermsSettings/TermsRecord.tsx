@@ -26,7 +26,7 @@ import { useDiscardChanges } from "./useDiscardChanges";
 import { usePlannedChanges } from "./usePlannedChanges";
 import { usePublishTerms } from "./usePublishTerms";
 import { useTermsEditing } from "./useTermsEditing";
-import { useModulePublish, useTermsParts } from "./useTermsParts";
+import { useModulePublish, useTermsParts } from "./termsSettingsParts";
 import { WorkingWeekSection } from "./WorkingWeekSection";
 
 type Props = {
@@ -39,8 +39,9 @@ type Props = {
  * unpublished; Publish in the header applies every unpublished change from a date.
  */
 export function TermsRecord({ terms }: Props) {
-  const { parts, edits } = useTermsParts(terms);
-  const editing = useTermsEditing(terms, [...edits.values()]);
+  const parts = useTermsParts(terms);
+  const edits = parts.map(({ edit }) => edit);
+  const editing = useTermsEditing(terms, edits);
   const planned = usePlannedChanges(terms);
   const discarding = useDiscardChanges();
   const [publishing, setPublishing] = useState(false);
@@ -107,13 +108,8 @@ export function TermsRecord({ terms }: Props) {
                 discarding.discardWeek(terms.unpublishedWorkingWeek.id)
               }
             />
-            {parts.map(({ id, part: { Section } }) => (
-              <Section
-                key={id}
-                terms={terms}
-                edit={edits.get(id)!}
-                requestOpen={editing.requestOpen}
-              />
+            {parts.map(({ part: { Section }, edit }, index) => (
+              <Section key={index} terms={terms} edit={edit} requestOpen={editing.requestOpen} />
             ))}
           </fieldset>
           <RecordHistory recordType="TERMS" recordId={terms.id} description={TERMS_DESCRIPTION} />

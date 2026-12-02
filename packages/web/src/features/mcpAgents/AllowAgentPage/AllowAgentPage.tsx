@@ -6,12 +6,12 @@ import { AllowAgentDocument } from "@/__generated__/graphql";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth";
 import { t } from "@/i18n";
-import { useWebModules } from "@/lib/modules";
 import { AuthCard } from "@/shell";
 
 import { answerAgent, readAgentClientName } from "./allowAgentApi";
 import { allowPromises } from "./allowPromises";
 import { consentKind } from "./consentKind";
+import { agentParts } from "../agentParts";
 
 type Props = {
   /** The agent's request, as Broccoli's OAuth server signed it. */
@@ -28,7 +28,7 @@ export function AllowAgentPage({ signedRequest }: Props) {
   const scopes = new Set((request.get("scope") ?? "").split(" "));
   const clientName = useAgentClientName(clientId);
   const { data, error } = useQuery(AllowAgentDocument);
-  const writePromises = useWebModules().flatMap(({ agent }) => (agent ? [agent.writePromise] : []));
+  const writePromises = agentParts.useParts().map(({ writePromise }) => writePromise);
   const [answering, setAnswering] = useState(false);
   const [outcome, setOutcome] = useState<"expired" | "failed" | null>(null);
   const client = clientName ?? t("mcpAgents.allow.unnamedClient");

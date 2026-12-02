@@ -6,9 +6,8 @@ import { TodayWhosOutDocument, type TodayWhosOutQuery } from "@/__generated__/gr
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/features/employees";
-import { fortnightFrom, LoadFailed } from "@/features/today";
+import { fortnightFrom, LoadFailed, type TodayCardProps } from "@/features/today";
 import { dateRange } from "@/lib/formatDate";
-import type { TodayCardProps } from "@/lib/modules";
 
 import { t } from "../i18n";
 import { teamOf } from "./teamOf";

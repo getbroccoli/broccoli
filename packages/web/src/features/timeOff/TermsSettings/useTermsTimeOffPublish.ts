@@ -2,10 +2,10 @@ import { useQuery } from "@apollo/client/react";
 
 import { TermsTimeOffDocument, TermsTimeOffListDocument } from "@/__generated__/graphql";
 import { companyToday, versionOn } from "@/features/termsDisplay";
-import type { PublishPart } from "@/lib/modules";
 
 import { rulesChangeBox, stopChangeBox } from "./termsRulesDraft";
 import type { TimeOffRow } from "./termsTimeOffQueries";
+import { type PublishPart } from "@/features/settings";
 
 /** The terms' unpublished rules and stops, and what publishing them from `startDate` does. */
 export function useTermsTimeOffPublish(termsId: string, startDate: string | null): PublishPart {
@@ -18,8 +18,8 @@ export function useTermsTimeOffPublish(termsId: string, startDate: string | null
     failed: !rows && error !== undefined,
     retry: () => void refetch(),
     drafts: drafts.map(({ id, revision }) => ({ id, revision })),
-    startsLeaveYear: changesCounts(rows ?? []),
-    stopVersionIds: drafts.filter(({ stops }) => stops).map(({ id }) => id),
+    allowedStarts: changesCounts(rows ?? []) ? "PERIOD_START" : "ANY_DAY",
+    removalDraftIds: drafts.filter(({ stops }) => stops).map(({ id }) => id),
     changes: startDate ? (rows ?? []).flatMap((row) => changeOf(row, startDate)) : [],
     refetchAfterPublish: [TermsTimeOffDocument, TermsTimeOffListDocument],
   };

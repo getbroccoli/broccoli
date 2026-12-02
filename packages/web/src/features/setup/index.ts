@@ -11,3 +11,4 @@ export {
   parseSetupInviteSearch,
   type SetupInviteSearch,
 } from "./setupInviteSearch";
+export { type SetupPart, setupParts } from "./setupParts";

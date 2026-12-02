@@ -8,10 +8,10 @@ import {
   weekDraftOf,
   weekErrors,
 } from "@/features/termsDisplay";
-import type { TermsSectionEdit } from "@/lib/modules";
 
 import type { Terms } from "./termsQueries";
 import { useSaveSection } from "./useSaveSection";
+import { type TermsSectionEdit } from "./termsSettingsParts";
 
 /**
  * Editing one set of terms in place: the working week here and each module's section, such as time

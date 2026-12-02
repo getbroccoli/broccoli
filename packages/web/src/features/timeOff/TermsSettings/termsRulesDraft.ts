@@ -1,10 +1,10 @@
 import type { TimeOffRulesInput } from "@/__generated__/graphql";
 import { shortDate } from "@/features/termsDisplay";
-import type { PublishChange } from "@/lib/modules";
 
 import { t } from "../i18n";
 import { ruleSummary, type RuleText } from "../Rules/rulesText";
 import { daysError, rulesInputOf, type RulesValues, rulesValuesOf } from "../Rules/rulesValues";
+import { type PublishChange } from "@/features/settings";
 
 /** A box in "What changes": the new value, and from when. */
 export type ChangeBox = Omit<PublishChange, "replacesPlanned">;

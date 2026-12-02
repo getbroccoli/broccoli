@@ -2,9 +2,9 @@ import { useQuery } from "@apollo/client/react";
 
 import { BulkTermsChangeTimeOffPreviewDocument } from "@/__generated__/graphql";
 import { versionOn } from "@/features/termsDisplay";
-import type { MoveFacts, TermsMove } from "@/lib/modules";
 
 import { useMovePreview } from "./useMovePreview";
+import { type MoveFacts, type TermsMove } from "@/features/employees";
 
 /**
  * What a move does to time off from its date: for one person, the types they keep their own rules
@@ -25,14 +25,14 @@ export function useTimeOffMoveFacts(move: TermsMove | null): MoveFacts {
   const date = move?.startDate ?? "";
   return {
     // Each from their own move date: someone who starts later moves from their start.
-    peopleKeepingOwn: moves
+    peopleWithOwnSettings: moves
       .filter(({ startDate, employmentTerms }) =>
         (employmentTerms?.timeOff ?? []).some(
           ({ versions }) => versionOn(versions, startDate)?.source === "THEIR_OWN",
         ),
       )
       .map(({ employee }) => employee.id),
-    keepsOwn: after.flatMap(({ timeOffType, versions }) => {
+    ownSettings: after.flatMap(({ timeOffType, versions }) => {
       const version = versionOn(versions, date);
       return version?.source === "THEIR_OWN" && version.rules ? [timeOffType.name] : [];
     }),

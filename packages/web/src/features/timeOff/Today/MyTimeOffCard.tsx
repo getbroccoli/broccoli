@@ -5,11 +5,10 @@ import { Link } from "@tanstack/react-router";
 import { TodayMyTimeOffDocument } from "@/__generated__/graphql";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { LoadFailed } from "@/features/today";
+import { LoadFailed, type TodayCardProps } from "@/features/today";
 import { addDays } from "@/lib/calendarDay";
 import { dateRange } from "@/lib/formatDate";
 import { formatDayCount, formatDays } from "@/lib/formatDays";
-import type { TodayCardProps } from "@/lib/modules";
 
 import { t } from "../i18n";
 import { TimeOffStatusChip } from "../PersonTimeOff/TimeOffStatusChip";
