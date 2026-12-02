@@ -13,5 +13,6 @@ export {
   ruleSourceLabel,
   StartChoice,
   TermsRuleRow,
+  useModuleMoveFacts,
   versionToEditFrom,
 } from "./EmploymentTermsTab";

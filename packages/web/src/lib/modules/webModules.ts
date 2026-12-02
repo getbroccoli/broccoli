@@ -17,6 +17,22 @@ export interface WebModule {
   forgetEmployee?: (cache: ApolloCache, employeeId: string) => void;
   /** The module's part of a person's Employment terms tab. */
   employmentTerms?: EmploymentTermsPart;
+  /** The module's lines in a person's history. */
+  employeeHistory?: {
+    /** The fields it writes, which belong with the person's employment terms; `x.*` covers each `x.` field. */
+    fields: string[];
+    /** How a change to one of them reads after its author; null for a field it does not write. */
+    changedAs: (change: HistoryChange) => string | null;
+  };
+}
+
+/** One field's change in a history line, with the names the server gave its old and new values. */
+export interface HistoryChange {
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  oldLabel?: string | null;
+  newLabel?: string | null;
 }
 
 /** A module's rows on a person's Employment terms tab, with their edit and what a move does to them. */
@@ -38,8 +54,12 @@ export interface EmploymentTermsPart {
 
 /** What a terms move does to a module's settings. */
 export interface MoveFacts {
+  /** What of their own the first person moved keeps, by name, for a one-person save line. */
   keepsOwn: string[];
+  /** Whether the module applies to the first person moved from the move's date. */
   applies: boolean;
+  /** Everyone moved who keeps something of their own in the module, by employee id. */
+  peopleKeepingOwn: string[];
   /** Not read yet, so the move's save line is not complete. */
   pending: boolean;
   failed: boolean;
@@ -97,6 +117,11 @@ export function registerWebModule(module: WebModule): void {
     throw new Error(`The web module ${module.id} is registered twice`);
   }
   registered.push(module);
+}
+
+/** Every registered module, run by the build or not: history it wrote stays readable. */
+export function registeredWebModules(): readonly WebModule[] {
+  return registered;
 }
 
 /** The registered modules the build runs, in registration order. */

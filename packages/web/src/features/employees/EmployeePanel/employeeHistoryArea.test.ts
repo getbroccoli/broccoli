@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { historyAreaOf } from "./employeeHistoryArea";
 
-it.each(["terms", "workingPattern", "workingWeek", "timeOff.annual"])(
+it.each(["terms", "workingPattern", "workingWeek"])(
   "classifies a line changing %s as Employment terms",
   (field) => {
     const area = historyAreaOf(["firstName", field]);

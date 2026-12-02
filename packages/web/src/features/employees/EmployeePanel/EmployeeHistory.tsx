@@ -5,7 +5,7 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";
 
 import { EMPLOYEE_DESCRIPTION } from "./employeeDescription";
-import { EMPLOYMENT_TERMS_FIELDS, historyAreaOf } from "./employeeHistoryArea";
+import { employmentTermsFields, historyAreaOf } from "./employeeHistoryArea";
 import type { EmployeePanelSearch } from "./employeePanelSearch";
 
 type Props = {
@@ -50,7 +50,7 @@ export function EmployeeHistory({ employeeId }: Props) {
         recordId={employeeId}
         description={EMPLOYEE_DESCRIPTION}
         titled={false}
-        filter={FILTERS[changes]}
+        filter={filterOf(changes)}
         tagOf={(line) =>
           t(
             historyAreaOf(line.changes.map(({ field }) => field)) === "EMPLOYMENT_TERMS"
@@ -69,11 +69,11 @@ const CHANGES = [
   "details",
 ] as const satisfies readonly EmployeePanelSearch["changes"][];
 
-const FILTERS: Record<
-  EmployeePanelSearch["changes"],
-  Parameters<typeof RecordHistory>[0]["filter"]
-> = {
-  all: undefined,
-  employmentTerms: { changingAnyOf: EMPLOYMENT_TERMS_FIELDS },
-  details: { changingNoneOf: EMPLOYMENT_TERMS_FIELDS },
-};
+/** The history filter of each choice; read when shown, after modules have registered their fields. */
+function filterOf(
+  changes: EmployeePanelSearch["changes"],
+): Parameters<typeof RecordHistory>[0]["filter"] {
+  if (changes === "employmentTerms") return { changingAnyOf: employmentTermsFields() };
+  if (changes === "details") return { changingNoneOf: employmentTermsFields() };
+  return undefined;
+}

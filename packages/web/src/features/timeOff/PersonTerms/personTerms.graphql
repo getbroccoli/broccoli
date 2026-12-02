@@ -49,11 +49,35 @@ query TermsChangeTimeOffPreview($input: EmployeeTermsChangeInput!) {
   termsChangePreview(input: $input) {
     moves {
       startDate
+      employee {
+        id
+      }
       employmentTerms {
         ...PersonTerms_timeOff @unmask
       }
       currentTerms {
         ...PersonTerms_timeOff @unmask
+      }
+    }
+  }
+}
+
+# Who keeps rules of their own after a move of several people, each from their own move date.
+query BulkTermsChangeTimeOffPreview($input: EmployeeTermsChangeInput!) {
+  termsChangePreview(input: $input) {
+    moves {
+      startDate
+      employee {
+        id
+      }
+      employmentTerms {
+        timeOff {
+          versions {
+            source
+            startDate
+            endDate
+          }
+        }
       }
     }
   }

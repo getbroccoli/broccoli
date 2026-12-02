@@ -12,10 +12,11 @@ import {
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { companyToday, shortDate, versionOn } from "@/features/termsDisplay";
 import { t } from "@/i18n";
-import { type MoveFacts, type TermsMove, useWebModules } from "@/lib/modules";
+import type { MoveFacts, TermsMove } from "@/lib/modules";
 
 import { forgetTermsChange } from "../../cache";
 import { NO_TERMS, savedToast, skipError } from "../../ChangeTermsForm";
+import { useModuleMoveFacts } from "./useModuleMoveFacts";
 
 /** The terms and date picked in Change terms; no terms until one is picked. */
 export interface TermsChoice {
@@ -180,16 +181,6 @@ function saveFacts(
 /** The working week, by name, when the person has their own on `date`. */
 function ownWeekOn({ workingWeek }: EmploymentTermsTab_TermsFragment, date: string): string[] {
   return versionOn(workingWeek, date)?.source === "THEIR_OWN" ? [t("changeTerms.workingWeek")] : [];
-}
-
-/** What the move does to each enabled module's settings, for the save line. */
-function useModuleMoveFacts(move: TermsMove | null) {
-  const parts = useWebModules().flatMap(({ employmentTerms }) =>
-    employmentTerms ? [employmentTerms.useMoveFacts] : [],
-  );
-  // The modules are fixed for the page's life, so each render calls the same hooks in order.
-  // eslint-disable-next-line react-hooks/rules-of-hooks -- see above
-  return parts.map((useMoveFacts) => useMoveFacts(move));
 }
 
 type ChangeTermsError = ChangeTermsMutation["employees"]["changeTerms"]["error"];

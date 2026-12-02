@@ -23,6 +23,7 @@ import { forgetEmployeeParts } from "@/lib/modules";
 
 import { forgetHistory } from "../cache";
 import { ChangeTermsForm, NO_TERMS } from "../ChangeTermsForm";
+import { useModuleMoveFacts } from "../EmployeePanel";
 import {
   bulkGroups,
   bulkLines,
@@ -81,7 +82,18 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
       ? t("changeTerms.noTerms")
       : (terms?.allTerms.find(({ id }) => id === value.termsId)?.name ?? "");
   const answer = open && value.termsId ? preview.data?.termsChangePreview : undefined;
-  const groups = answer && bulkGroups({ ...answer, startDate: value.startDate });
+  const facts = useModuleMoveFacts(open && value.termsId ? input : null);
+  // Modules' parts too, read and not failed, so nobody who keeps something of their own goes
+  // unnamed; without groups nothing can be saved.
+  const factsReady = facts.every(({ pending, failed }) => !pending && !failed);
+  const groups =
+    answer && factsReady
+      ? bulkGroups({
+          ...answer,
+          startDate: value.startDate,
+          keepingOwnInModules: new Set(facts.flatMap(({ peopleKeepingOwn }) => peopleKeepingOwn)),
+        })
+      : undefined;
   const close = () => {
     onOpenChange(false);
     reset();
@@ -117,7 +129,7 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
           earliest={earliest}
           hint={t("changeTerms.bulk.hint")}
           error={errorOf({
-            previewFailed: Boolean(preview.error),
+            previewFailed: Boolean(preview.error) || facts.some(({ failed }) => failed),
             saveError: error ? null : payloadError,
             saveFailed: Boolean(error),
             earliest,

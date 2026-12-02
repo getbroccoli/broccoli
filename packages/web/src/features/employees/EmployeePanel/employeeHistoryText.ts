@@ -2,13 +2,12 @@ import type { BankHolidayCalendar } from "@/__generated__/graphql";
 import {
   calendarName,
   DAY_FIELDS,
-  ruleSummary,
   shortDate,
-  storedRuleText,
   type WeekMinutes,
   weekSummary,
 } from "@/features/termsDisplay";
 import { t } from "@/i18n";
+import { registeredWebModules } from "@/lib/modules";
 
 /**
  * A change to a person's terms as the words after its author: "changed terms to Scotland from
@@ -28,9 +27,12 @@ export function employeeChangeSentence({
   newLabel?: string | null;
 }): string | null {
   if (field === "workingWeek") return weekSentence(oldValue, newValue);
-  if (field.startsWith("timeOff.")) {
-    return rulesSentence(oldValue, newValue, newLabel ?? oldLabel ?? "");
-  }
+  const fromModule = registeredWebModules()
+    .map(({ employeeHistory }) =>
+      employeeHistory?.changedAs({ field, oldValue, newValue, oldLabel, newLabel }),
+    )
+    .find(Boolean);
+  if (fromModule) return fromModule;
   if (field !== "terms") return null;
   const move = parseMove(newValue);
   if (move) {
@@ -68,51 +70,6 @@ function weekSentence(oldValue: string | null, newValue: string | null): string 
     }),
   ].join(" · ");
   return t(before?.week ? "ownWeek.history.changed" : "ownWeek.history.gave", { week, date });
-}
-
-/**
- * A change to the person's own rules for a type: given, changed, stopped, given back to the terms,
- * or a planned change cancelled (no new value). Null for a line in another shape, such as
- * Publish's.
- */
-function rulesSentence(
-  oldValue: string | null,
-  newValue: string | null,
-  typeName: string,
-): string | null {
-  const before = parseRulesChange(oldValue);
-  const after = parseRulesChange(newValue);
-  if (!after) {
-    return (
-      before &&
-      t("ownRules.history.cancelled", { type: typeName, date: shortDate(before.startDate) })
-    );
-  }
-  const date = shortDate(after.startDate);
-  if (after.notOffered) return t("ownRules.history.stopped", { type: typeName, date });
-  if (!after.rules) return t("ownRules.history.back", { type: typeName, date });
-  // Mid-sentence: "to unlimited", not "to Unlimited".
-  const rule = ruleSummary(storedRuleText(after.rules)).toLowerCase();
-  return t(before?.rules ? "ownRules.history.changed" : "ownRules.history.gave", {
-    type: typeName,
-    rule,
-    date,
-  });
-}
-
-/**
- * An own-rules change's stored value: the rules, null for the terms', or not offered, and the date
- * they apply from.
- */
-type RulesChange = {
-  startDate: string;
-  notOffered?: true;
-  rules: { balance: string; entitlementDays: number | null; bankHolidays: string | null } | null;
-};
-
-function parseRulesChange(value: string | null): RulesChange | null {
-  const parsed = value === null ? null : (JSON.parse(value) as Partial<RulesChange>);
-  return parsed && ("rules" in parsed || "notOffered" in parsed) ? (parsed as RulesChange) : null;
 }
 
 /** An own-week change's stored value: the week, null for the terms', and the date it applies from. */
