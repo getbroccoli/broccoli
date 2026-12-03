@@ -1,8 +1,8 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
 
 const config: CodegenConfig = {
-  // Introspection is off, so the schema comes from the API's SDL files.
-  schema: "../api/src/**/*.graphql",
+  // Introspection is off, so the schema comes from the API's and the modules' SDL files.
+  schema: "../{api,module-*}/src/**/*.graphql",
   documents: "src/**/*.graphql",
   ignoreNoDocuments: true,
   generates: {

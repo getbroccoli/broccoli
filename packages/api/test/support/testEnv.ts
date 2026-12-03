@@ -11,7 +11,7 @@ import { oauthConsent, session, user } from "../../src/core/auth";
 import { connectDatabase, type Database } from "../../src/core/db";
 import { createLogger } from "../../src/core/logger";
 import type { RunningServer } from "../../src/core/server";
-import { createTestDatabase, type TestDatabase } from "./testDatabases";
+import { createEmptyTestDatabase, createTestDatabase, type TestDatabase } from "./testDatabases";
 import { TestSeed } from "./testSeed";
 import { createBrowser, type Browser } from "./browser";
 import {
@@ -43,6 +43,7 @@ export class TestEnv {
     readonly db: TestDatabase,
     readonly dataDir: string,
     private server: RunningServer,
+    private readonly modules: TestEnvOptions["modules"],
   ) {
     this.database = connectDatabase(db.url, createLogger("silent"));
     this.seed = new TestSeed(this.database.orm);
@@ -50,9 +51,13 @@ export class TestEnv {
 
   /** Starts a new environment and waits until it is ready. */
   static async start(options: TestEnvOptions = {}): Promise<TestEnv> {
-    const db = await createTestDatabase(inject("testRun"));
+    const run = inject("testRun");
+    const db =
+      options.modules === undefined
+        ? await createTestDatabase(run)
+        : await createEmptyTestDatabase(run);
     const dataDir = await mkdtemp(join(tmpdir(), "broccoli-data-"));
-    return new TestEnv(db, dataDir, await startReady(db, dataDir, options));
+    return new TestEnv(db, dataDir, await startReady(db, dataDir, options), options.modules);
   }
 
   get url(): string {
@@ -172,7 +177,10 @@ export class TestEnv {
   /** Stops the server and starts a new one on the same database and data folder. */
   async restart(options: TestEnvOptions = {}): Promise<void> {
     await this.server.stop();
-    this.server = await startReady(this.db, this.dataDir, options);
+    this.server = await startReady(this.db, this.dataDir, {
+      ...options,
+      modules: options.modules ?? this.modules,
+    });
   }
 
   async stop(): Promise<void> {

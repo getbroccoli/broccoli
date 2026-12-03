@@ -8,15 +8,14 @@ import {
   companyService,
   mailSettings,
   importServices,
-  systemService,
 } from "./services";
+import { systemService } from "./systemService";
 import { recordCloneService } from "./recordCloneService";
 import { recordHistory } from "./statelessServices";
 import { OWNER } from "./testSecurityContext";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import type { TestSeed } from "./testSeed";
 import { termsService } from "./termsService";
-import { timeOffService } from "./timeOffService";
 
 export interface StoredTextProbe {
   act: () => Promise<unknown>;
@@ -53,34 +52,6 @@ export async function storedTextProbe(
           ).id;
       },
       read: async () => (await terms.readTerms(OWNER, id))!.name,
-    };
-  }
-  if (entry.startsWith("type.")) {
-    const service = timeOffService(orm);
-    const identity = {
-      name: value,
-      private: false,
-      approvalProcessKey: "manager_approval" as const,
-      icon: "sun" as const,
-      colour: "green" as const,
-      defaultRules: { balance: "no_balance" },
-    };
-    let id = (await service.listTimeOffTypes(OWNER)).timeOffTypes.find(
-      ({ timeOffType }) => timeOffType.typeKey === "other",
-    )!.timeOffType.id;
-    return {
-      expected,
-      act: async () => {
-        id = (
-          entry === "type.create"
-            ? await service.createType(OWNER, identity)
-            : await service.changeType(OWNER, { ...identity, id })
-        ).id;
-      },
-      read: async () =>
-        (await service.listTimeOffTypes(OWNER)).timeOffTypes.find(
-          ({ timeOffType }) => timeOffType.id === id,
-        )!.timeOffType.name,
     };
   }
   if (entry.startsWith("employee.create.") || entry.startsWith("employee.update.")) {

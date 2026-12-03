@@ -1,7 +1,20 @@
 export { expect } from "vitest";
 export { createEmployeeSetupService, employeeDirectory } from "../../src/modules/employees";
 // Raw employee writes, for tests that order them against another module's locks.
-export { employeeRepository, employmentRepository } from "../../src/modules/employees/db";
+export {
+  employeeRepository,
+  employeeTerms,
+  employmentRepository,
+  locationRepository,
+  terms,
+  termsRepository,
+  workingPatternRepository,
+} from "../../src/modules/employees/db";
+export { termsRecordType } from "../../src/modules/employees";
+export { seedEmploymentEnd } from "./seedEmploymentEnd";
+export { createRecordHistoryReaderService } from "../../src/core/records";
+export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
+export { user } from "../../src/core/auth";
 export {
   ADMIN,
   EMPLOYEE,
@@ -41,13 +54,10 @@ export {
 export { startFakeHttpServer } from "./fakeHttpServer";
 export { connectAndReadSlack, slackAuthorization } from "./fakeSlack";
 export { startSimpleHttpServer } from "./simpleHttpServer";
-export { allowanceInputs, balanceOf, onTopPolicy, calculatedRowsOf } from "./allowanceCalculator";
-export { seedCurrentAnnualLeaveCard } from "./seedCurrentAnnualLeaveCard";
 export { calendarDate } from "./calendarDate";
 export { recordCloneService } from "./recordCloneService";
 export { termsPublishService } from "./termsPublishService";
 export { termsService } from "./termsService";
-export { seedNoTermsMove, seedBookedTermsDay } from "./seedNoTermsMove";
 export { seedTermsPeriods } from "./seedTerms";
 export { termsChangedEvents } from "./termsChangedEvents";
 export { PNG, JPEG, WEBP } from "./images";
@@ -80,13 +90,14 @@ export {
   externalAgentServices,
   importServices,
   slackServices,
-  systemService,
   taskService,
   aiSettings,
   mailSettings,
   passwordResetEmail,
 } from "./services";
 export type { EmployeeServices } from "./services";
+export type { ModuleTestParts } from "./moduleTestParts";
+export { systemService } from "./systemService";
 export {
   approvalRequest,
   approvalToday,
@@ -123,6 +134,7 @@ export { actionProcess, testActions } from "./testActions";
 export { EXAMPLE_PAYLOAD } from "./exampleEvent";
 export {
   fetchReadiness,
+  startServersWith,
   startTestBroccoliServer,
   waitForStartup,
   type Readiness,
@@ -159,46 +171,14 @@ export { startFakeMailRelay } from "./fakeMailRelay";
 export { startMailTestEnv, SAVE_MAIL_SETTINGS, RESEND_CHOICE } from "./mailTestEnv";
 
 export { createGraphqlContext } from "./graphqlContext";
-export { demoFillService } from "./timeOffParts";
+export { demoFillService } from "./demoFillService";
+export { deleteAllEmployees } from "./deleteAllEmployees";
+export { perRequest } from "../../src/core/graphql";
+export type { ApprovalService } from "../../src/core/approvals";
 
 export { copyInvite, INVITE_EMPLOYEES, CANCEL_INVITE } from "./invites";
-export {
-  type AllowanceLine,
-  deleteAllEmployees,
-  giveDefaultTermsStatutoryMinimum,
-  giveTermsPolicies,
-  readAllowances,
-  readTermsPolicies,
-  readTermsPolicyVersions,
-  allowanceService,
-  seedAnnualLeaveAllowance,
-  seedAnnualLeaveEmployee,
-  type TermsPolicy,
-  bookTimeOffService,
-  whosOutService,
-  ownTimeOffRulesService,
-  timeOffPolicyService,
-  timeOffService,
-  transactWithTimeOffEvents,
-} from "./timeOffService";
 export { demoService } from "./demoService";
-export { allowanceSnapshot, allowanceIdentitySums } from "./allowanceSnapshot";
-export {
-  seedEmploymentEnd,
-  seedTimeOff,
-  seedTimeOffAssignment,
-  seedTimeOffPolicy,
-  seedTermsPolicy,
-  seedTimeOffType,
-} from "./seedTimeOff";
 export { testTransactor } from "./testTransactor";
-export {
-  timeOffSetupService,
-  scotlandTimeOffSetup,
-  readTimeOffTerms,
-  readWorkingPatterns,
-  readOwnPatternAssignments,
-} from "./timeOffSetup";
 
 export { DecisionsError, type Answers, type Decisions } from "@broccoli/sdk/ai";
 
@@ -210,27 +190,11 @@ export {
   saveTermsWeek,
   saveTermsRules,
 } from "./employmentTermsGraphql";
-export {
-  type Drafts,
-  peopleSnapshot,
-  placeSnapshot,
-  readPublishedAssignments,
-  readWeeks,
-  saveDrafts,
-  seedTermsWithPeople,
-  type Week,
-} from "./publishTermsPlace";
 export { hostileText, storedTextSnapshot } from "./hostileText";
-export { storedTextProbe } from "./storedTextProbe";
+export { storedTextProbe, type StoredTextProbe } from "./storedTextProbe";
 export { seedPagingBoundary } from "./pagingBoundary";
-export { seedMixedCountsEmployee } from "./seedMixedCountsEmployee";
-export {
-  REQUEST_TIME_OFF,
-  setUpRequests,
-  signInEmployee,
-  submitRequest,
-} from "./timeOffRequestBrowser";
-export { leaveRequestSetup, pendingRequest } from "./leaveRequests";
 export { createBeforeCommitBus, transactor } from "../../src/core/db";
 export { createEventBus } from "../../src/core/events";
 export { createLogger } from "../../src/core/logger";
+export { connectDatabase } from "../../src/core/db";
+export { startServer, type RunningServer } from "../../src/core/server";

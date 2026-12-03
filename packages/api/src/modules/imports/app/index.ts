@@ -39,6 +39,7 @@ import {
 } from "./originalFileReadService";
 
 export type { ImportReview } from "./importReview";
+export type { SetupPart } from "./importApprovalService";
 export { READ_PEOPLE_JSON_SCHEMA, type ReadPeopleOutcome } from "./originalFileReadService";
 
 /** The import's services, built once; the adapters and the external agent call nothing else. */

@@ -7,3 +7,4 @@ export { transactor } from "./transaction";
 
 // Public types.
 export type { Database } from "./database";
+export type { MigrationJournal } from "./migrationRun";

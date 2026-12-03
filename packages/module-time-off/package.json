@@ -1,0 +1,57 @@
+{
+  "name": "@broccoli/module-time-off",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Time off: leave types, policies, allowances, booking and requests, built on @broccoli/sdk.",
+  "imports": {
+    "#test/support": "./test/support/index.ts"
+  },
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "development": "./test/support/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "drizzle"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "codegen": "graphql-codegen",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --maxWorkers=2 --passWithNoTests",
+    "test:integration": "vitest run --maxWorkers=2 -c vitest.integration.config.ts",
+    "test:pbt": "vitest run -c vitest.pbt.config.ts",
+    "test:load": "vitest run -c vitest.load.config.ts",
+    "eval": "vitest run -c vitest.eval.config.ts",
+    "db:generate": "NODE_OPTIONS=--conditions=development drizzle-kit generate"
+  },
+  "devDependencies": {
+    "@broccoli/api": "workspace:*",
+    "@broccoli/config": "workspace:*",
+    "@graphql-codegen/cli": "7.4.3",
+    "@graphql-codegen/typescript": "6.1.0",
+    "@graphql-codegen/typescript-resolvers": "6.1.0",
+    "@types/big.js": "7.0.0",
+    "@types/node": "24.19.1",
+    "drizzle-kit": "0.31.11",
+    "eslint": "10.12.0",
+    "fast-check": "4.3.0",
+    "graphql": "16.14.2",
+    "tsdown": "0.23.0",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  },
+  "dependencies": {
+    "@broccoli/sdk": "workspace:*",
+    "big.js": "7.0.1",
+    "dataloader": "2.2.3",
+    "zod": "4.6.5"
+  }
+}

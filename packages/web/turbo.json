@@ -3,8 +3,12 @@
   "extends": ["//"],
   "tasks": {
     "codegen": {
-      // Web codegen reads the API's SDL, which Turborepo would not hash otherwise.
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/api/src/**/*.graphql"]
+      // Web codegen reads the API's and the modules' SDL, which Turborepo would not hash otherwise.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/api/src/**/*.graphql",
+        "$TURBO_ROOT$/packages/module-*/src/**/*.graphql"
+      ]
     }
   }
 }

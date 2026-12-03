@@ -1,0 +1,22 @@
+{
+  "elements": {
+    "src": [],
+    "test/support": ["src", "src/db", "src/domain"]
+  },
+  "allowedPackages": {
+    "src": ["@broccoli/sdk", "@broccoli/sdk/*", "big.js", "dataloader", "zod"]
+  },
+  "allowedTestPackages": {
+    "src": ["fast-check", "vitest"]
+  },
+  "layers": {
+    "domain": [],
+    "db": ["domain"],
+    "app": ["db", "domain"],
+    "adapters": ["app", "db", "domain"],
+    "graphql": ["app", "domain"]
+  },
+  "testsMayImport": {
+    "*": ["test/support"]
+  }
+}

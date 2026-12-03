@@ -17,8 +17,8 @@ export default defineConfig(
   // A build may leave time off out: only its own code, its routes and the module list name it.
   optionalModuleConfig({
     id: "timeOff",
-    schema: "../api/src/**/*.graphql",
-    moduleSdl: "../api/src/modules/timeOff/**",
+    schema: "../{api,module-*}/src/**/*.graphql",
+    moduleSdl: "../module-time-off/**",
     folder: "src/features/timeOff/**",
     entryPoints: ["src/modules.ts", "src/routes/**"],
   }),
@@ -108,7 +108,10 @@ export default defineConfig(
     languageOptions: {
       parser: graphql.parser,
       parserOptions: {
-        graphQLConfig: { schema: "../api/src/**/*.graphql", documents: "src/**/*.graphql" },
+        graphQLConfig: {
+          schema: "../{api,module-*}/src/**/*.graphql",
+          documents: "src/**/*.graphql",
+        },
       },
     },
     plugins: { "@graphql-eslint": graphql, "check-file": checkFile },

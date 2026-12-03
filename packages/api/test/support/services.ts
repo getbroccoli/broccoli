@@ -40,14 +40,13 @@ import {
 } from "../../src/modules/employees";
 import { createImportServices } from "../../src/modules/imports";
 import { createExternalAgentServices } from "../../src/modules/externalAgents";
-import { createSystemService } from "../../src/modules/system";
 import { createSlackConnectionService } from "../../src/modules/slack";
 import { fakeMail } from "./fakeMail";
 import { TEST_SECRET_BOX } from "./testSecretBox";
-import { transactWithTimeOffEvents } from "./timeOffService";
-import { demoFillService, timeOffTestParts } from "./timeOffParts";
+import type { ModuleTestParts } from "./moduleTestParts";
+import { demoFillService } from "./demoFillService";
 import { testTransactor } from "./testTransactor";
-import { deleteAllEmployees } from "./timeOffService";
+import { deleteAllEmployees } from "./deleteAllEmployees";
 
 /**
  * The company service on `orm` with test defaults: no brand is found and logs are
@@ -75,7 +74,7 @@ export type EmployeeServices = EmployeeService &
 /** Every employee service on `orm`, with silent logs. */
 export function employeeServices(
   orm: Orm,
-  { transact = transactWithTimeOffEvents(orm) }: { transact?: Transact } = {},
+  { transact = testTransactor(orm) }: { transact?: Transact } = {},
 ): EmployeeServices {
   const dependencies = { orm, transact, logger: createLogger("silent") };
   return {
@@ -87,20 +86,6 @@ export function employeeServices(
   };
 }
 
-export function systemService(orm: Orm, options: { mode?: Mode } = {}) {
-  const invites = employeeInviteService(orm, options);
-  const imports = importServices(orm, { invites });
-  const service = createSystemService({
-    transact: testTransactor(orm),
-    logger: createLogger("silent"),
-    addApprovedPeople: imports.addApprovedPeople,
-    deleteAllEmployees: deleteAllEmployees(orm),
-    deleteFinishedImport: imports.deleteFinishedImport,
-  });
-  return { ...service, sentJobs: invites.sentJobs };
-}
-
-/** The AI settings on `orm` with a temporary data folder; OpenRouter and Broccoli AI both at `url`. */
 export function aiSettings(
   orm: Orm,
   {
@@ -223,8 +208,13 @@ export function importServices(
     },
     jobs,
     clock = () => new Date(),
-    prepareDemoFill: prepareFill = () => demoFillService(orm).prepareDemoFill(DEMO_TODAY),
+    demoParts = [],
+    prepareDemoFill: prepareFill = () =>
+      demoFillService(orm, { demoParts }).prepareDemoFill(DEMO_TODAY),
     invites = employeeInviteService(orm),
+    transact = testTransactor(orm),
+    setupParts = [],
+    deleteAllEmployees: deleteAll = deleteAllEmployees(orm),
   }: {
     slackApi?: Partial<SlackApi>;
     decisions?: Decisions;
@@ -233,19 +223,19 @@ export function importServices(
     clock?: () => Date;
     prepareDemoFill?: Parameters<typeof createImportServices>[0]["prepareDemoFill"];
     invites?: Parameters<typeof createImportServices>[0]["invites"];
-  } = {},
+  } & ModuleTestParts = {},
 ) {
   const sentJobs: { name: JobName; payload: Jobs[JobName] }[] = [];
   const services = createImportServices({
     orm,
-    transact: transactWithTimeOffEvents(orm),
+    transact,
     logger: createLogger("silent"),
     decisions,
     originalFileReader: { ...aiSettings(orm).originalFileReader, ...originalFileReader },
     prepareDemoFill: prepareFill,
     invites,
-    setupParts: [timeOffTestParts(orm).setup],
-    deleteAllEmployees: deleteAllEmployees(orm),
+    setupParts,
+    deleteAllEmployees: deleteAll,
     jobs: jobs ?? {
       send: (_tx, name, payload) => {
         sentJobs.push({ name, payload });

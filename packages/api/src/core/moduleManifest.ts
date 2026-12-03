@@ -5,6 +5,7 @@ import type { EmployeeDirectory } from "@broccoli/sdk/security";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "./agentAccess";
+import type { MigrationJournal } from "./db";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
 import type { SecurityResolver } from "./security";
@@ -40,4 +41,6 @@ export interface Modules {
   /** What permission checks read about people. */
   employeeDirectory: EmployeeDirectory;
   passwordResetEmail: Pick<PasswordResetEmailService, "queue">;
+  /** The optional modules' own migrations, applied after core's. */
+  migrations: readonly MigrationJournal[];
 }

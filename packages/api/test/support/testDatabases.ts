@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
 
-import { connectDatabase } from "../../src/core/db";
+import { connectDatabase, type MigrationJournal } from "../../src/core/db";
 import { createLogger } from "../../src/core/logger";
 
 /** One `pnpm test:e2e` run: every database it creates is named after `runId`. */
@@ -17,13 +17,16 @@ export interface TestDatabase {
 
 const TEST_DATABASE_NAME = /^broccoli_test_[a-z0-9_]+$/;
 
-/** Creates the run's template database and applies all migrations to it once. */
-export async function createTemplateDatabase(run: TestRun): Promise<void> {
+/** Creates the run's template database and applies core's migrations and `journals` to it once. */
+export async function createTemplateDatabase(
+  run: TestRun,
+  journals: readonly MigrationJournal[],
+): Promise<void> {
   const name = templateName(run);
   await withServerClient(run, (client) => createDatabase(client, name));
   const database = connectDatabase(databaseUrl(run, name), createLogger("silent"));
   try {
-    await database.migrate();
+    await database.migrate(journals);
     // Off in tests, so creating a task starts no notification run unless a test turns one on.
     await database.orm.execute(
       sql`update processes set turned_on_at = null where "key" in ('notifications.task_created', 'notifications.task_done')`,

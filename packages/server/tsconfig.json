@@ -9,5 +9,11 @@
     "types": ["node"]
   },
   // The API's registrations add its events and jobs to the SDK's types; the server's imports do not reach them all.
-  "include": ["src", "*.ts", "../api/src/**/registrations.ts"]
+  "include": [
+    "src",
+    "test",
+    "*.ts",
+    "../api/src/**/registrations.ts",
+    "../module-time-off/src/**/registrations.ts"
+  ]
 }

@@ -4,9 +4,19 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 
-/** Resolves to `packages/api/drizzle` from both `src/core/db` and `dist/core/db`. */
-const MIGRATIONS_FOLDER = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 export const MIGRATION_LOCK_KEY = "broccoli.migrations";
+
+/** A module's own migrations: the folder drizzle-kit writes them to and the journal table, in the `drizzle` schema, that records them. */
+export interface MigrationJournal {
+  folder: URL;
+  table: string;
+}
+
+/** Core's own: `packages/api/drizzle` from both `src/core/db` and `dist/core/db`. */
+const CORE_JOURNAL: MigrationJournal = {
+  folder: new URL("../../../drizzle", import.meta.url),
+  table: "__drizzle_migrations",
+};
 
 /**
  * One migration run on a dedicated connection. It holds a session-level advisory
@@ -27,13 +37,20 @@ export class MigrationRun {
     this.#connected = this.#client.connect();
   }
 
-  async apply(): Promise<void> {
+  /** Applies core's migrations, then each module journal's, in order. */
+  async apply(journals: readonly MigrationJournal[]): Promise<void> {
     try {
       await this.#connected;
       await this.#client.query("select pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
-      await migrate(drizzle({ client: this.#client }), {
-        migrationsFolder: MIGRATIONS_FOLDER,
-      });
+      const db = drizzle({ client: this.#client });
+      for (const { folder, table } of [CORE_JOURNAL, ...journals]) {
+        await migrate(db, {
+          migrationsFolder: fileURLToPath(folder),
+          migrationsTable: table,
+        }).catch((error: unknown) => {
+          throw new Error(`Migrations of journal ${table} failed`, { cause: error });
+        });
+      }
     } finally {
       await this.#client.end();
     }

@@ -19,32 +19,34 @@ import {
  * every GraphQL document validates against the schema without its SDL, with the fragments it
  * spreads, so none selects the module's fields, types or enum values; and no code names the
  * module's id, so other features take its parts through their extension points.
- * @param {{ id: string; schema?: string; moduleSdl?: string; folder: string; entryPoints: string[] }} options
- *   The module's id; globs: for a client, the API's SDL and the module's SDL among it; the module's
- *   own folder, and the files that may still name it, such as the module list and its routes.
+ * @param {{ id: string; schema: string; moduleSdl: string; folder: string; entryPoints: string[] }} options
+ *   The module's id; globs: the API's SDL and the module's SDL among it; the client's folder for the
+ *   module, and the files that may still name it, such as the module list and its routes.
  */
 export function optionalModuleConfig({ id, schema, moduleSdl, folder, entryPoints }) {
-  const plugins = {
-    "broccoli-modules": {
-      rules: { "module-documents": moduleDocumentsRule, "module-id": moduleIdRule },
-    },
-  };
-  const documents = {
-    files: ["src/**/*.graphql"],
-    ignores: [folder],
-    plugins,
-    rules: { "broccoli-modules/module-documents": ["error", { schema, moduleSdl }] },
-  };
   return [
-    // Only a client's documents: the API's own SDL defines the schema.
-    ...(schema ? [documents] : []),
     {
-      files: ["src/**/*.{ts,tsx}"],
-      ignores: [folder, ...entryPoints],
-      plugins,
-      rules: { "broccoli-modules/module-id": ["error", { id }] },
+      files: ["src/**/*.graphql"],
+      ignores: [folder],
+      plugins: PLUGINS,
+      rules: { "broccoli-modules/module-documents": ["error", { schema, moduleSdl }] },
     },
+    moduleIdConfig({ id, ignores: [folder, ...entryPoints] }),
   ];
+}
+
+/**
+ * ESLint config that reports a module's id in source code outside `ignores`, such as the API's
+ * core, which takes every optional module's parts through extension points.
+ * @param {{ id: string; ignores?: string[] }} options
+ */
+export function moduleIdConfig({ id, ignores = [] }) {
+  return {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores,
+    plugins: PLUGINS,
+    rules: { "broccoli-modules/module-id": ["error", { id }] },
+  };
 }
 
 /**
@@ -190,5 +192,12 @@ export const moduleIdRule = {
         }
       },
     };
+  },
+};
+
+/** One plugin object for both configs: ESLint refuses a plugin name defined twice differently. */
+const PLUGINS = {
+  "broccoli-modules": {
+    rules: { "module-documents": moduleDocumentsRule, "module-id": moduleIdRule },
   },
 };
