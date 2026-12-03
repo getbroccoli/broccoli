@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { CalendarDate, CalendarDateRange } from "@broccoli/sdk/dates";
+import type { CalendarDate, CalendarDateRange } from "../dates";
 
 import { changesWithin, createPersonTimeline } from "./personTimeline";
 

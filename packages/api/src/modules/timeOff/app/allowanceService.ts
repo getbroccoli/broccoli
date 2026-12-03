@@ -5,9 +5,9 @@ import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import { authorOf, type HistoryAuthor } from "../../../core/records";
-import { createEmployeeReadService, type EmployeeReadService } from "../../employees";
 import { type Allowance, allowanceRepository, timeOffPolicyRepository } from "../db";
 import { type AllowanceChange, allowanceHistory } from "../domain";
 import { type EmployeeTimeOffType, readTimeOffTypesInTransaction } from "./readTimeOffTypes";
@@ -47,14 +47,15 @@ export interface AdjustmentInput {
 }
 
 export function createAllowanceService({
-  orm,
   transact,
   logger,
+  employees,
   today = todayInLondon,
-}: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+}: Pick<ModuleDependencies, "transact" | "logger"> & {
+  employees: Employees;
   today?: () => CalendarDate;
 }): AllowanceService {
-  const reads: CardReads = { employeeReads: createEmployeeReadService({ orm }), today };
+  const reads: CardReads = { employees, today };
   return {
     async readAllowanceHistory(ctx, { allowanceIds }) {
       const ids = allowanceIds.flatMap((id) => parseUuid(id) ?? []);
@@ -128,7 +129,7 @@ export function createAllowanceService({
 
 /** What reading the person's cards needs, with the employee locks taken before them. */
 type CardReads = Parameters<typeof readTimeOffTypesInTransaction>[0] & {
-  employeeReads: Pick<EmployeeReadService, "holdEmployeeWrites" | "lockEmployees">;
+  employees: Employees;
 };
 
 type ParsedAdjustment = ReturnType<typeof parseAdjustment>;
@@ -217,9 +218,9 @@ async function appendToCurrentCard(
 
 /** Employee writes, then policies, then the person: the order every time off writer takes them. */
 async function lockCardInputs(reads: CardReads, tx: Tx, employeeId: string): Promise<void> {
-  await reads.employeeReads.holdEmployeeWrites(tx);
+  await reads.employees.trusted(tx).holdWrites();
   await timeOffPolicyRepository(tx).sharePolicies();
-  const [locked] = await reads.employeeReads.lockEmployees(tx, [employeeId]);
+  const [locked] = await reads.employees.trusted(tx).lock([employeeId]);
   if (!locked) {
     throw new ApplicationError("NOT_FOUND", "No allowance has this id.");
   }

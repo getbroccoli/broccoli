@@ -4,21 +4,21 @@ import { parseCalendarDate } from "@broccoli/sdk/dates";
 import { ormOf } from "@broccoli/sdk/db";
 
 import {
+  employeeRepository,
   employeeServices,
   employeeSetup,
+  employmentRepository,
   expect,
   giveDefaultTermsStatutoryMinimum,
   giveTermsPolicies,
   OWNER,
   readAllowances,
+  termsPublishService,
   test,
   timeOffService,
-  termsPublishService,
   transactWithTimeOffEvents,
   workingPatternService,
 } from "#test/support";
-// eslint-disable-next-line boundaries/dependencies -- Coordinates the employee writes with a concurrent policy link for this regression.
-import { employeeRepository, employmentRepository } from "../../employees/db";
 
 test("an imported batch gets allowances and replaying its event appends no duplicate lines", async ({
   orm,

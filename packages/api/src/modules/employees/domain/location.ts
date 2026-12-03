@@ -1,10 +1,4 @@
-import { z } from "zod";
-import { invalidInput } from "@broccoli/sdk";
-
 import type { FieldChange } from "../../../core/records";
-import { fieldErrorsOf } from "../helpers";
-
-const NAME_MAX_LENGTH = 100;
 
 /** A named place where people work, such as an office or "Remote". */
 export interface Location {
@@ -19,15 +13,6 @@ export class LocationNameTakenError extends Error {
     super("Another location already has this name");
     this.name = "LocationNameTakenError";
   }
-}
-
-/** A trimmed location name; throws `INVALID_INPUT` on the `name` field when blank or too long. */
-export function parseLocationName(name: string): string {
-  const result = locationSchema.safeParse({ name });
-  if (!result.success) {
-    throw invalidInput(fieldErrorsOf(result.error));
-  }
-  return result.data.name;
 }
 
 /**
@@ -48,8 +33,3 @@ export function locationChanges(before: Location | null, after: Location | null)
     },
   ];
 }
-
-/** A location name as stored: trimmed, 1 to 100 characters. */
-export const locationNameSchema = z.string().trim().min(1).max(NAME_MAX_LENGTH);
-
-const locationSchema = z.object({ name: locationNameSchema });

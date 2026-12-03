@@ -2,8 +2,12 @@ import { parseUuid } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Transact } from "@broccoli/sdk/db";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import {
+  type PersonVersion,
+  personVersionsFrom,
+  type TermsMovePreview,
+} from "@broccoli/sdk/employees";
 
-import { type PersonVersion, personVersionsFrom, type TermsMovePreview } from "../../employees";
 import { type OfferStop, timeOffPolicyRepository } from "../db";
 import type { PolicyVersion, TimeOffType } from "../domain";
 import { type AllowanceEngineDependencies } from "./allowanceEngine";
@@ -20,7 +24,7 @@ export interface PersonTimeOff {
   versions: PersonVersion<PolicyVersion | null>[];
 }
 
-type Dependencies = Pick<AllowanceEngineDependencies, "employeeReads" | "today"> & {
+type Dependencies = Pick<AllowanceEngineDependencies, "employees" | "today"> & {
   transact: Transact;
 };
 
@@ -30,7 +34,7 @@ type Dependencies = Pick<AllowanceEngineDependencies, "employeeReads" | "today">
  * Ids the caller may not read are left out.
  */
 export async function readPersonTimeOff(
-  { transact, employeeReads, today }: Dependencies,
+  { transact, employees, today }: Dependencies,
   ctx: SecurityContext,
   input: { employeeIds: readonly string[]; move?: TermsMovePreview; from?: CalendarDate },
 ): Promise<Map<string, PersonTimeOff[]>> {
@@ -41,12 +45,7 @@ export async function readPersonTimeOff(
   if (ids.length === 0) return new Map();
   return transact(async (tx) => {
     const types = (await timeOffPolicyRepository(tx).findAllTypes()).sort(byTypeOrder);
-    const reads = {
-      ...employeeReads,
-      readTermsMemberships: (_tx: typeof tx, employeeIds: readonly string[]) =>
-        employeeReads.readTermsMemberships(tx, employeeIds, input.move),
-    };
-    const { people, stopsOf } = await readPeople(reads, tx, ids);
+    const { people, stopsOf } = await readPeople(employees, tx, ids, { move: input.move });
     const date: CalendarDate = input.from ?? today();
     return new Map(
       people.map((person) => [

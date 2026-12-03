@@ -2,6 +2,7 @@ import { ApplicationError } from "@broccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import type { ApprovalService } from "../../../core/approvals";
 import type { BankHolidayService } from "../../bankHolidays";
@@ -38,6 +39,7 @@ export function createMcpLeaveToolService({
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   timeOff: TimeOffService;
+  employees: Employees;
   bankHolidays: BankHolidayService;
   approvals: Pick<ApprovalService, "requestApproval" | "cancelApproval">;
   today?: () => CalendarDate;

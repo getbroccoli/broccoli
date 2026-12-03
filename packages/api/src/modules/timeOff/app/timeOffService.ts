@@ -3,19 +3,17 @@ import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import {
+  type Employees,
+  parseTermsSetup,
+  SETUP_START_DATE,
+  type TermsMovePreview,
+  type TermsSetup,
+} from "@broccoli/sdk/employees";
 
 import type { SetupTermsInput } from "../../../core/instance";
 import { createRecordHistoryService } from "../../../core/records";
 import type { BankHolidayService } from "../../bankHolidays";
-import {
-  createEmployeeReadService,
-  createEmployeeSetupService,
-  createEmployeeWorkingPatternService,
-  parseTermsSetup,
-  SETUP_START_DATE,
-  type TermsSetup,
-  type TermsMovePreview,
-} from "../../employees";
 import { timeOffPolicyRepository } from "../db";
 import {
   type AllowanceCause,
@@ -35,7 +33,6 @@ import { type PersonTimeOff, readPersonTimeOff } from "./readPersonTimeOff";
 import { type EmployeeTimeOffType, readTimeOffTypes } from "./readTimeOffTypes";
 import { changeType, createType, deleteType } from "./timeOffTypeIdentity";
 
-const employeeSetup = createEmployeeSetupService();
 const recordHistory = createRecordHistoryService();
 
 /** Turning time off on for terms, what people have, and the engine that keeps their allowances. */
@@ -124,20 +121,16 @@ export function createTimeOffService({
   orm,
   transact,
   logger,
+  employees,
   bankHolidays,
   today = todayInLondon,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+  employees: Employees;
   bankHolidays: BankHolidayService;
   today?: () => CalendarDate;
 }): TimeOffService {
   const dependencies = { orm, transact, logger };
-  const engine = {
-    employeeReads: createEmployeeReadService(dependencies),
-    workingWeeks: createEmployeeWorkingPatternService({ ...dependencies, today }),
-    bankHolidays,
-    today,
-  };
-  const employeeReads = engine.employeeReads;
+  const engine = { employees, bankHolidays, today };
   const ensureAllowances: TimeOffService["ensureAllowances"] = (_ctx, tx, input) =>
     ensureAllowancesOf(engine, tx, input);
   const lockPolicies: TimeOffService["lockPolicies"] = async (ctx, tx) => {
@@ -158,7 +151,7 @@ export function createTimeOffService({
         throw new ApplicationError("CONFLICT", "Time off is already on.");
       }
       const types = await repository.findAllTypes();
-      const setUp = await employeeSetup.setUpTerms(ctx, tx, setup);
+      const setUp = await employees.setUpTerms(ctx, tx, setup);
       for (const [index, termsId] of setUp.termsIds.entries()) {
         for (const { id: timeOffTypeId, typeKey } of types) {
           const version =
@@ -185,10 +178,9 @@ export function createTimeOffService({
       });
       return turnedOn;
     },
-    readTimeOffTypes: (ctx, input) =>
-      readTimeOffTypes({ transact, employeeReads, today }, ctx, input),
+    readTimeOffTypes: (ctx, input) => readTimeOffTypes({ transact, employees, today }, ctx, input),
     readPersonTimeOff: (ctx, input) =>
-      readPersonTimeOff({ transact, employeeReads, today }, ctx, input),
+      readPersonTimeOff({ transact, employees, today }, ctx, input),
     createType: (ctx, input) => createType(dependencies, ctx, input),
     changeType: (ctx, input) => changeType(dependencies, ctx, input),
     deleteType: (ctx, input) => deleteType(dependencies, ctx, input),

@@ -1,8 +1,8 @@
 import type { Orm } from "@broccoli/sdk/db";
+import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import type { WeekdayMinutes } from "@broccoli/sdk/employees";
 
-import type { BankHolidayCalendar } from "../../src/modules/bankHolidays";
 import { workingPatternRepository } from "../../src/modules/employees/db";
-import type { WeekdayMinutes } from "../../src/modules/employees";
 import { calendarDate } from "./calendarDate";
 
 /** A published working week without an assignment. */

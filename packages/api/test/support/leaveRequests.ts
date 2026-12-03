@@ -5,6 +5,7 @@ import type { ApprovalProcessKey } from "../../src/core/approvals";
 import { createLogger } from "../../src/core/logger";
 import { createTimeOffRequestService, timeOffRecordType } from "../../src/modules/timeOff";
 import { STANDARD_TIME_OFF_TYPES } from "../../src/modules/timeOff/domain";
+import { employeesHandle } from "./employeesHandle";
 import { bankHolidayService } from "./bankHolidayService";
 import { calendarDate } from "./calendarDate";
 import { mcpAgentToolService, mcpLeaveToolService } from "./mcpAgentToolService";
@@ -41,6 +42,7 @@ export async function leaveRequestSetup(
   const tasks = taskService(orm, { transact });
   const requests = createTimeOffRequestService({
     orm,
+    employees: employeesHandle(orm),
     transact,
     approvals,
     today,

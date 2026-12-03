@@ -2,12 +2,10 @@ import { parseUuid } from "@broccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
-
-import { createRecordHistoryService } from "../../../../core/records";
-import { parseBankHolidayCalendar } from "../../../bankHolidays";
-import { employeeRepository, employmentRepository, workingPatternRepository } from "../../db";
+import { parseBankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 import {
   cancelOwnChange,
+  employeeNotFound,
   type OwnStretch,
   ownStretchOn,
   parseDateField,
@@ -15,10 +13,12 @@ import {
   parseWeek,
   type PatternWeek,
   type WeekdayMinutes,
-  withOwnStretch,
   withoutOwnStretches,
-} from "../../domain";
-import { employeeNotFound } from "../employeeNotFound";
+  withOwnStretch,
+} from "@broccoli/sdk/employees";
+
+import { createRecordHistoryService } from "../../../../core/records";
+import { employeeRepository, employmentRepository, workingPatternRepository } from "../../db";
 import { readOwnWeeks, saveOwnWeeks } from "./ownWeeksStore";
 import { publishWorkingPatternChange } from "./publishWorkingPatternChange";
 

@@ -26,7 +26,7 @@ export async function cancelTimeOff(
     const deleteScope = await ctx.recordScope("time_off", "delete");
     requireCancellable(ctx, deleteScope, read, dependencies.today());
     // Deleting the person takes this guard before their tasks, so it comes before the approval's.
-    await dependencies.employeeReads.holdEmployeeWrites(tx);
+    await dependencies.employees.trusted(tx).holdWrites();
     const canceller = await readCanceller(dependencies, ctx, tx);
     // The approval's task and run next, as approving takes them before the person.
     const approvalRunId =
@@ -56,11 +56,7 @@ export async function cancelTimeOff(
 
 /** The ids among these the caller may cancel now. */
 export async function readCancellable(
-  {
-    transact,
-    today,
-    employeeReads,
-  }: Pick<BookingDependencies, "transact" | "today" | "employeeReads">,
+  { transact, today, employees }: Pick<BookingDependencies, "transact" | "today" | "employees">,
   ctx: SecurityContext,
   timeOffIds: readonly string[],
 ): Promise<Set<string>> {
@@ -75,7 +71,7 @@ export async function readCancellable(
         isInRecordScope(readScope, stored.employeeId) &&
         !cancelRefusalFor(ctx, deleteScope, stored, { today: today() }),
     );
-    const closed = await inClosedLeaveYears(employeeReads, tx, allowed, today());
+    const closed = await inClosedLeaveYears(employees, tx, allowed, today());
     return new Set(allowed.filter(({ id }) => !closed.has(id)).map(({ id }) => id));
   });
 }
@@ -122,10 +118,10 @@ function requireCancellable(
  * The caller's employee, read under the employees' guard so it stays; refuses one deleted since
  * they signed in, whom the cancel could not name. Null for a caller without an employee.
  */
-async function readCanceller({ employeeReads }: BookingDependencies, ctx: SecurityContext, tx: Tx) {
+async function readCanceller({ employees }: BookingDependencies, ctx: SecurityContext, tx: Tx) {
   const employeeId = ctx.user?.employeeId;
   if (!employeeId) return null;
-  const [canceller] = await employeeReads.readEmployeesByName(tx, [employeeId]);
+  const canceller = (await employees.trusted(tx).read([employeeId])).get(employeeId);
   if (!canceller) throw new ApplicationError("FORBIDDEN", "You are not allowed to do this.");
   return canceller;
 }
@@ -203,12 +199,7 @@ async function lockStillAsRead(
     { ...read, firstDate: found.firstDate },
     dependencies.today(),
   );
-  const closed = await inClosedLeaveYears(
-    dependencies.employeeReads,
-    tx,
-    [read],
-    dependencies.today(),
-  );
+  const closed = await inClosedLeaveYears(dependencies.employees, tx, [read], dependencies.today());
   if (closed.size > 0) {
     throw new ApplicationError("CONFLICT", "This time off is in a leave year that has closed.");
   }
@@ -216,7 +207,7 @@ async function lockStillAsRead(
 
 /** The approved ones among these whose first day is in a leave year that has closed, by id. */
 async function inClosedLeaveYears(
-  employeeReads: BookingDependencies["employeeReads"],
+  employees: BookingDependencies["employees"],
   tx: Tx,
   timeOffs: readonly StoredTimeOff[],
   today: ReturnType<BookingDependencies["today"]>,
@@ -227,7 +218,7 @@ async function inClosedLeaveYears(
   );
   if (approved.length === 0) return new Set();
   const employeeIds = [...new Set(approved.map(({ employeeId }) => employeeId))];
-  const { people } = await readPeople(employeeReads, tx, employeeIds);
+  const { people } = await readPeople(employees, tx, employeeIds);
   const personOf = new Map(people.map((person) => [person.employeeId, person]));
   return new Set(
     approved

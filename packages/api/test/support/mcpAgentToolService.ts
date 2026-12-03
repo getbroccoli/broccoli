@@ -3,6 +3,7 @@ import type { Orm } from "@broccoli/sdk/db";
 import { createLogger } from "../../src/core/logger";
 import { createMcpAgentToolService } from "../../src/modules/mcpAgents";
 import { createMcpLeaveToolService } from "../../src/modules/timeOff";
+import { employeesHandle } from "./employeesHandle";
 import { bankHolidayService } from "./bankHolidayService";
 import { calendarDate } from "./calendarDate";
 import { approvalService } from "./processService";
@@ -40,6 +41,7 @@ export function mcpLeaveToolService(
 ) {
   return createMcpLeaveToolService({
     orm,
+    employees: employeesHandle(orm),
     transact,
     logger: createLogger("silent"),
     today,

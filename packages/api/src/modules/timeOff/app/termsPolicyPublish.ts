@@ -1,16 +1,16 @@
 import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
-
 import {
   applyAssignmentPlan,
   type AssignmentOwner,
-  type EmployeeReadService,
+  type Employees,
   isSameOwner,
   type PartReach,
   plannedRowsReplaced,
   type TermsPartPublish,
-} from "../../employees";
+} from "@broccoli/sdk/employees";
+
 import { timeOffPolicyRepository } from "../db";
 import {
   type PolicyPublish,
@@ -23,7 +23,7 @@ import { publishStop } from "./policyStop";
 import type { TimeOffService } from "./timeOffService";
 
 interface PolicyPublishDependencies {
-  employeeReads: EmployeeReadService;
+  employees: Employees;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
 }
 
@@ -61,7 +61,7 @@ export async function copyTermsPolicies(
 
 /** Each owner the terms' unpublished rules would reach from `from`, with whom they reach. */
 export async function readPolicyPublishSuggestions(
-  employeeReads: EmployeeReadService,
+  employees: Employees,
   tx: Tx,
   { termsId, from }: { termsId: string; from: CalendarDate },
 ): Promise<PartReach[]> {
@@ -71,7 +71,7 @@ export async function readPolicyPublishSuggestions(
       reaches.push({
         owner: ownerPlan.owner,
         versionId: publish.version.id,
-        reachedIds: await readPolicyReach(employeeReads, tx, publish, ownerPlan, from),
+        reachedIds: await readPolicyReach(employees, tx, publish, ownerPlan, from),
       });
     }
   }
@@ -102,7 +102,7 @@ export async function planPolicyPublish(
 
 /** Keeps the allowances of the people the week reached, then publishes each type's rules and keeps theirs. */
 async function applyPublish(
-  { timeOff, employeeReads }: PolicyPublishDependencies,
+  { timeOff, employees }: PolicyPublishDependencies,
   ctx: SecurityContext,
   tx: Tx,
   {
@@ -125,7 +125,7 @@ async function applyPublish(
   ];
   for (const publish of policies) {
     const people = await (publish.version.stops ? publishStop : publishPolicy)(
-      employeeReads,
+      employees,
       ctx,
       tx,
       publish,
@@ -150,7 +150,7 @@ async function applyPublish(
  * the owner's history; returns the employees whose rules may have changed.
  */
 async function publishPolicy(
-  employeeReads: EmployeeReadService,
+  employees: Employees,
   ctx: SecurityContext,
   tx: Tx,
   { version, policy, owners: plans }: PolicyPublish,
@@ -188,7 +188,7 @@ async function publishPolicy(
         after: null,
       });
     }
-    for (const id of await employeesOf(employeeReads, tx, owner)) people.add(id);
+    for (const id of await employeesOf(employees, tx, owner)) people.add(id);
   }
   await repository.publishVersion(version.id);
   return [...people];

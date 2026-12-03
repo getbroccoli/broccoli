@@ -1,18 +1,13 @@
 import { ApplicationError } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
+import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import type { ApprovalProcessKey, ApprovalService } from "../../../core/approvals";
 import { createRecordHistoryService, type FieldChange } from "../../../core/records";
 import type { BankHolidayService } from "../../bankHolidays";
-import {
-  createEmployeeReadService,
-  createEmployeeWorkingPatternService,
-  type EmployeeReadService,
-  type EmployeeWorkingPatternService,
-} from "../../employees";
 import { timeOffPolicyRepository, timeOffRepository, type TimeOffStatus } from "../db";
 import { bookingWindow, type CostedDay, totalCost } from "../domain";
 import { type Person, readPeople } from "./readPeople";
@@ -25,37 +20,11 @@ export interface BookingDependencies {
   transact: Transact;
   logger: Logger;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
-  employeeReads: Pick<
-    EmployeeReadService,
-    | "holdEmployeeWrites"
-    | "lockEmployees"
-    | "readEmploymentPeriods"
-    | "readTermsMemberships"
-    | "readEmployeesByName"
-  >;
-  workingWeeks: Pick<EmployeeWorkingPatternService, "readWorkingWeeksInTransaction">;
+  employees: Employees;
   bankHolidays: BankHolidayService;
   /** Asks for approval of a request, and withdraws it when the request is cancelled. */
   approvals: Pick<ApprovalService, "requestApproval" | "cancelApproval">;
   today: () => CalendarDate;
-}
-
-/** The dependencies of booking and requesting, from a module's. */
-export function bookingDependencies({
-  orm,
-  transact,
-  today,
-  ...dependencies
-}: Omit<BookingDependencies, "employeeReads" | "workingWeeks"> & {
-  orm: Orm;
-}): BookingDependencies {
-  return {
-    ...dependencies,
-    transact,
-    today,
-    employeeReads: createEmployeeReadService({ orm }),
-    workingWeeks: createEmployeeWorkingPatternService({ transact, today }),
-  };
 }
 
 /**
@@ -76,7 +45,7 @@ export async function begin(
   if (!types.some(({ id }) => id === booking.timeOffTypeId)) {
     throw new ApplicationError("NOT_FOUND", "No time off type has this id.");
   }
-  const { people } = await readPeople(dependencies.employeeReads, tx, [booking.employeeId]);
+  const { people } = await readPeople(dependencies.employees, tx, [booking.employeeId]);
   return people[0]!;
 }
 
@@ -211,21 +180,21 @@ function change(field: string, oldValue: string | null, newValue: string | null)
  * when the person is gone.
  */
 export async function lockPerson(
-  { employeeReads, workingWeeks, today }: BookingDependencies,
+  { employees, today }: BookingDependencies,
   tx: Tx,
   employeeId: string,
   /** Other people to lock with them, in one id-ordered lock, such as who cancels their time off. */
   others: readonly string[] = [],
 ): Promise<boolean> {
   // Deleting a person takes it before their row, and their row before the working patterns.
-  await employeeReads.holdEmployeeWrites(tx);
+  await employees.trusted(tx).holdWrites();
   await timeOffPolicyRepository(tx).sharePolicies();
   // A one-day read only to take the working patterns' read lock before the person's.
-  await workingWeeks.readWorkingWeeksInTransaction(tx, {
+  await employees.trusted(tx).readWorkingWeeks({
     employeeIds: [employeeId],
     from: today(),
     until: today(),
   });
-  const locked = await employeeReads.lockEmployees(tx, [employeeId, ...others]);
+  const locked = await employees.trusted(tx).lock([employeeId, ...others]);
   return locked.includes(employeeId);
 }

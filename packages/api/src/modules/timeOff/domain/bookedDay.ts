@@ -1,6 +1,6 @@
 import { addDays, type CalendarDate, daysBetween, weekdayOf } from "@broccoli/sdk/dates";
+import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 
-import type { BankHolidayCalendar } from "../../bankHolidays";
 import type { DatedWorkingWeek } from "./allowanceCalculator";
 
 /** How much of a day a booking takes. */

@@ -55,7 +55,7 @@ test("keeps booked days and a manual adjustment after the balance goes negative"
   expect((await timeOff.readTimeOffTypes(OWNER, { employeeIds })).get(employeeId)).toMatchObject([
     { entitlement: 16, bankHolidays: 8, used: 10, remaining: -2 },
   ]);
-  const calendar = await whosOutService(orm, { today }).readWhosOut(OWNER, {
+  const calendar = await whosOutService(orm).readWhosOut(OWNER, {
     employeeIds,
     from,
     until,
@@ -103,7 +103,7 @@ test("keeps booked days and a manual adjustment after the balance goes negative"
   expect(await allowances.readAllowanceHistory(OWNER, { allowanceIds: [allowanceId] })).toEqual(
     history,
   );
-  const recalculated = await whosOutService(orm, { today }).readWhosOut(OWNER, {
+  const recalculated = await whosOutService(orm).readWhosOut(OWNER, {
     employeeIds,
     from,
     until,

@@ -1,12 +1,12 @@
 import type { Tx } from "@broccoli/sdk/db";
-
-import { workingPatternRepository } from "../../db";
 import {
   type OwnStretch,
   ownStretchesOf,
   type PatternVersion,
   type PatternWeek,
-} from "../../domain";
+} from "@broccoli/sdk/employees";
+
+import { workingPatternRepository } from "../../db";
 
 /** A person's own weeks from their assignments, and the published versions those use. */
 export async function readOwnWeeks(

@@ -2,32 +2,15 @@ import { z } from "zod";
 import { ApplicationError, invalidInput, type FieldError } from "@broccoli/sdk";
 import { parseUuid } from "@broccoli/sdk";
 import { type CalendarDate, parseCalendarDate } from "@broccoli/sdk/dates";
+import { fieldErrorCode, fieldErrorsOf } from "@broccoli/sdk";
+import { type Employee, locationNameSchema } from "@broccoli/sdk/employees";
 
 import type { ListOrder } from "../../../core/pagination";
 import { changeReasonSchema, type FieldChange } from "../../../core/records";
-import { fieldErrorCode, fieldErrorsOf } from "../helpers";
-import { locationNameSchema } from "./location";
 
 const NAME_MAX_LENGTH = 100;
 const EMAIL_MAX_LENGTH = 254;
 const JOB_TITLE_MAX_LENGTH = 100;
-
-/** Someone who works for the company. Later also agents and robots. */
-export interface Employee {
-  id: string;
-  firstName: string;
-  lastName: string;
-  /** Work email, lowercased; unique. */
-  email: string;
-  jobTitle: string | null;
-  /** Where they work now, or null. */
-  locationId: string | null;
-  /** The file holding their avatar, or null. */
-  avatarFileId: string | null;
-  createdAt: Date;
-  /** The user who signs in as this employee, or null. */
-  userId: string | null;
-}
 
 /** What a list of employees can be sorted by. */
 export type EmployeeOrderField = "NAME" | "EMAIL" | "START_DATE";

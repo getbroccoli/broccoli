@@ -1,7 +1,7 @@
 import { ApplicationError } from "@broccoli/sdk";
 import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import {
   type IsWorkingDay,
@@ -11,19 +11,14 @@ import {
   workingDaysOf,
 } from "../../../core/processes";
 import type { BankHolidayService } from "../../bankHolidays";
-import {
-  createEmployeeReadService,
-  createEmployeeWorkingPatternService,
-  employeeDirectory,
-} from "../app";
+import { employeeDirectory } from "../app";
 import { employmentRepository } from "../db";
 
 /** Processes read people through this: whom a run is about, their managers and the owner. */
-export function createPeopleAdapter({ orm }: Pick<ModuleDependencies, "orm">): PeoplePort {
-  const employeeReads = createEmployeeReadService({ orm });
+export function createPeopleAdapter({ employees }: { employees: Employees }): PeoplePort {
   return {
     async readPeople(tx, employeeIds) {
-      const found = await employeeReads.readEmployeesByName(tx, employeeIds);
+      const found = [...(await employees.trusted(tx).read(employeeIds)).values()];
       const startDates = await employmentRepository(tx).findStartDates(found.map(({ id }) => id));
       return new Map(
         found.map(({ id, firstName }) => [
@@ -40,19 +35,19 @@ export function createPeopleAdapter({ orm }: Pick<ModuleDependencies, "orm">): P
 
 /** Processes count business days through this: people's working weeks and bank holidays. */
 export function createWorkingCalendarsAdapter({
-  transact,
+  employees,
   bankHolidays,
-}: Pick<ModuleDependencies, "transact"> & {
+}: {
+  employees: Employees;
   bankHolidays: BankHolidayService;
 }): WorkingCalendarsPort {
-  const workingPatterns = createEmployeeWorkingPatternService({ transact });
   return {
     async readWorkingDays(tx, { employeeIds, days }) {
       if (employeeIds.length === 0) return new Map();
       const sorted = [...days].sort();
       const from = addDays(sorted[0]!, -MAX_SEARCH_DAYS);
       const until = addDays(sorted.at(-1)!, MAX_SEARCH_DAYS);
-      const weeksByEmployee = await workingPatterns.readWorkingWeeksInTransaction(tx, {
+      const weeksByEmployee = await employees.trusted(tx).readWorkingWeeks({
         employeeIds,
         from,
         until,

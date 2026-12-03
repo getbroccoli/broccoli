@@ -36,7 +36,7 @@ export interface EmployeeTimeOffType {
   waiting: number;
 }
 
-type Dependencies = Pick<AllowanceEngineDependencies, "employeeReads" | "today"> & {
+type Dependencies = Pick<AllowanceEngineDependencies, "employees" | "today"> & {
   transact: Transact;
 };
 
@@ -63,7 +63,7 @@ const TYPE_ORDER: readonly TimeOffTypeKey[] = ["annual_leave", "sickness", "fami
  * when it is later, by id; ids the caller may not read are left out.
  */
 export async function readTimeOffTypes(
-  { transact, employeeReads, today }: Dependencies,
+  { transact, employees, today }: Dependencies,
   ctx: SecurityContext,
   input: { employeeIds: readonly string[] },
 ): Promise<Map<string, EmployeeTimeOffType[]>> {
@@ -71,16 +71,16 @@ export async function readTimeOffTypes(
   if (ids.length === 0) {
     return new Map();
   }
-  return transact((tx) => readTimeOffTypesInTransaction({ employeeReads, today }, tx, ids));
+  return transact((tx) => readTimeOffTypesInTransaction({ employees, today }, tx, ids));
 }
 
 /** Trusted: the employees' time off types as `readTimeOffTypes` reads them, in the caller's transaction. */
 export async function readTimeOffTypesInTransaction(
-  { employeeReads, today }: Omit<Dependencies, "transact">,
+  { employees, today }: Omit<Dependencies, "transact">,
   tx: Tx,
   employeeIds: readonly string[],
 ): Promise<Map<string, EmployeeTimeOffType[]>> {
-  const { people, policies } = await readPeople(employeeReads, tx, employeeIds);
+  const { people, policies } = await readPeople(employees, tx, employeeIds);
   const shown = people.map((person) => shownTypes(person, policies, today()));
   const figures = await readFigures(tx, employeeIds, shown.flat());
   return new Map(

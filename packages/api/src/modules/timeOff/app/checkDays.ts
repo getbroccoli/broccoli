@@ -2,9 +2,10 @@ import { invalidInput } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
+import type { Employees } from "@broccoli/sdk/employees";
 
-import { BANK_HOLIDAY_CALENDARS, type BankHolidayService } from "../../bankHolidays";
-import type { EmployeeWorkingPatternService } from "../../employees";
+import { type BankHolidayService } from "../../bankHolidays";
 import { HELD, timeOffRepository } from "../db";
 import {
   type BookingRefusal,
@@ -18,7 +19,7 @@ import type { Person } from "./readPeople";
 import type { ParsedBooking } from "./parseBooking";
 
 type Dependencies = {
-  workingWeeks: Pick<EmployeeWorkingPatternService, "readWorkingWeeksInTransaction">;
+  employees: Employees;
   bankHolidays: BankHolidayService;
 };
 type Window = { start: CalendarDate; end: CalendarDate };
@@ -66,13 +67,13 @@ export async function checkDays(
 }
 
 async function costBooking(
-  { workingWeeks, bankHolidays }: Dependencies,
+  { employees, bankHolidays }: Dependencies,
   tx: Tx,
   booking: ParsedBooking,
 ): Promise<CostedDay[]> {
   const range = { from: booking.startDate, until: booking.endDate };
   const [weeks, holidays] = await Promise.all([
-    workingWeeks.readWorkingWeeksInTransaction(tx, {
+    employees.trusted(tx).readWorkingWeeks({
       employeeIds: [booking.employeeId],
       ...range,
     }),

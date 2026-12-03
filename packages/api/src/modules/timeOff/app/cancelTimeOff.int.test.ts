@@ -85,7 +85,7 @@ test("refuses to cancel a booking with a day in a closed leave year", async ({
     code: "CONFLICT",
   });
 
-  const calendar = await whosOutService(orm, { today: "2027-01-04" }).readWhosOut(OWNER, {
+  const calendar = await whosOutService(orm).readWhosOut(OWNER, {
     employeeIds: [person.employeeId],
     from: "2026-12-01",
     until: "2026-12-31",

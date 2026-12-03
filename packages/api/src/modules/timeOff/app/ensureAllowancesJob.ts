@@ -1,10 +1,10 @@
 import type { Logger } from "@broccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Transact } from "@broccoli/sdk/db";
 import type { JobHandlers } from "@broccoli/sdk/jobs";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { Employees } from "@broccoli/sdk/employees";
 
-import { createEmployeeReadService } from "../../employees";
 import type { AllowanceCause } from "../domain";
 import type { TimeOffService } from "./timeOffService";
 
@@ -14,19 +14,18 @@ import type { TimeOffService } from "./timeOffService";
  * failed batch is logged and left for the next run.
  */
 export function ensureAllowancesJob({
-  orm,
   transact,
   logger,
   timeOff,
+  employees,
   today = todayInLondon,
 }: {
-  orm: Orm;
   transact: Transact;
   logger: Logger;
   timeOff: TimeOffService;
+  employees: Employees;
   today?: () => CalendarDate;
 }): JobHandlers {
-  const employeeReads = createEmployeeReadService({ orm });
   const system = PrincipalSecurityContext.system();
   return {
     "timeOff.ensureAllowances": {
@@ -44,7 +43,7 @@ export function ensureAllowancesJob({
         let after: string | null = null;
         let hasNextPage = true;
         while (hasNextPage) {
-          const page = await employeeReads.listEmployees(system, { first: BATCH_SIZE, after });
+          const page = await employees.list(system, { first: BATCH_SIZE, after });
           const employeeIds = page.edges.map(({ node }) => node.id);
           try {
             const ensured = await transact((tx) =>

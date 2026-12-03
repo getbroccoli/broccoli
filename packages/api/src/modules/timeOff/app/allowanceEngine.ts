@@ -1,9 +1,10 @@
 import { addYears, type CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
+import type { Employees } from "@broccoli/sdk/employees";
 
-import { BANK_HOLIDAY_CALENDARS, type BankHolidayService } from "../../bankHolidays";
-import { type EmployeeReadService, type EmployeeWorkingPatternService } from "../../employees";
+import { type BankHolidayService } from "../../bankHolidays";
 import {
   type Allowance,
   allowanceRepository,
@@ -32,11 +33,7 @@ export interface EnsuredAllowances {
 }
 
 export interface AllowanceEngineDependencies {
-  employeeReads: Pick<
-    EmployeeReadService,
-    "lockEmployees" | "readEmploymentPeriods" | "readTermsMemberships"
-  >;
-  workingWeeks: Pick<EmployeeWorkingPatternService, "readWorkingWeeksInTransaction">;
+  employees: Employees;
   bankHolidays: BankHolidayService;
   /** The engine's date: leave years that ended before it are never recalculated. */
   today: () => CalendarDate;
@@ -54,12 +51,12 @@ export async function ensureAllowancesOf(
   // Policies before people, as reset and turn-on lock them: rules must not change or go, as
   // deleting a type does, between reading them and writing lines.
   await timeOffPolicyRepository(tx).sharePolicies();
-  const ids = await dependencies.employeeReads.lockEmployees(tx, employeeIds);
+  const ids = await dependencies.employees.trusted(tx).lock(employeeIds);
   if (ids.length === 0) {
     return { allowancesCreated: 0, linesAppended: 0 };
   }
   const allowances = allowanceRepository(tx);
-  const { people, policies } = await readPeople(dependencies.employeeReads, tx, ids);
+  const { people, policies } = await readPeople(dependencies.employees, tx, ids);
   const today = dependencies.today();
   // A year back reaches the start of every leave year that has not ended.
   const bookedDays = Map.groupBy(
@@ -149,7 +146,7 @@ async function differenceLines(
 
 /** The working weeks, bank holidays and ledger sums the open allowances' calculations need. */
 async function readFigures(
-  { workingWeeks, bankHolidays }: AllowanceEngineDependencies,
+  { employees, bankHolidays }: AllowanceEngineDependencies,
   tx: Tx,
   open: readonly Allowance[],
 ) {
@@ -159,7 +156,7 @@ async function readFigures(
     .toSorted()
     .at(-1)!;
   const [weeks, holidays, sums] = await Promise.all([
-    workingWeeks.readWorkingWeeksInTransaction(tx, {
+    employees.trusted(tx).readWorkingWeeks({
       employeeIds: [...new Set(open.map(({ employeeId }) => employeeId))],
       from,
       until,

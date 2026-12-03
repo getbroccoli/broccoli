@@ -1,14 +1,14 @@
 import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import { mutationPayload, type Resolvers, type ResolversTypes } from "../../../core/graphql";
-import type { EmployeeReadService } from "../../employees";
 import type { OwnTimeOffRulesService } from "../app";
 import { toStoredRules } from "./storedRules";
 
 /** What the own-rules mutations call: the use cases, and the person read back for the payload. */
 export interface OwnRulesServices {
   ownRules: OwnTimeOffRulesService;
-  employees: Pick<EmployeeReadService, "readEmployee" | "readEmployees">;
+  employees: Employees;
 }
 
 /** The time off mutations on a person's own rules, each answering with the person afterwards. */
@@ -16,7 +16,9 @@ export function ownRulesResolvers({ ownRules, employees }: OwnRulesServices) {
   const payload = (context: GraphqlContext, employeeId: string, change: () => Promise<void>) =>
     mutationPayload<ResolversTypes["TimeOffOwnRulesPayload"]>(async () => {
       await change();
-      return { employee: await employees.readEmployee(context.getActor(), employeeId) };
+      // The read keys the person by their canonical id, which the input may spell in uppercase.
+      const [employee] = (await employees.read(context.getActor(), [employeeId])).values();
+      return { employee: employee ?? null };
     }, ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"]);
   return {
     setOwnRules: (_parent, { input }, context) =>

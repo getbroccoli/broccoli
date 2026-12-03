@@ -1,6 +1,6 @@
 import type { Tx } from "@broccoli/sdk/db";
+import { type OwnStretch, ownStretchesOf } from "@broccoli/sdk/employees";
 
-import { type OwnStretch, ownStretchesOf } from "../../employees";
 import { offerStopRepository, timeOffPolicyRepository } from "../db";
 import type { NewPolicyVersion } from "../domain";
 import { versionOf } from "./policyRules";

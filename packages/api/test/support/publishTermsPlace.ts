@@ -1,7 +1,7 @@
 import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import type { WeekdayMinutes } from "@broccoli/sdk/employees";
 
-import type { BankHolidayCalendar } from "../../src/modules/bankHolidays";
-import type { WeekdayMinutes } from "../../src/modules/employees";
 import { workingPatternRepository } from "../../src/modules/employees/db";
 import { timeOffPolicyRepository } from "../../src/modules/timeOff/db";
 import { allowanceSnapshot } from "./allowanceSnapshot";

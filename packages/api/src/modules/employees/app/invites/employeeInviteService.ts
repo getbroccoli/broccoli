@@ -4,6 +4,7 @@ import { parseUuid } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { JobHandlers, JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
+import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 
 import {
   createInstanceService,
@@ -21,7 +22,6 @@ import { employeeRepository, inviteRepository } from "../../db";
 import {
   canAccept,
   signInStatus,
-  type Employee,
   hashInviteToken,
   type InviteDelivery,
   parseInviteInput,
@@ -29,7 +29,6 @@ import {
   type SignInStatus,
 } from "../../domain";
 import { employeeDirectory } from "../employeeDirectory";
-import { employeeNotFound } from "../employeeNotFound";
 import { appendSignInLine, chooseDelivery, createInvites } from "./createInvites";
 import { sendInviteJob } from "./sendInviteJob";
 

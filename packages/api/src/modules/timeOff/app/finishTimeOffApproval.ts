@@ -81,9 +81,9 @@ async function requireStillBookable(
       isOfferedOn: (date) => timeline.getVersionOnDate(date) !== null,
     });
   if (refusal) {
-    const [employee] = await dependencies.employeeReads.readEmployeesByName(tx, [
+    const employee = (await dependencies.employees.trusted(tx).read([stored.employeeId])).get(
       stored.employeeId,
-    ]);
+    );
     throw new ApplicationError(
       "INVALID_INPUT",
       `${whyNotApprovable(refusal, employee?.firstName ?? "They", range.startDate < window.start)}, so this can't be approved. Reject it instead.`,

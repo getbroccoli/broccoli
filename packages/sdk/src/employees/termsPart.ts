@@ -1,8 +1,8 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Orm, Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { CalendarDate } from "../dates";
+import type { Orm, Tx } from "../db";
+import type { SecurityContext } from "../security";
 
-import type { AssignmentOwner } from "../domain";
+import type { AssignmentOwner } from "./assignment";
 
 /** Another module's part of a set of terms, such as time off rules: locked, copied and published with them; that module fills it. */
 export interface TermsPartPort {

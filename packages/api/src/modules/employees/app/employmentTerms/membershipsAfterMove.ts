@@ -1,14 +1,8 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
+import type { TermsMembership, TermsMovePreview } from "@broccoli/sdk/employees";
 
 import { employmentRepository, termsRepository } from "../../db";
-import { planTermsMove, type TermsMembership } from "../../domain";
-
-/** A move to look at before saving it: the terms (null for none) and the date asked. */
-export interface TermsMovePreview {
-  termsId: string | null;
-  startDate: CalendarDate;
-}
+import { planTermsMove } from "../../domain";
 
 /**
  * Each employee's terms over time, by id; with `move`, as they would be after it, for the people

@@ -41,11 +41,11 @@ import {
 import { createImportServices } from "../../src/modules/imports";
 import { createExternalAgentServices } from "../../src/modules/externalAgents";
 import { createSystemService } from "../../src/modules/system";
-import { timeOffParts } from "../../src/modules/timeOff";
 import { createSlackConnectionService } from "../../src/modules/slack";
 import { fakeMail } from "./fakeMail";
 import { TEST_SECRET_BOX } from "./testSecretBox";
-import { demoFillService, timeOffService, transactWithTimeOffEvents } from "./timeOffService";
+import { demoFillService, transactWithTimeOffEvents } from "./timeOffService";
+import { timeOffTestParts } from "./timeOffParts";
 import { testTransactor } from "./testTransactor";
 import { deleteAllEmployees } from "./timeOffService";
 
@@ -244,7 +244,7 @@ export function importServices(
     originalFileReader: { ...aiSettings(orm).originalFileReader, ...originalFileReader },
     prepareDemoFill: prepareFill,
     invites,
-    setupParts: [timeOffParts({ orm, timeOff: timeOffService(orm) }).setup],
+    setupParts: [timeOffTestParts(orm).setup],
     deleteAllEmployees: deleteAllEmployees(orm),
     jobs: jobs ?? {
       send: (_tx, name, payload) => {

@@ -2,6 +2,7 @@ import DataLoader from "dataloader";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { GraphqlContext } from "@broccoli/sdk/graphql";
 import type { PermissionObject, PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
+import type { Employee } from "@broccoli/sdk/employees";
 
 import { perRequest } from "../../../core/graphql";
 import type { ActingAsService } from "../../../core/instance";
@@ -18,7 +19,7 @@ import type {
   TermsOverview,
   TermsService,
 } from "../app";
-import type { Employee, SignInStatus } from "../domain";
+import type { SignInStatus } from "../domain";
 
 /** One request's loaders for employee data. */
 export interface EmployeeLoaders {

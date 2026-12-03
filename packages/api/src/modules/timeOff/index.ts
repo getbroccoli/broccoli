@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Orm } from "@broccoli/sdk/db";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import type { ApprovalService } from "../../core/approvals";
 import type { TaskService } from "../../core/tasks";
@@ -22,7 +23,6 @@ import {
   type TimeOffService,
 } from "./app";
 import { createTermsPartAdapter } from "./adapters";
-import { createEmployeeReadService } from "../employees";
 import { createResolvers } from "./graphql";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
@@ -61,11 +61,19 @@ export type { AllowanceCause, StandardLeavePolicyKey } from "./domain";
  * What time off adds to the modules it extends: setup, the demo company, a workspace reset, the
  * record types processes run on, and employment terms.
  */
-export function timeOffParts({ orm, timeOff }: { orm: Orm; timeOff: TimeOffService }) {
+export function timeOffParts({
+  orm,
+  timeOff,
+  employees,
+}: {
+  orm: Orm;
+  timeOff: TimeOffService;
+  employees: Employees;
+}) {
   return {
     ...timeOffAppParts(timeOff),
     recordTypes: { time_off: timeOffRecordType(orm) },
-    termsPart: createTermsPartAdapter({ orm, timeOff }),
+    termsPart: createTermsPartAdapter({ timeOff, employees }),
   };
 }
 
@@ -81,6 +89,7 @@ export function timeOffModule({
   tasks,
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+  employees: Employees;
   timeOff: TimeOffService;
   timeOffSetup: TimeOffSetupService;
   bankHolidays: BankHolidayService;
@@ -93,10 +102,7 @@ export function timeOffModule({
     bankHolidays,
     approvals,
   });
-  const refuseBookings = refuseBookingsWithoutRules({
-    employeeReads: createEmployeeReadService(dependencies),
-    logger: dependencies.logger,
-  });
+  const refuseBookings = refuseBookingsWithoutRules(dependencies);
   return {
     name: "timeOff",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
@@ -108,7 +114,7 @@ export function timeOffModule({
       whosOut: createWhosOutService({ ...dependencies, bankHolidays }),
       ownRules: {
         ownRules: createOwnTimeOffRulesService({ ...dependencies, timeOff }),
-        employees: createEmployeeReadService(dependencies),
+        employees: dependencies.employees,
       },
       allowances: createAllowanceService(dependencies),
       requests,

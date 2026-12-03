@@ -4,29 +4,24 @@ import { type CalendarDate, coversDate, todayInLondon } from "@broccoli/sdk/date
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
-
-import { parseBankHolidayCalendar } from "../../../bankHolidays";
-import { termsRepository, workingPatternRepository } from "../../db";
+import { parseBankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 import {
+  applyAssignmentPlan,
   type Assignment,
   type AssignmentOwner,
   type AssignmentPlan,
   cancelPlannedVersion,
   isSameOwner,
-  type PatternVersion,
   parseWeek,
+  type PatternVersion,
   plannedRowsReplaced,
   type WeekdayMinutes,
-} from "../../domain";
+} from "@broccoli/sdk/employees";
+
+import { termsRepository, workingPatternRepository } from "../../db";
 import { publishWorkingPatternChange } from "./publishWorkingPatternChange";
 import { appendWorkingWeekHistory } from "./workingWeekHistory";
-import {
-  applyAssignmentPlan,
-  employeesOf,
-  ownerIds,
-  ownersOf,
-  readReach,
-} from "./workingWeekPublish";
+import { employeesOf, ownerIds, ownersOf, readReach } from "./workingWeekPublish";
 
 /**
  * The working weeks admins keep on terms: an unpublished week saved and discarded, a planned one

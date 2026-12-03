@@ -81,7 +81,7 @@ test.for([
       usedAfter: cost,
       bookedDays: { first: firstRefund, last: "2026-12-17" },
     });
-    const calendar = await whosOutService(orm, { today }).readWhosOut(OWNER, {
+    const calendar = await whosOutService(orm).readWhosOut(OWNER, {
       employeeIds,
       from: decemberLeave.startDate,
       until: decemberLeave.endDate,

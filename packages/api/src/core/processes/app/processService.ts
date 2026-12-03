@@ -3,8 +3,8 @@ import { type CalendarDate, dateInLondon, laterOf } from "@broccoli/sdk/dates";
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import type { Connection, PageArgs } from "@broccoli/sdk/db";
 
-import type { Connection, PageArgs } from "../../pagination";
 import {
   createRecordHistoryReaderService,
   createRecordHistoryService,

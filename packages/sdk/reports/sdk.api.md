@@ -5,6 +5,7 @@
 ```ts
 
 import { Logger } from 'pino';
+import { z } from 'zod';
 
 // @public
 export class ApplicationError extends Error {
@@ -31,6 +32,12 @@ export interface FieldError {
     // (undocumented)
     field: string;
 }
+
+// @public
+export function fieldErrorCode(issue: z.core.$ZodIssue): string;
+
+// @public
+export function fieldErrorsOf(error: z.ZodError): FieldError[];
 
 // @public
 export function invalidInput(fieldErrors: FieldError[]): ApplicationError;

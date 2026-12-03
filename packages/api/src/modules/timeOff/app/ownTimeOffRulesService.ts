@@ -5,19 +5,18 @@ import { addDays, type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
-
 import {
   cancelOwnChange,
-  createEmployeeReadService,
-  type EmployeeReadService,
   employeeNotFound,
+  type Employees,
   type OwnStretch,
   ownStretchOn,
   parseDateField,
   parsePersonChangeDate,
-  withOwnStretch,
   withoutOwnStretches,
-} from "../../employees";
+  withOwnStretch,
+} from "@broccoli/sdk/employees";
+
 import { timeOffPolicyRepository } from "../db";
 import {
   type NewPolicyVersion,
@@ -76,22 +75,17 @@ export interface OwnRulesInput {
 }
 
 export function createOwnTimeOffRulesService({
-  orm,
   transact,
   logger,
   timeOff,
+  employees,
   today = todayInLondon,
-}: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+}: Pick<ModuleDependencies, "transact" | "logger"> & {
   timeOff: Pick<TimeOffService, "ensureAllowances">;
+  employees: Employees;
   today?: () => CalendarDate;
 }): OwnTimeOffRulesService {
-  const dependencies = {
-    transact,
-    logger,
-    today,
-    timeOff,
-    employeeReads: createEmployeeReadService({ orm }),
-  };
+  const dependencies = { transact, logger, today, timeOff, employees };
   return {
     async setOwnRules(ctx, input) {
       ctx.require("MANAGE_WORKSPACE");
@@ -164,7 +158,7 @@ interface Dependencies {
   logger: Logger;
   today: () => CalendarDate;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
-  employeeReads: EmployeeReadService;
+  employees: Employees;
 }
 
 type Rules = OwnRules;
@@ -192,7 +186,7 @@ interface ChangeStart {
  * adds the history line and works the person's allowances out again.
  */
 async function changeOwnRules(
-  { transact, logger, today, timeOff, employeeReads }: Dependencies,
+  { transact, logger, today, timeOff, employees }: Dependencies,
   ctx: SecurityContext,
   input: OwnRulesInput,
   apply: (start: ChangeStart) => Applied,
@@ -203,26 +197,26 @@ async function changeOwnRules(
   return transact(async (tx) => {
     // Before any read, in the order bookings take them: a terms change holds employments to its
     // commit, so this waits for it and checks the terms it left, and it waits for this one in turn.
-    await employeeReads.holdEmployeeWrites(tx);
+    await employees.trusted(tx).holdWrites();
     await timeOffPolicyRepository(tx).lockPolicies();
     const { timeOffType, from } = await parseChange(
-      { employeeReads, today: today() },
+      { employees, today: today() },
       tx,
       { ...input, employeeId },
       cancel,
     );
     const lane = { employeeId, timeOffTypeId: timeOffType.id };
     const { stretches, versions } = await readOwnRules(tx, lane);
-    const timeline = await timelineOf(employeeReads, tx, employeeId, timeOffType);
+    const timeline = await timelineOf(employees, tx, employeeId, timeOffType);
     const onDate = timeline.getVersionOnDate(from);
     const applied = apply({ stretches, from, onDate });
-    const refuseLostBookings = await watchBookedTimeOff(employeeReads, tx, {
+    const refuseLostBookings = await watchBookedTimeOff(employees, tx, {
       employeeIds: [employeeId],
       timeOffType,
       from,
     });
     const timeOffPolicyId = await saveOwnRules(tx, lane, versions, applied.stretches);
-    await refuseCountsChangeFrom(employeeReads, tx, { employeeId, timeOffType, from, cancel });
+    await refuseCountsChangeFrom(employees, tx, { employeeId, timeOffType, from, cancel });
     await refuseLostBookingsLogged(logger, refuseLostBookings, {
       employeeId,
       timeOffTypeId: timeOffType.id,
@@ -268,18 +262,18 @@ async function refuseLostBookingsLogged(
  * leave year or the person's start, or after they leave; a cancel names any date.
  */
 async function parseChange(
-  { employeeReads, today }: { employeeReads: EmployeeReadService; today: CalendarDate },
+  { employees, today }: { employees: Employees; today: CalendarDate },
   tx: Tx,
   input: OwnRulesInput,
   cancel: boolean,
 ): Promise<{ timeOffType: TimeOffType; from: CalendarDate }> {
-  if ((await employeeReads.readEmployeesByName(tx, [input.employeeId])).length === 0) {
+  if ((await employees.trusted(tx).read([input.employeeId])).size === 0) {
     throw employeeNotFound();
   }
   const types = await timeOffPolicyRepository(tx).findAllTypes();
   const timeOffType = existingType(types, input.timeOffTypeId);
   if (cancel) return { timeOffType, from: parseDateField("startDate", input.startDate) };
-  const periods = await employeeReads.readEmploymentPeriods(tx, [input.employeeId]);
+  const periods = await employees.trusted(tx).readEmploymentPeriods([input.employeeId]);
   return {
     timeOffType,
     from: parsePersonChangeDate(input.startDate, today, periods.get(input.employeeId) ?? []),
@@ -292,7 +286,7 @@ async function parseChange(
  * Days before the person starts are not rules before.
  */
 async function refuseCountsChangeFrom(
-  employeeReads: EmployeeReadService,
+  employees: Employees,
   tx: Tx,
   {
     employeeId,
@@ -301,7 +295,7 @@ async function refuseCountsChangeFrom(
     cancel,
   }: { employeeId: string; timeOffType: TimeOffType; from: CalendarDate; cancel: boolean },
 ) {
-  const [person] = (await readPeople(employeeReads, tx, [employeeId])).people;
+  const [person] = (await readPeople(employees, tx, [employeeId])).people;
   const dayBefore = addDays(from, -1);
   const start = person!.serviceStart;
   const rows = person!
@@ -326,12 +320,12 @@ async function refuseCountsChangeFrom(
 
 /** The person's rules for the type over time, as stored now. */
 async function timelineOf(
-  employeeReads: EmployeeReadService,
+  employees: Employees,
   tx: Tx,
   employeeId: string,
   timeOffType: TimeOffType,
 ) {
-  const { people } = await readPeople(employeeReads, tx, [employeeId]);
+  const { people } = await readPeople(employees, tx, [employeeId]);
   return people[0]!.timelineOf(timeOffType.id);
 }
 

@@ -1,10 +1,5 @@
-import {
-  addDays,
-  type CalendarDate,
-  type CalendarDateRange,
-  coversDate,
-} from "@broccoli/sdk/dates";
-import { invalidInput } from "@broccoli/sdk";
+import { addDays, type CalendarDate, type CalendarDateRange, coversDate } from "../dates";
+import { invalidInput } from "../applicationError";
 
 /** A working pattern's or time off policy's version: edited while a draft, never once published. */
 export type VersionStatus = "draft" | "published";
@@ -146,4 +141,31 @@ function joinContiguous(spans: AssignmentPlan["added"]): AssignmentPlan["added"]
     }
   }
   return joined;
+}
+
+/** The row a publish from `from` takes over first: the one covering `from`, else the next one; null for none. */
+export function firstReplaced<R extends Assignment>(
+  lane: readonly R[],
+  isReplaced: (row: R) => boolean,
+  from: CalendarDate,
+): R | null {
+  return (
+    lane.find((row) => isReplaced(row) && coversDate(row, from)) ??
+    lane.find((row) => isReplaced(row) && row.startDate > from) ??
+    null
+  );
+}
+
+/** Writes one owner's plan through `repository`, adding each new span with `insert`. */
+export async function applyAssignmentPlan(
+  repository: {
+    deleteAssignment: (id: string) => Promise<void>;
+    endAssignment: (id: string, endDate: CalendarDate) => Promise<void>;
+  },
+  plan: AssignmentPlan,
+  insert: (span: AssignmentPlan["added"][number]) => Promise<unknown>,
+): Promise<void> {
+  for (const id of plan.deletedIds) await repository.deleteAssignment(id);
+  for (const { id, endDate } of plan.ended) await repository.endAssignment(id, endDate);
+  for (const span of plan.added) await insert(span);
 }

@@ -1,8 +1,9 @@
 import { and, asc, countDistinct, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import { anyOf, isUniqueViolation, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import type { TermsMembership } from "@broccoli/sdk/employees";
 
-import { type Terms, type TermsMembership, TermsNameTakenError } from "../domain";
+import { type Terms, TermsNameTakenError } from "../domain";
 import { employeeTerms } from "./employeeTermsTable";
 import { employments } from "./employmentsTable";
 import { locations } from "./locationsTable";

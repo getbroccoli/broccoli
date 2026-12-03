@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Orm, Transact } from "@broccoli/sdk/db";
 
-import { expect, giveTermsPolicies, test, timeOffService } from "#test/support";
+import { employeesHandle, expect, giveTermsPolicies, test, timeOffService } from "#test/support";
 
 import { createLogger } from "../../../core/logger";
 import { ensureAllowancesJob } from "./ensureAllowancesJob";
@@ -52,7 +52,7 @@ test("the daily job runs within a minute for 10,000 people with five years of le
 /** Runs the daily job as it would run on `today`, and returns how long it took. */
 async function runJobOn(orm: Orm, transact: Transact, today: string): Promise<number> {
   const job = ensureAllowancesJob({
-    orm,
+    employees: employeesHandle(orm),
     transact,
     logger: createLogger("warn"),
     timeOff: timeOffService(orm, { today }),

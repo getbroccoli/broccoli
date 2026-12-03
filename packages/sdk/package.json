@@ -44,6 +44,21 @@
       "development": "./src/security/index.ts",
       "types": "./dist/security/index.d.ts",
       "default": "./dist/security/index.js"
+    },
+    "./employees": {
+      "development": "./src/employees/index.ts",
+      "types": "./dist/employees/index.d.ts",
+      "default": "./dist/employees/index.js"
+    },
+    "./bankHolidays": {
+      "development": "./src/bankHolidays/index.ts",
+      "types": "./dist/bankHolidays/index.d.ts",
+      "default": "./dist/bankHolidays/index.js"
+    },
+    "./testing": {
+      "development": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "files": [
@@ -72,6 +87,7 @@
     "drizzle-orm": "0.45.3",
     "graphql": "16.14.2",
     "pg": "8.23.1",
-    "pino": "10.4.0"
+    "pino": "10.4.0",
+    "zod": "4.6.5"
   }
 }

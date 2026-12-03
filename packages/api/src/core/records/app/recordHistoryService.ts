@@ -1,7 +1,8 @@
 import type { Orm, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Connection, PageArgs } from "@broccoli/sdk/db";
 
-import { type Connection, type PageArgs, paginate } from "../../pagination";
+import { paginate } from "../../pagination";
 import { HISTORY_SORT_VALUES, type HistoryFieldFilter, recordHistoryRepository } from "../db";
 import {
   authorOf,

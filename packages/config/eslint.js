@@ -33,6 +33,12 @@ const EMAIL_TEMPLATE_OUTSIDE_EMAIL_FILE = {
   message: "Put an email template in its own <name>.email.ts file next to the code that sends it.",
 };
 
+// RULE78 in docs/code-quality.md.
+const TRUSTED_CALL = {
+  selector: "CallExpression[callee.property.name='trusted']",
+  message: "A person's request arrives here: use the handle's checked methods, never trusted(tx).",
+};
+
 /**
  * Builds the shared ESLint flat config for one package.
  * @param {string} packageDir Absolute path of the package, used to find its tsconfig.json.
@@ -58,6 +64,18 @@ export function eslintConfig(packageDir) {
     {
       files: ["**/*.email.ts"],
       rules: { "no-restricted-syntax": ["error", ...RESTRICTED_SYNTAX] },
+    },
+    {
+      // GraphQL resolvers and MCP tools, where a person's or their agent's request arrives.
+      files: ["src/**/graphql/**/*.ts", "src/**/mcp/**/*.ts", "src/**/agent/**/*.ts"],
+      rules: {
+        "no-restricted-syntax": [
+          "error",
+          ...RESTRICTED_SYNTAX,
+          EMAIL_TEMPLATE_OUTSIDE_EMAIL_FILE,
+          TRUSTED_CALL,
+        ],
+      },
     },
     {
       files: ["**/*.js"],

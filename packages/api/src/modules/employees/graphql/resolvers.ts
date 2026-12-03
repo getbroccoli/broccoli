@@ -1,4 +1,5 @@
 import { toEnum } from "@broccoli/sdk/graphql";
+import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 
 import { mutationPayload, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import type { ActingAsService } from "../../../core/instance";
@@ -16,7 +17,6 @@ import type {
   TermsService,
   WorkingPatternService,
 } from "../app";
-import type { BankHolidayCalendar } from "../../bankHolidays";
 import { avatarUrl } from "../http";
 import { employmentTermsResolvers } from "./employmentTermsResolvers";
 import { WEEK_FIELDS } from "./weekFields";

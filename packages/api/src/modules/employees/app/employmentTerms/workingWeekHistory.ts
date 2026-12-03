@@ -1,9 +1,9 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { AssignmentOwner, PatternWeek } from "@broccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../../core/records";
-import type { AssignmentOwner, PatternWeek } from "../../domain";
 
 const recordHistory = createRecordHistoryService();
 

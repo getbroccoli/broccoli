@@ -1,5 +1,6 @@
 // Public values.
 export { ApplicationError, invalidInput } from "./applicationError";
+export { fieldErrorCode, fieldErrorsOf } from "./fieldErrors";
 export { parseUuid } from "./uuid";
 
 // Public types.

@@ -1,29 +1,17 @@
 import { ApplicationError } from "@broccoli/sdk";
 import { parseUuid } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import type { Employee } from "@broccoli/sdk/employees";
 
 import { createFileStorageService, type StoredFile } from "../../../core/files";
-import {
-  type Connection,
-  type ListArgs,
-  type PageArgs,
-  paginate,
-  parseSearch,
-} from "../../../core/pagination";
+import { type ListArgs, paginate, parseSearch } from "../../../core/pagination";
 import { createRecordHistoryReaderService, type HistoryLine } from "../../../core/records";
-import {
-  EMPLOYEE_SORT_VALUES,
-  employeeRepository,
-  employmentRepository,
-  termsRepository,
-} from "../db";
-import type { Employee, EmployeeOrder, EmployeeOrderField, TermsMembership } from "../domain";
+import { EMPLOYEE_SORT_VALUES, employeeRepository, employmentRepository } from "../db";
+import type { EmployeeOrder, EmployeeOrderField } from "../domain";
 import { employeeRecordType } from "./employeeRecordType";
-import { readMemberships, type TermsMovePreview } from "./employmentTerms/membershipsAfterMove";
-import { readTermsOverviews, type TermsOverview } from "./employmentTerms/readTermsOverviews";
 
 const fileStorage = createFileStorageService();
 
@@ -49,44 +37,6 @@ export interface EmployeeReadService {
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, CalendarDate | null>>;
-  /**
-   * Trusted, for time off: locks existing employees in id order until the transaction ends and
-   * returns their ids, so allowance runs and employee changes take turns. Missing employees are left out.
-   */
-  lockEmployees: (tx: Tx, employeeIds: readonly string[]) => Promise<string[]>;
-  /**
-   * Trusted, for time off: holds back employee writes and deletes until the transaction ends, not
-   * reads. Take it before any other lock, as those writes take theirs first.
-   */
-  holdEmployeeWrites: (tx: Tx) => Promise<void>;
-  /**
-   * Trusted, for time off: each employee's employments, oldest first, by id, in the caller's
-   * transaction. A null start is unknown, a null end open-ended.
-   */
-  readEmploymentPeriods: (
-    tx: Tx,
-    employeeIds: readonly string[],
-  ) => Promise<Map<string, { startDate: CalendarDate | null; endDate: CalendarDate | null }[]>>;
-  /** Trusted: the employees among `employeeIds`, by first then last name, in the caller's transaction. */
-  readEmployeesByName: (tx: Tx, employeeIds: readonly string[]) => Promise<Employee[]>;
-  /**
-   * Trusted, for time off: each employee's terms over time, by id, in the caller's transaction;
-   * with `move`, as they would be after it.
-   */
-  readTermsMemberships: (
-    tx: Tx,
-    employeeIds: readonly string[],
-    move?: TermsMovePreview,
-  ) => Promise<Map<string, TermsMembership[]>>;
-  /**
-   * Trusted: the employees on the terms on any date, in the caller's transaction; null when no terms
-   * have this id.
-   */
-  readTermsMemberIds: (tx: Tx, termsId: string) => Promise<string[] | null>;
-  /** Each of the terms' names, by id; ids that name no terms are left out. */
-  readTermsNames: (tx: Tx, termsIds: readonly string[]) => Promise<Map<string, string>>;
-  /** Trusted, for time off: one set of terms as Settings shows it on `date`; undefined when none has the id. */
-  readTermsOverview: (termsId: string, date: CalendarDate) => Promise<TermsOverview | undefined>;
   /** An employee's history, newest first, also after the employee is deleted; read as `recordHistory` reads it. */
   readEmployeeHistory: (
     ctx: SecurityContext,
@@ -147,19 +97,6 @@ export function createEmployeeReadService({
         ),
       );
     },
-    lockEmployees: (tx, employeeIds) => employeeRepository(tx).lockByIds(employeeIds),
-    holdEmployeeWrites: (tx) => employmentRepository(tx).lockForReads(),
-    readEmploymentPeriods: (tx, employeeIds) => employmentRepository(tx).findPeriods(employeeIds),
-    readEmployeesByName,
-    readTermsMemberships: readMemberships,
-    async readTermsMemberIds(tx, termsId) {
-      const repository = termsRepository(tx);
-      return (await repository.exists(termsId))
-        ? ((await repository.findMemberIds([termsId])).get(termsId) ?? [])
-        : null;
-    },
-    readTermsNames: (tx, termsIds) => termsRepository(tx).findNames(termsIds),
-    readTermsOverview: async (termsId, date) => (await readTermsOverviews(orm, date, [termsId]))[0],
     readEmployeeHistory: (ctx, employeeId, args) =>
       history.readHistory(ctx, "employee", employeeId, args),
     async readAvatar(ctx, fileId) {
@@ -180,17 +117,3 @@ export function createEmployeeReadService({
 }
 
 const DEFAULT_ORDER: EmployeeOrder = { field: "NAME", direction: "ASC" };
-
-/** The employees among `employeeIds`, by first then last name, ignoring case. */
-export async function readEmployeesByName(
-  tx: Tx,
-  employeeIds: readonly string[],
-): Promise<Employee[]> {
-  const found = await employeeRepository(tx).findByIds(employeeIds);
-  return found.toSorted(
-    (a, b) =>
-      a.firstName.toLowerCase().localeCompare(b.firstName.toLowerCase()) ||
-      a.lastName.toLowerCase().localeCompare(b.lastName.toLowerCase()) ||
-      a.id.localeCompare(b.id),
-  );
-}

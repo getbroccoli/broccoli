@@ -1,11 +1,12 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
-
 import {
   createPersonTimeline,
-  type EmployeeReadService,
+  type Employees,
   type PersonTimeline,
-} from "../../employees";
+  type TermsMovePreview,
+} from "@broccoli/sdk/employees";
+
 import {
   type Allowance,
   allowanceRepository,
@@ -28,13 +29,20 @@ export interface Person {
 
 /**
  * Every policy, what decides each person's allowances, and each person's stops of a type;
- * `assignments` replaces the stored assignments read, as a publish would leave them.
+ * `assignments` replaces the stored assignments read, as a publish would leave them, and `move`
+ * previews a move to other terms.
  */
 export async function readPeople(
-  employeeReads: Pick<EmployeeReadService, "readEmploymentPeriods" | "readTermsMemberships">,
+  employees: Employees,
   tx: Tx,
   ids: readonly string[],
-  assignments?: (stored: PolicyAssignment[]) => PolicyAssignment[],
+  {
+    assignments,
+    move,
+  }: {
+    assignments?: (stored: PolicyAssignment[]) => PolicyAssignment[];
+    move?: TermsMovePreview;
+  } = {},
 ): Promise<{
   people: Person[];
   policies: TimeOffPolicy[];
@@ -43,8 +51,8 @@ export async function readPeople(
   const policyRepository = timeOffPolicyRepository(tx);
   const [policies, employments, memberships, existing] = await Promise.all([
     policyRepository.findAll(),
-    employeeReads.readEmploymentPeriods(tx, ids),
-    employeeReads.readTermsMemberships(tx, ids),
+    employees.trusted(tx).readEmploymentPeriods(ids),
+    employees.trusted(tx).readTermsMemberships(ids, move),
     allowanceRepository(tx).findByEmployees(ids),
   ]);
   const termsIds = [...new Set([...memberships.values()].flat().map(({ termsId }) => termsId))];

@@ -4,6 +4,7 @@ import { type CalendarDate, todayInUtc } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 
 import {
   createRecordHistoryService,
@@ -19,7 +20,6 @@ import {
 } from "../db";
 import {
   EmailTakenError,
-  type Employee,
   employeeChanges,
   type EmployeeUpdateInput,
   type Location,
@@ -31,7 +31,6 @@ import {
   parseNewEmployee,
 } from "../domain";
 import { changeManagers } from "./employeeManagerService";
-import { employeeNotFound } from "./employeeNotFound";
 import { readableResult } from "./readableResult";
 import { recordCreatedEmployees } from "./recordCreatedEmployees";
 

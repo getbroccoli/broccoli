@@ -1,9 +1,4 @@
-import {
-  addDays,
-  type CalendarDate,
-  type CalendarDateRange,
-  coversDate,
-} from "@broccoli/sdk/dates";
+import { addDays, type CalendarDate, type CalendarDateRange, coversDate } from "../dates";
 
 /**
  * One person's working pattern, or their time off policy for one type, over time: their own stop

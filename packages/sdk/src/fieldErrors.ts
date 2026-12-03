@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { FieldError } from "@broccoli/sdk";
+import type { FieldError } from "./applicationError";
 
 /** One error per field: the first problem found is the one worth fixing. */
 export function fieldErrorsOf(error: z.ZodError): FieldError[] {

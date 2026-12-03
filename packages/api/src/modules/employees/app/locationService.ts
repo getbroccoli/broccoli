@@ -3,9 +3,10 @@ import { parseUuid } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import { parseLocationName } from "@broccoli/sdk/employees";
 
 import { locationRepository, termsRepository } from "../db";
-import { type Location, LocationNameTakenError, parseLocationName } from "../domain";
+import { type Location, LocationNameTakenError } from "../domain";
 
 /** A location with how many people are in it now, and the terms its new people start on. */
 export interface LocationWithPeopleCount extends Location {

@@ -2,6 +2,7 @@ import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import { parseUuid } from "@broccoli/sdk";
 import { ormOf, type Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 
 import { createOwnerService } from "../../../core/instance";
 import {
@@ -18,8 +19,6 @@ import {
 } from "@broccoli/sdk/security";
 import { permissionProfileRepository } from "../../../core/security";
 import { employeeRepository } from "../db";
-import type { Employee } from "../domain";
-import { employeeNotFound } from "./employeeNotFound";
 import { readableResult } from "./readableResult";
 
 const owners = createOwnerService();

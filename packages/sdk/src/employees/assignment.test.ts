@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { CalendarDate } from "../dates";
 
 import { planReplacement } from "./assignment";
 

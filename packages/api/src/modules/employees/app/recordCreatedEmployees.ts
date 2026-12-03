@@ -1,9 +1,10 @@
 import type { Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Employee } from "@broccoli/sdk/employees";
 
 import { createRecordHistoryService, type HistoryAppend } from "../../../core/records";
 import { employmentRepository, locationRepository } from "../db";
-import { type Employee, employeeChanges, locationChanges, managerChanges } from "../domain";
+import { employeeChanges, locationChanges, managerChanges } from "../domain";
 
 const recordHistory = createRecordHistoryService();
 
