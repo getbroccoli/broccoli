@@ -11,11 +11,16 @@ const IMPORT_REFUSED =
   `${RULES_FILE} does not allow "{{dependency.source}}" here. Import another folder through its ` +
   `index.ts, never its inner files. If this import is intended, add the target to this ` +
   `element's list in ${RULES_FILE}; tests never import test files.`;
+const PACKAGE_REFUSED =
+  `${RULES_FILE} does not allow the package "{{dependency.source}}" here. If this import is ` +
+  `intended, add it to this element's allowedPackages.`;
 
 /**
  * Builds the ESLint config that enforces a package's `importRules.json`: what each element
  * (a folder or a single file) may import, through which entry point, and without cycles, and
- * which packages (`refusedPackages`, patterns of import sources) no file may import.
+ * which packages (`refusedPackages`, patterns of import sources) no file may import. An element in
+ * `allowedPackages` imports only the packages listed there, its tests also those in
+ * `allowedTestPackages`.
  * @param {string} packageDir Absolute path of the package that holds `importRules.json`.
  */
 export function importRulesConfig(packageDir) {
@@ -72,7 +77,10 @@ export function importRulesConfig(packageDir) {
 }
 
 /** Throws on the first path that does not exist or target that is not an element or layer. */
-function validateRules({ elements, layers, deepImports, testsMayImport }, packageDir) {
+function validateRules(
+  { elements, layers, deepImports, testsMayImport, allowedPackages, allowedTestPackages },
+  packageDir,
+) {
   const requireElements = (from, targets) => {
     for (const target of targets) {
       requireExisting(packageDir, target);
@@ -100,6 +108,16 @@ function validateRules({ elements, layers, deepImports, testsMayImport }, packag
     }
   }
   deepImports.forEach((path) => requireExisting(packageDir, path));
+  for (const path of Object.keys(allowedPackages)) {
+    requireExisting(packageDir, path);
+    if (!Object.hasOwn(elements, path))
+      fail(`allowedPackages lists "${path}", which is not an element`);
+  }
+  for (const path of Object.keys(allowedTestPackages)) {
+    if (!Object.hasOwn(allowedPackages, path)) {
+      fail(`allowedTestPackages lists "${path}", which has no allowedPackages`);
+    }
+  }
   for (const [path, targets] of Object.entries(testsMayImport)) {
     if (path !== ALL_TESTS) requireExisting(packageDir, path);
     requireElements(path, targets);
@@ -139,7 +157,10 @@ function expandElements({ elements, layers }, packageDir) {
  * One policy per element and one for its tests. The plugin applies the last matching policy, so
  * the general allowances come first and the ban on importing tests comes last.
  */
-function dependencyPolicies(elements, { deepImports, testsMayImport, refusedPackages }) {
+function dependencyPolicies(
+  elements,
+  { deepImports, testsMayImport, refusedPackages, allowedPackages, allowedTestPackages },
+) {
   const isFile = (path) => elements.get(path).isFile;
   const source = (path) =>
     isFile(path) ? { file: { categories: path } } : { element: { type: path } };
@@ -166,11 +187,25 @@ function dependencyPolicies(elements, { deepImports, testsMayImport, refusedPack
     .filter(({ targets }) => targets.length > 0)
     .map(({ from, targets }) => ({ from, allow: { to: targets.map(target) } }));
 
+  const packages = (source) => ({ to: { module: { origin: ["external", "core"], source } } });
+  // An element with an allow list, its layers and its tests refuse every other package.
+  const packagePolicies = [...elements]
+    .filter(([, { owner }]) => Object.hasOwn(allowedPackages, owner))
+    .flatMap(([path, { owner }]) => [
+      { from: source(path), disallow: packages("**"), message: PACKAGE_REFUSED },
+      { from: source(path), allow: packages(allowedPackages[owner]) },
+      {
+        from: testSource(path),
+        allow: packages([...allowedPackages[owner], ...(allowedTestPackages[owner] ?? [])]),
+      },
+    ]);
+
   return [
     { allow: { dependency: { relationship: { to: "internal" } } } },
     { allow: { to: { module: { origin: ["external", "core"] } } } },
     ...elementPolicies,
     { disallow: { to: { file: { categories: TEST } } } },
+    ...packagePolicies,
     ...(refusedPackages.length > 0
       ? [
           {
@@ -190,6 +225,8 @@ function readRules(packageDir) {
     deepImports: [],
     testsMayImport: {},
     refusedPackages: [],
+    allowedPackages: {},
+    allowedTestPackages: {},
     ...JSON.parse(readFileSync(join(packageDir, RULES_FILE), "utf8")),
   };
   const paths = Object.keys(rules.elements);
