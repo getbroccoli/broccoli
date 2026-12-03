@@ -10,6 +10,7 @@ import { DocumentNode } from 'graphql';
 import { DocumentNode as DocumentNode_2 } from '@apollo/client';
 import { ErrorLike } from '@apollo/client';
 import { MutationUpdaterFunction } from '@apollo/client';
+import { ObservableQuery } from '@apollo/client';
 import { OperationVariables } from '@apollo/client';
 import { TypedDocumentNode } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
@@ -63,7 +64,7 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(d
 export { useQuery }
 
 // @public
-export function useRefetchOnFocus(refetch: () => Promise<unknown>): void;
+export function useRefetchOnFocus(query: Pick<ObservableQuery, "getCurrentResult" | "refetch">): void;
 
 // @public (undocumented)
 type ValueOf<T> = T[Exclude<keyof T, "__typename">];
