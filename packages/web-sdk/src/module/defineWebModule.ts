@@ -1,5 +1,5 @@
 import type { Icon } from "@phosphor-icons/react";
-import type { LinkProps } from "@tanstack/react-router";
+import type { LinkProps, RouteComponent, SearchMiddleware } from "@tanstack/react-router";
 
 import type { AgentPart } from "../agents";
 import type { PersonCachePart, PersonHistoryPart, PersonOverviewPart } from "../people";
@@ -8,16 +8,62 @@ import type { SetupPart } from "../setup";
 import type { EmploymentTermsPart, TermsSettingsPart } from "../terms";
 import type { TodayCardsPart } from "../today";
 
-/** Types a web module's definition, which the app's module list adds to the app's extension points. */
-export function defineWebModule(definition: WebModuleDefinition): WebModuleDefinition {
+/**
+ * Types a web module's definition, which the app's module list adds to the app's extension points
+ * and router; its pages keep their literal paths, so links to them stay typed.
+ */
+export function defineWebModule<const TPages extends readonly WebModulePage[] = []>(
+  definition: WebModuleDefinition<TPages>,
+): WebModuleDefinition<TPages> {
   return definition;
 }
 
-/** A module's web part: what it adds to the app, by extension point. */
-export interface WebModuleDefinition {
+/**
+ * A module's web part: what it adds to the app, by extension point, and its pages. A definition typed
+ * with pages must carry them, since the app types its links from that type.
+ */
+export type WebModuleDefinition<
+  TPages extends readonly WebModulePage[] = readonly WebModulePage[],
+> = WebModuleBasics &
+  ([] extends TPages ? Partial<WebModulePages<TPages>> : WebModulePages<TPages>);
+
+/** What every module's definition says. */
+export interface WebModuleBasics {
   /** The server module's id, as `enabledModules` names it. */
   id: string;
   parts: WebModuleParts;
+}
+
+/** A module definition's pages. */
+export interface WebModulePages<TPages extends readonly WebModulePage[]> {
+  /** Pages the app mounts under their frames; each answers "not found" while the module is off. */
+  pages: TPages;
+}
+
+/**
+ * Where a page mounts: in the app shell, in Settings, or at `/setup/…` beside setup's steps, with no
+ * layout around it; a setup page needs the module's setup part, whose step id is the module's id.
+ */
+export type PageFrame = "app" | "settings" | "setup";
+
+/** A module's page, at `path` under its frame, such as `/time-off` under Settings for `/settings/time-off`. */
+export interface WebModulePage {
+  frame: PageFrame;
+  path: `/${string}`;
+  /** Reads the page's search parameters from the address; links to the page are typed by its result. */
+  validateSearch?: (search: Record<string, unknown>) => object;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each page's middlewares take that page's own search.
+  search?: { middlewares: readonly SearchMiddleware<any>[] };
+  /** Best loaded with `lazyRouteComponent`, so its code loads only when the page opens. */
+  component: RouteComponent;
+  /** Pages that open inside this one, which renders them in its `Outlet`. */
+  children?: readonly WebModuleChildPage[];
+}
+
+/** A page inside a module page, such as one item's panel at `/$itemId` under the list's page. */
+export interface WebModuleChildPage {
+  path: `/${string}`;
+  component: RouteComponent;
 }
 
 /** A module's part of each extension point the app offers; each is optional. */

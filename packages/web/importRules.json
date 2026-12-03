@@ -1,7 +1,13 @@
 {
   "elements": {
-    "src/main": ["src/apollo", "src/modules", "src/routeTree.gen", "src/styles.css"],
-    "src/modules": ["src/addWebModules", "src/features/timeOff"],
+    "src/main": ["src/apollo", "src/modules", "src/styles.css"],
+    "src/modules": ["src/addWebModules", "src/features/timeOff", "src/mountModulePages"],
+    "src/mountModulePages": [
+      "src/features/setup",
+      "src/lib/modules",
+      "src/routeTree.gen",
+      "src/routes"
+    ],
     "src/addWebModules": [
       "src/features/employees",
       "src/features/mcpAgents",
@@ -22,10 +28,8 @@
       "src/features/settings",
       "src/features/setup",
       "src/features/tasks",
-      "src/features/timeOff",
       "src/features/today",
       "src/i18n",
-      "src/lib/modules",
       "src/shell"
     ],
     "src/shell": [
@@ -187,5 +191,8 @@
     "src/lib/useFragmentToken": [],
     "src/lib/modules": []
   },
-  "deepImports": ["src/__generated__"]
+  "deepImports": ["src/__generated__", "src/routes"],
+  "testsMayImport": {
+    "src/mountModulePages": ["src/addWebModules", "src/__generated__"]
+  }
 }
