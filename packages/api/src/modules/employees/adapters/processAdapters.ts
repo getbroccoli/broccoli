@@ -1,7 +1,7 @@
 import { ApplicationError } from "@broccoli/sdk";
 import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import { type Employees, sortByName } from "@broccoli/sdk/employees";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import {
   type IsWorkingDay,
@@ -18,7 +18,7 @@ import { employmentRepository } from "../db";
 export function createPeopleAdapter({ employees }: { employees: Employees }): PeoplePort {
   return {
     async readPeople(tx, employeeIds) {
-      const found = sortByName((await employees.trusted(tx).read(employeeIds)).values());
+      const found = [...(await employees.trusted(tx).read(employeeIds)).values()];
       const startDates = await employmentRepository(tx).findStartDates(found.map(({ id }) => id));
       return new Map(
         found.map(({ id, firstName }) => [

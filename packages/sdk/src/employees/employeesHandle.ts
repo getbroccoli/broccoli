@@ -8,7 +8,7 @@ import type { TermsMembership } from "./workingPatternTimeline";
 
 /** Other modules read, set up and lock employees through this: checked by default, trusted by name. */
 export interface Employees {
-  /** Each employee among `employeeIds` the caller may read, by id; missing and unreadable ids are left out. */
+  /** Each employee among `employeeIds` the caller may read, by lowercase id; missing and unreadable ids are left out. */
   read(ctx: SecurityContext, employeeIds: readonly string[]): Promise<Map<string, Employee>>;
   /** One page of the employees the caller may read, by name. */
   list(ctx: SecurityContext, args: PageArgs): Promise<Connection<Employee>>;
@@ -21,7 +21,7 @@ export interface Employees {
   trusted(tx: Tx): TrustedEmployees;
 }
 
-/** What `Employees.trusted(tx)` offers: every employee, in the caller's transaction. */
+/** What `Employees.trusted(tx)` offers: every employee, in the caller's transaction, by stored lowercase ids. */
 export interface TrustedEmployees {
   /** Each existing employee among `employeeIds`, by id. */
   read(employeeIds: readonly string[]): Promise<Map<string, Employee>>;
