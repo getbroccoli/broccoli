@@ -5,23 +5,23 @@
 ```ts
 
 // @public
-export type BankHolidayCalendar = "ENGLAND_AND_WALES" | "NORTHERN_IRELAND" | "SCOTLAND";
+export type BankHolidayCalendar = 'ENGLAND_AND_WALES' | 'NORTHERN_IRELAND' | 'SCOTLAND';
 
 // @public
 export type RuleSource =
 /** The terms the person is on. */
-"FROM_THEIR_TERMS" |
+'FROM_THEIR_TERMS' |
 /** Set for the person alone, on top of their terms. */
-"THEIR_OWN";
+'THEIR_OWN';
 
 // @public
 export type SetupInviteAudience =
 /** The people who manage someone among those setup adds. */
-"ADMINS_AND_MANAGERS" |
+'ADMINS_AND_MANAGERS' |
 /** Everyone setup adds. */
-"EVERYONE" |
+'EVERYONE' |
 /** Nobody: the owner is the only admin. */
-"ONLY_ADMINS";
+'ONLY_ADMINS';
 
 // (No @packageDocumentation comment for this package)
 
