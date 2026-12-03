@@ -49,6 +49,30 @@ test("the owner sets own rules, returns to the terms and cancels that return thr
   });
 });
 
+test("setting own rules with an uppercase employee id answers with the person", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const employee = await env.seed.employee({ startDate: "2024-03-01" });
+  const types = await browser.graphql(TIME_OFF_TYPES);
+  const { data } = (await types.json()) as TimeOffTypesResponse;
+  const annual = data.timeOffSettings.timeOffTypes.find(
+    ({ timeOffType }) => timeOffType.name === "Annual leave",
+  )!.timeOffType;
+  const nextYear = Number(todayInLondon().slice(0, 4)) + 1;
+
+  const response = await browser.graphql(SET_OWN_RULES, {
+    input: {
+      employeeId: employee.id.toUpperCase(),
+      timeOffTypeId: annual.id,
+      startDate: `${nextYear}-01-01`,
+      rules: twentyFiveDays,
+    },
+  });
+
+  expect(await response.json()).toEqual({
+    data: { timeOff: { setOwnRules: { employee: { id: employee.id }, error: null } } },
+  });
+});
+
 test("an employee cannot set own rules through GraphQL", async ({ env }) => {
   const owner = await env.signInAsOwner();
   const types = await owner.browser.graphql(TIME_OFF_TYPES);

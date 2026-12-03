@@ -225,9 +225,6 @@ export function planOrRefusal<R extends Assignment>(rows: readonly R[], isReplac
 export function rowsAfterPlan(rows: readonly Assignment[], plan: AssignmentPlan, input: Pick<Assignment, "versionId" | "owner">): Assignment[];
 
 // @public
-export type RuleSource = "from_their_terms" | "their_own";
-
-// @public
 export const SETUP_START_DATE: CalendarDate;
 
 // @public

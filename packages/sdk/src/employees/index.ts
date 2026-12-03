@@ -38,7 +38,7 @@ export type { Assignment, AssignmentOwner, AssignmentPlan, VersionStatus } from 
 export type { Employee, EmploymentPeriod } from "./employee";
 export type { Employees, SetUpTerms, TermsMovePreview, TrustedEmployees } from "./employeesHandle";
 export type { OwnStretch } from "./ownStretches";
-export type { PersonTimeline, PersonVersion, RuleSource } from "./personTimeline";
+export type { PersonTimeline, PersonVersion } from "./personTimeline";
 export type { StandardWorkingWeek } from "./standardWorkingWeek";
 export type { PartReach, TermsPartPort, TermsPartPublish } from "./termsPart";
 export type { TermsSetup, TermsSetupInput } from "./termsSetup";

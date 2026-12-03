@@ -215,22 +215,20 @@ async function nameOwners(
     owners.flatMap(({ owner }) => ("termsId" in owner ? [owner.termsId] : [])),
   );
   const people = await employees.read(
-    owners.flatMap(({ owner }) => ("employeeId" in owner ? [owner.employeeId] : [])),
+    owners.flatMap(({ owner, reachedIds }) => [
+      ...("employeeId" in owner ? [owner.employeeId] : []),
+      ...reachedIds,
+    ]),
   );
-  const named = [];
-  for (const { owner, versionIds, reachedIds } of owners) {
-    const person = "employeeId" in owner ? people.get(owner.employeeId) : null;
-    named.push({
-      owner,
-      name:
-        "termsId" in owner
-          ? termsNames.get(owner.termsId)!
-          : `${person!.firstName} ${person!.lastName}`,
-      versionIds,
-      reached: sortByName((await employees.read([...reachedIds])).values()),
-    });
-  }
-  return named;
+  return owners.map(({ owner, versionIds, reachedIds }) => ({
+    owner,
+    name:
+      "termsId" in owner
+        ? termsNames.get(owner.termsId)!
+        : `${people.get(owner.employeeId)!.firstName} ${people.get(owner.employeeId)!.lastName}`,
+    versionIds,
+    reached: sortByName([...reachedIds].flatMap((id) => people.get(id) ?? [])),
+  }));
 }
 
 /** The owners Publish is asked for: each names one employee or one set of terms. */

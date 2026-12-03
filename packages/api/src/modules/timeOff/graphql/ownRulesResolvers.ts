@@ -16,8 +16,9 @@ export function ownRulesResolvers({ ownRules, employees }: OwnRulesServices) {
   const payload = (context: GraphqlContext, employeeId: string, change: () => Promise<void>) =>
     mutationPayload<ResolversTypes["TimeOffOwnRulesPayload"]>(async () => {
       await change();
-      const read = await employees.read(context.getActor(), [employeeId]);
-      return { employee: read.get(employeeId) ?? null };
+      // The read keys the person by their canonical id, which the input may spell in uppercase.
+      const [employee] = (await employees.read(context.getActor(), [employeeId])).values();
+      return { employee: employee ?? null };
     }, ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"]);
   return {
     setOwnRules: (_parent, { input }, context) =>

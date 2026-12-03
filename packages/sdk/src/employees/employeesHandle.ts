@@ -17,7 +17,7 @@ export interface Employees {
    * without setup access to manage the workspace.
    */
   setUpTerms(ctx: SecurityContext, tx: Tx, setup: TermsSetup): Promise<SetUpTerms>;
-  /** Runs as the system in `tx` and sees every employee: for jobs, events and locks, never a person's own call. */
+  /** Runs as the system in `tx`, past the caller's scope: never from GraphQL resolvers, MCP tools or agent tools. */
   trusted(tx: Tx): TrustedEmployees;
 }
 
@@ -32,7 +32,7 @@ export interface TrustedEmployees {
     employeeIds: readonly string[],
     move?: TermsMovePreview,
   ): Promise<Map<string, TermsMembership[]>>;
-  /** The employees on each of these terms on any date, by terms id; ids that name no terms are left out. */
+  /** Everyone with a past, current or future membership of each of these terms, by terms id; ids that name no terms are left out. */
   readTermsMemberIds(termsIds: readonly string[]): Promise<Map<string, string[]>>;
   /** Each employee's working weeks from `from` to `until`, by id: a new one wherever minutes or calendar change. */
   readWorkingWeeks(input: {

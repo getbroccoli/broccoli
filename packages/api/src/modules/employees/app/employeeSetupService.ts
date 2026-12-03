@@ -7,6 +7,7 @@ import {
   STANDARD_WEEKS,
   type StandardWorkingWeek,
   type TermsSetup,
+  type SetUpTerms,
 } from "@broccoli/sdk/employees";
 
 import { createOwnerService } from "../../../core/instance";
@@ -106,14 +107,6 @@ export interface EmployeeSetupService {
    * in the order of `input.terms`.
    */
   setUpTerms: (ctx: SecurityContext, tx: Tx, input: TermsSetup) => Promise<SetUpTerms>;
-}
-
-/** What setting up terms did. */
-export interface SetUpTerms {
-  termsIds: string[];
-  /** The employees on each terms afterwards, in the order of `termsIds`. */
-  memberIds: string[][];
-  createdPatternIds: string[];
 }
 
 export function createEmployeeSetupService(): EmployeeSetupService {

@@ -17,7 +17,7 @@ import {
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import { type PolicyVersion, refuseCountsChangesMidYear, type TimeOffPolicy } from "../domain";
 import { laneKey, type Person, readPeople } from "./readPeople";
-import { ownerIds } from "./policyRules";
+import { employeesOf, ownerIds } from "./policyRules";
 
 /** What publishing one of a set of terms' unpublished policy versions from a date would do. */
 export interface PolicyPublish {
@@ -119,11 +119,7 @@ export async function readPolicyReach(
   if (!plan) {
     return [];
   }
-  const candidates =
-    "employeeId" in owner
-      ? [owner.employeeId]
-      : ((await employees.trusted(tx).readTermsMemberIds([owner.termsId])).get(owner.termsId) ??
-        []);
+  const candidates = await employeesOf(employees, tx, owner);
   const typeId = policy.timeOffType.id;
   const after = rowsAfterPlan(lane, plan, { versionId: version.id, owner }).map((row) => ({
     ...row,
