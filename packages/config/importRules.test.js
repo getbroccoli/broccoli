@@ -167,19 +167,19 @@ test("allows static and dynamic imports of an unlisted package", () => {
 test("refuses a static import of a package the element does not list", () => {
   const messages = lintImports('import "lodash";', billingPackageRules);
 
-  expect(messages).toMatchObject([packageRefusal("lodash")]);
+  expect(messages).toMatchObject([packageRefusal("lodash", "src/billing")]);
 });
 
 test("refuses a type-only import of a package the element does not list", () => {
   const messages = lintImports('import type { Api } from "@broccoli/api";', billingPackageRules);
 
-  expect(messages).toMatchObject([packageRefusal("@broccoli/api")]);
+  expect(messages).toMatchObject([packageRefusal("@broccoli/api", "src/billing")]);
 });
 
 test("refuses a Node built-in the element does not list", () => {
   const messages = lintImports('import "node:path";', billingPackageRules);
 
-  expect(messages).toMatchObject([packageRefusal("node:path")]);
+  expect(messages).toMatchObject([packageRefusal("node:path", "src/billing")]);
 });
 
 test("allows listed packages and subpaths matching a listed pattern", () => {
@@ -199,7 +199,7 @@ test("allows listed packages and subpaths matching a listed pattern", () => {
 test("applies the package allow list inside the element's layer folders", () => {
   const messages = lintImports('import "lodash";', billingPackageRules, "src/billing/app/index.ts");
 
-  expect(messages).toMatchObject([packageRefusal("lodash")]);
+  expect(messages).toMatchObject([packageRefusal("lodash", "src/billing")]);
 });
 
 test("applies the package allow list to the element's tests", () => {
@@ -209,7 +209,7 @@ test("applies the package allow list to the element's tests", () => {
     "src/billing/billing.test.ts",
   );
 
-  expect(messages).toMatchObject([packageRefusal("lodash")]);
+  expect(messages).toMatchObject([packageRefusal("lodash", "src/billing")]);
 });
 
 test("allows an element without a package allow list to import any package", () => {
@@ -232,7 +232,7 @@ test("rejects a package allow list for a path that is not an element", () => {
 test("refuses a test-only package outside the element's tests", () => {
   const messages = lintImports('import "vitest";', billingTestPackageRules);
 
-  expect(messages).toMatchObject([packageRefusal("vitest")]);
+  expect(messages).toMatchObject([packageRefusal("vitest", "src/billing")]);
 });
 
 test("allows a test-only package in the element's tests", () => {
@@ -268,10 +268,10 @@ const billingTestPackageRules = {
   allowedTestPackages: { "src/billing": ["vitest"] },
 };
 
-function packageRefusal(source) {
+function packageRefusal(source, element) {
   return {
     ruleId: "boundaries/dependencies",
-    message: `importRules.json does not allow the package "${source}" here. If this import is intended, add it to this element's allowedPackages, or to its allowedTestPackages when only its tests use it.`,
+    message: `importRules.json does not allow the package "${source}" in "${element}". If this import is intended, add it to allowedPackages["${element}"], or to allowedTestPackages["${element}"] when only its tests use it.`,
   };
 }
 

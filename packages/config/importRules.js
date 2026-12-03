@@ -11,10 +11,11 @@ const IMPORT_REFUSED =
   `${RULES_FILE} does not allow "{{dependency.source}}" here. Import another folder through its ` +
   `index.ts, never its inner files. If this import is intended, add the target to this ` +
   `element's list in ${RULES_FILE}; tests never import test files.`;
-const PACKAGE_REFUSED =
-  `${RULES_FILE} does not allow the package "{{dependency.source}}" here. If this import is ` +
-  `intended, add it to this element's allowedPackages, or to its allowedTestPackages when only its ` +
-  `tests use it.`;
+/** Names the element whose allow lists apply, also to a file in one of its layer folders. */
+const packageRefused = (element) =>
+  `${RULES_FILE} does not allow the package "{{dependency.source}}" in "${element}". If this ` +
+  `import is intended, add it to allowedPackages["${element}"], or to ` +
+  `allowedTestPackages["${element}"] when only its tests use it.`;
 
 /**
  * Builds the ESLint config that enforces a package's `importRules.json`: what each element
@@ -193,7 +194,7 @@ function dependencyPolicies(
   const packagePolicies = [...elements]
     .filter(([, { owner }]) => Object.hasOwn(allowedPackages, owner))
     .flatMap(([path, { owner }]) => [
-      { from: source(path), disallow: packages("**"), message: PACKAGE_REFUSED },
+      { from: source(path), disallow: packages("**"), message: packageRefused(owner) },
       { from: source(path), allow: packages(allowedPackages[owner]) },
       {
         from: testSource(path),

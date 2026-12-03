@@ -5,7 +5,7 @@
 export interface ModuleDefinition<Dependencies, Contribution> {
   /** Its id, such as `timeOff`. */
   id: string;
-  /** Its package version. */
+  /** The module's own version, which need not match the package that holds it. */
   version: string;
   /** The ids of the modules whose handles `create` takes; the composition passes the handles. */
   dependsOn: readonly string[];

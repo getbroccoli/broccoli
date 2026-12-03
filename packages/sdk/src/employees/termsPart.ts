@@ -63,8 +63,8 @@ export interface TermsBase {
 /** What another module's fields on a person's employment terms read from them. */
 export interface EmploymentTermsBase {
   employeeId: string;
-  /** Set on a preview: the move the terms are read as if after. */
+  /** Set on a preview: the move the terms are read as if after, which every module's fields follow. */
   move?: TermsMovePreview;
-  /** Set on a preview: the date versions are read from. */
+  /** Set on a preview: the date versions are read from, for the current and the moved terms alike. */
   from?: CalendarDate;
 }
