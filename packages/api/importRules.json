@@ -89,7 +89,7 @@
     "src/core/graphql": ["src/core/logger", "src/core/security"],
     "src/core/security": ["src/core/auth"],
     "src/core/agentAccess": [
-      "src/core/applicationError",
+      "src/core/sendApplicationError",
       "src/core/auth",
       "src/core/instance",
       "src/core/pagination",
@@ -124,7 +124,7 @@
     "src/core/pagination": [],
     "src/core/health": ["src/core/readiness"],
     "src/core/logger": ["src/core/env"],
-    "src/core/applicationError": [],
+    "src/core/sendApplicationError": [],
     "src/core/env": ["src/utils"],
     "src/core/readiness": [],
     "src/core/secrets": [],
