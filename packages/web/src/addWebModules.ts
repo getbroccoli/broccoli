@@ -24,7 +24,7 @@ export function addWebModules(definitions: readonly WebModuleDefinition[]): void
     throw new Error(`The web module ${duplicate} is defined twice`);
   }
   for (const { id, parts } of definitions) {
-    for (const key of Object.keys(parts) as (keyof Parts)[]) {
+    for (const key of Object.keys(EXTENSION_POINTS) as (keyof Parts)[]) {
       const part = parts[key];
       if (part !== undefined) addPart(key, id, part);
     }

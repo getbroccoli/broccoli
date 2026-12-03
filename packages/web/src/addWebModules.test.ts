@@ -57,6 +57,15 @@ it("preserves the settings menu when a module only adds an app menu part", () =>
   expect(settingsMenuItems.allParts()).toEqual(before);
 });
 
+it("ignores a part no extension point takes", () => {
+  const parts = { appMenu: [{ to: "/time-off" as const, label: "Reviews" }], preview: true };
+  const reviews = defineWebModule({ id: "reviews", parts });
+
+  addWebModules([reviews]);
+
+  expect(appMenuItems.partsOf(new Set(["reviews"]))).toEqual([reviews.parts.appMenu]);
+});
+
 it("refuses duplicate module ids before adding either menu part", () => {
   const balances = menuModule("allowances", "Balances");
   const adjustments = menuModule("allowances", "Adjustments");
