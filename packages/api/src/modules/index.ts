@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+
 import type { AgentToolPart } from "@broccoli/sdk/agents";
 import type { Decisions } from "@broccoli/sdk/ai";
 import type { Approvals } from "@broccoli/sdk/approvals";
@@ -18,7 +19,7 @@ import {
 } from "../core/instance";
 import type { MigrationJournal } from "../core/db";
 import type { Deployment } from "../core/env";
-import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
+import { type BuiltInModuleManifest, type Modules, startOrder } from "../core/moduleManifest";
 import {
   APPROVAL_TRIGGERING_EVENTS,
   approvalsModule,
@@ -65,8 +66,8 @@ import { collectRegistrations } from "../utils";
 /** A module a build may leave out, as the server lists it. */
 export interface OptionalModule {
   definition: ModuleDefinition<OptionalModuleDependencies, OptionalModuleContribution>;
-  /** Its own migrations, applied after core's. */
-  migrations: MigrationJournal;
+  /** Its own migrations, applied after core's; a module without tables has none. */
+  migrations?: MigrationJournal;
 }
 
 /** What an optional module's `create` may take: the core's services and its hosts' handles. */
@@ -85,7 +86,9 @@ export type OptionalModuleDependencies = ModuleDependencies & {
 /** What an optional module adds: its manifest, its record types and its parts of the modules it extends. */
 export interface OptionalModuleContribution extends ModuleManifest {
   recordTypes?: RecordTypeRegistry;
-  parts: {
+  /** The handles it offers the modules that depend on it, which get them under its id. */
+  exports?: object;
+  parts?: {
     setup: SetupPart;
     demo: DemoPart;
     reset: ResetPart;
@@ -147,21 +150,28 @@ export function createModules(
   const approvals = createApprovalService({
     processes: { cancelRunOfRecord: (tx, cancel) => processes.cancelRunOfRecord(tx, cancel) },
   });
-  const optionalModules = modules.map(({ definition }) =>
-    definition.create({
-      ...core,
-      employees,
-      bankHolidays,
-      approvals,
-      tasks,
-      records,
-      decisions: aiSettings.decisions,
-      perRequest,
-      readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
-    }),
-  );
+  // The modules built into the API that an optional module may depend on, by id.
+  const builtIns = { employees, bankHolidays, approvals, tasks, records };
+  // What every optional module gets, beside the exports of the modules it depends on.
+  const shared: OptionalModuleDependencies = {
+    ...core,
+    ...builtIns,
+    decisions: aiSettings.decisions,
+    perRequest,
+    readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
+  };
+  const ordered = startOrder(modules, Object.keys(shared), Object.keys(builtIns));
+  const created = new Map<string, OptionalModuleContribution>();
+  for (const { definition } of ordered) {
+    const providers = definition.dependsOn.flatMap((id) => {
+      const provider = created.get(id);
+      return provider ? [[id, provider.exports] as const] : [];
+    });
+    created.set(definition.id, definition.create({ ...shared, ...Object.fromEntries(providers) }));
+  }
+  const optionalModules = [...created.values()];
   // What the optional modules the build runs add to the modules they extend.
-  const moduleParts = optionalModules.map(({ parts }) => parts);
+  const moduleParts = optionalModules.flatMap(({ parts }) => (parts ? [parts] : []));
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
@@ -280,6 +290,6 @@ export function createModules(
     addApprovedPeople: importServices.addApprovedPeople,
     employeeDirectory: employeeDirectory(core.orm),
     passwordResetEmail,
-    migrations: modules.map(({ migrations }) => migrations),
+    migrations: ordered.flatMap(({ migrations }) => (migrations ? [migrations] : [])),
   };
 }

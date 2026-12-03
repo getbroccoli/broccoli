@@ -1,6 +1,7 @@
 import type { BetterAuthPlugin } from "better-auth";
 import type express from "express";
-import type { ModuleManifest } from "@broccoli/sdk/module";
+import { satisfies } from "semver";
+import { type ModuleDefinition, type ModuleManifest, SDK_VERSION } from "@broccoli/sdk/module";
 import type { EmployeeDirectory } from "@broccoli/sdk/security";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
@@ -43,4 +44,56 @@ export interface Modules {
   passwordResetEmail: Pick<PasswordResetEmailService, "queue">;
   /** The optional modules' own migrations, applied after core's. */
   migrations: readonly MigrationJournal[];
+}
+
+/**
+ * A build's optional modules, each after the modules it depends on; refuses a module whose id is
+ * taken, one built for another SDK, one that depends on a module the build does not run, and
+ * modules in a cycle.
+ */
+export function startOrder<Module extends { definition: ModuleDefinition<never, unknown> }>(
+  modules: readonly Module[],
+  sharedKeys: readonly string[],
+  builtInIds: readonly string[],
+) {
+  const byId = new Map(modules.map((module) => [module.definition.id, module]));
+  for (const module of modules) {
+    const { definition } = module;
+    // Its exports reach dependants under its id, so the id must not replace a handle they get.
+    if (sharedKeys.includes(definition.id) || byId.get(definition.id) !== module) {
+      throw new Error(
+        `Module ${definition.id} has the id of another module or of a handle Broccoli passes to modules.`,
+      );
+    }
+    if (!satisfies(SDK_VERSION, definition.sdkRange)) {
+      throw new Error(
+        `Module ${definition.id} was built for SDK ${definition.sdkRange}, but this build has SDK ${SDK_VERSION}.`,
+      );
+    }
+    const missing = definition.dependsOn.find((id) => !byId.has(id) && !builtInIds.includes(id));
+    if (missing) {
+      throw new Error(
+        `Module ${definition.id} depends on ${missing}, which this build does not run.`,
+      );
+    }
+  }
+  const ordered: Module[] = [];
+  const visiting: string[] = [];
+  const visit = (module: Module) => {
+    const { id, dependsOn } = module.definition;
+    if (ordered.includes(module)) return;
+    if (visiting.includes(id)) {
+      const cycle = [...visiting.slice(visiting.indexOf(id)), id].join(" → ");
+      throw new Error(`Modules depend on each other in a cycle: ${cycle}.`);
+    }
+    visiting.push(id);
+    for (const dependency of dependsOn) {
+      const provider = byId.get(dependency);
+      if (provider) visit(provider);
+    }
+    visiting.pop();
+    ordered.push(module);
+  };
+  modules.forEach(visit);
+  return ordered;
 }
