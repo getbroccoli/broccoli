@@ -14,6 +14,6 @@ export default defineConfig(
   optionalModuleConfig({
     id: "timeOff",
     folder: "src/modules/timeOff/**",
-    entryPoints: ["src/modules/index.ts", "src/modules/enabledModules.ts"],
+    entryPoints: ["src/modules/index.ts"],
   }),
 );

@@ -62,7 +62,7 @@ export async function startGraphqlApi(
     introspection: false,
     includeStacktraceInErrorResponses: false,
     formatError,
-    // main.ts owns SIGINT and SIGTERM.
+    // The server's main.ts owns SIGINT and SIGTERM.
     stopOnTerminationSignals: false,
     plugins: [
       ApolloServerPluginLandingPageDisabled(),

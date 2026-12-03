@@ -1,20 +1,22 @@
-# The Broccoli image: the API, the built web app and the migrations.
+# The Broccoli image: the server with the API, the built web app and the migrations.
 # Build from the repository root: docker build -f packages/api/Dockerfile .
 
 FROM node:24.21.0-bookworm AS build
 WORKDIR /repo
 # Corepack installs the pnpm version pinned in package.json. `deploy --legacy`
-# copies the API's workspace dependencies, such as the SDK, with their build.
+# copies the server's workspace dependencies, such as the API and the SDK, with their build.
 RUN corepack enable
 COPY . .
+# The link keeps the external agent code command at the path its instructions give.
 RUN pnpm install --frozen-lockfile \
   && pnpm build \
-  && pnpm --filter @broccoli/api deploy --legacy --prod /out/api
+  && pnpm --filter @broccoli/server deploy --legacy --prod /out/server \
+  && ln -s ../node_modules/@broccoli/api/dist/externalAgentCode.js /out/server/dist/externalAgentCode.js
 
 FROM node:24.21.0-bookworm-slim
 ENV NODE_ENV=production PORT=3000 WEB_DIR=/app/web
-WORKDIR /app/api
-COPY --from=build /out/api ./
+WORKDIR /app/server
+COPY --from=build /out/server ./
 COPY --from=build /repo/packages/web/dist /app/web
 # A new named volume copies this folder's owner, so the app can write its secrets.
 RUN mkdir /data && chown node:node /data

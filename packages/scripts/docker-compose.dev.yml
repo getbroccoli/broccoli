@@ -23,7 +23,7 @@ services:
 
   api:
     <<: *dev-service
-    working_dir: /repo/packages/api
+    working_dir: /repo/packages/server
     # Modules read their SDL and the agent's approval card at startup, so a changed .graphql or
     # .html file restarts the API too.
     command:
@@ -31,14 +31,14 @@ services:
         node_modules/.bin/tsx,
         watch,
         --include,
-        "src/**/*.graphql",
+        "../api/src/**/*.graphql",
         --include,
-        "src/**/*.html",
+        "../api/src/**/*.html",
         src/main.ts,
       ]
     environment:
       DATABASE_URL: postgres://broccoli@postgres:5432/broccoli
-      # Workspace packages such as the SDK run from their source, like the API's own code.
+      # Workspace packages such as the API and the SDK run from their source.
       NODE_OPTIONS: --conditions=development
       LOG_LEVEL: ${LOG_LEVEL:-}
       BROCCOLI_MODE: ${BROCCOLI_MODE:-}
