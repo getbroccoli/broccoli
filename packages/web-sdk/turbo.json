@@ -6,9 +6,10 @@
       // Codegen reads only its config and the API's generated schema, so a component edit keeps the app's codegen cached.
       "inputs": ["codegen.ts"]
     },
-    "build": {
-      // The build needs the generated core types, not the API's own build.
-      "dependsOn": ["codegen"]
-    }
+    // These need the generated core types, not the API's own build or typecheck.
+    "build": { "dependsOn": ["codegen"] },
+    "typecheck": { "dependsOn": ["codegen"] },
+    "lint": { "dependsOn": ["codegen"] },
+    "test": { "dependsOn": ["codegen"] }
   }
 }
