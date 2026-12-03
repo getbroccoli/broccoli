@@ -1,6 +1,7 @@
 import type { RecordHistoryQuery } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";
 import { addDays, calendarDayOf, utcDay } from "@/lib/calendarDay";
+import { extensionPoint } from "@/lib/modules";
 import { sentenceCase } from "@/lib/sentenceCase";
 
 import type { RecordDescription } from "../recordDescription";
@@ -96,8 +97,13 @@ export function shownValues(
 export function causeLabel(kind: string): string | null {
   if (kind === "EDITED_DIRECTLY") return null;
   const known = KNOWN_CAUSES[kind];
-  return known ? t(known) : sentenceCase(kind);
+  if (known) return t(known);
+  const fromModule = historyCauses.allParts().find((causes) => Object.hasOwn(causes, kind));
+  return fromModule?.[kind] ?? sentenceCase(kind);
 }
+
+/** How modules' causes of history lines read, by cause, whether the build runs them or not. */
+export const historyCauses = extensionPoint<Record<string, string>>("history causes");
 
 /** Who made a change, in words: "You" for the reader's own changes. */
 export function authorName(author: HistoryLine["author"], readerId: string): string {
@@ -125,7 +131,6 @@ const KNOWN_CAUSES: Partial<Record<string, MessageKey>> = {
   INVITE_SENT: "records.history.cause.inviteSent",
   INVITE_CANCELLED: "records.history.cause.inviteCancelled",
   INVITE_ACCEPTED: "records.history.cause.inviteAccepted",
-  TIME_OFF_TURNED_ON: "records.history.cause.timeOffTurnedOn",
 };
 
 function dayLabel(day: string, today: string, yesterday: string): string {

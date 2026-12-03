@@ -15,20 +15,34 @@ import {
 } from "graphql";
 
 /**
- * ESLint config for a module a build may leave out (docs/architecture.md): every GraphQL document
- * outside its own folder validates against the schema without its SDL, with the fragments it
- * spreads, so none selects the module's fields, types or enum values.
- * @param {{ schema: string; moduleSdl: string; moduleDocuments: string; mixedDocuments?: string[] }} options
- *   Globs: the API's SDL, the module's SDL among it, the module's own documents, and documents of
- *   other features that still mix the module in until they move.
+ * ESLint config for a module a build may leave out (docs/architecture.md): outside its own folder,
+ * every GraphQL document validates against the schema without its SDL, with the fragments it
+ * spreads, so none selects the module's fields, types or enum values; and no code names the
+ * module's id, so other features take its parts through their extension points.
+ * @param {{ id: string; schema: string; moduleSdl: string; folder: string; entryPoints: string[] }} options
+ *   The module's id; globs: the API's SDL, the module's SDL among it, the module's own folder,
+ *   and the files that may still name it, such as the module list and its routes.
  */
-export function moduleDocumentsConfig({ schema, moduleSdl, moduleDocuments, mixedDocuments = [] }) {
-  return {
-    files: ["src/**/*.graphql"],
-    ignores: [moduleDocuments, ...mixedDocuments],
-    plugins: { broccoli: { rules: { "module-documents": moduleDocumentsRule } } },
-    rules: { "broccoli/module-documents": ["error", { schema, moduleSdl }] },
+export function optionalModuleConfig({ id, schema, moduleSdl, folder, entryPoints }) {
+  const plugins = {
+    "broccoli-modules": {
+      rules: { "module-documents": moduleDocumentsRule, "module-id": moduleIdRule },
+    },
   };
+  return [
+    {
+      files: ["src/**/*.graphql"],
+      ignores: [folder],
+      plugins,
+      rules: { "broccoli-modules/module-documents": ["error", { schema, moduleSdl }] },
+    },
+    {
+      files: ["src/**/*.{ts,tsx}"],
+      ignores: [folder, ...entryPoints],
+      plugins,
+      rules: { "broccoli-modules/module-id": ["error", { id }] },
+    },
+  ];
 }
 
 /**
@@ -155,3 +169,24 @@ function withSpreadFragments(definitions, fragments) {
   }
   return all;
 }
+
+/** Reports the module's id as a literal: a feature it extends declares an extension point instead. */
+export const moduleIdRule = {
+  meta: {
+    type: "problem",
+    schema: [{ type: "object", properties: { id: { type: "string" } }, required: ["id"] }],
+  },
+  create(context) {
+    const { id } = context.options[0];
+    return {
+      Literal(node) {
+        if (node.value === id) {
+          context.report({
+            node,
+            message: `Only the ${id} module and its entry points name it; take its parts through an extension point.`,
+          });
+        }
+      },
+    };
+  },
+};

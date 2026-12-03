@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { formatCalendarDate } from "@/lib/formatDate";
 
-import { causeLabel, groupByDay, summaryOf } from "./historyLines";
+import { causeLabel, groupByDay, historyCauses, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
 
 it("groups consecutive lines by day without changing their order", () => {
@@ -335,3 +335,9 @@ const termsDescription: RecordDescription = {
     EDITED_DIRECTLY: "records.history.createdAs",
   },
 };
+
+it("names a cause a module added, whether the build runs the module or not", () => {
+  historyCauses.add("leave", { LEAVE_TURNED_ON: "Leave turned on" });
+
+  expect(causeLabel("LEAVE_TURNED_ON")).toBe("Leave turned on");
+});

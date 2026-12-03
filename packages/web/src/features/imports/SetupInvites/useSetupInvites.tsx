@@ -5,10 +5,9 @@ import {
   type SetupInviteAudience,
   SetupInviteesDocument,
   type SetupPersonFragment,
-  type TurnOnTimeOffInput,
 } from "@/__generated__/graphql";
 import { toastSentInvites } from "@/features/invites";
-import { type SetupInviteSearch, type SetupPart, setupParts } from "@/features/setup";
+import { finishInputOf, type SetupInviteSearch, setupParts } from "@/features/setup";
 
 import { type Links, LinksDialog } from "./LinksDialog";
 
@@ -38,8 +37,6 @@ export interface SetupInvites {
     ownerEmployeeKey: string | null;
     inviteAudience: SetupInviteAudience;
     inviteNote: string | null;
-    /** Left out in a build without time off, whose setup input has no such field. */
-    timeOff?: TurnOnTimeOffInput | null;
   } & Record<string, unknown>;
   /** Waits until the owner has copied the links, or toasts how many emails went. */
   finish: (invites: readonly SentSetupInvite[]) => Promise<void>;
@@ -97,12 +94,4 @@ export function useSetupInvites(
     finish,
     linksDialog: <LinksDialog links={links} />,
   };
-}
-
-/**
- * What the modules the build runs chose on their own setup pages, for the finish; a choice kept
- * from a build with a module never reaches one without, whose setup input has no such field.
- */
-function finishInputOf(parts: readonly SetupPart[]): Record<string, unknown> {
-  return Object.fromEntries(parts.flatMap((part) => Object.entries(part.finishInput())));
 }

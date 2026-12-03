@@ -17,7 +17,7 @@ export function PageItem({ page: { title, state } }: { page: PageView }) {
         state === "later" && "text-muted-foreground",
       )}
     >
-      <span className="truncate">{t(title)}</span>
+      <span className="truncate">{title}</span>
       {state === "done" && (
         <>
           <Check size={12} weight="bold" className="ml-auto shrink-0 text-brand-deep" aria-hidden />

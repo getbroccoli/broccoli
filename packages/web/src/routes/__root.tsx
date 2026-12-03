@@ -1,7 +1,7 @@
 import type { ApolloClient } from "@apollo/client";
 import { createRootRouteWithContext, Outlet, redirect } from "@tanstack/react-router";
 
-import { readSession, setupStepPage } from "@/features/setup";
+import { readSession, setupParts, setupStepPage } from "@/features/setup";
 import { NotFoundPage, UnreachablePage } from "@/shell";
 
 export interface RouterContext {
@@ -13,7 +13,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: async ({ context, location }) => {
     const { me, setup, enabledModules: modules } = await readSession(context.apolloClient);
     const enabledModules: ReadonlySet<string> = new Set(modules.map(({ id }) => id));
-    const setupFlow = { mode: setup.mode, hasOwner: !!me, enabledModules };
+    const modulePages = setupParts.partsOf(enabledModules).map(({ page }) => page);
+    const setupFlow = { mode: setup.mode, hasOwner: !!me, modulePages };
     // Another browser holds setup: this one sees only that, and only then.
     const heldElsewhere = setup.holder === "ANOTHER_DEVICE";
     if (heldElsewhere !== (location.pathname === SETUP_IN_PROGRESS)) {

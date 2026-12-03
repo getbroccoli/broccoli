@@ -274,5 +274,4 @@ export const setupEn = {
   "setup.review.uncheckedOne": "1 value was not checked; the first source’s is used.",
   "setup.review.noneReady":
     "No one is ready to add. Fix the highlighted details, or go back to add a source.",
-  "setup.timeOff.step": "Company defaults",
 } as const;

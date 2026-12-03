@@ -130,4 +130,5 @@ export const appEn = {
   "mcpAgents.activity.previewLeave": "Worked out a leave request",
   "mcpAgents.activity.requestLeave": "Asked for leave",
   "changeTerms.noWorkingWeek": "Their own time off counts no days until they have a working week.",
+  "records.history.cause.timeOffTurnedOn": "Time off turned on",
 };

@@ -13,11 +13,11 @@ import {
   stepViews,
 } from "./setupSteps";
 
-/** A setup flow in a build with time off. */
+/** A setup flow in a build with a module that has its own setup page. */
 const flow = (mode: Mode, hasOwner: boolean): SetupFlow => ({
   mode,
   hasOwner,
-  enabledModules: new Set(["timeOff"]),
+  modulePages: [{ id: "extra", title: "Extra", path: "/setup/time-off" }],
 });
 
 it.each([
@@ -38,13 +38,13 @@ it.each([
   ["ai", "SELF_HOSTED", "/setup/company"],
   ["import", "SELF_HOSTED", "/setup/ai"],
   ["review", "SELF_HOSTED", "/setup/import"],
-  ["timeOff", "SELF_HOSTED", undefined],
+  ["extra", "SELF_HOSTED", undefined],
   ["who", "SELF_HOSTED", "/setup/time-off"],
   ["owner", "SELF_HOSTED", "/setup/who"],
   ["company", "MANAGED", undefined],
   ["import", "MANAGED", "/setup/company"],
   ["review", "MANAGED", "/setup/import"],
-  ["timeOff", "MANAGED", undefined],
+  ["extra", "MANAGED", undefined],
   ["who", "MANAGED", "/setup/time-off"],
   ["ready", "MANAGED", "/setup/who"],
 ] as const)("gives %s in %s the Back destination %s", (page, mode, expected) => {
@@ -56,13 +56,13 @@ it.each([
   ["ai", "SELF_HOSTED", "/setup/import"],
   ["import", "SELF_HOSTED", "/setup/import/review"],
   ["review", "SELF_HOSTED", "/setup/time-off"],
-  ["timeOff", "SELF_HOSTED", "/setup/who"],
+  ["extra", "SELF_HOSTED", "/setup/who"],
   ["who", "SELF_HOSTED", "/setup"],
   ["owner", "SELF_HOSTED", "/"],
   ["company", "MANAGED", "/setup/import"],
   ["import", "MANAGED", "/setup/import/review"],
   ["review", "MANAGED", "/setup/time-off"],
-  ["timeOff", "MANAGED", "/setup/who"],
+  ["extra", "MANAGED", "/setup/who"],
   ["who", "MANAGED", "/setup/ready"],
   ["ready", "MANAGED", "/"],
 ] as const)("continues from %s in %s to %s", (page, mode, expected) => {
@@ -72,7 +72,7 @@ it.each([
 it.each([
   ["company", "/setup/ai"],
   ["review", "/setup/time-off"],
-  ["timeOff", "/setup/who"],
+  ["extra", "/setup/who"],
   ["who", "/setup/ready"],
   ["ready", "/"],
 ] as const)("continues from %s after reset to %s", (page, destination) => {
@@ -82,7 +82,7 @@ it.each([
 it("shows setup confirmation instead of account creation after reset", () => {
   const steps = stepViews("ready", flow("SELF_HOSTED", true));
 
-  expect(steps.map(({ id }) => id)).toEqual(["company", "ai", "people", "timeOff", "who", "ready"]);
+  expect(steps.map(({ id }) => id)).toEqual(["company", "ai", "people", "extra", "who", "ready"]);
   expect(previousPage("ready", flow("SELF_HOSTED", true))).toBe("/setup/who");
 });
 
@@ -118,17 +118,17 @@ it.each([
   ["ai", "IMPORT", "SELF_HOSTED", null, true],
   ["import", "IMPORT", "SELF_HOSTED", null, true],
   ["review", "IMPORT", "SELF_HOSTED", null, true],
-  ["timeOff", "OWNER", "SELF_HOSTED", null, true],
+  ["extra", "OWNER", "SELF_HOSTED", null, true],
   ["who", "OWNER", "SELF_HOSTED", null, true],
   ["owner", "OWNER", "SELF_HOSTED", null, true],
-  ["timeOff", "READY", "SELF_HOSTED", { id: "owner" }, false],
+  ["extra", "READY", "SELF_HOSTED", { id: "owner" }, false],
   ["who", "READY", "SELF_HOSTED", { id: "owner" }, false],
   ["ready", "READY", "SELF_HOSTED", { id: "owner" }, false],
   ["company", "COMPANY", "MANAGED", { id: "owner" }, false],
   ["company", "IMPORT", "MANAGED", { id: "owner" }, false],
   ["import", "IMPORT", "MANAGED", { id: "owner" }, false],
   ["review", "IMPORT", "MANAGED", { id: "owner" }, false],
-  ["timeOff", "READY", "MANAGED", { id: "owner" }, false],
+  ["extra", "READY", "MANAGED", { id: "owner" }, false],
   ["who", "READY", "MANAGED", { id: "owner" }, false],
   ["ready", "READY", "MANAGED", { id: "owner" }, false],
 ] as const)(
@@ -285,8 +285,8 @@ it.each([
 
     expect(steps.map(({ id }) => id)).toEqual(
       mode === "SELF_HOSTED"
-        ? ["company", "ai", "people", "timeOff", "who", "owner"]
-        : ["company", "people", "timeOff", "who", "ready"],
+        ? ["company", "ai", "people", "extra", "who", "owner"]
+        : ["company", "people", "extra", "who", "ready"],
     );
     expect(steps.map(({ state }) => state)).toEqual(states);
     const people = steps.find(({ id }) => id === "people")!;
@@ -298,27 +298,27 @@ it.each([
 it.each(["SELF_HOSTED", "MANAGED"] as const)(
   "gives Time off and Who their own steps in %s",
   (mode) => {
-    const timeOff = stepViews("timeOff", flow(mode, mode === "MANAGED"));
-    expect(timeOff.map(({ id }) => id)).toEqual(
+    const views = stepViews("extra", flow(mode, mode === "MANAGED"));
+    expect(views.map(({ id }) => id)).toEqual(
       mode === "SELF_HOSTED"
-        ? ["company", "ai", "people", "timeOff", "who", "owner"]
-        : ["company", "people", "timeOff", "who", "ready"],
+        ? ["company", "ai", "people", "extra", "who", "owner"]
+        : ["company", "people", "extra", "who", "ready"],
     );
-    expect(timeOff.find(({ id }) => id === "people")).toMatchObject({ state: "done" });
-    expect(timeOff.find(({ id }) => id === "timeOff")).toMatchObject({
-      id: "timeOff",
+    expect(views.find(({ id }) => id === "people")).toMatchObject({ state: "done" });
+    expect(views.find(({ id }) => id === "extra")).toMatchObject({
+      id: "extra",
       state: "current",
       pages: [],
     });
-    expect(timeOff.find(({ id }) => id === "who")).toMatchObject({
+    expect(views.find(({ id }) => id === "who")).toMatchObject({
       id: "who",
       state: "later",
       pages: [],
     });
 
     const who = stepViews("who", flow(mode, mode === "MANAGED"));
-    expect(who.find(({ id }) => id === "timeOff")).toMatchObject({
-      id: "timeOff",
+    expect(who.find(({ id }) => id === "extra")).toMatchObject({
+      id: "extra",
       state: "done",
       pages: [],
     });

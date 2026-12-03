@@ -1,4 +1,4 @@
-import type { SetupInviteAudience, TurnOnTimeOffInput } from "@/__generated__/graphql";
+import type { SetupInviteAudience } from "@/__generated__/graphql";
 import { postJson } from "@/lib/postJson";
 
 /** How an attempt to create the owner ended, as the setup form reports it. */
@@ -26,13 +26,11 @@ export async function startSetup(): Promise<boolean> {
   }
 }
 
-/** What the owner chose on "Company defaults" and "Who uses Broccoli", sent with their account. */
+/** What the owner chose on "Who uses Broccoli", sent with their account. */
 export interface OwnerSetupChoices {
   ownerEmployeeKey: string | null;
   inviteAudience: SetupInviteAudience;
   inviteNote: string | null;
-  /** Left out in a build without time off. */
-  timeOff?: TurnOnTimeOffInput | null;
 }
 
 /** An invite setup sent; the link only when the owner copies it. */
@@ -58,14 +56,16 @@ export async function setUpOwner(
   email: string,
   password: string,
   choices: OwnerSetupChoices,
+  /** Reads what modules' setup pages chose, as the sign-up takes it; a stored choice may be stale. */
+  readModuleInput: () => Record<string, unknown>,
 ): Promise<OwnerSetupOutcome> {
   try {
     const response = await postJson("/api/auth/setup", {
       email,
       password,
       ...choices,
+      ...readModuleInput(),
       inviteAudience: AUDIENCES[choices.inviteAudience],
-      timeOff: choices.timeOff && lowerCaseTimeOff(choices.timeOff),
     });
     const body = (await response.json().catch(() => ({}))) as Partial<{
       invites: OwnerSetupInvite[];
@@ -86,24 +86,3 @@ const AUDIENCES = {
   ADMINS_AND_MANAGERS: "admins_and_managers",
   EVERYONE: "everyone",
 } as const satisfies Record<SetupInviteAudience, string>;
-
-/** The API takes the time off choice's values in lower case, as it stores them. */
-function lowerCaseTimeOff({
-  terms,
-  locationTerms,
-  defaultBankHolidayCalendar,
-}: TurnOnTimeOffInput) {
-  return {
-    terms: terms.map((entry) => ({
-      ...entry,
-      bankHolidayCalendar: entry.bankHolidayCalendar.toLowerCase(),
-      workingWeek: entry.workingWeek.toLowerCase(),
-      annualLeavePolicyKey: entry.annualLeavePolicyKey.toLowerCase(),
-    })),
-    locationTerms: locationTerms.map((entry) => ({
-      ...entry,
-      bankHolidayCalendar: entry.bankHolidayCalendar.toLowerCase(),
-    })),
-    defaultBankHolidayCalendar: defaultBankHolidayCalendar?.toLowerCase(),
-  };
-}
