@@ -1,7 +1,7 @@
 import { UserSwitch } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import { DropdownMenuItem } from "@broccoli/web-sdk/ui";
 
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { t } from "@/i18n";
 
 import { actAs } from "./actingAsApi";

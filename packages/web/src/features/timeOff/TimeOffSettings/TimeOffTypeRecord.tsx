@@ -1,21 +1,22 @@
 import { DotsThree, X } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  SheetClose,
+  SheetTitle,
+} from "@broccoli/web-sdk/ui";
 
 import {
   ChangeTimeOffTypeDocument,
   TimeOffSettingsDocument,
   type TimeOffSettingsQuery,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { SheetClose, SheetTitle } from "@/components/ui/sheet";
 import { t } from "../i18n";
 
 import { DeleteTimeOffTypeDialog } from "./DeleteTimeOffTypeDialog";

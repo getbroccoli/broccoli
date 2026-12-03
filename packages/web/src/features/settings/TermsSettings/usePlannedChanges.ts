@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { rowBefore, weekSummary } from "@broccoli/web-sdk/terms";
 
 import { CancelTermsWorkingWeekChangeDocument } from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { t } from "@/i18n";
 
 import { peopleText } from "./termsDraft";
 import { TERMS_REFETCH, type Terms } from "./termsQueries";
-import { rowBefore, weekSummary } from "@/features/termsDisplay";
 
 /** A planned change waiting for "Cancel change" to be confirmed, with what stays once it goes. */
 type PlannedChange = { assignmentId: string; body: string };

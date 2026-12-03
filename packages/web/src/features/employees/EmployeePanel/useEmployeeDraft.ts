@@ -2,6 +2,7 @@
 import { useApolloClient } from "@apollo/client/react";
 import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
 
 import {
   SetPermissionProfilesDocument,
@@ -11,7 +12,6 @@ import {
   type EmployeePanel_EmployeeFragment,
   type PermissionProfile,
 } from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { addHistoryLine } from "@/features/records";
 import { t, type MessageKey } from "@/i18n";
 

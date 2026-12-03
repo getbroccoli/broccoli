@@ -1,5 +1,5 @@
-import { useQuery } from "@apollo/client/react";
-import { useRouteContext } from "@tanstack/react-router";
+import { useQuery } from "@broccoli/web-sdk/data";
+import { useRouteContext } from "@broccoli/web-sdk/router";
 import { useState } from "react";
 
 import {

@@ -1,4 +1,4 @@
-import { cn } from "@/lib/class-names";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import { type RequestEnding, statusLabel, type TimeOffStatus } from "../timeOffRequestText";
 

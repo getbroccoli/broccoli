@@ -1,5 +1,6 @@
+import { OptionCard } from "@broccoli/web-sdk/ui";
+
 import type { BankHolidayCalendar } from "@/__generated__/graphql";
-import { OptionCard } from "@/components/form";
 
 import { NATIONS } from "./timeOffOptions";
 import { t } from "../i18n";

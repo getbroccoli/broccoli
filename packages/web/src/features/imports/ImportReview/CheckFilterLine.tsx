@@ -1,4 +1,5 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@broccoli/web-sdk/ui";
+
 import { t } from "@/i18n";
 
 import { type EmployeeFieldKey, pluralLabel } from "./employeeFields";

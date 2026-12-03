@@ -1,21 +1,20 @@
 import { CalendarBlank } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-
-import type { EmploymentTermsStackQuery } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 import {
-  calendarName,
   companyToday,
   DAY_FIELDS,
   DAY_NAMES,
+  DraftPill,
   hoursOf,
   plannedWeekLine,
   splitVersions,
   weekSummary,
-  DraftPill,
-} from "@/features/termsDisplay";
+} from "@broccoli/web-sdk/terms";
+import { Button, cn } from "@broccoli/web-sdk/ui";
+
+import type { EmploymentTermsStackQuery } from "@/__generated__/graphql";
+import { t } from "@/i18n";
+import { calendarName } from "@/features/termsDisplay";
 
 type Terms = NonNullable<EmploymentTermsStackQuery["terms"]>;
 type Version = Terms["workingWeek"][number];

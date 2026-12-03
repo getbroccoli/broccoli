@@ -1,6 +1,7 @@
+import { formatCalendarDate } from "@broccoli/web-sdk/format";
+
 import type { RecordDescription } from "@/features/records";
 import { t } from "@/i18n";
-import { formatCalendarDate } from "@/lib/formatDate";
 
 import type { EmployeeFieldKey } from "./employeeDraft";
 import { employeeChangeSentence } from "./employeeHistoryText";

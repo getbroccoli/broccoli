@@ -1,14 +1,18 @@
-import { useQuery } from "@apollo/client/react";
+import { usePayloadMutation, useQuery } from "@broccoli/web-sdk/data";
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+  companyToday,
+  type SettingsTerms,
+  splitVersions,
+  type TermsSectionEdit,
+} from "@broccoli/web-sdk/terms";
 
 import {
   SaveTermsTimeOffRulesDocument,
   TermsTimeOffDocument,
   type TimeOffRulesInput,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { companyToday, splitVersions } from "@/features/termsDisplay";
 
 import { t } from "../i18n";
 import { TERMS_TIME_OFF_REFETCH, type TimeOffRow } from "./termsTimeOffQueries";
@@ -21,7 +25,6 @@ import {
 } from "./termsRulesDraft";
 import { ruleLine } from "../Rules/rulesText";
 import { rulesInputOf } from "../Rules/rulesValues";
-import { type SettingsTerms, type TermsSectionEdit } from "@/features/settings";
 
 /** A type's rules open for editing on a set of terms, with the form. */
 type OpenRules = { timeOffTypeId: string; draft: RulesDraft };

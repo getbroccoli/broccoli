@@ -1,10 +1,8 @@
 import { useRef, type ReactNode } from "react";
+import { cn, Toaster } from "@broccoli/web-sdk/ui";
 
-import { Toaster } from "@/components/ui/sonner";
 import { ActingAsBanner } from "@/features/actingAs";
 import { DemoBanner } from "@/features/demo";
-
-import { cn } from "@/lib/class-names";
 
 import { LeftNav } from "./LeftNav";
 import { useFocusHeadingOnNavigation } from "./useFocusHeadingOnNavigation";

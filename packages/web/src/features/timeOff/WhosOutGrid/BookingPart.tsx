@@ -1,4 +1,4 @@
-import { cn } from "@/lib/class-names";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import type { BarPart } from "../barParts";
 import { bookingTooltip } from "../timeOffText";

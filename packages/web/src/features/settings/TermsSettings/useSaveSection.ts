@@ -1,12 +1,11 @@
 import { toast } from "sonner";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { type WeekDraft, weekOfDraft } from "@broccoli/web-sdk/terms";
 
 import { SaveTermsWorkingWeekDocument } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { weekOfDraft } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 
 import { TERMS_REFETCH, type Terms } from "./termsQueries";
-import type { WeekDraft } from "@/features/termsDisplay";
 
 /** Saving the open week as the terms' unpublished week. */
 export function useSaveSection(terms: Terms) {

@@ -1,9 +1,14 @@
+import { addDays } from "@broccoli/web-sdk/format";
+import {
+  companyToday,
+  type EmploymentTermsPart,
+  shortDate,
+  type TermsTabEdit,
+} from "@broccoli/web-sdk/terms";
+import { Button, cn } from "@broccoli/web-sdk/ui";
+
 import type { EmploymentTermsTab_TermsFragment } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { companyToday, shortDate } from "@/features/termsDisplay";
 import { t } from "@/i18n";
-import { addDays } from "@/lib/calendarDay";
-import { cn } from "@/lib/class-names";
 
 import { ChangeTermsForm } from "../../ChangeTermsForm";
 import { plannedNoTerms, termsPeriodsOn } from "./employmentTermsView";
@@ -14,7 +19,7 @@ import { TermsRows } from "./TermsRows";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
 import type { TermsChange } from "./useTermsChange";
 import { isOpen } from "./useTermsTabEdits";
-import { employmentTermsParts, type TermsTabEdit, type EmploymentTermsPart } from "../moduleParts";
+import { employmentTermsParts } from "../moduleParts";
 
 type Props = {
   employeeId: string;

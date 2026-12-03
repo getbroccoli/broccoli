@@ -1,4 +1,4 @@
-import { companyToday } from "@/features/termsDisplay";
+import { companyToday } from "@broccoli/web-sdk/terms";
 
 import { parseMonth } from "./timeOffText";
 

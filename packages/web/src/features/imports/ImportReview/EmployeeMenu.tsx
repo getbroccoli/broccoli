@@ -1,15 +1,15 @@
 import { DotsThree } from "@phosphor-icons/react";
 import { toast } from "sonner";
-
-import { ImportReviewDocument, SetEmployeeLeftOutDocument } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@broccoli/web-sdk/ui";
+
+import { ImportReviewDocument, SetEmployeeLeftOutDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 /** A row's options: leave the import employee out of Approve, or add it back. */

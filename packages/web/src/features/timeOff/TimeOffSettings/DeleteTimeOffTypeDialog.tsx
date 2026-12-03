@@ -1,7 +1,5 @@
 import { toast } from "sonner";
-
-import { DeleteTimeOffTypeDocument } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +9,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@broccoli/web-sdk/ui";
+
+import { DeleteTimeOffTypeDocument } from "@/__generated__/graphql";
 import { t } from "../i18n";
 
 import { forgetTimeOffType } from "../cache";

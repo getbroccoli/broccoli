@@ -2,6 +2,8 @@ import { Info, MapPin, X } from "@phosphor-icons/react";
 import { useBlocker } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { Button, Input, Label, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
 
 import {
   CreateLocationDocument,
@@ -9,11 +11,6 @@ import {
   type LocationSettingsQuery,
   UpdateLocationDocument,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { DiscardChangesDialog } from "@/features/employees";
 import { t } from "@/i18n";
 

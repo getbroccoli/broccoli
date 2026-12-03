@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import type { TaskRow } from "./taskText";
 

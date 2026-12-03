@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
 
 import {
   BookTimeOffDocument,
@@ -8,7 +9,6 @@ import {
   TimeOffBookingPreviewDocument,
   WhosOutDocument,
 } from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import type { DialogMode } from "../timeOffRequestText";
 
 import { forgetPersonTimeOff } from "../cache";

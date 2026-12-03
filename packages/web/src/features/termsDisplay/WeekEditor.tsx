@@ -1,12 +1,16 @@
+import {
+  DAY_NAMES,
+  type WeekDraft,
+  weekErrors,
+  weekHint,
+  type WeekVersion,
+} from "@broccoli/web-sdk/terms";
+import { cn, FieldError, Input } from "@broccoli/web-sdk/ui";
+
 import type { BankHolidayCalendar } from "@/__generated__/graphql";
-import { FieldError } from "@/components/form";
-import { Input } from "@/components/ui/input";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { calendarName } from "./calendarName";
-import { DAY_NAMES } from "./termsText";
-import { type WeekDraft, weekErrors, weekHint, type WeekVersion } from "./weekDraft";
 
 type Props = {
   draft: WeekDraft;

@@ -2,12 +2,10 @@ import { useQuery } from "@apollo/client/react";
 import { CheckSquare } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useRef } from "react";
+import { Button, Card, cn } from "@broccoli/web-sdk/ui";
 
 import { MyTasksDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { TaskAction } from "./TaskAction";
 import { dueText, isLate, needsYou, taskFact } from "./taskText";

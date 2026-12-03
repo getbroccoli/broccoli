@@ -1,0 +1,18 @@
+import type { LinkProps } from "@tanstack/react-router";
+
+/** A module's part of setup, whose own pages the owner fills before finishing. */
+export interface SetupPart {
+  /** Its own page, after Approve and before Who. */
+  page: ModuleSetupPage;
+  /** What its pages chose, added to what finishing setup sends. */
+  finishInput: () => Record<string, unknown>;
+  /** Forgets what its pages chose, once setup finishes. */
+  forget: () => void;
+}
+
+/** A module's own setup page. */
+export interface ModuleSetupPage {
+  id: string;
+  title: string;
+  path: NonNullable<LinkProps["to"]>;
+}

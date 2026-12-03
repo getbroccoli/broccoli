@@ -1,5 +1,6 @@
+import { cn } from "@broccoli/web-sdk/ui";
+
 import type { AgentActivityOutcome } from "@/__generated__/graphql";
-import { cn } from "@/lib/class-names";
 import { t } from "@/i18n";
 
 import { OUTCOME_LOOKS } from "./outcomeLooks";

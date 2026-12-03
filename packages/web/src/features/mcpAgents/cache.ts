@@ -1,6 +1,5 @@
 import type { ApolloCache } from "@apollo/client";
-
-import { evictRecord } from "@/apollo";
+import { evictRecord } from "@broccoli/web-sdk/data";
 
 /**
  * Shows the person's agent as disconnected: drops the connection they ended, and shows the

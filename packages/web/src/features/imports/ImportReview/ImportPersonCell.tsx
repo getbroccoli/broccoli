@@ -1,12 +1,12 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
+import { Avatar } from "@broccoli/web-sdk/people";
 
 import {
   ImportPersonCell_ImportEmployeeFragmentDoc,
   type ImportEmployeeIncompleteReason,
   type ImportPersonCell_ImportEmployeeFragment,
 } from "@/__generated__/graphql";
-import { Avatar } from "@/features/employees";
 import { t } from "@/i18n";
 
 import { employeeNameOf } from "./employeeFields";

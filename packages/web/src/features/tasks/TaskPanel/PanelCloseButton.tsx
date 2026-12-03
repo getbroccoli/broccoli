@@ -1,7 +1,6 @@
 import { X } from "@phosphor-icons/react";
+import { Button, SheetClose } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
-import { SheetClose } from "@/components/ui/sheet";
 import { t } from "@/i18n";
 
 /** Closes the task panel. */

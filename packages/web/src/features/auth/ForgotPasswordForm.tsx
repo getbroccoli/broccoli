@@ -2,8 +2,8 @@ import { useForm } from "@tanstack/react-form";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
+import { Button } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
 import { t, type MessageKey } from "@/i18n";
 
 import { DEFAULT_REDIRECT } from "./loginSearch";

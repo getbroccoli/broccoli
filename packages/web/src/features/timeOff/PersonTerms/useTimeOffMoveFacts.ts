@@ -1,10 +1,9 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
+import { type MoveFacts, type TermsMove, versionOn } from "@broccoli/web-sdk/terms";
 
 import { BulkTermsChangeTimeOffPreviewDocument } from "@/__generated__/graphql";
-import { versionOn } from "@/features/termsDisplay";
 
 import { useMovePreview } from "./useMovePreview";
-import { type MoveFacts, type TermsMove } from "@/features/employees";
 import { t } from "../i18n";
 
 /**

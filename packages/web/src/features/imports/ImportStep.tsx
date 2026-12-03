@@ -2,10 +2,9 @@ import { useQuery } from "@apollo/client/react";
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Button, buttonVariants, cn, Skeleton } from "@broccoli/web-sdk/ui";
 
 import { ImportStepDocument } from "@/__generated__/graphql";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useStartDemo } from "@/features/demo";
 import {
   ExternalAgentNewFiles,
@@ -14,7 +13,6 @@ import {
 } from "@/features/externalAgents";
 import { SetupStepForm, useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { uploadFile, uploadFileForExternalAgent } from "./fileApi";
 import { FileSources } from "./FileSources";

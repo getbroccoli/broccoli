@@ -1,8 +1,8 @@
 import { PencilSimple } from "@phosphor-icons/react";
 import { useState } from "react";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import type { RecordField } from "../recordDescription";
 import { FieldEditor } from "./FieldEditor";

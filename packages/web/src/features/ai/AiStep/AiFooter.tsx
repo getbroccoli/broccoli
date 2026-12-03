@@ -1,11 +1,10 @@
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
+import { Button, buttonVariants, cn } from "@broccoli/web-sdk/ui";
 
 import type { AiSource } from "@/__generated__/graphql";
-import { Button, buttonVariants } from "@/components/ui/button";
 import { useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 type Props = {
   /** The source being checked, or null when none is. */

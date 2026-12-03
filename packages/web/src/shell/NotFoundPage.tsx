@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
+import { buttonVariants } from "@broccoli/web-sdk/ui";
 
-import { buttonVariants } from "@/components/ui/button";
 import { t } from "@/i18n";
 
 import { AuthCard } from "./AuthCard";

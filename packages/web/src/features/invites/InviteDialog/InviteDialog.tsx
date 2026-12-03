@@ -1,6 +1,16 @@
 import { useQuery } from "@apollo/client/react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Label,
+} from "@broccoli/web-sdk/ui";
 
 import {
   InviteDeliveryDocument,
@@ -8,16 +18,6 @@ import {
   type InviteDelivery,
   type SignInStatusFragment,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { t, type MessageKey } from "@/i18n";
 
 import { addInviteHistoryLines } from "../cache";

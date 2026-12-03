@@ -1,12 +1,11 @@
 import { CaretDown } from "@phosphor-icons/react";
-
-import { Button } from "@/components/ui/button";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@broccoli/web-sdk/ui";
 
 import type { DialogMode } from "../timeOffRequestText";
 

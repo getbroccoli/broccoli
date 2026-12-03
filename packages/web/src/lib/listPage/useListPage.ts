@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from "react";
+import type { DataTablePager, DataTableSort } from "@broccoli/web-sdk/ui";
 
 import { applicationErrorOf } from "@/apollo";
-import type { DataTablePager, DataTableSort } from "@/components/dataTable";
 
 import { listSearchChange, type ListAction, type ListSearch } from "./listSearch";
 

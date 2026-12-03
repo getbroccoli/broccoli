@@ -1,3 +1,5 @@
+import { sharedEn } from "@broccoli/web-sdk/i18n";
+
 import { actingAsEn } from "./en/actingAs";
 import { appEn } from "./en/app";
 import { authEn } from "./en/auth";
@@ -13,14 +15,14 @@ import { recordsEn } from "./en/records";
 import { settingsEn } from "./en/settings";
 import { setupEn } from "./en/setup";
 import { setupWhoEn } from "./en/setupWho";
-import { tableEn } from "./en/table";
 import { tasksEn } from "./en/tasks";
 import { termsEn } from "./en/terms";
 import { todayEn } from "./en/today";
 import { workspaceEn } from "./en/workspace";
 
-/** English copy, one file per key prefix under `en/`. Every user-facing string is read through `t()`. */
+/** English copy: the web SDK's shared copy, and the app's own, one file per key prefix under `en/`. Every user-facing string is read through `t()`. */
 export const en = {
+  ...sharedEn,
   ...appEn,
   ...authEn,
   ...actingAsEn,
@@ -35,7 +37,6 @@ export const en = {
   ...peopleEn,
   ...invitesEn,
   ...recordsEn,
-  ...tableEn,
   ...tasksEn,
   ...notFoundEn,
   ...settingsEn,

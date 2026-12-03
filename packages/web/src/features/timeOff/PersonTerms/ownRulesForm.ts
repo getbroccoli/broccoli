@@ -1,6 +1,7 @@
-import { shortDate, versionOn } from "@/features/termsDisplay";
+import { addDays } from "@broccoli/web-sdk/format";
+import { shortDate, versionOn } from "@broccoli/web-sdk/terms";
+
 import { t } from "../i18n";
-import { addDays } from "@/lib/calendarDay";
 
 /** Why "Applies from" can't be saved; null when it can. */
 export function rulesDateError({

@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-
-import { DeleteEmployeeDocument } from "@/__generated__/graphql";
-import { useCache, usePayloadMutation } from "@/apollo";
+import { useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,8 +10,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Input } from "@/components/ui/input";
+  Input,
+} from "@broccoli/web-sdk/ui";
+
+import { DeleteEmployeeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { addEmployeeHistoryLines, forgetEmployee } from "../cache";

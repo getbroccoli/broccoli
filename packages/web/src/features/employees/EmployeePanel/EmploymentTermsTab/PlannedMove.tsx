@@ -1,11 +1,11 @@
 import { CalendarBlank } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { CancelChangeDialog, shortDate } from "@broccoli/web-sdk/terms";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import { CancelTermsChangeDocument, type CancelTermsChangeMutation } from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import { CancelChangeDialog, shortDate } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 
 import { forgetTermsChange } from "../../cache";

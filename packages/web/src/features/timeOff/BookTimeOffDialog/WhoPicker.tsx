@@ -1,10 +1,16 @@
 import { CaretDown } from "@phosphor-icons/react";
 import { useState } from "react";
-
-import { Button } from "@/components/ui/button";
-import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/class-names";
+import {
+  Button,
+  cn,
+  Command,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@broccoli/web-sdk/ui";
 
 import { type Person, PersonLine } from "./PersonLine";
 import { t } from "../i18n";

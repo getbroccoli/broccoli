@@ -1,8 +1,8 @@
 import { Robot } from "@phosphor-icons/react";
 import { useState } from "react";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import type { YourAgentQuery } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 
 import { agentChanges } from "../agentAbilities";

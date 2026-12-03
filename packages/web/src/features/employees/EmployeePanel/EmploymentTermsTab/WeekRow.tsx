@@ -1,24 +1,26 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  CancelChangeDialog,
+  cancellableStarts,
+  companyToday,
+  DEFAULT_WEEK,
+  rowOf,
+  splitVersions,
+  TermsRuleRow,
+  versionToEditFrom,
+} from "@broccoli/web-sdk/terms";
 
 import {
   CancelOwnWorkingWeekChangeDocument,
   type EmploymentTermsTab_TermsFragment,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import {
-  CancelChangeDialog,
-  companyToday,
-  DEFAULT_WEEK,
-  splitVersions,
-} from "@/features/termsDisplay";
 import { t } from "@/i18n";
 
 import { forgetTermsChange } from "../../cache";
-import { describeWeek, rowOf } from "./employmentTermsView";
+import { describeWeek } from "./employmentTermsView";
 import { WeekRowEditor } from "./WeekRowEditor";
-import { cancellableStarts, versionToEditFrom } from "./ownWeekText";
-import { TermsRuleRow } from "./TermsRuleRow";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
 
 type Week = EmploymentTermsTab_TermsFragment["workingWeek"][number];

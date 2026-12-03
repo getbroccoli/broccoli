@@ -1,6 +1,16 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
 import { useState } from "react";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@broccoli/web-sdk/ui";
 
 import {
   ChooseSourceForAllDocument,
@@ -9,16 +19,6 @@ import {
   ThingsToCheck_CheckFragmentDoc,
   type ThingsToCheck_CheckFragment,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { t } from "@/i18n";
 
 import { fieldKeyOf, pluralLabel } from "./employeeFields";

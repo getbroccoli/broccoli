@@ -1,6 +1,5 @@
-import { FieldError } from "@/components/form";
-import { shortDate } from "@/features/termsDisplay";
-import { ReturnDateField, StartChoice } from "@/features/employees";
+import { ReturnDateField, shortDate, StartChoice } from "@broccoli/web-sdk/terms";
+import { FieldError } from "@broccoli/web-sdk/ui";
 
 import type { OwnRulesEdit } from "./useOwnRulesEdit";
 import { RulesEditor } from "../Rules/RulesEditor";

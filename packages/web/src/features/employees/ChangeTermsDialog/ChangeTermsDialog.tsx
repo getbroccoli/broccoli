@@ -1,6 +1,17 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { forgetHistory } from "@broccoli/web-sdk/people";
+import { companyToday, shortDate } from "@broccoli/web-sdk/terms";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@broccoli/web-sdk/ui";
 
 import {
   BulkChangeTermsDocument,
@@ -8,19 +19,8 @@ import {
   BulkTermsChangePreviewDocument,
   ChangeTermsFormTermsDocument,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { companyToday, shortDate } from "@/features/termsDisplay";
 import { t } from "@/i18n";
-
-import { forgetHistory, forgetModuleParts } from "../cache";
+import { forgetModuleParts } from "../cache";
 import { ChangeTermsForm, NO_TERMS } from "../ChangeTermsForm";
 import { useModuleMoveFacts } from "../EmployeePanel";
 import {

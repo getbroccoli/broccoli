@@ -1,5 +1,5 @@
-import { DatePicker } from "@/components/ui/date-picker";
-import { Input } from "@/components/ui/input";
+import { DatePicker, Input } from "@broccoli/web-sdk/ui";
+
 import { t } from "@/i18n";
 
 import type { FieldEditorProps } from "../recordDescription";

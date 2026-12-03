@@ -2,19 +2,19 @@ import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
 import { CaretDown, TerminalWindow } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@broccoli/web-sdk/ui";
 
 import {
   ExternalAgentPill_ExternalAgentFragmentDoc,
   type ExternalAgentPill_ExternalAgentFragment,
   DisconnectExternalAgentDocument,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { t } from "@/i18n";
 
 import { ClaudeMark } from "./ClaudeMark";

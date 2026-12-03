@@ -1,11 +1,9 @@
 import { useQuery } from "@apollo/client/react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Button, buttonVariants, cn, Skeleton } from "@broccoli/web-sdk/ui";
 
 import { LocationSettingsDocument } from "@/__generated__/graphql";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { DefaultPill } from "../TermsSettings";
 

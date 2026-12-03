@@ -1,11 +1,11 @@
 import { useQuery } from "@apollo/client/react";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
+import { calendarDayOf } from "@broccoli/web-sdk/format";
+import { shortDate } from "@broccoli/web-sdk/terms";
 
 import { RecordHistoryDocument } from "@/__generated__/graphql";
 import { authorName } from "@/features/records";
 import { t } from "@/i18n";
-import { shortDate } from "@/features/termsDisplay";
-import { calendarDayOf } from "@/lib/calendarDay";
 
 import { employmentTermsFields } from "../employeeHistoryArea";
 

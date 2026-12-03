@@ -1,6 +1,6 @@
-import { cn } from "@/lib/class-names";
+import { weekdayDay } from "@broccoli/web-sdk/format";
+import { cn } from "@broccoli/web-sdk/ui";
 
-import { weekdayDay } from "@/lib/formatDate";
 import { isWeekend } from "./calendarDates";
 import type { BookingDraft } from "./useBookingDraft";
 import { t } from "../i18n";

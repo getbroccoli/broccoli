@@ -1,9 +1,7 @@
 import { useQuery } from "@apollo/client/react";
+import { DatePicker, FieldError, Label } from "@broccoli/web-sdk/ui";
 
 import { ChangeTermsFormTermsDocument } from "@/__generated__/graphql";
-import { FieldError } from "@/components/form";
-import { DatePicker } from "@/components/ui/date-picker";
-import { Label } from "@/components/ui/label";
 import { t } from "@/i18n";
 
 /** The choice in the terms list that takes people off terms; the API takes it as a null terms id. */

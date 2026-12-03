@@ -1,20 +1,20 @@
 import { DotsThree, X } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
-
-import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
+import { Avatar } from "@broccoli/web-sdk/people";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { SheetClose, SheetTitle } from "@/components/ui/sheet";
+  SheetClose,
+  SheetTitle,
+} from "@broccoli/web-sdk/ui";
+
+import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import { ActAsMenuItem } from "@/features/actingAs";
 import { type CopiedLink, InviteMenuItems } from "@/features/invites";
 import { t } from "@/i18n";
-
-import { Avatar } from "../Avatar";
 
 type Props = {
   employee: EmployeePanel_EmployeeFragment;

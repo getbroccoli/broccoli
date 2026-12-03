@@ -1,6 +1,6 @@
+import { cn, OptionCard } from "@broccoli/web-sdk/ui";
+
 import type { StandardWorkingWeek } from "@/__generated__/graphql";
-import { OptionCard } from "@/components/form";
-import { cn } from "@/lib/class-names";
 
 import { WEEKS } from "./timeOffOptions";
 import { t } from "../i18n";

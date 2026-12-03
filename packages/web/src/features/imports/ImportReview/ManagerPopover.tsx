@@ -1,11 +1,11 @@
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { Button, PopoverDescription, PopoverHeader, PopoverTitle } from "@broccoli/web-sdk/ui";
+
 import {
   ChooseEmployeeValueDocument,
   ImportReviewDocument,
   type ManagerCell_ManagerFragment,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import { PopoverDescription, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
 import { t } from "@/i18n";
 
 import { fieldLabel } from "./employeeFields";

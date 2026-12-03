@@ -1,0 +1,26 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-nova",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "lucide",
+  "aliases": {
+    "components": "@broccoli/web-sdk/src",
+    "utils": "@broccoli/web-sdk/src/ui/class-names",
+    "ui": "@broccoli/web-sdk/src/ui",
+    "lib": "@broccoli/web-sdk/src",
+    "hooks": "@broccoli/web-sdk/src"
+  },
+  "menuColor": "default",
+  "menuAccent": "subtle",
+  "registries": {
+    "@bklit": "https://ui.bklit.com/r/{name}.json"
+  }
+}

@@ -1,4 +1,4 @@
-import { Avatar } from "@/features/employees";
+import { Avatar } from "@broccoli/web-sdk/people";
 
 export type Person = {
   id: string;

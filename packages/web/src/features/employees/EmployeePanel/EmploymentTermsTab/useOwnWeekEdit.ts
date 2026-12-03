@@ -1,12 +1,6 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-
-import {
-  type BankHolidayCalendar,
-  SetOwnWorkingWeekDocument,
-  UseTermsWorkingWeekDocument,
-} from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
   companyToday,
   DAY_FIELDS,
@@ -16,7 +10,13 @@ import {
   weekErrors,
   weekOfDraft,
   type WeekVersion,
-} from "@/features/termsDisplay";
+} from "@broccoli/web-sdk/terms";
+
+import {
+  type BankHolidayCalendar,
+  SetOwnWorkingWeekDocument,
+  UseTermsWorkingWeekDocument,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { forgetTermsChange } from "../../cache";

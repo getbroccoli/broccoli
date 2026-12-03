@@ -2,13 +2,13 @@ import { useQuery } from "@apollo/client/react";
 import { CaretLeft, CheckSquare, House, Robot, Users } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { type ReactNode } from "react";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import { LeftNavAgentConnectionDocument } from "@/__generated__/graphql";
 
 import { useDemoPresent } from "@/features/demo";
 import { useTasksNeedingYou } from "@/features/tasks";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { appMenuItems, settingsMenuItems } from "../moduleMenus";
 import { ProfileMenu } from "../ProfileMenu";

@@ -1,16 +1,18 @@
+import {
+  changeLineOn,
+  type EmploymentTermsPart,
+  ruleSourceLabel,
+  type TermsMove,
+  type TermsTabEdit,
+} from "@broccoli/web-sdk/terms";
+
 import type { EmploymentTermsTab_TermsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-
-import { changeLineOn, describeWeek, ruleSourceLabel } from "./employmentTermsView";
+import { describeWeek } from "./employmentTermsView";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
 import { isOpen } from "./useTermsTabEdits";
 import { WeekRow } from "./WeekRow";
-import {
-  employmentTermsParts,
-  type TermsMove,
-  type TermsTabEdit,
-  type EmploymentTermsPart,
-} from "../moduleParts";
+import { employmentTermsParts } from "../moduleParts";
 
 type Terms = EmploymentTermsTab_TermsFragment;
 

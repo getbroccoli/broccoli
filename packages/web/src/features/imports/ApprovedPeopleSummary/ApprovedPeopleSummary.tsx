@@ -1,12 +1,12 @@
 import { useQuery } from "@apollo/client/react";
 import { Stack, Users } from "@phosphor-icons/react";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Avatar } from "@broccoli/web-sdk/people";
 
 import {
   ApprovedPeopleSummaryDocument,
   type ApprovedPeopleSummaryQuery,
 } from "@/__generated__/graphql";
-import { Avatar } from "@/features/employees";
 import { t } from "@/i18n";
 
 import "./addedPeopleRing.css";

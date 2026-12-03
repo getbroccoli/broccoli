@@ -1,6 +1,8 @@
-import { useQuery } from "@apollo/client/react";
+import { PayloadFailure, usePayloadMutation, useQuery } from "@broccoli/web-sdk/data";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { addDays } from "@broccoli/web-sdk/format";
+import { companyToday, versionOn } from "@broccoli/web-sdk/terms";
 
 import {
   PersonRulesSinceDocument,
@@ -13,10 +15,7 @@ import {
   TermsTypeOfferDocument,
   UseTermsRulesDocument,
 } from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
-import { companyToday, versionOn } from "@/features/termsDisplay";
 import { t } from "../i18n";
-import { addDays } from "@/lib/calendarDay";
 import { forgetOwnRulesChange } from "../cache";
 
 import {

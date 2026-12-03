@@ -1,27 +1,32 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
-
-import { TermsPublishSuggestionsDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { DatePicker } from "@/components/ui/date-picker";
 import {
+  companyToday,
+  DateChoice,
+  nextLeaveYear,
+  type PublishPart,
+  shortDate,
+} from "@broccoli/web-sdk/terms";
+import {
+  Button,
+  Checkbox,
+  DatePicker,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
+  Skeleton,
+} from "@broccoli/web-sdk/ui";
+
+import { TermsPublishSuggestionsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { companyToday, DateChoice, nextLeaveYear, shortDate } from "@/features/termsDisplay";
 
 import { type ChangeBox, longDate, peopleText, weekChangeBox } from "./termsDraft";
 import type { Terms } from "./termsQueries";
 import type { PublishChoice } from "./usePublishTerms";
 import { useModulePublish } from "./termsSettingsParts";
 import { WhatChanges } from "./WhatChanges";
-import { type PublishPart } from "./termsSettingsParts";
 
 type Props = {
   terms: Terms;

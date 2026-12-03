@@ -1,6 +1,6 @@
-import { t } from "@/i18n";
+import { calendarDayParts } from "@broccoli/web-sdk/format";
 
-import { calendarDayParts } from "./calendarDay";
+import { t } from "@/i18n";
 
 /** How long someone has worked here, from two `YYYY-MM-DD` days: "1 yr 9 mo", or when they start. */
 export function tenureOf(startDate: string | null, today: string): string | null {

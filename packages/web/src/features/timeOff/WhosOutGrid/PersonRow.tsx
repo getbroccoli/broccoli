@@ -1,10 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import { Link, personPath } from "@broccoli/web-sdk/router";
 import type { CSSProperties } from "react";
+import { weekdayDay } from "@broccoli/web-sdk/format";
+import { Avatar } from "@broccoli/web-sdk/people";
+import { cn } from "@broccoli/web-sdk/ui";
 
-import { Avatar } from "@/features/employees";
-import { cn } from "@/lib/class-names";
-
-import { weekdayDay } from "@/lib/formatDate";
 import { modeOf } from "../timeOffRequestText";
 import { barParts } from "../barParts";
 import { BookingPart } from "./BookingPart";
@@ -34,8 +33,7 @@ export function PersonRow({ person, columns, onOpen, onBook }: Props) {
         className="sticky left-0 z-10 flex items-center bg-background px-3 py-1.5"
       >
         <Link
-          to="/people/$employeeId"
-          params={{ employeeId: person.id }}
+          {...personPath(person.id)}
           className="flex min-w-0 items-center gap-2 text-[13px] hover:underline"
         >
           <Avatar

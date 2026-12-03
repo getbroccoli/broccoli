@@ -1,13 +1,12 @@
 import { CalendarBlank, Envelope, Hourglass } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
+import { calendarDayOf, formatCalendarDate } from "@broccoli/web-sdk/format";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import type { SignInStatusFragment } from "@/__generated__/graphql";
 import { InviteButton, SignInLine } from "@/features/invites";
 import { t } from "@/i18n";
-import { calendarDayOf } from "@/lib/calendarDay";
-import { cn } from "@/lib/class-names";
-import { formatCalendarDate } from "@/lib/formatDate";
 import { tenureOf } from "@/lib/tenure";
 
 type Props = {

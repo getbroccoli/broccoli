@@ -1,9 +1,9 @@
 import { useLazyQuery } from "@apollo/client/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { companyToday } from "@broccoli/web-sdk/terms";
 
 import { LocationStartTermsDocument } from "@/__generated__/graphql";
-import { companyToday } from "@/features/termsDisplay";
 
 import { termsPeriodsOn, type TermsPeriod } from "./EmploymentTermsTab";
 import { locationSavedText } from "./locationSavedText";

@@ -1,18 +1,19 @@
 import { DotsThree, LockSimple } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-
-import { ReadSlackDocument, type ImportStepQuery } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
+  Button,
+  buttonVariants,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@broccoli/web-sdk/ui";
+
+import { ReadSlackDocument, type ImportStepQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { RemoveSourceDialog } from "./RemoveSourceDialog";
 import { SlackMark } from "./SlackMark";

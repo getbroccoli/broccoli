@@ -1,9 +1,9 @@
-import { companyToday } from "@/features/termsDisplay";
+import { companyToday, type EmploymentTermsPart, type TermsTabEdit } from "@broccoli/web-sdk/terms";
 
 import { saveLine } from "../ChangeTermsForm";
 
 import { EditFooter, type OwnWeekEdit, type TermsChange } from "./EmploymentTermsTab";
-import { type EmploymentTermsPart, type TermsTabEdit, useModuleSaveNotes } from "./moduleParts";
+import { useModuleSaveNotes } from "./moduleParts";
 
 type Props = {
   termsChange: TermsChange;

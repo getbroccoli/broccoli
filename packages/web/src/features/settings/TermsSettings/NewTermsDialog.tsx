@@ -1,20 +1,20 @@
 import { type FormEvent, useState } from "react";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+  Label,
+} from "@broccoli/web-sdk/ui";
 
 import {
   type BankHolidayCalendar,
   CreateTermsDocument,
   EmploymentTermsDocument,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { t } from "@/i18n";
 
 import { calendarName } from "@/features/termsDisplay";

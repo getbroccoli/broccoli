@@ -1,11 +1,8 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
+import { DEFAULT_SETUP_INVITE_SEARCH, parseSetupInviteSearch } from "@broccoli/web-sdk/setup";
 
 import { ReadyStep } from "@/features/imports";
-import {
-  DEFAULT_SETUP_INVITE_SEARCH,
-  parseSetupInviteSearch,
-  requireSetupPage,
-} from "@/features/setup";
+import { requireSetupPage } from "@/features/setup";
 
 /** The last step with an existing owner: what it adds and the invites it sends. */
 export const Route = createFileRoute("/setup/ready")({

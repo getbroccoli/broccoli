@@ -1,14 +1,11 @@
 import { CaretRight } from "@phosphor-icons/react";
+import { Input, Label, OptionCard, Switch } from "@broccoli/web-sdk/ui";
 
 import type {
   TimeOffApproval,
   TimeOffTypeColour,
   TimeOffTypeIcon as IconName,
 } from "@/__generated__/graphql";
-import { OptionCard } from "@/components/form";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { type MessageKey, t } from "../i18n";
 
 import { daysError, type RulesValues } from "../Rules/rulesValues";

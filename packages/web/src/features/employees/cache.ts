@@ -5,7 +5,8 @@ import {
   EmployeePanelDocument,
   LocationNameFragmentDoc,
 } from "@/__generated__/graphql";
-import { evictRecord } from "@/apollo";
+import { evictRecord } from "@broccoli/web-sdk/data";
+import { forgetHistory } from "@broccoli/web-sdk/people";
 import { addHistoryLine } from "@/features/records";
 
 import { personCacheParts } from "./EmployeePanel/moduleParts";
@@ -61,15 +62,6 @@ export function cachedLocationName(cache: ApolloCache, id: string): string | nul
       fragment: LocationNameFragmentDoc,
     })?.name ?? null
   );
-}
-
-/**
- * Drops every cached page of history, so each reads again when shown: a change that returns no
- * history line, such as a move to other terms, wrote one.
- */
-export function forgetHistory(cache: ApolloCache): void {
-  cache.evict({ id: "ROOT_QUERY", fieldName: "recordHistory" });
-  cache.gc();
 }
 
 /**

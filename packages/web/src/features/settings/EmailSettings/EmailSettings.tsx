@@ -1,8 +1,7 @@
 import { useQuery } from "@apollo/client/react";
+import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 
 import { EmailSettingsDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
 import { EmailForm } from "./EmailForm";

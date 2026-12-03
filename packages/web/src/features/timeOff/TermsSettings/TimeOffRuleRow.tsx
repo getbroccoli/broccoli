@@ -1,11 +1,10 @@
 import { CalendarBlank } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
+import { addDays } from "@broccoli/web-sdk/format";
+import { companyToday, DraftPill, shortDate, splitVersions } from "@broccoli/web-sdk/terms";
+import { Button, cn } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
 import { t } from "../i18n";
-import { addDays } from "@/lib/calendarDay";
-import { cn } from "@/lib/class-names";
-import { companyToday, DraftPill, shortDate, splitVersions } from "@/features/termsDisplay";
 
 import type { TimeOffRow } from "./termsTimeOffQueries";
 import { TimeOffTypeIcon } from "../Rules/TimeOffTypeIcon";

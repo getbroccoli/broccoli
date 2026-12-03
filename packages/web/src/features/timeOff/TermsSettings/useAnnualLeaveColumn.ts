@@ -1,7 +1,7 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
+import { companyToday, splitVersions } from "@broccoli/web-sdk/terms";
 
 import { TermsTimeOffListDocument } from "@/__generated__/graphql";
-import { companyToday, splitVersions } from "@/features/termsDisplay";
 
 import { annualLeaveSummary } from "../Rules/rulesText";
 

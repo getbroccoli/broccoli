@@ -1,19 +1,18 @@
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
-import type { DocumentNode } from "graphql";
-
-import { CreateTimeOffTypeDocument, type CreateTimeOffTypeMutation } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
+import { type DocumentNode, usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@broccoli/web-sdk/ui";
+
+import { CreateTimeOffTypeDocument, type CreateTimeOffTypeMutation } from "@/__generated__/graphql";
 import { t } from "../i18n";
 
 import { nameErrorOf } from "./nameError";

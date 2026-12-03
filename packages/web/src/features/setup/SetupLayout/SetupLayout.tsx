@@ -2,10 +2,10 @@ import { useQuery } from "@apollo/client/react";
 import { Plant } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import { SetupWorkspaceDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { type SetupStepId, stepViews } from "./setupSteps";
 import { StepBars } from "./StepBars";

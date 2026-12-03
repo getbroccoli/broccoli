@@ -1,7 +1,7 @@
+import { formatCalendarDate, formatDays } from "@broccoli/web-sdk/format";
+
 import type { PersonTimeOff_EmployeeFragment } from "@/__generated__/graphql";
 import { t } from "../i18n";
-import { formatCalendarDate } from "@/lib/formatDate";
-import { formatDays } from "@/lib/formatDays";
 
 import { cancellationLine, decisionLine, isWithdrawn, requestEnding } from "../timeOffRequestText";
 import { TimeOffStatusChip } from "./TimeOffStatusChip";

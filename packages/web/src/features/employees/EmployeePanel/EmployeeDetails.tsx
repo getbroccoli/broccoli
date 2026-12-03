@@ -1,9 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
+import { useCache } from "@broccoli/web-sdk/data";
+import { companyToday } from "@broccoli/web-sdk/terms";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
-import { useCache } from "@/apollo";
 import { EditableField } from "@/features/records";
-import { companyToday } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 
 import { cachedEmployeeName, cachedLocationName } from "../cache";

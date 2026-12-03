@@ -1,12 +1,12 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useRouteContext } from "@tanstack/react-router";
+import { useRouteContext } from "@broccoli/web-sdk/router";
+import { companyToday } from "@broccoli/web-sdk/terms";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import { AllowanceHistoryDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
 import { t } from "../i18n";
-import { companyToday } from "@/features/termsDisplay";
 
 import { AllowanceChangeRow } from "./AllowanceChangeRow";
 import type { AllowanceChange } from "./allowanceHistoryText";

@@ -1,4 +1,5 @@
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@broccoli/web-sdk/ui";
+
 import { t } from "@/i18n";
 
 import { ClientCommand } from "./ClientCommand";

@@ -1,0 +1,28 @@
+import { eslintConfig, maxLinesPerFunctionConfig } from "@broccoli/config/eslint";
+import reactHooks from "eslint-plugin-react-hooks";
+import { defineConfig, globalIgnores } from "eslint/config";
+
+// importRules.json refuses every workspace package: the app and modules build on the SDK.
+export default defineConfig(
+  eslintConfig(import.meta.dirname),
+  globalIgnores(["src/graphql/coreSchema.gen.ts"]),
+  // A component's markup is one level of abstraction, so it may run longer (RULE73).
+  maxLinesPerFunctionConfig(50, 170),
+  { files: ["**/*.{ts,tsx}"], extends: [reactHooks.configs.flat.recommended] },
+  {
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        // `shadcn add` sometimes writes this import (and adds an unrelated `cn` package).
+        { paths: [{ name: "cn", message: 'Import cn from "./class-names".' }] },
+      ],
+    },
+  },
+  {
+    // Named by their tool: the shadcn CLI writes kebab-case.
+    files: ["src/ui/*.tsx", "src/ui/class-names.ts"],
+    rules: {
+      "check-file/filename-naming-convention": "off",
+    },
+  },
+);

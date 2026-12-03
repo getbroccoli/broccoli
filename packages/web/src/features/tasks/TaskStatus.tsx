@@ -1,6 +1,7 @@
+import { cn } from "@broccoli/web-sdk/ui";
+
 import type { TaskStatus as Status } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 const TONE_DOT: Record<Status, string> = {
   TO_DO: "bg-amber-500",

@@ -1,4 +1,4 @@
-import { fortnightFrom } from "./fortnightFrom";
+import { fortnightFrom } from "@broccoli/web-sdk/today";
 
 export type Starter = { id: string; firstName: string; lastName: string; startDate: string | null };
 export type ComingUpEvent<P extends Starter> =

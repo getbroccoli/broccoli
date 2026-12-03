@@ -1,8 +1,7 @@
 import { Check, Copy } from "@phosphor-icons/react";
+import { Button, cn } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 import { useCopyToClipboard } from "@/lib/useCopyToClipboard";
 
 type Props = {

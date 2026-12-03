@@ -1,7 +1,5 @@
 import type { DocumentNode } from "graphql";
-
-import { type ImportSourceKind, RemoveSourceDocument } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,7 +9,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@broccoli/web-sdk/ui";
+
+import { type ImportSourceKind, RemoveSourceDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { forgetSlackConnection } from "./cache";

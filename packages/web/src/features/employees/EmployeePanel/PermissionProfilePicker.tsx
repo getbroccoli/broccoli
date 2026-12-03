@@ -1,12 +1,12 @@
 import { CaretDown } from "@phosphor-icons/react";
-
-import { Button } from "@/components/ui/button";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@broccoli/web-sdk/ui";
+
 import type { FieldEditorProps } from "@/features/records";
 import { t } from "@/i18n";
 

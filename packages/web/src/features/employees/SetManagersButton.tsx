@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
 
 import { SetManagersDocument, type SetManagersMutation } from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { t } from "@/i18n";
 
 import { addEmployeeHistoryLines } from "./cache";

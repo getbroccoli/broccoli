@@ -1,4 +1,4 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
 
 import { PersonTermsTimeOffDocument } from "@/__generated__/graphql";
 

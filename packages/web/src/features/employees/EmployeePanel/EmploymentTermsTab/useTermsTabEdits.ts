@@ -1,4 +1,6 @@
-import { type EmploymentTermsPart, employmentTermsParts, type TermsTabEdit } from "../moduleParts";
+import type { EmploymentTermsPart, TermsTabEdit } from "@broccoli/web-sdk/terms";
+
+import { employmentTermsParts } from "../moduleParts";
 
 import { type OwnWeekEdit, useOwnWeekEdit } from "./useOwnWeekEdit";
 import { type TermsChange, useTermsChange } from "./useTermsChange";
