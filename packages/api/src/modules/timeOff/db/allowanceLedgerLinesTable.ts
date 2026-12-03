@@ -1,3 +1,4 @@
+import { sql } from "@broccoli/sdk/db";
 import {
   check,
   date,
@@ -5,7 +6,6 @@ import {
   index,
   numeric,
   pgTable,
-  sql,
   text,
   timestamp,
   uuid,

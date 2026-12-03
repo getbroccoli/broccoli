@@ -1,3 +1,4 @@
+import { sql } from "@broccoli/sdk/db";
 import {
   check,
   foreignKey,
@@ -5,7 +6,6 @@ import {
   integer,
   numeric,
   pgTable,
-  sql,
   text,
   unique,
   uniqueIndex,

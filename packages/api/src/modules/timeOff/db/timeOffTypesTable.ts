@@ -1,4 +1,5 @@
-import { boolean, check, numeric, pgTable, sql, text, uniqueIndex, uuid } from "@broccoli/sdk/db";
+import { sql } from "@broccoli/sdk/db";
+import { boolean, check, numeric, pgTable, text, uniqueIndex, uuid } from "@broccoli/sdk/db";
 import { MANAGER_APPROVAL, OWNER_APPROVAL } from "@broccoli/sdk/approvals";
 
 import { TIME_OFF_TYPE_COLOURS, TIME_OFF_TYPE_ICONS, TIME_OFF_UNITS } from "../domain";
