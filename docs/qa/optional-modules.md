@@ -4,7 +4,7 @@ A manual check that a build without the time off module sets up and runs, agains
 
 ## Setup
 
-1. In `packages/api/src/modules/enabledModules.ts`, set `timeOff: false`.
+1. In `packages/server/src/enabledModules.ts`, set `timeOff: false`.
 2. Start the stack on a fresh database as in [QA setup](setup.md) (`pnpm dev --drop-db`); turning a module off is for fresh databases.
 3. Afterwards, set `timeOff` back to `true`.
 
