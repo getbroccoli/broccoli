@@ -1,10 +1,11 @@
 import { eslintConfig, maxLinesPerFunctionConfig } from "@broccoli/config/eslint";
 import reactHooks from "eslint-plugin-react-hooks";
-import { defineConfig } from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 
 // importRules.json refuses every workspace package: the app and modules build on the SDK.
 export default defineConfig(
   eslintConfig(import.meta.dirname),
+  globalIgnores(["src/__generated__/"]),
   // A component's markup is one level of abstraction, so it may run longer (RULE73).
   maxLinesPerFunctionConfig(50, 170),
   { files: ["**/*.{ts,tsx}"], extends: [reactHooks.configs.flat.recommended] },

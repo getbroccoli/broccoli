@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { MY_TASKS_QUERY } from "@broccoli/web-sdk/tasks";
 import {
   bookingDates,
   calendarDayOf,
@@ -28,7 +29,6 @@ import {
 
 import {
   CancelTimeOffDocument,
-  MyTasksDocument,
   TimeOffBookingPreviewDocument,
   WhosOutDocument,
 } from "@/__generated__/graphql";
@@ -70,7 +70,7 @@ export function BookingDetailsDialog({
     refetch: [
       WhosOutDocument,
       TimeOffBookingPreviewDocument,
-      ...(timeOff.status === "REQUESTED" ? [MyTasksDocument] : []),
+      ...(timeOff.status === "REQUESTED" ? [MY_TASKS_QUERY] : []),
     ],
   });
   const typeName = timeOff.timeOffType?.name ?? t("timeOff.off");

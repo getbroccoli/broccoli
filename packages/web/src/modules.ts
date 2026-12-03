@@ -8,3 +8,5 @@ const webModules = [timeOffWebModule];
 addWebModules(webModules);
 
 export const routeTree = mountModulePages(webModules);
+
+export const moduleCaches = webModules.flatMap(({ cache }) => cache ?? []);

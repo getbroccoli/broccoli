@@ -2,6 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { Plant } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
+import type { SetupWidth } from "@broccoli/web-sdk/setup";
 import { cn } from "@broccoli/web-sdk/ui";
 
 import { SetupWorkspaceDocument } from "@/__generated__/graphql";
@@ -10,12 +11,6 @@ import { t } from "@/i18n";
 import { type SetupStepId, stepViews } from "./setupSteps";
 import { StepBars } from "./StepBars";
 import { StepList } from "./StepList";
-
-/**
- * How wide the card's content runs: a short centred column such as the owner step, a form,
- * or a table such as the import review.
- */
-export type SetupWidth = "narrow" | "default" | "wide";
 
 interface SetupLayoutProps {
   step: SetupStepId;

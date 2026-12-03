@@ -73,6 +73,7 @@ const timeOffPages = [
 /** Time off's pages, menus, setup, a person's panel, terms settings, Today cards and agent texts. */
 export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = defineWebModule({
   id: "timeOff",
+  webSdkRange: "^0.1.0",
   parts: {
     appMenu: [{ to: "/time-off", label: t("nav.timeOff"), icon: CalendarBlank }],
     settingsMenu: [{ to: "/settings/time-off", label: t("settings.timeOff.title") }],

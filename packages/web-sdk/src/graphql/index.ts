@@ -1,1 +1,8 @@
-export type { BankHolidayCalendar, RuleSource, SetupInviteAudience } from "./coreSchema.gen";
+export type {
+  BankHolidayCalendar,
+  RuleSource,
+  SetupInviteAudience,
+  TaskResultDisplay,
+  TaskResultInput,
+  TaskResultOption,
+} from "./coreSchema.gen";

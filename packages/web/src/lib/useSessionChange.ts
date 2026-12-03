@@ -1,7 +1,7 @@
 // eslint-disable-next-line no-restricted-imports -- Session changes need clearStore(), not just the cache.
 import { useApolloClient } from "@apollo/client/react";
 
-import { useRouteAction } from "./useRouteAction";
+import { useRouteAction } from "@broccoli/web-sdk/router";
 
 /**
  * Runs an action that changes who is signed in, such as signing in or starting the demo.

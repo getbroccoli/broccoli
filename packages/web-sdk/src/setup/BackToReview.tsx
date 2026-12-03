@@ -1,11 +1,11 @@
 import { ArrowLeft } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button } from "@broccoli/web-sdk/ui";
 
-import { ReopenReviewDocument } from "@/__generated__/graphql";
-import { t } from "@/i18n";
-import { useRouteAction } from "@/lib/useRouteAction";
+import { ReopenReviewDocument } from "../__generated__/graphql";
+import { t } from "../copy";
+import { usePayloadMutation } from "../data";
+import { useRouteAction } from "../router";
+import { Button } from "../ui";
 
 /**
  * "Back" on setup's last step: reopens the review, where the owner can change who is added

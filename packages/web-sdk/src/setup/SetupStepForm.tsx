@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
-import { cn } from "@broccoli/web-sdk/ui";
+import { cn } from "../ui";
 
-import type { SetupWidth } from "./SetupLayout";
+/**
+ * How wide a setup page's content runs: a short centred column such as the owner step, a form,
+ * or a table such as the import review.
+ */
+export type SetupWidth = "narrow" | "default" | "wide";
 
 interface SetupStepFormProps {
   onSubmit: () => void;
@@ -42,7 +46,7 @@ export function SetupStepForm({
   );
 }
 
-// Each holds the matching header width of `SetupLayout` plus the side padding.
+// Each holds the matching header width of the app's setup layout plus the side padding.
 const CONTENT_WIDTHS: Record<SetupWidth, string> = {
   narrow: "max-w-[500px]",
   default: "max-w-2xl",

@@ -2,6 +2,7 @@ import { CheckSquare, DotsThree } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { Avatar } from "@broccoli/web-sdk/people";
+import { SECTION_LABEL, TaskResultButtons, TaskResultForm } from "@broccoli/web-sdk/tasks";
 import {
   Button,
   DropdownMenu,
@@ -20,10 +21,7 @@ import { formatTaskDay, isOpen, personName, resultText, type TaskRow } from "../
 import { useTaskActions } from "../useTaskActions";
 import { DeleteTaskDialog } from "./DeleteTaskDialog";
 import { PanelCloseButton } from "./PanelCloseButton";
-import { TaskResultButtons } from "../TaskResultButtons";
 import { TaskProcessRun } from "./TaskProcessRun";
-import { TaskResultForm } from "../TaskResultForm";
-import { SECTION_LABEL } from "../sectionLabel";
 
 type Props = {
   task: TaskRow;

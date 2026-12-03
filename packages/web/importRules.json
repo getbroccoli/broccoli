@@ -1,6 +1,6 @@
 {
   "elements": {
-    "src/main": ["src/apollo", "src/modules", "src/styles.css"],
+    "src/main": ["src/apollo", "src/features/tasks", "src/modules", "src/styles.css"],
     "src/modules": ["src/addWebModules", "src/features/timeOff", "src/mountModulePages"],
     "src/mountModulePages": [
       "src/features/setup",
@@ -58,8 +58,7 @@
       "src/apollo",
       "src/features/demo",
       "src/features/setup",
-      "src/i18n",
-      "src/lib/useRouteAction"
+      "src/i18n"
     ],
     "src/features/company": [],
     "src/features/tasks": [
@@ -134,8 +133,7 @@
       "src/features/invites",
       "src/features/setup",
       "src/i18n",
-      "src/lib/listPage",
-      "src/lib/useRouteAction"
+      "src/lib/listPage"
     ],
     "src/features/invites": [
       "src/__generated__",
@@ -184,8 +182,7 @@
     "src/i18n": [],
     "src/__generated__": [],
     "src/styles.css": [],
-    "src/lib/useRouteAction": [],
-    "src/lib/useSessionChange": ["src/lib/useRouteAction"],
+    "src/lib/useSessionChange": [],
     "src/lib/sentenceCase": [],
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],

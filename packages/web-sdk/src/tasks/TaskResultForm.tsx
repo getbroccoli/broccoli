@@ -1,14 +1,12 @@
 import { useState } from "react";
-import { Button } from "@broccoli/web-sdk/ui";
-
-import type { TaskResultInput } from "@/__generated__/graphql";
-import { t } from "@/i18n";
-
-import type { TaskRow } from "./taskText";
+import { t } from "../copy";
+import type { TaskResultInput } from "../graphql";
+import { Button } from "../ui";
 import { SECTION_LABEL } from "./sectionLabel";
+import type { TaskDecisionForm } from "./taskActions";
 
 type Props = {
-  form: NonNullable<TaskRow["resultForm"]>;
+  form: TaskDecisionForm;
   /** The option chosen so far: from the list here, or from a button in the panel's header. */
   chosenCode: string | null;
   onChoose: (code: string) => void;

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { MY_TASKS_QUERY } from "@broccoli/web-sdk/tasks";
 
 import {
   BookTimeOffDocument,
-  MyTasksDocument,
   RequestTimeOffDocument,
   TimeOffBookingPreviewDocument,
   WhosOutDocument,
@@ -37,7 +37,7 @@ export function useSaveTimeOff({
   // A request gives the requester a task in Waiting on others.
   const [request, requesting] = usePayloadMutation(RequestTimeOffDocument, {
     update,
-    refetch: [...refetch, MyTasksDocument],
+    refetch: [...refetch, MY_TASKS_QUERY],
   });
   const mounted = useRef(false);
 

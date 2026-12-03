@@ -1,18 +1,15 @@
 import { useState } from "react";
 
-import type { DocumentNode } from "graphql";
-
-import type { TaskResultInput } from "@/__generated__/graphql";
-
+import type { RefetchQuery } from "../data";
+import type { TaskResultInput } from "../graphql";
+import { useAppTaskActions, type TaskDecisionForm } from "./taskActions";
 import { TaskResultButtons } from "./TaskResultButtons";
 import { TaskResultForm } from "./TaskResultForm";
-import type { TaskRow } from "./taskText";
-import { useTaskActions } from "./useTaskActions";
 
 type Props = {
-  task: { id: string; resultForm: NonNullable<TaskRow["resultForm"]> };
+  task: { id: string; resultForm: TaskDecisionForm };
   /** Active queries a decision changes, refetched once it is made, before `onSettled`. */
-  refetch: DocumentNode[];
+  refetch: RefetchQuery[];
   /**
    * Runs once the decision is made, or refused because the task changed meanwhile; after a failure
    * that may not have reached the API, the form stays, with its comment, to try again.
@@ -25,7 +22,7 @@ type Props = {
  * decide: buttons or choices, and a comment when the chosen option requires one.
  */
 export function TaskDecision({ task, refetch, onSettled }: Props) {
-  const actions = useTaskActions({ refetch });
+  const actions = useAppTaskActions({ refetch });
   const [chosenCode, setChosenCode] = useState<string | null>(null);
   const form = task.resultForm;
   const finish = (result: TaskResultInput) =>

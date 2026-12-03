@@ -8,10 +8,8 @@ export const setupEn = {
   "setup.inProgress.reset":
     "If that browser is gone, whoever runs the server can start over on an empty database with",
   "setup.completed": "(completed)",
-  "setup.back": "Back",
   "setup.owner.title": "Create your account",
   "setup.owner.heading": "Create owner account",
-  "setup.reopenFailed": "Couldn’t go back to the review. Try again.",
   "setup.reset.open": "Reset setup",
   "setup.reset.title": "Reset setup?",
   "setup.reset.detail":

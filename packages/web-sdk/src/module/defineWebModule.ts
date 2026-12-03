@@ -1,6 +1,8 @@
 import type { Icon } from "@phosphor-icons/react";
 import type { LinkProps, RouteComponent, SearchMiddleware } from "@tanstack/react-router";
 
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
+import packageJson from "../../package.json" with { type: "json" };
 import type { AgentPart } from "../agents";
 import type { PersonCachePart, PersonHistoryPart, PersonOverviewPart } from "../people";
 import type { HistoryCausesPart } from "../records";
@@ -27,11 +29,28 @@ export type WebModuleDefinition<
 > = WebModuleBasics &
   ([] extends TPages ? Partial<WebModulePages<TPages>> : WebModulePages<TPages>);
 
+/** This web SDK's version, which a module's `webSdkRange` must include. */
+export const WEB_SDK_VERSION: string = packageJson.version;
+
 /** What every module's definition says. */
 export interface WebModuleBasics {
   /** The server module's id, as `enabledModules` names it. */
   id: string;
+  /** The web SDK versions the module was built for, from its package.json `broccoli.webSdk`. */
+  webSdkRange: string;
   parts: WebModuleParts;
+  /** The module's Apollo cache settings, from its codegen; the app adds them to its own. */
+  cache?: WebModuleCache;
+}
+
+/** A module's Apollo cache settings, generated from the core schema with its own. */
+export interface WebModuleCache {
+  /** Each abstract type's member types. */
+  possibleTypes: Record<string, readonly string[]>;
+  /** The id-less namespace types to merge. */
+  typePolicies: Record<string, { merge: true }>;
+  /** The connection types, whose edges the cache reads without evicted nodes. */
+  connectionTypes: readonly string[];
 }
 
 /** A module definition's pages. */

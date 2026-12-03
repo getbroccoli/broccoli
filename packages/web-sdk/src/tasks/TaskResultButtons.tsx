@@ -1,9 +1,8 @@
-import { Button } from "@broccoli/web-sdk/ui";
-
-import type { TaskRow } from "./taskText";
+import { Button } from "../ui";
+import type { TaskDecisionForm } from "./taskActions";
 
 type Props = {
-  options: NonNullable<TaskRow["resultForm"]>["options"];
+  options: TaskDecisionForm["options"];
   chosenCode: string | null;
   isPending: boolean;
   onChoose: (option: Props["options"][number]) => void;

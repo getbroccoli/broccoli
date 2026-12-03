@@ -1,4 +1,9 @@
-import type { WebModuleDefinition, WebModuleParts } from "@broccoli/web-sdk/module";
+import {
+  WEB_SDK_VERSION,
+  type WebModuleDefinition,
+  type WebModuleParts,
+} from "@broccoli/web-sdk/module";
+import { satisfies } from "semver";
 
 import {
   employmentTermsParts,
@@ -15,13 +20,21 @@ import { appMenuItems, settingsMenuItems } from "@/shell";
 
 /**
  * Adds each definition's parts to the app's extension points, in the definitions' order; two
- * definitions with one id are refused before any part is added.
+ * definitions with one id, or one built for another web SDK, are refused before any part is added.
  */
 export function addWebModules(definitions: readonly WebModuleDefinition[]): void {
   const ids = definitions.map(({ id }) => id);
   const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
   if (duplicate !== undefined) {
     throw new Error(`The web module ${duplicate} is defined twice`);
+  }
+  const incompatible = definitions.find(
+    ({ webSdkRange }) => !satisfies(WEB_SDK_VERSION, webSdkRange),
+  );
+  if (incompatible !== undefined) {
+    throw new Error(
+      `The web module ${incompatible.id} was built for web SDK ${incompatible.webSdkRange}, but this app has web SDK ${WEB_SDK_VERSION}.`,
+    );
   }
   for (const { id, parts } of definitions) {
     for (const key of Object.keys(EXTENSION_POINTS) as (keyof Parts)[]) {

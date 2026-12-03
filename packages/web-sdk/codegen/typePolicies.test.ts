@@ -1,7 +1,7 @@
 import { buildSchema } from "graphql";
 import { describe, expect, it } from "vitest";
 
-import { connectionTypeNames, namespaceTypePolicies } from "./type-policies";
+import { connectionTypeNames, namespaceTypePolicies } from "./typePolicies";
 
 describe("namespaceTypePolicies", () => {
   it("merges an id-less type returned by a Query field", () => {

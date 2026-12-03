@@ -2,7 +2,12 @@ import { useQuery } from "@broccoli/web-sdk/data";
 import { ArrowRight, Lightbulb } from "@phosphor-icons/react";
 import { useNavigate } from "@broccoli/web-sdk/router";
 import { useState } from "react";
-import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
+import {
+  BackToReview,
+  type SetupInviteSearch,
+  SetupStepForm,
+  useSetupFrame,
+} from "@broccoli/web-sdk/setup";
 import { Button } from "@broccoli/web-sdk/ui";
 
 import {
@@ -10,9 +15,7 @@ import {
   LocationCalendarSuggestionsDocument,
   TimeOffStepDocument,
 } from "@/__generated__/graphql";
-import { SetupLayout, SetupStepForm, useSetupPages } from "@/features/setup";
 
-import { BackToReview } from "@/features/imports";
 import { AllowanceCards } from "./AllowanceCards";
 import { AlsoReady } from "./AlsoReady";
 import { LocationCalendars } from "./LocationCalendars";
@@ -45,7 +48,7 @@ export function TimeOffStep({ search }: Props) {
   };
   const { data, error } = useQuery(TimeOffStepDocument, { fetchPolicy: "cache-and-network" });
   const navigate = useNavigate();
-  const { next: nextPath } = useSetupPages("timeOff");
+  const { Layout, next: nextPath } = useSetupFrame();
 
   const locations = data?.import.readyLocations ?? [];
   const hasLocations = locations.length > 0;
@@ -114,8 +117,7 @@ export function TimeOffStep({ search }: Props) {
     });
 
   return (
-    <SetupLayout
-      step="timeOff"
+    <Layout
       title={t("setup.timeOff.title")}
       description={
         peopleCount === 1
@@ -210,6 +212,6 @@ export function TimeOffStep({ search }: Props) {
           </div>
         </div>
       </SetupStepForm>
-    </SetupLayout>
+    </Layout>
   );
 }

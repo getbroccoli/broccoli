@@ -1,4 +1,5 @@
 import { ArrowRight } from "@phosphor-icons/react";
+import { SetupStepForm, type SetupWidth } from "@broccoli/web-sdk/setup";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
@@ -14,8 +15,6 @@ import {
   type SetupResult,
   setUpOwner,
 } from "./setupApi";
-import type { SetupWidth } from "./SetupLayout";
-import { SetupStepForm } from "./SetupStepForm";
 
 // The API's password policy.
 const PASSWORD_LENGTH = { min: 8, max: 128 };
