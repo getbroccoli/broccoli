@@ -21,7 +21,7 @@ const CONNECTION_CHECK_QUERY = {
 export interface Database {
   orm: Orm;
   /** Applies pending migrations, core's then the journals'; safe to call from several instances at once. */
-  migrate(journals?: readonly MigrationJournal[]): Promise<void>;
+  migrate(journals: readonly MigrationJournal[]): Promise<void>;
   /** Resolves when the database answers a query within a short timeout. */
   checkConnection(): Promise<void>;
   /** Closes all connections and aborts a migration that is still running. */
@@ -41,7 +41,7 @@ export function connectDatabase(url: string, logger: Logger): Database {
 
   return {
     orm: drizzle({ client: pool }),
-    migrate: async (journals = []) => {
+    migrate: async (journals) => {
       migration = new MigrationRun(connection);
       try {
         await migration.apply(journals);

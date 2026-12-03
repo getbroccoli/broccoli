@@ -39,7 +39,6 @@ export {
 export { allowanceInputs, balanceOf, calculatedRowsOf, onTopPolicy } from "./allowanceCalculator";
 export { allowanceIdentitySums, allowanceSnapshot } from "./allowanceSnapshot";
 export { leaveRequestSetup, pendingRequest } from "./leaveRequests";
-export { mcpLeaveToolService } from "./mcpLeaveToolService";
 export {
   type Drafts,
   peopleSnapshot,
@@ -65,11 +64,10 @@ export {
   finishSelfHostedSetup,
   importServices,
   systemService,
-  timeOffModuleParts,
 } from "./services";
 export { storedTextProbe } from "./storedTextProbe";
 export { recordCloneService, termsPublishService, termsService } from "./termsService";
-export { demoFillService, timeOffTestParts } from "./timeOffParts";
+export { demoFillService } from "./timeOffParts";
 export {
   type AllowanceLine,
   allowanceService,

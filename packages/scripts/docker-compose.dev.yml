@@ -33,6 +33,8 @@ services:
         --include,
         "../api/src/**/*.graphql",
         --include,
+        "../module-*/src/**/*.graphql",
+        --include,
         "../api/src/**/*.html",
         src/main.ts,
       ]
