@@ -49,6 +49,7 @@ import { collectRegistrations } from "../utils";
 import {
   createTimeOffSetupService,
   createTimeOffService,
+  leaveAgentTools,
   timeOffModule,
   timeOffParts,
 } from "./timeOff";
@@ -210,7 +211,11 @@ export function createModules(
     slackModule(slackConnection),
     importsModule(importServices),
     externalAgentsModule({ ...core, mode: deployment.mode, imports: importServices }),
-    mcpAgentsModule({ ...core, timeOff, bankHolidays, approvals, tasks }),
+    mcpAgentsModule({
+      ...core,
+      tasks,
+      toolParts: timeOff ? [leaveAgentTools({ ...core, timeOff, bankHolidays, approvals })] : [],
+    }),
     ...timeOffManifests,
     tasksModule({ orm: core.orm, tasks }),
     processesModule({ logger: core.logger, processes }),
