@@ -56,22 +56,25 @@ export function startOrder<Module extends { definition: ModuleDefinition<never, 
   sharedKeys: readonly string[],
   builtInIds: readonly string[],
 ) {
-  const byId = new Map(modules.map((module) => [module.definition.id, module]));
+  const byId = new Map<string, Module>();
   for (const module of modules) {
     const { definition } = module;
     // Its exports reach dependants under its id, so the id must not replace a handle they get.
-    if (sharedKeys.includes(definition.id) || byId.get(definition.id) !== module) {
+    if (sharedKeys.includes(definition.id) || byId.has(definition.id)) {
       throw new Error(
         `Module ${definition.id} has the id of another module or of a handle Broccoli passes to modules.`,
       );
     }
+    byId.set(definition.id, module);
+  }
+  for (const { definition } of modules) {
     if (!satisfies(SDK_VERSION, definition.sdkRange)) {
       throw new Error(
         `Module ${definition.id} was built for SDK ${definition.sdkRange}, but this build has SDK ${SDK_VERSION}.`,
       );
     }
     const missing = definition.dependsOn.find((id) => !byId.has(id) && !builtInIds.includes(id));
-    if (missing) {
+    if (missing !== undefined) {
       throw new Error(
         `Module ${definition.id} depends on ${missing}, which this build does not run.`,
       );

@@ -15,7 +15,7 @@ export interface ModuleDefinition<Dependencies, Contribution> {
   version: string;
   /**
    * The `@broccoli/sdk` versions the module was built for, as its package's peer range, such as
-   * `^0.1.0`; Broccoli refuses to start it with an SDK outside them.
+   * `^0.1.0`; Broccoli does not start with a module whose range excludes its SDK.
    */
   sdkRange: string;
   /** The ids of the modules whose handles `create` takes; the composition passes the handles. */
