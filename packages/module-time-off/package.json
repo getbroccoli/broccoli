@@ -35,7 +35,6 @@
   "devDependencies": {
     "@broccoli/api": "workspace:*",
     "@broccoli/config": "workspace:*",
-    "@broccoli/sdk": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
     "@graphql-codegen/typescript": "6.1.0",
     "@graphql-codegen/typescript-resolvers": "6.1.0",
@@ -53,6 +52,7 @@
     "@broccoli/sdk": "^0.1.0"
   },
   "dependencies": {
+    "@broccoli/sdk": "workspace:*",
     "big.js": "7.0.1",
     "dataloader": "2.2.3",
     "zod": "4.6.5"

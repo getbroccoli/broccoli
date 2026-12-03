@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@broccoli/config": "workspace:*",
+    "@broccoli/sdk": "workspace:*",
     "@types/node": "24.19.1",
     "@types/pg": "8.23.1",
     "drizzle-orm": "0.45.3",
@@ -35,7 +36,6 @@
   },
   "dependencies": {
     "@broccoli/api": "workspace:*",
-    "@broccoli/module-time-off": "workspace:*",
-    "@broccoli/sdk": "workspace:*"
+    "@broccoli/module-time-off": "workspace:*"
   }
 }

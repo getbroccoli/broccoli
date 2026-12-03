@@ -196,6 +196,9 @@ importers:
 
   packages/module-time-off:
     dependencies:
+      '@broccoli/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       big.js:
         specifier: 7.0.1
         version: 7.0.1
@@ -212,9 +215,6 @@ importers:
       '@broccoli/config':
         specifier: workspace:*
         version: link:../config
-      '@broccoli/sdk':
-        specifier: workspace:*
-        version: link:../sdk
       '@graphql-codegen/cli':
         specifier: 7.4.3
         version: 7.4.3(@types/node@24.19.1)(graphql@16.14.2)(supports-color@8.1.1)(typescript@6.0.3)
@@ -309,13 +309,13 @@ importers:
       '@broccoli/module-time-off':
         specifier: workspace:*
         version: link:../module-time-off
-      '@broccoli/sdk':
-        specifier: workspace:*
-        version: link:../sdk
     devDependencies:
       '@broccoli/config':
         specifier: workspace:*
         version: link:../config
+      '@broccoli/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
