@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-
 import type { AgentToolPart } from "@broccoli/sdk/agents";
 import type { Decisions } from "@broccoli/sdk/ai";
 import type { Approvals } from "@broccoli/sdk/approvals";
