@@ -11,7 +11,71 @@ import { Icon } from '@phosphor-icons/react';
 import { LinkProps } from '@tanstack/react-router';
 
 // @public
+interface AgentPart {
+    abilities: string[];
+    change: string;
+    prompts: string[];
+    toolLabels: Record<string, string>;
+    writePromise: string;
+}
+
+// @public
 export function defineWebModule(definition: WebModuleDefinition): WebModuleDefinition;
+
+// @public
+interface EmploymentTermsPart {
+    Note?: ComponentType<{
+        employeeId: string;
+    }>;
+    Rows: ComponentType<EmploymentTermsRowsProps>;
+    saveNote?: (change: {
+        firstName: string;
+        startDate: string;
+        today: string;
+    }) => string | null;
+    useEdit: (person: {
+        employeeId: string;
+        firstName: string;
+    }) => TermsTabEdit;
+    useMoveFacts: (move: TermsMove | null) => MoveFacts;
+}
+
+// @public (undocumented)
+interface EmploymentTermsRowsProps {
+    currentTermsName: string;
+    // (undocumented)
+    earliest: string;
+    edit: TermsTabEdit | null;
+    // (undocumented)
+    employeeId: string;
+    // (undocumented)
+    firstName: string;
+    locked: boolean;
+    move: TermsMove | null;
+    // (undocumented)
+    termsOn: (date: string) => {
+        termsId: string;
+        termsName: string;
+    } | null;
+    viewerIsPerson: boolean;
+}
+
+// @public
+type HistoryCausesPart = Record<string, string>;
+
+// @public
+interface HistoryChange {
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    newLabel?: string | null;
+    // (undocumented)
+    newValue: string | null;
+    // (undocumented)
+    oldLabel?: string | null;
+    // (undocumented)
+    oldValue: string | null;
+}
 
 // @public
 export interface MenuItem {
@@ -21,6 +85,157 @@ export interface MenuItem {
     label: string;
     // (undocumented)
     to: LinkProps["to"];
+}
+
+// @public
+interface ModuleSetupPage {
+    // (undocumented)
+    id: string;
+    path: Extract<LinkProps["to"], `/setup/${string}`>;
+    // (undocumented)
+    title: string;
+}
+
+// @public
+interface MoveFacts {
+    // (undocumented)
+    failed: boolean;
+    noWeekNote: string | null;
+    ownSettings: string[];
+    pending: boolean;
+    peopleWithOwnSettings: string[];
+}
+
+// @public
+type PersonCachePart = (cache: ApolloCache, employeeId: string) => void;
+
+// @public
+interface PersonHistoryPart {
+    changedAs: (change: HistoryChange) => string | null;
+    fields: string[];
+}
+
+// @public
+type PersonOverviewPart = ComponentType<{
+    employee: {
+        id: string;
+        firstName: string;
+    };
+}>;
+
+// @public (undocumented)
+interface PublishChange {
+    // (undocumented)
+    detail: string;
+    replacesPlanned: string[];
+    // (undocumented)
+    title: string;
+}
+
+// @public
+interface PublishPart {
+    allowedStarts: "ANY_DAY" | "LEAVE_YEAR_START";
+    changes: PublishChange[];
+    drafts: {
+        id: string;
+        revision: number;
+    }[];
+    failed: boolean;
+    pending: boolean;
+    refetchAfterPublish: DocumentNode[];
+    removalDraftIds: string[];
+    // (undocumented)
+    retry: () => void;
+}
+
+// @public
+interface SettingsTerms {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    peopleCount: number;
+}
+
+// @public
+interface SetupPart {
+    finishInput: () => Record<string, unknown>;
+    forget: () => void;
+    page: ModuleSetupPage;
+}
+
+// @public
+interface TermsMove {
+    // (undocumented)
+    employeeIds: string[];
+    // (undocumented)
+    startDate: string;
+    termsId: string | null;
+}
+
+// @public
+interface TermsSectionEdit {
+    // (undocumented)
+    canSave: boolean;
+    // (undocumented)
+    close: () => void;
+    dirty: boolean;
+    // (undocumented)
+    open: boolean;
+    // (undocumented)
+    save: () => Promise<void>;
+    // (undocumented)
+    saving: boolean;
+}
+
+// @public (undocumented)
+interface TermsSectionProps {
+    edit: TermsSectionEdit;
+    requestOpen: (open: () => void) => void;
+    // (undocumented)
+    terms: SettingsTerms;
+}
+
+// @public
+interface TermsSettingsPart {
+    historyChangedAs?: (change: HistoryChange & {
+        madeOn: string;
+    }) => string | null;
+    listColumn?: {
+        header: string;
+        useValues: () => ReadonlyMap<string, string> | null;
+    };
+    Section: ComponentType<TermsSectionProps>;
+    useEdit: (terms: SettingsTerms) => TermsSectionEdit;
+    usePublish: (termsId: string, startDate: string | null) => PublishPart;
+}
+
+// @public
+interface TermsTabEdit {
+    changed: boolean;
+    // (undocumented)
+    close: () => void;
+    line: string | null;
+    mode: string | null;
+    // (undocumented)
+    save: () => Promise<void>;
+    // (undocumented)
+    saving: boolean;
+}
+
+// @public (undocumented)
+interface TodayCardProps {
+    today: string;
+    viewerId: string | null;
+}
+
+// @public
+interface TodayCardsPart {
+    // (undocumented)
+    Main?: ComponentType<TodayCardProps>;
+    // (undocumented)
+    Side?: ComponentType<TodayCardProps>;
 }
 
 // @public

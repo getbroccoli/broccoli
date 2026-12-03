@@ -45,6 +45,14 @@ export type PersonOverviewPart = ComponentType<{
     };
 }>;
 
+// @public (undocumented)
+type Props = {
+    url: string | null;
+    firstName: string;
+    lastName: string;
+    className?: string;
+};
+
 // (No @packageDocumentation comment for this package)
 
 ```

@@ -24,6 +24,15 @@ export interface ModuleSetupPage {
 export function parseSetupInviteSearch(search: Record<string, unknown>): SetupInviteSearch;
 
 // @public
+type SetupInviteAudience =
+/** The people who manage someone among those setup adds. */
+'ADMINS_AND_MANAGERS' |
+/** Everyone setup adds. */
+'EVERYONE' |
+/** Nobody: the owner is the only admin. */
+'ONLY_ADMINS';
+
+// @public
 export interface SetupInviteSearch {
     // (undocumented)
     audience: SetupInviteAudience;

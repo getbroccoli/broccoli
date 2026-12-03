@@ -17,6 +17,11 @@ export function fortnightFrom(today: string): {
 export function LoadFailed(input: Props): JSX.Element;
 
 // @public (undocumented)
+type Props = {
+    onRetry: () => void;
+};
+
+// @public (undocumented)
 export interface TodayCardProps {
     today: string;
     viewerId: string | null;

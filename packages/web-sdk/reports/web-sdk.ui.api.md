@@ -64,6 +64,9 @@ export const buttonVariants: (props?: ({
 // @public
 export function Calendar(input: CalendarProps): React_2.JSX.Element;
 
+// @public (undocumented)
+type CalendarProps = React_2.ComponentProps<typeof DayPicker>;
+
 // @public
 export function Card(input: Props_2): JSX.Element;
 
@@ -101,6 +104,9 @@ export interface DataTableColumn<Row, SortKey extends string = string> {
     sortKey?: SortKey;
 }
 
+// @public
+type DataTableDensity = "compact" | "comfortable";
+
 // @public (undocumented)
 export interface DataTablePager {
     // (undocumented)
@@ -110,6 +116,41 @@ export interface DataTablePager {
     // (undocumented)
     onFirst: () => void;
     onNext: (() => void) | undefined;
+}
+
+// @public (undocumented)
+interface DataTableProps<Row, SortKey extends string> {
+    bulkBar?: ReactNode;
+    // (undocumented)
+    columns: DataTableColumn<Row, SortKey>[];
+    // (undocumented)
+    density?: DataTableDensity;
+    emptyState: ReactNode;
+    // (undocumented)
+    getRowId: (row: Row) => string;
+    groupOf?: (row: Row) => string;
+    isLoading?: boolean;
+    notice?: ReactNode;
+    onRowClick?: (row: Row) => void;
+    // (undocumented)
+    onSortChange: (sort: DataTableSort<SortKey>) => void;
+    // (undocumented)
+    pager?: DataTablePager;
+    rows: Row[] | undefined;
+    selection?: DataTableSelection<Row>;
+    // (undocumented)
+    sort: DataTableSort<SortKey>;
+    summary?: ReactNode;
+    toolbar?: ReactNode;
+}
+
+// @public
+interface DataTableSelection<Row> {
+    // (undocumented)
+    onChange: (selectedIds: ReadonlySet<string>) => void;
+    rowLabel: (row: Row) => string;
+    // (undocumented)
+    selectedIds: ReadonlySet<string>;
 }
 
 // @public (undocumented)
@@ -218,6 +259,58 @@ export function PopoverTitle(input: Popover_2.Title.Props): React_2.JSX.Element;
 // @public (undocumented)
 export function PopoverTrigger(input: Popover_2.Trigger.Props): React_2.JSX.Element;
 
+// @public (undocumented)
+type Props = {
+    count: number;
+    actions: ReactNode;
+    onClear: () => void;
+};
+
+// @public (undocumented)
+type Props_2 = {
+    title: string;
+    action?: ReactNode;
+    children?: ReactNode;
+    className?: string;
+};
+
+// @public (undocumented)
+type Props_3 = {
+    value: string;
+    onChange: (value: string) => void;
+    placeholder: string;
+    autoFocus?: boolean;
+    fromDate?: string;
+    "aria-label"?: string;
+    "aria-invalid"?: boolean;
+};
+
+// @public (undocumented)
+type Props_4<Value extends string> = {
+    name: string;
+    value: Value;
+    selected: Value;
+    onSelect: (value: Value) => void;
+    title: ReactNode;
+    hint: ReactNode;
+    disabled?: boolean;
+    children?: ReactNode;
+};
+
+// @public (undocumented)
+type Props_5 = {
+    id: string;
+    label: string;
+    value: string | null;
+    onChange: (secret: string) => void;
+    masked: boolean;
+    savedLabel: string;
+    replaceLabel: string;
+    error: string | undefined;
+    hint?: ReactNode;
+    placeholder?: string;
+};
+
 // @public
 export function SecretField(input: Props_5): JSX.Element;
 
@@ -242,8 +335,35 @@ export function Switch(input: Switch_2.Root.Props): JSX.Element;
 // @public
 export function TableSearchField(input: TableSearchFieldProps): JSX.Element;
 
+// @public (undocumented)
+interface TableSearchFieldProps {
+    // (undocumented)
+    label: string;
+    maxLength: number;
+    // (undocumented)
+    onQueryChange: (query: string | undefined) => void;
+    // (undocumented)
+    placeholder: string;
+    // (undocumented)
+    query: string | undefined;
+}
+
 // @public
 export function TableState(input: TableStateProps): JSX.Element;
+
+// @public (undocumented)
+interface TableStateProps {
+    // (undocumented)
+    action?: ReactNode;
+    // (undocumented)
+    detail?: string;
+    // (undocumented)
+    icon: Icon;
+    // (undocumented)
+    isError?: boolean;
+    // (undocumented)
+    title: string;
+}
 
 // @public (undocumented)
 export function Tabs(input: Tabs_2.Root.Props): JSX.Element;

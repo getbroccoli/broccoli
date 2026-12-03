@@ -10,6 +10,9 @@ import { JSX } from 'react';
 import { ReactNode } from 'react';
 
 // @public
+type BankHolidayCalendar = 'ENGLAND_AND_WALES' | 'NORTHERN_IRELAND' | 'SCOTLAND';
+
+// @public
 export function CancelChangeDialog(input: Props): JSX.Element;
 
 // @public
@@ -33,6 +36,13 @@ export function DateChoice<V extends string>(input: Props_2<V>): JSX.Element;
 
 // @public
 export function datedChange(change: string, startDate: string | null, madeOn: string): string;
+
+// @public
+type DatedVersion = {
+    source: RuleSource;
+    startDate: string;
+    endDate?: string | null;
+};
 
 // @public
 export const DAY_FIELDS: readonly ["mondayMinutes", "tuesdayMinutes", "wednesdayMinutes", "thursdayMinutes", "fridayMinutes", "saturdayMinutes", "sundayMinutes"];
@@ -85,7 +95,24 @@ export interface EmploymentTermsRowsProps {
 }
 
 // @public
+interface HistoryChange {
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    newLabel?: string | null;
+    // (undocumented)
+    newValue: string | null;
+    // (undocumented)
+    oldLabel?: string | null;
+    // (undocumented)
+    oldValue: string | null;
+}
+
+// @public
 export function hoursOf(minutes: number): string;
+
+// @public (undocumented)
+type MessageKey = keyof typeof sharedEn;
 
 // @public
 export interface MoveFacts {
@@ -104,6 +131,73 @@ export function nextLeaveYear(start: string): string;
 export function plannedWeekLine(version: WeekMinutes & {
     startDate?: string | null;
 }): string;
+
+// @public (undocumented)
+type Props = {
+    body: string | null;
+    pending: boolean;
+    onConfirm: () => void;
+    onClose: () => void;
+};
+
+// @public (undocumented)
+type Props_2<V extends string> = {
+    name: string;
+    options: {
+        value: V;
+        label: string;
+    }[];
+    selected: V;
+    onSelect: (value: V) => void;
+    hint: string;
+    picker: ReactNode;
+    error?: string;
+};
+
+// @public (undocumented)
+type Props_3 = {
+    value: string;
+    earliest: string;
+    hint: string;
+    onChange: (startDate: string) => void;
+};
+
+// @public (undocumented)
+type Props_4 = {
+    value: string;
+    earliest: string;
+    first: {
+        label: string;
+        date: string;
+    };
+    hint: string;
+    error: string | null;
+    onChange: (startDate: string) => void;
+};
+
+// @public (undocumented)
+type Props_5 = {
+    label: ReactNode;
+    name: string;
+    value: {
+        text: string;
+        detail?: string;
+        source: RuleSource;
+        sourceLabel: string;
+    } | null;
+    missing: string;
+    planned: {
+        text: string;
+        startDate: string;
+    }[];
+    onCancel?: {
+        startDates: readonly string[];
+        cancel: (startDate: string) => void;
+    };
+    actions: readonly (RowAction | false)[];
+    editor?: ReactNode;
+    change?: string | null;
+};
 
 // @public (undocumented)
 export interface PublishChange {
@@ -134,6 +228,13 @@ export interface PublishPart {
 export function ReturnDateField(input: Props_3): JSX.Element;
 
 // @public
+type RowAction = {
+    label: string;
+    onSelect: () => void;
+    destructive?: boolean;
+};
+
+// @public
 export function rowBefore<V extends {
     startDate: string;
     endDate?: string | null;
@@ -157,6 +258,13 @@ export function rowOf<V extends DatedVersion>(versions: readonly V[], today: str
 };
 
 // @public
+type RuleSource =
+/** The terms the person is on. */
+'FROM_THEIR_TERMS' |
+/** Set for the person alone, on top of their terms. */
+'THEIR_OWN';
+
+// @public
 export function ruleSourceLabel(source: RuleSource, input: {
     termsName: string;
     viewerIsPerson: boolean;
@@ -172,6 +280,70 @@ export interface SettingsTerms {
     // (undocumented)
     peopleCount: number;
 }
+
+// @public
+const sharedEn: {
+    readonly "app.name": "Broccoli";
+    readonly "app.day": "{count} day";
+    readonly "app.days": "{count} days";
+    readonly "people.panel.close": "Close";
+    readonly "people.panel.terms.rowActions": "Actions for {name}";
+    readonly "people.panel.terms.fromTerms": "from {terms}";
+    readonly "people.panel.terms.fromYourTerms": "from your terms";
+    readonly "people.panel.terms.theirOwn": "{name}’s own";
+    readonly "people.panel.terms.yourOwn": "Your own";
+    readonly "people.panel.terms.planned": "From {date}: {change}";
+    readonly "people.panel.terms.cancelChange": "Cancel change";
+    readonly "people.panel.terms.cancelled": "Change cancelled.";
+    readonly "people.panel.terms.cancelFailed": "The change could not be cancelled. Try again.";
+    readonly "changeTerms.appliesFrom": "Applies from";
+    readonly "ownWeek.edit": "Edit";
+    readonly "settings.email.retry": "Try again";
+    readonly "table.loading": "Loading…";
+    readonly "table.firstPage": "First page";
+    readonly "table.nextPage": "Next page";
+    readonly "table.selected": "{count} selected";
+    readonly "table.clearSelection": "Clear";
+    readonly "table.selectRow": "Select {name}";
+    readonly "table.selectPage": "Select this page";
+    readonly "terms.retry": "Try again";
+    readonly "terms.draft": "Draft";
+    readonly "terms.day.mon": "Mon";
+    readonly "terms.day.tue": "Tue";
+    readonly "terms.day.wed": "Wed";
+    readonly "terms.day.thu": "Thu";
+    readonly "terms.day.fri": "Fri";
+    readonly "terms.day.sat": "Sat";
+    readonly "terms.day.sun": "Sun";
+    readonly "terms.week.none": "No working days";
+    readonly "terms.week.hours": "{hours} hours";
+    readonly "terms.week.hoursAWeek": "{hours} hours a week";
+    readonly "terms.planned": "From {date}: {rule}";
+    readonly "terms.edit.appliesFrom": "Applies from";
+    readonly "terms.edit.otherDate": "Other date…";
+    readonly "terms.edit.pickDate": "Pick a date";
+    readonly "terms.edit.tooEarly": "Pick a date from {date}.";
+    readonly "terms.edit.fromDate": "From {date}.";
+    readonly "terms.edit.people": "the {count} people";
+    readonly "terms.edit.onePerson": "the 1 person";
+    readonly "terms.edit.saved": "{what} saved for {terms}. Publish the terms to apply it.";
+    readonly "terms.edit.discarded": "Unpublished change discarded.";
+    readonly "terms.edit.discardFailed": "The change could not be discarded. Try again.";
+    readonly "terms.edit.saveFailed": "The change could not be saved. Try again.";
+    readonly "terms.edit.week.hoursInvalid": "Enter hours from 0 to 24, in quarter hours.";
+    readonly "terms.edit.week.noWorkingDay": "At least one day needs hours.";
+    readonly "terms.edit.week.hint": "{hours} hours a week, over {days} days. Was {was}.";
+    readonly "terms.edit.edit": "Edit";
+    readonly "terms.edit.cancelChange": "Cancel change";
+    readonly "terms.edit.cancelTitle": "Cancel this change?";
+    readonly "terms.edit.keepChange": "Keep change";
+    readonly "terms.edit.cancelled": "Change cancelled.";
+    readonly "terms.edit.cancelFailed": "The change could not be cancelled. Try again.";
+    readonly "terms.edit.discard": "Discard";
+    readonly "terms.history.from": "{change} from {date}";
+    readonly "today.loadFailed": "This couldn’t load.";
+    readonly "today.retry": "Try again";
+};
 
 // @public
 export function shortDate(value: string): string;

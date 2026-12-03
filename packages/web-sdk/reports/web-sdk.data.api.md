@@ -22,11 +22,26 @@ export { DocumentNode }
 export function evictRecord(cache: ApolloCache, __typename: string, id: string): void;
 
 // @public
+type PayloadErrorOf<Data> = PayloadOf<Data> extends {
+    error?: infer Error;
+} ? NonNullable<Error> : never;
+
+// @public
 export class PayloadFailure<PayloadError> extends Error {
     constructor(payloadError: PayloadError);
     // (undocumented)
     readonly payloadError: PayloadError;
 }
+
+// @public
+type PayloadOf<Data> = ValueOf<ValueOf<Data>>;
+
+// @public
+type RunOptions<Variables> = Record<string, never> extends Variables ? [options?: {
+    variables?: Variables;
+}] : [options: {
+    variables: Variables;
+}];
 
 // @public (undocumented)
 export function useCache(): ApolloCache;
@@ -46,6 +61,9 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(d
 }];
 
 export { useQuery }
+
+// @public (undocumented)
+type ValueOf<T> = T[Exclude<keyof T, "__typename">];
 
 // (No @packageDocumentation comment for this package)
 

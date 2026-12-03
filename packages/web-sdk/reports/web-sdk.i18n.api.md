@@ -7,6 +7,9 @@
 // @public
 export function fillMessage(text: string, params: Record<string, string>): string;
 
+// @public (undocumented)
+type MessageKey = keyof typeof sharedEn;
+
 // @public
 export function moduleT<Messages extends Record<string, string>>(messages: Messages): (key: MessageKey | keyof Messages, params?: Record<string, string>) => string;
 
