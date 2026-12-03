@@ -13,6 +13,7 @@ export const codegenMappers = {
   Employee: "@broccoli/sdk/employees#Employee as EmployeeModel",
   EmployeeEmploymentTerms:
     "@broccoli/sdk/employees#EmploymentTermsBase as EmployeeEmploymentTermsModel",
+  Terms: "@broccoli/sdk/employees#TermsBase as TermsModel",
   Task: "@broccoli/sdk/tasks#Task as TaskModel",
   RecordChange: "@broccoli/sdk/records#HistoryLine",
   RecordChangeAuthor: "@broccoli/sdk/records#HistoryAuthor",

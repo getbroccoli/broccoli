@@ -7,13 +7,16 @@ export interface ModuleDefinition<Dependencies, Contribution> {
   id: string;
   /** Its package version. */
   version: string;
-  /** The ids of the modules whose handles `create` takes. */
+  /** The ids of the modules whose handles `create` takes; the composition passes the handles. */
   dependsOn: readonly string[];
-  /** Builds the module's own services once from the handles Broccoli passes and returns what it adds. */
+  /**
+   * Called once by the composition with the handles and core services the module takes; builds the
+   * module's own services and returns what it adds.
+   */
   create(dependencies: Dependencies): Contribution;
 }
 
-/** Declares a module; Broccoli injects its dependencies when it starts. */
+/** Declares a module; the composition calls its `create` when Broccoli starts. */
 export function defineModule<Dependencies, Contribution>(
   definition: ModuleDefinition<Dependencies, Contribution>,
 ): ModuleDefinition<Dependencies, Contribution> {

@@ -40,7 +40,13 @@ export type { Employees, SetUpTerms, TermsMovePreview, TrustedEmployees } from "
 export type { OwnStretch } from "./ownStretches";
 export type { PersonTimeline, PersonVersion } from "./personTimeline";
 export type { StandardWorkingWeek } from "./standardWorkingWeek";
-export type { EmploymentTermsBase, PartReach, TermsPartPort, TermsPartPublish } from "./termsPart";
+export type {
+  EmploymentTermsBase,
+  PartReach,
+  TermsBase,
+  TermsPartPort,
+  TermsPartPublish,
+} from "./termsPart";
 export type { TermsSetup, TermsSetupInput } from "./termsSetup";
 export type {
   PatternVersion,

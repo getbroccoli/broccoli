@@ -29,7 +29,7 @@ const resolverTypes = (schema: string[], mappers: Record<string, string>) => ({
 const config: CodegenConfig = {
   generates: {
     // The API's own modules' mappers meet only in this one generated file.
-    "src/resolvers.gen.ts": resolverTypes(["src/**/*.graphql", "!src/modules/timeOff/**"], {
+    "src/resolvers.gen.ts": resolverTypes(["src/**/*.graphql"], {
       ...companyMappers,
       ...demoMappers,
       ...employeeMappers,

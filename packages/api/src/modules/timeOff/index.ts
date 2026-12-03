@@ -59,6 +59,8 @@ export type {
 } from "./app";
 export type { AllowanceCause, StandardLeavePolicyKey } from "./domain";
 
+const TIME_OFF = "timeOff";
+
 /** What time off takes from Broccoli: the core's services, its hosts' handles and AI decisions for setup. */
 type TimeOffDependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   employees: Employees;
@@ -77,12 +79,13 @@ type TimeOffDependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger
  * each person's allowances as they change and every day; with what it adds to the modules it extends.
  */
 export const timeOffModule = defineModule({
-  id: "timeOff",
+  id: TIME_OFF,
   version: "0.1.0",
   dependsOn: ["employees", "bankHolidays", "approvals", "tasks", "records"],
   create: ({ decisions, readSdl, ...dependencies }: TimeOffDependencies) => {
     const timeOff = createTimeOffService(dependencies);
     return {
+      name: TIME_OFF,
       typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
       ...timeOffManifest({
         ...dependencies,
@@ -131,7 +134,7 @@ export function timeOffManifest({
   approvals: Approvals;
   tasks: Tasks;
   perRequest: PerRequest;
-}): ModuleManifest & { recordTypes: RecordTypeRegistry } {
+}): Omit<ModuleManifest, "name"> & { recordTypes: RecordTypeRegistry } {
   const requests = createTimeOffRequestService({
     ...dependencies,
     timeOff,
@@ -140,7 +143,6 @@ export function timeOffManifest({
   });
   const refuseBookings = refuseBookingsWithoutRules(dependencies);
   return {
-    name: "timeOff",
     resolvers: createResolvers({
       timeOff,
       timeOffSetup,

@@ -55,6 +55,11 @@ export interface TermsPartPublish {
   ): Promise<Record<string, number>>;
 }
 
+/** What another module's fields on a set of terms read from it. */
+export interface TermsBase {
+  id: string;
+}
+
 /** What another module's fields on a person's employment terms read from them. */
 export interface EmploymentTermsBase {
   employeeId: string;

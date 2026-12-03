@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { invalidInput } from "@broccoli/sdk";
 import { fieldErrorsOf } from "@broccoli/sdk";
+import type { TermsBase } from "@broccoli/sdk/employees";
 
 /** A named set of people who share a working week and time off rules. */
-export interface Terms {
-  id: string;
+export interface Terms extends TermsBase {
   name: string;
   /** People without a location, or at a location without terms, start on the default terms. */
   isDefault: boolean;

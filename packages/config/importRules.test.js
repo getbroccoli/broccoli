@@ -271,7 +271,7 @@ const billingTestPackageRules = {
 function packageRefusal(source) {
   return {
     ruleId: "boundaries/dependencies",
-    message: `importRules.json does not allow the package "${source}" here. If this import is intended, add it to this element's allowedPackages.`,
+    message: `importRules.json does not allow the package "${source}" here. If this import is intended, add it to this element's allowedPackages, or to its allowedTestPackages when only its tests use it.`,
   };
 }
 

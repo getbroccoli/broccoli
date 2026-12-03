@@ -13,7 +13,8 @@ const IMPORT_REFUSED =
   `element's list in ${RULES_FILE}; tests never import test files.`;
 const PACKAGE_REFUSED =
   `${RULES_FILE} does not allow the package "{{dependency.source}}" here. If this import is ` +
-  `intended, add it to this element's allowedPackages.`;
+  `intended, add it to this element's allowedPackages, or to its allowedTestPackages when only its ` +
+  `tests use it.`;
 
 /**
  * Builds the ESLint config that enforces a package's `importRules.json`: what each element

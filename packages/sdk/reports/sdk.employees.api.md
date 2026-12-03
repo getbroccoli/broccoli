@@ -256,6 +256,12 @@ export const STANDARD_WEEKS: Record<StandardWorkingWeek, {
 export type StandardWorkingWeek = (typeof STANDARD_WORKING_WEEKS)[number];
 
 // @public
+export interface TermsBase {
+    // (undocumented)
+    id: string;
+}
+
+// @public
 export interface TermsMembership extends CalendarDateRange {
     // (undocumented)
     termsId: string;
