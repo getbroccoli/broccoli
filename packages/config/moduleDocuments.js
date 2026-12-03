@@ -24,25 +24,29 @@ import {
  *   module, and the files that may still name it, such as the module list and its routes.
  */
 export function optionalModuleConfig({ id, schema, moduleSdl, folder, entryPoints }) {
-  const plugins = {
-    "broccoli-modules": {
-      rules: { "module-documents": moduleDocumentsRule, "module-id": moduleIdRule },
-    },
-  };
   return [
     {
       files: ["src/**/*.graphql"],
       ignores: [folder],
-      plugins,
+      plugins: PLUGINS,
       rules: { "broccoli-modules/module-documents": ["error", { schema, moduleSdl }] },
     },
-    {
-      files: ["src/**/*.{ts,tsx}"],
-      ignores: [folder, ...entryPoints],
-      plugins,
-      rules: { "broccoli-modules/module-id": ["error", { id }] },
-    },
+    moduleIdConfig({ id, ignores: [folder, ...entryPoints] }),
   ];
+}
+
+/**
+ * ESLint config that reports a module's id in source code outside `ignores`, such as the API's
+ * core, which takes every optional module's parts through extension points.
+ * @param {{ id: string; ignores?: string[] }} options
+ */
+export function moduleIdConfig({ id, ignores = [] }) {
+  return {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores,
+    plugins: PLUGINS,
+    rules: { "broccoli-modules/module-id": ["error", { id }] },
+  };
 }
 
 /**
@@ -188,5 +192,12 @@ export const moduleIdRule = {
         }
       },
     };
+  },
+};
+
+/** One plugin object for both configs: ESLint refuses a plugin name defined twice differently. */
+const PLUGINS = {
+  "broccoli-modules": {
+    rules: { "module-documents": moduleDocumentsRule, "module-id": moduleIdRule },
   },
 };
