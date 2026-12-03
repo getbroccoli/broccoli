@@ -77,7 +77,7 @@
   },
   "files": [
     "dist",
-    "src/styles.css"
+    "src"
   ],
   "scripts": {
     "build": "tsdown",

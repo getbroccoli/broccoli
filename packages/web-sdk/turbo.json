@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "codegen": {
+      // Codegen reads only its config and the API's generated schema, so a component edit keeps the app's codegen cached.
+      "inputs": ["codegen.ts"]
+    },
+    "build": {
+      // The build needs the generated core types, not the API's own build.
+      "dependsOn": ["codegen"]
+    }
+  }
+}
