@@ -9,7 +9,7 @@ import { ComponentType } from 'react';
 import { DocumentNode } from 'graphql';
 import { Icon } from '@phosphor-icons/react';
 import { LinkProps } from '@tanstack/react-router';
-import { ReactNode } from 'react';
+import { RouteComponent } from '@tanstack/react-router';
 import { SearchMiddleware } from '@tanstack/react-router';
 
 // @public
@@ -246,7 +246,7 @@ interface TodayCardsPart {
 // @public
 export interface WebModuleChildPage {
     // (undocumented)
-    component: () => ReactNode;
+    component: RouteComponent;
     // (undocumented)
     path: `/${string}`;
 }
@@ -262,7 +262,7 @@ export interface WebModuleDefinition<TPages extends readonly WebModulePage[] = r
 // @public
 export interface WebModulePage {
     children?: readonly WebModuleChildPage[];
-    component: () => ReactNode;
+    component: RouteComponent;
     // (undocumented)
     frame: PageFrame;
     // (undocumented)

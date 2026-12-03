@@ -4,6 +4,7 @@
 
 ```ts
 
+import { lazyRouteComponent } from '@tanstack/react-router';
 import { Link } from '@tanstack/react-router';
 import { Outlet } from '@tanstack/react-router';
 import { stripSearchParams } from '@tanstack/react-router';
@@ -13,6 +14,8 @@ import { useRouteContext } from '@tanstack/react-router';
 import { useRouter } from '@tanstack/react-router';
 import { useRouterState } from '@tanstack/react-router';
 import { useSearch } from '@tanstack/react-router';
+
+export { lazyRouteComponent }
 
 export { Link }
 

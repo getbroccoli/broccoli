@@ -16,17 +16,24 @@ import { Route as settingsFrame } from "./routes/_authenticated/settings";
 
 /**
  * Mounts each module's pages under their frames in the generated route tree and returns the
- * tree typed with them, so links to module pages stay typed. Call it once, before creating the router.
+ * tree typed with them, so links to module pages stay typed. It runs once, before the router.
  */
 export function mountModulePages<const TDefinitions extends readonly WebModuleDefinition[]>(
   definitions: TDefinitions,
 ) {
-  for (const frame of Object.keys(FRAMES) as PageFrame[]) {
-    const pages = definitions.flatMap(({ id, pages = [] }) =>
-      pages.filter((page) => page.frame === frame).map((page) => mountedPage(id, page)),
-    );
+  const pagesByFrame = (Object.keys(FRAMES) as PageFrame[]).map((frame) => ({
+    parent: FRAMES[frame] as AnyRoute,
+    pages: definitions.flatMap((definition) =>
+      (definition.pages ?? [])
+        .filter((page) => page.frame === frame)
+        .map((page) => mountedPage(definition, page)),
+    ),
+  }));
+  // The frames are the generated routes themselves, so a second call would mount pages twice.
+  if (mounted) throw new Error("Module pages are mounted once");
+  mounted = true;
+  for (const { parent, pages } of pagesByFrame) {
     // The generated tree has already given each frame its file children, as an array.
-    const parent: AnyRoute = FRAMES[frame];
     parent.addChildren([...(parent.children as AnyRoute[]), ...pages]);
   }
   return routeTree._addFileTypes<WithModulePages<PageRoutes<TDefinitions[number]>>>();
@@ -35,16 +42,30 @@ export function mountModulePages<const TDefinitions extends readonly WebModuleDe
 /** The route each frame's pages go under. */
 const FRAMES = { app: appFrame, settings: settingsFrame, setup: rootRoute };
 
-function mountedPage(moduleId: string, page: WebModulePage): AnyRoute {
-  const route: AnyRoute = pageRoute(FRAMES[page.frame], moduleId, page);
+let mounted = false;
+
+function mountedPage(definition: WebModuleDefinition, page: WebModulePage): AnyRoute {
+  const gate = {
+    moduleId: definition.id,
+    setupStep: page.frame === "setup" ? setupStepOf(definition) : undefined,
+  };
+  const route: AnyRoute = pageRoute(FRAMES[page.frame], page, gate);
   const children = (page.children ?? []).map((child) => childRoute(route, child));
   return children.length > 0 ? route.addChildren(children) : route;
 }
 
+/** A setup page opens at its module's own setup step. */
+function setupStepOf({ id, parts }: WebModuleDefinition): string {
+  const step = parts.setup?.page.id;
+  if (step === undefined)
+    throw new Error(`The web module ${id} has a setup page but no setup step`);
+  return step;
+}
+
 function pageRoute<TParent extends AnyRoute, TPage extends WebModulePage>(
   parent: TParent,
-  moduleId: string,
   page: TPage,
+  gate: PageGate,
 ) {
   const setup = page.frame === "setup";
   return createRoute({
@@ -53,11 +74,11 @@ function pageRoute<TParent extends AnyRoute, TPage extends WebModulePage>(
     path: (setup ? `/setup${page.path}` : page.path) as FramePath<TPage>,
     validateSearch: page.validateSearch as TPage["validateSearch"],
     search: page.search && { middlewares: [...page.search.middlewares] },
-    beforeLoad: (gate) => {
+    beforeLoad: (options) => {
       // Every frame is the root or below it, so the gate carries the root's context.
-      const rootGate = gate as unknown as RootGate;
-      requireModule(rootGate.context.enabledModules, moduleId);
-      if (setup) requireSetupPage(moduleId, rootGate);
+      const rootGate = options as unknown as RootGate;
+      requireModule(rootGate.context.enabledModules, gate.moduleId);
+      if (gate.setupStep !== undefined) requireSetupPage(gate.setupStep, rootGate);
     },
     component: page.component,
   });
@@ -117,6 +138,12 @@ type FrameRoute<TFrame extends PageFrame> = (typeof FRAMES)[TFrame];
 type FramePath<TPage extends WebModulePage> = TPage["frame"] extends "setup"
   ? `/setup${TPage["path"]}`
   : TPage["path"];
+
+/** What a page's gate checks: its module runs, and a setup page's step is open. */
+interface PageGate {
+  moduleId: string;
+  setupStep: string | undefined;
+}
 
 type RootGate = Parameters<typeof requireSetupPage<unknown>>[1] & {
   context: { enabledModules: ReadonlySet<string> };

@@ -3,7 +3,7 @@ import {
   type WebModuleDefinition,
   type WebModulePage,
 } from "@broccoli/web-sdk/module";
-import { stripSearchParams } from "@broccoli/web-sdk/router";
+import { lazyRouteComponent, stripSearchParams } from "@broccoli/web-sdk/router";
 import {
   DEFAULT_SETUP_INVITE_SEARCH,
   parseSetupInviteSearch,
@@ -17,10 +17,6 @@ import { LeaveYearNote } from "./PersonTerms/LeaveYearNote";
 import { ownRulesChangeSentence } from "./PersonTerms/ownRulesHistoryText";
 import { allowanceNote } from "./PersonTerms/ownRulesText";
 import { clearTimeOffSetup, readTimeOffSetup } from "./SetUpTimeOff/timeOffChoice";
-import { TimeOffStepPage } from "./SetUpTimeOff/TimeOffStepPage";
-import { TimeOffPage } from "./TimeOffPage";
-import { TimeOffSettingsPage } from "./TimeOffSettings/TimeOffSettingsPage";
-import { TimeOffTypeStackPage } from "./TimeOffSettings/TimeOffTypeStackPage";
 import { timeOffSearch } from "./timeOffSearch";
 import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
@@ -35,23 +31,42 @@ import { MyTimeOffCard } from "./Today/MyTimeOffCard";
 import { WhosOutCard } from "./Today/WhosOutCard";
 
 /**
- * Time off's pages. The app types its router from them, and the parts' links are typed by that
- * router, so the definition below declares its type instead of inferring it from the parts.
+ * Time off's pages, loaded when one opens. The app types its router from them, and the parts' links
+ * are typed by that router, so the definition below declares its type instead of inferring it.
  */
 const timeOffPages = [
-  { frame: "app", path: "/time-off", validateSearch: timeOffSearch, component: TimeOffPage },
+  {
+    frame: "app",
+    path: "/time-off",
+    validateSearch: timeOffSearch,
+    component: lazyRouteComponent(() => import("./TimeOffPage"), "TimeOffPage"),
+  },
   {
     frame: "settings",
     path: "/time-off",
-    component: TimeOffSettingsPage,
-    children: [{ path: "/$timeOffTypeId", component: TimeOffTypeStackPage }],
+    component: lazyRouteComponent(
+      () => import("./TimeOffSettings/TimeOffSettingsPage"),
+      "TimeOffSettingsPage",
+    ),
+    children: [
+      {
+        path: "/$timeOffTypeId",
+        component: lazyRouteComponent(
+          () => import("./TimeOffSettings/TimeOffTypeStackPage"),
+          "TimeOffTypeStackPage",
+        ),
+      },
+    ],
   },
   {
     frame: "setup",
     path: "/time-off",
     validateSearch: parseSetupInviteSearch,
     search: { middlewares: [stripSearchParams<SetupInviteSearch>(DEFAULT_SETUP_INVITE_SEARCH)] },
-    component: TimeOffStepPage,
+    component: lazyRouteComponent(
+      () => import("./SetUpTimeOff/TimeOffStepPage"),
+      "TimeOffStepPage",
+    ),
   },
 ] as const satisfies readonly WebModulePage[];
 

@@ -1,10 +1,9 @@
 import { useNavigate, useParams, useRouter, useRouterState } from "@broccoli/web-sdk/router";
-import type { ReactNode } from "react";
 
 import { TimeOffTypeStack } from "./TimeOffTypeStack";
 
 /** One time off type's panel, over Settings' Time off page. */
-export function TimeOffTypeStackPage(): ReactNode {
+export function TimeOffTypeStackPage() {
   const { timeOffTypeId } = useParams({ from: "/_authenticated/settings/time-off/$timeOffTypeId" });
   const navigate = useNavigate();
   const router = useRouter();

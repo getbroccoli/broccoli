@@ -1,5 +1,6 @@
 // What modules use from TanStack Router, so they never import it directly.
 export {
+  lazyRouteComponent,
   Link,
   Outlet,
   stripSearchParams,

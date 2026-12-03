@@ -1,6 +1,5 @@
 import type { Icon } from "@phosphor-icons/react";
-import type { LinkProps, SearchMiddleware } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { LinkProps, RouteComponent, SearchMiddleware } from "@tanstack/react-router";
 
 import type { AgentPart } from "../agents";
 import type { PersonCachePart, PersonHistoryPart, PersonOverviewPart } from "../people";
@@ -30,7 +29,7 @@ export interface WebModuleDefinition<
   pages?: TPages;
 }
 
-/** The layout a page renders in: the app shell, Settings, or setup. */
+/** The layout a page renders in: the app shell, Settings, or setup, whose page needs the module's setup part. */
 export type PageFrame = "app" | "settings" | "setup";
 
 /** A module's page, at `path` under its frame, such as `/time-off` under Settings for `/settings/time-off`. */
@@ -41,16 +40,16 @@ export interface WebModulePage {
   validateSearch?: (search: Record<string, unknown>) => object;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each page's middlewares take that page's own search.
   search?: { middlewares: readonly SearchMiddleware<any>[] };
-  /** Declares its return type: an inferred one runs through the router's types and turns them `any`. */
-  component: () => ReactNode;
+  /** Best loaded with `lazyRouteComponent`, so its code loads only when the page opens. */
+  component: RouteComponent;
   /** Pages that open inside this one, which renders them in its `Outlet`. */
   children?: readonly WebModuleChildPage[];
 }
 
-/** A page inside a module page, such as one item's panel over a list at `$itemId`. */
+/** A page inside a module page, such as one item's panel at `/$itemId` under the list's page. */
 export interface WebModuleChildPage {
   path: `/${string}`;
-  component: () => ReactNode;
+  component: RouteComponent;
 }
 
 /** A module's part of each extension point the app offers; each is optional. */
