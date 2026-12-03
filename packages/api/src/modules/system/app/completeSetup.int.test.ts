@@ -14,7 +14,7 @@ import {
   type TestSeed,
 } from "#test/support";
 
-import type { Orm } from "../../../core/db";
+import type { Orm } from "@broccoli/sdk/db";
 import { NO_SETUP_INVITES } from "../../../core/instance";
 
 test("finishing managed setup creates exactly the ready people with their avatars", async ({

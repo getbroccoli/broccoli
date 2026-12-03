@@ -13,7 +13,7 @@ import {
   timeOffService,
 } from "#test/support";
 
-import { ormOf } from "../../../../core/db";
+import { ormOf } from "@broccoli/sdk/db";
 import { employeeTerms, locationRepository, termsRepository } from "../../db";
 
 test("lists the default terms first, then others by name ignoring case", async ({ orm, seed }) => {

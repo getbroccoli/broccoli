@@ -1,4 +1,4 @@
-import { type CalendarDate, coversDate } from "../../../utils";
+import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
 import type { DatedPolicy } from "./allowanceCalculator";
 
 /**

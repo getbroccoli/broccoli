@@ -1,15 +1,15 @@
-import { ApplicationError } from "../../applicationError";
-import type { Orm } from "../../db";
-import type { Logger } from "../../logger";
+import { ApplicationError } from "@broccoli/sdk";
+import type { Orm } from "@broccoli/sdk/db";
+import type { Logger } from "@broccoli/sdk";
 import {
   type EmployeeDirectory,
   isInRecordScope,
   type PermissionProfile,
-  permissionProfileRepository,
   PrincipalSecurityContext,
   profilesOf,
   type SecurityContext,
-} from "../../security";
+} from "@broccoli/sdk/security";
+import { permissionProfileRepository } from "../../security";
 import { actingSessionRepository, instanceRepository } from "../db";
 
 /**

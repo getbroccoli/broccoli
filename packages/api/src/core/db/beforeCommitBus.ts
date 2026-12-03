@@ -1,8 +1,5 @@
-import type { PublishedEvent } from "../events";
-import type { Tx } from "./transaction";
-
-/** Reacts to a transaction's events inside it, before it commits; an error rolls it back. */
-export type BeforeCommitHandler = (tx: Tx, events: readonly PublishedEvent[]) => Promise<void>;
+import type { BeforeCommitHandler, Tx } from "@broccoli/sdk/db";
+import type { PublishedEvent } from "@broccoli/sdk/events";
 
 /**
  * Hands each transaction's events to the modules that must react in the same transaction, such as

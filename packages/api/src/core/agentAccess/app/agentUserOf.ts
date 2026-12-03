@@ -1,4 +1,4 @@
-import type { SecurityContext } from "../../security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
 /**
  * The user whose own agent the caller's reads are about; null for anyone else, and while acting

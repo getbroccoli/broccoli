@@ -1,4 +1,4 @@
-import type { Orm, Tx } from "../../db";
+import type { Orm, Tx } from "@broccoli/sdk/db";
 import { fileRepository, type StoredFile } from "../db";
 
 /**

@@ -1,5 +1,7 @@
-import { readSdl } from "../../core/graphql";
-import type { ModuleManifest } from "../../core/moduleManifest";
+import { readFileSync } from "node:fs";
+
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleManifest } from "@broccoli/sdk/module";
 import { createDemoService } from "./app";
 import { createResolvers } from "./graphql";
 
@@ -10,7 +12,7 @@ export { createDemoFillService, createDemoService } from "./app";
 export function demoModule(dependencies: Parameters<typeof createDemoService>[0]): ModuleManifest {
   return {
     name: "demo",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(createDemoService(dependencies)),
   };
 }

@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { createLogger } from "../../../core/logger";
-import { PrincipalSecurityContext } from "../../../core/security";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { McpAgentToolService } from "../app";
 import { type AgentToolPart, registerMcpAgentTools } from "./mcpAgentTools";
 

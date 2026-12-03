@@ -1,5 +1,7 @@
-import { type Orm, transactor } from "../../src/core/db";
-import { createEventBus, type DomainEvents } from "../../src/core/events";
+import type { Orm } from "@broccoli/sdk/db";
+import { transactor } from "../../src/core/db";
+import type { DomainEvents } from "@broccoli/sdk/events";
+import { createEventBus } from "../../src/core/events";
 import { createLogger } from "../../src/core/logger";
 
 /** Collects terms changes delivered after the transaction commits. */

@@ -5,7 +5,8 @@ import { eq, sql } from "drizzle-orm";
 import { expect, SYSTEM, test, instances } from "#test/support";
 
 import { account, user } from "../../auth";
-import { ormOf, type Orm, transactor } from "../../db";
+import { ormOf, type Orm } from "@broccoli/sdk/db";
+import { transactor } from "../../db";
 import { createEventBus } from "../../events";
 import { createLogger } from "../../logger";
 import type { ManagedTicket } from "../domain";

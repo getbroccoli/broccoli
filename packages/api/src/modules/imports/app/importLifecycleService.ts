@@ -1,6 +1,6 @@
-import type { Tx } from "../../../core/db";
-import type { ModuleDependencies } from "../../../core/moduleManifest";
-import type { SecurityContext } from "../../../core/security";
+import type { Tx } from "@broccoli/sdk/db";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { SecurityContext } from "@broccoli/sdk/security";
 import { createEmployeeSetupService } from "../../employees";
 import { importPhotoRepository, lockImport } from "../db";
 import { requireImportAccess } from "./requireImportAccess";

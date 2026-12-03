@@ -1,8 +1,10 @@
 import { assert } from "vitest";
 
 import { employeeServices, employeeSetup, expect, OWNER, PNG, test } from "#test/support";
-import { type Orm, transactor } from "../../../core/db";
-import { createEventBus, type DomainEvents } from "../../../core/events";
+import type { Orm } from "@broccoli/sdk/db";
+import { transactor } from "../../../core/db";
+import type { DomainEvents } from "@broccoli/sdk/events";
+import { createEventBus } from "../../../core/events";
 import { createLogger } from "../../../core/logger";
 
 test("adding a person publishes their id after commit", async ({ orm }) => {

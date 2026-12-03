@@ -11,8 +11,8 @@ import {
   test,
 } from "#test/support";
 
-import { ormOf } from "../../../core/db";
-import { addDays, todayInUtc } from "../../../utils";
+import { ormOf } from "@broccoli/sdk/db";
+import { addDays, todayInUtc } from "@broccoli/sdk/dates";
 import { employeeRepository, employmentRepository } from "../db";
 
 test("saves a manager with other fields in one history line", async ({ orm, seed }) => {

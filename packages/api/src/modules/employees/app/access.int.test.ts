@@ -10,7 +10,7 @@ import {
   type EmployeeServices,
 } from "#test/support";
 
-import type { SecurityContext } from "../../../core/security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
 const reads = {
   listEmployees: (employees, ctx) => employees.listEmployees(ctx, {}),

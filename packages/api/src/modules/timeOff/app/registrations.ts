@@ -2,7 +2,7 @@
 import type { StandardLeavePolicyKey } from "../domain";
 import type { TurnedOnTimeOff } from "./timeOffService";
 
-declare module "../../../core/events" {
+declare module "@broccoli/sdk/events" {
   interface DomainEvents {
     /** Time off was turned on: the terms set up, their Annual leave policies and the allowances made. */
     /** Requested time off was approved, rejected, or cancelled when its approval ended without a decision. */
@@ -28,7 +28,7 @@ declare module "../../../core/records" {
   }
 }
 
-declare module "../../../core/jobs" {
+declare module "@broccoli/sdk/jobs" {
   interface Jobs {
     "timeOff.ensureAllowances": Record<never, never>;
   }

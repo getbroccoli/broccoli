@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import type { Deployment } from "../../src/core/env";
-import { createLogger, type Logger } from "../../src/core/logger";
+import type { Logger } from "@broccoli/sdk";
+import { createLogger } from "../../src/core/logger";
 import { startServer, type RunningServer } from "../../src/core/server";
 import { createModules, type EnabledModules } from "../../src/modules";
 

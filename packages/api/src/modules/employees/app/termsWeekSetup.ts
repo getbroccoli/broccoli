@@ -1,4 +1,4 @@
-import type { Tx } from "../../../core/db";
+import type { Tx } from "@broccoli/sdk/db";
 import { termsRepository, workingPatternRepository } from "../db";
 import { type PatternWeek, SETUP_START_DATE, STANDARD_WEEKS } from "../domain";
 

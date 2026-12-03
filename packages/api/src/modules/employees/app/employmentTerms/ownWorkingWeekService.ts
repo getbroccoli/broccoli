@@ -1,7 +1,8 @@
-import type { ModuleDependencies } from "../../../../core/moduleManifest";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { createRecordHistoryService } from "../../../../core/records";
-import type { SecurityContext } from "../../../../core/security";
-import { type CalendarDate, parseUuid, todayInLondon } from "../../../../utils";
+import type { SecurityContext } from "@broccoli/sdk/security";
+import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
+import { parseUuid } from "@broccoli/sdk";
 import { parseBankHolidayCalendar } from "../../../bankHolidays";
 import { employeeRepository, employmentRepository, workingPatternRepository } from "../../db";
 import {

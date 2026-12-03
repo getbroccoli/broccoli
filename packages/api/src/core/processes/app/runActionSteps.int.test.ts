@@ -15,7 +15,7 @@ import {
   transactWithProcesses,
 } from "#test/support";
 
-import { ormOf } from "../../db";
+import { ormOf } from "@broccoli/sdk/db";
 import { processRepository } from "../db";
 
 test("runs every action once at start and finishes a run with only actions", async ({

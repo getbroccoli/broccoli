@@ -3,7 +3,7 @@ import { rateLimit } from "express-rate-limit";
 
 import { sendApplicationError } from "../../../core/applicationError";
 import type { SecurityResolver } from "../../../core/security";
-import { requireSignedIn, type SecurityContext } from "../../../core/security";
+import { requireSignedIn, type SecurityContext } from "@broccoli/sdk/security";
 import type { ImportServices } from "../app";
 import { parseStaffFileName } from "../domain";
 

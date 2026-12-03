@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { expect } from "vitest";
 
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
 
 /** Waits until another connection is waiting for a lock the backend `blockingPid` holds. */
 export async function expectBlockedBy(orm: Orm, blockingPid: number): Promise<void> {

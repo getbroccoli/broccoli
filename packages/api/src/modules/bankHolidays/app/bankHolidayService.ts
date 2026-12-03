@@ -1,4 +1,4 @@
-import type { SecurityContext } from "../../../core/security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 import {
   type BankHolidayCalendar,
   type BankHolidayDay,

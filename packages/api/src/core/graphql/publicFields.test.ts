@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { createGraphqlContext, EMPLOYEE } from "#test/support";
 
-import { ApplicationError } from "../applicationError";
+import { ApplicationError } from "@broccoli/sdk";
 import { requireSessionOutsidePublicFields } from "./publicFields";
 
 const typeDefs = `

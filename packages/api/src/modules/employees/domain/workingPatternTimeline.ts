@@ -1,4 +1,4 @@
-import { addDays, type CalendarDate, type CalendarDateRange } from "../../../utils";
+import { addDays, type CalendarDate, type CalendarDateRange } from "@broccoli/sdk/dates";
 import type { PersonTimeline } from "./personTimeline";
 import type { PatternVersion, WorkingWeek } from "./workingPattern";
 

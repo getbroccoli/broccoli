@@ -1,11 +1,13 @@
+import { readFileSync } from "node:fs";
+
 import type { Mode } from "../../core/env";
-import { readSdl } from "../../core/graphql";
+import { readSdl } from "@broccoli/sdk/graphql";
 import type {
   AiSettingsService,
   MailSettingsService,
   PasswordResetEmailService,
 } from "../../core/instance";
-import type { ModuleDependencies, ModuleManifest } from "../../core/moduleManifest";
+import type { ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
 import { createSystemService, type SystemServiceDependencies } from "./app";
 import { createResolvers } from "./graphql";
 
@@ -27,7 +29,7 @@ export interface SystemDependencies
 export function systemModule(dependencies: SystemDependencies): ModuleManifest {
   return {
     name: "system",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(dependencies, createSystemService(dependencies)),
     jobs: dependencies.passwordResetEmail.jobs,
   };

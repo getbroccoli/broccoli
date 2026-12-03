@@ -1,5 +1,5 @@
 import type { ApprovalProcessKey } from "../../../core/approvals";
-import { addDays, addYears, type CalendarDate } from "../../../utils";
+import { addDays, addYears, type CalendarDate } from "@broccoli/sdk/dates";
 import type { AllowanceRule, DatedPolicy } from "./allowanceCalculator";
 import type { VersionStatus } from "../../employees";
 import type { TimeOffRules } from "./policyChange";

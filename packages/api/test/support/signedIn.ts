@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
 import {
   PERMISSION_PROFILES,
   PrincipalSecurityContext,
   type Grant,
   type PermissionProfile,
   type SecurityContext,
-} from "../../src/core/security";
+} from "@broccoli/sdk/security";
 import { employeeDirectory } from "../../src/modules/employees";
 
 /**

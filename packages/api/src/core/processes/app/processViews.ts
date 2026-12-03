@@ -1,4 +1,4 @@
-import type { CalendarDate } from "../../../utils";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { TaskResult, TaskStatus } from "../../tasks";
 import type { ProcessRunFields as StoredRun, RunStatus, RunStep } from "../domain";
 

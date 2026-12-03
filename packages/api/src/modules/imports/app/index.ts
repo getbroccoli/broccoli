@@ -1,9 +1,9 @@
 import type { Decisions } from "../../../integrations/ai";
-import type { Tx } from "../../../core/db";
-import type { SecurityContext } from "../../../core/security";
+import type { Tx } from "@broccoli/sdk/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
 import type { OriginalFileReader } from "../../../core/instance";
-import type { JobQueue } from "../../../core/jobs";
-import type { ModuleDependencies } from "../../../core/moduleManifest";
+import type { JobQueue } from "@broccoli/sdk/jobs";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { createEmployeeChoiceService, type EmployeeChoiceService } from "./employeeChoiceService";
 import { createFileSourceService, type FileSourceService } from "./fileSourceService";
 import {

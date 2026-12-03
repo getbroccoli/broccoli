@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
-import type { Tx } from "../../db";
-import type { SecurityContext } from "../../security";
+import type { Tx } from "@broccoli/sdk/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
 import type { ProcessRunFields } from "../domain";
 
 /** Actions an action step may name, by name, with their params; modules add theirs by declaration merging. */

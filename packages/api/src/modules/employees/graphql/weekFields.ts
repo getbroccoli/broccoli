@@ -1,4 +1,4 @@
-import { toEnum } from "../../../core/graphql";
+import { toEnum } from "@broccoli/sdk/graphql";
 import type { PatternWeek } from "../domain";
 
 /** A week's fields as GraphQL shows them: each weekday's minutes, the calendar in capitals. */

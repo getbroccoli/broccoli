@@ -8,7 +8,7 @@ import {
   test,
 } from "#test/support";
 
-import { PrincipalSecurityContext, type SecurityContext } from "../../../../core/security";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import type { EmployeeInviteService } from "./employeeInviteService";
 
 test("refuses sending an invite while acting as another admin", async ({ orm, seed }) => {

@@ -1,7 +1,7 @@
 import { expect, EMPLOYEE, slackServices, test } from "#test/support";
 
-import type { Transact } from "../../../core/db";
-import type { SecurityContext } from "../../../core/security";
+import type { Transact } from "@broccoli/sdk/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
 type SlackUseCases = ReturnType<typeof slackServices>;
 

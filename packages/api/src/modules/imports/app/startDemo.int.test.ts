@@ -10,7 +10,7 @@ import {
   instances,
 } from "#test/support";
 
-import type { Orm, Tx } from "../../../core/db";
+import type { Orm, Tx } from "@broccoli/sdk/db";
 
 import { createImportDemoService } from "./importDemoService";
 

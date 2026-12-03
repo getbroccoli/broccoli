@@ -1,25 +1,5 @@
-import type { Logger } from "../logger";
-
-/**
- * Every event a module can publish, by type. Publishers add their events by
- * declaration merging, so no central list has to be edited.
- */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging.
-export interface DomainEvents {}
-
-export type EventType = keyof DomainEvents;
-
-export type DomainEvent = {
-  [Type in EventType]: { type: Type; payload: DomainEvents[Type] };
-}[EventType];
-
-/** An event with the id it got when it was published, which stays with it wherever it goes. */
-export type PublishedEvent = DomainEvent & { id: string };
-
-/** What a module does when an event happens, by event type. */
-export type EventHandlers = {
-  [Type in EventType]?: (payload: DomainEvents[Type]) => Promise<void>;
-};
+import type { Logger } from "@broccoli/sdk";
+import type { DomainEvent, EventHandlers } from "@broccoli/sdk/events";
 
 /**
  * Delivers events to the handlers of every module, in process. Events are

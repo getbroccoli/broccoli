@@ -1,53 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { invalidInput } from "@broccoli/sdk";
+import { type Orm, type Transact, Transaction, type Tx } from "@broccoli/sdk/db";
+import { DrizzleQueryError } from "drizzle-orm";
+import { DatabaseError } from "pg";
 
-import { invalidInput } from "../applicationError";
-import type { DomainEvents, EventBus, EventType, PublishedEvent } from "../events";
+import type { EventBus } from "../events";
 import { type BeforeCommitBus, createBeforeCommitBus } from "./beforeCommitBus";
-import type { Orm, OrmTransaction } from "./database";
-import { isUnstorableText } from "./uniqueViolation";
-
-/**
- * One open transaction, passed from a use case to every operation that must join
- * it. Only database adapters reach the ORM behind it, through `ormOf`.
- */
-export interface Tx {
-  /** Queues an event: handed to before-commit handlers inside the transaction, dispatched after it commits. */
-  publish<Type extends EventType>(type: Type, payload: DomainEvents[Type]): void;
-  /** How many after-commit jobs led to this transaction: 0 for a change nobody's job made. */
-  readonly hop: number;
-}
-
-class Transaction implements Tx {
-  readonly events: PublishedEvent[] = [];
-  readonly hop: number;
-  #orm: OrmTransaction | undefined;
-
-  constructor(orm: OrmTransaction, hop: number) {
-    this.#orm = orm;
-    this.hop = hop;
-  }
-
-  get orm(): OrmTransaction {
-    if (!this.#orm) {
-      throw new Error("The transaction has ended");
-    }
-    return this.#orm;
-  }
-
-  publish<Type extends EventType>(type: Type, payload: DomainEvents[Type]): void {
-    // Reading `orm` checks the transaction is still open.
-    void this.orm;
-    // TypeScript cannot tie a generic `type` to its payload in the union, hence the cast.
-    this.events.push({ id: randomUUID(), type, payload } as PublishedEvent);
-  }
-
-  end(): void {
-    this.#orm = undefined;
-  }
-}
-
-/** Runs work in one transaction, as `runInTransaction` describes; `hop` becomes its `tx.hop`. */
-export type Transact = <T>(work: (tx: Tx) => Promise<T>, options?: { hop?: number }) => Promise<T>;
 
 /** Binds `runInTransaction` to the database and the event buses, once at startup. */
 export function transactor(
@@ -60,11 +17,6 @@ export function transactor(
 
 /** How many rounds of events before a commit may publish more: a loop of reactions beyond it is a bug. */
 export const MAX_BEFORE_COMMIT_ROUNDS = 10;
-
-/** The ORM to query: the pool, or the open transaction behind `db`. */
-export function ormOf(db: Orm | Tx): Orm | OrmTransaction {
-  return db instanceof Transaction ? db.orm : (db as Orm);
-}
 
 /**
  * Runs `work` in one transaction. Before the commit, hands the events published on it to the
@@ -114,4 +66,13 @@ async function handBeforeCommit(transaction: Transaction, beforeCommit: BeforeCo
     handed = transaction.events.length;
     await beforeCommit.deliver(transaction, events);
   }
+}
+
+// A NUL in text (22021) or in JSON (22P05): Postgres stores neither.
+const UNSTORABLE_CHARACTER = new Set(["22021", "22P05"]);
+
+/** True when `error` (a node-postgres error, possibly wrapped by Drizzle) is text Postgres cannot store. */
+function isUnstorableText(error: unknown): boolean {
+  const cause = error instanceof DrizzleQueryError ? error.cause : error;
+  return cause instanceof DatabaseError && UNSTORABLE_CHARACTER.has(cause.code ?? "");
 }

@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { expect, test } from "#test/support";
 
-import { parseCalendarDate } from "../../../utils";
+import { parseCalendarDate } from "@broccoli/sdk/dates";
 import { employmentRepository } from ".";
 
 test("returns managers from the direct manager upward", async ({ orm, seed }) => {

@@ -9,7 +9,7 @@ import {
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
 import type { TimeOffRulesInput } from "../domain";
-import type { Orm } from "../../../core/db";
+import type { Orm } from "@broccoli/sdk/db";
 
 test("cancelling a planned stop makes the last assignment open-ended again", async ({
   orm,

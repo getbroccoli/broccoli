@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import { ormOf, type Orm, type Tx } from "../../db";
+import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 import { taskDecisionTokens } from "./taskDecisionTokensTable";
 
 /** Decision tokens by their hash; the token itself is never stored. */

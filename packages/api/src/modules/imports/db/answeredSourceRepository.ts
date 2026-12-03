@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 
-import { ormOf, type Tx } from "../../../core/db";
+import { ormOf, type Tx } from "@broccoli/sdk/db";
 import type { ExternalAgentFileProgress } from "../domain";
 import { importSources } from "./importSourcesTable";
 

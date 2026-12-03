@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 
 import { createGraphqlContext, OWNER } from "#test/support";
 
-import type { GraphqlContext } from "./apollo";
+import type { GraphqlContext } from "@broccoli/sdk/graphql";
 import { perRequest } from "./perRequest";
 
 it("creates the value once per request, from that request's context", () => {

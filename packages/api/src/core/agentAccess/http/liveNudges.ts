@@ -1,8 +1,9 @@
 import express from "express";
 
 import { sendApplicationError } from "../../applicationError";
-import type { EventHandlers } from "../../events";
-import { requireSignedIn, type SecurityResolver } from "../../security";
+import type { EventHandlers } from "@broccoli/sdk/events";
+import { requireSignedIn } from "@broccoli/sdk/security";
+import type { SecurityResolver } from "../../security";
 
 /** Often enough that proxies never close a quiet stream. */
 const HEARTBEAT_MS = 25_000;

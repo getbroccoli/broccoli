@@ -1,4 +1,4 @@
-import type { PermissionProfile } from "../../../core/security";
+import type { PermissionProfile } from "@broccoli/sdk/security";
 import { resultLabel, type Task } from "../../../core/tasks";
 
 /** What the MCP tools answer: the shapes agents read, and how Broccoli's records become them. */

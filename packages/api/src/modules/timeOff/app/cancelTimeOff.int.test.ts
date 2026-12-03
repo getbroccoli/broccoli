@@ -12,7 +12,7 @@ import {
   timeOffService,
 } from "#test/support";
 
-import { ApplicationError } from "../../../core/applicationError";
+import { ApplicationError } from "@broccoli/sdk";
 
 test("a manager acting as an employee withdraws the employee's waiting request", async ({
   orm,

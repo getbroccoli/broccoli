@@ -10,8 +10,8 @@ import {
   test,
 } from "#test/support";
 
-import { ormOf } from "../../../core/db";
-import { todayInUtc } from "../../../utils";
+import { ormOf } from "@broccoli/sdk/db";
+import { todayInUtc } from "@broccoli/sdk/dates";
 import { employeeRepository, employmentRepository } from "../db";
 
 test("parallel job title edits keep their old and new values chained", async ({ orm }) => {

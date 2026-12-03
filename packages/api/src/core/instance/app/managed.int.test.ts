@@ -9,7 +9,7 @@ import {
   managedInstance,
 } from "#test/support";
 
-import type { Transact } from "../../db";
+import type { Transact } from "@broccoli/sdk/db";
 import { AssignmentConflictError, type ManagedAssignment } from "../domain";
 import { instanceRepository } from "../db";
 

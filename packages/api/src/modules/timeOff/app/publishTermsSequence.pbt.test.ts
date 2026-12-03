@@ -18,8 +18,8 @@ import {
   workingPatternService,
 } from "#test/support";
 
-import { ApplicationError } from "../../../core/applicationError";
-import { addDays, type CalendarDate } from "../../../utils";
+import { ApplicationError } from "@broccoli/sdk";
+import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 import { BANK_HOLIDAY_CALENDARS } from "../../bankHolidays";
 import type { WeekdayMinutes } from "../../employees";
 

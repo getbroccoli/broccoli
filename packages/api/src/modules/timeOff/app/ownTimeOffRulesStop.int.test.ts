@@ -15,7 +15,7 @@ import {
   test,
   timeOffService,
 } from "#test/support";
-import type { Orm } from "../../../core/db";
+import type { Orm } from "@broccoli/sdk/db";
 
 test("stops Annual leave from the person's terms on the chosen date", async ({
   orm,

@@ -1,6 +1,7 @@
 import { EXAMPLE_PAYLOAD, expect, SYSTEM, test, instances, setupSteps } from "#test/support";
 
-import { createEventBus, type PublishedEvent } from "../events";
+import type { PublishedEvent } from "@broccoli/sdk/events";
+import { createEventBus } from "../events";
 import { createLogger } from "../logger";
 import { createBeforeCommitBus, transactor } from ".";
 import { MAX_BEFORE_COMMIT_ROUNDS } from "./transaction";

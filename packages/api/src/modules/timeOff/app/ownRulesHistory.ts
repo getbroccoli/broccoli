@@ -1,7 +1,7 @@
 import { createRecordHistoryService } from "../../../core/records";
-import type { SecurityContext } from "../../../core/security";
-import type { CalendarDate } from "../../../utils";
-import type { Tx } from "../../../core/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
+import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { Tx } from "@broccoli/sdk/db";
 import { rulesOfVersion, type TimeOffType } from "../domain";
 import { NOT_OFFERED, type OwnRules } from "./ownRulesStore";
 

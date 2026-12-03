@@ -12,7 +12,7 @@ import {
   instances,
 } from "#test/support";
 
-import { ormOf } from "../../../core/db";
+import { ormOf } from "@broccoli/sdk/db";
 import { NO_SETUP_INVITES } from "../../../core/instance";
 
 test.for([

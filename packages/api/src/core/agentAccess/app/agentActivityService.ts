@@ -1,7 +1,7 @@
-import type { Orm, Transact } from "../../db";
-import type { Logger } from "../../logger";
+import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Logger } from "@broccoli/sdk";
 import { type Connection, type PageArgs, paginate } from "../../pagination";
-import type { SecurityContext } from "../../security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 import {
   AGENT_ACTIVITY_SORT_VALUES,
   agentActivityRepository,

@@ -14,7 +14,7 @@ import {
   seedOwnWeek,
 } from "#test/support";
 
-import { addDays } from "../../../utils";
+import { addDays } from "@broccoli/sdk/dates";
 
 test("invariant: ensuring unchanged inputs appends nothing", async ({ orm, seed, transact }) => {
   await giveDefaultTermsStatutoryMinimum(orm, seed, transact);

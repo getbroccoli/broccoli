@@ -12,8 +12,8 @@ import {
 } from "#test/support";
 
 import { user } from "../../auth";
-import { ormOf, type Tx } from "../../db";
-import type { SecurityContext } from "../../security";
+import { ormOf, type Tx } from "@broccoli/sdk/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
 import { instanceRepository } from "../db";
 import { createSetupDemoService } from ".";
 

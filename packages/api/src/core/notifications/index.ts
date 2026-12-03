@@ -1,4 +1,4 @@
-import type { ModuleDependencies, ModuleManifest } from "../moduleManifest";
+import type { ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
 import type { Notifications } from "./app";
 
 // Public values.

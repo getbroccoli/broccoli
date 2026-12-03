@@ -13,8 +13,8 @@ import {
   workingPatternService,
 } from "#test/support";
 
-import { ApplicationError } from "../../../../core/applicationError";
-import { addDays, type CalendarDate } from "../../../../utils";
+import { ApplicationError } from "@broccoli/sdk";
+import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 
 const TODAY = "2026-06-01";
 

@@ -1,13 +1,16 @@
+import { readFileSync } from "node:fs";
+
 import express from "express";
 
-import { readSdl } from "../../core/graphql";
+import { readSdl } from "@broccoli/sdk/graphql";
 import type { Mode } from "../../core/env";
-import type { ModuleDependencies, ModuleManifest } from "../../core/moduleManifest";
-import { PrincipalSecurityContext } from "../../core/security";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { ImportServices } from "../imports";
 import { createExternalAgentServices } from "./app";
 import { createResolvers } from "./graphql";
 import { externalAgentFilesRouter, externalAgentRouter } from "./http";
+import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export {
@@ -25,11 +28,11 @@ export function externalAgentsModule(
     mode: Mode;
     imports: Pick<ImportServices, "answeredMapping" | "originalFileReads">;
   },
-): ModuleManifest {
+): BuiltInModuleManifest {
   const services = createExternalAgentServices(dependencies);
   return {
     name: "externalAgents",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(dependencies.orm, dependencies.mode, services),
     router: (resolveSecurity) =>
       express

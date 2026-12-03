@@ -10,7 +10,7 @@ import {
   type TestSeed,
 } from "#test/support";
 
-import type { Orm, Transact } from "../../../core/db";
+import type { Orm, Transact } from "@broccoli/sdk/db";
 
 test("gives the deducted days back and returns the restored allowance figures", async ({
   orm,

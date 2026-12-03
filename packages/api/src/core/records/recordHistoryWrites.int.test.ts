@@ -12,7 +12,7 @@ import {
   recordHistory,
 } from "#test/support";
 
-import { ormOf } from "../db";
+import { ormOf } from "@broccoli/sdk/db";
 
 test("appends one line per record and reads a record's lines newest first", async ({
   orm,

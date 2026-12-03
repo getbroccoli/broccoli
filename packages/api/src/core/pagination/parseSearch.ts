@@ -1,4 +1,4 @@
-import { invalidInput } from "../applicationError";
+import { invalidInput } from "@broccoli/sdk";
 
 const SEARCH_MAX_LENGTH = 100;
 

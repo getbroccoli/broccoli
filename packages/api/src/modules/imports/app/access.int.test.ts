@@ -1,8 +1,8 @@
 import { NO_SETUP_INVITES } from "../../../core/instance";
 import { expect, EMPLOYEE, importServices, test } from "#test/support";
 
-import type { Tx } from "../../../core/db";
-import type { SecurityContext } from "../../../core/security";
+import type { Tx } from "@broccoli/sdk/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
 // The external agent's operations admit their own callers; their tests check them. The demo
 // start takes no caller: the start it returns checks the caller setup runs it with.

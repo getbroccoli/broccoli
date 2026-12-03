@@ -15,7 +15,7 @@ import {
   timeOffService,
 } from "#test/support";
 
-import { addDays } from "../../../utils";
+import { addDays } from "@broccoli/sdk/dates";
 import { STANDARD_LEAVE_POLICY_KEYS } from "../domain";
 
 for (const policyKey of STANDARD_LEAVE_POLICY_KEYS) {

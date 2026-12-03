@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { oauthClient, oauthConsent, user } from "../../src/core/auth";
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
 
 /**
  * A person's agent connection as Allow leaves it: a registered client and the person's consent,

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { parseCalendarDate, weekdayOf, type CalendarDate } from "../../../utils";
+import { parseCalendarDate, weekdayOf, type CalendarDate } from "@broccoli/sdk/dates";
 import { addDayOffset, workingDaysOf } from "./dayOffset";
 
 test("adds calendar days across a month boundary", () => {

@@ -20,7 +20,7 @@ import {
   workingPatternService,
 } from "#test/support";
 
-import { addDays, type CalendarDate } from "../../../utils";
+import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 import { BANK_HOLIDAY_CALENDARS } from "../../bankHolidays";
 import type { AssignmentOwner, WeekdayMinutes } from "../../employees";
 

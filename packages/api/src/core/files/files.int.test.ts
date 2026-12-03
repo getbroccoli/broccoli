@@ -3,7 +3,7 @@ import { onTestFinished } from "vitest";
 
 import { expect, startSimpleHttpServer, storedFileIds, test, fileStorage } from "#test/support";
 
-import type { Orm } from "../db";
+import type { Orm } from "@broccoli/sdk/db";
 import { sendFile } from ".";
 
 test("serves stored bytes with their MIME type, immutable private caching and nosniff", async ({

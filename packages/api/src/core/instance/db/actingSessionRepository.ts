@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 
 import { session } from "../../auth";
-import { type Orm, ormOf, type Tx } from "../../db";
+import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 
 /** Whom a browser session acts as, kept on Better Auth's session row so it ends with the session. */
 export interface ActingSessionRepository {

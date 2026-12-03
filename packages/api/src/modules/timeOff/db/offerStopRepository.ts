@@ -1,7 +1,7 @@
 import { and, asc, isNull } from "drizzle-orm";
 
-import { anyOf, type Orm, ormOf, type Tx } from "../../../core/db";
-import type { CalendarDate } from "../../../utils";
+import { anyOf, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 import { timeOffPolicyAssignments } from "./timeOffPolicyAssignmentsTable";
 
 /** A person's row that stops offering them a type from a date to a date, over their terms. */

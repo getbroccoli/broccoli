@@ -8,7 +8,7 @@ import {
   test,
   workingPatternService,
 } from "#test/support";
-import type { Orm, Transact } from "../../../../core/db";
+import type { Orm, Transact } from "@broccoli/sdk/db";
 import { createLogger } from "../../../../core/logger";
 import { createTermsPublishService } from "./termsPublishService";
 

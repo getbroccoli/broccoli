@@ -10,7 +10,7 @@ import {
   recordHistory,
 } from "#test/support";
 
-import type { Grant } from "../security";
+import type { Grant } from "@broccoli/sdk/security";
 import { createRecordHistoryReaderService } from ".";
 
 test("reads history when the record's subject is in scope", async ({ orm, seed, transact }) => {

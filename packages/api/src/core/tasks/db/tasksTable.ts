@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { check, date, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-import { jsonb } from "../../db";
-import type { CalendarDate } from "../../../utils";
+import { jsonb } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 import { TASK_STATUSES, type TaskResultForm } from "../domain";
 
 /**

@@ -2,12 +2,12 @@ import DataLoader from "dataloader";
 
 import type { ApprovalProcessKey } from "../../../core/approvals";
 import type { TaskService } from "../../../core/tasks";
+import { toEnum } from "@broccoli/sdk/graphql";
 import {
   mutationPayload,
   perRequest,
   type Resolvers,
   type ResolversTypes,
-  toEnum,
 } from "../../../core/graphql";
 import type {
   AllowanceService,
@@ -26,7 +26,7 @@ import {
   type TimeOffTypeIdentityInput,
   type TimeOffTypeIcon,
 } from "../domain";
-import type { CalendarDate } from "../../../utils";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 import { allowanceResolvers } from "./allowanceResolvers";
 import { bookingResolvers } from "./bookingResolvers";
 import { requestResolvers } from "./requestResolvers";

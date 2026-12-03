@@ -12,8 +12,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { jsonb } from "../../db";
-import type { CalendarDate } from "../../../utils";
+import { jsonb } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 import {
   ASSIGNEE_NOTES,
   CANCEL_CAUSES,

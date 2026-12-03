@@ -1,6 +1,6 @@
-import type { Orm, Tx } from "../../db";
+import type { Orm, Tx } from "@broccoli/sdk/db";
 import { type Connection, type PageArgs, paginate } from "../../pagination";
-import type { SecurityContext } from "../../security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 import { HISTORY_SORT_VALUES, type HistoryFieldFilter, recordHistoryRepository } from "../db";
 import {
   authorOf,
@@ -46,7 +46,7 @@ export interface RecordChanged {
   causeRef: string | null;
 }
 
-declare module "../../events" {
+declare module "@broccoli/sdk/events" {
   interface DomainEvents {
     "records.changed": RecordChanged;
   }

@@ -14,6 +14,8 @@ packages/api/src/
 
 Each package declares its allowed dependencies, enforced by lint with no cycles ([RULE2, RULE3](code-quality.md#modules-and-files)). Core never imports a business module; startup composes them through their public surfaces.
 
+The SDK, `packages/sdk` (`@broccoli/sdk`), is the contract modules build on: shared types and pure helpers, one subpath per subject (`/dates`, `/db`, `/events`, …), and no I/O; the API implements it, and lint refuses any SDK import of the API or a module. Each subpath's public surface is recorded in an API report in `packages/sdk/reports`, and CI fails when code and report differ, so every change to the contract shows in review. Workspace packages export their source under the `development` condition, which tests, typechecking and `pnpm dev` use, and their build otherwise.
+
 ## 1. Shape of the system
 
 - **Modular monolith.** One API process, one web single-page app, one container image. Business modules own their rules; integrations own external transport. This keeps deployment simple without giving up module boundaries.

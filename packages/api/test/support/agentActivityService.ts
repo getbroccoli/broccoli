@@ -1,5 +1,5 @@
 import { createAgentActivityService } from "../../src/core/agentAccess";
-import type { Orm, Transact } from "../../src/core/db";
+import type { Orm, Transact } from "@broccoli/sdk/db";
 import { createLogger } from "../../src/core/logger";
 import { testTransactor } from "./testTransactor";
 

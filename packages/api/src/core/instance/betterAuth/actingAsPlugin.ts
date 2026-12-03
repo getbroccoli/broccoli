@@ -4,9 +4,9 @@ import type { BetterAuthPlugin } from "better-auth";
 import { getSessionFromCtx, sessionMiddleware } from "better-auth/api";
 import { z } from "zod";
 
-import { ApplicationError } from "../../applicationError";
-import type { Orm } from "../../db";
-import type { EmployeeDirectory } from "../../security";
+import { ApplicationError } from "@broccoli/sdk";
+import type { Orm } from "@broccoli/sdk/db";
+import type { EmployeeDirectory } from "@broccoli/sdk/security";
 import type { ActingAsService } from "../app";
 import { resolveSessionSecurity } from "./resolveSecurityContext";
 

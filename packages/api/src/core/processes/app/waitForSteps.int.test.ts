@@ -15,7 +15,7 @@ import {
   transactWithProcesses,
 } from "#test/support";
 
-import { ormOf } from "../../db";
+import { ormOf } from "@broccoli/sdk/db";
 import { processRepository } from "../db";
 import { ONBOARDING_EXAMPLE, type StoredProcessDefinition } from "../domain";
 

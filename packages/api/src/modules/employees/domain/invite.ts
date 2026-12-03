@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { invalidInput } from "../../../core/applicationError";
-import { parseGivenProfiles, type PermissionProfile } from "../../../core/security";
+import { invalidInput } from "@broccoli/sdk";
+import { parseGivenProfiles, type PermissionProfile } from "@broccoli/sdk/security";
 import { parseEmployeeIds } from "./employee";
 
 /** How long an invite link works. */

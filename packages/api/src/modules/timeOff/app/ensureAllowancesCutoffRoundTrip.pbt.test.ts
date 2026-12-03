@@ -11,7 +11,7 @@ import {
   test,
 } from "#test/support";
 
-import { addDays } from "../../../utils";
+import { addDays } from "@broccoli/sdk/dates";
 
 for (const scenario of [
   {

@@ -3,7 +3,7 @@ import fc from "fast-check";
 
 import { allowanceInputs, calendarDate, expect, onTopPolicy, test } from "#test/support";
 
-import { addDays, weekdayOf } from "../../../utils";
+import { addDays, weekdayOf } from "@broccoli/sdk/dates";
 
 import { calculateAllowance } from "./index";
 

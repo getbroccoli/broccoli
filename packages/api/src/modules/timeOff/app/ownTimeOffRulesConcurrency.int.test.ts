@@ -11,7 +11,7 @@ import {
   timeOffService,
   workingPatternService,
 } from "#test/support";
-import { ormOf } from "../../../core/db";
+import { ormOf } from "@broccoli/sdk/db";
 import { createLogger } from "../../../core/logger";
 import { createOwnTimeOffRulesService } from "./ownTimeOffRulesService";
 

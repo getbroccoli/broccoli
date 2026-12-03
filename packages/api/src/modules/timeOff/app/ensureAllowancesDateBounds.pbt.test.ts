@@ -11,7 +11,7 @@ import {
   test,
 } from "#test/support";
 
-import { addDays } from "../../../utils";
+import { addDays } from "@broccoli/sdk/dates";
 
 test("invariant: cross-year start corrections keep every line within its allowance year", async ({
   orm,

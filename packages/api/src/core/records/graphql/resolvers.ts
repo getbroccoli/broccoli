@@ -1,12 +1,7 @@
 import DataLoader from "dataloader";
 
-import {
-  type GraphqlContext,
-  mutationPayload,
-  perRequest,
-  type Resolvers,
-  type ResolversTypes,
-} from "../../graphql";
+import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import { mutationPayload, perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import {
   type LoadedRecord,
   type RecordCloneService,

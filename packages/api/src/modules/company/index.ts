@@ -1,10 +1,13 @@
-import { readSdl } from "../../core/graphql";
-import type { ModuleDependencies, ModuleManifest } from "../../core/moduleManifest";
-import { PrincipalSecurityContext } from "../../core/security";
+import { readFileSync } from "node:fs";
+
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import { createCompanyService, type CompanyService } from "./app";
 import { createBrandLookup } from "../../integrations/brandLookup";
 import { createResolvers } from "./graphql";
 import { logoRouter } from "./http";
+import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export { createCompanyService } from "./app";
@@ -22,10 +25,10 @@ export function createCompany({
 }
 
 /** The company the instance belongs to: its name, suggested during setup, and its logo. */
-export function companyModule(company: CompanyService): ModuleManifest {
+export function companyModule(company: CompanyService): BuiltInModuleManifest {
   return {
     name: "company",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(company),
     events: {
       "instance.owner_claimed": (owner) =>

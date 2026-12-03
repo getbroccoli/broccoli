@@ -10,7 +10,7 @@ import {
   employeeSetup,
 } from "#test/support";
 
-import { ormOf } from "../../../core/db";
+import { ormOf } from "@broccoli/sdk/db";
 import { employeeRepository, employmentRepository } from "../db";
 
 test("an employee created during a reset keeps its creation history", async ({ orm, transact }) => {

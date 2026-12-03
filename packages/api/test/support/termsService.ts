@@ -1,4 +1,4 @@
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
 import { createLogger } from "../../src/core/logger";
 import { createTermsService } from "../../src/modules/employees";
 import { calendarDate } from "./calendarDate";

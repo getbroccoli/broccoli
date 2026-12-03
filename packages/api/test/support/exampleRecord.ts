@@ -8,7 +8,7 @@ declare module "../../src/core/records" {
   }
 }
 
-declare module "../../src/core/security" {
+declare module "@broccoli/sdk/security" {
   interface PermissionObjects {
     example: true;
   }

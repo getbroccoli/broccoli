@@ -5,7 +5,7 @@ import { APIError } from "@better-auth/core/error";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import type { BetterAuthPlugin } from "better-auth";
 
-import { PrincipalSecurityContext } from "../../security";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { AgentConnectionService } from "../app";
 import { AGENT_SCOPES, agentResourceOf } from "../domain";
 import { AGENT_ALLOW_PATH, AGENT_SIGN_IN_PATH, agentPagesPlugin } from "./agentPagesPlugin";

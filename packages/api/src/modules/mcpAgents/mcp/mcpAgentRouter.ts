@@ -8,7 +8,7 @@ import {
   agentResourceMetadataOf,
   type AgentSecurityResolver,
 } from "../../../core/agentAccess";
-import type { Logger } from "../../../core/logger";
+import type { Logger } from "@broccoli/sdk";
 import type { McpAgentToolService } from "../app";
 import {
   type AgentCaller,

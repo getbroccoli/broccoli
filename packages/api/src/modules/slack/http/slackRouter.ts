@@ -2,7 +2,7 @@ import express from "express";
 
 import { sendApplicationError } from "../../../core/applicationError";
 import type { SecurityResolver } from "../../../core/security";
-import { requireSignedIn } from "../../../core/security";
+import { requireSignedIn } from "@broccoli/sdk/security";
 import { readCookie } from "../../../utils";
 import type { SlackConnectionService } from "../app";
 

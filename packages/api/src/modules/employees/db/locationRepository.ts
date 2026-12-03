@@ -1,6 +1,6 @@
 import { asc, count, eq, sql } from "drizzle-orm";
 
-import { isUniqueViolation, type Orm, ormOf, type Tx } from "../../../core/db";
+import { isUniqueViolation, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 import { type Location, LocationNameTakenError } from "../domain";
 import { employees } from "./employeesTable";
 import { LOCATION_NAME_UNIQUE, locations } from "./locationsTable";

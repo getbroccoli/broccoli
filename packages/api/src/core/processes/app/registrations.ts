@@ -12,7 +12,7 @@ declare module "../../records" {
   }
 }
 
-declare module "../../jobs" {
+declare module "@broccoli/sdk/jobs" {
   interface Jobs {
     "processes.startDueRuns": Record<never, never>;
     /** Starts a process version's runs for an event after the change that published it commits. */
@@ -26,7 +26,7 @@ declare module "../../jobs" {
   }
 }
 
-declare module "../../events" {
+declare module "@broccoli/sdk/events" {
   interface DomainEvents {
     /** Runs started on events, with the change or in an after-commit job; after-commit handlers get it once that commits. */
     "processes.runs_started_on_event": { processKey: string; runIds: string[]; eventIds: string[] };

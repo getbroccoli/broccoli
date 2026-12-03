@@ -16,7 +16,7 @@ import {
   timeOffService,
 } from "#test/support";
 
-import type { Orm } from "../../../core/db";
+import type { Orm } from "@broccoli/sdk/db";
 import { timeOffTypes } from "../db";
 
 test("lists every date of a month with employment, working days and bank holidays", async ({

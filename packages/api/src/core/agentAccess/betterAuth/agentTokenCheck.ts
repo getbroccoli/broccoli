@@ -3,13 +3,13 @@ import { getOAuthProviderApi, type OAuthOptions, type Scope } from "@better-auth
 import type { IncomingHttpHeaders } from "node:http";
 
 import { type Auth, type AuthSource } from "../../auth";
-import type { Orm } from "../../db";
+import type { Orm } from "@broccoli/sdk/db";
 import { resolveUserSecurity } from "../../instance";
 import {
   type EmployeeDirectory,
   PrincipalSecurityContext,
   type SecurityContext,
-} from "../../security";
+} from "@broccoli/sdk/security";
 import type { AgentConnectionService } from "../app";
 import { agentResourceOf } from "../domain";
 

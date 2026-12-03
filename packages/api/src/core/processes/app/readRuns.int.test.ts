@@ -18,8 +18,8 @@ import {
   expect,
 } from "#test/support";
 
-import type { Orm } from "../../db";
-import type { DomainEvents } from "../../events";
+import type { Orm } from "@broccoli/sdk/db";
+import type { DomainEvents } from "@broccoli/sdk/events";
 import { WELCOME_NEW_STARTER } from "../domain";
 
 test("lists an admin's runs newest first", async ({ orm, seed }) => {

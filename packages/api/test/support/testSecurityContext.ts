@@ -1,4 +1,4 @@
-import { PrincipalSecurityContext, type EmployeeDirectory } from "../../src/core/security";
+import { PrincipalSecurityContext, type EmployeeDirectory } from "@broccoli/sdk/security";
 
 const nobody: EmployeeDirectory = {
   employeeIdOfUser: () => Promise.resolve(null),

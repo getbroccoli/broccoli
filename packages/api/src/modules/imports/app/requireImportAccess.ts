@@ -1,4 +1,4 @@
-import type { SecurityContext } from "../../../core/security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
 /**
  * Who may work on the import, checked first by every import use case: the owner, Broccoli

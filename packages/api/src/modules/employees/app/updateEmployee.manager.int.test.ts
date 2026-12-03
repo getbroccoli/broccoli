@@ -10,8 +10,8 @@ import {
   type EmployeeServices,
 } from "#test/support";
 
-import { ormOf } from "../../../core/db";
-import { addDays, todayInUtc } from "../../../utils";
+import { ormOf } from "@broccoli/sdk/db";
+import { addDays, todayInUtc } from "@broccoli/sdk/dates";
 import { employeeRepository, employmentRepository } from "../db";
 
 test("sets a person's manager and records their id and name", async ({ orm, seed }) => {

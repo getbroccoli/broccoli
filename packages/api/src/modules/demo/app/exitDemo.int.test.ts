@@ -21,7 +21,7 @@ import {
   termsPublishService,
 } from "#test/support";
 
-import { parseCalendarDate } from "../../../utils";
+import { parseCalendarDate } from "@broccoli/sdk/dates";
 
 test("exiting the demo restores only the default terms on their seeded week with time off turned off", async ({
   orm,

@@ -1,8 +1,8 @@
 import type { BetterAuthPlugin } from "better-auth";
 
 import type { DeploymentServer } from "../auth";
-import type { Orm, Transact } from "../db";
-import type { Logger } from "../logger";
+import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Logger } from "@broccoli/sdk";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./app";
 import { selfHostedAuth } from "./betterAuth";
 import { setupRouter } from "./http";

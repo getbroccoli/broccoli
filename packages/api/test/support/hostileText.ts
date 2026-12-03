@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { sql } from "drizzle-orm";
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
 
 /** Separate families keep a known NUL failure from hiding Unicode or length failures. */
 export function hostileText(family: "nul" | "unicode" | "limits", limit: number) {

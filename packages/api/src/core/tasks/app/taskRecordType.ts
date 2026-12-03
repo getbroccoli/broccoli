@@ -1,6 +1,6 @@
-import type { Orm } from "../../db";
+import type { Orm } from "@broccoli/sdk/db";
 import type { RecordTypeRegistration } from "../../records";
-import { parseUuid } from "../../../utils";
+import { parseUuid } from "@broccoli/sdk";
 import { taskRepository } from "../db";
 
 /**

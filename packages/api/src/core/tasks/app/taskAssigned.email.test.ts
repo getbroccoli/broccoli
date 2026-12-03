@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { parseCalendarDate } from "../../../utils";
+import { parseCalendarDate } from "@broccoli/sdk/dates";
 import { TASK_ASSIGNED_TEMPLATE } from "./taskAssigned.email";
 
 test("names the asker in the subject", () => {

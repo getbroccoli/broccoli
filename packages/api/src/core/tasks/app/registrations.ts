@@ -8,7 +8,7 @@ declare module "../../records" {
   }
 }
 
-declare module "../../events" {
+declare module "@broccoli/sdk/events" {
   interface DomainEvents {
     /** A task to do was created; `byEmployeeId` is the person who created it, null for Broccoli. */
     "tasks.task_created": {

@@ -4,7 +4,7 @@ import { createEventBus } from "./core/events";
 import { createMailSettingsService } from "./core/instance";
 import { createLogger } from "./core/logger";
 import { createSecretBox, ensureSecret } from "./core/secrets";
-import { PrincipalSecurityContext } from "./core/security";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 // `pnpm dev` runs this after migrations, once Compose knows the browser-facing port.
 const env = loadEnv();

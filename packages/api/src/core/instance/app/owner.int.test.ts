@@ -11,7 +11,8 @@ import {
 } from "#test/support";
 
 import { user } from "../../auth";
-import { ormOf, transactor, type Tx } from "../../db";
+import { ormOf, type Tx } from "@broccoli/sdk/db";
+import { transactor } from "../../db";
 import { createEventBus } from "../../events";
 import { createLogger } from "../../logger";
 import { NO_SETUP_INVITES } from "../domain";

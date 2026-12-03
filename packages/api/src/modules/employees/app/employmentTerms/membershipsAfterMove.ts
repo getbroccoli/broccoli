@@ -1,5 +1,5 @@
-import type { Tx } from "../../../../core/db";
-import type { CalendarDate } from "../../../../utils";
+import type { Tx } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 import { employmentRepository, termsRepository } from "../../db";
 import { planTermsMove, type TermsMembership } from "../../domain";
 

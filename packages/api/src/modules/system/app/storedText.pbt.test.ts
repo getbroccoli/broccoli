@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { expect, hostileText, storedTextProbe, storedTextSnapshot, test } from "#test/support";
-import { ApplicationError } from "../../../core/applicationError";
+import { ApplicationError } from "@broccoli/sdk";
 
 test.for(
   [

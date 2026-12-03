@@ -1,4 +1,4 @@
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
 import { createDemoService } from "../../src/modules/demo";
 import { testTransactor } from "./testTransactor";
 import { deleteAllEmployees } from "./timeOffService";

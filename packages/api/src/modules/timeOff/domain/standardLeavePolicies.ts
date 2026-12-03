@@ -1,4 +1,4 @@
-import { invalidInput } from "../../../core/applicationError";
+import { invalidInput } from "@broccoli/sdk";
 import type { AllowanceRule } from "./allowanceCalculator";
 import type { PolicyVersion } from "./timeOffPolicy";
 

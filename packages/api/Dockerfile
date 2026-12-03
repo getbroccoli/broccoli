@@ -3,8 +3,8 @@
 
 FROM node:24.21.0-bookworm AS build
 WORKDIR /repo
-# Corepack installs the pnpm version pinned in package.json. `deploy --legacy`:
-# the API has no workspace runtime dependencies, so nothing needs injecting.
+# Corepack installs the pnpm version pinned in package.json. `deploy --legacy`
+# copies the API's workspace dependencies, such as the SDK, with their build.
 RUN corepack enable
 COPY . .
 RUN pnpm install --frozen-lockfile \

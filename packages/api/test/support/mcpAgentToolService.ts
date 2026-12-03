@@ -1,4 +1,4 @@
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
 import { createLogger } from "../../src/core/logger";
 import { createMcpAgentToolService } from "../../src/modules/mcpAgents";
 import { createMcpLeaveToolService } from "../../src/modules/timeOff";

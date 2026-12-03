@@ -1,14 +1,17 @@
+import { readFileSync } from "node:fs";
+
 import {
   createAgentActivityService,
   createAgentConnectionService,
   deleteOldAgentActivityJob,
 } from "../../core/agentAccess";
-import { readSdl } from "../../core/graphql";
-import type { ModuleDependencies, ModuleManifest } from "../../core/moduleManifest";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { TaskService } from "../../core/tasks";
 import { createMcpAgentToolService } from "./app";
 import { createResolvers } from "./graphql";
 import { type AgentToolPart, mcpAgentRouter } from "./mcp";
+import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export { createMcpAgentToolService, NO_EMPLOYEE } from "./app";
@@ -26,13 +29,13 @@ export function mcpAgentsModule(
     toolParts: readonly AgentToolPart[];
     tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone">;
   },
-): ModuleManifest {
+): BuiltInModuleManifest {
   const { logger } = dependencies;
   const tools = createMcpAgentToolService(dependencies);
   const activity = createAgentActivityService(dependencies);
   return {
     name: "mcpAgents",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(createAgentConnectionService(dependencies), activity),
     router: (_resolveSecurity, publicOrigin, resolveAgentSecurity) =>
       mcpAgentRouter(publicOrigin, resolveAgentSecurity, {

@@ -1,4 +1,4 @@
-import type { ModuleDependencies } from "../../../core/moduleManifest";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { NotificationPeoplePort } from "../../../core/notifications";
 import type { ReadEmployeeNames } from "../../../core/tasks";
 import { employeeRepository } from "../db";

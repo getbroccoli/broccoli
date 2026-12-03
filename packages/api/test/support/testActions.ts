@@ -1,7 +1,7 @@
 import { assert } from "vitest";
 import { z } from "zod";
 
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
 import type { StoredProcessDefinition } from "../../src/core/processes/domain";
 import type {
   ProcessActionRegistration,

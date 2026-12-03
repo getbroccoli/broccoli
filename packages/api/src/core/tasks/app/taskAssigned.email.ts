@@ -1,6 +1,6 @@
 import type { EmailTemplate } from "../../../integrations/mail";
 import type { TaskEmailContext } from "./taskEmailContext";
-import { type CalendarDate, formatShortDay } from "../../../utils";
+import { type CalendarDate, formatShortDay } from "@broccoli/sdk/dates";
 
 /** What the email to a task's assignee says. */
 export interface TaskAssignedValues {

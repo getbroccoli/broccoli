@@ -1,7 +1,7 @@
 import { expect, giveTermsPolicies, readAllowances, test, timeOffService } from "#test/support";
 
 import { createLogger } from "../../../core/logger";
-import type { CalendarDate } from "../../../utils";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 import { ensureAllowancesJob } from "./ensureAllowancesJob";
 
 test("a run on 1 January creates the new year's allowances", async ({ orm, seed, transact }) => {

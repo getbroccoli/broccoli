@@ -38,6 +38,8 @@ services:
       ]
     environment:
       DATABASE_URL: postgres://broccoli@postgres:5432/broccoli
+      # Workspace packages such as the SDK run from their source, like the API's own code.
+      NODE_OPTIONS: --conditions=development
       LOG_LEVEL: ${LOG_LEVEL:-}
       BROCCOLI_MODE: ${BROCCOLI_MODE:-}
       # In the checkout, so the host user owns it.

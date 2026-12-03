@@ -11,7 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import type { CalendarDate } from "../../../utils";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 import { allowances } from "./allowancesTable";
 import { timeOffAllowanceRules } from "./timeOffAllowanceRulesTable";
 import { timeOffDays } from "./timeOffDaysTable";

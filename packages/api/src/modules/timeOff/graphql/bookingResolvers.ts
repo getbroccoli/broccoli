@@ -1,11 +1,11 @@
 import DataLoader from "dataloader";
 
+import { toEnum } from "@broccoli/sdk/graphql";
 import {
   mutationPayload,
   perRequest,
   type Resolvers,
   type ResolversTypes,
-  toEnum,
 } from "../../../core/graphql";
 import type {
   BookingInput,

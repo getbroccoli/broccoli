@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Server, ServerResponse } from "node:http";
 
 import { ApolloServer } from "@apollo/server";
@@ -8,15 +9,15 @@ import { makeExecutableSchema } from "@graphql-tools/schema";
 import express from "express";
 import { GraphQLError } from "graphql";
 
-import type { Logger } from "../logger";
-import { requireSignedIn, type SecurityContext, type SecurityResolver } from "../security";
+import type { Logger } from "@broccoli/sdk";
+import { GraphqlContext, readSdl, type Resolvers } from "@broccoli/sdk/graphql";
+
+import type { SecurityResolver } from "../security";
 import { depthLimit } from "./depthLimit";
 import { errorLoggingPlugin } from "./errorLogging";
 import { formatError } from "./errors";
 import { requireSessionOutsidePublicFields } from "./publicFields";
-import type { Resolvers } from "./resolvers.gen";
 import { DateScalar, DateTimeScalar } from "./scalars";
-import { readSdl } from "./sdl";
 import { singleMutationField } from "./singleMutationField";
 
 /** Deepest field nesting a request may use. */
@@ -24,32 +25,11 @@ export const MAX_DEPTH = 10;
 /** Largest document the parser accepts; also bounds wide queries such as alias floods. */
 export const MAX_TOKENS = 2000;
 
-/**
- * What every resolver receives as its context. A class, so `getActor` lives on the
- * prototype: Apollo Server copies the context's own properties for each operation.
- */
-export class GraphqlContext {
-  constructor(
-    /** The signed-in user's security context, or null without a session. */
-    readonly security: SecurityContext | null,
-    /** The origin browsers reach this instance at, as the request shows it. */
-    readonly publicOrigin: () => Promise<string>,
-  ) {}
-
-  /**
-   * The security context to pass to a use case; throws `UNAUTHENTICATED` without a
-   * session. Root fields outside `@public` call it before their resolver runs.
-   */
-  getActor(): SecurityContext {
-    return requireSignedIn(this.security);
-  }
-}
-
 /** The origin browsers reach this instance at, for the request they sent. */
 export type PublicOrigin = (request: express.Request) => Promise<string>;
 
 /** Scalars and types that every module may use. */
-const CORE_TYPE_DEFS = readSdl(import.meta.url, "./schema.graphql");
+const CORE_TYPE_DEFS = readSdl(import.meta.url, "./schema.graphql", readFileSync);
 const CORE_RESOLVERS = { Date: DateScalar, DateTime: DateTimeScalar };
 
 export interface GraphqlApi {
@@ -74,7 +54,7 @@ export async function startGraphqlApi(
         resolvers: [
           CORE_RESOLVERS,
           { Query: { enabledModules: () => manifests.map(({ name }) => ({ id: name })) } },
-          ...manifests.flatMap((manifest) => manifest.resolvers ?? []),
+          ...manifests.flatMap<Resolvers>((manifest) => manifest.resolvers ?? []),
         ],
       }),
     ),

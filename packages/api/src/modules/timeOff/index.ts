@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
+
 import type { ApprovalService } from "../../core/approvals";
 import type { TaskService } from "../../core/tasks";
-import { readSdl } from "../../core/graphql";
-import type { Orm } from "../../core/db";
-import type { ModuleDependencies, ModuleManifest } from "../../core/moduleManifest";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { Orm } from "@broccoli/sdk/db";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { BankHolidayService } from "../bankHolidays";
 import {
   allowanceEventHandlers,
@@ -22,6 +24,7 @@ import {
 import { createTermsPartAdapter } from "./adapters";
 import { createEmployeeReadService } from "../employees";
 import { createResolvers } from "./graphql";
+import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export { leaveAgentTools } from "./agent/leaveTools";
@@ -83,7 +86,7 @@ export function timeOffModule({
   bankHolidays: BankHolidayService;
   approvals: ApprovalService;
   tasks: TaskService;
-}): ModuleManifest {
+}): BuiltInModuleManifest {
   const requests = createTimeOffRequestService({
     ...dependencies,
     timeOff,
@@ -96,7 +99,7 @@ export function timeOffModule({
   });
   return {
     name: "timeOff",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers({
       timeOff,
       timeOffSetup,

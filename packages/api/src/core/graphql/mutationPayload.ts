@@ -1,4 +1,4 @@
-import { ApplicationError, type ApplicationErrorCode, type FieldError } from "../applicationError";
+import { ApplicationError, type ApplicationErrorCode, type FieldError } from "@broccoli/sdk";
 
 /**
  * Returns the callback's payload fields, checked against the named generated resolver type.

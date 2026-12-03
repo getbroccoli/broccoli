@@ -1,0 +1,9 @@
+{
+  "extends": "@broccoli/config/tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"]
+  },
+  "include": ["src", "scripts", "*.ts"]
+}

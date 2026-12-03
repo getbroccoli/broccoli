@@ -1,5 +1,5 @@
 import type { TaskResultForm } from "../../../core/tasks";
-import { addDays, type CalendarDate } from "../../../utils";
+import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 import { emailOf } from "./demoPeople";
 
 /** A task one demo person asked of another, so My tasks shows each group. */

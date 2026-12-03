@@ -10,7 +10,7 @@ import {
   test,
 } from "#test/support";
 
-import type { Orm } from "../../../core/db";
+import type { Orm } from "@broccoli/sdk/db";
 
 test("refuses a code that expires while the exchange waits for the instance lock", async ({
   orm,

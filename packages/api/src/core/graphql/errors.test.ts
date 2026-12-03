@@ -1,7 +1,7 @@
 import { buildSchema, execute, graphql, GraphQLError, parse } from "graphql";
 import { assert, expect, it, test } from "vitest";
 
-import { ApplicationError } from "../applicationError";
+import { ApplicationError } from "@broccoli/sdk";
 import { formatError } from "./errors";
 
 it("passes an ApplicationError through with its code and field errors", () => {

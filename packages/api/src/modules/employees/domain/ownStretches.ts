@@ -1,5 +1,5 @@
-import { ApplicationError, invalidInput } from "../../../core/applicationError";
-import { addDays, type CalendarDate, coversDate } from "../../../utils";
+import { ApplicationError, invalidInput } from "@broccoli/sdk";
+import { addDays, type CalendarDate, coversDate } from "@broccoli/sdk/dates";
 import type { Assignment } from "./assignment";
 
 /**

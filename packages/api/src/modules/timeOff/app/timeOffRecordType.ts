@@ -1,6 +1,6 @@
-import type { Orm } from "../../../core/db";
+import type { Orm } from "@broccoli/sdk/db";
 import type { RecordTypeRegistration } from "../../../core/records";
-import { parseUuid } from "../../../utils";
+import { parseUuid } from "@broccoli/sdk";
 import { dayCount } from "../domain";
 import { timeOffRequestRepository } from "../db";
 
