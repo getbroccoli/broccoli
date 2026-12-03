@@ -2,9 +2,19 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // The server code and its resolver types never read web/, so a screen edit keeps the server build cached.
-    "codegen": { "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"] },
-    "build": { "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"] },
+    // The server side reads the API's schema and build and the SDK's build, never web/ or the web
+    // SDK, so a screen edit keeps the server's codegen and build cached.
+    "codegen": {
+      "dependsOn": ["@broccoli/api#codegen"],
+      "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"]
+    },
+    "build": {
+      "dependsOn": ["@broccoli/api#build", "@broccoli/sdk#build", "codegen"],
+      "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"]
+    },
+    "test:integration": {
+      "dependsOn": ["@broccoli/api#build", "@broccoli/sdk#build", "codegen"]
+    },
     "codegen:web": { "inputs": ["codegen.web.ts", "src/**/*.graphql", "web/**/*.graphql"] },
     "typecheck": { "dependsOn": ["^typecheck", "codegen", "codegen:web"] },
     "lint": { "dependsOn": ["^typecheck", "codegen", "codegen:web"] },
