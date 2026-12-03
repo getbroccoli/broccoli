@@ -1,4 +1,4 @@
-import { invalidInput } from "@broccoli/sdk";
+import { invalidInput } from "../applicationError";
 
 import type { WeekdayMinutes } from "./workingPattern";
 

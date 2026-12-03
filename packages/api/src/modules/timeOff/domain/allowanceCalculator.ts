@@ -1,4 +1,5 @@
 import Big from "big.js";
+import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 
 import {
   addDays,
@@ -8,7 +9,6 @@ import {
   isWithin,
   weekdayOf,
 } from "@broccoli/sdk/dates";
-import type { BankHolidayCalendar } from "../../bankHolidays";
 
 /** Everything one allowance's target depends on. */
 export interface AllowanceInputs {

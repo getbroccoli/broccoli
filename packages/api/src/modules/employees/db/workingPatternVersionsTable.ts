@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
 
-import { BANK_HOLIDAY_CALENDARS } from "../../bankHolidays";
 import { terms } from "./termsTable";
 import { workingPatterns } from "./workingPatternsTable";
 

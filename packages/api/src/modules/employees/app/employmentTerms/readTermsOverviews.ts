@@ -1,17 +1,14 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Orm, Tx } from "@broccoli/sdk/db";
-
-import { locationRepository, termsRepository, workingPatternRepository } from "../../db";
 import {
   type Assignment,
-  deleteBlockerOf,
   earliestChangeDate,
-  type Location,
   type PatternVersion,
   type PatternWeek,
-  type Terms,
-  type TermsDeleteBlocker,
-} from "../../domain";
+} from "@broccoli/sdk/employees";
+
+import { locationRepository, termsRepository, workingPatternRepository } from "../../db";
+import { deleteBlockerOf, type Location, type Terms, type TermsDeleteBlocker } from "../../domain";
 
 /** A set of terms as Settings shows it on a date. */
 export interface TermsOverview extends Terms {

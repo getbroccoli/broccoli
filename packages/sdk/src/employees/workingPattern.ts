@@ -1,7 +1,7 @@
-import { invalidInput } from "@broccoli/sdk";
-import { type CalendarDate, parseCalendarDate } from "@broccoli/sdk/dates";
+import { invalidInput } from "../applicationError";
+import { type CalendarDate, parseCalendarDate } from "../dates";
 
-import type { BankHolidayCalendar } from "../../bankHolidays";
+import type { BankHolidayCalendar } from "../bankHolidays";
 import type { VersionStatus } from "./assignment";
 
 /** Minutes worked on each weekday, Monday to Sunday; 0 is not working. */

@@ -1,6 +1,6 @@
 import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import type { AssignmentOwner } from "@broccoli/sdk/employees";
 
-import type { AssignmentOwner } from "../../employees";
 import type { AllowanceRule, NewPolicyVersion, PolicyVersion } from "../domain";
 import { timeOffAllowanceRules } from "./timeOffAllowanceRulesTable";
 import type { PolicyAssignment } from "./timeOffPolicyRepository";

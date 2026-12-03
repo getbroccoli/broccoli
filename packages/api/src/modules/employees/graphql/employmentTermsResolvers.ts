@@ -1,4 +1,5 @@
 import { type GraphqlContext, toEnum } from "@broccoli/sdk/graphql";
+import type { Employee } from "@broccoli/sdk/employees";
 
 import { mutationPayload, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import type {
@@ -9,7 +10,6 @@ import type {
   TermsChange,
   TermsChangeInput,
 } from "../app";
-import type { Employee } from "../domain";
 
 /** Moving people to other terms and a person's own working week, with the preview of a move. */
 export function employmentTermsResolvers(

@@ -1,7 +1,7 @@
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import type { Employee } from "@broccoli/sdk/employees";
 
 import type { HistoryLine } from "../../../core/records";
-import type { Employee } from "../domain";
 
 /**
  * A write's result as its caller may see it: the employee and their history line, or both null

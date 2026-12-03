@@ -1,19 +1,19 @@
 import { invalidInput } from "@broccoli/sdk";
 import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
-
 import {
   type AssignmentOwner,
   type AssignmentPlan,
   changesWithin,
-  type EmployeeReadService,
+  type Employees,
+  firstReplaced,
   isSameOwner,
   NEW_ROW,
-  firstReplaced,
   planEnd,
   planOrRefusal,
   rowsAfterPlan,
-} from "../../employees";
+} from "@broccoli/sdk/employees";
+
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import { type PolicyVersion, refuseCountsChangesMidYear, type TimeOffPolicy } from "../domain";
 import { laneKey, type Person, readPeople } from "./readPeople";
@@ -110,7 +110,7 @@ export function refuseCountsChangesOf(
 
 /** The employees on whom the version would apply on some day from `from` on that they are employed. */
 export async function readPolicyReach(
-  employeeReads: EmployeeReadService,
+  employees: Employees,
   tx: Tx,
   { version, policy }: PolicyPublish,
   { owner, plan, lane }: OwnerPlan,
@@ -122,7 +122,8 @@ export async function readPolicyReach(
   const candidates =
     "employeeId" in owner
       ? [owner.employeeId]
-      : ((await employeeReads.readTermsMemberIds(tx, owner.termsId)) ?? []);
+      : ((await employees.trusted(tx).readTermsMemberIds([owner.termsId])).get(owner.termsId) ??
+        []);
   const typeId = policy.timeOffType.id;
   const after = rowsAfterPlan(lane, plan, { versionId: version.id, owner }).map((row) => ({
     ...row,
@@ -130,12 +131,11 @@ export async function readPolicyReach(
     timeOffPolicyId: policy.id,
   }));
   const key = laneKey({ owner, timeOffTypeId: typeId });
-  const { people } = await readPeople(employeeReads, tx, candidates, (stored) => [
-    ...stored.filter((row) => laneKey(row) !== key),
-    ...after,
-  ]);
+  const { people } = await readPeople(employees, tx, candidates, {
+    assignments: (stored) => [...stored.filter((row) => laneKey(row) !== key), ...after],
+  });
   if (version.stops) {
-    return stopReach(employeeReads, tx, { candidates, typeId, from, after: people });
+    return stopReach(employees, tx, { candidates, typeId, from, after: people });
   }
   return people
     .filter((person) =>
@@ -148,7 +148,7 @@ export async function readPolicyReach(
 
 /** The people whose rules for the type a stop would change on a day from `from` while they are employed. */
 async function stopReach(
-  employeeReads: EmployeeReadService,
+  employees: Employees,
   tx: Tx,
   {
     candidates,
@@ -157,7 +157,7 @@ async function stopReach(
     after,
   }: { candidates: string[]; typeId: string; from: CalendarDate; after: Person[] },
 ): Promise<string[]> {
-  const { people: before } = await readPeople(employeeReads, tx, candidates);
+  const { people: before } = await readPeople(employees, tx, candidates);
   return before
     .filter((person, i) =>
       changesWithin(person.timelineOf(typeId), after[i]!.timelineOf(typeId), from, person.periods),

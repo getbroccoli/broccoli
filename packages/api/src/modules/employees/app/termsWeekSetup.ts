@@ -1,7 +1,7 @@
 import type { Tx } from "@broccoli/sdk/db";
+import { type PatternWeek, SETUP_START_DATE, STANDARD_WEEKS } from "@broccoli/sdk/employees";
 
 import { termsRepository, workingPatternRepository } from "../db";
-import { type PatternWeek, SETUP_START_DATE, STANDARD_WEEKS } from "../domain";
 
 /** A new pattern on `week`, published and given to the terms from the setup start; returns its id. */
 export async function giveWeek(tx: Tx, termsId: string, week: PatternWeek): Promise<string> {

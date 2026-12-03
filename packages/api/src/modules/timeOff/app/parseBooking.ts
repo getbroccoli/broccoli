@@ -1,8 +1,8 @@
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import { parseUuid } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
+import { parseDateField } from "@broccoli/sdk/employees";
 
-import { parseDateField } from "../../employees";
 import type { DayPart } from "../domain";
 import type { BookingInput } from "./bookTimeOffService";
 

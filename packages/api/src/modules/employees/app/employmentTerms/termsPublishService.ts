@@ -4,17 +4,22 @@ import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
-
 import {
   type AssignmentOwner,
   type Employee,
+  existingTerms,
   isSameOwner,
   parseChangeDate,
   parseDateField,
-} from "../../domain";
-import { createEmployeeReadService, type EmployeeReadService } from "../employeeReadService";
-import type { TermsOverview } from "./readTermsOverviews";
-import type { PartReach, TermsPartPort } from "../../ports";
+  type PartReach,
+  type TermsPartPort,
+  sortByName,
+  type TrustedEmployees,
+} from "@broccoli/sdk/employees";
+
+import { employmentRepository, termsRepository } from "../../db";
+import { createEmployeesHandle } from "../employeesHandle";
+import { readTermsOverviews, type TermsOverview } from "./readTermsOverviews";
 import { createWorkingPatternService } from "./workingPatternService";
 
 /** Publishing a set of terms: their unpublished working week and every part's drafts together. */
@@ -64,7 +69,7 @@ export function createTermsPublishService({
   termsParts: readonly TermsPartPort[];
   today?: () => CalendarDate;
 }): TermsPublishService {
-  const employeeReads = createEmployeeReadService({ orm });
+  const employees = createEmployeesHandle({ orm });
   const workingPatterns = createWorkingPatternService({ transact, logger, today });
   return {
     async readPublishSuggestions(ctx, input) {
@@ -72,7 +77,7 @@ export function createTermsPublishService({
       const from = parseDateField("from", input.from);
       return transact(async (tx) => {
         for (const part of termsParts) await part.lockForReads(tx);
-        const termsId = await existingTerms(employeeReads, tx, input.termsId);
+        const termsId = await existingTerms(employees.trusted(tx), input.termsId);
         const week = await workingPatterns.readPublish(tx, { termsId, from });
         const reaches: PartReach[] = (week?.owners ?? []).map(({ owner, reachedIds }) => ({
           owner,
@@ -82,7 +87,9 @@ export function createTermsPublishService({
         for (const part of termsParts) {
           reaches.push(...(await part.readPublishSuggestions(tx, { termsId, from })));
         }
-        return { owners: await nameOwners(employeeReads, tx, reachedOwners(termsId, reaches)) };
+        return {
+          owners: await nameOwners(employees.trusted(tx), tx, reachedOwners(termsId, reaches)),
+        };
       });
     },
 
@@ -93,9 +100,9 @@ export function createTermsPublishService({
       const result = await transact(async (tx) => {
         // Employments first, as bookings take them: a terms change commits before this reads who is
         // on the terms, so nobody moving onto them is left out of a part's checks.
-        await employeeReads.holdEmployeeWrites(tx);
+        await employmentRepository(tx).lockForReads();
         for (const part of termsParts) await part.lockForWrites(ctx, tx);
-        const termsId = await existingTerms(employeeReads, tx, input.termsId);
+        const termsId = await existingTerms(employees.trusted(tx), input.termsId);
         const week = await workingPatterns.readPublish(tx, { termsId, from });
         const parts = [];
         for (const part of termsParts) parts.push(await part.planPublish(tx, { termsId, from }));
@@ -125,7 +132,7 @@ export function createTermsPublishService({
         { ...result, startDate: from, ownerCount: owners.length },
         "Published terms' drafts",
       );
-      return (await employeeReads.readTermsOverview(result.termsId, today()))!;
+      return (await readTermsOverviews(orm, today(), [result.termsId]))[0]!;
     },
 
     async readTermsWithUnpublishedParts(ctx, termsIds) {
@@ -137,19 +144,6 @@ export function createTermsPublishService({
       return termsWithDrafts;
     },
   };
-}
-
-/** The terms acted on; refuses terms that do not exist as invalid input. */
-export async function existingTerms(
-  employeeReads: Pick<EmployeeReadService, "readTermsMemberIds">,
-  tx: Tx,
-  id: string,
-): Promise<string> {
-  const termsId = parseUuid(id);
-  if (!termsId || (await employeeReads.readTermsMemberIds(tx, termsId)) === null) {
-    throw invalidInput([{ field: "termsId", code: "not_found" }]);
-  }
-  return termsId;
 }
 
 /** Refuses, with CONFLICT, a publish of versions other than the terms' unpublished ones as they are now. */
@@ -213,21 +207,19 @@ function reachedOwners(termsId: string, reaches: readonly PartReach[]): ReachedO
 
 /** The owners with their names and the people they reach, by name. */
 async function nameOwners(
-  employeeReads: EmployeeReadService,
+  employees: TrustedEmployees,
   tx: Tx,
   owners: readonly ReachedOwner[],
 ): Promise<PublishSuggestions["owners"]> {
-  const termsNames = await employeeReads.readTermsNames(
-    tx,
+  const termsNames = await termsRepository(tx).findNames(
     owners.flatMap(({ owner }) => ("termsId" in owner ? [owner.termsId] : [])),
   );
-  const people = await employeeReads.readEmployeesByName(
-    tx,
+  const people = await employees.read(
     owners.flatMap(({ owner }) => ("employeeId" in owner ? [owner.employeeId] : [])),
   );
   const named = [];
   for (const { owner, versionIds, reachedIds } of owners) {
-    const person = "employeeId" in owner ? people.find(({ id }) => id === owner.employeeId) : null;
+    const person = "employeeId" in owner ? people.get(owner.employeeId) : null;
     named.push({
       owner,
       name:
@@ -235,7 +227,7 @@ async function nameOwners(
           ? termsNames.get(owner.termsId)!
           : `${person!.firstName} ${person!.lastName}`,
       versionIds,
-      reached: await employeeReads.readEmployeesByName(tx, [...reachedIds]),
+      reached: sortByName((await employees.read([...reachedIds])).values()),
     });
   }
   return named;

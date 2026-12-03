@@ -19,6 +19,20 @@ export function anyOf(column: Column, values: Iterable<string>): SQL;
 export type BeforeCommitHandler = (tx: Tx, events: readonly PublishedEvent[]) => Promise<void>;
 
 // @public
+export interface Connection<T> {
+    // (undocumented)
+    edges: {
+        cursor: string;
+        node: T;
+    }[];
+    // (undocumented)
+    pageInfo: {
+        hasNextPage: boolean;
+        endCursor: string | null;
+    };
+}
+
+// @public
 export function isForeignKeyViolation(error: unknown): boolean;
 
 // @public
@@ -82,6 +96,14 @@ export function ormOf(db: Orm | Tx): Orm | OrmTransaction;
 
 // @public (undocumented)
 export type OrmTransaction = Parameters<Parameters<Orm["transaction"]>[0]>[0];
+
+// @public
+export interface PageArgs {
+    // (undocumented)
+    after?: string | null;
+    // (undocumented)
+    first?: number;
+}
 
 // @public
 export type Transact = <T>(work: (tx: Tx) => Promise<T>, options?: {

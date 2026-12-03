@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import { anyOf, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
-
 import type {
   Assignment,
   AssignmentOwner,
@@ -10,7 +9,8 @@ import type {
   VersionStatus,
   WeekdayMinutes,
   WorkingPattern,
-} from "../domain";
+} from "@broccoli/sdk/employees";
+
 import { workingPatternAssignments } from "./workingPatternAssignmentsTable";
 import { workingPatterns } from "./workingPatternsTable";
 import { workingPatternVersions } from "./workingPatternVersionsTable";

@@ -1,12 +1,13 @@
 import { todayInUtc } from "@broccoli/sdk/dates";
 import type { Orm } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import type { Employee } from "@broccoli/sdk/employees";
 
 import { files } from "../../src/core/files";
 import { instanceRepository } from "../../src/core/instance/db";
 import type { AiSource, MailSource, SetupStep } from "../../src/core/instance/domain";
 import { hashSetupToken } from "../../src/core/instance/helpers";
-import { employeeDirectory, type Employee } from "../../src/modules/employees";
+import { employeeDirectory } from "../../src/modules/employees";
 import {
   employeeRepository,
   employmentRepository,
@@ -61,12 +62,8 @@ export class TestSeed {
     return seedUser(this.orm, options);
   }
 
-  async manager(employeeId: string, managerId: string | null): Promise<void> {
-    await employmentRepository(this.orm).setManagers(
-      new Map([[employeeId, managerId]]),
-      todayInUtc(),
-    );
-  }
+  manager = (employeeId: string, managerId: string | null) =>
+    employmentRepository(this.orm).setManagers(new Map([[employeeId, managerId]]), todayInUtc());
 
   /** Makes the instance managed, as the accounts service assigns it. */
   async assignment({ instanceCredential }: { instanceCredential?: string } = {}): Promise<void> {

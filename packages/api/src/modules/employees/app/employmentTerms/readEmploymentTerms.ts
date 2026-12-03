@@ -2,16 +2,16 @@ import { parseUuid } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Transact } from "@broccoli/sdk/db";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
-
-import { employmentRepository, termsRepository, workingPatternRepository } from "../../db";
 import {
   earliestChangeDate,
   type PatternVersion,
   type PersonVersion,
   personVersionsFrom,
-} from "../../domain";
+  type TermsMovePreview,
+} from "@broccoli/sdk/employees";
+
+import { employmentRepository, termsRepository, workingPatternRepository } from "../../db";
 import { readTimelines } from "./employeeWorkingPatternService";
-import type { TermsMovePreview } from "./membershipsAfterMove";
 
 /** A person's terms, earlier, today and planned, and their working week from today on. */
 export interface EmploymentTerms {

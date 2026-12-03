@@ -21,6 +21,7 @@ import { createDemoFillService, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
   createEmployeeSetupService,
+  createEmployeesHandle,
   createNotificationPeopleAdapter,
   createPeopleAdapter,
   createWorkingCalendarsAdapter,
@@ -100,9 +101,13 @@ export function createModules(
   const bankHolidays = createBankHolidayService({
     bankHolidaySource: createStaticBankHolidaySource(),
   });
-  const timeOff = enabledModules.timeOff ? createTimeOffService({ ...core, bankHolidays }) : null;
+  // Other modules read, set up and lock employees through this handle.
+  const employees = createEmployeesHandle(core);
+  const timeOff = enabledModules.timeOff
+    ? createTimeOffService({ ...core, employees, bankHolidays })
+    : null;
   // What the optional modules the build runs add to the modules they extend.
-  const moduleParts = timeOff ? [timeOffParts({ orm: core.orm, timeOff })] : [];
+  const moduleParts = timeOff ? [timeOffParts({ orm: core.orm, timeOff, employees })] : [];
   const tasks = createTaskService(core);
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes: Record<string, RecordTypeRegistration> = {
@@ -129,8 +134,8 @@ export function createModules(
   const processes = createProcessService({
     ...core,
     tasks,
-    people: createPeopleAdapter(core),
-    workingCalendars: createWorkingCalendarsAdapter({ ...core, bankHolidays }),
+    people: createPeopleAdapter({ employees }),
+    workingCalendars: createWorkingCalendarsAdapter({ employees, bankHolidays }),
     recordTypes,
     triggeringEvents: collectRegistrations<TriggeringEventRegistration>("triggering event", [
       EMPLOYEE_TRIGGERING_EVENTS,
@@ -181,6 +186,7 @@ export function createModules(
     ? [
         timeOffModule({
           ...core,
+          employees,
           timeOff,
           bankHolidays,
           approvals,
@@ -218,7 +224,9 @@ export function createModules(
     mcpAgentsModule({
       ...core,
       tasks,
-      toolParts: timeOff ? [leaveAgentTools({ ...core, timeOff, bankHolidays, approvals })] : [],
+      toolParts: timeOff
+        ? [leaveAgentTools({ ...core, timeOff, employees, bankHolidays, approvals })]
+        : [],
     }),
     ...timeOffManifests,
     tasksModule({ orm: core.orm, tasks }),

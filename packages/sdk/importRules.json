@@ -8,7 +8,7 @@
     "@broccoli/sdk/**"
   ],
   "elements": {
-    "src/index": ["src/applicationError", "src/uuid"],
+    "src/index": ["src/applicationError", "src/fieldErrors", "src/uuid"],
     "src/applicationError": [],
     "src/uuid": [],
     "src/dates": [],
@@ -17,6 +17,18 @@
     "src/jobs": ["src/db"],
     "src/graphql": ["src/security"],
     "src/security": ["src/applicationError"],
-    "src/module": ["src/db", "src/events", "src/graphql", "src/jobs"]
+    "src/module": ["src/db", "src/events", "src/graphql", "src/jobs"],
+    "src/fieldErrors": ["src/applicationError"],
+    "src/bankHolidays": ["src/applicationError"],
+    "src/employees": [
+      "src/applicationError",
+      "src/bankHolidays",
+      "src/dates",
+      "src/db",
+      "src/fieldErrors",
+      "src/security",
+      "src/uuid"
+    ],
+    "src/testing": ["src/db"]
   }
 }

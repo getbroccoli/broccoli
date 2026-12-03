@@ -84,7 +84,7 @@ test("approval charges the eight days the employee still works after their week 
   expect(
     (await timeOff.readTimeOffTypes(requester, { employeeIds })).get(employeeId),
   ).toMatchObject([{ waiting: 0, used: 8, remaining: 11.5 }]);
-  const calendar = await whosOutService(orm, { today }).readWhosOut(manager, {
+  const calendar = await whosOutService(orm).readWhosOut(manager, {
     employeeIds,
     from: startDate,
     until: endDate,

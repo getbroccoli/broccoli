@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import express from "express";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { TermsPartPort } from "@broccoli/sdk/employees";
 
 import type { Mode } from "../../core/env";
 import { createActingAsService } from "../../core/instance";
@@ -24,20 +25,18 @@ import {
   termsRecordType,
 } from "./app";
 import { invitePlugin } from "./betterAuth";
-import type { TermsPartPort } from "./ports";
 import { createResolvers } from "./graphql";
 import { avatarRouter, inviteRateLimit } from "./http";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export {
-  applyAssignmentPlan,
-  firstReplaced,
   createEmployeeInviteService,
   createEmployeeManagerService,
   createEmployeePermissionService,
   createEmployeeReadService,
   createEmployeeService,
+  createEmployeesHandle,
   createEmployeeSetupService,
   createWorkingPatternService,
   createEmployeeTermsService,
@@ -48,8 +47,6 @@ export {
   createTermsService,
   EMPLOYEE_TRIGGERING_EVENTS,
   employeeDirectory,
-  employeeNotFound,
-  existingTerms,
   employeeRecordType,
   termsRecordType,
 } from "./app";
@@ -58,30 +55,7 @@ export {
   createPeopleAdapter,
   createWorkingCalendarsAdapter,
 } from "./adapters";
-export {
-  cancelOwnChange,
-  cancelPlannedVersion,
-  changesWithin,
-  createPersonTimeline,
-  earliestChangeDate,
-  employeeFieldErrors,
-  parseDateField,
-  parseEmployeeField,
-  parseTermsSetup,
-  isSameOwner,
-  NEW_ROW,
-  ownStretchesOf,
-  ownStretchOn,
-  parsePersonChangeDate,
-  personVersionsFrom,
-  planEnd,
-  planOrRefusal,
-  plannedRowsReplaced,
-  rowsAfterPlan,
-  SETUP_START_DATE,
-  withOwnStretch,
-  withoutOwnStretches,
-} from "./domain";
+export { employeeFieldErrors, parseEmployeeField } from "./domain";
 
 // Public types.
 export type {
@@ -97,28 +71,9 @@ export type {
   EmployeeWorkingPatternService,
   LocationService,
   OwnWorkingWeekService,
-  TermsMovePreview,
   TermsOverview,
 } from "./app";
-export type { PartReach, TermsPartPort, TermsPartPublish } from "./ports";
-export type {
-  Employee,
-  EmployeeOrder,
-  EmployeeOrderField,
-  NewEmployee,
-  NewEmployeeInput,
-  Assignment,
-  AssignmentOwner,
-  AssignmentPlan,
-  OwnStretch,
-  PersonTimeline,
-  PersonVersion,
-  VersionStatus,
-  TermsMembership,
-  TermsSetup,
-  WeekdayMinutes,
-  WorkingWeek,
-} from "./domain";
+export type { EmployeeOrder, EmployeeOrderField, NewEmployee, NewEmployeeInput } from "./domain";
 
 /**
  * The people who work for the company: create, change, remove and list them, keep their history,

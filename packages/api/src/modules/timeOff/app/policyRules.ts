@@ -3,9 +3,9 @@ import { parseUuid } from "@broccoli/sdk";
 import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import { type AssignmentOwner, type Employees, existingTerms } from "@broccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../core/records";
-import { type AssignmentOwner, type EmployeeReadService, existingTerms } from "../../employees";
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import {
   type NewPolicyVersion,
@@ -71,13 +71,13 @@ export function ownerIds(owner: AssignmentOwner) {
 
 /** The employees an owner's rules apply to: the person, or everyone ever on the terms. */
 export async function employeesOf(
-  employeeReads: Pick<EmployeeReadService, "readTermsMemberIds">,
+  employees: Employees,
   tx: Tx,
   owner: AssignmentOwner,
 ): Promise<string[]> {
   return "employeeId" in owner
     ? [owner.employeeId]
-    : ((await employeeReads.readTermsMemberIds(tx, owner.termsId)) ?? []);
+    : ((await employees.trusted(tx).readTermsMemberIds([owner.termsId])).get(owner.termsId) ?? []);
 }
 
 /** The type acted on; refuses one that does not exist as invalid input. */
@@ -101,14 +101,14 @@ export interface DraftBase {
  * the policy they have for it today, or a new one for an offer.
  */
 export async function saveTermsDraft(
-  employeeReads: Pick<EmployeeReadService, "readTermsMemberIds">,
+  employees: Employees,
   tx: Tx,
   input: { termsId: string; timeOffTypeId: string; today: CalendarDate },
   build: (base: DraftBase) => { version: NewPolicyVersion; stops: boolean },
 ): Promise<PolicyVersion> {
   const repository = timeOffPolicyRepository(tx);
   await repository.lockPolicies();
-  const termsId = await existingTerms(employeeReads, tx, input.termsId);
+  const termsId = await existingTerms(employees.trusted(tx), input.termsId);
   const timeOffType = existingType(await repository.findAllTypes(), input.timeOffTypeId);
   const policies = await repository.findAll();
   const draft = draftOf(policies, termsId, timeOffType.id);

@@ -1,16 +1,17 @@
 import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
-
-import { employmentRepository, termsRepository, workingPatternRepository } from "../../db";
 import {
   type Assignment,
   type AssignmentOwner,
   type AssignmentPlan,
+  firstReplaced,
   isSameOwner,
   type PatternVersion,
   planOrRefusal,
   rowsAfterPlan,
-} from "../../domain";
+} from "@broccoli/sdk/employees";
+
+import { employmentRepository, termsRepository, workingPatternRepository } from "../../db";
 import { readTimelines } from "./employeeWorkingPatternService";
 
 /**
@@ -55,19 +56,6 @@ export async function ownersOf(
   return planned;
 }
 
-/** The row a publish from `from` takes over first: the one covering `from`, else the next one; null for none. */
-export function firstReplaced<R extends Assignment>(
-  lane: readonly R[],
-  isReplaced: (row: R) => boolean,
-  from: CalendarDate,
-): R | null {
-  return (
-    lane.find((row) => isReplaced(row) && coversDate(row, from)) ??
-    lane.find((row) => isReplaced(row) && row.startDate > from) ??
-    null
-  );
-}
-
 /** The employees on whom the draft would apply on some day from `from` on that they are employed. */
 export async function readReach(
   tx: Tx,
@@ -103,18 +91,4 @@ export function ownerIds(owner: AssignmentOwner) {
   return "employeeId" in owner
     ? { employeeIds: [owner.employeeId] }
     : { termsIds: [owner.termsId] };
-}
-
-/** Writes one owner's plan through `repository`, adding each new span with `insert`. */
-export async function applyAssignmentPlan(
-  repository: {
-    deleteAssignment: (id: string) => Promise<void>;
-    endAssignment: (id: string, endDate: CalendarDate) => Promise<void>;
-  },
-  plan: AssignmentPlan,
-  insert: (span: AssignmentPlan["added"][number]) => Promise<unknown>,
-): Promise<void> {
-  for (const id of plan.deletedIds) await repository.deleteAssignment(id);
-  for (const { id, endDate } of plan.ended) await repository.endAssignment(id, endDate);
-  for (const span of plan.added) await insert(span);
 }

@@ -1,8 +1,8 @@
 import { ApplicationError } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
+import type { Employees } from "@broccoli/sdk/employees";
 
-import type { EmployeeReadService } from "../../employees";
 import { timeOffRepository } from "../db";
 import { datesLabel, type TimeOffType } from "../domain";
 import { readPeople } from "./readPeople";
@@ -12,7 +12,7 @@ import { readPeople } from "./readPeople";
  * CONFLICT naming the type and the days, once any of them has none.
  */
 export async function watchBookedTimeOff(
-  employeeReads: EmployeeReadService,
+  employees: Employees,
   tx: Tx,
   input: {
     employeeIds: string[];
@@ -28,7 +28,7 @@ export async function watchBookedTimeOff(
   });
   const ids = [...new Set(booked.map(({ employeeId }) => employeeId))];
   const coveredDays = async () => {
-    const { people } = await readPeople(employeeReads, tx, ids);
+    const { people } = await readPeople(employees, tx, ids);
     const timelines = new Map(
       people.map((person) => [person.employeeId, person.timelineOf(timeOffType.id)]),
     );

@@ -1,6 +1,13 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 
-import { expect, giveTermsPolicies, readAllowances, test, timeOffService } from "#test/support";
+import {
+  employeesHandle,
+  expect,
+  giveTermsPolicies,
+  readAllowances,
+  test,
+  timeOffService,
+} from "#test/support";
 
 import { createLogger } from "../../../core/logger";
 import { ensureAllowancesJob } from "./ensureAllowancesJob";
@@ -12,7 +19,7 @@ test("a run on 1 January creates the new year's allowances", async ({ orm, seed,
   const [before] = await readAllowances(orm, employee.id);
   expect(before).toMatchObject({ leaveYearStart: "2026-01-01", total: 20 });
   const job = ensureAllowancesJob({
-    orm,
+    employees: employeesHandle(orm),
     transact,
     logger: createLogger("silent"),
     timeOff: timeOffService(orm, { today: "2027-01-01" }),
@@ -46,7 +53,7 @@ test("a run repairs a missing allowance", async ({ orm, seed, transact }) => {
   const employee = await seed.employee({ startDate: "2025-01-01" });
   expect(await readAllowances(orm, employee.id)).toEqual([]);
   const job = ensureAllowancesJob({
-    orm,
+    employees: employeesHandle(orm),
     transact,
     logger: createLogger("silent"),
     timeOff: service,

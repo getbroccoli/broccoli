@@ -1,17 +1,18 @@
 import {
   employeeServices,
   employeeSetup,
+  employeesHandle,
   expect,
   OWNER,
   readAllowances,
   readOwnPatternAssignments,
   scotlandTimeOffSetup,
+  seedOwnWeek,
+  seedWorkingPattern,
   test,
   timeOffService,
   transactWithTimeOffEvents,
   workingPatternService,
-  seedWorkingPattern,
-  seedOwnWeek,
 } from "#test/support";
 
 test("a new person starts on terms configured before their location existed", async ({
@@ -44,7 +45,9 @@ test("a new person starts on terms configured before their location existed", as
   const locations = await employees.listLocations(OWNER);
   expect(locations).toHaveLength(1);
   expect(employee).toMatchObject({ locationId: locations[0]!.id });
-  const memberships = await transact((tx) => employees.readTermsMemberships(tx, [employee!.id]));
+  const memberships = await transact((tx) =>
+    employeesHandle(orm).trusted(tx).readTermsMemberships([employee!.id]),
+  );
   expect(memberships.get(employee!.id)).toEqual([
     { termsId: result.termsIds[1], startDate: null, endDate: null },
   ]);
@@ -64,7 +67,9 @@ test("changing a person's location keeps their terms", async ({ orm, seed, trans
   const updated = await employees.updateEmployee(OWNER, { id: employee.id, locationId: leeds.id });
 
   expect(updated.employee).toMatchObject({ locationId: leeds.id });
-  const memberships = await transact((tx) => employees.readTermsMemberships(tx, [employee.id]));
+  const memberships = await transact((tx) =>
+    employeesHandle(orm).trusted(tx).readTermsMemberships([employee.id]),
+  );
   expect(memberships.get(employee.id)).toEqual([
     { termsId: result.termsIds[1], startDate: null, endDate: null },
   ]);
@@ -81,14 +86,15 @@ test("turning time off on preserves deliberately changed terms memberships", asy
   const otherTermsId = await seed.terms("Other terms");
   await seed.moveToTerms(moved.id, otherTermsId, "2026-01-01");
   await seed.moveToTerms(datedDefault.id, await seed.defaultTermsId(), "2026-01-01");
-  const employees = employeeServices(orm);
   const ids = [moved.id, datedDefault.id];
-  const before = await transact((tx) => employees.readTermsMemberships(tx, ids));
+  const before = await transact((tx) => employeesHandle(orm).trusted(tx).readTermsMemberships(ids));
   const input = scotlandTimeOffSetup();
 
   await transact((tx) => timeOffService(orm).turnOnTimeOff(OWNER, tx, input));
 
-  expect(await transact((tx) => employees.readTermsMemberships(tx, ids))).toEqual(before);
+  expect(
+    await transact((tx) => employeesHandle(orm).trusted(tx).readTermsMemberships(ids)),
+  ).toEqual(before);
 });
 
 test("turning time off on preserves existing default memberships and own pattern assignments", async ({
@@ -114,7 +120,7 @@ test("turning time off on preserves existing default memberships and own pattern
   await transact((tx) => timeOffService(orm).turnOnTimeOff(OWNER, tx, input));
 
   const memberships = await transact((tx) =>
-    employeeServices(orm).readTermsMemberships(tx, [employee.id]),
+    employeesHandle(orm).trusted(tx).readTermsMemberships([employee.id]),
   );
   expect(memberships.get(employee.id)).toEqual([
     { termsId: await seed.defaultTermsId(), startDate: null, endDate: null },

@@ -1,8 +1,8 @@
 import { addDays, addYears, type CalendarDate } from "@broccoli/sdk/dates";
+import type { VersionStatus } from "@broccoli/sdk/employees";
 
 import type { ApprovalProcessKey } from "../../../core/approvals";
 import type { AllowanceRule, DatedPolicy } from "./allowanceCalculator";
-import type { VersionStatus } from "../../employees";
 import type { TimeOffRules } from "./policyChange";
 import type { TimeOffTypeColour, TimeOffTypeIcon } from "./timeOffTypeLook";
 

@@ -8,7 +8,7 @@ import { type AllowanceEngineDependencies } from "./allowanceEngine";
 import { readPeople } from "./readPeople";
 import { windowOf } from "./bookingSteps";
 
-type Dependencies = Pick<AllowanceEngineDependencies, "employeeReads" | "today"> & {
+type Dependencies = Pick<AllowanceEngineDependencies, "employees" | "today"> & {
   transact: Transact;
 };
 
@@ -17,14 +17,14 @@ type Dependencies = Pick<AllowanceEngineDependencies, "employeeReads" | "today">
  * year of their type or later, newest first, by person; people the caller may not read are left out.
  */
 export async function readRequests(
-  { transact, employeeReads, today }: Dependencies,
+  { transact, employees, today }: Dependencies,
   ctx: SecurityContext,
   employeeIds: readonly string[],
 ): Promise<Map<string, TimeOffRequest[]>> {
   const ids = await readableIds(ctx, employeeIds);
   if (ids.length === 0) return new Map();
   return transact(async (tx) => {
-    const { people } = await readPeople(employeeReads, tx, ids);
+    const { people } = await readPeople(employees, tx, ids);
     // A leave year starts at most a year before today; each type's own start filters further.
     const from = `${Number(today().slice(0, 4)) - 1}-01-01` as CalendarDate;
     const requests = await timeOffRequestRepository(tx).findRequests({ employeeIds: ids, from });

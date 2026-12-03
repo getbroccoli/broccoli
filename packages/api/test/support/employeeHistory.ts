@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import type { Orm } from "@broccoli/sdk/db";
+import type { Connection } from "@broccoli/sdk/db";
 
-import type { Connection } from "../../src/core/pagination";
 import { type HistoryLine } from "../../src/core/records";
 import { OWNER } from "./testSecurityContext";
 import { employeeServices } from "./services";

@@ -1,5 +1,6 @@
 import DataLoader from "dataloader";
 import { toEnum } from "@broccoli/sdk/graphql";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import {
   mutationPayload,
@@ -8,7 +9,6 @@ import {
   type ResolversTypes,
 } from "../../../core/graphql";
 import type { Task, TaskService } from "../../../core/tasks";
-import type { EmployeeReadService } from "../../employees";
 import type { StoredTimeOff, TimeOffRequestService } from "../app";
 import { dayCount } from "../domain";
 import { toBookingInput } from "./bookingResolvers";
@@ -19,7 +19,7 @@ import { toBookingInput } from "./bookingResolvers";
  */
 export function requestResolvers(
   requests: TimeOffRequestService,
-  employees: Pick<EmployeeReadService, "readEmployees">,
+  employees: Employees,
   tasks: Pick<TaskService, "listMyOpenTasksOnRecords">,
 ) {
   const loaders = perRequest((context) => ({
@@ -40,7 +40,7 @@ export function requestResolvers(
       return employeeIds.map((id) => found.get(id) ?? null);
     }),
     people: new DataLoader(async (employeeIds: readonly string[]) => {
-      const found = await employees.readEmployees(context.getActor(), employeeIds);
+      const found = await employees.read(context.getActor(), employeeIds);
       return employeeIds.map((id) => found.get(id) ?? null);
     }),
   }));

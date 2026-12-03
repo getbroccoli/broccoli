@@ -4,6 +4,7 @@ import { type BeforeCommitHandler, type Orm, ormOf, type Tx } from "@broccoli/sd
 
 import {
   calendarDate,
+  employeesHandle,
   expect,
   expectBlockedBy,
   giveTermsPolicies,
@@ -12,10 +13,10 @@ import {
   readAllowances,
   readTermsPolicies,
   seedTimeOff,
+  termsPublishService,
   test,
   type TestSeed,
   testTransactor,
-  termsPublishService,
   timeOffPolicyService,
   timeOffService,
   workingPatternService,
@@ -23,7 +24,6 @@ import {
 import { createBeforeCommitBus, transactor } from "../../../core/db";
 import { createEventBus } from "../../../core/events";
 import { createLogger } from "../../../core/logger";
-import { createEmployeeReadService } from "../../employees";
 import { allowanceEventHandlers } from "./allowanceEventHandlers";
 import { createOwnTimeOffRulesService } from "./ownTimeOffRulesService";
 import { refuseBookingsWithoutRules } from "./termsChangeBookings";
@@ -91,7 +91,7 @@ test("refuses No terms without a deadlock when a concurrent return to inherited 
     orm,
     (pause) =>
       createOwnTimeOffRulesService({
-        orm,
+        employees: employeesHandle(orm),
         transact,
         logger: createLogger("silent"),
         today: () => calendarDate(today),
@@ -303,9 +303,7 @@ async function giveAnnualLeave(orm: Orm, termsId: string) {
 function termsChanges(orm: Orm, afterBookingCheck?: BeforeCommitHandler) {
   const logger = createLogger("silent");
   const beforeCommit = createBeforeCommitBus();
-  beforeCommit.subscribe(
-    refuseBookingsWithoutRules({ employeeReads: createEmployeeReadService({ orm }), logger }),
-  );
+  beforeCommit.subscribe(refuseBookingsWithoutRules({ employees: employeesHandle(orm), logger }));
   if (afterBookingCheck) beforeCommit.subscribe(afterBookingCheck);
   const events = createEventBus(logger);
   const transact = transactor(orm, events, beforeCommit);

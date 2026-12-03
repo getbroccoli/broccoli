@@ -3,6 +3,7 @@ import { ormOf } from "@broccoli/sdk/db";
 
 import {
   calendarDate,
+  employeesHandle,
   expect,
   expectBlockedBy,
   OWNER,
@@ -32,7 +33,7 @@ test("returning to inherited rules and saving an own working week both finish wi
   const beforeAllowances = Promise.withResolvers<number>();
   const resume = Promise.withResolvers<void>();
   const own = createOwnTimeOffRulesService({
-    orm,
+    employees: employeesHandle(orm),
     transact,
     today: () => calendarDate(today),
     logger: createLogger("silent"),

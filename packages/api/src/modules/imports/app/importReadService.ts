@@ -2,9 +2,10 @@ import { z } from "zod";
 import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Connection, PageArgs } from "@broccoli/sdk/db";
 
 import { createFileStorageService, type StoredFile } from "../../../core/files";
-import { type Connection, type ListOrder, type PageArgs, paginate } from "../../../core/pagination";
+import { type ListOrder, paginate } from "../../../core/pagination";
 import { importPhotoRepository, importReader } from "../db";
 import {
   type ImportEmployeeRecord,

@@ -3,6 +3,7 @@ import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import { createWriteModeService } from "../../../core/records";
 import type { BankHolidayService } from "../../bankHolidays";
@@ -12,7 +13,6 @@ import {
   begin,
   type BookingDependencies,
   approvalProcessOf,
-  bookingDependencies,
   checkBooking,
   saveTimeOff,
 } from "./bookingSteps";
@@ -80,28 +80,21 @@ export interface BookedTimeOff extends WhosOutTimeOff {
 const writeModes = createWriteModeService();
 
 export function createBookTimeOffService({
-  orm,
   transact,
   logger,
   timeOff,
+  employees,
   bankHolidays,
   approvals,
   today = todayInLondon,
-}: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+}: Pick<ModuleDependencies, "transact" | "logger"> & {
   timeOff: Pick<TimeOffService, "ensureAllowances">;
+  employees: Employees;
   bankHolidays: BankHolidayService;
   approvals: BookingDependencies["approvals"];
   today?: () => CalendarDate;
 }): BookTimeOffService {
-  const dependencies = bookingDependencies({
-    orm,
-    transact,
-    logger,
-    timeOff,
-    bankHolidays,
-    approvals,
-    today,
-  });
+  const dependencies = { transact, logger, timeOff, employees, bankHolidays, approvals, today };
   return {
     previewBooking: (ctx, input) => previewBooking(dependencies, ctx, input),
     bookTimeOff: (ctx, input) => bookTimeOff(dependencies, ctx, input),

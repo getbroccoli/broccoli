@@ -1,8 +1,8 @@
 import { ApplicationError } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Orm, Tx } from "@broccoli/sdk/db";
+import type { Connection } from "@broccoli/sdk/db";
 
-import type { Connection } from "../../pagination";
 import {
   isInRecordScope,
   type PermissionObject,

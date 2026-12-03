@@ -1,8 +1,8 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Orm } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import { earliestChangeDate } from "@broccoli/sdk/employees";
 
-import { earliestChangeDate } from "../../employees";
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import type { PolicyVersion, TimeOffType } from "../domain";
 import { byTypeOrder } from "./readTimeOffTypes";

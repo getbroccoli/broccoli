@@ -1,6 +1,8 @@
 import fc from "fast-check";
 import { ApplicationError } from "@broccoli/sdk";
 import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
+import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
+import type { WeekdayMinutes } from "@broccoli/sdk/employees";
 
 import {
   calendarDate,
@@ -19,9 +21,6 @@ import {
   type Week,
   workingPatternService,
 } from "#test/support";
-
-import { BANK_HOLIDAY_CALENDARS } from "../../bankHolidays";
-import type { WeekdayMinutes } from "../../employees";
 
 const TODAY = "2026-06-01";
 

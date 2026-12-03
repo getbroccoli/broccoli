@@ -1,6 +1,6 @@
 import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Connection, PageArgs } from "@broccoli/sdk/db";
 
-import type { Connection, PageArgs } from "../../src/core/pagination";
 import { createRecordHistoryReaderService } from "../../src/core/records";
 import { termsRecordType } from "../../src/modules/employees";
 import { calendarDate } from "./calendarDate";

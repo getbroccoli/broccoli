@@ -4,6 +4,7 @@ import { todayInUtc } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 
 import {
   createRecordHistoryService,
@@ -11,8 +12,7 @@ import {
   type HistoryLine,
 } from "../../../core/records";
 import { employeeRepository, employmentRepository } from "../db";
-import { type Employee, managerChanges, parseEmployeeIds } from "../domain";
-import { employeeNotFound } from "./employeeNotFound";
+import { managerChanges, parseEmployeeIds } from "../domain";
 
 const recordHistory = createRecordHistoryService();
 

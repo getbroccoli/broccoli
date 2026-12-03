@@ -1,5 +1,7 @@
 export { expect } from "vitest";
 export { createEmployeeSetupService, employeeDirectory } from "../../src/modules/employees";
+// Raw employee writes, for tests that order them against another module's locks.
+export { employeeRepository, employmentRepository } from "../../src/modules/employees/db";
 export {
   ADMIN,
   EMPLOYEE,
@@ -25,6 +27,7 @@ export { agentConnectionService } from "./agentConnectionService";
 export { agentActivityService } from "./agentActivityService";
 export { mcpAgentToolService } from "./mcpAgentToolService";
 export { startDisconnectingProxy, type DisconnectingProxy } from "./disconnectingProxy";
+export { employeesHandle } from "./employeesHandle";
 export { test, slackTest } from "./fixture";
 export { startFakeBrandServer } from "./fakeBrandServer";
 export {

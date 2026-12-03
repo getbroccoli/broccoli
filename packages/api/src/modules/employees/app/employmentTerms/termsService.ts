@@ -4,25 +4,19 @@ import { type CalendarDate, coversDate, todayInLondon } from "@broccoli/sdk/date
 import { isForeignKeyViolation, type Orm, type Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import { type PatternWeek, STANDARD_WEEKS, type TermsPartPort } from "@broccoli/sdk/employees";
 
-import type { Connection, PageArgs } from "../../../../core/pagination";
 import {
   createRecordHistoryReaderService,
   createRecordHistoryService,
   type HistoryLine,
   type RecordOperation,
 } from "../../../../core/records";
-import type { BankHolidayCalendar } from "../../../bankHolidays";
 import { termsRepository, workingPatternRepository } from "../../db";
-import {
-  deleteRefusal,
-  parseTermsName,
-  STANDARD_WEEKS,
-  type PatternWeek,
-  TermsNameTakenError,
-} from "../../domain";
+import { deleteRefusal, parseTermsName, TermsNameTakenError } from "../../domain";
 import { readTermsOverviews, type TermsOverview } from "./readTermsOverviews";
-import type { TermsPartPort } from "../../ports";
 import { termsRecordType } from "./termsRecordType";
 
 /** The terms admins see and manage in Settings: each set with its people, locations and working week. */

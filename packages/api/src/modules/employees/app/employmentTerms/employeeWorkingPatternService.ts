@@ -3,21 +3,22 @@ import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
-
-import { employeeRepository, workingPatternRepository } from "../../db";
 import {
   type Assignment,
   createPersonTimeline,
-  type PatternVersion,
+  employeeNotFound,
   parseDateField,
-  parseEmployeeIds,
+  type PatternVersion,
   type TermsMembership,
+  type TermsMovePreview,
   type WorkingPatternTimeline,
   type WorkingWeek,
   workingWeeksOf,
-} from "../../domain";
-import { employeeNotFound } from "../employeeNotFound";
-import { readMemberships, type TermsMovePreview } from "./membershipsAfterMove";
+} from "@broccoli/sdk/employees";
+
+import { employeeRepository, workingPatternRepository } from "../../db";
+import { parseEmployeeIds } from "../../domain";
+import { readMemberships } from "./membershipsAfterMove";
 import { type EmploymentTerms, readEmploymentTerms } from "./readEmploymentTerms";
 
 /** Who works which working week when, as other modules and a person's panel read it. */
@@ -40,14 +41,6 @@ export interface EmployeeWorkingPatternService {
     ctx: SecurityContext,
     input: { employeeIds: readonly string[]; move?: TermsMovePreview; from?: CalendarDate },
   ) => Promise<Map<string, EmploymentTerms>>;
-  /**
-   * Trusted, for time off: `readWorkingWeeks` in the caller's transaction, so it sees people that
-   * transaction created; checks no caller and assumes every id names an employee.
-   */
-  readWorkingWeeksInTransaction: (
-    tx: Tx,
-    input: { employeeIds: readonly string[]; from: CalendarDate; until: CalendarDate },
-  ) => Promise<Map<string, WorkingWeek[]>>;
 }
 
 export function createEmployeeWorkingPatternService({
@@ -77,12 +70,11 @@ export function createEmployeeWorkingPatternService({
     },
 
     readEmploymentTerms: (ctx, input) => readEmploymentTerms({ transact, today }, ctx, input),
-
-    readWorkingWeeksInTransaction: readWorkingWeeksIn,
   };
 }
 
-async function readWorkingWeeksIn(
+/** Each employee's working weeks from `from` to `until`, in `tx`, which sees people it created; assumes every id names an employee. */
+export async function readWorkingWeeksIn(
   tx: Tx,
   {
     employeeIds,

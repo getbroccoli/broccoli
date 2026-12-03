@@ -4,13 +4,13 @@ import { parseUuid } from "@broccoli/sdk";
 import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
-
 import {
-  type AssignmentOwner,
   applyAssignmentPlan,
-  type EmployeeReadService,
+  type AssignmentOwner,
+  type Employees,
   isSameOwner,
-} from "../../employees";
+} from "@broccoli/sdk/employees";
+
 import { timeOffPolicyRepository } from "../db";
 import { isPlannedStop, type PolicyVersion } from "../domain";
 import { watchBookedTimeOff } from "./watchBookedTimeOff";
@@ -29,7 +29,7 @@ import type { TimeOffService } from "./timeOffService";
 export interface StopDependencies {
   transact: Transact;
   logger: Logger;
-  employeeReads: EmployeeReadService;
+  employees: Employees;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
   today: () => CalendarDate;
 }
@@ -40,13 +40,13 @@ export interface StopDependencies {
  * have no rules for the type today.
  */
 export async function saveTimeOffStop(
-  { transact, logger, employeeReads, today }: StopDependencies,
+  { transact, logger, employees, today }: StopDependencies,
   ctx: SecurityContext,
   input: { termsId: string; timeOffTypeId: string },
 ): Promise<PolicyVersion> {
   ctx.require("MANAGE_WORKSPACE");
   const saved = await transact((tx) =>
-    saveTermsDraft(employeeReads, tx, { ...input, today: today() }, ({ policies, inForce }) => {
+    saveTermsDraft(employees, tx, { ...input, today: today() }, ({ policies, inForce }) => {
       if (!inForce) {
         throw invalidInput([{ field: "timeOffTypeId", code: "not_offered" }]);
       }
@@ -67,7 +67,7 @@ export async function saveTimeOffStop(
  * time off of the type from `from` would be left without rules. Returns the employees reached.
  */
 export async function publishStop(
-  employeeReads: EmployeeReadService,
+  employees: Employees,
   ctx: SecurityContext,
   tx: Tx,
   { version, policy, owners: plans }: PolicyPublish,
@@ -78,9 +78,9 @@ export async function publishStop(
   const ticked = plans.filter(({ owner }) => owners.some((one) => isSameOwner(one, owner)));
   const people = new Set<string>();
   for (const { owner } of ticked) {
-    for (const id of await employeesOf(employeeReads, tx, owner)) people.add(id);
+    for (const id of await employeesOf(employees, tx, owner)) people.add(id);
   }
-  const refuseLostBookings = await watchBookedTimeOff(employeeReads, tx, {
+  const refuseLostBookings = await watchBookedTimeOff(employees, tx, {
     employeeIds: [...people],
     timeOffType: policy.timeOffType,
     from,
@@ -129,7 +129,7 @@ export async function cancelPolicyStop(
  * NOT_FOUND without such an assignment; CONFLICT when it is no planned stop.
  */
 async function cancelPlannedStop(
-  { employeeReads, timeOff, today }: StopDependencies,
+  { employees, timeOff, today }: StopDependencies,
   ctx: SecurityContext,
   tx: Tx,
   assignmentId: string,
@@ -155,7 +155,7 @@ async function cancelPlannedStop(
     after: null,
   });
   const ensured = await timeOff.ensureAllowances(ctx, tx, {
-    employeeIds: await employeesOf(employeeReads, tx, stopped.owner),
+    employeeIds: await employeesOf(employees, tx, stopped.owner),
     cause: rulesChanged(stopped.timeOffPolicyId, stopDate),
   });
   return { stopped, stopDate, ...ensured };

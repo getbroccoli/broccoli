@@ -3,13 +3,14 @@ import type { Logger } from "@broccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { BeforeCommitHandler, Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Connection } from "@broccoli/sdk/db";
+import type { Employees } from "@broccoli/sdk/employees";
 
 import {
   createRecordHistoryReaderService,
   createWriteModeService,
   type HistoryLine,
 } from "../../../core/records";
-import type { Connection } from "../../../core/pagination";
 import { timeOffRecordType } from "./timeOffRecordType";
 import type { BankHolidayService } from "../../bankHolidays";
 import {
@@ -33,7 +34,6 @@ import {
   approvalProcessOf,
   begin,
   type BookingDependencies,
-  bookingDependencies,
   checkBooking,
   saveTimeOff,
 } from "./bookingSteps";
@@ -95,6 +95,7 @@ export function createTimeOffRequestService({
   transact,
   logger,
   timeOff,
+  employees,
   bankHolidays,
   approvals,
   today = todayInLondon,
@@ -103,14 +104,14 @@ export function createTimeOffRequestService({
   transact: Transact;
   logger: Logger;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
+  employees: Employees;
   bankHolidays: BankHolidayService;
   approvals: BookingDependencies["approvals"];
   today?: () => CalendarDate;
 }): TimeOffRequestService {
-  const services = { orm, transact, logger, timeOff, bankHolidays, approvals, today };
-  const dependencies = bookingDependencies(services);
+  const dependencies = { transact, logger, timeOff, employees, bankHolidays, approvals, today };
   const history = createRecordHistoryReaderService(orm, { time_off: timeOffRecordType(orm) });
-  const bookings = createBookTimeOffService(services);
+  const bookings = createBookTimeOffService(dependencies);
   const request = (ctx: SecurityContext, input: BookingInput) =>
     requestTimeOff(dependencies, bookings, ctx, input);
   return {
@@ -243,7 +244,7 @@ async function requireRequest(ctx: SecurityContext, employeeId: string): Promise
 
 /** The approver's task: who asks for which type and when, then the days, the cost and the note. */
 async function approvalWords(
-  { employeeReads }: BookingDependencies,
+  { employees }: BookingDependencies,
   tx: Tx,
   {
     booking,
@@ -255,7 +256,7 @@ async function approvalWords(
     balances: readonly BalanceChange[];
   },
 ) {
-  const [employee] = await employeeReads.readEmployeesByName(tx, [booking.employeeId]);
+  const employee = (await employees.trusted(tx).read([booking.employeeId])).get(booking.employeeId);
   const types = await timeOffPolicyRepository(tx).findAllTypes();
   const typeName = types.find(({ id }) => id === booking.timeOffTypeId)!.name;
   const first = booked[0]!.date;

@@ -3,8 +3,8 @@ import { parseUuid } from "@broccoli/sdk";
 import { addDays, type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import { cancelPlannedVersion, type Employees } from "@broccoli/sdk/employees";
 
-import { cancelPlannedVersion, createEmployeeReadService } from "../../employees";
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import {
   changesCountsMidYear,
@@ -61,25 +61,25 @@ export interface TimeOffPolicyService {
   cancelPolicyStop: (ctx: SecurityContext, input: { assignmentId: string }) => Promise<void>;
 }
 
-type Dependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+type Dependencies = Pick<ModuleDependencies, "transact" | "logger"> & {
   timeOff: Pick<TimeOffService, "ensureAllowances">;
+  employees: Employees;
   today?: () => CalendarDate;
 };
 
 export function createTimeOffPolicyService({
-  orm,
   transact,
   logger,
   timeOff,
+  employees,
   today = todayInLondon,
 }: Dependencies): TimeOffPolicyService {
-  const employeeReads = createEmployeeReadService({ orm });
   const stops = {
     transact,
     logger,
     today,
     timeOff,
-    employeeReads,
+    employees,
   };
   return {
     async saveTimeOffPolicy(ctx, input) {
@@ -87,7 +87,7 @@ export function createTimeOffPolicyService({
       const rules = parseRules(input.rules);
       const saved = await transact((tx) =>
         saveTermsDraft(
-          employeeReads,
+          employees,
           tx,
           { ...input, today: today() },
           ({ policies, draft, inForce }) => ({
@@ -158,7 +158,7 @@ export function createTimeOffPolicyService({
           after: null,
         });
         const ensured = await timeOff.ensureAllowances(ctx, tx, {
-          employeeIds: await employeesOf(employeeReads, tx, removed.owner),
+          employeeIds: await employeesOf(employees, tx, removed.owner),
           cause: rulesChanged(removed.timeOffPolicyId, removed.startDate),
         });
         return { removed, ensured };

@@ -14,6 +14,7 @@ import {
 } from "@broccoli/sdk/db";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
+import type { Employee } from "@broccoli/sdk/employees";
 
 import { containsPattern } from "../../../core/db";
 import { user } from "../../../core/auth";
@@ -22,7 +23,6 @@ import type { KeysetQuery, KeysetRow } from "../../../core/pagination";
 import type { RasterImage } from "../../../utils";
 import {
   EmailTakenError,
-  type Employee,
   type EmployeeOrder,
   type EmployeeOrderField,
   type NewEmployee,

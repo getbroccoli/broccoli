@@ -71,7 +71,6 @@
       "src/core/*",
       "src/integrations/ai",
       "src/modules/bankHolidays",
-      "src/modules/employees",
       "src/modules/mcpAgents"
     ],
     "src/integrations/ai": ["src/utils"],

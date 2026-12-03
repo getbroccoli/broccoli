@@ -7,6 +7,7 @@ export {
   type EmployeePermissionService,
 } from "./employeePermissionService";
 export { createEmployeeReadService, type EmployeeReadService } from "./employeeReadService";
+export { createEmployeesHandle } from "./employeesHandle";
 export { createEmployeeService, type EmployeeService } from "./employeeService";
 export {
   createEmployeeSetupService,
@@ -20,7 +21,6 @@ export {
   type LocationWithPeopleCount,
 } from "./locationService";
 export { employeeDirectory } from "./employeeDirectory";
-export { applyAssignmentPlan, firstReplaced } from "./employmentTerms/workingWeekPublish";
 export {
   createWorkingPatternService,
   type WorkingPatternService,
@@ -36,7 +36,6 @@ export {
   type TermsChange,
   type TermsChangeInput,
 } from "./employmentTerms/employeeTermsService";
-export type { TermsMovePreview } from "./employmentTerms/membershipsAfterMove";
 export {
   createOwnWorkingWeekService,
   type OwnWorkingWeekService,
@@ -46,7 +45,6 @@ export { EMPLOYEE_TRIGGERING_EVENTS } from "./employeeTriggeringEvents";
 export { createTermsService, type TermsService } from "./employmentTerms/termsService";
 export {
   createTermsPublishService,
-  existingTerms,
   type TermsPublishService,
 } from "./employmentTerms/termsPublishService";
 export { termsRecordType } from "./employmentTerms/termsRecordType";
@@ -56,4 +54,3 @@ export {
   type EmployeeInviteService,
   type InviteDetails,
 } from "./invites/employeeInviteService";
-export { employeeNotFound } from "./employeeNotFound";

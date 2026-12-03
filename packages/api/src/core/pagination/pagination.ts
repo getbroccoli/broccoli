@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { invalidInput } from "@broccoli/sdk";
+import type { Connection, PageArgs } from "@broccoli/sdk/db";
 
 /** How a list is sorted: by one of its fields, then by id. */
 export interface ListOrder<Field extends string> {
@@ -10,12 +11,6 @@ export interface ListOrder<Field extends string> {
 /** A list's `orderBy` argument as a client sends it; the direction defaults to ascending. */
 export type OrderArg<Field extends string> =
   { field: Field; direction?: ListOrder<Field>["direction"] | null } | null | undefined;
-
-/** Relay page arguments as a client sends them. */
-export interface PageArgs {
-  first?: number;
-  after?: string | null;
-}
 
 /** A list's page and order arguments as a client sends them. */
 export interface ListArgs<Field extends string> extends PageArgs {
@@ -42,12 +37,6 @@ export interface KeysetList<Field extends string, Values, Rows> {
   /** The sort values of a row in each order, the id last. */
   keysetValues: Record<Field, z.ZodType<Values>>;
   fetch: (query: KeysetQuery<Field, Values>) => Rows;
-}
-
-/** One page of a Relay connection. */
-export interface Connection<T> {
-  edges: { cursor: string; node: T }[];
-  pageInfo: { hasNextPage: boolean; endCursor: string | null };
 }
 
 /**

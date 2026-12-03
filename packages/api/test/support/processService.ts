@@ -25,6 +25,7 @@ import {
   employeeRecordType,
 } from "../../src/modules/employees";
 import { collectRegistrations } from "../../src/utils";
+import { employeesHandle } from "./employeesHandle";
 import { bankHolidayService } from "./bankHolidayService";
 import { taskService } from "./services";
 import { testTransactor } from "./testTransactor";
@@ -56,9 +57,9 @@ export function processService(
     jobs,
     logger: createLogger("silent"),
     tasks: taskService(orm, { transact }),
-    people: createPeopleAdapter({ orm }),
+    people: createPeopleAdapter({ employees: employeesHandle(orm) }),
     workingCalendars: createWorkingCalendarsAdapter({
-      transact,
+      employees: employeesHandle(orm),
       bankHolidays: bankHolidayService(),
     }),
     recordTypes: {

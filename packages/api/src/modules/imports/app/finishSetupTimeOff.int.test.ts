@@ -1,6 +1,7 @@
 import {
   calendarDate,
   employeeServices,
+  employeesHandle,
   expect,
   finishSelfHostedSetup,
   importServices,
@@ -41,7 +42,7 @@ test("finishing setup gives Glasgow and Leeds their chosen terms and Annual leav
   const scotland = terms.find(({ name }) => name === "Scotland")!;
   expect(terms).toHaveLength(2);
   const memberships = await transact((tx) =>
-    employees.readTermsMemberships(tx, [glasgow.id, leeds.id]),
+    employeesHandle(orm).trusted(tx).readTermsMemberships([glasgow.id, leeds.id]),
   );
   expect(memberships.get(glasgow.id)).toEqual([
     { termsId: scotland.id, startDate: null, endDate: null },

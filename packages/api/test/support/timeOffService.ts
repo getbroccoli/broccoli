@@ -34,6 +34,7 @@ import {
   type StandardLeavePolicyKey,
   type TimeOffTypeKey,
 } from "../../src/modules/timeOff/domain";
+import { employeesHandle } from "./employeesHandle";
 import { calendarDate } from "./calendarDate";
 import { bankHolidayService } from "./bankHolidayService";
 import { employeeSetup } from "./statelessServices";
@@ -47,6 +48,7 @@ import { testTransactor } from "./testTransactor";
 export function timeOffService(orm: Orm, { today = "2026-06-01" }: { today?: string } = {}) {
   return createTimeOffService({
     orm,
+    employees: employeesHandle(orm),
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     bankHolidays: bankHolidayService(),
@@ -57,7 +59,7 @@ export function timeOffService(orm: Orm, { today = "2026-06-01" }: { today?: str
 /** The allowance history and adjustment service with the same date as its figures. */
 export function allowanceService(orm: Orm, { today = "2026-11-26" }: { today?: string } = {}) {
   return createAllowanceService({
-    orm,
+    employees: employeesHandle(orm),
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     today: () => calendarDate(today),
@@ -74,7 +76,7 @@ export function bookTimeOffService(
   }: { today?: string; transact?: Transact; approvals?: ApprovalService } = {},
 ) {
   return createBookTimeOffService({
-    orm,
+    employees: employeesHandle(orm),
     transact,
     logger: createLogger("silent"),
     timeOff: timeOffService(orm, { today }),
@@ -84,13 +86,12 @@ export function bookTimeOffService(
   });
 }
 
-/** The who's out service on `orm`; `today` is its date. */
-export function whosOutService(orm: Orm, { today = "2026-11-09" }: { today?: string } = {}) {
+/** The who's out service on `orm`. */
+export function whosOutService(orm: Orm) {
   return createWhosOutService({
-    orm,
+    employees: employeesHandle(orm),
     transact: testTransactor(orm),
     bankHolidays: bankHolidayService(),
-    today: () => today as CalendarDate,
   });
 }
 
@@ -103,7 +104,7 @@ export function timeOffPolicyService(
   }: { today?: string; transact?: Transact } = {},
 ) {
   return createTimeOffPolicyService({
-    orm,
+    employees: employeesHandle(orm),
     transact,
     logger: createLogger("silent"),
     timeOff: timeOffService(orm, { today }),
@@ -117,7 +118,7 @@ export function ownTimeOffRulesService(
   { today = "2026-06-01" }: { today?: string } = {},
 ) {
   return createOwnTimeOffRulesService({
-    orm,
+    employees: employeesHandle(orm),
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     timeOff: timeOffService(orm, { today }),
@@ -251,7 +252,9 @@ export async function readTermsPolicyVersions(orm: Orm, termsId: string) {
 /** The demo fill on `orm`, turning time off on for "England and Wales" terms. */
 export function demoFillService(orm: Orm) {
   return createDemoFillService({
-    demoParts: [timeOffParts({ orm, timeOff: timeOffService(orm) }).demo],
+    demoParts: [
+      timeOffParts({ orm, timeOff: timeOffService(orm), employees: employeesHandle(orm) }).demo,
+    ],
     tasks: taskService(orm),
   });
 }
@@ -262,6 +265,7 @@ export function transactWithTimeOffEvents(orm: Orm, { today }: { today?: string 
   eventBus.subscribe(
     timeOffModule({
       orm,
+      employees: employeesHandle(orm),
       timeOff: timeOffService(orm, { today }),
       timeOffSetup: createTimeOffSetupService({
         logger: createLogger("silent"),

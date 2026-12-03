@@ -6,18 +6,13 @@ import {
 } from "@broccoli/sdk/security";
 import { invalidInput } from "@broccoli/sdk";
 import { parseUuid } from "@broccoli/sdk";
-import { type CalendarDate, daysBetween, isWithin, todayInLondon } from "@broccoli/sdk/dates";
+import { type CalendarDate, daysBetween, isWithin } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
+import { type Employees, parseDateField } from "@broccoli/sdk/employees";
 
-import { BANK_HOLIDAY_CALENDARS, type BankHolidayService } from "../../bankHolidays";
-import {
-  createEmployeeReadService,
-  createEmployeeWorkingPatternService,
-  type EmployeeReadService,
-  type EmployeeWorkingPatternService,
-  parseDateField,
-} from "../../employees";
+import { type BankHolidayService } from "../../bankHolidays";
 import {
   allowanceRepository,
   type Booking,
@@ -86,19 +81,14 @@ export interface WhosOutTimeOff {
 const MAX_WHOS_OUT_DAYS = 62;
 
 export function createWhosOutService({
-  orm,
   transact,
+  employees,
   bankHolidays,
-  today = todayInLondon,
-}: Pick<ModuleDependencies, "orm" | "transact"> & {
+}: Pick<ModuleDependencies, "transact"> & {
+  employees: Employees;
   bankHolidays: BankHolidayService;
-  today?: () => CalendarDate;
 }): WhosOutService {
-  const dependencies: Dependencies = {
-    employeeReads: createEmployeeReadService({ orm }),
-    workingWeeks: createEmployeeWorkingPatternService({ transact, today }),
-    bankHolidays,
-  };
+  const dependencies: Dependencies = { employees, bankHolidays };
   return {
     async readWhosOut(ctx, input) {
       const range = parseRange(input);
@@ -123,8 +113,7 @@ export function createWhosOutService({
 }
 
 type Dependencies = {
-  employeeReads: Pick<EmployeeReadService, "readEmploymentPeriods">;
-  workingWeeks: Pick<EmployeeWorkingPatternService, "readWorkingWeeksInTransaction">;
+  employees: Employees;
   bankHolidays: BankHolidayService;
 };
 type Range = { from: CalendarDate; until: CalendarDate };
@@ -154,7 +143,7 @@ async function readableIds(
 
 /** Employments, bookings, types, and the weeks and bank holidays over every booked day too. */
 async function readFacts(
-  { employeeReads, workingWeeks, bankHolidays }: Dependencies,
+  { employees, bankHolidays }: Dependencies,
   tx: Tx,
   {
     employeeIds,
@@ -163,7 +152,7 @@ async function readFacts(
   }: { employeeIds: readonly string[]; range: Range; readable: (employeeId: string) => boolean },
 ) {
   const [periods, bookings, types] = await Promise.all([
-    employeeReads.readEmploymentPeriods(tx, employeeIds),
+    employees.trusted(tx).readEmploymentPeriods(employeeIds),
     // Requested time off only for who may read the person's time off.
     timeOffRepository(tx).findBookings({ employeeIds, ...range, requestedOf: readable }),
     timeOffPolicyRepository(tx).findAllTypes(),
@@ -176,7 +165,7 @@ async function readFacts(
   };
   const approvedIds = costed.filter(({ status }) => status === "approved").map(({ id }) => id);
   const [weeks, holidays, deductedDays] = await Promise.all([
-    workingWeeks.readWorkingWeeksInTransaction(tx, { employeeIds, ...span }),
+    employees.trusted(tx).readWorkingWeeks({ employeeIds, ...span }),
     bankHolidays.readBankHolidays(PrincipalSecurityContext.system(), {
       calendars: BANK_HOLIDAY_CALENDARS,
       ...span,
