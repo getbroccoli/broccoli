@@ -40,7 +40,10 @@ export interface WebModulePages<TPages extends readonly WebModulePage[]> {
   pages: TPages;
 }
 
-/** The layout a page renders in: the app shell, Settings, or setup, whose page needs the module's setup part. */
+/**
+ * Where a page mounts: in the app shell, in Settings, or at `/setup/…` beside setup's steps, with no
+ * layout around it; a setup page needs the module's setup part, whose step id is the module's id.
+ */
 export type PageFrame = "app" | "settings" | "setup";
 
 /** A module's page, at `path` under its frame, such as `/time-off` under Settings for `/settings/time-off`. */
