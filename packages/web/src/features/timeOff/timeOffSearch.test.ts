@@ -23,6 +23,6 @@ it("keeps the person to book time off for", () => {
   });
 });
 
-it("drops a non-string booking id", () => {
+it("drops a non-string employee id from book", () => {
   expect(timeOffSearch({ month: "2025-11", book: 7 })).toEqual({ month: "2025-11" });
 });

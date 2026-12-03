@@ -99,12 +99,32 @@ it("opens the core People route alongside module pages", async () => {
   expect(matches.at(-1)).toMatchObject({ routeId: "/_authenticated/people", status: "success" });
 });
 
+it("refuses a module that declares a setup page without a setup step", () => {
+  const expenses = defineWebModule({
+    id: "expenses",
+    parts: {},
+    pages: [{ frame: "setup", path: "/expenses", component: () => null }],
+  });
+
+  expect(() => mountModulePages([expenses])).toThrow(
+    new Error("The web module expenses has a setup page but no setup step"),
+  );
+});
+
+it("refuses to mount module pages a second time", () => {
+  expect(() => mountModulePages([reports])).toThrow(new Error("Module pages are mounted once"));
+});
+
 const reports = defineWebModule({
   id: "reports",
   parts: {
     setup: {
       // The app's registered router has only production paths. This router also mounts Reports.
-      page: { id: "reports", title: "Reports", path: "/setup/reports" as ModuleSetupPage["path"] },
+      page: {
+        id: "reportDefaults",
+        title: "Reports",
+        path: "/setup/reports" as ModuleSetupPage["path"],
+      },
       finishInput: () => ({}),
       forget: () => {},
     },
