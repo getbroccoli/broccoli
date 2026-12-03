@@ -1,0 +1,91 @@
+import { gql } from "@apollo/client";
+import type { WebModuleCache } from "@broccoli/web-sdk/module";
+import { expect, it } from "vitest";
+
+import { createApolloClient } from "@/apollo";
+
+it.each([
+  ["module", "LeaveClash"],
+  ["core", "ConflictError"],
+])(
+  "reads a %s error's message through the Error interface with a module installed",
+  (_, __typename) => {
+    const cache = leaveCache();
+    const query = gql`
+      query {
+        error {
+          __typename
+          ... on Error {
+            message
+          }
+        }
+      }
+    `;
+    const error = { __typename, message: "Dates overlap" };
+    cache.writeQuery({ query, data: { error } });
+
+    expect(cache.readQuery({ query })).toEqual({ error });
+  },
+);
+
+it("keeps fields written by separate queries under a module namespace", () => {
+  const cache = leaveCache();
+  const countQuery = gql`
+    {
+      leave {
+        count
+      }
+    }
+  `;
+  const balanceQuery = gql`
+    {
+      leave {
+        balance
+      }
+    }
+  `;
+  cache.writeQuery({ query: countQuery, data: { leave: { __typename: "LeaveQuery", count: 2 } } });
+
+  cache.writeQuery({
+    query: balanceQuery,
+    data: { leave: { __typename: "LeaveQuery", balance: 8 } },
+  });
+
+  expect(cache.readQuery({ query: countQuery })).toMatchObject({ leave: { count: 2 } });
+  expect(cache.readQuery({ query: balanceQuery })).toMatchObject({ leave: { balance: 8 } });
+});
+
+it("leaves an evicted node's edge out of a module connection", () => {
+  const cache = leaveCache();
+  const query = gql`
+    {
+      leaves {
+        edges {
+          node {
+            id
+          }
+        }
+      }
+    }
+  `;
+  const edges = ["a", "b"].map((id) => ({
+    __typename: "LeaveEdge",
+    node: { __typename: "Leave", id },
+  }));
+  cache.writeQuery({ query, data: { leaves: { __typename: "LeaveConnection", edges } } });
+
+  cache.evict({ id: cache.identify({ __typename: "Leave", id: "a" }) });
+
+  expect(cache.readQuery({ query })).toEqual({
+    leaves: { __typename: "LeaveConnection", edges: [edges[1]] },
+  });
+});
+
+function leaveCache() {
+  const moduleCache: WebModuleCache = {
+    possibleTypes: { Error: ["LeaveClash"] },
+    typePolicies: { LeaveQuery: { merge: true } },
+    connectionTypes: ["LeaveConnection"],
+  };
+  return createApolloClient({ onUnauthenticated: () => {}, moduleCaches: [moduleCache] }).cache;
+}
