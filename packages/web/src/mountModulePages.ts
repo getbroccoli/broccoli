@@ -45,16 +45,17 @@ const FRAMES = { app: appFrame, settings: settingsFrame, setup: rootRoute };
 let mounted = false;
 
 function mountedPage(definition: WebModuleDefinition, page: WebModulePage): AnyRoute {
-  if (page.frame === "setup") requireSetupStep(definition);
+  if (page.frame === "setup") requireSetupStep(definition, page);
   const route: AnyRoute = pageRoute(FRAMES[page.frame], page, definition.id);
   const children = (page.children ?? []).map((child) => childRoute(route, child));
   return children.length > 0 ? route.addChildren(children) : route;
 }
 
-/** A setup page opens at its module's setup step, which setup knows by the module's id. */
-function requireSetupStep({ id, parts }: WebModuleDefinition): void {
-  if (parts.setup?.page.id !== id)
-    throw new Error(`The web module ${id} has a setup page but no setup step with its id`);
+/** A setup page is its module's setup step: setup knows the step by the module's id and opens its path. */
+function requireSetupStep({ id, parts }: WebModuleDefinition, page: WebModulePage): void {
+  const step = parts.setup?.page;
+  if (step?.id !== id || step.path !== `/setup${page.path}`)
+    throw new Error(`The web module ${id} has a setup page but no setup step with its id and path`);
 }
 
 function pageRoute<TParent extends AnyRoute, TPage extends WebModulePage>(
@@ -103,14 +104,16 @@ export interface WithModulePages<TRoutes extends AnyRoute> {
   fileRoutesById: FileRouteTypes["fileRoutesById"] & { [R in TRoutes as R["id"]]: R };
 }
 
-/** Every route the definitions' pages add. */
+/** Every route the definitions' pages add; a widened page list adds none, so it cannot type any path. */
 type PageRoutes<TDefinition> =
   TDefinition extends WebModuleDefinition<infer TPages>
-    ? TPages[number] extends infer TPage extends WebModulePage
-      ? TPage extends WebModulePage
-        ? PageRouteOf<TPage> | ChildRoutesOf<TPage>
+    ? number extends TPages["length"]
+      ? never
+      : TPages[number] extends infer TPage extends WebModulePage
+        ? TPage extends WebModulePage
+          ? PageRouteOf<TPage> | ChildRoutesOf<TPage>
+          : never
         : never
-      : never
     : never;
 
 type PageRouteOf<TPage extends WebModulePage> =
