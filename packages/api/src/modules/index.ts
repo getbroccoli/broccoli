@@ -16,6 +16,7 @@ import {
   createMailSettingsService,
   createPasswordResetEmailService,
 } from "../core/instance";
+import type { MigrationJournal } from "../core/db";
 import type { Deployment } from "../core/env";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
 import {
@@ -64,6 +65,8 @@ import { collectRegistrations } from "../utils";
 /** A module a build may leave out, as the server lists it. */
 export interface OptionalModule {
   definition: ModuleDefinition<OptionalModuleDependencies, OptionalModuleContribution>;
+  /** Its own migrations, applied after core's. */
+  migrations: MigrationJournal;
 }
 
 /** What an optional module's `create` may take: the core's services and its hosts' handles. */
@@ -277,5 +280,6 @@ export function createModules(
     addApprovedPeople: importServices.addApprovedPeople,
     employeeDirectory: employeeDirectory(core.orm),
     passwordResetEmail,
+    migrations: modules.map(({ migrations }) => migrations),
   };
 }

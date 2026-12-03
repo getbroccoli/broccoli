@@ -31,6 +31,7 @@ import { createResolvers } from "./graphql";
 // Public values.
 export { createMcpLeaveToolService } from "./agent/leaveToolService";
 export { createTermsPartAdapter } from "./adapters";
+export { timeOffMigrations } from "./migrations";
 export {
   createAllowanceService,
   createBookTimeOffService,

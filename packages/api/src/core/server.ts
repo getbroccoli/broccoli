@@ -18,7 +18,13 @@ import {
   type LiveNudges,
 } from "./agentAccess";
 import { authHandler, type DeploymentServer } from "./auth";
-import { connectDatabase, createBeforeCommitBus, type Database, transactor } from "./db";
+import {
+  connectDatabase,
+  createBeforeCommitBus,
+  type Database,
+  type MigrationJournal,
+  transactor,
+} from "./db";
 import type { Env } from "./env";
 import { createEventBus } from "./events";
 import { type GraphqlApi, startGraphqlApi } from "./graphql";
@@ -75,6 +81,7 @@ export async function startServer(
   app.disable("x-powered-by");
   const httpServer = createServer(app);
   let modules: readonly BuiltInModuleManifest[];
+  let journals: readonly MigrationJournal[];
   let deployment: DeploymentServer;
   let resolveSecurity: SecurityResolver;
   let resolveAgentSecurity: AgentSecurityResolver;
@@ -82,16 +89,23 @@ export async function startServer(
   let graphql: GraphqlApi;
   let live: LiveNudges;
   try {
-    const { manifests, setupDemo, addApprovedPeople, employeeDirectory, passwordResetEmail } =
-      createModules({
-        dataDir: env.dataDir,
-        orm: database.orm,
-        transact,
-        logger,
-        secretBox,
-        jobs: jobRunner.queue,
-      });
+    const {
+      manifests,
+      setupDemo,
+      addApprovedPeople,
+      employeeDirectory,
+      passwordResetEmail,
+      migrations,
+    } = createModules({
+      dataDir: env.dataDir,
+      orm: database.orm,
+      transact,
+      logger,
+      secretBox,
+      jobs: jobRunner.queue,
+    });
     modules = manifests;
+    journals = migrations;
     const people = {
       directory: employeeDirectory,
       actingAs: createActingAsService({ orm: database.orm, directory: employeeDirectory, logger }),
@@ -174,7 +188,7 @@ export async function startServer(
 
   const stopped = new AbortController();
   const jobHandlers = modules.flatMap((module) => (module.jobs ? [module.jobs] : []));
-  const migration = migrate(database, readiness, logger, stopped.signal, () =>
+  const migration = migrate(database, journals, readiness, logger, stopped.signal, () =>
     jobRunner.start(jobHandlers),
   );
   let stopping: Promise<void> | undefined;
@@ -208,6 +222,7 @@ async function closeAfterFailedStart(graphql: GraphqlApi, database: Database): P
 /** Migrates, then starts the jobs, which need the migrated database; ready after both. */
 async function migrate(
   database: Database,
+  journals: readonly MigrationJournal[],
   readiness: Readiness,
   logger: Logger,
   stopped: AbortSignal,
@@ -215,7 +230,7 @@ async function migrate(
 ): Promise<void> {
   while (!stopped.aborted) {
     try {
-      await database.migrate();
+      await database.migrate(journals);
       await startJobs();
       readiness.markMigrated();
       logger.info("Database migrations applied");

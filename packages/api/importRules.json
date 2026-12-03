@@ -18,6 +18,7 @@
     ],
     "src/modules": [
       "src/core/approvals",
+      "src/core/db",
       "src/core/env",
       "src/core/graphql",
       "src/core/instance",
@@ -69,6 +70,7 @@
     "src/core/server": ["src/core/*"],
     "src/core/moduleManifest": [
       "src/core/agentAccess",
+      "src/core/db",
       "src/core/graphql",
       "src/core/instance",
       "src/core/records",

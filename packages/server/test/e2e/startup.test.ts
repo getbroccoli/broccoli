@@ -112,6 +112,7 @@ it("rejects startup and closes the database pool when a module router throws", a
           deleteAllEmployees: () => Promise.resolve(),
         },
         passwordResetEmail: { queue: () => Promise.resolve() },
+        migrations: [],
       };
     },
   );

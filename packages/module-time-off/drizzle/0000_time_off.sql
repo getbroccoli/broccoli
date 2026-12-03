@@ -1,20 +1,3 @@
-CREATE TABLE "employee_terms" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"employee_id" uuid NOT NULL,
-	"terms_id" uuid NOT NULL,
-	"start_date" date,
-	"end_date" date,
-	CONSTRAINT "employee_terms_dates_in_order" CHECK ("employee_terms"."end_date" >= "employee_terms"."start_date")
-);
---> statement-breakpoint
-CREATE TABLE "terms" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"name" text NOT NULL,
-	"key" text,
-	CONSTRAINT "terms_key_unique" UNIQUE("key"),
-	CONSTRAINT "terms_name_not_blank" CHECK (btrim("terms"."name") <> '')
-);
---> statement-breakpoint
 CREATE TABLE "allowance_ledger_lines" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"allowance_id" uuid NOT NULL,
@@ -160,8 +143,6 @@ CREATE TABLE "time_off_types" (
 	CONSTRAINT "time_off_types_default_allowance_in_range" CHECK ("time_off_types"."default_entitlement_days" between 0 and 366)
 );
 --> statement-breakpoint
-ALTER TABLE "employee_terms" ADD CONSTRAINT "employee_terms_employee_id_employees_id_fk" FOREIGN KEY ("employee_id") REFERENCES "public"."employees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "employee_terms" ADD CONSTRAINT "employee_terms_terms_id_terms_id_fk" FOREIGN KEY ("terms_id") REFERENCES "public"."terms"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "allowance_ledger_lines" ADD CONSTRAINT "allowance_ledger_lines_allowance_id_allowances_id_fk" FOREIGN KEY ("allowance_id") REFERENCES "public"."allowances"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "allowance_ledger_lines" ADD CONSTRAINT "allowance_ledger_lines_time_off_day_id_time_off_days_id_fk" FOREIGN KEY ("time_off_day_id") REFERENCES "public"."time_off_days"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "allowance_ledger_lines" ADD CONSTRAINT "allowance_ledger_lines_allowance_rule_fk" FOREIGN KEY ("allowance_rule_id") REFERENCES "public"."time_off_allowance_rules"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -174,7 +155,6 @@ ALTER TABLE "time_off_policy_assignments" ADD CONSTRAINT "time_off_policy_assign
 ALTER TABLE "time_off_policy_assignments" ADD CONSTRAINT "time_off_policy_assignments_policy_of_type_fk" FOREIGN KEY ("time_off_policy_id","time_off_type_id") REFERENCES "public"."time_off_policies"("id","time_off_type_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "time_off_policy_assignments" ADD CONSTRAINT "time_off_policy_assignments_version_of_policy_fk" FOREIGN KEY ("time_off_policy_version_id","time_off_policy_id") REFERENCES "public"."time_off_policy_versions"("id","time_off_policy_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "time_off" ADD CONSTRAINT "time_off_time_off_type_id_time_off_types_id_fk" FOREIGN KEY ("time_off_type_id") REFERENCES "public"."time_off_types"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "employee_terms_terms_idx" ON "employee_terms" USING btree ("terms_id");--> statement-breakpoint
 CREATE INDEX "allowance_ledger_lines_allowance_idx" ON "allowance_ledger_lines" USING btree ("allowance_id");--> statement-breakpoint
 CREATE INDEX "allowance_ledger_lines_allowance_rule_idx" ON "allowance_ledger_lines" USING btree ("allowance_rule_id");--> statement-breakpoint
 CREATE INDEX "allowance_ledger_lines_time_off_day_idx" ON "allowance_ledger_lines" USING btree ("time_off_day_id");--> statement-breakpoint
@@ -200,9 +180,7 @@ ALTER TABLE "time_off" ADD CONSTRAINT "time_off_employee_id_employees_id_fk" FOR
 ALTER TABLE "time_off" ADD CONSTRAINT "time_off_decided_by_employee_id_employees_id_fk" FOREIGN KEY ("decided_by_employee_id") REFERENCES "public"."employees"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "time_off" ADD CONSTRAINT "time_off_cancelled_by_employee_id_employees_id_fk" FOREIGN KEY ("cancelled_by_employee_id") REFERENCES "public"."employees"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 -- A null bound is unbounded, as on employments.
-ALTER TABLE "employee_terms" ADD CONSTRAINT "employee_terms_no_overlap" EXCLUDE USING gist ("employee_id" WITH =, daterange("start_date", "end_date", '[]') WITH &&);--> statement-breakpoint
 ALTER TABLE "time_off_policy_assignments" ADD CONSTRAINT "time_off_policy_assignments_employee_no_overlap" EXCLUDE USING gist ("employee_id" WITH =, "time_off_type_id" WITH =, daterange("start_date", "end_date", '[]') WITH &&) WHERE ("employee_id" IS NOT NULL);--> statement-breakpoint
 ALTER TABLE "time_off_policy_assignments" ADD CONSTRAINT "time_off_policy_assignments_terms_no_overlap" EXCLUDE USING gist ("terms_id" WITH =, "time_off_type_id" WITH =, daterange("start_date", "end_date", '[]') WITH &&) WHERE ("terms_id" IS NOT NULL);--> statement-breakpoint
 ALTER TABLE "allowances" ADD CONSTRAINT "allowances_no_overlap" EXCLUDE USING gist ("employee_id" WITH =, "time_off_type_id" WITH =, daterange("leave_year_start", "leave_year_end", '[]') WITH &&);--> statement-breakpoint
-CREATE UNIQUE INDEX "time_off_types_name_unique" ON "time_off_types" USING btree (lower(btrim("name")));--> statement-breakpoint
-CREATE UNIQUE INDEX "terms_name_unique" ON "terms" USING btree (lower(btrim("name")));
+CREATE UNIQUE INDEX "time_off_types_name_unique" ON "time_off_types" USING btree (lower(btrim("name")));

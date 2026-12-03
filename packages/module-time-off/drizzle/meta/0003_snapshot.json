@@ -1,0 +1,1156 @@
+{
+  "id": "ff5c53e1-8542-4a46-b7f5-c93d53f8b871",
+  "prevId": "53bc968b-a2b9-4b2b-98d5-dbf5dfb08951",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.allowance_ledger_lines": {
+      "name": "allowance_ledger_lines",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "allowance_id": {
+          "name": "allowance_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effective_date": {
+          "name": "effective_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cause_kind": {
+          "name": "cause_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cause_ref": {
+          "name": "cause_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "allowance_rule_id": {
+          "name": "allowance_rule_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "time_off_day_id": {
+          "name": "time_off_day_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "author_kind": {
+          "name": "author_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_id": {
+          "name": "author_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "allowance_ledger_lines_allowance_idx": {
+          "name": "allowance_ledger_lines_allowance_idx",
+          "columns": [
+            {
+              "expression": "allowance_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "allowance_ledger_lines_allowance_rule_idx": {
+          "name": "allowance_ledger_lines_allowance_rule_idx",
+          "columns": [
+            {
+              "expression": "allowance_rule_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "allowance_ledger_lines_time_off_day_idx": {
+          "name": "allowance_ledger_lines_time_off_day_idx",
+          "columns": [
+            {
+              "expression": "time_off_day_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "allowance_ledger_lines_allowance_id_allowances_id_fk": {
+          "name": "allowance_ledger_lines_allowance_id_allowances_id_fk",
+          "tableFrom": "allowance_ledger_lines",
+          "tableTo": "allowances",
+          "columnsFrom": ["allowance_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "allowance_ledger_lines_time_off_day_id_time_off_days_id_fk": {
+          "name": "allowance_ledger_lines_time_off_day_id_time_off_days_id_fk",
+          "tableFrom": "allowance_ledger_lines",
+          "tableTo": "time_off_days",
+          "columnsFrom": ["time_off_day_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "allowance_ledger_lines_allowance_rule_fk": {
+          "name": "allowance_ledger_lines_allowance_rule_fk",
+          "tableFrom": "allowance_ledger_lines",
+          "tableTo": "time_off_allowance_rules",
+          "columnsFrom": ["allowance_rule_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "allowance_ledger_lines_idempotency_key_unique": {
+          "name": "allowance_ledger_lines_idempotency_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["idempotency_key"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "allowance_ledger_lines_manual_adjustment_reason": {
+          "name": "allowance_ledger_lines_manual_adjustment_reason",
+          "value": "\"allowance_ledger_lines\".\"kind\" <> 'manual_adjustment' or \"allowance_ledger_lines\".\"reason\" is not null or \"allowance_ledger_lines\".\"cause_kind\" = 'allowance_adjustment_reversed'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.allowances": {
+      "name": "allowances",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "time_off_type_id": {
+          "name": "time_off_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leave_year_start": {
+          "name": "leave_year_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "leave_year_end": {
+          "name": "leave_year_end",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "allowances_time_off_type_idx": {
+          "name": "allowances_time_off_type_idx",
+          "columns": [
+            {
+              "expression": "time_off_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "allowances_time_off_type_id_time_off_types_id_fk": {
+          "name": "allowances_time_off_type_id_time_off_types_id_fk",
+          "tableFrom": "allowances",
+          "tableTo": "time_off_types",
+          "columnsFrom": ["time_off_type_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "allowances_dates_in_order": {
+          "name": "allowances_dates_in_order",
+          "value": "\"allowances\".\"leave_year_end\" >= \"allowances\".\"leave_year_start\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.time_off_allowance_rules": {
+      "name": "time_off_allowance_rules",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "time_off_policy_version_id": {
+          "name": "time_off_policy_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entitlement_days": {
+          "name": "entitlement_days",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entitlement_days_per_week": {
+          "name": "entitlement_days_per_week",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_days": {
+          "name": "max_days",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "after_years": {
+          "name": "after_years",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extra_days": {
+          "name": "extra_days",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "time_off_allowance_rules_version_idx": {
+          "name": "time_off_allowance_rules_version_idx",
+          "columns": [
+            {
+              "expression": "time_off_policy_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "time_off_allowance_rules_one_yearly_entitlement": {
+          "name": "time_off_allowance_rules_one_yearly_entitlement",
+          "columns": [
+            {
+              "expression": "time_off_policy_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"time_off_allowance_rules\".\"kind\" = 'yearly_entitlement'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "time_off_allowance_rules_version_fk": {
+          "name": "time_off_allowance_rules_version_fk",
+          "tableFrom": "time_off_allowance_rules",
+          "tableTo": "time_off_policy_versions",
+          "columnsFrom": ["time_off_policy_version_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "time_off_allowance_rules_one_service_step": {
+          "name": "time_off_allowance_rules_one_service_step",
+          "nullsNotDistinct": false,
+          "columns": ["time_off_policy_version_id", "after_years"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "time_off_allowance_rules_yearly_entitlement_columns": {
+          "name": "time_off_allowance_rules_yearly_entitlement_columns",
+          "value": "\"time_off_allowance_rules\".\"kind\" <> 'yearly_entitlement' or (\n        \"time_off_allowance_rules\".\"entitlement_days\" is not null and \"time_off_allowance_rules\".\"entitlement_days_per_week\" is not null\n        and \"time_off_allowance_rules\".\"entitlement_days\" >= 0 and \"time_off_allowance_rules\".\"entitlement_days_per_week\" between 1 and 7\n        and (\"time_off_allowance_rules\".\"max_days\" is null or \"time_off_allowance_rules\".\"max_days\" >= 0)\n        and \"time_off_allowance_rules\".\"after_years\" is null and \"time_off_allowance_rules\".\"extra_days\" is null)"
+        },
+        "time_off_allowance_rules_service_extra_columns": {
+          "name": "time_off_allowance_rules_service_extra_columns",
+          "value": "\"time_off_allowance_rules\".\"kind\" <> 'service_extra' or (\n        \"time_off_allowance_rules\".\"after_years\" is not null and \"time_off_allowance_rules\".\"extra_days\" is not null\n        and \"time_off_allowance_rules\".\"after_years\" >= 1 and \"time_off_allowance_rules\".\"extra_days\" >= 0\n        and \"time_off_allowance_rules\".\"entitlement_days\" is null and \"time_off_allowance_rules\".\"entitlement_days_per_week\" is null\n        and \"time_off_allowance_rules\".\"max_days\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.time_off_days": {
+      "name": "time_off_days",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "time_off_id": {
+          "name": "time_off_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day_part": {
+          "name": "day_part",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "time_off_days_time_off_id_time_off_id_fk": {
+          "name": "time_off_days_time_off_id_time_off_id_fk",
+          "tableFrom": "time_off_days",
+          "tableTo": "time_off",
+          "columnsFrom": ["time_off_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "time_off_days_time_off_date_unique": {
+          "name": "time_off_days_time_off_date_unique",
+          "nullsNotDistinct": false,
+          "columns": ["time_off_id", "date"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.time_off_policies": {
+      "name": "time_off_policies",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "time_off_type_id": {
+          "name": "time_off_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "time_off_policies_type_name_unique": {
+          "name": "time_off_policies_type_name_unique",
+          "columns": [
+            {
+              "expression": "time_off_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(btrim(\"name\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "time_off_policies_time_off_type_id_time_off_types_id_fk": {
+          "name": "time_off_policies_time_off_type_id_time_off_types_id_fk",
+          "tableFrom": "time_off_policies",
+          "tableTo": "time_off_types",
+          "columnsFrom": ["time_off_type_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "time_off_policies_id_type_unique": {
+          "name": "time_off_policies_id_type_unique",
+          "nullsNotDistinct": false,
+          "columns": ["id", "time_off_type_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "time_off_policies_name_not_blank": {
+          "name": "time_off_policies_name_not_blank",
+          "value": "btrim(\"time_off_policies\".\"name\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.time_off_policy_assignments": {
+      "name": "time_off_policy_assignments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_id": {
+          "name": "terms_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "time_off_type_id": {
+          "name": "time_off_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "time_off_policy_id": {
+          "name": "time_off_policy_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "time_off_policy_version_id": {
+          "name": "time_off_policy_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_date": {
+          "name": "end_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "time_off_policy_assignments_policy_idx": {
+          "name": "time_off_policy_assignments_policy_idx",
+          "columns": [
+            {
+              "expression": "time_off_policy_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "time_off_policy_assignments_version_idx": {
+          "name": "time_off_policy_assignments_version_idx",
+          "columns": [
+            {
+              "expression": "time_off_policy_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "time_off_policy_assignments_terms_idx": {
+          "name": "time_off_policy_assignments_terms_idx",
+          "columns": [
+            {
+              "expression": "terms_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "time_off_policy_assignments_type_fk": {
+          "name": "time_off_policy_assignments_type_fk",
+          "tableFrom": "time_off_policy_assignments",
+          "tableTo": "time_off_types",
+          "columnsFrom": ["time_off_type_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "time_off_policy_assignments_policy_of_type_fk": {
+          "name": "time_off_policy_assignments_policy_of_type_fk",
+          "tableFrom": "time_off_policy_assignments",
+          "tableTo": "time_off_policies",
+          "columnsFrom": ["time_off_policy_id", "time_off_type_id"],
+          "columnsTo": ["id", "time_off_type_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "time_off_policy_assignments_version_of_policy_fk": {
+          "name": "time_off_policy_assignments_version_of_policy_fk",
+          "tableFrom": "time_off_policy_assignments",
+          "tableTo": "time_off_policy_versions",
+          "columnsFrom": ["time_off_policy_version_id", "time_off_policy_id"],
+          "columnsTo": ["id", "time_off_policy_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "time_off_policy_assignments_one_owner": {
+          "name": "time_off_policy_assignments_one_owner",
+          "value": "num_nonnulls(\"time_off_policy_assignments\".\"employee_id\", \"time_off_policy_assignments\".\"terms_id\") = 1"
+        },
+        "time_off_policy_assignments_version_or_stop": {
+          "name": "time_off_policy_assignments_version_or_stop",
+          "value": "(\"time_off_policy_assignments\".\"time_off_policy_id\" is null) = (\"time_off_policy_assignments\".\"time_off_policy_version_id\" is null) and (\"time_off_policy_assignments\".\"employee_id\" is not null or \"time_off_policy_assignments\".\"time_off_policy_version_id\" is not null)"
+        },
+        "time_off_policy_assignments_dates_in_order": {
+          "name": "time_off_policy_assignments_dates_in_order",
+          "value": "\"time_off_policy_assignments\".\"end_date\" >= \"time_off_policy_assignments\".\"start_date\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.time_off_policy_versions": {
+      "name": "time_off_policy_versions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "time_off_policy_id": {
+          "name": "time_off_policy_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terms_id": {
+          "name": "terms_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "stops": {
+          "name": "stops",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "balance": {
+          "name": "balance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bank_holidays": {
+          "name": "bank_holidays",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "leave_year_start": {
+          "name": "leave_year_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "leave_year_start_month": {
+          "name": "leave_year_start_month",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "leave_year_start_day": {
+          "name": "leave_year_start_day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "time_off_policy_versions_policy_idx": {
+          "name": "time_off_policy_versions_policy_idx",
+          "columns": [
+            {
+              "expression": "time_off_policy_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "time_off_policy_versions_one_draft_per_terms": {
+          "name": "time_off_policy_versions_one_draft_per_terms",
+          "columns": [
+            {
+              "expression": "time_off_policy_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "terms_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"time_off_policy_versions\".\"status\" = 'draft'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "time_off_policy_versions_policy_fk": {
+          "name": "time_off_policy_versions_policy_fk",
+          "tableFrom": "time_off_policy_versions",
+          "tableTo": "time_off_policies",
+          "columnsFrom": ["time_off_policy_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "time_off_policy_versions_id_policy_unique": {
+          "name": "time_off_policy_versions_id_policy_unique",
+          "nullsNotDistinct": false,
+          "columns": ["id", "time_off_policy_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "time_off_policy_versions_status_known": {
+          "name": "time_off_policy_versions_status_known",
+          "value": "\"time_off_policy_versions\".\"status\" in ('draft', 'published')"
+        },
+        "time_off_policy_versions_terms_only_on_draft": {
+          "name": "time_off_policy_versions_terms_only_on_draft",
+          "value": "(\"time_off_policy_versions\".\"terms_id\" is not null) = (\"time_off_policy_versions\".\"status\" = 'draft')"
+        },
+        "time_off_policy_versions_stops_only_on_draft": {
+          "name": "time_off_policy_versions_stops_only_on_draft",
+          "value": "not \"time_off_policy_versions\".\"stops\" or \"time_off_policy_versions\".\"status\" = 'draft'"
+        },
+        "time_off_policy_versions_bank_holidays_with_allowance": {
+          "name": "time_off_policy_versions_bank_holidays_with_allowance",
+          "value": "(\"time_off_policy_versions\".\"bank_holidays\" is not null) = (\"time_off_policy_versions\".\"balance\" = 'balance_from_allowance')"
+        },
+        "time_off_policy_versions_leave_year_with_balance": {
+          "name": "time_off_policy_versions_leave_year_with_balance",
+          "value": "(\"time_off_policy_versions\".\"leave_year_start\" is not null) = (\"time_off_policy_versions\".\"balance\" <> 'no_balance')"
+        },
+        "time_off_policy_versions_fixed_date_month_set": {
+          "name": "time_off_policy_versions_fixed_date_month_set",
+          "value": "(\"time_off_policy_versions\".\"leave_year_start_month\" is not null)\n        = (\"time_off_policy_versions\".\"leave_year_start\" is not distinct from 'leave_year_from_fixed_date')"
+        },
+        "time_off_policy_versions_fixed_date_day_set": {
+          "name": "time_off_policy_versions_fixed_date_day_set",
+          "value": "(\"time_off_policy_versions\".\"leave_year_start_day\" is not null)\n        = (\"time_off_policy_versions\".\"leave_year_start\" is not distinct from 'leave_year_from_fixed_date')"
+        },
+        "time_off_policy_versions_fixed_date_valid": {
+          "name": "time_off_policy_versions_fixed_date_valid",
+          "value": "\"time_off_policy_versions\".\"leave_year_start_month\" between 1 and 12 and \"time_off_policy_versions\".\"leave_year_start_day\" between 1 and\n        case when \"time_off_policy_versions\".\"leave_year_start_month\" = 2 then 28\n          when \"time_off_policy_versions\".\"leave_year_start_month\" in (4, 6, 9, 11) then 30 else 31 end"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.time_off": {
+      "name": "time_off",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "time_off_type_id": {
+          "name": "time_off_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by_employee_id": {
+          "name": "created_by_employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by_employee_id": {
+          "name": "decided_by_employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_comment": {
+          "name": "decision_comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_by_employee_id": {
+          "name": "cancelled_by_employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "time_off_employee_idx": {
+          "name": "time_off_employee_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "time_off_time_off_type_idx": {
+          "name": "time_off_time_off_type_idx",
+          "columns": [
+            {
+              "expression": "time_off_type_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "time_off_created_by_idx": {
+          "name": "time_off_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by_employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "time_off_decided_by_idx": {
+          "name": "time_off_decided_by_idx",
+          "columns": [
+            {
+              "expression": "decided_by_employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "time_off_cancelled_by_idx": {
+          "name": "time_off_cancelled_by_idx",
+          "columns": [
+            {
+              "expression": "cancelled_by_employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "time_off_time_off_type_id_time_off_types_id_fk": {
+          "name": "time_off_time_off_type_id_time_off_types_id_fk",
+          "tableFrom": "time_off",
+          "tableTo": "time_off_types",
+          "columnsFrom": ["time_off_type_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.time_off_types": {
+      "name": "time_off_types",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approval_process_key": {
+          "name": "approval_process_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "private": {
+          "name": "private",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type_key": {
+          "name": "type_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit": {
+          "name": "unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'day'"
+        },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "colour": {
+          "name": "colour",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_balance": {
+          "name": "default_balance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'no_balance'"
+        },
+        "default_entitlement_days": {
+          "name": "default_entitlement_days",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_bank_holidays": {
+          "name": "default_bank_holidays",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "time_off_types_name_unique": {
+          "name": "time_off_types_name_unique",
+          "columns": [
+            {
+              "expression": "lower(btrim(\"name\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "time_off_types_type_key_unique": {
+          "name": "time_off_types_type_key_unique",
+          "nullsNotDistinct": false,
+          "columns": ["type_key"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "time_off_types_unit_known": {
+          "name": "time_off_types_unit_known",
+          "value": "\"time_off_types\".\"unit\" in ('day', 'hour')"
+        },
+        "time_off_types_approval_process_known": {
+          "name": "time_off_types_approval_process_known",
+          "value": "\"time_off_types\".\"approval_process_key\" in ('manager_approval', 'owner_approval')"
+        },
+        "time_off_types_default_allowance_with_balance": {
+          "name": "time_off_types_default_allowance_with_balance",
+          "value": "(\"time_off_types\".\"default_entitlement_days\" is not null and \"time_off_types\".\"default_bank_holidays\" is not null)\n        = (\"time_off_types\".\"default_balance\" = 'balance_from_allowance')"
+        },
+        "time_off_types_default_allowance_in_range": {
+          "name": "time_off_types_default_allowance_in_range",
+          "value": "\"time_off_types\".\"default_entitlement_days\" between 0 and 366"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
