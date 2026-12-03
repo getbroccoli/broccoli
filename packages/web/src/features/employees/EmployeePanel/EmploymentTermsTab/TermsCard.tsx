@@ -4,7 +4,6 @@ import { companyToday, shortDate } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 import { addDays } from "@/lib/calendarDay";
 import { cn } from "@/lib/class-names";
-import { type TermsTabEdit, useWebModules } from "@/lib/modules";
 
 import { ChangeTermsForm } from "../../ChangeTermsForm";
 import { plannedNoTerms, termsPeriodsOn } from "./employmentTermsView";
@@ -15,6 +14,7 @@ import { TermsRows } from "./TermsRows";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
 import type { TermsChange } from "./useTermsChange";
 import { isOpen } from "./useTermsTabEdits";
+import { employmentTermsParts, type TermsTabEdit, type EmploymentTermsPart } from "../moduleParts";
 
 type Props = {
   employeeId: string;
@@ -28,8 +28,8 @@ type Props = {
   change: TermsChange | null;
   /** Admins edit the person's own week here; null for everyone else. */
   weekEdit: OwnWeekEdit | null;
-  /** Admins edit what modules keep on the person's terms here, by module id; null for everyone else. */
-  partEdits: Map<string, TermsTabEdit> | null;
+  /** Admins edit what modules keep on the person's terms here, by its part; null for everyone else. */
+  partEdits: Map<EmploymentTermsPart, TermsTabEdit> | null;
 };
 
 /**
@@ -48,7 +48,7 @@ export function TermsCard({
   partEdits,
 }: Props) {
   const { periods } = employmentTerms;
-  const modules = useWebModules();
+  const parts = employmentTermsParts.useParts();
   const today = companyToday();
   const { current, planned: plannedPeriods, earlier } = termsPeriodsOn(periods, today);
   const planned = [
@@ -153,10 +153,7 @@ export function TermsCard({
           }
           move={change?.move ?? null}
         />
-        {modules.map(
-          ({ id, employmentTerms }) =>
-            employmentTerms?.Note && <employmentTerms.Note key={id} employeeId={employeeId} />,
-        )}
+        {parts.map(({ Note }, index) => Note && <Note key={index} employeeId={employeeId} />)}
         {earlier.length > 0 && (
           <details className="border-t border-border/60 px-3 py-2 text-[13px]">
             <summary className="cursor-pointer text-muted-foreground">

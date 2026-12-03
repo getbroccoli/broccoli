@@ -12,11 +12,11 @@ import {
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { companyToday, shortDate, versionOn } from "@/features/termsDisplay";
 import { t } from "@/i18n";
-import type { MoveFacts, TermsMove } from "@/lib/modules";
 
 import { forgetTermsChange } from "../../cache";
 import { NO_TERMS, savedToast, skipError } from "../../ChangeTermsForm";
-import { useModuleMoveFacts } from "./useModuleMoveFacts";
+import { useModuleMoveFacts } from "../moduleParts";
+import { type MoveFacts, type TermsMove } from "../moduleParts";
 
 /** The terms and date picked in Change terms; no terms until one is picked. */
 export interface TermsChoice {
@@ -37,9 +37,9 @@ export interface TermsChange {
   /** The move as modules preview it; null until terms are picked. */
   move: TermsMove | null;
   /** What of their own the person keeps on that date, for the save line. */
-  keepsOwn: string[];
-  /** After the move they are offered time off on that date but have no working week. */
-  noWorkingWeek: boolean;
+  ownSettings: string[];
+  /** What modules say about the person having no working week after the move, for the save line. */
+  noWeekNotes: string[];
   error: string | null;
   /** A move is picked that would reach the person. */
   ready: boolean;
@@ -164,17 +164,19 @@ function usePreview(employeeId: string, value: TermsChoice, open: boolean) {
 
 /**
  * For the save line: what of their own the person keeps on `date`, their week and each module's,
- * and whether a module applies to them then while no working week does.
+ * and what modules say when no working week applies then.
  */
 function saveFacts(
   after: EmploymentTermsTab_TermsFragment | undefined,
   date: string,
   facts: readonly MoveFacts[],
-): { keepsOwn: string[]; noWorkingWeek: boolean } {
-  if (!after) return { keepsOwn: [], noWorkingWeek: false };
+): { ownSettings: string[]; noWeekNotes: string[] } {
+  if (!after) return { ownSettings: [], noWeekNotes: [] };
   return {
-    keepsOwn: [...ownWeekOn(after, date), ...facts.flatMap(({ keepsOwn }) => keepsOwn)],
-    noWorkingWeek: !versionOn(after.workingWeek, date) && facts.some(({ applies }) => applies),
+    ownSettings: [...ownWeekOn(after, date), ...facts.flatMap(({ ownSettings }) => ownSettings)],
+    noWeekNotes: versionOn(after.workingWeek, date)
+      ? []
+      : facts.flatMap(({ noWeekNote }) => (noWeekNote ? [noWeekNote] : [])),
   };
 }
 

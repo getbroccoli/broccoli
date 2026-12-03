@@ -69,7 +69,6 @@ export const peopleEn = {
     "Saving takes {name} off their terms from {date}. Their employment continues.",
   "changeTerms.noTermsFrom": "{name} has no terms from {date}.",
   "changeTerms.keeps": "{name} keeps their own {parts}.",
-  "changeTerms.noWorkingWeek": "Their own time off counts no days until they have a working week.",
   "changeTerms.workingWeek": "working week",
   "changeTerms.and": "{list} and {last}",
   "changeTerms.movesOn": "{name} moves to {terms} on {date}.",

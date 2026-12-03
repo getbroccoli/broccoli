@@ -1,12 +1,16 @@
 import type { EmploymentTermsTab_TermsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { type TermsMove, type TermsTabEdit, useWebModules } from "@/lib/modules";
-
 import { changeLineOn, describeWeek, ruleSourceLabel } from "./employmentTermsView";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
 import { isOpen } from "./useTermsTabEdits";
 import { WeekRow } from "./WeekRow";
+import {
+  employmentTermsParts,
+  type TermsMove,
+  type TermsTabEdit,
+  type EmploymentTermsPart,
+} from "../moduleParts";
 
 type Terms = EmploymentTermsTab_TermsFragment;
 
@@ -25,8 +29,8 @@ type Props = {
   employeeId: string;
   /** Admins edit the person's own week; null for everyone else. */
   weekEdit: OwnWeekEdit | null;
-  /** Each module's edit, by module id; null for who may not edit. */
-  partEdits: Map<string, TermsTabEdit> | null;
+  /** Each module's edit, by its part; null for who may not edit. */
+  partEdits: Map<EmploymentTermsPart, TermsTabEdit> | null;
   /** Another edit is open on the tab. */
   locked: boolean;
   earliest: string;
@@ -55,7 +59,7 @@ export function TermsRows({
       viewerIsPerson,
       personFirstName: firstName,
     });
-  const modules = useWebModules();
+  const parts = employmentTermsParts.useParts();
   const partOpen = [...(partEdits?.values() ?? [])].some(isOpen);
 
   return (
@@ -80,21 +84,20 @@ export function TermsRows({
         earliest={earliest}
         termsNameOn={termsNameOn}
       />
-      {modules.map(({ id, employmentTerms }) => {
-        if (!employmentTerms) return null;
-        const { Rows } = employmentTerms;
+      {parts.map((part, index) => {
+        const { Rows } = part;
         return (
           <Rows
-            key={id}
+            key={index}
             employeeId={employeeId}
             firstName={firstName}
             viewerIsPerson={viewerIsPerson}
-            edit={partEdits?.get(id) ?? null}
+            edit={partEdits?.get(part) ?? null}
             // Locked while the week or another module's edit is open.
             locked={
               locked ||
               Boolean(weekEdit?.mode) ||
-              [...(partEdits ?? [])].some(([other, edit]) => other !== id && isOpen(edit))
+              [...(partEdits ?? [])].some(([other, edit]) => other !== part && isOpen(edit))
             }
             earliest={earliest}
             termsOn={termsOn}

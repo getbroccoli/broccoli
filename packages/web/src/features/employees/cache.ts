@@ -7,7 +7,8 @@ import {
 } from "@/__generated__/graphql";
 import { evictRecord } from "@/apollo";
 import { addHistoryLine } from "@/features/records";
-import { forgetEmployeeParts } from "@/lib/modules";
+
+import { personCacheParts } from "./EmployeePanel/moduleParts";
 
 /** A history line a change returned, with the employee it is about. */
 type EmployeeHistoryLine = Parameters<typeof addHistoryLine>[1]["line"] & {
@@ -73,9 +74,14 @@ export function forgetHistory(cache: ApolloCache): void {
 
 /**
  * Drops what a change to an employee's week or terms leaves stale: history, and what modules
- * cached about them, such as their time off.
+ * cached about them.
  */
 export function forgetTermsChange(cache: ApolloCache, employeeId: string): void {
   forgetHistory(cache);
-  forgetEmployeeParts(cache, employeeId);
+  forgetModuleParts(cache, employeeId);
+}
+
+/** Lets every module drop what it cached about a person, after a change to them. */
+export function forgetModuleParts(cache: ApolloCache, employeeId: string): void {
+  for (const forget of personCacheParts.allParts()) forget(cache, employeeId);
 }

@@ -14,14 +14,14 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
-import type { PublishPart } from "@/lib/modules";
 import { companyToday, DateChoice, nextLeaveYear, shortDate } from "@/features/termsDisplay";
 
 import { type ChangeBox, longDate, peopleText, weekChangeBox } from "./termsDraft";
 import type { Terms } from "./termsQueries";
 import type { PublishChoice } from "./usePublishTerms";
-import { useModulePublish } from "./useTermsParts";
+import { useModulePublish } from "./termsSettingsParts";
 import { WhatChanges } from "./WhatChanges";
+import { type PublishPart } from "./termsSettingsParts";
 
 type Props = {
   terms: Terms;
@@ -41,7 +41,7 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
   const earliest = terms.earliestChange;
   // Read with no date first, for the default date; the boxes are read again for the date picked.
   const defaults = useModulePublish(terms.id, null);
-  const countsChange = defaults.some(({ startsLeaveYear }) => startsLeaveYear);
+  const countsChange = defaults.some(({ allowedStarts }) => allowedStarts === "LEAVE_YEAR_START");
   const options = dateOptions(earliest, countsChange);
   // Every change starts today unless picked otherwise; one that changes how a type counts starts a
   // leave year. Back to the first date offered whenever modules' drafts stop offering the one picked.
@@ -66,7 +66,7 @@ export function PublishDialog({ terms, open, onClose, publish, publishing }: Pro
   const stoppedOnly = onlyStoppedFor(
     terms,
     owners,
-    new Set(moduleParts.flatMap(({ stopVersionIds }) => stopVersionIds)),
+    new Set(moduleParts.flatMap(({ removalDraftIds }) => removalDraftIds)),
   );
   const isTicked = (owner: Owner) =>
     choices.get(ownerKey(owner)) ?? !stoppedOnly.has(ownerKey(owner));

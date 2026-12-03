@@ -13,7 +13,6 @@ import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CancelChangeDialog, rowBefore } from "@/features/termsDisplay";
-import type { SettingsTerms, TermsSectionProps } from "@/lib/modules";
 
 import { t } from "../i18n";
 import { AddTimeOffTypeDialog } from "../TimeOffSettings";
@@ -22,6 +21,7 @@ import { TimeOffRuleRow } from "./TimeOffRuleRow";
 import type { TermsRulesEdit } from "./useTermsRulesEdit";
 import { RulesEditor } from "../Rules/RulesEditor";
 import { ruleSummary } from "../Rules/rulesText";
+import { type SettingsTerms, type TermsSectionProps } from "@/features/settings";
 
 type Version = TimeOffRow["versions"][number];
 

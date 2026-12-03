@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 
 import { TermsChangeTimeOffPreviewDocument } from "@/__generated__/graphql";
-import type { TermsMove } from "@/lib/modules";
+import { type TermsMove } from "@/features/employees";
 
 /**
  * Everyone's rules before and after a move being edited, the first person's as `preview`, null

@@ -14,7 +14,6 @@ import {
 import { PayloadFailure, usePayloadMutation } from "@/apollo";
 import { addHistoryLine } from "@/features/records";
 import { t, type MessageKey } from "@/i18n";
-import { forgetEmployeeParts } from "@/lib/modules";
 
 import {
   changedFields,
@@ -24,6 +23,7 @@ import {
   toUpdateInput,
 } from "./employeeDraft";
 import { useLocationSavedToast } from "./useLocationSavedToast";
+import { forgetModuleParts } from "../cache";
 
 /** Why the last save failed, for the edit bar: a removed employee or any other failure. */
 export type SaveFailure = "removed" | "failed";
@@ -101,7 +101,7 @@ function useSaveEmployee(employeeId: string) {
       const line = data?.employees.update.historyLine;
       if (!line) return;
       addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employeeId, line });
-      forgetEmployeeParts(cache, employeeId);
+      forgetModuleParts(cache, employeeId);
     },
   });
   const [setPermissionProfiles] = usePayloadMutation(SetPermissionProfilesDocument, {
@@ -110,7 +110,7 @@ function useSaveEmployee(employeeId: string) {
       if (!line) return;
       addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employeeId, line });
       // What a module shows may hang on their profiles, such as who may book their time off.
-      forgetEmployeeParts(cache, employeeId);
+      forgetModuleParts(cache, employeeId);
     },
   });
   const [state, setState] = useState<{ saving: boolean; failure: SaveFailure | null }>({

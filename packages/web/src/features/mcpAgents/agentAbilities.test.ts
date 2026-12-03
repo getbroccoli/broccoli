@@ -3,14 +3,11 @@ import { expect, it } from "vitest";
 import { agentAbilities, agentChanges } from "./agentAbilities";
 
 const leave = {
-  id: "timeOff",
-  agent: {
-    prompts: [],
-    abilities: ["check your leave", "ask for days off"],
-    change: "ask for leave",
-    writePromise: "It asks for leave for you.",
-    toolLabels: {},
-  },
+  prompts: [],
+  abilities: ["check your leave", "ask for days off"],
+  change: "ask for leave",
+  writePromise: "It asks for leave for you.",
+  toolLabels: {},
 };
 
 it("lists what the agent does with each running module before tasks and approvals", () => {

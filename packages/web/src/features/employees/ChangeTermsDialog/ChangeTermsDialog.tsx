@@ -19,9 +19,8 @@ import {
 } from "@/components/ui/dialog";
 import { companyToday, shortDate } from "@/features/termsDisplay";
 import { t } from "@/i18n";
-import { forgetEmployeeParts } from "@/lib/modules";
 
-import { forgetHistory } from "../cache";
+import { forgetHistory, forgetModuleParts } from "../cache";
 import { ChangeTermsForm, NO_TERMS } from "../ChangeTermsForm";
 import { useModuleMoveFacts } from "../EmployeePanel";
 import {
@@ -73,7 +72,7 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
         if (moved.length === 0) return;
         forgetHistory(cache);
         // Their allowances, for one, follow their new terms.
-        for (const { employee } of moved) forgetEmployeeParts(cache, employee.id);
+        for (const { employee } of moved) forgetModuleParts(cache, employee.id);
       },
     },
   );
@@ -91,7 +90,9 @@ export function ChangeTermsDialog({ employeeIds, open, onOpenChange, onChanged }
       ? bulkGroups({
           ...answer,
           startDate: value.startDate,
-          keepingOwnInModules: new Set(facts.flatMap(({ peopleKeepingOwn }) => peopleKeepingOwn)),
+          keepingOwnInModules: new Set(
+            facts.flatMap(({ peopleWithOwnSettings }) => peopleWithOwnSettings),
+          ),
         })
       : undefined;
   const close = () => {

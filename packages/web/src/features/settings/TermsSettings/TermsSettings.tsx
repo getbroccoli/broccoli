@@ -10,10 +10,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
-import { useWebModules } from "@/lib/modules";
 
 import { NewTermsDialog } from "./NewTermsDialog";
 import { TermsRowCells } from "./TermsRowCells";
+import { termsSettingsParts } from "./termsSettingsParts";
 
 /** Settings › Employment terms: every set of terms with its week, Annual leave and people. */
 export function TermsSettings() {
@@ -23,11 +23,11 @@ export function TermsSettings() {
   });
   const navigate = useNavigate();
   // Read alongside the list; the modules are fixed for the page's life, so the hooks keep their order.
-  const columns = useWebModules().flatMap(({ termsSettings }) =>
-    termsSettings?.listColumn
-      ? [{ header: termsSettings.listColumn.header, values: termsSettings.listColumn.useValues() }]
-      : [],
-  );
+  const columns = termsSettingsParts
+    .useParts()
+    .flatMap(({ listColumn }) =>
+      listColumn ? [{ header: listColumn.header, values: listColumn.useValues() }] : [],
+    );
   const [creating, setCreating] = useState(false);
   const openTerms = (termsId: string) =>
     void navigate({ to: "/settings/terms/$termsId", params: { termsId } });

@@ -8,8 +8,7 @@ import {
   type TurnOnTimeOffInput,
 } from "@/__generated__/graphql";
 import { toastSentInvites } from "@/features/invites";
-import type { SetupInviteSearch } from "@/features/setup";
-import { useWebModules, type WebModule } from "@/lib/modules";
+import { type SetupInviteSearch, type SetupPart, setupParts } from "@/features/setup";
 
 import { type Links, LinksDialog } from "./LinksDialog";
 
@@ -66,10 +65,10 @@ export function useSetupInvites(
   const [note, setNote] = useState("");
   const [links, setLinks] = useState<Links | null>(null);
   const byEmail = data?.setup.inviteDelivery === "SENT_BY_EMAIL";
-  const setupParts = useWebModules().flatMap(({ setup }) => (setup ? [setup] : []));
+  const parts = setupParts.useParts();
 
   const finish = async (invites: readonly SentSetupInvite[]) => {
-    for (const part of setupParts) part.forget();
+    for (const part of parts) part.forget();
     const copied = invites.flatMap(({ employeeId, name, expiresAt, link }) =>
       link ? [{ id: employeeId, name, link, expiresAt }] : [],
     );
@@ -93,7 +92,7 @@ export function useSetupInvites(
       ownerEmployeeKey: search.me ?? null,
       inviteAudience: search.audience,
       inviteNote: byEmail ? note.trim() || null : null,
-      ...finishInputOf(setupParts),
+      ...finishInputOf(parts),
     },
     finish,
     linksDialog: <LinksDialog links={links} />,
@@ -104,6 +103,6 @@ export function useSetupInvites(
  * What the modules the build runs chose on their own setup pages, for the finish; a choice kept
  * from a build with a module never reaches one without, whose setup input has no such field.
  */
-function finishInputOf(parts: readonly NonNullable<WebModule["setup"]>[]): Record<string, unknown> {
+function finishInputOf(parts: readonly SetupPart[]): Record<string, unknown> {
   return Object.fromEntries(parts.flatMap((part) => Object.entries(part.finishInput())));
 }

@@ -8,7 +8,7 @@ it("says when a future move will apply", () => {
     termsName: "Scotland",
     startDate: "2026-12-01",
     notes: [],
-    keepsOwn: [],
+    ownSettings: [],
   });
 
   expect(line).toBe("Saving moves Sam to Scotland from 1 Dec 2026.");
@@ -20,8 +20,8 @@ it("warns when moving to No terms keeps own time off without a working week", ()
     termsName: null,
     startDate: "2026-12-01",
     notes: [],
-    keepsOwn: ["Annual leave"],
-    noWorkingWeek: true,
+    ownSettings: ["Annual leave"],
+    noWeekNotes: ["Their own time off counts no days until they have a working week."],
   });
 
   expect(line).toBe(
@@ -35,7 +35,7 @@ it("adds what modules say the move does", () => {
     termsName: "Scotland",
     startDate: "2026-11-09",
     notes: ["Sam’s allowance is worked out again from that date."],
-    keepsOwn: [],
+    ownSettings: [],
   });
 
   expect(line).toBe(
@@ -44,19 +44,19 @@ it("adds what modules say the move does", () => {
 });
 
 it.each([
-  { keepsOwn: ["working week"], kept: "working week" },
-  { keepsOwn: ["working week", "Annual leave"], kept: "working week and Annual leave" },
+  { ownSettings: ["working week"], kept: "working week" },
+  { ownSettings: ["working week", "Annual leave"], kept: "working week and Annual leave" },
   {
-    keepsOwn: ["working week", "Annual leave", "Sickness"],
+    ownSettings: ["working week", "Annual leave", "Sickness"],
     kept: "working week, Annual leave and Sickness",
   },
-])("names the person's own $kept that stay", ({ keepsOwn, kept }) => {
+])("names the person's own $kept that stay", ({ ownSettings, kept }) => {
   const line = saveLine({
     firstName: "Sam",
     termsName: "Scotland",
     startDate: "2026-12-01",
     notes: [],
-    keepsOwn,
+    ownSettings,
   });
 
   expect(line).toBe(`Saving moves Sam to Scotland from 1 Dec 2026. Sam keeps their own ${kept}.`);

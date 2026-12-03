@@ -13,6 +13,6 @@ export {
   ruleSourceLabel,
   StartChoice,
   TermsRuleRow,
-  useModuleMoveFacts,
   versionToEditFrom,
 } from "./EmploymentTermsTab";
+export { useModuleMoveFacts } from "./moduleParts";

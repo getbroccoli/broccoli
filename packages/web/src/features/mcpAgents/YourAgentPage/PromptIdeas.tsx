@@ -1,12 +1,12 @@
 import { t } from "@/i18n";
-import { useWebModules } from "@/lib/modules";
 
 import { PromptIdea } from "./PromptIdea";
+import { agentParts } from "../agentParts";
 
 /** Prompts to paste into a connected agent, so the person sees it work: only what its tools answer. */
 export function PromptIdeas() {
   const prompts = [
-    ...useWebModules().flatMap(({ agent }) => agent?.prompts ?? []),
+    ...agentParts.useParts().flatMap(({ prompts }) => prompts),
     t("mcpAgents.prompts.tasks"),
   ];
   return (

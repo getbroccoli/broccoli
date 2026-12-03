@@ -23,3 +23,13 @@ export {
 } from "./employeeListSearch";
 export { type PersonOption, personName, PersonSearch, usePersonSearch } from "./PersonSearch";
 export { forgetHistory } from "./cache";
+export {
+  type EmploymentTermsRowsProps,
+  type HistoryChange,
+  employmentTermsParts,
+  type MoveFacts,
+  type TermsMove,
+  personCacheParts,
+  personHistoryParts,
+  personOverviewParts,
+} from "./EmployeePanel/moduleParts";

@@ -1,6 +1,16 @@
 import { CalendarBlank } from "@phosphor-icons/react";
 
-import type { WebModule } from "@/lib/modules";
+import {
+  employmentTermsParts,
+  personCacheParts,
+  personHistoryParts,
+  personOverviewParts,
+} from "@/features/employees";
+import { agentParts } from "@/features/mcpAgents";
+import { termsSettingsParts } from "@/features/settings";
+import { setupParts } from "@/features/setup";
+import { todayCards } from "@/features/today";
+import { appMenuItems, settingsMenuItems } from "@/shell";
 
 import { forgetEmployeeTimeOff } from "./cache";
 import { t } from "./i18n";
@@ -20,21 +30,33 @@ import { useTermsTimeOffPublish } from "./TermsSettings/useTermsTimeOffPublish";
 import { MyTimeOffCard } from "./Today/MyTimeOffCard";
 import { WhosOutCard } from "./Today/WhosOutCard";
 
-/** Time off in the app's menus, setup, a person's overview and Employment terms tab, terms settings, Today and agents. */
-export const timeOffWebModule: WebModule = {
-  id: "timeOff",
-  appNav: [{ to: "/time-off", label: t("nav.timeOff"), icon: CalendarBlank }],
-  settingsNav: [{ to: "/settings/time-off", label: t("settings.timeOff.title") }],
-  employeeOverview: PersonTimeOff,
-  forgetEmployee: forgetEmployeeTimeOff,
-  employmentTerms: {
+/** Adds time off to the app's menus, setup, a person's panel, terms settings, Today and agents. */
+export function registerTimeOff(): void {
+  appMenuItems.add(ID, [{ to: "/time-off", label: t("nav.timeOff"), icon: CalendarBlank }]);
+  settingsMenuItems.add(ID, [{ to: "/settings/time-off", label: t("settings.timeOff.title") }]);
+  personOverviewParts.add(ID, PersonTimeOff);
+  personCacheParts.add(ID, forgetEmployeeTimeOff);
+  personHistoryParts.add(ID, { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence });
+  employmentTermsParts.add(ID, {
     useEdit: useOwnRulesEdit,
     Rows: TimeOffTermsRows,
     Note: LeaveYearNote,
     useMoveFacts: useTimeOffMoveFacts,
     saveNote: allowanceNote,
-  },
-  agent: {
+  });
+  termsSettingsParts.add(ID, {
+    useEdit: useTermsRulesEdit,
+    Section: TermsTimeOffSection,
+    listColumn: { header: t("terms.column.annualLeave"), useValues: useAnnualLeaveColumn },
+    usePublish: useTermsTimeOffPublish,
+    historyChangedAs: termsRulesChangeSentence,
+  });
+  todayCards.add(ID, { Main: WhosOutCard, Side: MyTimeOffCard });
+  setupParts.add(ID, {
+    finishInput: () => ({ timeOff: readTimeOffSetup().timeOff ?? null }),
+    forget: clearTimeOffSetup,
+  });
+  agentParts.add(ID, {
     prompts: [t("mcpAgents.prompts.balance"), t("mcpAgents.prompts.askForLeave")],
     abilities: [t("mcpAgents.ability.checkLeave"), t("mcpAgents.ability.askForDaysOff")],
     change: t("mcpAgents.connected.askForLeave"),
@@ -44,18 +66,8 @@ export const timeOffWebModule: WebModule = {
       preview_leave: t("mcpAgents.activity.previewLeave"),
       request_leave: t("mcpAgents.activity.requestLeave"),
     },
-  },
-  setup: {
-    finishInput: () => ({ timeOff: readTimeOffSetup().timeOff ?? null }),
-    forget: clearTimeOffSetup,
-  },
-  today: { Main: WhosOutCard, Side: MyTimeOffCard },
-  employeeHistory: { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence },
-  termsSettings: {
-    useEdit: useTermsRulesEdit,
-    Section: TermsTimeOffSection,
-    listColumn: { header: t("terms.column.annualLeave"), useValues: useAnnualLeaveColumn },
-    usePublish: useTermsTimeOffPublish,
-    historyChangedAs: termsRulesChangeSentence,
-  },
-};
+  });
+}
+
+/** The API module's id, as `enabledModules` names it. */
+const ID = "timeOff";

@@ -6,7 +6,6 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { type CopiedLink, CopiedLinkDialog, InviteDialog } from "@/features/invites";
 import { EditBar, FieldValue } from "@/features/records";
 import { t } from "@/i18n";
-import { useWebModules } from "@/lib/modules";
 
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { EmployeeDetails } from "./EmployeeDetails";
@@ -20,6 +19,7 @@ import { type EmployeeFieldKey, INPUT_KEYS } from "./employeeDraft";
 import { KeyFacts } from "./KeyFacts";
 import { RemoveEmployeeDialog } from "./RemoveEmployeeDialog";
 import { useEmployeeDraft } from "./useEmployeeDraft";
+import { personOverviewParts } from "./moduleParts";
 
 type Props = {
   employee: EmployeePanel_EmployeeFragment;
@@ -32,7 +32,7 @@ type Props = {
  */
 export function EmployeeRecord({ employee, onClose }: Props) {
   const draft = useEmployeeDraft(employee);
-  const modules = useWebModules();
+  const overviewParts = personOverviewParts.useParts();
   const person = { employeeId: employee.id, firstName: employee.firstName };
   const edits = useTermsTabEdits(person);
   const { termsChange, weekEdit, partEdits } = edits;
@@ -137,10 +137,9 @@ export function EmployeeRecord({ employee, onClose }: Props) {
             }
           />
 
-          {modules.map(
-            ({ id, employeeOverview: Overview }) =>
-              Overview && <Overview key={id} employee={employee} />,
-          )}
+          {overviewParts.map((Overview, index) => (
+            <Overview key={index} employee={employee} />
+          ))}
 
           <EmployeeDetails employee={employee} draft={draft} canEdit={canEdit} />
         </TabsPanel>

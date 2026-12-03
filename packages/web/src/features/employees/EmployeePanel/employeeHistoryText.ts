@@ -7,7 +7,7 @@ import {
   weekSummary,
 } from "@/features/termsDisplay";
 import { t } from "@/i18n";
-import { registeredWebModules } from "@/lib/modules";
+import { personHistoryParts } from "./moduleParts";
 
 /**
  * A change to a person's terms as the words after its author: "changed terms to Scotland from
@@ -27,10 +27,9 @@ export function employeeChangeSentence({
   newLabel?: string | null;
 }): string | null {
   if (field === "workingWeek") return weekSentence(oldValue, newValue);
-  const fromModule = registeredWebModules()
-    .map(({ employeeHistory }) =>
-      employeeHistory?.changedAs({ field, oldValue, newValue, oldLabel, newLabel }),
-    )
+  const fromModule = personHistoryParts
+    .allParts()
+    .map(({ changedAs }) => changedAs({ field, oldValue, newValue, oldLabel, newLabel }))
     .find(Boolean);
   if (fromModule) return fromModule;
   if (field !== "terms") return null;

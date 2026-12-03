@@ -4,10 +4,10 @@ import { toast } from "sonner";
 import { PublishTermsDocument, TermsPublishSuggestionsDocument } from "@/__generated__/graphql";
 import { evictRecord, PayloadFailure, useCache, usePayloadMutation } from "@/apollo";
 import { t } from "@/i18n";
-import type { PublishPart } from "@/lib/modules";
 import { shortDate } from "@/features/termsDisplay";
 
 import { TERMS_REFETCH, type Terms } from "./termsQueries";
+import { type PublishPart } from "./termsSettingsParts";
 
 /** What Publish sends besides the terms: from when, and who gets their drafts. */
 export interface PublishChoice {

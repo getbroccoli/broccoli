@@ -9,8 +9,8 @@ import { useDemoPresent } from "@/features/demo";
 import { useTasksNeedingYou } from "@/features/tasks";
 import { t } from "@/i18n";
 import { cn } from "@/lib/class-names";
-import { webModulesOf } from "@/lib/modules";
 
+import { appMenuItems, settingsMenuItems } from "../moduleMenus";
 import { ProfileMenu } from "../ProfileMenu";
 import { useInSettings } from "../useInSettings";
 import { WorkspaceMenu } from "../WorkspaceMenu";
@@ -34,8 +34,7 @@ type Props = {
  * sit side by side in one strip that slides between them.
  */
 export function LeftNav({ agentActivity }: Props) {
-  const { me, enabledModules } = useRouteContext({ from: "/_authenticated" });
-  const modules = webModulesOf(enabledModules);
+  const { me } = useRouteContext({ from: "/_authenticated" });
   const demoPresent = useDemoPresent();
   const inSettings = useInSettings();
   const tasksNeedingYou = useTasksNeedingYou() ?? 0;
@@ -53,7 +52,7 @@ export function LeftNav({ agentActivity }: Props) {
       countLabel: t("nav.tasksNeedYou", { count: String(tasksNeedingYou) }),
     },
     { to: "/people", label: t("nav.people"), icon: Users },
-    ...modules.flatMap(({ appNav }) => appNav ?? []),
+    ...appMenuItems.useParts().flat(),
     {
       to: "/agent",
       label: t("nav.yourAgent"),
@@ -62,11 +61,7 @@ export function LeftNav({ agentActivity }: Props) {
       besideDot: agentConnected && !inSettings ? agentActivity : undefined,
     },
   ];
-  const areaItems = [
-    TERMS_ITEM,
-    ...modules.flatMap(({ settingsNav }) => settingsNav ?? []),
-    LOCATIONS_ITEM,
-  ];
+  const areaItems = [TERMS_ITEM, ...settingsMenuItems.useParts().flat(), LOCATIONS_ITEM];
   const systemItems =
     me.operations.includes("RESET_WORKSPACE") && demoPresent === false
       ? [...SETTINGS_SYSTEM_ITEMS, WORKSPACE_ITEM]
