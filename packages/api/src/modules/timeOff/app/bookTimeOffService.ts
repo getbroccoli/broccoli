@@ -78,14 +78,8 @@ export interface BookedTimeOff extends WhosOutTimeOff {
 }
 
 export function createBookTimeOffService({
-  transact,
-  logger,
-  timeOff,
-  employees,
-  bankHolidays,
-  approvals,
-  records,
   today = todayInLondon,
+  ...rest
 }: Pick<ModuleDependencies, "transact" | "logger"> & {
   timeOff: Pick<TimeOffService, "ensureAllowances">;
   employees: Employees;
@@ -94,16 +88,7 @@ export function createBookTimeOffService({
   records: Records;
   today?: () => CalendarDate;
 }): BookTimeOffService {
-  const dependencies = {
-    transact,
-    logger,
-    timeOff,
-    employees,
-    bankHolidays,
-    approvals,
-    records,
-    today,
-  };
+  const dependencies = { ...rest, today };
   return {
     previewBooking: (ctx, input) => previewBooking(dependencies, ctx, input),
     bookTimeOff: (ctx, input) => bookTimeOff(dependencies, ctx, input),

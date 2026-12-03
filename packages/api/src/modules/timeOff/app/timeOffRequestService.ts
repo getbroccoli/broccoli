@@ -87,14 +87,8 @@ export interface TimeOffRequestService {
 
 export function createTimeOffRequestService({
   orm,
-  transact,
-  logger,
-  timeOff,
-  employees,
-  bankHolidays,
-  approvals,
-  records,
   today = todayInLondon,
+  ...rest
 }: {
   orm: Orm;
   transact: Transact;
@@ -106,16 +100,8 @@ export function createTimeOffRequestService({
   records: Records;
   today?: () => CalendarDate;
 }): TimeOffRequestService {
-  const dependencies = {
-    transact,
-    logger,
-    timeOff,
-    employees,
-    bankHolidays,
-    approvals,
-    records,
-    today,
-  };
+  const dependencies = { ...rest, today };
+  const { records } = dependencies;
   const bookings = createBookTimeOffService(dependencies);
   const request = (ctx: SecurityContext, input: BookingInput) =>
     requestTimeOff(dependencies, bookings, ctx, input);
