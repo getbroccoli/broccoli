@@ -1,15 +1,16 @@
 // What this module adds to core's shared registries.
 
-import type { CalendarDate } from "../../../utils";
+import type { CalendarDate } from "@broccoli/sdk/dates";
+
 import type { SendInviteJob } from "./invites/sendInviteJob";
 
-declare module "../../../core/jobs" {
+declare module "@broccoli/sdk/jobs" {
   interface Jobs {
     "employees.sendInvite": SendInviteJob;
   }
 }
 
-declare module "../../../core/events" {
+declare module "@broccoli/sdk/events" {
   interface DomainEvents {
     /** People added individually, by import approval or with the demo, in one transaction. */
     "employees.added": { employeeIds: string[] };

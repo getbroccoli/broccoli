@@ -22,7 +22,7 @@ const config: CodegenConfig = {
         strictScalars: true,
         enumsAsTypes: true,
         scalars: { Date: "string", DateTime: "Date" },
-        contextType: "./apollo#GraphqlContext",
+        contextType: "@broccoli/sdk/graphql#GraphqlContext",
         // Each module owns its mappers; they meet only in this one generated file.
         mappers: {
           ...companyMappers,

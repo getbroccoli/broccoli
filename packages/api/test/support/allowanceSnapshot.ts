@@ -1,7 +1,7 @@
 import Big from "big.js";
 import { asc, eq, inArray } from "drizzle-orm";
+import type { Orm } from "@broccoli/sdk/db";
 
-import type { Orm } from "../../src/core/db";
 import { allowanceLedgerLines, allowances } from "../../src/modules/timeOff/db";
 
 /** Complete stored rows, including IDs and audit fields, for append-only assertions. */

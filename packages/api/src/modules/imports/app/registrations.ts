@@ -10,7 +10,7 @@ declare module "../../../core/records" {
   }
 }
 
-declare module "../../../core/events" {
+declare module "@broccoli/sdk/events" {
   interface DomainEvents {
     /** The people the owner approved became employees. */
     "imports.people_added": AddedPeople;
@@ -19,7 +19,7 @@ declare module "../../../core/events" {
   }
 }
 
-declare module "../../../core/jobs" {
+declare module "@broccoli/sdk/jobs" {
   interface Jobs {
     "imports.mapFile": MapFileJob;
     "imports.readOriginalFile": ReadOriginalFileJob;

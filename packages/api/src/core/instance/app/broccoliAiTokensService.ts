@@ -1,6 +1,8 @@
-import type { Orm } from "../../db";
-import { readSecret, saveSecret, type SecretBox } from "../../secrets";
-import type { SecurityContext } from "../../security";
+import type { Orm } from "@broccoli/sdk/db";
+import type { SecretBox } from "@broccoli/sdk/module";
+import type { SecurityContext } from "@broccoli/sdk/security";
+
+import { readSecret, saveSecret } from "../../secrets";
 import { instanceRepository } from "../db";
 
 /** The persistent Broccoli AI trial token of this install. */

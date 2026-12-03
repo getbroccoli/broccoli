@@ -1,6 +1,7 @@
+import { todayInLondon } from "@broccoli/sdk/dates";
+
 import { connectDatabase } from "../../src/core/db";
 import { createLogger } from "../../src/core/logger";
-import { todayInLondon } from "../../src/utils";
 import type { TestEnv } from "./testEnv";
 import { OWNER } from "./testSecurityContext";
 import { testTransactor } from "./testTransactor";

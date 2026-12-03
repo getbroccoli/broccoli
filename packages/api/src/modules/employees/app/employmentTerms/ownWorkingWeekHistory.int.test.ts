@@ -1,6 +1,8 @@
+import type { DomainEvents } from "@broccoli/sdk/events";
+
 import { employeeServices, expect, OWNER, test, workingPatternService } from "#test/support";
 import { transactor } from "../../../../core/db";
-import { createEventBus, type DomainEvents } from "../../../../core/events";
+import { createEventBus } from "../../../../core/events";
 import { createLogger } from "../../../../core/logger";
 
 test("records giving a person their own week as one employee history line", async ({

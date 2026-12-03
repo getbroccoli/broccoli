@@ -1,3 +1,5 @@
+import type { Orm } from "@broccoli/sdk/db";
+
 import {
   calendarDate,
   seedTermsPolicy,
@@ -13,7 +15,6 @@ import {
   timeOffPolicyService,
   timeOffService,
 } from "#test/support";
-import type { Orm } from "../../../core/db";
 import { timeOffPolicyRepository } from "../db";
 import { type TimeOffRulesInput, RECORD_ONLY_POLICY, STANDARD_LEAVE_POLICIES } from "../domain";
 

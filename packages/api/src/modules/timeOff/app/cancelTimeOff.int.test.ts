@@ -1,3 +1,5 @@
+import { ApplicationError } from "@broccoli/sdk";
+
 import {
   actingAs,
   pendingRequest,
@@ -11,8 +13,6 @@ import {
   whosOutService,
   timeOffService,
 } from "#test/support";
-
-import { ApplicationError } from "../../../core/applicationError";
 
 test("a manager acting as an employee withdraws the employee's waiting request", async ({
   orm,

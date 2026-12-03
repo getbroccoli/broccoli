@@ -1,6 +1,5 @@
 import { bigint, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
-
-import { jsonb } from "../../db";
+import { jsonb } from "@broccoli/sdk/db";
 
 import type { AuthorKind, CauseKind, FieldChange, RecordOperation } from "../domain";
 

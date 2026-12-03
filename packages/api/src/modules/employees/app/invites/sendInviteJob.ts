@@ -1,8 +1,9 @@
-import type { Orm } from "../../../../core/db";
-import type { JobHandlers } from "../../../../core/jobs";
+import type { Logger } from "@broccoli/sdk";
+import type { Orm } from "@broccoli/sdk/db";
+import type { JobHandlers } from "@broccoli/sdk/jobs";
+import type { SecretBox } from "@broccoli/sdk/module";
+
 import type { InstanceMailer } from "../../../../core/instance";
-import type { Logger } from "../../../../core/logger";
-import type { SecretBox } from "../../../../core/secrets";
 import { MailRefusedError, senderName } from "../../../../integrations/mail";
 import { employeeRepository, inviteRepository } from "../../db";
 import { inviteLink, isOpen } from "../../domain";

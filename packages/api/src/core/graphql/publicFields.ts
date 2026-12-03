@@ -1,6 +1,5 @@
 import { defaultFieldResolver, type GraphQLField, type GraphQLSchema } from "graphql";
-
-import type { GraphqlContext } from "./apollo";
+import type { GraphqlContext } from "@broccoli/sdk/graphql";
 
 /**
  * Denies by default: every root Query and Mutation field without `@public` refuses a

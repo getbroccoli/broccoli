@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 
-import type { CalendarDate } from "../../../utils";
 import { leaveYearContaining } from "./timeOffPolicy";
 
 it("a 29 February start's leave years meet without overlapping", () => {

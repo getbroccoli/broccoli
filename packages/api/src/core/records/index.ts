@@ -1,6 +1,9 @@
-import type { Orm, Transact } from "../db";
-import type { Logger } from "../logger";
-import { readSdl, type Resolvers } from "../graphql";
+import { readFileSync } from "node:fs";
+import type { Logger } from "@broccoli/sdk";
+import type { Orm, Transact } from "@broccoli/sdk/db";
+import { readSdl } from "@broccoli/sdk/graphql";
+
+import type { Resolvers } from "../graphql";
 import { collectRegistrations } from "../../utils";
 import {
   createRecordCloneService,
@@ -52,7 +55,7 @@ export function recordsManifest(
   );
   return {
     name: "records",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(
       registry,
       createRecordHistoryReaderService(orm, registry),

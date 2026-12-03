@@ -1,6 +1,7 @@
-import type { JobHandlers } from "../../jobs";
-import type { Logger } from "../../logger";
-import { PrincipalSecurityContext } from "../../security";
+import type { Logger } from "@broccoli/sdk";
+import type { JobHandlers } from "@broccoli/sdk/jobs";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+
 import type { AgentActivityService } from "./agentActivityService";
 
 /** Every night at 03:00 London time, as the system: deletes agent activity older than 30 days. */

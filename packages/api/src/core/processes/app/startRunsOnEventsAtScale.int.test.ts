@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { ormOf } from "@broccoli/sdk/db";
 
 import {
   ADMIN,
@@ -15,7 +16,6 @@ import {
   transactWithProcesses,
 } from "#test/support";
 
-import { ormOf } from "../../db";
 import { processRepository } from "../db";
 
 test("one event for more people than one insert can hold starts a run for each", async ({

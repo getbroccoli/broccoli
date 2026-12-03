@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
+import { ormOf, type Tx } from "@broccoli/sdk/db";
 
 import { account, user } from "../../auth";
-import { ormOf, type Tx } from "../../db";
 import type { ManagedTicket } from "../domain";
 
 /** Users who sign in through the accounts service, inside a transaction. */

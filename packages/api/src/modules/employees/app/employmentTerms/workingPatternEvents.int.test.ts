@@ -1,3 +1,6 @@
+import type { Orm } from "@broccoli/sdk/db";
+import type { DomainEvents } from "@broccoli/sdk/events";
+
 import {
   expect,
   OWNER,
@@ -6,8 +9,8 @@ import {
   termsPublishService,
   seedTermsWeek,
 } from "#test/support";
-import { type Orm, transactor } from "../../../../core/db";
-import { createEventBus, type DomainEvents } from "../../../../core/events";
+import { transactor } from "../../../../core/db";
+import { createEventBus } from "../../../../core/events";
 import { createLogger } from "../../../../core/logger";
 
 test("publishing a working week publishes its affected employees and earliest date", async ({

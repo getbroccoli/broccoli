@@ -1,5 +1,6 @@
-import type { Orm, Tx } from "../../../../core/db";
-import type { CalendarDate } from "../../../../utils";
+import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { Orm, Tx } from "@broccoli/sdk/db";
+
 import { locationRepository, termsRepository, workingPatternRepository } from "../../db";
 import {
   type Assignment,

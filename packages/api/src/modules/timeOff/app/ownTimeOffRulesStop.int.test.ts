@@ -1,3 +1,5 @@
+import type { Orm } from "@broccoli/sdk/db";
+
 import {
   bookTimeOffService,
   calendarDate,
@@ -15,7 +17,6 @@ import {
   test,
   timeOffService,
 } from "#test/support";
-import type { Orm } from "../../../core/db";
 
 test("stops Annual leave from the person's terms on the chosen date", async ({
   orm,

@@ -1,4 +1,5 @@
 import fc from "fast-check";
+import { addDays } from "@broccoli/sdk/dates";
 
 import {
   allowanceIdentitySums,
@@ -10,8 +11,6 @@ import {
   OWNER,
   test,
 } from "#test/support";
-
-import { addDays } from "../../../utils";
 
 test("invariant: cross-year start corrections keep every line within its allowance year", async ({
   orm,

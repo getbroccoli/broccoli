@@ -19,7 +19,7 @@
     "test:pbt": "vitest run -c vitest.pbt.config.ts",
     "test:load": "vitest run -c vitest.load.config.ts",
     "eval": "vitest run -c vitest.eval.config.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "NODE_OPTIONS=--conditions=development drizzle-kit generate"
   },
   "devDependencies": {
     "@broccoli/config": "workspace:*",
@@ -45,6 +45,7 @@
     "@better-auth/core": "1.7.7",
     "@better-auth/drizzle-adapter": "1.7.7",
     "@better-auth/oauth-provider": "1.7.7",
+    "@broccoli/sdk": "workspace:*",
     "@graphql-tools/schema": "10.1.1",
     "@modelcontextprotocol/sdk": "1.32.1",
     "better-auth": "1.7.7",

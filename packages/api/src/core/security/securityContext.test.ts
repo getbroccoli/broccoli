@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
+import { PrincipalSecurityContext, requireSignedIn } from "@broccoli/sdk/security";
 
 import { ADMIN, EMPLOYEE, OWNER, SETUP_EXTERNAL_AGENT, SETUP_HOLDER, SYSTEM } from "#test/support";
-
-import { PrincipalSecurityContext, requireSignedIn } from ".";
 
 it("refuses a missing security context with UNAUTHENTICATED", () => {
   expect(() => requireSignedIn(null)).toThrowError(

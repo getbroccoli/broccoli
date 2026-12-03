@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import fc from "fast-check";
+import { addDays } from "@broccoli/sdk/dates";
 
 import {
   calendarDate,
@@ -13,8 +14,6 @@ import {
   seedWorkingPattern,
   seedOwnWeek,
 } from "#test/support";
-
-import { addDays } from "../../../utils";
 
 test("invariant: ensuring unchanged inputs appends nothing", async ({ orm, seed, transact }) => {
   await giveDefaultTermsStatutoryMinimum(orm, seed, transact);

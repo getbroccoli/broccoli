@@ -1,4 +1,5 @@
-import { type Orm, ormOf, type Tx } from "../../../core/db";
+import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+
 import { slackConnection } from "./slackConnectionTable";
 
 /** The Slack connection row, through the pool or inside a transaction. */

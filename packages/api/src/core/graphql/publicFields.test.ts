@@ -1,10 +1,10 @@
 import { makeExecutableSchema } from "@graphql-tools/schema";
 import { graphql } from "graphql";
 import { expect, it } from "vitest";
+import { ApplicationError } from "@broccoli/sdk";
 
 import { createGraphqlContext, EMPLOYEE } from "#test/support";
 
-import { ApplicationError } from "../applicationError";
 import { requireSessionOutsidePublicFields } from "./publicFields";
 
 const typeDefs = `

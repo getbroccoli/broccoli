@@ -1,8 +1,8 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
+import type { Logger } from "@broccoli/sdk";
+import type { Orm, OrmTransaction } from "@broccoli/sdk/db";
 
-import type { Orm, OrmTransaction } from "../db";
-import type { Logger } from "../logger";
 import * as schema from "./schema";
 
 export const PASSWORD_LENGTH = { min: 8, max: 128 } as const;

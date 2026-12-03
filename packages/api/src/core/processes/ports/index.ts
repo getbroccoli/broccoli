@@ -1,5 +1,6 @@
-import type { Tx } from "../../db";
-import type { CalendarDate } from "../../../utils";
+import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { Tx } from "@broccoli/sdk/db";
+
 import type { IsWorkingDay } from "../domain";
 
 /** A person as a run needs them: whom it is about, or a step's assignee. */

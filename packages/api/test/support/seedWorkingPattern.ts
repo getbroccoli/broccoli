@@ -1,4 +1,5 @@
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
+
 import type { BankHolidayCalendar } from "../../src/modules/bankHolidays";
 import { workingPatternRepository } from "../../src/modules/employees/db";
 import type { WeekdayMinutes } from "../../src/modules/employees";

@@ -1,6 +1,7 @@
-import type { Orm } from "../../db";
+import { parseUuid } from "@broccoli/sdk";
+import type { Orm } from "@broccoli/sdk/db";
+
 import type { EmailTemplate } from "../../../integrations/mail";
-import { parseUuid } from "../../../utils";
 import { taskRepository } from "../db";
 import { resultText, type Task } from "../domain";
 import { TASK_ASSIGNED_TEMPLATE, type TaskAssignedValues } from "./taskAssigned.email";

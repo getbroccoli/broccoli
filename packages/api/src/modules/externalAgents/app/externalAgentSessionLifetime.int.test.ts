@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { Orm } from "@broccoli/sdk/db";
 
 import {
   expect,
@@ -9,8 +10,6 @@ import {
   aiSettings,
   test,
 } from "#test/support";
-
-import type { Orm } from "../../../core/db";
 
 test("refuses a code that expires while the exchange waits for the instance lock", async ({
   orm,

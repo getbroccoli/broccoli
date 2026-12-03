@@ -1,3 +1,5 @@
+import type { Orm } from "@broccoli/sdk/db";
+
 import {
   employeeDirectory,
   employeeServices,
@@ -8,7 +10,6 @@ import {
 } from "#test/support";
 
 import { session } from "../../auth";
-import type { Orm } from "../../db";
 import { createLogger } from "../../logger";
 import { createActingAsService } from "./actingAsService";
 

@@ -1,4 +1,4 @@
-import type { GraphqlContext } from "./apollo";
+import type { GraphqlContext } from "@broccoli/sdk/graphql";
 
 /**
  * One lazy value per GraphQL request, such as a module's DataLoaders. Create each

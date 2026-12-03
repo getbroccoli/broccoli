@@ -14,7 +14,8 @@ const IMPORT_REFUSED =
 
 /**
  * Builds the ESLint config that enforces a package's `importRules.json`: what each element
- * (a folder or a single file) may import, through which entry point, and without cycles.
+ * (a folder or a single file) may import, through which entry point, and without cycles, and
+ * which packages (`refusedPackages`, patterns of import sources) no file may import.
  * @param {string} packageDir Absolute path of the package that holds `importRules.json`.
  */
 export function importRulesConfig(packageDir) {
@@ -47,6 +48,8 @@ export function importRulesConfig(packageDir) {
           { selector: "TSImportType > Literal.source", kind: "type", name: "import-type" },
         ],
         "import/resolver": { typescript: { project: join(packageDir, "tsconfig.json") } },
+        // Another workspace package is a dependency like any other, reached by its name.
+        "boundaries/flag-as-external": { customSourcePatterns: ["@broccoli/**"] },
       },
       rules: {
         "boundaries/dependencies": [
@@ -56,6 +59,8 @@ export function importRulesConfig(packageDir) {
             message: IMPORT_REFUSED,
             // Imports inside an element are checked too, so none of them reaches a test.
             checkInternals: true,
+            // Package imports are checked too, so `refusedPackages` applies to them.
+            checkAllOrigins: true,
             policies: dependencyPolicies(elements, rules),
           },
         ],
@@ -134,7 +139,7 @@ function expandElements({ elements, layers }, packageDir) {
  * One policy per element and one for its tests. The plugin applies the last matching policy, so
  * the general allowances come first and the ban on importing tests comes last.
  */
-function dependencyPolicies(elements, { deepImports, testsMayImport }) {
+function dependencyPolicies(elements, { deepImports, testsMayImport, refusedPackages }) {
   const isFile = (path) => elements.get(path).isFile;
   const source = (path) =>
     isFile(path) ? { file: { categories: path } } : { element: { type: path } };
@@ -163,8 +168,17 @@ function dependencyPolicies(elements, { deepImports, testsMayImport }) {
 
   return [
     { allow: { dependency: { relationship: { to: "internal" } } } },
+    { allow: { to: { module: { origin: ["external", "core"] } } } },
     ...elementPolicies,
     { disallow: { to: { file: { categories: TEST } } } },
+    ...(refusedPackages.length > 0
+      ? [
+          {
+            disallow: { to: { module: { origin: "external", source: refusedPackages } } },
+            message: `${RULES_FILE} refuses "{{dependency.source}}" in this package.`,
+          },
+        ]
+      : []),
   ];
 }
 
@@ -175,6 +189,7 @@ function readRules(packageDir) {
     layers: {},
     deepImports: [],
     testsMayImport: {},
+    refusedPackages: [],
     ...JSON.parse(readFileSync(join(packageDir, RULES_FILE), "utf8")),
   };
   const paths = Object.keys(rules.elements);

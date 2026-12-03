@@ -1,6 +1,7 @@
-import type { Transact, Tx } from "../../../core/db";
+import type { Transact, Tx } from "@broccoli/sdk/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
+
 import { createSetupStepService, type DemoStart } from "../../../core/instance";
-import type { SecurityContext } from "../../../core/security";
 import { deleteImport } from "./importLifecycleService";
 import { requireImportAccess } from "./requireImportAccess";
 

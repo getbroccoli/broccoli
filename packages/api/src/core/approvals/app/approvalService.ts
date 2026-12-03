@@ -1,8 +1,9 @@
-import { ApplicationError, invalidInput } from "../../applicationError";
-import type { BeforeCommitHandler, Tx } from "../../db";
-import type { DomainEvents, PublishedEvent } from "../../events";
+import { ApplicationError, invalidInput } from "@broccoli/sdk";
+import type { BeforeCommitHandler, Tx } from "@broccoli/sdk/db";
+import type { DomainEvents, PublishedEvent } from "@broccoli/sdk/events";
+import type { SecurityContext } from "@broccoli/sdk/security";
+
 import type { ProcessService } from "../../processes";
-import type { SecurityContext } from "../../security";
 import { APPROVAL_PROCESS_KEYS } from "../domain";
 
 /** Asking for approval of a record, and telling the feature how it ended. */

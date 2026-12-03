@@ -1,4 +1,5 @@
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
+
 import { createLogger } from "../../src/core/logger";
 import { createRecordCloneService } from "../../src/core/records";
 import { termsRecordType } from "../../src/modules/employees";

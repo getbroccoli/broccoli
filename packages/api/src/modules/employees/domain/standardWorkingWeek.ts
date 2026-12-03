@@ -1,4 +1,5 @@
-import { invalidInput } from "../../../core/applicationError";
+import { invalidInput } from "@broccoli/sdk";
+
 import type { WeekdayMinutes } from "./workingPattern";
 
 /** The UK working weeks an owner picks from when turning time off on; the first is the seeded one. */

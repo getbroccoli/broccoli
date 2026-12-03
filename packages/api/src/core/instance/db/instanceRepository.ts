@@ -1,7 +1,7 @@
 import { eq, isNull, sql } from "drizzle-orm";
+import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 
 import { user } from "../../auth";
-import { type Orm, ormOf, type Tx } from "../../db";
 import {
   type AiSource,
   Instance,

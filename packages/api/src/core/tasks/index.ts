@@ -1,7 +1,10 @@
-import { readSdl } from "../graphql";
-import type { ModuleDependencies, ModuleManifest } from "../moduleManifest";
+import { readFileSync } from "node:fs";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+
 import { taskRecordType, type TaskService } from "./app";
 import { createResolvers } from "./graphql";
+import type { BuiltInModuleManifest } from "../moduleManifest";
 
 // Public values.
 export {
@@ -20,10 +23,10 @@ export type { Task, TaskResult, TaskResultForm, TaskStatus } from "./domain";
 export function tasksModule({
   orm,
   tasks,
-}: Pick<ModuleDependencies, "orm"> & { tasks: TaskService }): ModuleManifest {
+}: Pick<ModuleDependencies, "orm"> & { tasks: TaskService }): BuiltInModuleManifest {
   return {
     name: "tasks",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(tasks),
     recordTypes: { task: taskRecordType(orm) },
   };

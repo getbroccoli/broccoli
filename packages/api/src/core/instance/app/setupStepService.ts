@@ -1,5 +1,6 @@
-import type { Orm, Tx } from "../../db";
-import type { SecurityContext } from "../../security";
+import type { Orm, Tx } from "@broccoli/sdk/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
+
 import { instanceRepository } from "../db";
 import type { Instance } from "../domain";
 

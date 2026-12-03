@@ -1,6 +1,7 @@
-import type { JobHandlers } from "../../jobs";
-import type { Logger } from "../../logger";
-import { PrincipalSecurityContext } from "../../security";
+import type { Logger } from "@broccoli/sdk";
+import type { JobHandlers } from "@broccoli/sdk/jobs";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+
 import type { ProcessService } from "./processService";
 
 /** As the system: starts an after-commit process's runs for the event its job carries. */

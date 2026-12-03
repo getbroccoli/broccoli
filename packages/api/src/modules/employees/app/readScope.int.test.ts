@@ -1,3 +1,5 @@
+import type { Grant } from "@broccoli/sdk/security";
+
 import {
   employeeServices,
   expect,
@@ -9,7 +11,6 @@ import {
 } from "#test/support";
 
 import { createRecordHistoryReaderService } from "../../../core/records";
-import type { Grant } from "../../../core/security";
 import { employeeRecordType } from ".";
 
 test("lists the caller and everyone below them in the reporting line", async ({ orm, seed }) => {

@@ -1,13 +1,14 @@
-import { ApplicationError, invalidInput } from "../../../core/applicationError";
-import type { Tx } from "../../../core/db";
+import { ApplicationError, invalidInput } from "@broccoli/sdk";
+import type { Tx } from "@broccoli/sdk/db";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { SecurityContext } from "@broccoli/sdk/security";
+
 import {
   type AddApprovedPeople,
   createSetupStepService,
   type SetupFinish,
   type SetupInvite,
 } from "../../../core/instance";
-import type { ModuleDependencies } from "../../../core/moduleManifest";
-import type { SecurityContext } from "../../../core/security";
 import {
   createEmployeeSetupService,
   type EmployeeInviteService,

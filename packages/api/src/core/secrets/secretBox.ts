@@ -1,17 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import type { SecretBox } from "@broccoli/sdk/module";
 
 const ALGORITHM = "aes-256-gcm";
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
-
-/** Encrypts credentials that the database stores, such as a Slack token. */
-export interface SecretBox {
-  /** `plaintext` encrypted and authenticated, as base64url. */
-  encrypt(plaintext: string): string;
-  /** The plaintext of `encrypt`; throws when `encrypted` was changed or encrypted with another key. */
-  decrypt(encrypted: string): string;
-}
 
 /** SecretBox with `key`, a base64url secret of 32 bytes such as `ensureSecret` makes. */
 export function createSecretBox(key: string): SecretBox {

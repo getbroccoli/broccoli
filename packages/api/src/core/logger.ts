@@ -4,8 +4,6 @@ import { pino, type DestinationStream, type Logger } from "pino";
 
 import type { LogLevel } from "./env";
 
-export type { Logger };
-
 /** Logs to stdout unless a destination is given. */
 export function createLogger(level: LogLevel, destination?: DestinationStream): Logger {
   return pino(

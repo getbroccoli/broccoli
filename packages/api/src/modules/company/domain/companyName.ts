@@ -1,4 +1,4 @@
-import { invalidInput } from "../../../core/applicationError";
+import { invalidInput } from "@broccoli/sdk";
 
 const MAX_NAME_LENGTH = 100;
 

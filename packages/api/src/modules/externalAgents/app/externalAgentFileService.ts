@@ -1,7 +1,8 @@
-import { ApplicationError } from "../../../core/applicationError";
+import { ApplicationError } from "@broccoli/sdk";
+import type { SecurityContext } from "@broccoli/sdk/security";
+
 import { createExternalAgentChoiceService } from "../../../core/instance";
 import type { StoredFile } from "../../../core/files";
-import type { SecurityContext } from "../../../core/security";
 import {
   type AnsweredMapping,
   type ExternalAgentParseFileWay,

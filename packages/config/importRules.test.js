@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Linter } from "eslint";
+import tseslint from "typescript-eslint";
 import { expect, onTestFinished, test } from "vitest";
 
 import { importRulesConfig } from "./importRules.js";
@@ -119,6 +121,60 @@ test("allows test support to import an element whose tests use it", () => {
 
   expect(() => importRulesConfig(packageDir)).not.toThrow();
 });
+
+test("refuses a static import of a refused package", () => {
+  const messages = lintImports('import "@broccoli/payroll";');
+
+  expect(messages).toMatchObject([
+    {
+      ruleId: "boundaries/dependencies",
+      message: 'importRules.json refuses "@broccoli/payroll" in this package.',
+    },
+  ]);
+});
+
+test("refuses a literal dynamic import of a refused package subpath", () => {
+  const messages = lintImports('export const load = () => import("@broccoli/payroll/reports");');
+
+  expect(messages).toMatchObject([
+    {
+      ruleId: "boundaries/dependencies",
+      message: 'importRules.json refuses "@broccoli/payroll/reports" in this package.',
+    },
+  ]);
+});
+
+test("refuses an import type of a refused package", () => {
+  const messages = lintImports('export type Report = import("@broccoli/payroll").Report;');
+
+  expect(messages).toMatchObject([
+    {
+      ruleId: "boundaries/dependencies",
+      message: 'importRules.json refuses "@broccoli/payroll" in this package.',
+    },
+  ]);
+});
+
+test("allows static and dynamic imports of an unlisted package", () => {
+  const messages = lintImports(`
+    import "@broccoli/payroll-tools";
+    export const load = () => import("@broccoli/payroll-tools");
+  `);
+
+  expect(messages).toEqual([]);
+});
+
+function lintImports(code) {
+  const packageDir = packageWith(["src/billing"], {
+    elements: { "src/billing": [] },
+    refusedPackages: ["@broccoli/payroll", "@broccoli/payroll/**"],
+  });
+  return new Linter({ cwd: packageDir }).verify(
+    code,
+    [...importRulesConfig(packageDir), { languageOptions: { parser: tseslint.parser } }],
+    join(packageDir, "src/billing/index.ts"),
+  );
+}
 
 function packageWith(folders, rules) {
   const packageDir = mkdtempSync(join(tmpdir(), "import-rules-"));

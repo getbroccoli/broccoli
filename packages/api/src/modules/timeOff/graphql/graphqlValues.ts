@@ -1,4 +1,5 @@
-import { toEnum } from "../../../core/graphql";
+import { toEnum } from "@broccoli/sdk/graphql";
+
 import type { EmployeeTimeOffType } from "../app";
 import { DEFAULT_TIME_OFF_TYPE_LOOK, type TimeOffType } from "../domain";
 

@@ -1,5 +1,5 @@
 /** A job used only by core tests, independent of any business module. */
-declare module "../../src/core/jobs" {
+declare module "@broccoli/sdk/jobs" {
   interface Jobs {
     "example.ran": { id: string };
   }

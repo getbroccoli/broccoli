@@ -1,3 +1,5 @@
+import type { Orm, Transact } from "@broccoli/sdk/db";
+
 import {
   ADMIN,
   allowanceService,
@@ -9,8 +11,6 @@ import {
   test,
   type TestSeed,
 } from "#test/support";
-
-import type { Orm, Transact } from "../../../core/db";
 
 test("gives the deducted days back and returns the restored allowance figures", async ({
   orm,

@@ -1,3 +1,5 @@
+import type { Grant } from "@broccoli/sdk/security";
+
 import {
   EXAMPLE_REGISTRATION,
   READABLE_EXAMPLE_REGISTRATION,
@@ -8,7 +10,6 @@ import {
   recordHistory,
 } from "#test/support";
 
-import type { Grant } from "../security";
 import { createRecordHistoryReaderService } from ".";
 
 test("hides only reference sides whose record subjects are out of scope", async ({

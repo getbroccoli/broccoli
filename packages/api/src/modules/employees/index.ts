@@ -1,6 +1,8 @@
-import { readSdl } from "../../core/graphql";
-import type { ModuleDependencies, ModuleManifest } from "../../core/moduleManifest";
+import { readFileSync } from "node:fs";
+
 import express from "express";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import type { Mode } from "../../core/env";
 import { createActingAsService } from "../../core/instance";
@@ -25,6 +27,7 @@ import { invitePlugin } from "./betterAuth";
 import type { TermsPartPort } from "./ports";
 import { createResolvers } from "./graphql";
 import { avatarRouter, inviteRateLimit } from "./http";
+import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export {
@@ -132,7 +135,7 @@ export function employeesModule({
   invites: EmployeeInviteService;
   /** What other modules keep on terms, such as time off rules: locked, copied and published with them. */
   termsParts: readonly TermsPartPort[];
-}): ModuleManifest {
+}): BuiltInModuleManifest {
   const services = {
     ...createEmployeeService(dependencies),
     ...createEmployeeReadService(dependencies),
@@ -152,7 +155,7 @@ export function employeesModule({
   });
   return {
     name: "employees",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(services, invites, actingAs),
     recordTypes: {
       employee: employeeRecordType(dependencies.orm),

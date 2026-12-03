@@ -121,7 +121,8 @@ export interface SignedInUser {
   employeeId: string | null;
 }
 
-type ProfileDefinitions = Record<PermissionProfile, ProfileDefinition>;
+/** Every profile's definition, by profile. */
+export type ProfileDefinitions = Record<PermissionProfile, ProfileDefinition>;
 
 const OPERATION_REFUSALS: Record<Operation, string> = {
   MANAGE_WORKSPACE: "Only admins can do this.",

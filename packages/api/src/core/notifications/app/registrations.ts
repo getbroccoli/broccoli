@@ -16,7 +16,7 @@ declare module "../../processes" {
   }
 }
 
-declare module "../../jobs" {
+declare module "@broccoli/sdk/jobs" {
   interface Jobs {
     /** Emails one notification, read as its record is when the job runs. */
     "notifications.send": {
@@ -29,7 +29,7 @@ declare module "../../jobs" {
   }
 }
 
-declare module "../../events" {
+declare module "@broccoli/sdk/events" {
   interface DomainEvents {
     /** A notify step decided; logged once its run commits. */
     "notifications.notify_decided": {

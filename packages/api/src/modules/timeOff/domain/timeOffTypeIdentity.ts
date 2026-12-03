@@ -1,4 +1,5 @@
-import { invalidInput } from "../../../core/applicationError";
+import { invalidInput } from "@broccoli/sdk";
+
 import { type ApprovalProcessKey, MANAGER_APPROVAL } from "../../../core/approvals";
 import {
   parseRules,

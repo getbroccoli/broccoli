@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { ormOf, type Tx } from "@broccoli/sdk/db";
 
-import { ormOf, type Tx } from "../../../core/db";
 import type { AiSource } from "../../../core/instance";
 import type { ImportSourceReader, MappingOutcome } from "../domain";
 import { importSources } from "./importSourcesTable";

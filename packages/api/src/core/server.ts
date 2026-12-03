@@ -5,6 +5,8 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import express from "express";
+import type { Logger } from "@broccoli/sdk";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import {
   agentAccessPlugins,
@@ -29,9 +31,8 @@ import {
   resolveSecurityContext,
   selfHostedServer,
 } from "./instance";
-import type { Logger } from "./logger";
 import { managedServer } from "./managedSignIn";
-import type { ModuleDependencies, ModuleManifest, Modules } from "./moduleManifest";
+import type { BuiltInModuleManifest, Modules } from "./moduleManifest";
 import { Readiness } from "./readiness";
 import { createSecretBox, ensureSecret } from "./secrets";
 import type { SecurityResolver } from "./security";
@@ -73,7 +74,7 @@ export async function startServer(
   const app = express();
   app.disable("x-powered-by");
   const httpServer = createServer(app);
-  let modules: readonly ModuleManifest[];
+  let modules: readonly BuiltInModuleManifest[];
   let deployment: DeploymentServer;
   let resolveSecurity: SecurityResolver;
   let resolveAgentSecurity: AgentSecurityResolver;

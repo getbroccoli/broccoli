@@ -1,8 +1,7 @@
 import fc from "fast-check";
+import { ApplicationError } from "@broccoli/sdk";
 
 import { employeeServices, expect, OWNER, test, type EmployeeServices } from "#test/support";
-
-import { ApplicationError } from "../../../core/applicationError";
 
 // A property test states a rule that must hold for every input and lets fast-check hunt for an
 // input that breaks it. On a failure it shrinks the input to the smallest one that still fails,

@@ -1,4 +1,5 @@
-import type { Orm, Tx } from "../../../core/db";
+import type { Orm, Tx } from "@broccoli/sdk/db";
+
 import type { SlackPerson } from "../../slack";
 import { importPhotoRepository, importReader } from "../db";
 

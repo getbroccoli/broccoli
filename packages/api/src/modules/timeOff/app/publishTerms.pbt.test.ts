@@ -1,4 +1,5 @@
 import fc from "fast-check";
+import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 
 import {
   allowanceIdentitySums,
@@ -20,7 +21,6 @@ import {
   workingPatternService,
 } from "#test/support";
 
-import { addDays, type CalendarDate } from "../../../utils";
 import { BANK_HOLIDAY_CALENDARS } from "../../bankHolidays";
 import type { AssignmentOwner, WeekdayMinutes } from "../../employees";
 

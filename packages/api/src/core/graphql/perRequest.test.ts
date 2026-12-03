@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
+import type { GraphqlContext } from "@broccoli/sdk/graphql";
 
 import { createGraphqlContext, OWNER } from "#test/support";
 
-import type { GraphqlContext } from "./apollo";
 import { perRequest } from "./perRequest";
 
 it("creates the value once per request, from that request's context", () => {

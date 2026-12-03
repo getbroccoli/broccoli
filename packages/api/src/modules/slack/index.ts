@@ -1,9 +1,12 @@
-import { readSdl } from "../../core/graphql";
-import type { ModuleDependencies, ModuleManifest } from "../../core/moduleManifest";
+import { readFileSync } from "node:fs";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+
 import { createSlackApi, createSlackRelay } from "../../integrations/slack";
 import { createSlackConnectionService, type SlackConnectionService } from "./app";
 import { createResolvers } from "./graphql";
 import { slackRouter } from "./http";
+import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export { createSlackConnectionService } from "./app";
@@ -32,10 +35,10 @@ export function createSlack({
 }
 
 /** The connection to the company's Slack workspace: connecting it and reading it for other modules. */
-export function slackModule(slackConnection: SlackConnectionService): ModuleManifest {
+export function slackModule(slackConnection: SlackConnectionService): BuiltInModuleManifest {
   return {
     name: "slack",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(slackConnection),
     router: (resolveSecurity, publicOrigin) =>
       slackRouter(slackConnection, resolveSecurity, publicOrigin),

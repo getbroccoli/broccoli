@@ -1,4 +1,6 @@
-import type { Orm } from "../../../core/db";
+import type { Orm } from "@broccoli/sdk/db";
+import { OPERATIONS, type SecurityContext } from "@broccoli/sdk/security";
+
 import type { Mode } from "../../../core/env";
 import { mutationPayload, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import {
@@ -9,7 +11,6 @@ import {
   type MailConfig,
   type MailSettingsService,
 } from "../../../core/instance";
-import { OPERATIONS, type SecurityContext } from "../../../core/security";
 import type { SystemService } from "../app";
 
 const setupSessions = createSetupSessionService();

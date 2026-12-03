@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import { and, desc, eq, inArray, isNotNull, lt, ne, type SQL } from "drizzle-orm";
+import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { AGENT_WRITE_SCOPE } from "@broccoli/sdk/security";
 
 import {
   oauthAccessToken,
@@ -11,8 +13,6 @@ import {
   session,
   user,
 } from "../../auth";
-import { type Orm, ormOf, type Tx } from "../../db";
-import { AGENT_WRITE_SCOPE } from "../../security";
 import type { AgentConnectionEnding } from "../domain";
 import { agentConnectionEndings } from "./agentConnectionEndingsTable";
 

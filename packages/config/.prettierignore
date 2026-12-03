@@ -3,3 +3,5 @@
 pnpm-lock.yaml
 *.gen.ts
 __generated__/
+# API Extractor writes these; the SDK's api:check compares them byte for byte.
+*.api.md

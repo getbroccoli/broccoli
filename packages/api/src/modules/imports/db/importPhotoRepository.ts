@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 
-import { type Orm, ormOf, type Tx } from "../../../core/db";
 import { createFileStorageService, type StoredFile } from "../../../core/files";
 import type { IncomingRecord } from "../domain";
 import { importRecords } from "./importRecordsTable";

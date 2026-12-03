@@ -1,4 +1,5 @@
-import type { Orm } from "../../src/core/db";
+import type { Orm } from "@broccoli/sdk/db";
+
 import { type NewTaskRow, taskRepository } from "../../src/core/tasks/db";
 import { testTransactor } from "./testTransactor";
 

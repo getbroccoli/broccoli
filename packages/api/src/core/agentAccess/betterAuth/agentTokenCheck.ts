@@ -1,15 +1,15 @@
 import type { GenericEndpointContext } from "@better-auth/core";
 import { getOAuthProviderApi, type OAuthOptions, type Scope } from "@better-auth/oauth-provider";
 import type { IncomingHttpHeaders } from "node:http";
+import type { Orm } from "@broccoli/sdk/db";
 
 import { type Auth, type AuthSource } from "../../auth";
-import type { Orm } from "../../db";
 import { resolveUserSecurity } from "../../instance";
 import {
   type EmployeeDirectory,
   PrincipalSecurityContext,
   type SecurityContext,
-} from "../../security";
+} from "@broccoli/sdk/security";
 import type { AgentConnectionService } from "../app";
 import { agentResourceOf } from "../domain";
 

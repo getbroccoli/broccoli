@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { ormOf } from "@broccoli/sdk/db";
 
 import {
   recordChangedEvents,
@@ -11,8 +12,6 @@ import {
   test,
   recordHistory,
 } from "#test/support";
-
-import { ormOf } from "../db";
 
 test("appends one line per record and reads a record's lines newest first", async ({
   orm,

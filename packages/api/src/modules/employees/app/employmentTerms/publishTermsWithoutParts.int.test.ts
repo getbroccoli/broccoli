@@ -1,3 +1,5 @@
+import type { Orm, Transact } from "@broccoli/sdk/db";
+
 import {
   ADMIN,
   calendarDate,
@@ -8,7 +10,6 @@ import {
   test,
   workingPatternService,
 } from "#test/support";
-import type { Orm, Transact } from "../../../../core/db";
 import { createLogger } from "../../../../core/logger";
 import { createTermsPublishService } from "./termsPublishService";
 

@@ -1,3 +1,5 @@
+import type { Grant } from "@broccoli/sdk/security";
+
 import {
   actingAs,
   ADMIN,
@@ -10,7 +12,6 @@ import {
   test,
 } from "#test/support";
 
-import type { Grant } from "../security";
 import { createRecordHistoryReaderService } from ".";
 
 test("refuses history of an unregistered type", async ({ orm }) => {

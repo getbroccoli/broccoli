@@ -1,10 +1,13 @@
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+
 import {
   createAiSettingsService,
   createMailSettingsService,
   createPasswordResetEmailService,
 } from "../core/instance";
 import type { Deployment } from "../core/env";
-import type { ModuleDependencies, Modules } from "../core/moduleManifest";
+import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
 import {
   APPROVAL_TRIGGERING_EVENTS,
   approvalsModule,
@@ -12,7 +15,6 @@ import {
 } from "../core/approvals";
 import { createNotifications, notificationsModule } from "../core/notifications";
 import { recordsManifest, type RecordTypeRegistration } from "../core/records";
-import { PrincipalSecurityContext } from "../core/security";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createDemoFillService, demoModule } from "./demo";
@@ -189,7 +191,7 @@ export function createModules(
         }),
       ]
     : [];
-  const manifests = [
+  const manifests: BuiltInModuleManifest[] = [
     systemModule({
       ...core,
       mode: deployment.mode,

@@ -1,6 +1,7 @@
 import DataLoader from "dataloader";
+import { toEnum } from "@broccoli/sdk/graphql";
 
-import { perRequest, type Resolvers, toEnum } from "../../graphql";
+import { perRequest, type Resolvers } from "../../graphql";
 import type { ProcessService } from "../app";
 
 export function createResolvers(processes: ProcessService): Resolvers {

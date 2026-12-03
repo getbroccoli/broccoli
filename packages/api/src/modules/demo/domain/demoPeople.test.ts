@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
+import { addDays, parseCalendarDate } from "@broccoli/sdk/dates";
 
-import { addDays, parseCalendarDate } from "../../../utils";
 import { demoPeople } from ".";
 
 const today = parseCalendarDate("2026-10-13")!;

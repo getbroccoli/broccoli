@@ -1,6 +1,7 @@
+import type { Orm } from "@broccoli/sdk/db";
+import type { DomainEvents } from "@broccoli/sdk/events";
+
 import { MANAGER_APPROVAL, type ApprovalRequest } from "../../src/core/approvals";
-import type { Orm } from "../../src/core/db";
-import type { DomainEvents } from "../../src/core/events";
 import { approvalService, processService, transactWithApprovals } from "./processService";
 import { taskService } from "./services";
 import { calendarDate } from "./calendarDate";

@@ -4,6 +4,8 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "resolveJsonModule": true,
+    // Workspace packages resolve to their source, as in development and tests.
+    "customConditions": ["development"],
     "types": ["node"]
   },
   "include": ["src", "test", "*.ts"]

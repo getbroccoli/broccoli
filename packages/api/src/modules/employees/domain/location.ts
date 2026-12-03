@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { invalidInput } from "@broccoli/sdk";
 
-import { invalidInput } from "../../../core/applicationError";
 import type { FieldChange } from "../../../core/records";
 import { fieldErrorsOf } from "../helpers";
 

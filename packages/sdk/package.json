@@ -1,0 +1,77 @@
+{
+  "name": "@broccoli/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The contract Broccoli's modules build on: shared types and pure helpers, without I/O.",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./dates": {
+      "development": "./src/dates/index.ts",
+      "types": "./dist/dates/index.d.ts",
+      "default": "./dist/dates/index.js"
+    },
+    "./db": {
+      "development": "./src/db/index.ts",
+      "types": "./dist/db/index.d.ts",
+      "default": "./dist/db/index.js"
+    },
+    "./module": {
+      "development": "./src/module/index.ts",
+      "types": "./dist/module/index.d.ts",
+      "default": "./dist/module/index.js"
+    },
+    "./events": {
+      "development": "./src/events/index.ts",
+      "types": "./dist/events/index.d.ts",
+      "default": "./dist/events/index.js"
+    },
+    "./jobs": {
+      "development": "./src/jobs/index.ts",
+      "types": "./dist/jobs/index.d.ts",
+      "default": "./dist/jobs/index.js"
+    },
+    "./graphql": {
+      "development": "./src/graphql/index.ts",
+      "types": "./dist/graphql/index.d.ts",
+      "default": "./dist/graphql/index.js"
+    },
+    "./security": {
+      "development": "./src/security/index.ts",
+      "types": "./dist/security/index.d.ts",
+      "default": "./dist/security/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --maxWorkers=2",
+    "api:check": "node scripts/apiReports.ts",
+    "api:update": "node scripts/apiReports.ts --local"
+  },
+  "devDependencies": {
+    "@broccoli/config": "workspace:*",
+    "@microsoft/api-extractor": "7.60.1",
+    "@types/node": "24.19.1",
+    "@types/pg": "8.23.1",
+    "eslint": "10.12.0",
+    "tsdown": "0.23.0",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  },
+  "dependencies": {
+    "@graphql-tools/utils": "12.0.3",
+    "drizzle-orm": "0.45.3",
+    "graphql": "16.14.2",
+    "pg": "8.23.1",
+    "pino": "10.4.0"
+  }
+}

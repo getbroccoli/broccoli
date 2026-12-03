@@ -1,14 +1,11 @@
+import { toEnum } from "@broccoli/sdk/graphql";
+
 import type {
   AgentActivityService,
   AgentConnectionService,
   StoredEndedAgentConnection,
 } from "../../../core/agentAccess";
-import {
-  mutationPayload,
-  toEnum,
-  type Resolvers,
-  type ResolversTypes,
-} from "../../../core/graphql";
+import { mutationPayload, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 
 export function createResolvers(
   connections: AgentConnectionService,

@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 import { sql } from "drizzle-orm";
 import { expect, inject, it, onTestFinished } from "vitest";
+import type { Orm } from "@broccoli/sdk/db";
 
-import type { Orm } from "../../src/core/db";
 import { createLogger } from "../../src/core/logger";
 import { startServer } from "../../src/core/server";
 

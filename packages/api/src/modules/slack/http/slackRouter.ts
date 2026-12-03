@@ -1,8 +1,8 @@
 import express from "express";
+import { requireSignedIn } from "@broccoli/sdk/security";
 
-import { sendApplicationError } from "../../../core/applicationError";
+import { sendApplicationError } from "../../../core/sendApplicationError";
 import type { SecurityResolver } from "../../../core/security";
-import { requireSignedIn } from "../../../core/security";
 import { readCookie } from "../../../utils";
 import type { SlackConnectionService } from "../app";
 

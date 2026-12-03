@@ -3,10 +3,10 @@ import { APIError, BASE_ERROR_CODES } from "@better-auth/core/error";
 import type { BetterAuthPlugin } from "better-auth";
 import { setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
+import type { Logger } from "@broccoli/sdk";
+import type { Transact } from "@broccoli/sdk/db";
 
-import type { Transact } from "../../../core/db";
 import { inAuthTransaction, linkPassword } from "../../../core/instance";
-import type { Logger } from "../../../core/logger";
 import type { EmployeeInviteService } from "../app";
 
 /** One answer for every link that does not open an invite, so none tells why. */

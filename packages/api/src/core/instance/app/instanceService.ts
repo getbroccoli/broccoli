@@ -1,4 +1,5 @@
-import type { Orm, Tx } from "../../db";
+import type { Orm, Tx } from "@broccoli/sdk/db";
+
 import { instanceRepository } from "../db";
 import type { Instance } from "../domain";
 

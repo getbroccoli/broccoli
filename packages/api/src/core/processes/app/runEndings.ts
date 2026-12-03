@@ -1,4 +1,5 @@
-import type { Tx } from "../../db";
+import type { Tx } from "@broccoli/sdk/db";
+
 import type { TaskService } from "../../tasks";
 import { processRepository } from "../db";
 import { type OutcomeRule, outcomeOf, type ProcessRunFields, type RunStep } from "../domain";

@@ -1,7 +1,8 @@
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import type { Logger } from "@broccoli/sdk";
+import type { Orm } from "@broccoli/sdk/db";
 
-import type { Logger } from "../logger";
 import { MigrationRun } from "./migrationRun";
 
 const CONNECTION_TIMEOUT_MS = 5_000;
@@ -15,11 +16,6 @@ const CONNECTION_CHECK_QUERY = {
   text: "select 1",
   query_timeout: CONNECTION_CHECK_TIMEOUT_MS,
 };
-
-/** Drizzle on the shared connection pool; `transaction()` runs a unit of work. */
-export type Orm = NodePgDatabase;
-
-export type OrmTransaction = Parameters<Parameters<Orm["transaction"]>[0]>[0];
 
 /** Owns one shared pg.Pool for application queries; close releases its connections. */
 export interface Database {

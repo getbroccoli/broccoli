@@ -1,5 +1,6 @@
+import { ApplicationError } from "@broccoli/sdk";
+
 import type { AiSource } from "../../../core/instance";
-import { ApplicationError } from "../../../core/applicationError";
 
 /** An immutable source whose mapping state always agrees with its failure reason. */
 export class ImportSource {

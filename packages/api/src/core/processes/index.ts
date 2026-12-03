@@ -1,6 +1,8 @@
-import { readSdl } from "../graphql";
-import { PrincipalSecurityContext } from "../security";
-import type { ModuleDependencies, ModuleManifest } from "../moduleManifest";
+import { readFileSync } from "node:fs";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+
 import { type ProcessService, startDueRunsJob, startRunsAfterCommitJob } from "./app";
 import { createResolvers } from "./graphql";
 
@@ -15,6 +17,7 @@ export type {
   ProcessActions,
   ProcessService,
 } from "./app";
+import type { BuiltInModuleManifest } from "../moduleManifest";
 export type { PeoplePort, RunSubject, WorkingCalendarsPort } from "./ports";
 export type { TriggeringEventRegistration, TriggeringEvents } from "./domain";
 
@@ -22,10 +25,10 @@ export type { TriggeringEventRegistration, TriggeringEvents } from "./domain";
 export function processesModule({
   logger,
   processes,
-}: Pick<ModuleDependencies, "logger"> & { processes: ProcessService }): ModuleManifest {
+}: Pick<ModuleDependencies, "logger"> & { processes: ProcessService }): BuiltInModuleManifest {
   return {
     name: "processes",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(processes),
     jobs: {
       ...startDueRunsJob({ processes, logger }),

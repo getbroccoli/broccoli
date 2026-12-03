@@ -7,16 +7,13 @@
       "src/core/events",
       "src/core/instance",
       "src/core/logger",
-      "src/core/secrets",
-      "src/core/security"
+      "src/core/secrets"
     ],
     "src/externalAgentCode": [
-      "src/core/applicationError",
       "src/core/db",
       "src/core/env",
       "src/core/events",
       "src/core/logger",
-      "src/core/security",
       "src/modules/externalAgents"
     ],
     "src/modules": [
@@ -27,12 +24,11 @@
       "src/core/notifications",
       "src/core/records",
       "src/core/processes",
-      "src/core/security",
       "src/core/tasks",
       "src/modules/*",
       "src/utils"
     ],
-    "src/modules/bankHolidays": ["src/core/*", "!src/core/server", "src/utils"],
+    "src/modules/bankHolidays": [],
     "src/modules/company": [
       "src/core/*",
       "!src/core/server",
@@ -67,12 +63,7 @@
       "src/modules/imports",
       "src/modules/system"
     ],
-    "src/modules/mcpAgents": [
-      "src/core/*",
-      "!src/core/server",
-      "src/modules/employees",
-      "src/utils"
-    ],
+    "src/modules/mcpAgents": ["src/core/*", "!src/core/server", "src/modules/employees"],
     "src/modules/slack": ["src/core/*", "!src/core/server", "src/integrations/slack", "src/utils"],
     "src/modules/system": ["src/core/*", "!src/core/server"],
     "src/modules/timeOff": [
@@ -81,8 +72,7 @@
       "src/integrations/ai",
       "src/modules/bankHolidays",
       "src/modules/employees",
-      "src/modules/mcpAgents",
-      "src/utils"
+      "src/modules/mcpAgents"
     ],
     "src/integrations/ai": ["src/utils"],
     "src/integrations/brandLookup": ["src/utils"],
@@ -92,43 +82,27 @@
     "src/core/server": ["src/core/*"],
     "src/core/moduleManifest": [
       "src/core/agentAccess",
-      "src/core/db",
-      "src/core/events",
       "src/core/graphql",
       "src/core/instance",
-      "src/core/jobs",
-      "src/core/logger",
       "src/core/records",
-      "src/core/secrets",
       "src/core/security"
     ],
-    "src/core/graphql": [
-      "src/core/applicationError",
-      "src/core/logger",
-      "src/core/security",
-      "src/utils"
-    ],
-    "src/core/security": ["src/core/applicationError", "src/core/auth", "src/core/db"],
+    "src/core/graphql": ["src/core/logger", "src/core/security"],
+    "src/core/security": ["src/core/auth"],
     "src/core/agentAccess": [
-      "src/core/applicationError",
+      "src/core/sendApplicationError",
       "src/core/auth",
-      "src/core/db",
-      "src/core/events",
       "src/core/instance",
-      "src/core/jobs",
-      "src/core/logger",
       "src/core/pagination",
       "src/core/security"
     ],
     "src/core/instance": [
       "src/integrations/ai",
       "src/integrations/mail",
-      "src/core/applicationError",
       "src/core/env",
       "src/core/auth",
       "src/core/db",
       "src/core/events",
-      "src/core/jobs",
       "src/core/logger",
       "src/core/secrets",
       "src/core/security"
@@ -140,30 +114,18 @@
       "src/core/instance",
       "src/core/logger",
       "src/core/readiness",
-      "src/core/secrets",
-      "src/core/security",
       "src/utils"
     ],
-    "src/core/auth": ["src/core/db", "src/core/logger"],
-    "src/core/files": ["src/core/db"],
-    "src/core/records": [
-      "src/core/applicationError",
-      "src/core/auth",
-      "src/core/db",
-      "src/core/events",
-      "src/core/graphql",
-      "src/core/logger",
-      "src/core/pagination",
-      "src/core/security",
-      "src/utils"
-    ],
-    "src/core/jobs": ["src/core/db", "src/core/logger"],
-    "src/core/db": ["src/core/applicationError", "src/core/events", "src/core/logger"],
+    "src/core/auth": [],
+    "src/core/files": [],
+    "src/core/records": ["src/core/auth", "src/core/graphql", "src/core/pagination", "src/utils"],
+    "src/core/jobs": ["src/core/logger"],
+    "src/core/db": ["src/core/events", "src/core/logger"],
     "src/core/events": ["src/core/logger"],
-    "src/core/pagination": ["src/core/applicationError"],
+    "src/core/pagination": [],
     "src/core/health": ["src/core/readiness"],
     "src/core/logger": ["src/core/env"],
-    "src/core/applicationError": [],
+    "src/core/sendApplicationError": [],
     "src/core/env": ["src/utils"],
     "src/core/readiness": [],
     "src/core/secrets": [],
@@ -191,50 +153,25 @@
     "test/e2e": ["src/core/db", "src/core/logger", "src/core/server", "test/support"],
     "src/core/tasks": [
       "src/integrations/mail",
-      "src/core/applicationError",
-      "src/core/db",
-      "src/core/events",
       "src/core/graphql",
-      "src/core/logger",
       "src/core/moduleManifest",
       "src/core/pagination",
-      "src/core/records",
-      "src/core/security",
-      "src/utils"
+      "src/core/records"
     ],
-    "src/core/approvals": [
-      "src/core/applicationError",
-      "src/core/db",
-      "src/core/events",
-      "src/core/logger",
-      "src/core/moduleManifest",
-      "src/core/processes",
-      "src/core/security"
-    ],
+    "src/core/approvals": ["src/core/moduleManifest", "src/core/processes"],
     "src/core/notifications": [
       "src/integrations/mail",
-      "src/core/db",
-      "src/core/events",
       "src/core/instance",
-      "src/core/jobs",
-      "src/core/logger",
       "src/core/moduleManifest",
       "src/core/processes",
       "src/core/records"
     ],
     "src/core/processes": [
-      "src/core/applicationError",
-      "src/core/db",
-      "src/core/events",
       "src/core/graphql",
-      "src/core/jobs",
-      "src/core/logger",
       "src/core/moduleManifest",
       "src/core/pagination",
       "src/core/records",
-      "src/core/security",
-      "src/core/tasks",
-      "src/utils"
+      "src/core/tasks"
     ]
   },
   "layers": {

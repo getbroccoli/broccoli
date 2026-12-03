@@ -1,4 +1,5 @@
-import type { CalendarDate } from "../../../utils";
+import type { CalendarDate } from "@broccoli/sdk/dates";
+
 import type { ImportSource } from "./importSource";
 
 /** An employee as one source proposes it; any field may be missing until review. */

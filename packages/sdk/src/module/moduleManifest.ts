@@ -1,0 +1,46 @@
+import type { Logger } from "pino";
+
+import type { BeforeCommitHandler, Orm, Transact } from "../db";
+import type { EventHandlers } from "../events";
+import type { Resolvers } from "../graphql";
+import type { JobHandlers, JobQueue } from "../jobs";
+
+/**
+ * The core's services for the modules. Each module factory takes only the ones it
+ * uses (`Pick<ModuleDependencies, "orm">`) plus its own settings.
+ */
+export interface ModuleDependencies {
+  dataDir: string;
+  orm: Orm;
+  transact: Transact;
+  logger: Logger;
+  /** Encrypts credentials the database stores, with the instance's encryption key. */
+  secretBox: SecretBox;
+  /** Queues background jobs inside a transaction. */
+  jobs: JobQueue;
+}
+
+/** Encrypts credentials that the database stores, such as a Slack token. */
+export interface SecretBox {
+  /** `plaintext` encrypted and authenticated, as base64url. */
+  encrypt(plaintext: string): string;
+  /** The plaintext of `encrypt`; throws when `encrypted` was changed or encrypted with another key. */
+  decrypt(encrypted: string): string;
+}
+
+/**
+ * What any module contributes to the API; the core iterates over the list of manifests, so adding a
+ * module never means editing core code. Modules built into the API may add more.
+ */
+export interface ModuleManifest {
+  name: string;
+  /** The module's GraphQL SDL; a module without an API leaves it and its resolvers out. */
+  typeDefs?: string;
+  resolvers?: Resolvers;
+  /** What the module does when another module's event happens. */
+  events?: EventHandlers;
+  /** What the module does with a transaction's events inside it, committing with them or not at all. */
+  eventsBeforeCommit?: BeforeCommitHandler;
+  /** The module's background jobs, run as the system. */
+  jobs?: JobHandlers;
+}

@@ -1,4 +1,4 @@
-import type { CalendarDate } from "../../../utils";
+import type { CalendarDate } from "@broccoli/sdk/dates";
 
 /** Why the caller may not cancel this time off now, or null when they may. */
 export function cancelRefusal(cancel: {

@@ -1,6 +1,7 @@
+import { dateInLondon, formatShortDay } from "@broccoli/sdk/dates";
+
 import type { EmailTemplate } from "../../../integrations/mail";
 import type { TaskEmailContext } from "./taskEmailContext";
-import { dateInLondon, formatShortDay } from "../../../utils";
 
 /** What the email to the person who asked for a task says once it is done. */
 export interface TaskDoneValues {

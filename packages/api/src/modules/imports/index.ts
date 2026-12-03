@@ -1,11 +1,13 @@
-import express from "express";
+import { readFileSync } from "node:fs";
 
-import { readSdl } from "../../core/graphql";
-import type { ModuleManifest } from "../../core/moduleManifest";
-import { PrincipalSecurityContext } from "../../core/security";
+import express from "express";
+import { readSdl } from "@broccoli/sdk/graphql";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+
 import type { ImportServices } from "./app";
 import { createResolvers } from "./graphql";
 import { filesRouter, photoRouter } from "./http";
+import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export { createImportServices, READ_PEOPLE_JSON_SCHEMA } from "./app";
@@ -28,10 +30,10 @@ export type {
 export function importsModule(
   /** Built once by `createModules`, which also gives them to the external agent. */
   services: ImportServices,
-): ModuleManifest {
+): BuiltInModuleManifest {
   return {
     name: "imports",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(services),
     router: (resolveSecurity) =>
       express

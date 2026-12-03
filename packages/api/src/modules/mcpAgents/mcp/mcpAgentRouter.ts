@@ -2,13 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
+import type { Logger } from "@broccoli/sdk";
 
 import {
   type AgentActivityService,
   agentResourceMetadataOf,
   type AgentSecurityResolver,
 } from "../../../core/agentAccess";
-import type { Logger } from "../../../core/logger";
 import type { McpAgentToolService } from "../app";
 import {
   type AgentCaller,

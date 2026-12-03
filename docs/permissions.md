@@ -1,6 +1,6 @@
 # Permissions
 
-Who may do what in Broccoli. Use cases ask their security context; nothing else decides. The code lives in `packages/api/src/core/security`.
+Who may do what in Broccoli. Use cases ask their security context; nothing else decides. The rules live in `packages/sdk/src/security`, and the profiles assigned to users are stored by `packages/api/src/core/security`.
 
 ## Primitives
 

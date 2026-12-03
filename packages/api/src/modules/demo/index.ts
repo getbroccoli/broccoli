@@ -1,16 +1,20 @@
-import { readSdl } from "../../core/graphql";
-import type { ModuleManifest } from "../../core/moduleManifest";
+import { readFileSync } from "node:fs";
+import { readSdl } from "@broccoli/sdk/graphql";
+
 import { createDemoService } from "./app";
 import { createResolvers } from "./graphql";
+import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export { createDemoFillService, createDemoService } from "./app";
 
 /** The sample company an owner can start with instead of importing their people; and exiting it. */
-export function demoModule(dependencies: Parameters<typeof createDemoService>[0]): ModuleManifest {
+export function demoModule(
+  dependencies: Parameters<typeof createDemoService>[0],
+): BuiltInModuleManifest {
   return {
     name: "demo",
-    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql"),
+    typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(createDemoService(dependencies)),
   };
 }

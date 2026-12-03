@@ -1,4 +1,6 @@
-import type { GraphqlContext, Resolvers } from "../../../core/graphql";
+import type { GraphqlContext } from "@broccoli/sdk/graphql";
+
+import type { Resolvers } from "../../../core/graphql";
 import { CHECK_KINDS, FIELDS, INCOMPLETE_REASONS, MANAGER_PROBLEMS } from "./graphqlValues";
 import type { ImportLoaders } from "./loaders";
 
