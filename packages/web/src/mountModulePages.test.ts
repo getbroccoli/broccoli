@@ -107,31 +107,33 @@ it("refuses a module that declares a setup page without a setup step", () => {
   });
 
   expect(() => mountModulePages([expenses])).toThrow(
-    new Error("The web module expenses has a setup page but no setup step with its id"),
+    new Error("The web module expenses has a setup page but no setup step with its id and path"),
   );
 });
 
-it("refuses a module whose setup step id differs from its module id", () => {
-  const expenses = defineWebModule({
-    id: "expenses",
-    parts: {
-      setup: {
-        page: {
-          id: "expenseDefaults",
-          title: "Expenses",
-          path: "/setup/expenses" as ModuleSetupPage["path"],
+it.each([
+  ["expenseDefaults", "/setup/expenses" as ModuleSetupPage["path"]],
+  ["expenses", "/setup/who"],
+] as const)(
+  "refuses setup step %s at %s for the expenses module's /setup/expenses page",
+  (id, path) => {
+    const expenses = defineWebModule({
+      id: "expenses",
+      parts: {
+        setup: {
+          page: { id, title: "Expenses", path },
+          finishInput: () => ({}),
+          forget: () => {},
         },
-        finishInput: () => ({}),
-        forget: () => {},
       },
-    },
-    pages: [{ frame: "setup", path: "/expenses", component: () => null }],
-  });
+      pages: [{ frame: "setup", path: "/expenses", component: () => null }],
+    });
 
-  expect(() => mountModulePages([expenses])).toThrow(
-    new Error("The web module expenses has a setup page but no setup step with its id"),
-  );
-});
+    expect(() => mountModulePages([expenses])).toThrow(
+      new Error("The web module expenses has a setup page but no setup step with its id and path"),
+    );
+  },
+);
 
 it("refuses to mount module pages a second time", () => {
   expect(() => mountModulePages([reports])).toThrow(new Error("Module pages are mounted once"));
