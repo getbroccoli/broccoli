@@ -1,8 +1,7 @@
-import type { ReactNode } from "react";
 import { useQuery } from "@broccoli/web-sdk/data";
 import { CalendarPlus, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@broccoli/web-sdk/router";
-import { useDeferredValue, useState } from "react";
+import { type ReactNode, useDeferredValue, useState } from "react";
 import { companyToday } from "@broccoli/web-sdk/terms";
 import { Button, Input } from "@broccoli/web-sdk/ui";
 

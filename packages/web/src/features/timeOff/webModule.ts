@@ -17,7 +17,7 @@ import { LeaveYearNote } from "./PersonTerms/LeaveYearNote";
 import { ownRulesChangeSentence } from "./PersonTerms/ownRulesHistoryText";
 import { allowanceNote } from "./PersonTerms/ownRulesText";
 import { clearTimeOffSetup, readTimeOffSetup } from "./SetUpTimeOff/timeOffChoice";
-import { TimeOffStepPage } from "./SetUpTimeOff/TimeOffStep";
+import { TimeOffStepPage } from "./SetUpTimeOff/TimeOffStepPage";
 import { TimeOffPage } from "./TimeOffPage";
 import { TimeOffSettingsPage } from "./TimeOffSettings/TimeOffSettingsPage";
 import { TimeOffTypeStackPage } from "./TimeOffSettings/TimeOffTypeStackPage";

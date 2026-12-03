@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import { Outlet } from "@broccoli/web-sdk/router";
+import type { ReactNode } from "react";
 
 import { TimeOffSettings } from "./TimeOffSettings";
 
