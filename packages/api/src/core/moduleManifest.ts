@@ -4,6 +4,7 @@ import type { ModuleManifest } from "@broccoli/sdk/module";
 import type { EmployeeDirectory } from "@broccoli/sdk/security";
 
 import type { AgentSecurityResolver } from "./agentAccess";
+import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
 import type { RecordTypeRegistry } from "./records";
 import type { SecurityResolver } from "./security";
@@ -13,6 +14,8 @@ import type { SecurityResolver } from "./security";
  * add as well.
  */
 export interface BuiltInModuleManifest extends ModuleManifest {
+  /** Checked against the whole schema's generated resolver types. */
+  resolvers?: Resolvers;
   /** The record types the module owns that keep history: who may read it and how to load them. */
   recordTypes?: RecordTypeRegistry;
   /**

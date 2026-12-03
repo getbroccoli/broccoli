@@ -28,7 +28,7 @@
       "src/modules/*",
       "src/utils"
     ],
-    "src/modules/bankHolidays": ["src/core/*", "!src/core/server"],
+    "src/modules/bankHolidays": [],
     "src/modules/company": [
       "src/core/*",
       "!src/core/server",
@@ -82,6 +82,7 @@
     "src/core/server": ["src/core/*"],
     "src/core/moduleManifest": [
       "src/core/agentAccess",
+      "src/core/graphql",
       "src/core/instance",
       "src/core/records",
       "src/core/security"

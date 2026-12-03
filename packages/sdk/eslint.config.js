@@ -13,6 +13,10 @@ export default defineConfig(eslintConfig(import.meta.dirname), {
             group: ["@broccoli/api", "@broccoli/api/*", "@broccoli/module-*"],
             message: "The SDK imports neither the API nor a module: they build on it.",
           },
+          {
+            group: ["@broccoli/sdk", "@broccoli/sdk/*"],
+            message: "Import another SDK entry by its relative path, so importRules.json applies.",
+          },
         ],
       },
     ],

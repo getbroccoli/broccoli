@@ -1,16 +1,10 @@
 import { defineConfig } from "tsdown";
 
+import packageJson from "./package.json" with { type: "json" };
+
 export default defineConfig({
-  entry: [
-    "src/index.ts",
-    "src/dates/index.ts",
-    "src/db/index.ts",
-    "src/module/index.ts",
-    "src/events/index.ts",
-    "src/jobs/index.ts",
-    "src/graphql/index.ts",
-    "src/security/index.ts",
-  ],
+  // Every package export, built from the source its `development` condition names.
+  entry: Object.values(packageJson.exports).map(({ development }) => development),
   platform: "node",
   format: "esm",
   // One file per source file, so a class such as `ApplicationError` exists once for every entry.

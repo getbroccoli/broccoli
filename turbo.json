@@ -13,13 +13,13 @@
       "outputs": ["dist/**"]
     },
     "lint": {
-      "dependsOn": ["codegen"]
+      "dependsOn": ["^typecheck", "codegen"]
     },
     "typecheck": {
-      "dependsOn": ["codegen"]
+      "dependsOn": ["^typecheck", "codegen"]
     },
     "test": {
-      "dependsOn": ["codegen"]
+      "dependsOn": ["^typecheck", "codegen"]
     },
     "test:integration": {
       "dependsOn": ["^build", "codegen"],

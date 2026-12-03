@@ -29,8 +29,8 @@ export interface SecretBox {
 }
 
 /**
- * Everything a module contributes to the API. The core iterates over the list of
- * manifests, so adding a module never means editing core code.
+ * What any module contributes to the API; the core iterates over the list of manifests, so adding a
+ * module never means editing core code. Modules built into the API may add more.
  */
 export interface ModuleManifest {
   name: string;
