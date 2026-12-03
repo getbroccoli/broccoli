@@ -4,19 +4,56 @@
 
 ```ts
 
+import { and } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
+import { between } from 'drizzle-orm';
+import { boolean } from 'drizzle-orm/pg-core';
+import { check } from 'drizzle-orm/pg-core';
 import { Column } from 'drizzle-orm';
+import { countDistinct } from 'drizzle-orm';
+import { date } from 'drizzle-orm/pg-core';
+import { desc } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import { foreignKey } from 'drizzle-orm/pg-core';
+import { gte } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
+import { index } from 'drizzle-orm/pg-core';
+import { integer } from 'drizzle-orm/pg-core';
+import { isNotNull } from 'drizzle-orm';
+import { isNull } from 'drizzle-orm';
+import { min } from 'drizzle-orm';
+import { ne } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { numeric } from 'drizzle-orm/pg-core';
+import { or } from 'drizzle-orm';
 import { PgCustomColumnBuilder } from 'drizzle-orm/pg-core';
+import { pgTable } from 'drizzle-orm/pg-core';
 import { SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
+import { text } from 'drizzle-orm/pg-core';
+import { timestamp } from 'drizzle-orm/pg-core';
+import { unique } from 'drizzle-orm/pg-core';
+import { uniqueIndex } from 'drizzle-orm/pg-core';
+import { uuid } from 'drizzle-orm/pg-core';
 
 // @public
 export function afterKeyset(order: KeysetOrder, values: readonly unknown[]): SQL;
 
+export { and }
+
 // @public
 export function anyOf(column: Column, values: Iterable<string>): SQL;
 
+export { asc }
+
 // @public
 export type BeforeCommitHandler = (tx: Tx, events: readonly PublishedEvent[]) => Promise<void>;
+
+export { between }
+
+export { boolean }
+
+export { check }
 
 // @public
 export interface Connection<T> {
@@ -32,8 +69,30 @@ export interface Connection<T> {
     };
 }
 
+export { countDistinct }
+
+export { date }
+
+export { desc }
+
+export { eq }
+
+export { foreignKey }
+
+export { gte }
+
+export { inArray }
+
+export { index }
+
+export { integer }
+
 // @public
 export function isForeignKeyViolation(error: unknown): boolean;
+
+export { isNotNull }
+
+export { isNull }
 
 // @public
 export function isUniqueViolation(error: unknown, constraint: string): boolean;
@@ -82,8 +141,16 @@ export type KeysetOrder = readonly KeysetColumn[] & {
 // @public
 export function keysetOrder(sort: KeysetColumn[], id: SQL, descending: boolean): KeysetOrder;
 
+export { min }
+
+export { ne }
+
 // @public
 export function nullsLast(text: SQL, descending: boolean): KeysetColumn[];
+
+export { numeric }
+
+export { or }
 
 // @public
 export function orderByKeyset(order: KeysetOrder): SQL[];
@@ -104,6 +171,14 @@ export interface PageArgs {
     // (undocumented)
     first?: number;
 }
+
+export { pgTable }
+
+export { sql }
+
+export { text }
+
+export { timestamp }
 
 // @public
 export type Transact = <T>(work: (tx: Tx) => Promise<T>, options?: {
@@ -130,6 +205,12 @@ export interface Tx {
     readonly hop: number;
     publish<Type extends EventType>(type: Type, payload: DomainEvents[Type]): void;
 }
+
+export { unique }
+
+export { uniqueIndex }
+
+export { uuid }
 
 // (No @packageDocumentation comment for this package)
 

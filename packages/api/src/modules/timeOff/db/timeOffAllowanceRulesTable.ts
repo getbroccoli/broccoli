@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import {
   check,
   foreignKey,
@@ -6,11 +5,12 @@ import {
   integer,
   numeric,
   pgTable,
+  sql,
   text,
   unique,
   uniqueIndex,
   uuid,
-} from "drizzle-orm/pg-core";
+} from "@broccoli/sdk/db";
 
 import { timeOffPolicyVersions } from "./timeOffPolicyVersionsTable";
 

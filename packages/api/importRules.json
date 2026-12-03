@@ -67,7 +67,7 @@
     "src/modules/mcpAgents": ["src/core/*", "!src/core/server", "src/modules/employees"],
     "src/modules/slack": ["src/core/*", "!src/core/server", "src/integrations/slack", "src/utils"],
     "src/modules/system": ["src/core/*", "!src/core/server"],
-    "src/modules/timeOff": ["src/resolvers.gen"],
+    "src/modules/timeOff": [],
     "src/integrations/ai": ["src/utils"],
     "src/integrations/brandLookup": ["src/utils"],
     "src/integrations/mail": ["src/utils"],
@@ -168,6 +168,12 @@
       "src/core/records",
       "src/core/tasks"
     ]
+  },
+  "allowedPackages": {
+    "src/modules/timeOff": ["@broccoli/sdk", "@broccoli/sdk/*", "big.js", "dataloader", "zod"]
+  },
+  "allowedTestPackages": {
+    "src/modules/timeOff": ["fast-check", "vitest"]
   },
   "layers": {
     "domain": ["helpers"],

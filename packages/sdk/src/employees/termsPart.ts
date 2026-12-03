@@ -3,6 +3,7 @@ import type { Orm, Tx } from "../db";
 import type { SecurityContext } from "../security";
 
 import type { AssignmentOwner } from "./assignment";
+import type { TermsMovePreview } from "./employeesHandle";
 
 /** Another module's part of a set of terms, such as time off rules: locked, copied and published with them; that module fills it. */
 export interface TermsPartPort {
@@ -52,4 +53,13 @@ export interface TermsPartPublish {
     tx: Tx,
     input: { owners: readonly AssignmentOwner[]; from: CalendarDate; weekEmployeeIds: string[] },
   ): Promise<Record<string, number>>;
+}
+
+/** What another module's fields on a person's employment terms read from them. */
+export interface EmploymentTermsBase {
+  employeeId: string;
+  /** Set on a preview: the move the terms are read as if after. */
+  move?: TermsMovePreview;
+  /** Set on a preview: the date versions are read from. */
+  from?: CalendarDate;
 }

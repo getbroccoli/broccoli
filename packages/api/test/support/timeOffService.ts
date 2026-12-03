@@ -16,7 +16,7 @@ import {
   createTimeOffSetupService,
   createTimeOffService,
   createWhosOutService,
-  timeOffModule,
+  timeOffManifest,
 } from "../../src/modules/timeOff";
 import { employeeTerms } from "../../src/modules/employees/db";
 import {
@@ -257,7 +257,7 @@ export async function readTermsPolicyVersions(orm: Orm, termsId: string) {
 export function transactWithTimeOffEvents(orm: Orm, { today }: { today?: string } = {}): Transact {
   const eventBus = createEventBus(createLogger("silent"));
   eventBus.subscribe(
-    timeOffModule({
+    timeOffManifest({
       orm,
       employees: employeesHandle(orm),
       records: recordsHandle(orm),

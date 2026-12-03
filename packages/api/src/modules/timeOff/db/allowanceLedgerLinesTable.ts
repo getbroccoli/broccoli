@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import {
   check,
   date,
@@ -6,10 +5,11 @@ import {
   index,
   numeric,
   pgTable,
+  sql,
   text,
   timestamp,
   uuid,
-} from "drizzle-orm/pg-core";
+} from "@broccoli/sdk/db";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 
 import { allowances } from "./allowancesTable";

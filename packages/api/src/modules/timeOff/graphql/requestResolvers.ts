@@ -3,7 +3,7 @@ import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql"
 import type { Employees } from "@broccoli/sdk/employees";
 import type { Task, Tasks } from "@broccoli/sdk/tasks";
 
-import type { Resolvers, ResolversTypes } from "../../../resolvers.gen";
+import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import type { StoredTimeOff, TimeOffRequestService } from "../app";
 import { dayCount } from "../domain";
 import { toBookingInput } from "./bookingResolvers";

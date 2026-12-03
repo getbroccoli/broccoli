@@ -107,6 +107,14 @@ export interface EmploymentPeriod {
 }
 
 // @public
+export interface EmploymentTermsBase {
+    // (undocumented)
+    employeeId: string;
+    from?: CalendarDate;
+    move?: TermsMovePreview;
+}
+
+// @public
 export function existingTerms(employees: Pick<TrustedEmployees, "readTermsMemberIds">, id: string): Promise<string>;
 
 // @public

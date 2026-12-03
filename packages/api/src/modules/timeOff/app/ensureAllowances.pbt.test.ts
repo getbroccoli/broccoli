@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql } from "@broccoli/sdk/db";
 import fc from "fast-check";
 import { addDays } from "@broccoli/sdk/dates";
 

@@ -1,5 +1,4 @@
-import { sql } from "drizzle-orm";
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, pgTable, sql, text, timestamp, uuid } from "@broccoli/sdk/db";
 
 import { timeOffTypes } from "./timeOffTypesTable";
 

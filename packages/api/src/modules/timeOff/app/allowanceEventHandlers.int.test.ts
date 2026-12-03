@@ -1,7 +1,6 @@
-import { sql } from "drizzle-orm";
+import { ormOf, sql } from "@broccoli/sdk/db";
 import { assert } from "vitest";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
-import { ormOf } from "@broccoli/sdk/db";
 
 import {
   employeeRepository,

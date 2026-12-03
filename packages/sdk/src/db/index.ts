@@ -1,4 +1,36 @@
 // Public values.
+// Drizzle's query and table builders, which modules reach only through the SDK.
+export {
+  and,
+  asc,
+  between,
+  countDistinct,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  min,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
+export {
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 export { anyOf } from "./anyOf";
 export { jsonb } from "./jsonb";
 export { afterKeyset, keysetOrder, nullsLast, orderByKeyset } from "./keyset";
