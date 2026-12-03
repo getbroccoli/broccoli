@@ -1,8 +1,15 @@
 import { readFileSync } from "node:fs";
-import { readSdl } from "@broccoli/sdk/graphql";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import type { AgentToolPart } from "@broccoli/sdk/agents";
+import type { Decisions } from "@broccoli/sdk/ai";
+import type { Approvals } from "@broccoli/sdk/approvals";
+import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
+import type { Tx } from "@broccoli/sdk/db";
+import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
+import { type PerRequest, readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDefinition, ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import type { RecordTypeRegistration, RecordTypeRegistry, Records } from "@broccoli/sdk/records";
+import type { Tasks } from "@broccoli/sdk/tasks";
 
 import {
   createAiSettingsService,
@@ -21,7 +28,7 @@ import { perRequest } from "../core/graphql";
 import { createRecordsHandle, recordsManifest } from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
-import { createDemoFillService, demoModule } from "./demo";
+import { createDemoFillService, type DemoPart, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
   createEmployeeSetupService,
@@ -35,7 +42,7 @@ import {
   employeesModule,
 } from "./employees";
 import { externalAgentsModule } from "./externalAgents";
-import { createImportServices, importsModule } from "./imports";
+import { createImportServices, importsModule, type SetupPart } from "./imports";
 import { mcpAgentsModule } from "./mcpAgents";
 import {
   createProcessService,
@@ -53,11 +60,41 @@ import {
   tasksModule,
 } from "../core/tasks";
 import { collectRegistrations } from "../utils";
-import { timeOffModule } from "./timeOff";
 
-/** The modules a build may leave out, and whether this build has each. */
-export interface EnabledModules {
-  timeOff: boolean;
+/** A module a build may leave out, as the server lists it. */
+export interface OptionalModule {
+  definition: ModuleDefinition<OptionalModuleDependencies, OptionalModuleContribution>;
+}
+
+/** What an optional module's `create` may take: the core's services and its hosts' handles. */
+export type OptionalModuleDependencies = ModuleDependencies & {
+  employees: Employees;
+  bankHolidays: BankHolidays;
+  approvals: Approvals;
+  tasks: Tasks;
+  records: Records;
+  decisions: Decisions;
+  perRequest: PerRequest;
+  /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
+  readSdl: (moduleUrl: string, path: string) => string;
+};
+
+/** What an optional module adds: its manifest, its record types and its parts of the modules it extends. */
+export interface OptionalModuleContribution extends ModuleManifest {
+  recordTypes?: RecordTypeRegistry;
+  parts: {
+    setup: SetupPart;
+    demo: DemoPart;
+    reset: ResetPart;
+    termsPart: TermsPartPort;
+    agentTools: AgentToolPart;
+  };
+}
+
+/** A module's part of a workspace reset: what it locks first, and how it clears its data once the people are gone. */
+export interface ResetPart {
+  lock(ctx: SecurityContext, tx: Tx): Promise<void>;
+  reset(ctx: SecurityContext, tx: Tx): Promise<void>;
 }
 
 const employeeSetup = createEmployeeSetupService();
@@ -73,7 +110,7 @@ export interface ModuleSettings {
   /** Resend's API, for an owner who chose to send email with their Resend key. */
   resendApiUrl: string;
   /** The modules this build runs, of those it may leave out. */
-  enabledModules: EnabledModules;
+  modules: readonly OptionalModule[];
 }
 
 /** Every module of the API, each given only the dependencies it uses. */
@@ -87,7 +124,7 @@ export function createModules(
     openRouter,
     broccoliAiUrl,
     resendApiUrl,
-    enabledModules,
+    modules,
   }: ModuleSettings,
 ): Modules {
   // Built once: the Slack module serves it and the import reads Slack through it.
@@ -107,27 +144,26 @@ export function createModules(
   const approvals = createApprovalService({
     processes: { cancelRunOfRecord: (tx, cancel) => processes.cancelRunOfRecord(tx, cancel) },
   });
-  const timeOff = enabledModules.timeOff
-    ? timeOffModule.create({
-        ...core,
-        employees,
-        bankHolidays,
-        approvals,
-        tasks,
-        records,
-        decisions: aiSettings.decisions,
-        perRequest,
-        readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
-      })
-    : null;
+  const optionalModules = modules.map(({ definition }) =>
+    definition.create({
+      ...core,
+      employees,
+      bankHolidays,
+      approvals,
+      tasks,
+      records,
+      decisions: aiSettings.decisions,
+      perRequest,
+      readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
+    }),
+  );
   // What the optional modules the build runs add to the modules they extend.
-  const moduleParts = timeOff ? [timeOff.parts] : [];
+  const moduleParts = optionalModules.map(({ parts }) => parts);
   // The record types a process may run on, registered by the modules that own them.
-  const recordTypes: Record<string, RecordTypeRegistration> = {
-    employee: employeeRecordType(core.orm),
-    task: taskRecordType(core.orm),
-    ...timeOff?.recordTypes,
-  };
+  const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
+    { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
+    ...optionalModules.flatMap((module) => (module.recordTypes ? [module.recordTypes] : [])),
+  ]);
   const notificationPeople = createNotificationPeopleAdapter(core);
   const system = PrincipalSecurityContext.system();
   const notifications = createNotifications({
@@ -221,7 +257,7 @@ export function createModules(
       tasks,
       toolParts: moduleParts.map(({ agentTools }) => agentTools),
     }),
-    ...(timeOff ? [timeOff] : []),
+    ...optionalModules,
     tasksModule({ orm: core.orm, tasks }),
     processesModule({ logger: core.logger, processes }),
     notificationsModule({ logger: core.logger, notifications }),

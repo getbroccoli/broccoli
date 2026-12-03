@@ -5,18 +5,21 @@ import { NO_SETUP_INVITES, type SetupChoices, type SetupInvite } from "../../src
 import { type AddApprovedPeople } from "../../src/core/instance/app";
 import { TestSeed } from "./testSeed";
 import { SYSTEM } from "./testSecurityContext";
-import { transactWithTimeOffEvents } from "./timeOffService";
+import type { ModuleTestParts } from "./moduleTestParts";
 import { importServices } from "./services";
+import { testTransactor } from "./testTransactor";
 import { owners } from "./statelessServices";
 
-/** Finishes the account step with the real owner and import operations. */
+/** Finishes the account step with the real owner and import operations, and what optional modules add. */
 export async function finishSelfHostedSetup(
   orm: Orm,
   choices: Partial<SetupChoices> = {},
+  moduleParts: ModuleTestParts = {},
 ): Promise<SetupInvite[]> {
   await new TestSeed(orm).setupSession({ expiresAt: new Date("2026-01-04T12:00:00Z") });
-  const { invites } = await transactWithTimeOffEvents(orm)((tx) =>
-    createSetupOwner(tx, importServices(orm).addApprovedPeople, choices),
+  const transact = moduleParts.transact ?? testTransactor(orm);
+  const { invites } = await transact((tx) =>
+    createSetupOwner(tx, importServices(orm, moduleParts).addApprovedPeople, choices),
   );
   return invites;
 }

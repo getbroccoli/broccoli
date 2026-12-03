@@ -1,0 +1,28 @@
+{
+  "elements": {
+    "src": [],
+    "test/support": ["src", "src/db", "src/domain"]
+  },
+  "allowedPackages": {
+    "src": ["@broccoli/sdk", "@broccoli/sdk/*", "big.js", "dataloader", "zod"]
+  },
+  "allowedTestPackages": {
+    "src": ["fast-check", "vitest"]
+  },
+  "layers": {
+    "domain": ["helpers"],
+    "helpers": [],
+    "db": ["domain", "helpers"],
+    "ports": ["domain", "helpers"],
+    "app": ["db", "domain", "helpers", "ports"],
+    "adapters": ["app", "db", "domain", "helpers"],
+    "graphql": ["app", "domain", "helpers", "http"],
+    "http": ["app", "domain", "helpers", "jwt"],
+    "mcp": ["app", "domain", "helpers"],
+    "betterAuth": ["app", "domain", "helpers", "jwt"],
+    "jwt": ["domain", "helpers"]
+  },
+  "testsMayImport": {
+    "*": ["test/support"]
+  }
+}

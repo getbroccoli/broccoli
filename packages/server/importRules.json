@@ -1,6 +1,18 @@
 {
   "elements": {
-    "src/main": ["src/enabledModules"],
-    "src/enabledModules": []
+    "src/main": ["src/enabledModules", "src/modules"],
+    "src/modules": ["src/enabledModules"],
+    "src/enabledModules": [],
+    "test/support": ["src/enabledModules", "src/modules"],
+    "test/demo": [],
+    "test/e2e": [],
+    "test/employees": [],
+    "test/instance": [],
+    "test/mcpAgents": [],
+    "test/system": [],
+    "test/tasks": []
+  },
+  "testsMayImport": {
+    "*": ["test/support"]
   }
 }

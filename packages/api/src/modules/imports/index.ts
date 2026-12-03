@@ -14,7 +14,7 @@ export { createImportServices, READ_PEOPLE_JSON_SCHEMA } from "./app";
 export { EXTERNAL_AGENT_FILE_PROGRESS, parseReadPeople, parseStaffFileName } from "./domain";
 
 // Public types.
-export type { ImportServices, ReadPeopleOutcome } from "./app";
+export type { ImportServices, ReadPeopleOutcome, SetupPart } from "./app";
 export type {
   AnsweredMapping,
   ExternalAgentParseFileWay,

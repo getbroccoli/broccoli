@@ -11,6 +11,12 @@
     ".": {
       "development": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "development": "./test/support/index.ts"
+    },
+    "./testing/globalSetup": {
+      "development": "./test/support/globalSetup.ts"
     }
   },
   "files": [
@@ -24,7 +30,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=2 --passWithNoTests",
     "test:integration": "vitest run --maxWorkers=2 -c vitest.integration.config.ts",
-    "test:e2e": "vitest run --maxWorkers=2 -c vitest.e2e.config.ts",
     "test:pbt": "vitest run -c vitest.pbt.config.ts",
     "test:load": "vitest run -c vitest.load.config.ts",
     "eval": "vitest run -c vitest.eval.config.ts",
@@ -33,6 +38,7 @@
   "devDependencies": {
     "@broccoli/config": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
+    "@graphql-codegen/schema-ast": "6.1.1",
     "@graphql-codegen/typescript": "6.1.0",
     "@graphql-codegen/typescript-resolvers": "6.1.0",
     "@types/big.js": "7.0.0",

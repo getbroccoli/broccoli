@@ -13,7 +13,6 @@ test.for(
       "location.update",
       "company.name",
     ].map((entry) => ({ entry, limit: 100 })),
-    ...["type.create", "type.change"].map((entry) => ({ entry, limit: 60 })),
     ...["create", "update"].flatMap((operation) =>
       ["firstName", "lastName", "email", "jobTitle"].map((field) => ({
         entry: `employee.${operation}.${field}`,

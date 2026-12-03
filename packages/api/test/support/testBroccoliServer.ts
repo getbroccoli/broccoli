@@ -7,7 +7,7 @@ import type { Logger } from "@broccoli/sdk";
 import type { Deployment } from "../../src/core/env";
 import { createLogger } from "../../src/core/logger";
 import { startServer, type RunningServer } from "../../src/core/server";
-import { createModules, type EnabledModules } from "../../src/modules";
+import { createModules, type OptionalModule } from "../../src/modules";
 
 export interface Readiness {
   httpStatus: number;
@@ -15,10 +15,17 @@ export interface Readiness {
 }
 
 const STARTUP_TIMEOUT_MS = 10_000;
+let runModules: readonly OptionalModule[] = [];
+
+/** Sets the optional modules every test server of this run starts with, as a composition package lists them. */
+export function startServersWith(modules: readonly OptionalModule[]): void {
+  runModules = modules;
+}
 const POLL_INTERVAL_MS = 25;
 
 export interface TestBroccoliServerOptions {
-  enabledModules?: EnabledModules;
+  /** The optional modules this build runs; those of `startServersWith` by default. */
+  modules?: readonly OptionalModule[];
   /** Captures application logs when a test checks what a failure exposes. */
   logger?: Logger;
   webDir?: string;
@@ -42,7 +49,7 @@ export interface TestBroccoliServerOptions {
 export async function startTestBroccoliServer(
   databaseUrl: string,
   {
-    enabledModules = { timeOff: true },
+    modules = runModules,
     logger = createLogger("silent"),
     webDir,
     dataDir,
@@ -77,7 +84,7 @@ export async function startTestBroccoliServer(
     logger,
     (core) =>
       createModules(core, {
-        enabledModules,
+        modules,
         deployment,
         brandLookupUrl,
         broccoliAiUrl,

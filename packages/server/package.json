@@ -4,23 +4,38 @@
   "private": true,
   "type": "module",
   "description": "Starts Broccoli: the API with the modules this build runs.",
+  "imports": {
+    "#test/support": "./test/support/index.ts"
+  },
   "files": [
     "dist"
   ],
   "scripts": {
     "build": "tsdown",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:integration": "vitest run --maxWorkers=2 -c vitest.integration.config.ts",
+    "test:e2e": "vitest run --maxWorkers=2 -c vitest.e2e.config.ts",
+    "test:pbt": "vitest run -c vitest.pbt.config.ts"
   },
   "devDependencies": {
     "@broccoli/config": "workspace:*",
+    "@broccoli/sdk": "workspace:*",
     "@types/node": "24.19.1",
+    "@types/pg": "8.23.1",
+    "drizzle-orm": "0.45.3",
     "eslint": "10.12.0",
+    "fast-check": "4.3.0",
+    "graphql": "16.14.2",
+    "pg": "8.23.1",
+    "sharp": "0.35.5",
     "tsdown": "0.23.0",
     "tsx": "4.23.15",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
   },
   "dependencies": {
-    "@broccoli/api": "workspace:*"
+    "@broccoli/api": "workspace:*",
+    "@broccoli/module-time-off": "workspace:*"
   }
 }

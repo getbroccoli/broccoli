@@ -1,4 +1,5 @@
 import type { Orm } from "@broccoli/sdk/db";
+import type { TermsPartPort } from "@broccoli/sdk/employees";
 
 import { createLogger } from "../../src/core/logger";
 import { createRecordCloneService } from "../../src/core/records";
@@ -7,8 +8,11 @@ import { calendarDate } from "./calendarDate";
 import { termsService } from "./termsService";
 import { testTransactor } from "./testTransactor";
 
-/** Cloning records as startup wires it for terms, with every module on the supplied date. */
-export function recordCloneService(orm: Orm, { today }: { today: string }) {
+/** Cloning records as startup wires it for terms, with the parts optional modules add, on the supplied date. */
+export function recordCloneService(
+  orm: Orm,
+  { today, termsParts = [] }: { today: string; termsParts?: readonly TermsPartPort[] },
+) {
   return createRecordCloneService({
     orm,
     transact: testTransactor(orm),
@@ -16,7 +20,7 @@ export function recordCloneService(orm: Orm, { today }: { today: string }) {
     registry: {
       terms: {
         ...termsRecordType(orm, () => calendarDate(today)),
-        clone: termsService(orm, { today }).cloneTerms,
+        clone: termsService(orm, { today, termsParts }).cloneTerms,
       },
     },
   });

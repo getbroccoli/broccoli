@@ -117,6 +117,9 @@ importers:
       '@graphql-codegen/cli':
         specifier: 7.4.3
         version: 7.4.3(@types/node@24.19.1)(graphql@16.14.2)(supports-color@8.1.1)(typescript@6.0.3)
+      '@graphql-codegen/schema-ast':
+        specifier: 6.1.1
+        version: 6.1.1(graphql@16.14.2)
       '@graphql-codegen/typescript':
         specifier: 6.1.0
         version: 6.1.0(graphql@16.14.2)
@@ -185,6 +188,64 @@ importers:
         specifier: 5.0.3
         version: 5.0.3(@types/node@24.19.1)(vite@8.3.4(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/module-time-off:
+    dependencies:
+      '@broccoli/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      big.js:
+        specifier: 7.0.1
+        version: 7.0.1
+      dataloader:
+        specifier: 2.2.3
+        version: 2.2.3
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@broccoli/api':
+        specifier: workspace:*
+        version: link:../api
+      '@broccoli/config':
+        specifier: workspace:*
+        version: link:../config
+      '@graphql-codegen/cli':
+        specifier: 7.4.3
+        version: 7.4.3(@types/node@24.19.1)(graphql@16.14.2)(supports-color@8.1.1)(typescript@6.0.3)
+      '@graphql-codegen/typescript':
+        specifier: 6.1.0
+        version: 6.1.0(graphql@16.14.2)
+      '@graphql-codegen/typescript-resolvers':
+        specifier: 6.1.0
+        version: 6.1.0(graphql@16.14.2)
+      '@types/big.js':
+        specifier: 7.0.0
+        version: 7.0.0
+      '@types/node':
+        specifier: 24.19.1
+        version: 24.19.1
+      drizzle-kit:
+        specifier: 0.31.11
+        version: 0.31.11
+      eslint:
+        specifier: 10.12.0
+        version: 10.12.0(jiti@2.7.0)(supports-color@8.1.1)
+      fast-check:
+        specifier: 4.3.0
+        version: 4.3.0
+      graphql:
+        specifier: 16.14.2
+        version: 16.14.2
+      tsdown:
+        specifier: 0.23.0
+        version: 0.23.0(tsx@4.23.15)(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.3
+        version: 5.0.3(@types/node@24.19.1)(vite@8.3.4(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/sdk:
     dependencies:
       '@graphql-tools/utils':
@@ -239,16 +300,40 @@ importers:
       '@broccoli/api':
         specifier: workspace:*
         version: link:../api
+      '@broccoli/module-time-off':
+        specifier: workspace:*
+        version: link:../module-time-off
     devDependencies:
       '@broccoli/config':
         specifier: workspace:*
         version: link:../config
+      '@broccoli/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      drizzle-orm:
+        specifier: 0.45.3
+        version: 0.45.3(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.1)
       eslint:
         specifier: 10.12.0
         version: 10.12.0(jiti@2.7.0)(supports-color@8.1.1)
+      fast-check:
+        specifier: 4.3.0
+        version: 4.3.0
+      graphql:
+        specifier: 16.14.2
+        version: 16.14.2
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@24.19.1)
       tsdown:
         specifier: 0.23.0
         version: 0.23.0(tsx@4.23.15)(typescript@6.0.3)
@@ -258,6 +343,9 @@ importers:
       typescript:
         specifier: 6.0.3
         version: 6.0.3
+      vitest:
+        specifier: 5.0.3
+        version: 5.0.3(@types/node@24.19.1)(vite@8.3.4(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/web:
     dependencies:

@@ -36,13 +36,7 @@
       "src/integrations/brandLookup",
       "src/utils"
     ],
-    "src/modules/demo": [
-      "src/core/*",
-      "!src/core/server",
-      "src/modules/employees",
-      "src/modules/timeOff",
-      "src/utils"
-    ],
+    "src/modules/demo": ["src/core/*", "!src/core/server", "src/modules/employees", "src/utils"],
     "src/modules/employees": [
       "src/core/*",
       "!src/core/server",
@@ -67,7 +61,6 @@
     "src/modules/mcpAgents": ["src/core/*", "!src/core/server", "src/modules/employees"],
     "src/modules/slack": ["src/core/*", "!src/core/server", "src/integrations/slack", "src/utils"],
     "src/modules/system": ["src/core/*", "!src/core/server"],
-    "src/modules/timeOff": [],
     "src/integrations/ai": ["src/utils"],
     "src/integrations/brandLookup": ["src/utils"],
     "src/integrations/mail": ["src/utils"],
@@ -141,11 +134,8 @@
       "src/modules/slack/db",
       "src/core/tasks/db",
       "src/core/tasks/domain",
-      "src/modules/timeOff/db",
-      "src/modules/timeOff/domain",
       "src/utils"
     ],
-    "test/e2e": ["src/core/db", "src/core/logger", "src/core/server", "test/support"],
     "src/core/tasks": [
       "src/integrations/mail",
       "src/core/graphql",
@@ -168,12 +158,6 @@
       "src/core/records",
       "src/core/tasks"
     ]
-  },
-  "allowedPackages": {
-    "src/modules/timeOff": ["@broccoli/sdk", "@broccoli/sdk/*", "big.js", "dataloader", "zod"]
-  },
-  "allowedTestPackages": {
-    "src/modules/timeOff": ["fast-check", "vitest"]
   },
   "layers": {
     "domain": ["helpers"],
