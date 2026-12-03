@@ -55,13 +55,15 @@ import {
   timeOffModule,
   timeOffParts,
 } from "./timeOff";
-import type { EnabledModules } from "./enabledModules";
 
-export { ENABLED_MODULES, type EnabledModules } from "./enabledModules";
+/** The modules a build may leave out, and whether this build has each. */
+export interface EnabledModules {
+  timeOff: boolean;
+}
 
 const employeeSetup = createEmployeeSetupService();
 
-/** Settings that only some modules need, read from the environment by `main.ts`. */
+/** Settings that only some modules need, given by the server's `main.ts`. */
 export interface ModuleSettings {
   deployment: Deployment;
   brandLookupUrl: string | null;

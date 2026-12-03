@@ -1,0 +1,6 @@
+{
+  "elements": {
+    "src/main": ["src/enabledModules"],
+    "src/enabledModules": []
+  }
+}
