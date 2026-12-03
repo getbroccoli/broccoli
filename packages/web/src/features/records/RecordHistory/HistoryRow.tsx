@@ -1,10 +1,9 @@
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
+import { Button, cn } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { authorName, causeLabel, type HistoryLine, shownValues, summaryOf } from "./historyLines";
 import type { RecordDescription } from "../recordDescription";

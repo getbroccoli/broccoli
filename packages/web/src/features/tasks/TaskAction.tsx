@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
+import { Button, buttonVariants } from "@broccoli/web-sdk/ui";
 
-import { Button, buttonVariants } from "@/components/ui/button";
 import { t } from "@/i18n";
 
 import type { TaskRow } from "./taskText";

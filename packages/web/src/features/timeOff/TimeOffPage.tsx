@@ -1,12 +1,11 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
 import { CalendarPlus, CaretLeft, CaretRight } from "@phosphor-icons/react";
-import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
+import { useNavigate, useRouteContext, useSearch } from "@broccoli/web-sdk/router";
 import { useDeferredValue, useState } from "react";
+import { companyToday } from "@broccoli/web-sdk/terms";
+import { Button, Input } from "@broccoli/web-sdk/ui";
 
 import { WhosOutDocument, WorkspaceMenuDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { companyToday } from "@/features/termsDisplay";
 
 import { BookingDetailsDialog } from "./BookingDetailsDialog";
 import { BookTimeOffDialog } from "./BookTimeOffDialog";

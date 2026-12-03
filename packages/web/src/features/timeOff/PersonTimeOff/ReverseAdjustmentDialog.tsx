@@ -1,11 +1,6 @@
 import { useId, useState } from "react";
 import { toast } from "sonner";
-
-import {
-  AllowanceHistoryDocument,
-  ReverseAllowanceAdjustmentDocument,
-} from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,8 +10,13 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Input } from "@/components/ui/input";
+  Input,
+} from "@broccoli/web-sdk/ui";
+
+import {
+  AllowanceHistoryDocument,
+  ReverseAllowanceAdjustmentDocument,
+} from "@/__generated__/graphql";
 import { t } from "../i18n";
 
 import { type AllowanceChange, reverseWords } from "./allowanceHistoryText";

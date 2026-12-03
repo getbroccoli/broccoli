@@ -1,0 +1,26 @@
+{
+  "refusedPackages": ["@broccoli/*", "@broccoli/*/**"],
+  "elements": {
+    "src/agents": [],
+    "src/copy": [],
+    "src/data": [],
+    "src/format": ["src/copy"],
+    "src/graphql": [],
+    "src/i18n": ["src/copy"],
+    "src/module": [
+      "src/agents",
+      "src/people",
+      "src/records",
+      "src/setup",
+      "src/terms",
+      "src/today"
+    ],
+    "src/people": ["src/ui"],
+    "src/records": [],
+    "src/router": [],
+    "src/setup": ["src/graphql"],
+    "src/terms": ["src/copy", "src/format", "src/graphql", "src/people", "src/ui"],
+    "src/today": ["src/copy", "src/format", "src/ui"],
+    "src/ui": ["src/copy", "src/format"]
+  }
+}

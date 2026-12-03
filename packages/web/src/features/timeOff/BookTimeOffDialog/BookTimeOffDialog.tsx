@@ -1,13 +1,12 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
 import { CaretDown } from "@phosphor-icons/react";
 import { useState } from "react";
+import { dateRange } from "@broccoli/web-sdk/format";
+import { companyToday } from "@broccoli/web-sdk/terms";
+import { Button, cn, Dialog, DialogContent, DialogFooter, DialogTitle } from "@broccoli/web-sdk/ui";
 
 import { BookingPeopleDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { modeOf } from "../timeOffRequestText";
-import { companyToday } from "@/features/termsDisplay";
-import { cn } from "@/lib/class-names";
 
 import { BookingSummary } from "./BookingSummary";
 import { DatesPane } from "./DatesPane";
@@ -16,7 +15,6 @@ import { Field } from "./Field";
 import { PersonLine } from "./PersonLine";
 import { TypeMenu } from "./TypeMenu";
 import { WhoPicker } from "./WhoPicker";
-import { dateRange } from "@/lib/formatDate";
 
 import { dialogWords, unpickedMode, modeForType } from "../timeOffText";
 import { useBookingDraft } from "./useBookingDraft";

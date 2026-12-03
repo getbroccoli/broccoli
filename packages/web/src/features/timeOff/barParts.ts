@@ -1,5 +1,6 @@
+import { addDays } from "@broccoli/web-sdk/format";
+
 import type { TimeOffDayPart, WhosOutDayKind } from "@/__generated__/graphql";
-import { addDays } from "@/lib/calendarDay";
 
 /** One day's piece of a booking's bar, with which ends are rounded. */
 export type BarPart = {

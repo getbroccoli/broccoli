@@ -1,10 +1,15 @@
 import { useQuery } from "@apollo/client/react";
 import { X } from "@phosphor-icons/react";
+import {
+  Button,
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  Skeleton,
+} from "@broccoli/web-sdk/ui";
 
 import { EmploymentTermsStackDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
 import { TermsRecord } from "./TermsRecord";

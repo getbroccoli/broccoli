@@ -1,8 +1,8 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { EMPLOYEE_DESCRIPTION } from "./employeeDescription";
 import { employmentTermsFields, historyAreaOf } from "./employeeHistoryArea";

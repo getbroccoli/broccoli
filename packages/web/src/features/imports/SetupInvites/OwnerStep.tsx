@@ -1,8 +1,9 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
+import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
 
 import { SetupOwnerPersonDocument } from "@/__generated__/graphql";
-import { OwnerSetupForm, type SetupInviteSearch, SetupLayout } from "@/features/setup";
+import { OwnerSetupForm, SetupLayout } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { ApprovedPeopleSummary } from "../ApprovedPeopleSummary";

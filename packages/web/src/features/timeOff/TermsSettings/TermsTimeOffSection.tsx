@@ -1,6 +1,13 @@
-import { useQuery } from "@apollo/client/react";
+import { PayloadFailure, usePayloadMutation, useQuery } from "@broccoli/web-sdk/data";
 import { useState } from "react";
 import { toast } from "sonner";
+import {
+  CancelChangeDialog,
+  rowBefore,
+  type SettingsTerms,
+  type TermsSectionProps,
+} from "@broccoli/web-sdk/terms";
+import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 
 import {
   CancelTermsTimeOffChangeDocument,
@@ -9,10 +16,6 @@ import {
   SaveTermsTimeOffStopDocument,
   TermsTimeOffDocument,
 } from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { CancelChangeDialog, rowBefore } from "@/features/termsDisplay";
 
 import { t } from "../i18n";
 import { AddTimeOffTypeDialog } from "../TimeOffSettings";
@@ -21,7 +24,6 @@ import { TimeOffRuleRow } from "./TimeOffRuleRow";
 import type { TermsRulesEdit } from "./useTermsRulesEdit";
 import { RulesEditor } from "../Rules/RulesEditor";
 import { ruleSummary } from "../Rules/rulesText";
-import { type SettingsTerms, type TermsSectionProps } from "@/features/settings";
 
 type Version = TimeOffRow["versions"][number];
 

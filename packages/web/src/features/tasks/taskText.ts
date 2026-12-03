@@ -1,6 +1,7 @@
+import { calendarDayOf, utcDay } from "@broccoli/web-sdk/format";
+
 import type { TaskFieldsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { calendarDayOf, utcDay } from "@/lib/calendarDay";
 
 export type TaskRow = TaskFieldsFragment;
 type Person = NonNullable<TaskRow["askedBy"]>;

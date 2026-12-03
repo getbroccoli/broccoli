@@ -1,16 +1,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { Button, FieldError, Input, Label, OptionCard, SecretField } from "@broccoli/web-sdk/ui";
 
 import {
   SaveMailSettingsDocument,
   type EmailSettingsQuery,
   type MailSource,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { FieldError, OptionCard, SecretField } from "@/components/form";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { t } from "@/i18n";
 
 import { failureOf } from "./failureOf";

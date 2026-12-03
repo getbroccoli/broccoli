@@ -1,6 +1,6 @@
 import { UsersThree } from "@phosphor-icons/react";
+import { Button } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 
 type Props = {

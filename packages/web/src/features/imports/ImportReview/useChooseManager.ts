@@ -1,7 +1,7 @@
 import { toast } from "sonner";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 
 import { ChooseEmployeeManagerDocument, ImportReviewDocument } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
 import { type PersonOption, personName } from "@/features/employees";
 import { t } from "@/i18n";
 

@@ -1,7 +1,6 @@
 import { useState } from "react";
+import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
 import type { ChangeBox } from "./termsDraft";

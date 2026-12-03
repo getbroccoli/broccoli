@@ -1,13 +1,20 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  CancelChangeDialog,
+  cancellableStarts,
+  companyToday,
+  rowOf,
+  splitVersions,
+  TermsRuleRow,
+  versionToEditFrom,
+} from "@broccoli/web-sdk/terms";
 
 import {
   CancelOwnRulesChangeDocument,
   type PersonTerms_TimeOffFragment,
 } from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
-import { CancelChangeDialog, companyToday, splitVersions } from "@/features/termsDisplay";
-import { cancellableStarts, rowOf, TermsRuleRow, versionToEditFrom } from "@/features/employees";
 import { forgetOwnRulesChange } from "../cache";
 import { t } from "../i18n";
 

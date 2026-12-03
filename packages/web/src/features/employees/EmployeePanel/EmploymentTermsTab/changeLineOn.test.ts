@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import type { RuleSource } from "@/__generated__/graphql";
+import { changeLineOn } from "@broccoli/web-sdk/terms";
 
-import { changeLineOn } from "./employmentTermsView";
+import type { RuleSource } from "@/__generated__/graphql";
 
 it("describes the week and bank holidays that change on the move date", () => {
   const line = changeLineOn([englandWeek], [scotlandWeek], moveDate, describeWeek, "not offered");

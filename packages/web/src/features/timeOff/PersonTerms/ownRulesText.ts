@@ -1,4 +1,5 @@
-import { shortDate } from "@/features/termsDisplay";
+import { shortDate } from "@broccoli/web-sdk/terms";
+
 import { t } from "../i18n";
 import { ruleSummary, type RuleText } from "../Rules/rulesText";
 

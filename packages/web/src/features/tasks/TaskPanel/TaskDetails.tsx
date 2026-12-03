@@ -1,16 +1,16 @@
 import { CheckSquare, DotsThree } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
-
-import { Button } from "@/components/ui/button";
+import { Avatar } from "@broccoli/web-sdk/people";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { SheetTitle } from "@/components/ui/sheet";
-import { Avatar } from "@/features/employees";
+  SheetTitle,
+} from "@broccoli/web-sdk/ui";
+
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 

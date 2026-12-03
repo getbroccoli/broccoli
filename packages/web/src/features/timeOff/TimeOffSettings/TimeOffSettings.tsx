@@ -1,10 +1,9 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
 import { Plus } from "@phosphor-icons/react";
 import { useState } from "react";
+import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 
 import { TimeOffSettingsDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "../i18n";
 
 import { AddTimeOffTypeDialog } from "./AddTimeOffTypeDialog";

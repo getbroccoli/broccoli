@@ -1,6 +1,6 @@
 import { Fragment, type Ref } from "react";
+import { Button } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
 import { t } from "../i18n";
 
 import {

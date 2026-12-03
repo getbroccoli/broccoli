@@ -87,5 +87,4 @@ export const settingsEn = {
   "settings.email.testRefused": "The test email was not sent: {reason}",
   "settings.email.testFailed": "The test email could not be sent. Try again.",
   "settings.email.loadFailed": "The email settings could not be loaded.",
-  "settings.email.retry": "Try again",
 } as const;

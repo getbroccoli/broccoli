@@ -1,11 +1,8 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
+import { DEFAULT_SETUP_INVITE_SEARCH, parseSetupInviteSearch } from "@broccoli/web-sdk/setup";
 
 import { OwnerStep } from "@/features/imports";
-import {
-  DEFAULT_SETUP_INVITE_SEARCH,
-  parseSetupInviteSearch,
-  requireSetupPage,
-} from "@/features/setup";
+import { requireSetupPage } from "@/features/setup";
 
 /**
  * The last step of self-hosted setup: the browser holding it creates the owner account,

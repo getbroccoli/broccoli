@@ -1,7 +1,6 @@
 import { useState } from "react";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { t } from "@/i18n";
 
 import { ImportPersonSearch } from "./ImportPersonSearch";

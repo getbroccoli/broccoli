@@ -1,9 +1,9 @@
 import { useState } from "react";
+import { formatCalendarDate } from "@broccoli/web-sdk/format";
+import { Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
 
 import type { EmployeeValueCell_ValueFragment } from "@/__generated__/graphql";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { t } from "@/i18n";
-import { formatCalendarDate } from "@/lib/formatDate";
 
 import { type EmployeeFieldKey, fieldLabel, valuesLabel } from "./employeeFields";
 import { EmployeeValuePopover } from "./EmployeeValuePopover";

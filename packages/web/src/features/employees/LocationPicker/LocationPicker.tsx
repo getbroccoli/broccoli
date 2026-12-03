@@ -1,16 +1,16 @@
 import { useQuery } from "@apollo/client/react";
 import { CaretDown } from "@phosphor-icons/react";
-
-import { LocationPickerDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "@broccoli/web-sdk/ui";
+
+import { LocationPickerDocument } from "@/__generated__/graphql";
 import type { FieldEditorProps } from "@/features/records";
 import { t } from "@/i18n";
 

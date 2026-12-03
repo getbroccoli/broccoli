@@ -1,7 +1,7 @@
 import { toast } from "sonner";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 
 import { DiscardTermsWorkingWeekDocument } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
 import { t } from "@/i18n";
 
 import { TERMS_REFETCH } from "./termsQueries";

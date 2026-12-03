@@ -1,11 +1,8 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
+import { DEFAULT_SETUP_INVITE_SEARCH, parseSetupInviteSearch } from "@broccoli/web-sdk/setup";
 
 import { WhoStep } from "@/features/imports";
-import {
-  DEFAULT_SETUP_INVITE_SEARCH,
-  parseSetupInviteSearch,
-  requireSetupPage,
-} from "@/features/setup";
+import { requireSetupPage } from "@/features/setup";
 
 /** After Approve: which person the owner is, and who gets an invite when setup finishes. */
 export const Route = createFileRoute("/setup/who")({

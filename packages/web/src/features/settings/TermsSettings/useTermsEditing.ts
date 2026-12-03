@@ -1,17 +1,16 @@
 import { useState } from "react";
-
 import {
   companyToday,
   DEFAULT_WEEK,
   splitVersions,
+  type TermsSectionEdit,
   type WeekDraft,
   weekDraftOf,
   weekErrors,
-} from "@/features/termsDisplay";
+} from "@broccoli/web-sdk/terms";
 
 import type { Terms } from "./termsQueries";
 import { useSaveSection } from "./useSaveSection";
-import { type TermsSectionEdit } from "./termsSettingsParts";
 
 /**
  * Editing one set of terms in place: the working week here and each module's section, such as time

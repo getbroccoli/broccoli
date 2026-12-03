@@ -1,7 +1,7 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import { PersonTimeOffDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
 
 import { t } from "../i18n";
 import { TimeOffSection } from "./TimeOffSection";

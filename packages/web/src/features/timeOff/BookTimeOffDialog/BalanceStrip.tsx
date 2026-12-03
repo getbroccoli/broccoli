@@ -1,5 +1,6 @@
+import { cn } from "@broccoli/web-sdk/ui";
+
 import type { DialogMode } from "../timeOffRequestText";
-import { cn } from "@/lib/class-names";
 
 import { balanceLines } from "../timeOffText";
 import { BalanceFigure } from "./BalanceFigure";

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import type { WhosOutQuery } from "@/__generated__/graphql";
-import { cn } from "@/lib/class-names";
 
 import { offCounts } from "../timeOffText";
 import { PersonRow } from "./PersonRow";

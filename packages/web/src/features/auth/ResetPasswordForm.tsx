@@ -2,8 +2,8 @@ import { useForm } from "@tanstack/react-form";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
+import { Button } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
 import { NewPasswordField } from "@/features/setup";
 import { t, type MessageKey } from "@/i18n";
 import { useFragmentToken } from "@/lib/useFragmentToken";

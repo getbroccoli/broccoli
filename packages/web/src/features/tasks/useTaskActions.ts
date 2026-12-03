@@ -1,5 +1,6 @@
 import type { DocumentNode } from "graphql";
 import { toast } from "sonner";
+import { PayloadFailure, useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
 
 import {
   DeleteTaskDocument,
@@ -7,7 +8,6 @@ import {
   type TaskErrorFragment,
   type TaskResultInput,
 } from "@/__generated__/graphql";
-import { PayloadFailure, useCache, usePayloadMutation } from "@/apollo";
 import { t } from "@/i18n";
 
 import { addTaskHistoryLine, forgetStaleTask } from "./cache";

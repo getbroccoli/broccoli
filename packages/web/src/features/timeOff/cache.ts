@@ -1,8 +1,7 @@
-import type { ApolloCache } from "@apollo/client";
+import { type ApolloCache, evictRecord } from "@broccoli/web-sdk/data";
+import { forgetHistory } from "@broccoli/web-sdk/people";
 
 import { TimeOffSettingsDocument } from "@/__generated__/graphql";
-import { evictRecord } from "@/apollo";
-import { forgetHistory } from "@/features/employees";
 
 /**
  * Drops a person's cached time off: who's out for every month read, their figures and requests,

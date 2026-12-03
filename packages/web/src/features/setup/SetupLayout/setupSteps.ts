@@ -1,3 +1,4 @@
+import type { ModuleSetupPage } from "@broccoli/web-sdk/setup";
 import { redirect } from "@tanstack/react-router";
 
 import type { Mode, SetupStep } from "@/__generated__/graphql";
@@ -9,7 +10,7 @@ export type SetupPath =
   | "/setup/ai"
   | "/setup/import"
   | "/setup/import/review"
-  | "/setup/time-off"
+  | ModuleSetupPage["path"]
   | "/setup/who"
   | "/setup"
   | "/setup/ready"
@@ -96,13 +97,6 @@ export interface SetupFlow {
   hasOwner: boolean;
   /** The modules' own pages, after Approve and before Who, in order. */
   modulePages: readonly ModuleSetupPage[];
-}
-
-/** A module's own setup page. */
-export interface ModuleSetupPage {
-  id: string;
-  title: string;
-  path: SetupPath;
 }
 
 /** A setup page: a step's own page, one of its pages, or a module's page. */

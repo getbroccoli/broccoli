@@ -7,7 +7,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@broccoli/web-sdk/ui";
+
 import { t } from "@/i18n";
 
 type Props = {

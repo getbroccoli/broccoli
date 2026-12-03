@@ -2,10 +2,9 @@ import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
+import { BulkBar, Button, DataTable, TableSearchField, TableState } from "@broccoli/web-sdk/ui";
 
 import { EmployeesDocument } from "@/__generated__/graphql";
-import { BulkBar, DataTable, TableSearchField, TableState } from "@/components/dataTable";
-import { Button } from "@/components/ui/button";
 import { InviteDialog } from "@/features/invites";
 import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";

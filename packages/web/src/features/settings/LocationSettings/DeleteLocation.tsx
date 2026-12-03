@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import { DeleteLocationDocument } from "@/__generated__/graphql";
-import { useCache, usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 
 import { forgetLocation } from "../cache";

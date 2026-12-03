@@ -1,10 +1,10 @@
 import { Camera, CircleNotch, ImageSquare, X } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import { RemoveCompanyLogoDocument } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
 import { t, type MessageKey } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { uploadLogo, type UploadLogoResult } from "@/features/company";
 

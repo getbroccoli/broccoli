@@ -9,22 +9,17 @@ import {
 } from "@phosphor-icons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
+import { Button, buttonVariants, cn } from "@broccoli/web-sdk/ui";
 
 import {
   type SetupInviteAudience,
   SetupOwnerPersonDocument,
   SetupAudiencesDocument,
 } from "@/__generated__/graphql";
-import { Button, buttonVariants } from "@/components/ui/button";
 import { personName } from "@/features/employees";
-import {
-  type SetupInviteSearch,
-  SetupLayout,
-  SetupStepForm,
-  useSetupPages,
-} from "@/features/setup";
+import { SetupLayout, SetupStepForm, useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { BackToReview } from "../BackToReview";
 import { ImportPersonSearch } from "../ImportReview/ImportPersonSearch";

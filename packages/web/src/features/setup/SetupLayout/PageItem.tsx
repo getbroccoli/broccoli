@@ -1,7 +1,7 @@
 import { Check } from "@phosphor-icons/react";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import type { PageView } from "./setupSteps";
 

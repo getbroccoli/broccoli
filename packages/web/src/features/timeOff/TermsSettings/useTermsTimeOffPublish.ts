@@ -1,11 +1,10 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
+import { companyToday, type PublishPart, versionOn } from "@broccoli/web-sdk/terms";
 
 import { TermsTimeOffDocument, TermsTimeOffListDocument } from "@/__generated__/graphql";
-import { companyToday, versionOn } from "@/features/termsDisplay";
 
 import { rulesChangeBox, stopChangeBox } from "./termsRulesDraft";
 import type { TimeOffRow } from "./termsTimeOffQueries";
-import { type PublishPart } from "@/features/settings";
 
 /** The terms' unpublished rules and stops, and what publishing them from `startDate` does. */
 export function useTermsTimeOffPublish(termsId: string, startDate: string | null): PublishPart {

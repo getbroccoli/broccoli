@@ -1,5 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { type ReactNode, useState } from "react";
+import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
 
 import {
   type SetupInviteAudience,
@@ -7,7 +8,7 @@ import {
   type SetupPersonFragment,
 } from "@/__generated__/graphql";
 import { toastSentInvites } from "@/features/invites";
-import { finishInputOf, type SetupInviteSearch, setupParts } from "@/features/setup";
+import { finishInputOf, setupParts } from "@/features/setup";
 
 import { type Links, LinksDialog } from "./LinksDialog";
 

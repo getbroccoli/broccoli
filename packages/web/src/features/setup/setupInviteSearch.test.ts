@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
-
-import { parseSetupInviteSearch } from "./setupInviteSearch";
+import { parseSetupInviteSearch } from "@broccoli/web-sdk/setup";
 
 it("keeps the chosen audience and person", () => {
   expect(parseSetupInviteSearch({ audience: "EVERYONE", me: "a@example.com" })).toEqual({

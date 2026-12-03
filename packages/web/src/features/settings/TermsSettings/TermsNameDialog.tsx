@@ -1,6 +1,15 @@
 import { useQuery } from "@apollo/client/react";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+} from "@broccoli/web-sdk/ui";
 
 import {
   CloneTermsDocument,
@@ -8,15 +17,6 @@ import {
   RecordHistoryDocument,
   RenameTermsDocument,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { t } from "@/i18n";
 
 import { nameError } from "./termsNameText";

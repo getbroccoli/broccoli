@@ -1,7 +1,7 @@
-import { t } from "@/i18n";
-import { utcDay } from "@/lib/calendarDay";
+import { utcDay } from "@broccoli/web-sdk/format";
+import { shortDate, type WeekMinutes, weekSummary } from "@broccoli/web-sdk/terms";
 
-import { shortDate, type WeekMinutes, weekSummary } from "@/features/termsDisplay";
+import { t } from "@/i18n";
 
 /** A box in "What changes": the new value, and from when. */
 export type ChangeBox = { title: string; detail: string };

@@ -1,7 +1,6 @@
 import { MagnifyingGlass } from "@phosphor-icons/react";
+import { Button, TableState } from "@broccoli/web-sdk/ui";
 
-import { TableState } from "@/components/dataTable";
-import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 
 export function NoMatchingEmployees({ query, onClear }: { query: string; onClear: () => void }) {

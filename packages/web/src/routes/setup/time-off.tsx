@@ -1,11 +1,8 @@
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
+import { DEFAULT_SETUP_INVITE_SEARCH, parseSetupInviteSearch } from "@broccoli/web-sdk/setup";
 
 import { TimeOffStep } from "@/features/timeOff";
-import {
-  DEFAULT_SETUP_INVITE_SEARCH,
-  parseSetupInviteSearch,
-  requireSetupPage,
-} from "@/features/setup";
+import { requireSetupPage } from "@/features/setup";
 import { requireModule } from "@/lib/modules";
 
 /** After Approve: the terms the owner's people work under, and turning time off on as setup finishes. */

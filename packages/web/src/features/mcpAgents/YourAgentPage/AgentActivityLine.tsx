@@ -1,5 +1,6 @@
+import { cn } from "@broccoli/web-sdk/ui";
+
 import type { YourAgentActivityQuery } from "@/__generated__/graphql";
-import { cn } from "@/lib/class-names";
 
 import { agentActivityLabel } from "../agentActivityLabel";
 import { OutcomeBadge } from "./OutcomeBadge";

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
+import type { HistoryChange } from "@broccoli/web-sdk/people";
 
 import { termsRulesChangeSentence } from "./termsRulesHistoryText";
-import type { HistoryChange } from "@/features/employees";
 
 /** The sentence for a change made on `madeOn`, as terms history asks for it. */
 function termsChangeSentence(change: HistoryChange, madeOn: string) {

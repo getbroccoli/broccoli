@@ -1,6 +1,7 @@
+import { cn } from "@broccoli/web-sdk/ui";
+
 import type { ProcessRunStatus } from "@/__generated__/graphql";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { processRunDetail, type TaskRow } from "../taskText";
 import { SECTION_LABEL } from "../sectionLabel";

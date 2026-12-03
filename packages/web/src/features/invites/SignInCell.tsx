@@ -1,5 +1,6 @@
+import { cn } from "@broccoli/web-sdk/ui";
+
 import type { SignInStatusFragment } from "@/__generated__/graphql";
-import { cn } from "@/lib/class-names";
 
 import { signInLabel } from "./signInStatus";
 

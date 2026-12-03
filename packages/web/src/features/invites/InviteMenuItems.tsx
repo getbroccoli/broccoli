@@ -1,8 +1,8 @@
 import { toast } from "sonner";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { DropdownMenuItem } from "@broccoli/web-sdk/ui";
 
 import { CancelInviteDocument, InviteEmployeesDocument } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { addHistoryLine } from "@/features/records";
 import { t } from "@/i18n";
 

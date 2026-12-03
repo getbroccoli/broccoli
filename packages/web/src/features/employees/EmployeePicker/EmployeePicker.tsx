@@ -1,10 +1,8 @@
 import { CaretDown } from "@phosphor-icons/react";
+import { Button, cn, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
 
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { FieldEditorProps } from "@/features/records";
 import { t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { EmployeeSearch } from "./EmployeeSearch";
 

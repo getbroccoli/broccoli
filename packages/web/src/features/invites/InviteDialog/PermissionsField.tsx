@@ -1,5 +1,5 @@
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { Checkbox, Label } from "@broccoli/web-sdk/ui";
+
 import { t } from "@/i18n";
 
 type Props = {

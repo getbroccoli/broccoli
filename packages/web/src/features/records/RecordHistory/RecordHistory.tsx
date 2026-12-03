@@ -1,8 +1,8 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import { RecordHistoryDocument, type RecordType } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 
 import { groupByDay, HISTORY_PAGE_SIZE, type HistoryLine } from "./historyLines";

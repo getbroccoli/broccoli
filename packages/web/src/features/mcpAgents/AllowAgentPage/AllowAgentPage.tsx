@@ -1,9 +1,9 @@
 import { useQuery } from "@apollo/client/react";
 import { Check, Robot } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import { AllowAgentDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/auth";
 import { t } from "@/i18n";
 import { AuthCard } from "@/shell";

@@ -1,13 +1,12 @@
-import { useQuery } from "@apollo/client/react";
-import { Link } from "@tanstack/react-router";
+import { useQuery } from "@broccoli/web-sdk/data";
+import { Link, personPath } from "@broccoli/web-sdk/router";
 import { useState } from "react";
+import { dateRange } from "@broccoli/web-sdk/format";
+import { Avatar } from "@broccoli/web-sdk/people";
+import { fortnightFrom, LoadFailed, type TodayCardProps } from "@broccoli/web-sdk/today";
+import { Button, Card } from "@broccoli/web-sdk/ui";
 
 import { TodayWhosOutDocument, type TodayWhosOutQuery } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Avatar } from "@/features/employees";
-import { fortnightFrom, LoadFailed, type TodayCardProps } from "@/features/today";
-import { dateRange } from "@/lib/formatDate";
 
 import { t } from "../i18n";
 import { teamOf } from "./teamOf";
@@ -107,8 +106,7 @@ function WhosOut({ people, viewerId, today }: Props) {
                   {absences.map(({ person, timeOff }) => (
                     <li key={timeOff.id}>
                       <Link
-                        to="/people/$employeeId"
-                        params={{ employeeId: person.id }}
+                        {...personPath(person.id)}
                         className="group/person flex items-center gap-3"
                       >
                         <Avatar

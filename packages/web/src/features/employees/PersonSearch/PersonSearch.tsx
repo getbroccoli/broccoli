@@ -1,10 +1,9 @@
 import { Check } from "@phosphor-icons/react";
 import { useState } from "react";
+import { Avatar } from "@broccoli/web-sdk/people";
+import { Command, CommandInput, CommandItem, CommandList } from "@broccoli/web-sdk/ui";
 
-import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { t } from "@/i18n";
-
-import { Avatar } from "../Avatar";
 import { type PersonOption, personName } from "./personOption";
 
 type Props = {

@@ -1,14 +1,13 @@
 import { useQuery } from "@apollo/client/react";
+import type { EmploymentTermsPart, TermsTabEdit } from "@broccoli/web-sdk/terms";
+import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 
 import { EmploymentTermsTabDocument } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
 import { TermsCard } from "./TermsCard";
 import type { OwnWeekEdit } from "./useOwnWeekEdit";
 import type { TermsChange } from "./useTermsChange";
-import { type TermsTabEdit, type EmploymentTermsPart } from "../moduleParts";
 
 type Props = {
   employeeId: string;

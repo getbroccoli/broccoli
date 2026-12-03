@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
-
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
-  CancelTimeOffDocument,
-  MyTasksDocument,
-  TimeOffBookingPreviewDocument,
-  WhosOutDocument,
-} from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
+  bookingDates,
+  calendarDayOf,
+  dateRange,
+  dayMonthYear,
+  weekdayDay,
+} from "@broccoli/web-sdk/format";
+import { Avatar } from "@broccoli/web-sdk/people";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,20 +18,27 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { Avatar } from "@/features/employees";
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+} from "@broccoli/web-sdk/ui";
+
+import {
+  CancelTimeOffDocument,
+  MyTasksDocument,
+  TimeOffBookingPreviewDocument,
+  WhosOutDocument,
+} from "@/__generated__/graphql";
 import { decisionLine } from "./timeOffRequestText";
 import { TimeOffStatusChip } from "./PersonTimeOff/TimeOffStatusChip";
-import { calendarDayOf } from "@/lib/calendarDay";
-import { cn } from "@/lib/class-names";
 
 import { BookingDecision } from "./BookingDecision";
 import { decisionTaskOf } from "./decisionTaskOf";
 import { forgetCancelledTimeOff } from "./cache";
 import { bookingTotal, cancelDialogWords, dayCostLine } from "./timeOffText";
-import { bookingDates, dateRange, dayMonthYear, weekdayDay } from "@/lib/formatDate";
 import type { WhosOutPerson, WhosOutTimeOff } from "./WhosOutGrid";
 import { t } from "./i18n";
 

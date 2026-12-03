@@ -1,6 +1,6 @@
 import type { ApolloCache } from "@apollo/client";
+import { evictRecord } from "@broccoli/web-sdk/data";
 
-import { evictRecord } from "@/apollo";
 import { addHistoryLine } from "@/features/records";
 
 /**

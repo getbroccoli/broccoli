@@ -1,15 +1,16 @@
-import type { BankHolidayCalendar } from "@/__generated__/graphql";
-import { t } from "@/i18n";
 import {
-  calendarName,
+  datedChange,
   DAY_FIELDS,
   DAY_NAMES,
   hoursOf,
   shortDate,
   type WeekMinutes,
   weekSummary,
-  datedChange,
-} from "@/features/termsDisplay";
+} from "@broccoli/web-sdk/terms";
+
+import type { BankHolidayCalendar } from "@/__generated__/graphql";
+import { t } from "@/i18n";
+import { calendarName } from "@/features/termsDisplay";
 
 import { termsSettingsParts } from "./termsSettingsParts";
 

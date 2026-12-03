@@ -1,6 +1,8 @@
 import { ShieldCheck } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { OptionCard, SecretField } from "@broccoli/web-sdk/ui";
 
 import {
   ChooseExternalAgentDocument,
@@ -8,8 +10,6 @@ import {
   type AiSource,
   type AiStepQuery,
 } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
-import { OptionCard, SecretField } from "@/components/form";
 import { useStartDemo } from "@/features/demo";
 import { SetupStepForm, useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";

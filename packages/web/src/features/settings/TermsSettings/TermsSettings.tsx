@@ -1,14 +1,13 @@
 import { useQuery } from "@apollo/client/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 
 import {
   type BankHolidayCalendar,
   EmploymentTermsDocument,
   type EmploymentTermsQuery,
 } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
 
 import { NewTermsDialog } from "./NewTermsDialog";

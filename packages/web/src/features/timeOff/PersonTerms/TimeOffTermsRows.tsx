@@ -1,8 +1,12 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
+import {
+  changeLineOn,
+  type EmploymentTermsRowsProps,
+  ruleSourceLabel,
+} from "@broccoli/web-sdk/terms";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import { PersonTermsTimeOffDocument } from "@/__generated__/graphql";
-import { changeLineOn, ruleSourceLabel, type EmploymentTermsRowsProps } from "@/features/employees";
-import { Button } from "@/components/ui/button";
 
 import { t } from "../i18n";
 import { describeRules } from "./ownRulesText";

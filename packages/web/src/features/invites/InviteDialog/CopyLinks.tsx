@@ -1,5 +1,11 @@
-import { Button } from "@/components/ui/button";
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Button,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@broccoli/web-sdk/ui";
+
 import { t } from "@/i18n";
 
 import { formatExpiryDay } from "../signInStatus";

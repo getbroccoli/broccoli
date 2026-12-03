@@ -1,8 +1,8 @@
 import { useBlocker, useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@broccoli/web-sdk/ui";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { type CopiedLink, CopiedLinkDialog, InviteDialog } from "@/features/invites";
 import { EditBar, FieldValue } from "@/features/records";
 import { t } from "@/i18n";

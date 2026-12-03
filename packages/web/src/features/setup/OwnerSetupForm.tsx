@@ -2,11 +2,8 @@ import { ArrowRight } from "@phosphor-icons/react";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
+import { Button, FieldError, Input, Label } from "@broccoli/web-sdk/ui";
 
-import { FieldError } from "@/components/form";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { t, type MessageKey } from "@/i18n";
 import { useSessionChange } from "@/lib/useSessionChange";
 

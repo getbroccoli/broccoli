@@ -1,8 +1,9 @@
+import { weekdayDay } from "@broccoli/web-sdk/format";
+import { Avatar } from "@broccoli/web-sdk/people";
+import { Card } from "@broccoli/web-sdk/ui";
+
 import type { TodayPeopleQuery } from "@/__generated__/graphql";
-import { Card } from "@/components/ui/card";
-import { Avatar } from "@/features/employees";
 import { t } from "@/i18n";
-import { weekdayDay } from "@/lib/formatDate";
 
 import { comingUp, type ComingUpEvent } from "./comingUp";
 

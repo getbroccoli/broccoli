@@ -1,13 +1,12 @@
 import { useLazyQuery } from "@apollo/client/react";
 import { toast } from "sonner";
+import { evictRecord, PayloadFailure, useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { type PublishPart, shortDate } from "@broccoli/web-sdk/terms";
 
 import { PublishTermsDocument, TermsPublishSuggestionsDocument } from "@/__generated__/graphql";
-import { evictRecord, PayloadFailure, useCache, usePayloadMutation } from "@/apollo";
 import { t } from "@/i18n";
-import { shortDate } from "@/features/termsDisplay";
 
 import { TERMS_REFETCH, type Terms } from "./termsQueries";
-import { type PublishPart } from "./termsSettingsParts";
 
 /** What Publish sends besides the terms: from when, and who gets their drafts. */
 export interface PublishChoice {

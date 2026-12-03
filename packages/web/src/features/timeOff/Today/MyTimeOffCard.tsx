@@ -1,14 +1,11 @@
-import { useQuery } from "@apollo/client/react";
+import { useQuery } from "@broccoli/web-sdk/data";
 import { CalendarPlus } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
+import { Link } from "@broccoli/web-sdk/router";
+import { addDays, dateRange, formatDayCount, formatDays } from "@broccoli/web-sdk/format";
+import { LoadFailed, type TodayCardProps } from "@broccoli/web-sdk/today";
+import { buttonVariants, Card } from "@broccoli/web-sdk/ui";
 
 import { TodayMyTimeOffDocument } from "@/__generated__/graphql";
-import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { LoadFailed, type TodayCardProps } from "@/features/today";
-import { addDays } from "@/lib/calendarDay";
-import { dateRange } from "@/lib/formatDate";
-import { formatDayCount, formatDays } from "@/lib/formatDays";
 
 import { t } from "../i18n";
 import { TimeOffStatusChip } from "../PersonTimeOff/TimeOffStatusChip";

@@ -1,13 +1,12 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
 import { Link } from "@tanstack/react-router";
+import { Avatar } from "@broccoli/web-sdk/people";
 
 import {
   EmployeeNameCell_EmployeeFragmentDoc,
   type EmployeeNameCell_EmployeeFragment,
 } from "@/__generated__/graphql";
-
-import { Avatar } from "./Avatar";
 
 /**
  * The name, a link to the person's panel, with the avatar, or initials without one or when it fails to load; owns the

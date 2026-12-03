@@ -1,8 +1,8 @@
-import { shortDate } from "@/features/termsDisplay";
+import type { HistoryChange } from "@broccoli/web-sdk/people";
+import { shortDate } from "@broccoli/web-sdk/terms";
 
 import { t } from "../i18n";
 import { ruleSummary, storedRuleText } from "../Rules/rulesText";
-import type { HistoryChange } from "@/features/employees";
 
 /**
  * A change to a person's own rules for a type, as the words after its author in their history:

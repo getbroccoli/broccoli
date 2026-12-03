@@ -1,5 +1,4 @@
-import { ResetSetupDocument } from "@/__generated__/graphql";
-import { usePayloadMutation } from "@/apollo";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,7 +8,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+} from "@broccoli/web-sdk/ui";
+
+import { ResetSetupDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { useSessionChange } from "@/lib/useSessionChange";
 

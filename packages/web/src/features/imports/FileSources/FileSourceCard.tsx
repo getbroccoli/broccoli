@@ -2,6 +2,15 @@ import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
 import { CheckCircle, DotsThree, Eye } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@broccoli/web-sdk/ui";
 
 import {
   type AiSource,
@@ -9,16 +18,7 @@ import {
   type FileSourceCard_SourceFragment,
   type ImportSourceFailure,
 } from "@/__generated__/graphql";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { type MessageKey, t } from "@/i18n";
-import { cn } from "@/lib/class-names";
 
 import { FileIcon } from "../FileIcon";
 

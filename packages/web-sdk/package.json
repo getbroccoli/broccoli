@@ -1,0 +1,133 @@
+{
+  "name": "@broccoli/web-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The contract Broccoli modules build their screens on: shared UI, helpers and the parts each extension point accepts.",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    "./agents": {
+      "development": "./src/agents/index.ts",
+      "types": "./dist/agents/index.d.ts",
+      "default": "./dist/agents/index.js"
+    },
+    "./data": {
+      "development": "./src/data/index.ts",
+      "types": "./dist/data/index.d.ts",
+      "default": "./dist/data/index.js"
+    },
+    "./format": {
+      "development": "./src/format/index.ts",
+      "types": "./dist/format/index.d.ts",
+      "default": "./dist/format/index.js"
+    },
+    "./graphql": {
+      "development": "./src/graphql/index.ts",
+      "types": "./dist/graphql/index.d.ts",
+      "default": "./dist/graphql/index.js"
+    },
+    "./i18n": {
+      "development": "./src/i18n/index.ts",
+      "types": "./dist/i18n/index.d.ts",
+      "default": "./dist/i18n/index.js"
+    },
+    "./module": {
+      "development": "./src/module/index.ts",
+      "types": "./dist/module/index.d.ts",
+      "default": "./dist/module/index.js"
+    },
+    "./people": {
+      "development": "./src/people/index.ts",
+      "types": "./dist/people/index.d.ts",
+      "default": "./dist/people/index.js"
+    },
+    "./records": {
+      "development": "./src/records/index.ts",
+      "types": "./dist/records/index.d.ts",
+      "default": "./dist/records/index.js"
+    },
+    "./router": {
+      "development": "./src/router/index.ts",
+      "types": "./dist/router/index.d.ts",
+      "default": "./dist/router/index.js"
+    },
+    "./setup": {
+      "development": "./src/setup/index.ts",
+      "types": "./dist/setup/index.d.ts",
+      "default": "./dist/setup/index.js"
+    },
+    "./terms": {
+      "development": "./src/terms/index.ts",
+      "types": "./dist/terms/index.d.ts",
+      "default": "./dist/terms/index.js"
+    },
+    "./today": {
+      "development": "./src/today/index.ts",
+      "types": "./dist/today/index.d.ts",
+      "default": "./dist/today/index.js"
+    },
+    "./ui": {
+      "development": "./src/ui/index.ts",
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "codegen": "graphql-codegen",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --maxWorkers=2",
+    "api:check": "node node_modules/@broccoli/config/apiReports.js",
+    "api:update": "node node_modules/@broccoli/config/apiReports.js --local"
+  },
+  "peerDependencies": {
+    "@apollo/client": "^4.3.3",
+    "@base-ui/react": "^1.8.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "@tanstack/react-router": "^1.170.41",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "graphql": "^16.14.2",
+    "lucide-react": "^1.52.0",
+    "react": "^19.3.0",
+    "react-day-picker": "^10.0.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.0",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@apollo/client": "4.3.3",
+    "@base-ui/react": "1.8.0",
+    "@broccoli/api": "workspace:*",
+    "@broccoli/config": "workspace:*",
+    "@graphql-codegen/cli": "7.4.3",
+    "@graphql-codegen/typescript": "6.1.0",
+    "@phosphor-icons/react": "2.1.10",
+    "@tanstack/react-router": "1.170.41",
+    "@types/react": "19.3.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "cmdk": "1.1.1",
+    "eslint": "10.12.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "graphql": "16.14.2",
+    "lucide-react": "1.52.0",
+    "react": "19.3.0",
+    "react-day-picker": "10.0.1",
+    "sonner": "2.0.8",
+    "tailwind-merge": "3.7.0",
+    "tsdown": "0.23.0",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3",
+    "zod": "4.6.5"
+  }
+}

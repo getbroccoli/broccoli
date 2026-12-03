@@ -1,11 +1,11 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
+import type { DataTableColumn } from "@broccoli/web-sdk/ui";
 
 import {
   ImportReviewColumns_ImportEmployeeFragmentDoc,
   type ImportReviewColumns_ImportEmployeeFragment,
 } from "@/__generated__/graphql";
-import type { DataTableColumn } from "@/components/dataTable";
 import { type SortKey } from "@/features/employees";
 import { t } from "@/i18n";
 

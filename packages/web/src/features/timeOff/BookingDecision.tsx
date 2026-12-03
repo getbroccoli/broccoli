@@ -1,10 +1,11 @@
+import { useCache } from "@broccoli/web-sdk/data";
+import { DialogFooter } from "@broccoli/web-sdk/ui";
+
 import {
   MyTasksDocument,
   TimeOffBookingPreviewDocument,
   WhosOutDocument,
 } from "@/__generated__/graphql";
-import { useCache } from "@/apollo";
-import { DialogFooter } from "@/components/ui/dialog";
 import { TaskDecision } from "@/features/tasks";
 
 import { forgetPersonTimeOff } from "./cache";

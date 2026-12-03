@@ -1,5 +1,6 @@
+import { shortDate } from "@broccoli/web-sdk/terms";
+
 import type { TermsTimeOffQuery } from "@/__generated__/graphql";
-import { shortDate } from "@/features/termsDisplay";
 
 import { t } from "../i18n";
 

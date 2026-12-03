@@ -31,8 +31,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm build
-      # Fails when the SDK's public surface changed without its API reports.
-      - run: pnpm --filter @broccoli/sdk api:check
+      # Fails when an SDK's public surface changed without its API reports.
+      - run: pnpm --filter @broccoli/sdk --filter @broccoli/web-sdk api:check
 
   e2e:
     name: End-to-end tests

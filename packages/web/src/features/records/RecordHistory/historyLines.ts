@@ -1,6 +1,8 @@
+import type { HistoryCausesPart } from "@broccoli/web-sdk/records";
+import { addDays, calendarDayOf, utcDay } from "@broccoli/web-sdk/format";
+
 import type { RecordHistoryQuery } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";
-import { addDays, calendarDayOf, utcDay } from "@/lib/calendarDay";
 import { extensionPoint } from "@/lib/modules";
 import { sentenceCase } from "@/lib/sentenceCase";
 
@@ -103,7 +105,7 @@ export function causeLabel(kind: string): string | null {
 }
 
 /** How modules' causes of history lines read, by cause, whether the build runs them or not. */
-export const historyCauses = extensionPoint<Record<string, string>>("history causes");
+export const historyCauses = extensionPoint<HistoryCausesPart>("history causes");
 
 /** Who made a change, in words: "You" for the reader's own changes. */
 export function authorName(author: HistoryLine["author"], readerId: string): string {

@@ -1,6 +1,14 @@
 import { useQuery } from "@apollo/client/react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  companyToday,
+  type MoveFacts,
+  shortDate,
+  type TermsMove,
+  versionOn,
+} from "@broccoli/web-sdk/terms";
 
 import {
   ChangeTermsDocument,
@@ -9,14 +17,11 @@ import {
   type EmploymentTermsTab_TermsFragment,
   TermsChangePreviewDocument,
 } from "@/__generated__/graphql";
-import { PayloadFailure, usePayloadMutation } from "@/apollo";
-import { companyToday, shortDate, versionOn } from "@/features/termsDisplay";
 import { t } from "@/i18n";
 
 import { forgetTermsChange } from "../../cache";
 import { NO_TERMS, savedToast, skipError } from "../../ChangeTermsForm";
 import { useModuleMoveFacts } from "../moduleParts";
-import { type MoveFacts, type TermsMove } from "../moduleParts";
 
 /** The terms and date picked in Change terms; no terms until one is picked. */
 export interface TermsChoice {

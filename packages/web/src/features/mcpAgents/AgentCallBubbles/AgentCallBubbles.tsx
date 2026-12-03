@@ -1,9 +1,9 @@
 import { useQuery } from "@apollo/client/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import { AgentCallBubblesDocument, type AgentCallBubblesQuery } from "@/__generated__/graphql";
-import { cn } from "@/lib/class-names";
 
 import { agentActivityLabel } from "../agentActivityLabel";
 import "./agentCallBubbles.css";

@@ -46,7 +46,7 @@
       "**/*.test.ts",
       "**/*.gen.ts",
       "**/__generated__/**",
-      "**/components/ui/**",
+      "**/web-sdk/src/ui/*.tsx",
       "**/core/auth/schema.ts"
     ],
     "reporters": [

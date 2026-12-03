@@ -1,9 +1,8 @@
-import { FieldError } from "@/components/form";
-import { companyToday, WeekEditor } from "@/features/termsDisplay";
-import { t } from "@/i18n";
+import { companyToday, ReturnDateField, StartChoice } from "@broccoli/web-sdk/terms";
+import { FieldError } from "@broccoli/web-sdk/ui";
 
-import { ReturnDateField } from "./ReturnDateField";
-import { StartChoice } from "./StartChoice";
+import { WeekEditor } from "@/features/termsDisplay";
+import { t } from "@/i18n";
 import { startDateError, type OwnWeekEdit } from "./useOwnWeekEdit";
 
 type Props = {
