@@ -4,7 +4,14 @@
 
 ```ts
 
+import { ComponentType } from 'react';
+import { Context } from 'react';
+import { JSX } from 'react';
 import { LinkProps } from '@tanstack/react-router';
+import { ReactNode } from 'react';
+
+// @public
+export function BackToReview(): JSX.Element;
 
 // @public
 export const DEFAULT_SETUP_INVITE_SEARCH: {
@@ -22,6 +29,27 @@ export interface ModuleSetupPage {
 
 // @public
 export function parseSetupInviteSearch(search: Record<string, unknown>): SetupInviteSearch;
+
+// @public
+export interface SetupFrame {
+    goNext: (search: SetupInviteSearch) => void;
+    Layout: ComponentType<SetupFrameLayoutProps>;
+}
+
+// @public (undocumented)
+export interface SetupFrameLayoutProps {
+    // (undocumented)
+    children?: ReactNode;
+    // (undocumented)
+    description?: string;
+    // (undocumented)
+    title: string;
+    // (undocumented)
+    width?: SetupWidth;
+}
+
+// @public
+export const SetupFrameProvider: Context<SetupFrame | null>;
 
 // @public
 type SetupInviteAudience =
@@ -45,6 +73,25 @@ export interface SetupPart {
     forget: () => void;
     page: ModuleSetupPage;
 }
+
+// @public
+export function SetupStepForm(input: SetupStepFormProps): JSX.Element;
+
+// @public (undocumented)
+interface SetupStepFormProps {
+    // (undocumented)
+    children: ReactNode;
+    footer: ReactNode;
+    // (undocumented)
+    onSubmit: () => void;
+    width?: SetupWidth;
+}
+
+// @public
+export type SetupWidth = "narrow" | "default" | "wide";
+
+// @public
+export function useSetupFrame(): SetupFrame;
 
 // (No @packageDocumentation comment for this package)
 

@@ -37,6 +37,9 @@ export class PayloadFailure<PayloadError> extends Error {
 type PayloadOf<Data> = ValueOf<ValueOf<Data>>;
 
 // @public
+export type RefetchQuery = DocumentNode_2 | string;
+
+// @public
 type RunOptions<Variables> = Record<string, never> extends Variables ? [options?: {
     variables?: Variables;
 }] : [options: {
@@ -49,7 +52,7 @@ export function useCache(): ApolloCache;
 // @public
 export function usePayloadMutation<Data, Variables extends OperationVariables>(document: TypedDocumentNode<Data, Variables>, options?: {
     update?: MutationUpdaterFunction<Data, Variables, ApolloCache>;
-    refetch?: DocumentNode_2[];
+    refetch?: RefetchQuery[];
 }): readonly [(...input: RunOptions<Variables>) => Promise<PayloadOf<Data>>, {
     readonly loading: boolean;
     readonly payloadError: PayloadErrorOf<Data> | null;

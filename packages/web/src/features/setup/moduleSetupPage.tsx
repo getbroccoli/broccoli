@@ -1,17 +1,23 @@
-import { SetupFrameProvider, type SetupFrameLayoutProps } from "@broccoli/web-sdk/setup";
-import type { RouteComponent } from "@tanstack/react-router";
+import {
+  SetupFrameProvider,
+  type SetupFrameLayoutProps,
+  type SetupInviteSearch,
+} from "@broccoli/web-sdk/setup";
+import { type RouteComponent, useNavigate } from "@tanstack/react-router";
 
 import { SetupLayout } from "./SetupLayout";
 import { useSetupPages } from "./useSetupPages";
 
-/** A module's setup page in setup's frame: the layout with the module's step, and the page after it. */
+/** A module's setup page in setup's frame: the layout with the module's step, and the way on. */
 export function moduleSetupPage(moduleId: string, Page: RouteComponent): RouteComponent {
   // Made once per page, so the layout keeps its identity and the page never remounts.
   const Layout = (props: SetupFrameLayoutProps) => <SetupLayout step={moduleId} {...props} />;
   const FramedPage = () => {
     const { next } = useSetupPages(moduleId);
+    const navigate = useNavigate();
+    const goNext = (search: SetupInviteSearch) => void navigate({ to: next, search });
     return (
-      <SetupFrameProvider value={{ Layout, next }}>
+      <SetupFrameProvider value={{ Layout, goNext }}>
         <Page />
       </SetupFrameProvider>
     );

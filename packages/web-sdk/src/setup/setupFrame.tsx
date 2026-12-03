@@ -1,14 +1,14 @@
-import type { LinkProps } from "@tanstack/react-router";
 import { createContext, use, type ComponentType, type ReactNode } from "react";
 
+import type { SetupInviteSearch } from "./setupInviteSearch";
 import type { SetupWidth } from "./SetupStepForm";
 
 /** What setup's frame gives a module's setup page; setup's flow stays the app's. */
 export interface SetupFrame {
   /** Setup's steps beside the page's card, with the module's step as the current one. */
   Layout: ComponentType<SetupFrameLayoutProps>;
-  /** The page after the module's step in this instance's setup flow. */
-  next: Extract<LinkProps["to"], "/" | "/setup" | `/setup/${string}`>;
+  /** Opens the page after the module's step in this instance's setup flow, keeping `search`. */
+  goNext: (search: SetupInviteSearch) => void;
 }
 
 export interface SetupFrameLayoutProps {

@@ -6,7 +6,7 @@
  */
 export function maxLinesPerFunctionConfig(max, componentMax = max) {
   return {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["{src,web}/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],
     plugins: { broccoli: { rules: { "max-lines-per-function": maxLinesPerFunctionRule } } },
     rules: { "broccoli/max-lines-per-function": ["error", max, componentMax] },

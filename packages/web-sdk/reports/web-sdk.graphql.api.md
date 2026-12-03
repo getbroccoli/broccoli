@@ -4,8 +4,28 @@
 
 ```ts
 
+import { TypedDocumentNode } from '@graphql-typed-document-node/core';
+
 // @public
 export type BankHolidayCalendar = 'ENGLAND_AND_WALES' | 'NORTHERN_IRELAND' | 'SCOTLAND';
+
+// @public
+type Exact<T extends {
+    [key: string]: unknown;
+}> = { [K in keyof T]: T[K]; };
+
+// @public (undocumented)
+type InputMaybe<T> = Maybe<T>;
+
+// @public (undocumented)
+type Maybe<T> = T | null;
+
+// @public
+export type Operation =
+/** Company, Slack, AI, imports, demo data and invites. */
+'MANAGE_WORKSPACE' |
+/** Reset setup and Exit demo. */
+'RESET_WORKSPACE';
 
 // @public
 export type RuleSource =
@@ -15,6 +35,38 @@ export type RuleSource =
 'THEIR_OWN';
 
 // @public
+type Scalars = {
+    ID: {
+        input: string;
+        output: string;
+    };
+    String: {
+        input: string;
+        output: string;
+    };
+    Boolean: {
+        input: boolean;
+        output: boolean;
+    };
+    Int: {
+        input: number;
+        output: number;
+    };
+    Float: {
+        input: number;
+        output: number;
+    };
+    Date: {
+        input: string;
+        output: string;
+    };
+    DateTime: {
+        input: string;
+        output: string;
+    };
+};
+
+// @public
 export type SetupInviteAudience =
 /** The people who manage someone among those setup adds. */
 'ADMINS_AND_MANAGERS' |
@@ -22,6 +74,44 @@ export type SetupInviteAudience =
 'EVERYONE' |
 /** Nobody: the owner is the only admin. */
 'ONLY_ADMINS';
+
+// @public (undocumented)
+export type TaskResultDisplay =
+/** One button per option, at most three, in place of Mark done. */
+'BUTTONS' |
+/** A list of options to choose from, then Send. */
+'CHOICES';
+
+// @public (undocumented)
+export type TaskResultInput = {
+    code: Scalars['String']['input'];
+    comment?: InputMaybe<Scalars['String']['input']>;
+};
+
+// @public
+export type TaskResultOption = {
+    __typename?: 'TaskResultOption';
+    code: Scalars['String']['output'];
+    commentRequired: Scalars['Boolean']['output'];
+    label: Scalars['String']['output'];
+};
+
+// @public (undocumented)
+export const WorkspaceMenuDocument: TypedDocumentNode<WorkspaceMenuQuery, WorkspaceMenuQueryVariables>;
+
+// @public (undocumented)
+type WorkspaceMenuQuery = {
+    company: {
+        id: string;
+        name: string | null;
+        logoUrl: string | null;
+    };
+};
+
+// @public (undocumented)
+type WorkspaceMenuQueryVariables = Exact<{
+    [key: string]: never;
+}>;
 
 // (No @packageDocumentation comment for this package)
 

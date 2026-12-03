@@ -36,12 +36,12 @@ export function connectionTypeNames(schema: GraphQLSchema): string[] {
 
 export const plugin: PluginFunction = (schema) =>
   [
-    'import type { TypePolicies } from "@apollo/client";',
+    'import type { WebModuleCache } from "@broccoli/web-sdk/module";',
     "",
-    `export const typePolicies = ${JSON.stringify(namespaceTypePolicies(schema), null, 2)} satisfies TypePolicies;`,
+    `export const typePolicies = ${JSON.stringify(namespaceTypePolicies(schema), null, 2)} satisfies WebModuleCache["typePolicies"];`,
     "",
     "/** Connection types, whose edges the cache reads without evicted nodes. */",
-    `export const connectionTypes = ${JSON.stringify(connectionTypeNames(schema), null, 2)};`,
+    `export const connectionTypes = ${JSON.stringify(connectionTypeNames(schema), null, 2)} satisfies WebModuleCache["connectionTypes"];`,
     "",
   ].join("\n");
 

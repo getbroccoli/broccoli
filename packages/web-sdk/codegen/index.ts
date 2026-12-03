@@ -13,16 +13,17 @@ export function documentsOutput(folder: `${string}/`): Types.Config["generates"]
       // Apollo Client's data masking replaces the preset's fragment masking.
       presetConfig: { fragmentMasking: false },
       config: {
+        ...TYPES_CONFIG,
         customDirectives: { apolloUnmask: true },
         inlineFragmentTypes: "mask",
-        useTypeImports: true,
-        enumsAsTypes: true,
-        strictScalars: true,
-        // Dates stay strings on the web; see docs/architecture.md §8.
-        scalars: { Date: "string", DateTime: "string" },
       },
     },
   };
+}
+
+/** A codegen output at `path` with every type of the schema, also those no document selects. */
+export function schemaTypesOutput(path: `${string}.ts`): Types.Config["generates"] {
+  return { [path]: { plugins: ["typescript"], config: TYPES_CONFIG } };
 }
 
 /**
@@ -35,5 +36,13 @@ export function cacheOutputs(folder: `${string}/`): Types.Config["generates"] {
     [`${folder}type-policies.ts`]: { plugins: [TYPE_POLICIES_PLUGIN] },
   };
 }
+
+const TYPES_CONFIG = {
+  useTypeImports: true,
+  enumsAsTypes: true,
+  strictScalars: true,
+  // Dates stay strings on the web; see docs/architecture.md §8.
+  scalars: { Date: "string", DateTime: "string" },
+};
 
 const TYPE_POLICIES_PLUGIN = fileURLToPath(new URL("typePolicies.ts", import.meta.url));

@@ -6,6 +6,7 @@
 
 import { ApolloCache } from '@apollo/client';
 import { ComponentType } from 'react';
+import { Context } from 'react';
 import { JSX } from 'react';
 
 // @public
@@ -27,6 +28,13 @@ export interface HistoryChange {
     // (undocumented)
     oldValue: string | null;
 }
+
+// @public
+type Operation =
+/** Company, Slack, AI, imports, demo data and invites. */
+'MANAGE_WORKSPACE' |
+/** Reset setup and Exit demo. */
+'RESET_WORKSPACE';
 
 // @public
 export type PersonCachePart = (cache: ApolloCache, employeeId: string) => void;
@@ -52,6 +60,21 @@ type Props = {
     lastName: string;
     className?: string;
 };
+
+// @public
+export function useViewer(): Viewer;
+
+// @public
+export interface Viewer {
+    employee?: {
+        id: string;
+    } | null;
+    id: string;
+    operations: readonly Operation[];
+}
+
+// @public
+export const ViewerProvider: Context<Viewer | null>;
 
 // (No @packageDocumentation comment for this package)
 

@@ -6,7 +6,7 @@
     "src/copy": [],
     "src/data": [],
     "src/format": ["src/copy"],
-    "src/graphql": [],
+    "src/graphql": ["src/__generated__"],
     "src/i18n": ["src/copy"],
     "src/module": [
       "src/agents",
@@ -16,7 +16,7 @@
       "src/terms",
       "src/today"
     ],
-    "src/people": ["src/ui"],
+    "src/people": ["src/graphql", "src/ui"],
     "src/records": [],
     "src/router": [],
     "src/setup": [

@@ -5,13 +5,17 @@ import { getNamedType, isNonNullType, isObjectType, isUnionType } from "graphql"
  * ESLint config for a package's GraphQL SDL: every mutation returns a payload (RULE24 and
  * RULE27 in docs/code-quality.md), checked against the merged schema of `src/**\/*.graphql`.
  * @param {string[]} [schemaExtended] SDL the package's own extends, such as the API's core schema.
+ * @param {string} [documents] The package's client documents: graphql-eslint reads one config per
+ *   run, so a package that also lints documents names them here too.
  */
-export function mutationPayloadsConfig(schemaExtended = []) {
+export function mutationPayloadsConfig(schemaExtended = [], documents = undefined) {
   return {
     files: ["src/**/*.graphql"],
     languageOptions: {
       parser: graphql.parser,
-      parserOptions: { graphQLConfig: { schema: [...schemaExtended, "src/**/*.graphql"] } },
+      parserOptions: {
+        graphQLConfig: { schema: [...schemaExtended, "src/**/*.graphql"], documents },
+      },
     },
     plugins: { broccoli: { rules: { "mutation-payloads": mutationPayloadsRule } } },
     rules: { "broccoli/mutation-payloads": "error" },

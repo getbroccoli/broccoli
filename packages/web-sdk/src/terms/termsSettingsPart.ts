@@ -68,3 +68,6 @@ export interface PublishChange {
   /** The start dates of planned changes after the date, which publishing replaces. */
   replacesPlanned: string[];
 }
+
+/** The app's queries of one set of terms and the terms list, by operation name, refetched after a change to their rules. */
+export const TERMS_SETTINGS_QUERIES = ["EmploymentTermsStack", "EmploymentTerms"];

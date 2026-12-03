@@ -1,3 +1,4 @@
+import { ViewerProvider } from "@broccoli/web-sdk/people";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 import { AgentCallBubbles } from "@/features/mcpAgents";
@@ -10,9 +11,15 @@ import { AppShell } from "@/shell";
  */
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: (gate) => ({ me: requireFinishedSetup(gate) }),
-  component: () => (
-    <AppShell agentActivity={<AgentCallBubbles />}>
-      <Outlet />
-    </AppShell>
-  ),
+  component: function AuthenticatedLayout() {
+    // Modules' screens read the signed-in user through the web SDK.
+    const { me } = Route.useRouteContext();
+    return (
+      <ViewerProvider value={me}>
+        <AppShell agentActivity={<AgentCallBubbles />}>
+          <Outlet />
+        </AppShell>
+      </ViewerProvider>
+    );
+  },
 });

@@ -1,7 +1,7 @@
 {
   "elements": {
     "src/main": ["src/apollo", "src/features/tasks", "src/modules", "src/styles.css"],
-    "src/modules": ["src/addWebModules", "src/features/timeOff", "src/mountModulePages"],
+    "src/modules": ["src/addWebModules", "src/mountModulePages"],
     "src/mountModulePages": [
       "src/features/setup",
       "src/lib/modules",
@@ -68,21 +68,6 @@
       "src/features/records",
       "src/features/termsDisplay",
       "src/i18n"
-    ],
-    "src/features/timeOff": [
-      "src/__generated__",
-      "src/apollo",
-      "src/features/employees",
-      "src/features/imports",
-      "src/features/mcpAgents",
-      "src/features/records",
-      "src/features/settings",
-      "src/features/setup",
-      "src/features/tasks",
-      "src/features/termsDisplay",
-      "src/features/today",
-      "src/i18n",
-      "src/shell"
     ],
     "src/features/demo": [
       "src/__generated__",

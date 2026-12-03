@@ -20,6 +20,7 @@ export {
   type TermsSectionEdit,
   type TermsSectionProps,
   type TermsSettingsPart,
+  TERMS_SETTINGS_QUERIES,
 } from "./termsSettingsPart";
 export {
   companyToday,

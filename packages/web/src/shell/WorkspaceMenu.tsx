@@ -2,6 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { ArrowCounterClockwise, CaretDown, GearSix, Plant } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
+import { WorkspaceMenuDocument } from "@broccoli/web-sdk/graphql";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "@broccoli/web-sdk/ui";
 
-import { WorkspaceMenuDocument } from "@/__generated__/graphql";
 import { ExitDemoDialog, useDemoPresent } from "@/features/demo";
 import { t } from "@/i18n";
 

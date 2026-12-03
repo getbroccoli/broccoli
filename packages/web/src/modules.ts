@@ -1,5 +1,5 @@
 import { addWebModules } from "@/addWebModules";
-import { timeOffWebModule } from "@/features/timeOff";
+import { timeOffWebModule } from "@broccoli/module-time-off/web";
 import { mountModulePages } from "@/mountModulePages";
 
 const webModules = [timeOffWebModule];

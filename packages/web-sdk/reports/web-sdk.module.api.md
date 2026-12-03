@@ -244,10 +244,24 @@ interface TodayCardsPart {
 }
 
 // @public
+export const WEB_SDK_VERSION: string;
+
+// @public
 export interface WebModuleBasics {
+    cache?: WebModuleCache;
     id: string;
     // (undocumented)
     parts: WebModuleParts;
+    webSdkRange: string;
+}
+
+// @public
+export interface WebModuleCache {
+    connectionTypes: readonly string[];
+    possibleTypes: Record<string, readonly string[]>;
+    typePolicies: Record<string, {
+        merge: true;
+    }>;
 }
 
 // @public

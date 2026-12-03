@@ -6,3 +6,4 @@ export {
   type PersonHistoryPart,
   type PersonOverviewPart,
 } from "./personParts";
+export { useViewer, type Viewer, ViewerProvider } from "./viewer";

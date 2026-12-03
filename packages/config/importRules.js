@@ -34,7 +34,7 @@ export function importRulesConfig(packageDir) {
   const files = [...elements].filter(([, { isFile }]) => isFile).map(([path]) => path);
   return [
     {
-      files: ["{src,test}/**/*.{js,ts,tsx}"],
+      files: ["{src,test,web}/**/*.{js,ts,tsx}"],
       plugins: { boundaries },
       settings: {
         "boundaries/root-path": packageDir,

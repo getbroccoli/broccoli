@@ -35,6 +35,9 @@ export { useNavigate }
 
 export { useParams }
 
+// @public
+export function useRouteAction(): readonly [(action: () => Promise<unknown>, then?: () => Promise<void>) => void, boolean];
+
 export { useRouteContext }
 
 export { useRouter }

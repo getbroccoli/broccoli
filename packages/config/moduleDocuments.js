@@ -15,23 +15,22 @@ import {
 } from "graphql";
 
 /**
- * ESLint config for a module a build may leave out (docs/architecture.md): outside its own folder,
- * every GraphQL document validates against the schema without its SDL, with the fragments it
- * spreads, so none selects the module's fields, types or enum values; and no code names the
- * module's id, so other features take its parts through their extension points.
- * @param {{ id: string; schema: string; moduleSdl: string; folder: string; entryPoints: string[] }} options
- *   The module's id; globs: the API's SDL and the module's SDL among it; the client's folder for the
- *   module, and the files that may still name it, such as the module list and its routes.
+ * ESLint config for an app that may run without a module (docs/architecture.md): every GraphQL
+ * document validates against the schema without the module's SDL, with the fragments it spreads,
+ * so none selects the module's fields, types or enum values; and no code names the module's id,
+ * so the app's features take its parts through their extension points.
+ * @param {{ id: string; schema: string; moduleSdl: string; entryPoints: string[] }} options
+ *   The module's id; globs: the API's SDL and the module's SDL among it, and the files that may
+ *   still name it, such as the module list.
  */
-export function optionalModuleConfig({ id, schema, moduleSdl, folder, entryPoints }) {
+export function optionalModuleConfig({ id, schema, moduleSdl, entryPoints }) {
   return [
     {
       files: ["src/**/*.graphql"],
-      ignores: [folder],
       plugins: PLUGINS,
       rules: { "broccoli-modules/module-documents": ["error", { schema, moduleSdl }] },
     },
-    moduleIdConfig({ id, ignores: [folder, ...entryPoints] }),
+    moduleIdConfig({ id, ignores: entryPoints }),
   ];
 }
 

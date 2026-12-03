@@ -8,6 +8,7 @@ import { importRulesConfig } from "./importRules.js";
 export { maxLinesPerFunctionConfig } from "./maxLinesPerFunction.js";
 export { moduleIdConfig, optionalModuleConfig } from "./moduleDocuments.js";
 export { mutationPayloadsConfig } from "./mutationPayloads.js";
+export { cacheWritesConfig, webDocumentsConfig } from "./webDocuments.js";
 
 const MAX_LINES_PER_FILE = 300;
 
@@ -83,7 +84,7 @@ export function eslintConfig(packageDir) {
     },
     {
       // File and folder names: see RULE4 in docs/code-quality.md.
-      files: ["src/**/*.{ts,tsx}", "test/**/*.ts"],
+      files: ["{src,web}/**/*.{ts,tsx}", "test/**/*.ts"],
       plugins: { "check-file": checkFile },
       rules: {
         "check-file/filename-naming-convention": [
@@ -94,7 +95,11 @@ export function eslintConfig(packageDir) {
         ],
         "check-file/folder-naming-convention": [
           "error",
-          { "src/**/": CAMEL_OR_PASCAL_CASE, "test/**/": CAMEL_OR_PASCAL_CASE },
+          {
+            "src/**/": CAMEL_OR_PASCAL_CASE,
+            "test/**/": CAMEL_OR_PASCAL_CASE,
+            "web/**/": CAMEL_OR_PASCAL_CASE,
+          },
         ],
       },
     },
