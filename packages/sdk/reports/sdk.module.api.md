@@ -16,6 +16,7 @@ export interface ModuleDefinition<Dependencies, Contribution> {
     create(dependencies: Dependencies): Contribution;
     dependsOn: readonly string[];
     id: string;
+    sdkRange: string;
     version: string;
 }
 
@@ -44,6 +45,9 @@ export interface ModuleManifest {
     resolvers?: Resolvers;
     typeDefs?: string;
 }
+
+// @public
+export const SDK_VERSION: string;
 
 // @public
 export interface SecretBox {

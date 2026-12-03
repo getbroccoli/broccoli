@@ -7,6 +7,9 @@ import type { Tasks } from "@broccoli/sdk/tasks";
 import type { Records, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { Decisions } from "@broccoli/sdk/ai";
 
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
+import packageJson from "../package.json" with { type: "json" };
+
 import {
   allowanceEventHandlers,
   createAllowanceService,
@@ -82,6 +85,7 @@ type TimeOffDependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger
 export const timeOffModule = defineModule({
   id: TIME_OFF,
   version: "0.1.0",
+  sdkRange: packageJson.peerDependencies["@broccoli/sdk"],
   dependsOn: ["employees", "bankHolidays", "approvals", "tasks", "records"],
   create: ({ decisions, readSdl, ...dependencies }: TimeOffDependencies) => {
     const timeOff = createTimeOffService(dependencies);

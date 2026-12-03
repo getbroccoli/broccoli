@@ -1,5 +1,5 @@
 // Public values.
-export { defineModule } from "./defineModule";
+export { defineModule, SDK_VERSION } from "./defineModule";
 
 // Public types.
 export type { ModuleDefinition } from "./defineModule";

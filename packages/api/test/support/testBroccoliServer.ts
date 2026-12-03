@@ -73,7 +73,7 @@ export async function startTestBroccoliServer(
         mailRelayUrl: managed.mailRelayUrl ?? "http://127.0.0.1:9",
       }
     : { mode: "self_hosted", publicUrl };
-  const server = await startServer(
+  const startup = startServer(
     {
       databaseUrl,
       port: 0,
@@ -96,6 +96,11 @@ export async function startTestBroccoliServer(
         },
       }),
   );
+  // A refused start returns no `stop`, so the folder it made goes now.
+  const server = await startup.catch(async (error: unknown) => {
+    if (ownsDataDir) await rm(folder, { recursive: true, force: true });
+    throw error;
+  });
   return {
     url: server.url,
     stop: async () => {
