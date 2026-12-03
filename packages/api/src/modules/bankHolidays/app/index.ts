@@ -1,2 +1,2 @@
-export { createBankHolidayService, type BankHolidayService } from "./bankHolidayService";
+export { createBankHolidayService } from "./bankHolidayService";
 export { createStaticBankHolidaySource, type BankHolidaySource } from "./bankHolidaySource";

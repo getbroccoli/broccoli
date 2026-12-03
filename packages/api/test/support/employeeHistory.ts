@@ -1,8 +1,8 @@
 import { expect } from "vitest";
 import type { Orm } from "@broccoli/sdk/db";
 import type { Connection } from "@broccoli/sdk/db";
+import type { HistoryLine } from "@broccoli/sdk/records";
 
-import { type HistoryLine } from "../../src/core/records";
 import { OWNER } from "./testSecurityContext";
 import { employeeServices } from "./services";
 import { recordHistory } from "./statelessServices";

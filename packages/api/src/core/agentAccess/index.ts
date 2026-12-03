@@ -12,5 +12,5 @@ export { agentDiscoveryRouter, createLiveNudges } from "./http";
 export type { AgentActivityService, AgentConnectionService } from "./app";
 export type { AgentSecurityResolver } from "./betterAuth";
 export type { StoredEndedAgentConnection } from "./db";
-export type { AgentActivityOutcome, AgentScope } from "./domain";
+export type { AgentActivityOutcome } from "./domain";
 export type { LiveNudges } from "./http";

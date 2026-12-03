@@ -1,5 +1,6 @@
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
 import {
   createAiSettingsService,
@@ -14,7 +15,8 @@ import {
   createApprovalService,
 } from "../core/approvals";
 import { createNotifications, notificationsModule } from "../core/notifications";
-import { recordsManifest, type RecordTypeRegistration } from "../core/records";
+import { perRequest } from "../core/graphql";
+import { createRecordsHandle, recordsManifest } from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createDemoFillService, demoModule } from "./demo";
@@ -103,11 +105,12 @@ export function createModules(
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
+  const records = createRecordsHandle(core.orm, () => recordTypes);
   const timeOff = enabledModules.timeOff
-    ? createTimeOffService({ ...core, employees, bankHolidays })
+    ? createTimeOffService({ ...core, employees, bankHolidays, records })
     : null;
   // What the optional modules the build runs add to the modules they extend.
-  const moduleParts = timeOff ? [timeOffParts({ orm: core.orm, timeOff, employees })] : [];
+  const moduleParts = timeOff ? [timeOffParts({ orm: core.orm, timeOff, employees, records })] : [];
   const tasks = createTaskService(core);
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes: Record<string, RecordTypeRegistration> = {
@@ -187,10 +190,12 @@ export function createModules(
         timeOffModule({
           ...core,
           employees,
+          records,
           timeOff,
           bankHolidays,
           approvals,
           tasks,
+          perRequest,
           timeOffSetup: createTimeOffSetupService({
             ...core,
             decisions: aiSettings.decisions,
@@ -225,7 +230,7 @@ export function createModules(
       ...core,
       tasks,
       toolParts: timeOff
-        ? [leaveAgentTools({ ...core, timeOff, employees, bankHolidays, approvals })]
+        ? [leaveAgentTools({ ...core, timeOff, employees, bankHolidays, approvals, records })]
         : [],
     }),
     ...timeOffManifests,

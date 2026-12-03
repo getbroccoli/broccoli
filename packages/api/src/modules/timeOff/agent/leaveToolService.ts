@@ -3,10 +3,11 @@ import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Employees } from "@broccoli/sdk/employees";
+import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
+import { NO_EMPLOYEE } from "@broccoli/sdk/agents";
+import type { Approvals } from "@broccoli/sdk/approvals";
+import type { Records } from "@broccoli/sdk/records";
 
-import type { ApprovalService } from "../../../core/approvals";
-import type { BankHolidayService } from "../../bankHolidays";
-import { NO_EMPLOYEE } from "../../mcpAgents";
 import { createBookTimeOffService, createTimeOffRequestService, type TimeOffService } from "../app";
 import {
   bookingOf,
@@ -40,8 +41,9 @@ export function createMcpLeaveToolService({
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   timeOff: TimeOffService;
   employees: Employees;
-  bankHolidays: BankHolidayService;
-  approvals: Pick<ApprovalService, "requestApproval" | "cancelApproval">;
+  bankHolidays: BankHolidays;
+  approvals: Approvals;
+  records: Records;
   today?: () => CalendarDate;
 }): McpLeaveToolService {
   const timeOffServices = { ...dependencies, timeOff, bankHolidays, approvals, today };

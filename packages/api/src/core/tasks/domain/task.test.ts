@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
+import type { TaskResultForm, TaskStatus } from "@broccoli/sdk/tasks";
 
-import { Task, type TaskStatus } from "./task";
-import type { TaskResultForm } from "./taskResult";
+import { Task } from "./task";
 
 test("marks a task to do as done by its assignee", () => {
   const task = taskIn("to_do");

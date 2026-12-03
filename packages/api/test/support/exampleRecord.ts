@@ -1,7 +1,7 @@
-import type { RecordTypeRegistration } from "../../src/core/records";
+import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
 /** Record types used only by core history tests. */
-declare module "../../src/core/records" {
+declare module "@broccoli/sdk/records" {
   interface RecordTypes {
     example: true;
     other_example: true;

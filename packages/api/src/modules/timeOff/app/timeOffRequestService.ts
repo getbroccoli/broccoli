@@ -5,14 +5,9 @@ import type { BeforeCommitHandler, Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Connection } from "@broccoli/sdk/db";
 import type { Employees } from "@broccoli/sdk/employees";
+import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
+import type { HistoryLine, Records } from "@broccoli/sdk/records";
 
-import {
-  createRecordHistoryReaderService,
-  createWriteModeService,
-  type HistoryLine,
-} from "../../../core/records";
-import { timeOffRecordType } from "./timeOffRecordType";
-import type { BankHolidayService } from "../../bankHolidays";
 import {
   type StoredTimeOff,
   timeOffPolicyRepository,
@@ -98,6 +93,7 @@ export function createTimeOffRequestService({
   employees,
   bankHolidays,
   approvals,
+  records,
   today = todayInLondon,
 }: {
   orm: Orm;
@@ -105,21 +101,31 @@ export function createTimeOffRequestService({
   logger: Logger;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
   employees: Employees;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
   approvals: BookingDependencies["approvals"];
+  records: Records;
   today?: () => CalendarDate;
 }): TimeOffRequestService {
-  const dependencies = { transact, logger, timeOff, employees, bankHolidays, approvals, today };
-  const history = createRecordHistoryReaderService(orm, { time_off: timeOffRecordType(orm) });
+  const dependencies = {
+    transact,
+    logger,
+    timeOff,
+    employees,
+    bankHolidays,
+    approvals,
+    records,
+    today,
+  };
   const bookings = createBookTimeOffService(dependencies);
   const request = (ctx: SecurityContext, input: BookingInput) =>
     requestTimeOff(dependencies, bookings, ctx, input);
   return {
     requestTimeOff: request,
-    ownTimeOffModes: (ctx, timeOffTypeIds) => ownTimeOffModes(orm, ctx, timeOffTypeIds),
+    ownTimeOffModes: (ctx, timeOffTypeIds) =>
+      ownTimeOffModes({ orm, records }, ctx, timeOffTypeIds),
     saveOwnTimeOff: (ctx, input) =>
       saveOwnTimeOff(
-        orm,
+        { orm, records },
         { bookTimeOff: (...args) => bookings.bookTimeOff(...args), requestTimeOff: request },
         ctx,
         input,
@@ -127,7 +133,7 @@ export function createTimeOffRequestService({
     readRequests: (ctx, employeeIds) => readRequests(dependencies, ctx, employeeIds),
     readCancellable: (ctx, timeOffIds) => readCancellable(dependencies, ctx, timeOffIds),
     readStatuses: (ctx, timeOffIds) => readStatuses(dependencies, ctx, timeOffIds),
-    readHistory: (ctx, timeOffId, args) => history.readHistory(ctx, "time_off", timeOffId, args),
+    readHistory: (ctx, timeOffId, args) => records.readHistory(ctx, "time_off", timeOffId, args),
     finishApprovals: async (tx, events) => {
       for (const event of events) {
         if (
@@ -141,8 +147,6 @@ export function createTimeOffRequestService({
   };
 }
 
-const writeModes = createWriteModeService();
-
 async function requestTimeOff(
   dependencies: BookingDependencies,
   preview: Pick<BookTimeOffService, "previewBooking">,
@@ -150,7 +154,7 @@ async function requestTimeOff(
   input: BookingInput,
 ): Promise<BookedTimeOff> {
   const booking = parseBooking(input);
-  await requireRequest(ctx, booking.employeeId);
+  await requireRequest(dependencies.records, ctx, booking.employeeId);
   // What the dialog showed, for the approver: free now and after this, per leave year.
   const { balances } = await preview.previewBooking(ctx, input);
   const saved = await saveRequest(dependencies, ctx, booking, balances);
@@ -206,7 +210,10 @@ function saveRequest(
       if (refusal) {
         throw invalidInput([{ field: "dates", code: refusal.reason }]);
       }
-      const result = await saveTimeOff(ctx, tx, booking, { days, status: "requested" });
+      const result = await saveTimeOff(dependencies.records, ctx, tx, booking, {
+        days,
+        status: "requested",
+      });
       approvalAsked = true;
       await dependencies.approvals.requestApproval(ctx, tx, {
         approvalProcessKey,
@@ -230,10 +237,12 @@ function saveRequest(
 }
 
 /** Only one's own time off is asked for: whoever books it straight away books it instead. */
-async function requireRequest(ctx: SecurityContext, employeeId: string): Promise<void> {
-  const mode = (await writeModes.writeModes(ctx, "time_off", "create", [employeeId])).get(
-    employeeId,
-  );
+async function requireRequest(
+  records: Records,
+  ctx: SecurityContext,
+  employeeId: string,
+): Promise<void> {
+  const mode = (await records.writeModes(ctx, "time_off", "create", [employeeId])).get(employeeId);
   if (mode === "refused") {
     throw new ApplicationError("FORBIDDEN", "You can only request your own time off.");
   }

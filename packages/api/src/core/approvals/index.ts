@@ -5,11 +5,9 @@ import type { BuiltInModuleManifest } from "../moduleManifest";
 
 // Public values.
 export { APPROVAL_TRIGGERING_EVENTS, createApprovalService } from "./app";
-export { MANAGER_APPROVAL, OWNER_APPROVAL } from "./domain";
 
 // Public types.
-export type { ApprovalRequest, ApprovalService } from "./app";
-export type { ApprovalProcessKey } from "./domain";
+export type { ApprovalService } from "./app";
 
 /** Approvals: a feature asks, an approval process decides, and the feature hears how it ended. */
 export function approvalsModule({

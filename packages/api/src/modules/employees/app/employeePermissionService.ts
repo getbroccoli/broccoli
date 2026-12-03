@@ -5,11 +5,7 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 
 import { createOwnerService } from "../../../core/instance";
-import {
-  createRecordHistoryService,
-  type HistoryLine,
-  parseChangeReason,
-} from "../../../core/records";
+import { createRecordHistoryService, parseChangeReason } from "../../../core/records";
 import {
   isInRecordScope,
   parseGivenProfiles,
@@ -17,6 +13,7 @@ import {
   profilesOf,
   type SecurityContext,
 } from "@broccoli/sdk/security";
+import type { HistoryLine } from "@broccoli/sdk/records";
 import { permissionProfileRepository } from "../../../core/security";
 import { employeeRepository } from "../db";
 import { readableResult } from "./readableResult";

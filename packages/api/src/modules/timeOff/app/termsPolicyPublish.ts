@@ -10,6 +10,7 @@ import {
   plannedRowsReplaced,
   type TermsPartPublish,
 } from "@broccoli/sdk/employees";
+import type { Records } from "@broccoli/sdk/records";
 
 import { timeOffPolicyRepository } from "../db";
 import {
@@ -24,6 +25,7 @@ import type { TimeOffService } from "./timeOffService";
 
 interface PolicyPublishDependencies {
   employees: Employees;
+  records: Records;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
 }
 
@@ -102,7 +104,7 @@ export async function planPolicyPublish(
 
 /** Keeps the allowances of the people the week reached, then publishes each type's rules and keeps theirs. */
 async function applyPublish(
-  { timeOff, employees }: PolicyPublishDependencies,
+  { timeOff, employees, records }: PolicyPublishDependencies,
   ctx: SecurityContext,
   tx: Tx,
   {
@@ -125,7 +127,7 @@ async function applyPublish(
   ];
   for (const publish of policies) {
     const people = await (publish.version.stops ? publishStop : publishPolicy)(
-      employees,
+      { employees, records },
       ctx,
       tx,
       publish,
@@ -150,7 +152,7 @@ async function applyPublish(
  * the owner's history; returns the employees whose rules may have changed.
  */
 async function publishPolicy(
-  employees: Employees,
+  { employees, records }: { employees: Employees; records: Records },
   ctx: SecurityContext,
   tx: Tx,
   { version, policy, owners: plans }: PolicyPublish,
@@ -175,7 +177,7 @@ async function publishPolicy(
         timeOffTypeId: policy.timeOffType.id,
       }),
     );
-    await appendRulesHistory(ctx, tx, owner, policy.timeOffType, {
+    await appendRulesHistory(records, ctx, tx, owner, policy.timeOffType, {
       before: replaced && {
         ...versionOf([policy], replaced.versionId),
         startDate: replaced.startDate,
@@ -183,7 +185,7 @@ async function publishPolicy(
       after: { ...version, startDate: plan.added[0]?.startDate ?? from },
     });
     for (const planned of plannedRowsReplaced(lane, plan)) {
-      await appendRulesHistory(ctx, tx, owner, policy.timeOffType, {
+      await appendRulesHistory(records, ctx, tx, owner, policy.timeOffType, {
         before: { ...versionOf([policy], planned.versionId), startDate: planned.startDate },
         after: null,
       });

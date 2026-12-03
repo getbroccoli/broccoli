@@ -2,8 +2,9 @@ import { randomBytes } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 
 import express from "express";
+import type { Answer } from "@broccoli/sdk/ai";
 
-import { createDecisions, type Answer } from "../../src/integrations/ai";
+import { createDecisions } from "../../src/integrations/ai";
 import { startSimpleHttpServer } from "./simpleHttpServer";
 
 /** A local decisions provider with scripted choices; unspecified questions answer none. */

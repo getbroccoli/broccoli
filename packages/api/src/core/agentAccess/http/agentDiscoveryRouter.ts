@@ -1,7 +1,8 @@
 import express from "express";
+import { AGENT_SCOPES } from "@broccoli/sdk/agents";
 
 import { type AuthSource, authHandler } from "../../auth";
-import { AGENT_SCOPES, agentResourceOf, MCP_PATH } from "../domain";
+import { agentResourceOf, MCP_PATH } from "../domain";
 
 /**
  * Where agents find out how to connect: the MCP server's protected resource metadata, and the

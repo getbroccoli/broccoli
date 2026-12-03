@@ -1,6 +1,6 @@
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 
-import type { Notifications } from "./app";
+import type { NotificationService } from "./app";
 import type { BuiltInModuleManifest } from "../moduleManifest";
 
 // Public values.
@@ -13,7 +13,9 @@ export type { NotificationPeoplePort } from "./ports";
 export function notificationsModule({
   logger,
   notifications,
-}: Pick<ModuleDependencies, "logger"> & { notifications: Notifications }): BuiltInModuleManifest {
+}: Pick<ModuleDependencies, "logger"> & {
+  notifications: NotificationService;
+}): BuiltInModuleManifest {
   return {
     name: "notifications",
     jobs: notifications.jobs,

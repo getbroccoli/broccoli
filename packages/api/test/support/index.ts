@@ -28,6 +28,7 @@ export { agentActivityService } from "./agentActivityService";
 export { mcpAgentToolService } from "./mcpAgentToolService";
 export { startDisconnectingProxy, type DisconnectingProxy } from "./disconnectingProxy";
 export { employeesHandle } from "./employeesHandle";
+export { recordsHandle } from "./recordsHandle";
 export { test, slackTest } from "./fixture";
 export { startFakeBrandServer } from "./fakeBrandServer";
 export {
@@ -158,12 +159,12 @@ export { startFakeMailRelay } from "./fakeMailRelay";
 export { startMailTestEnv, SAVE_MAIL_SETTINGS, RESEND_CHOICE } from "./mailTestEnv";
 
 export { createGraphqlContext } from "./graphqlContext";
+export { demoFillService } from "./timeOffParts";
 
 export { copyInvite, INVITE_EMPLOYEES, CANCEL_INVITE } from "./invites";
 export {
   type AllowanceLine,
   deleteAllEmployees,
-  demoFillService,
   giveDefaultTermsStatutoryMinimum,
   giveTermsPolicies,
   readAllowances,
@@ -199,7 +200,7 @@ export {
   readOwnPatternAssignments,
 } from "./timeOffSetup";
 
-export { DecisionsError, type Answers, type Decisions } from "../../src/integrations/ai";
+export { DecisionsError, type Answers, type Decisions } from "@broccoli/sdk/ai";
 
 export { seedWorkingPattern, seedTermsWeek, seedOwnWeek } from "./seedWorkingPattern";
 
@@ -230,3 +231,6 @@ export {
   submitRequest,
 } from "./timeOffRequestBrowser";
 export { leaveRequestSetup, pendingRequest } from "./leaveRequests";
+export { createBeforeCommitBus, transactor } from "../../src/core/db";
+export { createEventBus } from "../../src/core/events";
+export { createLogger } from "../../src/core/logger";

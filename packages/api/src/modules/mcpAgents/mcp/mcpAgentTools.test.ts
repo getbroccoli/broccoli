@@ -1,11 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { expect, it } from "vitest";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { AgentToolPart } from "@broccoli/sdk/agents";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { createLogger } from "../../../core/logger";
 import type { McpAgentToolService } from "../app";
-import { type AgentToolPart, registerMcpAgentTools } from "./mcpAgentTools";
+import { registerMcpAgentTools } from "./mcpAgentTools";
 
 it("refuses a module's tool that it gave no scope, which no scope check would guard", () => {
   const unscoped: AgentToolPart = {

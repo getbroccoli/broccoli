@@ -1,16 +1,16 @@
 import { ApplicationError } from "@broccoli/sdk";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Orm, Tx } from "@broccoli/sdk/db";
+import type { Orm } from "@broccoli/sdk/db";
 import type { Connection } from "@broccoli/sdk/db";
 
-import {
-  isInRecordScope,
-  type PermissionObject,
-  type SecurityContext,
-  type Subject,
-} from "@broccoli/sdk/security";
+import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import type {
+  FieldChange,
+  HistoryLine,
+  RecordType,
+  RecordTypeRegistration,
+  RecordTypeRegistry,
+} from "@broccoli/sdk/records";
 import { findUserEmails } from "../db";
-import type { FieldChange, HistoryLine, RecordType } from "../domain";
 import { createRecordHistoryService, type HistoryPageArgs } from "./recordHistoryService";
 
 /** Reads the history of a record of any type, its records and their access, for whoever its type allows. */
@@ -47,65 +47,6 @@ export interface RecordHistoryReaderService {
   ) => Promise<Map<string, { canUpdate: boolean; canDelete: boolean; editableFields: string[] }>>;
 }
 
-/**
- * What core needs from the module that owns a record type. Who reads its records follows the
- * permission scope over their subjects, or, for a record no scope describes, the type's own rule.
- */
-export type RecordTypeRegistration = RecordTypeBasics & (ScopedReading | OwnReading);
-
-interface RecordTypeBasics {
-  /** The GraphQL type of its records, such as "Employee"; resolves `RecordChange.record`. */
-  graphqlType: string;
-  /** The id as history stores it, such as an employee's lowercase uuid; null when it names no record. */
-  canonicalId(recordId: string): string | null;
-  /** The records that still exist among these canonical ids, by id; core keeps those the caller may read. */
-  loadRecords(ids: readonly string[]): Promise<Map<string, unknown>>;
-  /** The change fields in its history whose values are ids of another record type, by field. */
-  references?: Partial<Record<string, RecordType>>;
-  /**
-   * Starts a new record from the one with `id` under `name`, inside `tx`, and returns its id;
-   * absent when records of the type cannot be cloned. It checks the caller's permission.
-   */
-  clone?: (ctx: SecurityContext, tx: Tx, input: { id: string; name: string }) => Promise<string>;
-  /** What a process needs to run on its records; absent when no process may be about one. */
-  processes?: RecordProcessCapabilities;
-}
-
-/** How a process reads the records it runs on, inside the run's transaction. */
-export interface RecordProcessCapabilities {
-  /** The records among these ids that exist, each with the employee it is about, null for nobody. */
-  readSubjects(tx: Tx, ids: readonly string[]): Promise<Map<string, string | null>>;
-  /** The date fields an `on_record_date` trigger may name; none when absent. */
-  dateFields?: readonly string[];
-  /** The records whose `field`, one of `dateFields`, falls between these days, inclusive: id → date. */
-  findByDateBetween?(
-    tx: Tx,
-    input: { field: string; from: CalendarDate; until: CalendarDate },
-  ): Promise<Map<string, CalendarDate>>;
-  /** The employee fields a step may name, such as a task's "assignee"; none when absent. */
-  employeeFields?: readonly string[];
-  /** The record's employee fields as they are now, by field, null when empty; null when it is gone. */
-  readEmployees?(tx: Tx, id: string): Promise<Record<string, string | null> | null>;
-}
-
-interface ScopedReading {
-  /**
-   * The subject of each record that still exists among these canonical ids, by id, or "public";
-   * core decides from it who may read the record, its history and what they may do to it.
-   */
-  subjectsOf(ids: readonly string[]): Promise<Map<string, Subject>>;
-  /** Its permission object, and the fields an update may change by their input names, for `access`. */
-  permissions: { object: PermissionObject; editableFields: readonly string[] };
-}
-
-interface OwnReading {
-  /**
-   * The canonical ids among these whose records still exist and the caller may read, such as a
-   * task's holder and the person who asked. Such records are read-only through `access`.
-   */
-  readableIds(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
-}
-
 /** A field change as a reader sees it: a value naming a record they may not read is hidden. */
 export type VisibleFieldChange = FieldChange & { oldHidden: boolean; newHidden: boolean };
 
@@ -114,9 +55,6 @@ export type VisibleHistoryLine = Omit<HistoryLine, "changes"> & { changes: Visib
 
 /** A record as `RecordChange.record` returns it, marked with its GraphQL type. */
 export type LoadedRecord = { __typename: string; id: string };
-
-/** The record types that keep history, each registered by the module that owns it. */
-export type RecordTypeRegistry = { [Type in RecordType]?: RecordTypeRegistration };
 
 export function createRecordHistoryReaderService(
   orm: Orm,

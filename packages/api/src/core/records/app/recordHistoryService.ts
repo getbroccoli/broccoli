@@ -1,9 +1,6 @@
 import type { Orm, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Connection, PageArgs } from "@broccoli/sdk/db";
-
-import { paginate } from "../../pagination";
-import { HISTORY_SORT_VALUES, type HistoryFieldFilter, recordHistoryRepository } from "../db";
 import {
   authorOf,
   type CauseKind,
@@ -11,7 +8,10 @@ import {
   type HistoryLine,
   type RecordOperation,
   type RecordType,
-} from "../domain";
+} from "@broccoli/sdk/records";
+
+import { paginate } from "../../pagination";
+import { HISTORY_SORT_VALUES, type HistoryFieldFilter, recordHistoryRepository } from "../db";
 
 /** Writes and raw reads of record history, in the caller's `db` or `tx`; the caller authorizes them. */
 export interface RecordHistoryService {

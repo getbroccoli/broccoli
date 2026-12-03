@@ -1,44 +1,17 @@
 import { ApplicationError } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
+import type {
+  TaskRecord,
+  TaskResult,
+  TaskResultForm,
+  Task as TaskFields,
+  TaskStatus,
+} from "@broccoli/sdk/tasks";
 
-import { acceptResult, type TaskResult, type TaskResultForm } from "./taskResult";
+import { acceptResult } from "./taskResult";
 
 /** A task a person asked for; features that create tasks, such as processes, name their own types. */
 export const MANUAL_TO_DO = "manual_to_do";
-
-export const TASK_STATUSES = ["to_do", "done", "cancelled"] as const;
-export type TaskStatus = (typeof TASK_STATUSES)[number];
-
-/** The record a task acts on, as the records registry names it. */
-export interface TaskRecord {
-  recordType: string;
-  recordId: string;
-}
-
-/** A task's facts, as stored. */
-export interface TaskFields {
-  id: string;
-  /** `manual_to_do`, or the type of the feature that created it. */
-  type: string;
-  status: TaskStatus;
-  title: string;
-  description: string | null;
-  assigneeEmployeeId: string;
-  askedByEmployeeId: string | null;
-  subjectEmployeeId: string | null;
-  record: TaskRecord | null;
-  dueDate: CalendarDate | null;
-  doneAt: Date | null;
-  doneByEmployeeId: string | null;
-  cancelledAt: Date | null;
-  cancelReason: string | null;
-  /** What it asks its assignee to give when they mark it done; null for a plain to-do. */
-  resultForm: TaskResultForm | null;
-  /** What its assignee gave, once done. */
-  result: TaskResult | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
 
 /**
  * Work asked of one person, and the rules of its life: who sees it, who finishes or deletes it,

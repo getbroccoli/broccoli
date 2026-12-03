@@ -1,6 +1,7 @@
+import { DecisionsError } from "@broccoli/sdk/ai";
 import { urlUnder } from "../../utils";
 
-import { DecisionsError, refusal } from "./decisions";
+import { refusal } from "./decisions";
 
 const CHECK_TIMEOUT_MS = 15_000;
 

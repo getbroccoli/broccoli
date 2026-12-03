@@ -4,6 +4,7 @@ import { addDays, type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import { cancelPlannedVersion, type Employees } from "@broccoli/sdk/employees";
+import type { Records } from "@broccoli/sdk/records";
 
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import {
@@ -64,6 +65,7 @@ export interface TimeOffPolicyService {
 type Dependencies = Pick<ModuleDependencies, "transact" | "logger"> & {
   timeOff: Pick<TimeOffService, "ensureAllowances">;
   employees: Employees;
+  records: Records;
   today?: () => CalendarDate;
 };
 
@@ -72,6 +74,7 @@ export function createTimeOffPolicyService({
   logger,
   timeOff,
   employees,
+  records,
   today = todayInLondon,
 }: Dependencies): TimeOffPolicyService {
   const stops = {
@@ -80,6 +83,7 @@ export function createTimeOffPolicyService({
     today,
     timeOff,
     employees,
+    records,
   };
   return {
     async saveTimeOffPolicy(ctx, input) {
@@ -153,7 +157,7 @@ export function createTimeOffPolicyService({
           await repository.endAssignment(extended.id, removed.endDate);
         }
         const policy = policies.find(({ id }) => id === removed.timeOffPolicyId)!;
-        await appendRulesHistory(ctx, tx, removed.owner, policy.timeOffType, {
+        await appendRulesHistory(records, ctx, tx, removed.owner, policy.timeOffType, {
           before: { ...versionOf(policies, removed.versionId), startDate: removed.startDate },
           after: null,
         });

@@ -1,5 +1,6 @@
 import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
+import type { Records } from "@broccoli/sdk/records";
 
 import {
   copyTermsPolicies,
@@ -13,10 +14,12 @@ import { timeOffPolicyRepository } from "../db";
 export function createTermsPartAdapter({
   timeOff,
   employees,
+  records,
   today = todayInLondon,
 }: {
   timeOff: Pick<TimeOffService, "ensureAllowances" | "lockPolicies">;
   employees: Employees;
+  records: Records;
   today?: () => CalendarDate;
 }): TermsPartPort {
   return {
@@ -26,6 +29,6 @@ export function createTermsPartAdapter({
     readUnpublishedTermsIds: (db, termsIds) =>
       timeOffPolicyRepository(db).findTermsWithDrafts(termsIds),
     readPublishSuggestions: (tx, input) => readPolicyPublishSuggestions(employees, tx, input),
-    planPublish: (tx, input) => planPolicyPublish({ employees, timeOff }, tx, input),
+    planPublish: (tx, input) => planPolicyPublish({ employees, records, timeOff }, tx, input),
   };
 }

@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { importSourceValues, expect, importServices, OWNER, SYSTEM, test } from "#test/support";
-
-import { DecisionsError } from "../../../integrations/ai";
+import { DecisionsError } from "@broccoli/sdk/ai";
 
 test("a mapping run that finishes after setup moved on writes nothing", async ({
   orm,

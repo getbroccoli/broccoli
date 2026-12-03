@@ -1,4 +1,4 @@
-import type { FieldChange } from "../../../core/records";
+import type { FieldChange } from "@broccoli/sdk/records";
 
 /** A named place where people work, such as an office or "Remote". */
 export interface Location {

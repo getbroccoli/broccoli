@@ -55,6 +55,7 @@ export function notificationFlow(
   const startJob = processesModule({ logger, processes }).jobs!["processes.startRunsAfterCommit"]!;
   const sendJob = notifications.jobs["notifications.send"]!;
   return {
+    notifications,
     transact,
     queuedJobs: queued,
     mail,

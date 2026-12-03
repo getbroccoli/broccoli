@@ -13,8 +13,7 @@ import {
   SYSTEM,
   expect,
 } from "#test/support";
-
-import { MANAGER_APPROVAL } from "../domain";
+import { MANAGER_APPROVAL } from "@broccoli/sdk/approvals";
 
 test("rejecting an approval delivers the outcome and decider to the feature before commit", async ({
   orm,

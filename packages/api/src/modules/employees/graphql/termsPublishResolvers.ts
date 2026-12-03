@@ -1,12 +1,7 @@
 import DataLoader from "dataloader";
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
 
-import {
-  mutationPayload,
-  perRequest,
-  type Resolvers,
-  type ResolversTypes,
-} from "../../../core/graphql";
+import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import type { TermsPublishService } from "../app";
 
 /** Publishing terms: whether they have unpublished changes, what Publish would reach, and Publish. */

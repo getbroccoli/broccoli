@@ -1,8 +1,3 @@
-/** What a person allows their agent: to read, and later to change, what they themselves may. */
-export const AGENT_SCOPES = ["broccoli:read", "broccoli:write"] as const;
-
-export type AgentScope = (typeof AGENT_SCOPES)[number];
-
 /** Where agents call Broccoli's MCP server. */
 export const MCP_PATH = "/api/mcp";
 

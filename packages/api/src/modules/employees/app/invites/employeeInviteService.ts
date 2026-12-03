@@ -11,12 +11,12 @@ import {
   createOwnerService,
   type MailSettingsService,
 } from "../../../../core/instance";
-import type { HistoryLine } from "../../../../core/records";
 import {
   type PermissionProfile,
   PrincipalSecurityContext,
   type SecurityContext,
 } from "@broccoli/sdk/security";
+import type { HistoryLine } from "@broccoli/sdk/records";
 import { permissionProfileRepository } from "../../../../core/security";
 import { employeeRepository, inviteRepository } from "../../db";
 import {

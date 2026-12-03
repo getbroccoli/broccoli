@@ -1,6 +1,6 @@
 import { z } from "zod";
+import type { TaskResultForm } from "@broccoli/sdk/tasks";
 
-import type { TaskResultForm } from "../../tasks";
 import { definitionSchema, STEP_JOINS } from "./definitionSchema";
 
 /** The shape of `process_versions.definition` this code reads; a migration moves older shapes on. */

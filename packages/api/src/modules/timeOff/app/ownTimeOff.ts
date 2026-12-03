@@ -1,9 +1,9 @@
 import { ApplicationError } from "@broccoli/sdk";
 import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
+import type { Records } from "@broccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
 
-import { createWriteModeService } from "../../../core/records";
 import { timeOffPolicyRepository } from "../db";
 import type { BookedTimeOff, BookingInput, BookTimeOffService } from "./bookTimeOffService";
 
@@ -15,19 +15,22 @@ export type OwnTimeOffInput = Omit<BookingInput, "employeeId" | "expectedDays"> 
   expectedDays: number;
 };
 
-const writeModes = createWriteModeService();
+interface OwnTimeOffDependencies {
+  orm: Orm;
+  records: Records;
+}
 
 /**
  * How the caller's own time off of each type would be saved, by type id: someone who may only ask
  * books a type nobody approves straight away.
  */
 export async function ownTimeOffModes(
-  orm: Orm,
+  { orm, records }: OwnTimeOffDependencies,
   ctx: SecurityContext,
   timeOffTypeIds: readonly string[],
 ): Promise<Map<string, OwnTimeOffMode>> {
   const employeeId = ctx.user?.employeeId;
-  const mode = employeeId ? await writeModeOf(ctx, employeeId) : "refused";
+  const mode = employeeId ? await writeModeOf(records, ctx, employeeId) : "refused";
   const types = await timeOffPolicyRepository(orm).findAllTypes();
   const approved = new Set(types.filter((type) => type.approvalProcessKey).map(({ id }) => id));
   return new Map(
@@ -45,7 +48,7 @@ export async function ownTimeOffModes(
  * refuses whoever may not ask for it.
  */
 export async function saveOwnTimeOff(
-  orm: Orm,
+  dependencies: OwnTimeOffDependencies,
   services: {
     bookTimeOff: BookTimeOffService["bookTimeOff"];
     requestTimeOff: (ctx: SecurityContext, input: BookingInput) => Promise<BookedTimeOff>;
@@ -59,7 +62,7 @@ export async function saveOwnTimeOff(
   }
   requireAgentWriteScope(ctx);
   const booking = { ...input, employeeId };
-  const modes = await ownTimeOffModes(orm, ctx, [input.timeOffTypeId]);
+  const modes = await ownTimeOffModes(dependencies, ctx, [input.timeOffTypeId]);
   return modes.get(input.timeOffTypeId) === "booked_straight_away"
     ? services.bookTimeOff(ctx, booking)
     : services.requestTimeOff(ctx, booking);
@@ -71,7 +74,7 @@ const OWN_MODES = {
   refused: "refused",
 } as const satisfies Record<string, OwnTimeOffMode>;
 
-async function writeModeOf(ctx: SecurityContext, employeeId: string) {
-  const modes = await writeModes.writeModes(ctx, "time_off", "create", [employeeId]);
+async function writeModeOf(records: Records, ctx: SecurityContext, employeeId: string) {
+  const modes = await records.writeModes(ctx, "time_off", "create", [employeeId]);
   return modes.get(employeeId) ?? "refused";
 }

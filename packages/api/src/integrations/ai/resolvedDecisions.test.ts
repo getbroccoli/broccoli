@@ -1,8 +1,9 @@
 import { expect, it, onTestFinished } from "vitest";
+import { DecisionsError } from "@broccoli/sdk/ai";
 
 import { MANAGED_INSTANCE_CREDENTIAL, startFakeDecisions } from "#test/support";
 
-import { createResolvedDecisions, DecisionsError } from ".";
+import { createResolvedDecisions } from ".";
 
 it("keeps an issued token when its first save fails", async () => {
   const relay = await startFakeDecisions();

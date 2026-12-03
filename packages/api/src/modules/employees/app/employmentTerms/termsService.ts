@@ -7,12 +7,11 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Connection, PageArgs } from "@broccoli/sdk/db";
 import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 import { type PatternWeek, STANDARD_WEEKS, type TermsPartPort } from "@broccoli/sdk/employees";
+import type { HistoryLine, RecordOperation } from "@broccoli/sdk/records";
 
 import {
   createRecordHistoryReaderService,
   createRecordHistoryService,
-  type HistoryLine,
-  type RecordOperation,
 } from "../../../../core/records";
 import { termsRepository, workingPatternRepository } from "../../db";
 import { deleteRefusal, parseTermsName, TermsNameTakenError } from "../../domain";

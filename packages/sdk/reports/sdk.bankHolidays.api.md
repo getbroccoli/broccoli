@@ -11,6 +11,23 @@ export const BANK_HOLIDAY_CALENDARS: readonly ["england_and_wales", "scotland", 
 export type BankHolidayCalendar = (typeof BANK_HOLIDAY_CALENDARS)[number];
 
 // @public
+export interface BankHolidayDay {
+    // (undocumented)
+    date: CalendarDate;
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export interface BankHolidays {
+    read(ctx: SecurityContext, input: {
+        calendars: readonly BankHolidayCalendar[];
+        from: string;
+        until: string;
+    }): Promise<Map<BankHolidayCalendar, BankHolidayDay[]>>;
+}
+
+// @public
 export function parseBankHolidayCalendar(value: string, field?: string): BankHolidayCalendar;
 
 // (No @packageDocumentation comment for this package)

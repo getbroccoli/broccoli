@@ -1,7 +1,7 @@
-import { type GraphqlContext, toEnum } from "@broccoli/sdk/graphql";
+import { type GraphqlContext, mutationPayload, toEnum } from "@broccoli/sdk/graphql";
 import type { Employee } from "@broccoli/sdk/employees";
 
-import { mutationPayload, type Resolvers, type ResolversTypes } from "../../../core/graphql";
+import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type {
   EmployeeReadService,
   EmployeeTermsService,

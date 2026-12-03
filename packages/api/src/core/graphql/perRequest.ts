@@ -1,12 +1,12 @@
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import type { GraphqlContext, PerRequest } from "@broccoli/sdk/graphql";
 
 /**
  * One lazy value per GraphQL request, such as a module's DataLoaders. Create each
  * accessor once and pass it to every resolver file; a second call is a separate slot.
  */
-export function perRequest<T extends object>(
+export const perRequest: PerRequest = <T extends object>(
   create: (context: GraphqlContext) => T,
-): (context: GraphqlContext) => T {
+) => {
   const values = new WeakMap<GraphqlContext, T>();
   return (context) => {
     let value = values.get(context);
@@ -16,4 +16,4 @@ export function perRequest<T extends object>(
     }
     return value;
   };
-}
+};

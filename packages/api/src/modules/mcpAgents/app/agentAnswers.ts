@@ -4,9 +4,6 @@ import { resultLabel, type Task } from "../../../core/tasks";
 
 /** What the MCP tools answer: the shapes agents read, and how Broccoli's records become them. */
 
-/** What an agent hears when its person has no employee record. */
-export const NO_EMPLOYEE = "You have no employee record in Broccoli.";
-
 export interface WhoAmI {
   email: string;
   permissionProfiles: PermissionProfile[];

@@ -5,6 +5,7 @@ import { addDays, type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Records } from "@broccoli/sdk/records";
 import {
   cancelOwnChange,
   employeeNotFound,
@@ -79,13 +80,15 @@ export function createOwnTimeOffRulesService({
   logger,
   timeOff,
   employees,
+  records,
   today = todayInLondon,
 }: Pick<ModuleDependencies, "transact" | "logger"> & {
   timeOff: Pick<TimeOffService, "ensureAllowances">;
   employees: Employees;
+  records: Records;
   today?: () => CalendarDate;
 }): OwnTimeOffRulesService {
-  const dependencies = { transact, logger, today, timeOff, employees };
+  const dependencies = { transact, logger, today, timeOff, employees, records };
   return {
     async setOwnRules(ctx, input) {
       ctx.require("MANAGE_WORKSPACE");
@@ -152,13 +155,14 @@ export function createOwnTimeOffRulesService({
   };
 }
 
-/** What own-rules changes need: their transaction, the people they read and the allowance engine. */
+/** What own-rules changes need: their transaction, the people they read, the allowance engine and history. */
 interface Dependencies {
   transact: Transact;
   logger: Logger;
   today: () => CalendarDate;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
   employees: Employees;
+  records: Records;
 }
 
 type Rules = OwnRules;
@@ -186,7 +190,7 @@ interface ChangeStart {
  * adds the history line and works the person's allowances out again.
  */
 async function changeOwnRules(
-  { transact, logger, today, timeOff, employees }: Dependencies,
+  { transact, logger, today, timeOff, employees, records }: Dependencies,
   ctx: SecurityContext,
   input: OwnRulesInput,
   apply: (start: ChangeStart) => Applied,
@@ -222,7 +226,7 @@ async function changeOwnRules(
       timeOffTypeId: timeOffType.id,
       startDate: from,
     });
-    await appendOwnRulesHistory(ctx, tx, { employeeId, timeOffType, from, ...applied });
+    await appendOwnRulesHistory(records, ctx, tx, { employeeId, timeOffType, from, ...applied });
     const ensured = await timeOff.ensureAllowances(ctx, tx, {
       employeeIds: [employeeId],
       // A person with only stops has no policy of their own; the type names the rules changed.

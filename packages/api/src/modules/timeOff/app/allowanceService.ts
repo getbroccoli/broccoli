@@ -6,8 +6,8 @@ import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
 import type { Employees } from "@broccoli/sdk/employees";
+import { authorOf, type HistoryAuthor } from "@broccoli/sdk/records";
 
-import { authorOf, type HistoryAuthor } from "../../../core/records";
 import { type Allowance, allowanceRepository, timeOffPolicyRepository } from "../db";
 import { type AllowanceChange, allowanceHistory } from "../domain";
 import { type EmployeeTimeOffType, readTimeOffTypesInTransaction } from "./readTimeOffTypes";

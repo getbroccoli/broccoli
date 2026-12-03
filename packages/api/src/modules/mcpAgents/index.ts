@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { AgentToolPart } from "@broccoli/sdk/agents";
 
 import {
   createAgentActivityService,
@@ -10,14 +11,11 @@ import {
 import type { TaskService } from "../../core/tasks";
 import { createMcpAgentToolService } from "./app";
 import { createResolvers } from "./graphql";
-import { type AgentToolPart, mcpAgentRouter } from "./mcp";
+import { mcpAgentRouter } from "./mcp";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
-export { createMcpAgentToolService, NO_EMPLOYEE } from "./app";
-
-// Public types.
-export type { AgentToolPart } from "./mcp";
+export { createMcpAgentToolService } from "./app";
 
 /**
  * A person's own agent, such as Claude, ChatGPT, Claude Code or Codex, connected over MCP: it

@@ -1,7 +1,7 @@
 import Big from "big.js";
 import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { HistoryAuthor } from "@broccoli/sdk/records";
 
-import type { HistoryAuthor } from "../../../core/records";
 import type { AllowanceCause } from "./allowanceCause";
 import { type LedgerLineKind, type TimeOffFigures, timeOffFigures } from "./timeOffFigures";
 

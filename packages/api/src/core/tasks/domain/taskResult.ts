@@ -1,27 +1,6 @@
 import { z } from "zod";
 import { ApplicationError } from "@broccoli/sdk";
-
-/** What a task asks its assignee to give when they mark it done; processes copy it from a step. */
-export interface TaskResultForm {
-  /** Only `choice` now; a `text` kind can come later. */
-  kind: "choice";
-  /** `buttons` in the task's header, at most three; `choices` as a list in its body. */
-  display: "buttons" | "choices";
-  options: TaskResultOption[];
-}
-
-/** One answer a form offers; features match its `code`, never its label. */
-export interface TaskResultOption {
-  code: string;
-  label: string;
-  commentRequired: boolean;
-}
-
-/** What the assignee gave: an option's code, and their comment. */
-export interface TaskResult {
-  code: string;
-  comment: string | null;
-}
+import type { TaskResult, TaskResultForm } from "@broccoli/sdk/tasks";
 
 /** Buttons sit in the task's header, which has room for three. */
 const MAX_BUTTONS = 3;

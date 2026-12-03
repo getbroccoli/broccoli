@@ -12,9 +12,9 @@ import {
   sampleXlsxFile,
   STAFF_PDF as PDF,
 } from "#test/support";
+import { DecisionsError } from "@broccoli/sdk/ai";
 
 import type { OriginalFileReader } from "../../../core/instance";
-import { DecisionsError } from "../../../integrations/ai";
 
 test("the job reads with the AI source chosen at consent after the owner switches", async ({
   orm,

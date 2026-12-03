@@ -1,7 +1,6 @@
 import { bigint, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { jsonb } from "@broccoli/sdk/db";
-
-import type { AuthorKind, CauseKind, FieldChange, RecordOperation } from "../domain";
+import type { AuthorKind, CauseKind, FieldChange, RecordOperation } from "@broccoli/sdk/records";
 
 /**
  * Every change to a record of any type, appended in the transaction of the change. Rows

@@ -1,5 +1,5 @@
 import type { Employee } from "@broccoli/sdk/employees";
-import type { FieldChange } from "../../../core/records";
+import type { FieldChange } from "@broccoli/sdk/records";
 
 /**
  * The history change of a new manager: their ids, with their names as labels so the line still

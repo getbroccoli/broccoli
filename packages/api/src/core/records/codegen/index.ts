@@ -1,7 +1,7 @@
-/** Resolver parent types for codegen; paths are relative to `src/core/graphql/resolvers.gen.ts`. */
+/** Resolver parent types for codegen; paths are relative to `src/resolvers.gen.ts`. */
 export const codegenMappers = {
-  RecordChange: "../records#HistoryLine",
-  RecordChangeAuthor: "../records#HistoryAuthor",
-  AnyRecord: "../records#LoadedRecord",
+  RecordChange: "@broccoli/sdk/records#HistoryLine",
+  RecordChangeAuthor: "@broccoli/sdk/records#HistoryAuthor",
+  AnyRecord: "./core/records#LoadedRecord",
   RecordsMutations: "Record<PropertyKey, never>",
 };

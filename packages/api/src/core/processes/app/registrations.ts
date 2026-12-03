@@ -1,6 +1,6 @@
 // What this module adds to core's shared registries.
 
-declare module "../../records" {
+declare module "@broccoli/sdk/records" {
   interface RecordTypes {
     /** A process's own changes, such as turning it on; admins read them through the process. */
     process: true;

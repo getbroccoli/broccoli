@@ -2,13 +2,9 @@ import { invalidInput } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 
-import type { RecordType } from "../domain";
-import {
-  createRecordHistoryReaderService,
-  type LoadedRecord,
-  type RecordTypeRegistry,
-} from "./recordHistoryReaderService";
+import { createRecordHistoryReaderService, type LoadedRecord } from "./recordHistoryReaderService";
 
 /** Starts a new record from an existing one, for the record types whose module can clone them. */
 export interface RecordCloneService {

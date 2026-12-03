@@ -1,4 +1,5 @@
-import { mutationPayload, type Resolvers, type ResolversTypes } from "../../../core/graphql";
+import { mutationPayload } from "@broccoli/sdk/graphql";
+import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type { Company, CompanyService } from "../app";
 import { logoUrl } from "../http";
 

@@ -1,1 +1,1 @@
-export { createNotifications, type Notifications } from "./notifications";
+export { createNotifications, type NotificationService } from "./notifications";

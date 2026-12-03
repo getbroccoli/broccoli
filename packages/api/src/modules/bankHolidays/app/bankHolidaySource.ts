@@ -1,7 +1,6 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import type { BankHolidayCalendar, BankHolidayDay } from "@broccoli/sdk/bankHolidays";
 
-import type { BankHolidayDay } from "../domain";
 import { GOV_UK_BANK_HOLIDAYS } from "./govUkBankHolidays";
 
 /** Where bank holiday dates come from. */

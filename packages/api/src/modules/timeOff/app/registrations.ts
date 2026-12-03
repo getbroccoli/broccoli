@@ -21,7 +21,7 @@ declare module "@broccoli/sdk/events" {
   }
 }
 
-declare module "../../../core/records" {
+declare module "@broccoli/sdk/records" {
   interface RecordTypes {
     /** A person's time off; the record id is the time off's. */
     time_off: true;

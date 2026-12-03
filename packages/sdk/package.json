@@ -55,6 +55,36 @@
       "types": "./dist/bankHolidays/index.d.ts",
       "default": "./dist/bankHolidays/index.js"
     },
+    "./approvals": {
+      "development": "./src/approvals/index.ts",
+      "types": "./dist/approvals/index.d.ts",
+      "default": "./dist/approvals/index.js"
+    },
+    "./tasks": {
+      "development": "./src/tasks/index.ts",
+      "types": "./dist/tasks/index.d.ts",
+      "default": "./dist/tasks/index.js"
+    },
+    "./records": {
+      "development": "./src/records/index.ts",
+      "types": "./dist/records/index.d.ts",
+      "default": "./dist/records/index.js"
+    },
+    "./notifications": {
+      "development": "./src/notifications/index.ts",
+      "types": "./dist/notifications/index.d.ts",
+      "default": "./dist/notifications/index.js"
+    },
+    "./agents": {
+      "development": "./src/agents/index.ts",
+      "types": "./dist/agents/index.d.ts",
+      "default": "./dist/agents/index.js"
+    },
+    "./ai": {
+      "development": "./src/ai/index.ts",
+      "types": "./dist/ai/index.d.ts",
+      "default": "./dist/ai/index.js"
+    },
     "./testing": {
       "development": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",
@@ -84,6 +114,7 @@
   },
   "dependencies": {
     "@graphql-tools/utils": "12.0.3",
+    "@modelcontextprotocol/sdk": "1.32.1",
     "drizzle-orm": "0.45.3",
     "graphql": "16.14.2",
     "pg": "8.23.1",

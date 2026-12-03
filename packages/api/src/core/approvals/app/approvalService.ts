@@ -1,43 +1,18 @@
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
+import type { Approvals } from "@broccoli/sdk/approvals";
 import type { BeforeCommitHandler, Tx } from "@broccoli/sdk/db";
 import type { DomainEvents, PublishedEvent } from "@broccoli/sdk/events";
-import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { ProcessService } from "../../processes";
 import { APPROVAL_PROCESS_KEYS } from "../domain";
 
 /** Asking for approval of a record, and telling the feature how it ended. */
-export interface ApprovalService {
-  /**
-   * Asks for approval of a record, in the caller's transaction (the feature authorized it):
-   * publishes `approvals.approval_requested`; before the commit the approval process starts one
-   * run, or the transaction fails.
-   */
-  requestApproval(ctx: SecurityContext, tx: Tx, request: ApprovalRequest): Promise<void>;
-  /**
-   * Withdraws a record from its approval, in the caller's transaction (the feature authorized it):
-   * cancels its run in progress and the approver's open task with the reason; before the commit the
-   * feature hears `approvals.approval_finished` with `run_cancelled`. Null when none is in progress.
-   */
-  cancelApproval(
-    ctx: SecurityContext,
-    tx: Tx,
-    withdrawal: { record: ApprovalRequest["record"]; reason: string },
-  ): Promise<{ runId: string } | null>;
+export interface ApprovalService extends Approvals {
   /**
    * Before the commit: fails the transaction when a request started no run, and turns each ended
    * approval run into `approvals.approval_finished`.
    */
   followApprovals: BeforeCommitHandler;
-}
-
-/** What a feature asks approval for: its record, who asks, and the words of the approver's task. */
-export interface ApprovalRequest {
-  approvalProcessKey: string;
-  record: { recordType: string; recordId: string };
-  requesterEmployeeId: string;
-  title: string;
-  description: string | null;
 }
 
 /** Why a request started no run, as the feature's caller reads it. */

@@ -5,10 +5,11 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
 import type { Connection, PageArgs } from "@broccoli/sdk/db";
 import type { Employee } from "@broccoli/sdk/employees";
+import type { HistoryLine } from "@broccoli/sdk/records";
 
 import { createFileStorageService, type StoredFile } from "../../../core/files";
 import { type ListArgs, paginate, parseSearch } from "../../../core/pagination";
-import { createRecordHistoryReaderService, type HistoryLine } from "../../../core/records";
+import { createRecordHistoryReaderService } from "../../../core/records";
 import { EMPLOYEE_SORT_VALUES, employeeRepository, employmentRepository } from "../db";
 import type { EmployeeOrder, EmployeeOrderField } from "../domain";
 import { employeeRecordType } from "./employeeRecordType";

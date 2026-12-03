@@ -2,11 +2,11 @@ import type { BetterAuthPlugin } from "better-auth";
 import type express from "express";
 import type { ModuleManifest } from "@broccoli/sdk/module";
 import type { EmployeeDirectory } from "@broccoli/sdk/security";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "./agentAccess";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
-import type { RecordTypeRegistry } from "./records";
 import type { SecurityResolver } from "./security";
 
 /**

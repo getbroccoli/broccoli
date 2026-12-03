@@ -4,9 +4,9 @@ import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Employees } from "@broccoli/sdk/employees";
+import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
+import type { Records } from "@broccoli/sdk/records";
 
-import { createWriteModeService } from "../../../core/records";
-import type { BankHolidayService } from "../../bankHolidays";
 import { timeOffRequestRepository } from "../db";
 import { type BookingRefusal, type CostedDay, totalCost } from "../domain";
 import {
@@ -77,8 +77,6 @@ export interface BookedTimeOff extends WhosOutTimeOff {
   cost: number;
 }
 
-const writeModes = createWriteModeService();
-
 export function createBookTimeOffService({
   transact,
   logger,
@@ -86,15 +84,26 @@ export function createBookTimeOffService({
   employees,
   bankHolidays,
   approvals,
+  records,
   today = todayInLondon,
 }: Pick<ModuleDependencies, "transact" | "logger"> & {
   timeOff: Pick<TimeOffService, "ensureAllowances">;
   employees: Employees;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
   approvals: BookingDependencies["approvals"];
+  records: Records;
   today?: () => CalendarDate;
 }): BookTimeOffService {
-  const dependencies = { transact, logger, timeOff, employees, bankHolidays, approvals, today };
+  const dependencies = {
+    transact,
+    logger,
+    timeOff,
+    employees,
+    bankHolidays,
+    approvals,
+    records,
+    today,
+  };
   return {
     previewBooking: (ctx, input) => previewBooking(dependencies, ctx, input),
     bookTimeOff: (ctx, input) => bookTimeOff(dependencies, ctx, input),
@@ -122,7 +131,10 @@ async function previewBooking(
       }
       // Rolled back with the rest: waiting days count as taken, so "before" is what is free now.
       await timeOffRequestRepository(tx).approveRequested(booking);
-      const { booked } = await saveTimeOff(ctx, tx, booking, { days, status: "approved" });
+      const { booked } = await saveTimeOff(dependencies.records, ctx, tx, booking, {
+        days,
+        status: "approved",
+      });
       await ensureBooked(dependencies, ctx, tx, { employeeId: booking.employeeId, id: null });
       const balances = await balancesAfter(tx, person, booking, booked);
       throw new PreviewDone({ days, cost, balances, refusal: null });
@@ -142,7 +154,7 @@ async function bookTimeOff(
   input: BookingInput,
 ): Promise<BookedTimeOff> {
   const booking = parseBooking(input);
-  const mode = await writeModes.requireCreate(ctx, "time_off", booking.employeeId);
+  const mode = await dependencies.records.requireCreate(ctx, "time_off", booking.employeeId);
   const result = await dependencies.transact(async (tx) => {
     const person = await begin(dependencies, tx, booking, ctx.user?.employeeId ?? null);
     // One's own time off is booked only for a type nobody approves; an unknown type fails the rules.
@@ -153,7 +165,10 @@ async function bookTimeOff(
     if (refusal) {
       throw invalidInput([{ field: "dates", code: refusal.reason }]);
     }
-    const saved = await saveTimeOff(ctx, tx, booking, { days, status: "approved" });
+    const saved = await saveTimeOff(dependencies.records, ctx, tx, booking, {
+      days,
+      status: "approved",
+    });
     const ensured = await ensureBooked(dependencies, ctx, tx, {
       employeeId: booking.employeeId,
       id: saved.id,

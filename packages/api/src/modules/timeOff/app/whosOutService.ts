@@ -9,10 +9,9 @@ import { parseUuid } from "@broccoli/sdk";
 import { type CalendarDate, daysBetween, isWithin } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
-import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
+import { BANK_HOLIDAY_CALENDARS, type BankHolidays } from "@broccoli/sdk/bankHolidays";
 import { type Employees, parseDateField } from "@broccoli/sdk/employees";
 
-import { type BankHolidayService } from "../../bankHolidays";
 import {
   allowanceRepository,
   type Booking,
@@ -86,7 +85,7 @@ export function createWhosOutService({
   bankHolidays,
 }: Pick<ModuleDependencies, "transact"> & {
   employees: Employees;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
 }): WhosOutService {
   const dependencies: Dependencies = { employees, bankHolidays };
   return {
@@ -114,7 +113,7 @@ export function createWhosOutService({
 
 type Dependencies = {
   employees: Employees;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
 };
 type Range = { from: CalendarDate; until: CalendarDate };
 type Facts = Awaited<ReturnType<typeof readFacts>>;
@@ -166,7 +165,7 @@ async function readFacts(
   const approvedIds = costed.filter(({ status }) => status === "approved").map(({ id }) => id);
   const [weeks, holidays, deductedDays] = await Promise.all([
     employees.trusted(tx).readWorkingWeeks({ employeeIds, ...span }),
-    bankHolidays.readBankHolidays(PrincipalSecurityContext.system(), {
+    bankHolidays.read(PrincipalSecurityContext.system(), {
       calendars: BANK_HOLIDAY_CALENDARS,
       ...span,
     }),

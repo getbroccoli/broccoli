@@ -2,6 +2,7 @@ import { ApplicationError } from "@broccoli/sdk";
 import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { Employees } from "@broccoli/sdk/employees";
+import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
 
 import {
   type IsWorkingDay,
@@ -10,7 +11,6 @@ import {
   type WorkingCalendarsPort,
   workingDaysOf,
 } from "../../../core/processes";
-import type { BankHolidayService } from "../../bankHolidays";
 import { employeeDirectory } from "../app";
 import { employmentRepository } from "../db";
 
@@ -39,7 +39,7 @@ export function createWorkingCalendarsAdapter({
   bankHolidays,
 }: {
   employees: Employees;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
 }): WorkingCalendarsPort {
   return {
     async readWorkingDays(tx, { employeeIds, days }) {
@@ -59,7 +59,7 @@ export function createWorkingCalendarsAdapter({
           ),
         ),
       ];
-      const holidays = await bankHolidays.readBankHolidays(PrincipalSecurityContext.system(), {
+      const holidays = await bankHolidays.read(PrincipalSecurityContext.system(), {
         calendars: calendarNames,
         from,
         until,

@@ -9,11 +9,11 @@ import {
   SETUP_START_DATE,
   type TermsMovePreview,
   type TermsSetup,
+  type TermsSetupInput,
 } from "@broccoli/sdk/employees";
+import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
+import type { Records } from "@broccoli/sdk/records";
 
-import type { SetupTermsInput } from "../../../core/instance";
-import { createRecordHistoryService } from "../../../core/records";
-import type { BankHolidayService } from "../../bankHolidays";
 import { timeOffPolicyRepository } from "../db";
 import {
   type AllowanceCause,
@@ -33,9 +33,12 @@ import { type PersonTimeOff, readPersonTimeOff } from "./readPersonTimeOff";
 import { type EmployeeTimeOffType, readTimeOffTypes } from "./readTimeOffTypes";
 import { changeType, createType, deleteType } from "./timeOffTypeIdentity";
 
-const recordHistory = createRecordHistoryService();
-
 /** Turning time off on for terms, what people have, and the engine that keeps their allowances. */
+/** The setup's terms as sent, each with the annual leave policy it gets; turning time off on checks them. */
+export interface TurnOnTimeOffInput extends TermsSetupInput {
+  terms: readonly (TermsSetupInput["terms"][number] & { annualLeavePolicyKey: string })[];
+}
+
 export interface TimeOffService {
   /**
    * Trusted, for operations that checked their caller, events and jobs: creates each employee's
@@ -55,7 +58,11 @@ export interface TimeOffService {
    * Annual leave's default rules, and ensures their people's allowances. Refuses
    * with CONFLICT once any terms have a time off policy.
    */
-  turnOnTimeOff: (ctx: SecurityContext, tx: Tx, input: SetupTermsInput) => Promise<TurnedOnTimeOff>;
+  turnOnTimeOff: (
+    ctx: SecurityContext,
+    tx: Tx,
+    input: TurnOnTimeOffInput,
+  ) => Promise<TurnedOnTimeOff>;
   /**
    * Each employee's time off types for the leave year containing today, or their start when it
    * is later, by id, with their figures; ids outside the caller's time off scope are left out.
@@ -123,10 +130,12 @@ export function createTimeOffService({
   logger,
   employees,
   bankHolidays,
+  records,
   today = todayInLondon,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   employees: Employees;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
+  records: Records;
   today?: () => CalendarDate;
 }): TimeOffService {
   const dependencies = { orm, transact, logger };
@@ -191,7 +200,7 @@ export function createTimeOffService({
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       await timeOffPolicyRepository(tx).deleteAll();
       // Time off goes with its people; a reset leaves none of its notes or comments in history.
-      await recordHistory.purge(tx, "time_off");
+      await records.trusted(tx).purgeHistory("time_off");
     },
   };
 }

@@ -4,9 +4,10 @@ import { parseUuid } from "@broccoli/sdk";
 import { type CalendarDate, parseCalendarDate } from "@broccoli/sdk/dates";
 import { fieldErrorCode, fieldErrorsOf } from "@broccoli/sdk";
 import { type Employee, locationNameSchema } from "@broccoli/sdk/employees";
+import type { FieldChange } from "@broccoli/sdk/records";
 
 import type { ListOrder } from "../../../core/pagination";
-import { changeReasonSchema, type FieldChange } from "../../../core/records";
+import { changeReasonSchema } from "../../../core/records";
 
 const NAME_MAX_LENGTH = 100;
 const EMAIL_MAX_LENGTH = 254;

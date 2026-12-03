@@ -14,8 +14,7 @@ import {
   expect,
   expectBlockedBy,
 } from "#test/support";
-
-import { MANAGER_APPROVAL } from "../domain";
+import { MANAGER_APPROVAL } from "@broccoli/sdk/approvals";
 
 test("starts one approval run with the requester's task for their manager", async ({
   orm,

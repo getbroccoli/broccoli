@@ -2,8 +2,7 @@ import { sql } from "drizzle-orm";
 import { check, date, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import { jsonb } from "@broccoli/sdk/db";
-
-import { TASK_STATUSES, type TaskResultForm } from "../domain";
+import { TASK_STATUSES, type TaskResultForm } from "@broccoli/sdk/tasks";
 
 /**
  * Work asked of one person. The migration adds the foreign keys to employees, which another

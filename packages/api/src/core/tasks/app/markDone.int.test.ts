@@ -1,6 +1,5 @@
 import { domainEvents, expect, signedIn, taskService, test } from "#test/support";
-
-import type { TaskResultForm } from "../domain";
+import type { TaskResultForm } from "@broccoli/sdk/tasks";
 
 test("marks a held task done and shows the asker who completed it", async ({ orm, seed }) => {
   const assignee = await seed.employee();

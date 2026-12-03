@@ -1,13 +1,14 @@
 import { z } from "zod";
 import type { Logger } from "@broccoli/sdk";
 import type { JobHandlers, JobQueue, Jobs } from "@broccoli/sdk/jobs";
+import type { Notifications, NotifyOutcome } from "@broccoli/sdk/notifications";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { InstanceMailer } from "../../instance";
 import type { ProcessActionRegistration, ProcessActionRegistrations } from "../../processes";
-import type { RecordTypeRegistry } from "../../records";
 import { type EmailTemplate, MailRefusedError, senderName } from "../../../integrations/mail";
 import type { NotificationPeoplePort } from "../ports";
-import type { NotifyOutcome, NotifyParams } from "./registrations";
+import type { NotifyParams } from "./registrations";
 
 /** What every notification email gets besides its own values. */
 export interface NotificationEmailContext {
@@ -45,8 +46,8 @@ export interface NotificationsDependencies {
   readCompanyName: () => Promise<string>;
 }
 
-/** Notifications: the `notifications.notify` action process steps run, and the job that emails. */
-export interface Notifications {
+/** Notifications: the handle, the `notifications.notify` action process steps run, and the job that emails. */
+export interface NotificationService extends Notifications {
   actions: ProcessActionRegistrations;
   jobs: JobHandlers;
 }
@@ -55,18 +56,38 @@ export interface Notifications {
  * A notify step says who to tell and with which email; the send job is the only place that knows
  * about email, so another channel later changes no process.
  */
-export function createNotifications(dependencies: NotificationsDependencies): Notifications {
+export function createNotifications(dependencies: NotificationsDependencies): NotificationService {
+  const notifications = notificationsHandle(dependencies);
   return {
-    actions: { "notifications.notify": notifyAction(dependencies) },
+    ...notifications,
+    actions: { "notifications.notify": notifyAction(dependencies, notifications) },
     jobs: { "notifications.send": sendJob(dependencies) },
   };
 }
 
-function notifyAction({
-  jobs,
-  recordTypes,
-  emailTemplates,
-}: NotificationsDependencies): ProcessActionRegistration<NotifyParams> {
+function notificationsHandle({ jobs }: NotificationsDependencies): Notifications {
+  return {
+    trusted: (tx) => ({
+      async notify({ recipientEmployeeId, byEmployeeId, emailTemplateKey, record, key }) {
+        const outcome = notifyOutcome(recipientEmployeeId, byEmployeeId);
+        if (outcome === "queued") {
+          await jobs.send(tx, "notifications.send", {
+            recipient: { employeeId: recipientEmployeeId! },
+            emailTemplateKey,
+            record,
+            key,
+          });
+        }
+        return outcome;
+      },
+    }),
+  };
+}
+
+function notifyAction(
+  { recordTypes, emailTemplates }: NotificationsDependencies,
+  notifications: Notifications,
+): ProcessActionRegistration<NotifyParams> {
   const employeeFields = Object.values(recordTypes).flatMap(
     (registration) => registration?.processes?.employeeFields ?? [],
   );
@@ -84,19 +105,16 @@ function notifyAction({
         throw new Error(`A ${run.recordType} has no employee field ${params.recipient.field}`);
       }
       const employees = await capabilities.readEmployees(tx, run.recordId);
-      const recipientId = employees?.[params.recipient.field] ?? null;
       const byEmployeeId = (
         run.triggerEvent?.payload as { byEmployeeId?: string | null } | undefined
       )?.byEmployeeId;
-      const outcome = notifyOutcome(recipientId, byEmployeeId ?? null);
-      if (outcome === "queued") {
-        await jobs.send(tx, "notifications.send", {
-          recipient: { employeeId: recipientId! },
-          emailTemplateKey: params.emailTemplateKey,
-          record: { recordType: run.recordType, recordId: run.recordId },
-          key: `${run.id}:${step.key}`,
-        });
-      }
+      const outcome = await notifications.trusted(tx).notify({
+        recipientEmployeeId: employees?.[params.recipient.field] ?? null,
+        byEmployeeId: byEmployeeId ?? null,
+        emailTemplateKey: params.emailTemplateKey,
+        record: { recordType: run.recordType, recordId: run.recordId },
+        key: `${run.id}:${step.key}`,
+      });
       tx.publish("notifications.notify_decided", {
         runId: run.id,
         stepKey: step.key,

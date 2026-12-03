@@ -1,7 +1,8 @@
 import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import type { Task as TaskFields } from "@broccoli/sdk/tasks";
 
-import { Task, type TaskFields } from "../domain";
+import { Task } from "../domain";
 import { tasks } from "./tasksTable";
 
 /** A task as it is stored before it has an id and timestamps. */

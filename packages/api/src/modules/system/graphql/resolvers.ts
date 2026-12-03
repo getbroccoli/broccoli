@@ -1,8 +1,9 @@
 import type { Orm } from "@broccoli/sdk/db";
 import { OPERATIONS, type SecurityContext } from "@broccoli/sdk/security";
+import { mutationPayload } from "@broccoli/sdk/graphql";
 
 import type { Mode } from "../../../core/env";
-import { mutationPayload, type Resolvers, type ResolversTypes } from "../../../core/graphql";
+import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import {
   createSetupSessionService,
   createInstanceService,

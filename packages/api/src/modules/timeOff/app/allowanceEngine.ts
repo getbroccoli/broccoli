@@ -1,10 +1,9 @@
 import { addYears, type CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
+import { BANK_HOLIDAY_CALENDARS, type BankHolidays } from "@broccoli/sdk/bankHolidays";
 import type { Employees } from "@broccoli/sdk/employees";
 
-import { type BankHolidayService } from "../../bankHolidays";
 import {
   type Allowance,
   allowanceRepository,
@@ -34,7 +33,7 @@ export interface EnsuredAllowances {
 
 export interface AllowanceEngineDependencies {
   employees: Employees;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
   /** The engine's date: leave years that ended before it are never recalculated. */
   today: () => CalendarDate;
 }
@@ -161,7 +160,7 @@ async function readFigures(
       from,
       until,
     }),
-    bankHolidays.readBankHolidays(PrincipalSecurityContext.system(), {
+    bankHolidays.read(PrincipalSecurityContext.system(), {
       calendars: BANK_HOLIDAY_CALENDARS,
       from,
       until,

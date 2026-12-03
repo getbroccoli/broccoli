@@ -1,14 +1,9 @@
 import DataLoader from "dataloader";
-import { toEnum } from "@broccoli/sdk/graphql";
+import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql";
 import type { Employees } from "@broccoli/sdk/employees";
+import type { Task, Tasks } from "@broccoli/sdk/tasks";
 
-import {
-  mutationPayload,
-  perRequest,
-  type Resolvers,
-  type ResolversTypes,
-} from "../../../core/graphql";
-import type { Task, TaskService } from "../../../core/tasks";
+import type { Resolvers, ResolversTypes } from "../../../resolvers.gen";
 import type { StoredTimeOff, TimeOffRequestService } from "../app";
 import { dayCount } from "../domain";
 import { toBookingInput } from "./bookingResolvers";
@@ -20,7 +15,8 @@ import { toBookingInput } from "./bookingResolvers";
 export function requestResolvers(
   requests: TimeOffRequestService,
   employees: Employees,
-  tasks: Pick<TaskService, "listMyOpenTasksOnRecords">,
+  tasks: Tasks,
+  perRequest: PerRequest,
 ) {
   const loaders = perRequest((context) => ({
     statuses: new DataLoader<string, StoredTimeOff | null>(async (ids) => {

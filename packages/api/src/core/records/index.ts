@@ -2,14 +2,11 @@ import { readFileSync } from "node:fs";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm, Transact } from "@broccoli/sdk/db";
 import { readSdl } from "@broccoli/sdk/graphql";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { Resolvers } from "../graphql";
 import { collectRegistrations } from "../../utils";
-import {
-  createRecordCloneService,
-  createRecordHistoryReaderService,
-  type RecordTypeRegistry,
-} from "./app";
+import { createRecordCloneService, createRecordHistoryReaderService } from "./app";
 import { createResolvers } from "./graphql";
 
 // Public values.
@@ -17,29 +14,13 @@ export {
   createRecordCloneService,
   createRecordHistoryReaderService,
   createRecordHistoryService,
+  createRecordsHandle,
   createWriteModeService,
 } from "./app";
-export { authorOf, changeReasonSchema, parseChangeReason } from "./domain";
+export { changeReasonSchema, parseChangeReason } from "./domain";
 
 // Public types.
-export type {
-  LoadedRecord,
-  RecordChanged,
-  RecordProcessCapabilities,
-  RecordTypeRegistration,
-  RecordTypeRegistry,
-  WriteMode,
-} from "./app";
-export type {
-  CauseKinds,
-  FieldChange,
-  HistoryAppend,
-  HistoryAuthor,
-  HistoryLine,
-  RecordOperation,
-  RecordType,
-  RecordTypes,
-} from "./domain";
+export type { LoadedRecord, RecordChanged } from "./app";
 
 /**
  * The shared record capabilities in the API: the history types, the `recordHistory` query and

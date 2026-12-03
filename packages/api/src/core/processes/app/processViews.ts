@@ -1,6 +1,6 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { TaskResult, TaskStatus } from "@broccoli/sdk/tasks";
 
-import type { TaskResult, TaskStatus } from "../../tasks";
 import type { ProcessRunFields as StoredRun, RunStatus, RunStep } from "../domain";
 
 // The shapes the process service returns.

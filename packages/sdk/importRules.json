@@ -15,11 +15,11 @@
     "src/db": ["src/events"],
     "src/events": [],
     "src/jobs": ["src/db"],
-    "src/graphql": ["src/security"],
+    "src/graphql": ["src/applicationError", "src/security"],
     "src/security": ["src/applicationError"],
     "src/module": ["src/db", "src/events", "src/graphql", "src/jobs"],
     "src/fieldErrors": ["src/applicationError"],
-    "src/bankHolidays": ["src/applicationError"],
+    "src/bankHolidays": ["src/applicationError", "src/dates", "src/security"],
     "src/employees": [
       "src/applicationError",
       "src/bankHolidays",
@@ -29,6 +29,12 @@
       "src/security",
       "src/uuid"
     ],
-    "src/testing": ["src/db"]
+    "src/testing": ["src/db"],
+    "src/approvals": ["src/db", "src/security"],
+    "src/tasks": ["src/dates", "src/security"],
+    "src/records": ["src/dates", "src/db", "src/security"],
+    "src/notifications": ["src/db"],
+    "src/agents": ["src/security"],
+    "src/ai": []
   }
 }

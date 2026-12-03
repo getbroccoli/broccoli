@@ -1,7 +1,7 @@
 import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
+import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
-import type { RecordTypeRegistration } from "../../../core/records";
 import { employeeRepository, employmentRepository } from "../db";
 
 /** The fields an employee update may change, by their input names; `avatar` arrives with the photo upload. */
