@@ -10,7 +10,6 @@ import { timeOffService } from "./timeOffService";
 /** What time off adds to the modules it extends, on `orm`, with the engine of `timeOffService`. */
 export function timeOffTestParts(orm: Orm) {
   return timeOffParts({
-    orm,
     timeOff: timeOffService(orm),
     employees: employeesHandle(orm),
     records: recordsHandle(orm),

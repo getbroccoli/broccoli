@@ -9,6 +9,17 @@ import { Logger } from 'pino';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 // @public
+export function defineModule<Dependencies, Contribution>(definition: ModuleDefinition<Dependencies, Contribution>): ModuleDefinition<Dependencies, Contribution>;
+
+// @public
+export interface ModuleDefinition<Dependencies, Contribution> {
+    create(dependencies: Dependencies): Contribution;
+    dependsOn: readonly string[];
+    id: string;
+    version: string;
+}
+
+// @public
 export interface ModuleDependencies {
     // (undocumented)
     dataDir: string;

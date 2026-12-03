@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql } from "@broccoli/sdk/db";
 import { ormOf } from "@broccoli/sdk/db";
 
 import {

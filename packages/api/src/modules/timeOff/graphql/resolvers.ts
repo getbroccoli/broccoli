@@ -4,7 +4,7 @@ import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql"
 import type { ApprovalProcessKey } from "@broccoli/sdk/approvals";
 import type { Tasks } from "@broccoli/sdk/tasks";
 
-import type { Resolvers, ResolversTypes } from "../../../resolvers.gen";
+import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import type {
   AllowanceService,
   BookTimeOffService,

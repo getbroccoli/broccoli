@@ -1,7 +1,7 @@
 import DataLoader from "dataloader";
 import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql";
 
-import type { Resolvers, ResolversTypes } from "../../../resolvers.gen";
+import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import type { AllowanceService } from "../app";
 import type { AllowanceChange } from "../domain";
 import { toGraphqlTimeOffTypeRow } from "./graphqlValues";

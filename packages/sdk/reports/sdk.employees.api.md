@@ -107,6 +107,14 @@ export interface EmploymentPeriod {
 }
 
 // @public
+export interface EmploymentTermsBase {
+    // (undocumented)
+    employeeId: string;
+    from?: CalendarDate;
+    move?: TermsMovePreview;
+}
+
+// @public
 export function existingTerms(employees: Pick<TrustedEmployees, "readTermsMemberIds">, id: string): Promise<string>;
 
 // @public
@@ -246,6 +254,12 @@ export const STANDARD_WEEKS: Record<StandardWorkingWeek, {
 
 // @public (undocumented)
 export type StandardWorkingWeek = (typeof STANDARD_WORKING_WEEKS)[number];
+
+// @public
+export interface TermsBase {
+    // (undocumented)
+    id: string;
+}
 
 // @public
 export interface TermsMembership extends CalendarDateRange {

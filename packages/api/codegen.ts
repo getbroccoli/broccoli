@@ -12,33 +12,44 @@ import { codegenMappers as processMappers } from "./src/core/processes/codegen";
 import { codegenMappers as taskMappers } from "./src/core/tasks/codegen";
 import { codegenMappers as timeOffMappers } from "./src/modules/timeOff/codegen";
 
+/** Resolver types for `schema`, with each GraphQL type's resolvers taking its mapped parent. */
+const resolverTypes = (schema: string[], mappers: Record<string, string>) => ({
+  schema,
+  plugins: ["typescript", "typescript-resolvers"],
+  config: {
+    useTypeImports: true,
+    strictScalars: true,
+    enumsAsTypes: true,
+    scalars: { Date: "string", DateTime: "Date" },
+    contextType: "@broccoli/sdk/graphql#GraphqlContext",
+    mappers,
+  },
+});
+
 const config: CodegenConfig = {
-  schema: "src/**/*.graphql",
   generates: {
-    "src/resolvers.gen.ts": {
-      plugins: ["typescript", "typescript-resolvers"],
-      config: {
-        useTypeImports: true,
-        strictScalars: true,
-        enumsAsTypes: true,
-        scalars: { Date: "string", DateTime: "Date" },
-        contextType: "@broccoli/sdk/graphql#GraphqlContext",
-        // Each module owns its mappers; they meet only in this one generated file.
-        mappers: {
-          ...companyMappers,
-          ...demoMappers,
-          ...employeeMappers,
-          ...externalAgentMappers,
-          ...importMappers,
-          ...mcpAgentMappers,
-          ...processMappers,
-          ...systemMappers,
-          ...taskMappers,
-          ...timeOffMappers,
-          ...recordMappers,
-        },
-      },
-    },
+    // The API's own modules' mappers meet only in this one generated file.
+    "src/resolvers.gen.ts": resolverTypes(["src/**/*.graphql"], {
+      ...companyMappers,
+      ...demoMappers,
+      ...employeeMappers,
+      ...externalAgentMappers,
+      ...importMappers,
+      ...mcpAgentMappers,
+      ...processMappers,
+      ...systemMappers,
+      ...taskMappers,
+      ...recordMappers,
+    }),
+    // Time off's own, on the schema it extends: its types and the SDK's types of its hosts.
+    "src/modules/timeOff/graphql/resolvers.gen.ts": resolverTypes(
+      [
+        "src/core/**/*.graphql",
+        "src/modules/employees/**/*.graphql",
+        "src/modules/timeOff/**/*.graphql",
+      ],
+      timeOffMappers,
+    ),
   },
 };
 

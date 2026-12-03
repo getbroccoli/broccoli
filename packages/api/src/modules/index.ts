@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { RecordTypeRegistration } from "@broccoli/sdk/records";
@@ -51,13 +53,7 @@ import {
   tasksModule,
 } from "../core/tasks";
 import { collectRegistrations } from "../utils";
-import {
-  createTimeOffSetupService,
-  createTimeOffService,
-  leaveAgentTools,
-  timeOffModule,
-  timeOffParts,
-} from "./timeOff";
+import { timeOffModule } from "./timeOff";
 
 /** The modules a build may leave out, and whether this build has each. */
 export interface EnabledModules {
@@ -106,17 +102,31 @@ export function createModules(
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
   const records = createRecordsHandle(core.orm, () => allRecordTypes);
+  const tasks = createTaskService(core);
+  // Approvals cancel through processes, which first need the record types the modules register.
+  const approvals = createApprovalService({
+    processes: { cancelRunOfRecord: (tx, cancel) => processes.cancelRunOfRecord(tx, cancel) },
+  });
   const timeOff = enabledModules.timeOff
-    ? createTimeOffService({ ...core, employees, bankHolidays, records })
+    ? timeOffModule.create({
+        ...core,
+        employees,
+        bankHolidays,
+        approvals,
+        tasks,
+        records,
+        decisions: aiSettings.decisions,
+        perRequest,
+        readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
+      })
     : null;
   // What the optional modules the build runs add to the modules they extend.
-  const moduleParts = timeOff ? [timeOffParts({ orm: core.orm, timeOff, employees, records })] : [];
-  const tasks = createTaskService(core);
+  const moduleParts = timeOff ? [timeOff.parts] : [];
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes: Record<string, RecordTypeRegistration> = {
     employee: employeeRecordType(core.orm),
     task: taskRecordType(core.orm),
-    ...Object.fromEntries(moduleParts.flatMap((parts) => Object.entries(parts.recordTypes))),
+    ...timeOff?.recordTypes,
   };
   const notificationPeople = createNotificationPeopleAdapter(core);
   const system = PrincipalSecurityContext.system();
@@ -150,7 +160,6 @@ export function createModules(
       notifications.actions,
     ]),
   });
-  const approvals = createApprovalService({ processes });
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
   const deleteAllEmployees: typeof employeeSetup.deleteAllEmployees = async (ctx, tx) => {
     // Modules' locks first: turning time off on holds its policies while its allowances wait on employee rows.
@@ -185,25 +194,6 @@ export function createModules(
     setupParts: moduleParts.map(({ setup }) => setup),
     deleteAllEmployees,
   });
-  const timeOffManifests = timeOff
-    ? [
-        timeOffModule({
-          ...core,
-          employees,
-          records,
-          timeOff,
-          bankHolidays,
-          approvals,
-          tasks,
-          perRequest,
-          timeOffSetup: createTimeOffSetupService({
-            ...core,
-            decisions: aiSettings.decisions,
-            bankHolidays,
-          }),
-        }),
-      ]
-    : [];
   const manifests: BuiltInModuleManifest[] = [
     systemModule({
       ...core,
@@ -229,11 +219,9 @@ export function createModules(
     mcpAgentsModule({
       ...core,
       tasks,
-      toolParts: timeOff
-        ? [leaveAgentTools({ ...core, timeOff, employees, bankHolidays, approvals, records })]
-        : [],
+      toolParts: moduleParts.map(({ agentTools }) => agentTools),
     }),
-    ...timeOffManifests,
+    ...(timeOff ? [timeOff] : []),
     tasksModule({ orm: core.orm, tasks }),
     processesModule({ logger: core.logger, processes }),
     notificationsModule({ logger: core.logger, notifications }),

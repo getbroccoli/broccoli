@@ -1,5 +1,5 @@
-import { sql } from "drizzle-orm";
-import { check, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "@broccoli/sdk/db";
+import { check, pgTable, text, unique, uniqueIndex, uuid } from "@broccoli/sdk/db";
 
 import { timeOffTypes } from "./timeOffTypesTable";
 

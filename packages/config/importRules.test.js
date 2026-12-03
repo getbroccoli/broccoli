@@ -164,15 +164,130 @@ test("allows static and dynamic imports of an unlisted package", () => {
   expect(messages).toEqual([]);
 });
 
-function lintImports(code) {
+test("refuses a static import of a package the element does not list", () => {
+  const messages = lintImports('import "lodash";', billingPackageRules);
+
+  expect(messages).toMatchObject([packageRefusal("lodash", "src/billing")]);
+});
+
+test("refuses a type-only import of a package the element does not list", () => {
+  const messages = lintImports('import type { Api } from "@broccoli/api";', billingPackageRules);
+
+  expect(messages).toMatchObject([packageRefusal("@broccoli/api", "src/billing")]);
+});
+
+test("refuses a Node built-in the element does not list", () => {
+  const messages = lintImports('import "node:path";', billingPackageRules);
+
+  expect(messages).toMatchObject([packageRefusal("node:path", "src/billing")]);
+});
+
+test("allows listed packages and subpaths matching a listed pattern", () => {
+  const messages = lintImports(
+    `
+      import "@broccoli/sdk";
+      import "@broccoli/sdk/db";
+      import "node:fs";
+      import "zod";
+    `,
+    billingPackageRules,
+  );
+
+  expect(messages).toEqual([]);
+});
+
+test("applies the package allow list inside the element's layer folders", () => {
+  const messages = lintImports('import "lodash";', billingPackageRules, "src/billing/app/index.ts");
+
+  expect(messages).toMatchObject([packageRefusal("lodash", "src/billing")]);
+});
+
+test("applies the package allow list to the element's tests", () => {
+  const messages = lintImports(
+    'import "lodash";',
+    billingPackageRules,
+    "src/billing/billing.test.ts",
+  );
+
+  expect(messages).toMatchObject([packageRefusal("lodash", "src/billing")]);
+});
+
+test("allows an element without a package allow list to import any package", () => {
+  const messages = lintImports('import "lodash";', billingPackageRules, "src/payroll/index.ts");
+
+  expect(messages).toEqual([]);
+});
+
+test("rejects a package allow list for a path that is not an element", () => {
+  const packageDir = packageWith(["src/billing", "src/payroll"], {
+    elements: { "src/billing": [] },
+    allowedPackages: { "src/payroll": ["zod"] },
+  });
+
+  expect(() => importRulesConfig(packageDir)).toThrow(
+    new Error('importRules.json: allowedPackages lists "src/payroll", which is not an element'),
+  );
+});
+
+test("refuses a test-only package outside the element's tests", () => {
+  const messages = lintImports('import "vitest";', billingTestPackageRules);
+
+  expect(messages).toMatchObject([packageRefusal("vitest", "src/billing")]);
+});
+
+test("allows a test-only package in the element's tests", () => {
+  const messages = lintImports(
+    'import "vitest";',
+    billingTestPackageRules,
+    "src/billing/billing.test.ts",
+  );
+
+  expect(messages).toEqual([]);
+});
+
+test("rejects test packages for an element without a package allow list", () => {
   const packageDir = packageWith(["src/billing"], {
     elements: { "src/billing": [] },
-    refusedPackages: ["@broccoli/payroll", "@broccoli/payroll/**"],
+    allowedTestPackages: { "src/billing": ["vitest"] },
+  });
+
+  expect(() => importRulesConfig(packageDir)).toThrow(
+    new Error(
+      'importRules.json: allowedTestPackages lists "src/billing", which has no allowedPackages',
+    ),
+  );
+});
+
+const billingPackageRules = {
+  layers: { app: [] },
+  allowedPackages: { "src/billing": ["@broccoli/sdk", "@broccoli/sdk/*", "node:fs", "zod"] },
+};
+
+const billingTestPackageRules = {
+  ...billingPackageRules,
+  allowedTestPackages: { "src/billing": ["vitest"] },
+};
+
+function packageRefusal(source, element) {
+  return {
+    ruleId: "boundaries/dependencies",
+    message: `importRules.json does not allow the package "${source}" in "${element}". If this import is intended, add it to allowedPackages["${element}"], or to allowedTestPackages["${element}"] when only its tests use it.`,
+  };
+}
+
+function lintImports(
+  code,
+  rules = { refusedPackages: ["@broccoli/payroll", "@broccoli/payroll/**"] },
+  filename = "src/billing/index.ts",
+) {
+  const packageDir = packageWith(["src/billing/app", "src/payroll"], {
+    elements: { "src/billing": [], "src/payroll": [] },
+    ...rules,
   });
   return new Linter({ cwd: packageDir }).verify(
     code,
     [...importRulesConfig(packageDir), { languageOptions: { parser: tseslint.parser } }],
-    join(packageDir, "src/billing/index.ts"),
+    join(packageDir, filename),
   );
 }
 

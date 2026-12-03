@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql } from "@broccoli/sdk/db";
 import { ApplicationError } from "@broccoli/sdk";
 import { type BeforeCommitHandler, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 

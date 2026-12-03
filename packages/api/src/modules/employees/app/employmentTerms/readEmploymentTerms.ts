@@ -4,6 +4,7 @@ import type { Transact } from "@broccoli/sdk/db";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
 import {
   earliestChangeDate,
+  type EmploymentTermsBase,
   type PatternVersion,
   type PersonVersion,
   personVersionsFrom,
@@ -14,18 +15,13 @@ import { employmentRepository, termsRepository, workingPatternRepository } from 
 import { readTimelines } from "./employeeWorkingPatternService";
 
 /** A person's terms, earlier, today and planned, and their working week from today on. */
-export interface EmploymentTerms {
-  employeeId: string;
+export interface EmploymentTerms extends EmploymentTermsBase {
   /** Every row of the person's terms, oldest first. */
   periods: TermsPeriod[];
   /** The week applying today first, then each later change. */
   workingWeek: PersonWorkingWeek[];
   /** The earliest date a change may apply from: this leave year's start, or their start date when later. */
   earliestChange: CalendarDate;
-  /** Set on a preview: the move these are read as if after, which other modules' parts follow too. */
-  move?: TermsMovePreview;
-  /** Set on a preview: the date versions are read from, which other modules' parts follow too. */
-  from?: CalendarDate;
 }
 
 /** A working week as it applies to one person from a date until the next change. */
