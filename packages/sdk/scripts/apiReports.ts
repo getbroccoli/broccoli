@@ -27,7 +27,9 @@ const reportNames = Object.entries(packageJson.exports).map(([subpath, { types }
 });
 
 // A report left behind by a removed export would still look like part of the contract.
-const strayReports = readdirSync(reportFolder).filter((file) => !reportNames.includes(file));
+const strayReports = readdirSync(reportFolder).filter(
+  (file) => file.endsWith(".api.md") && !reportNames.includes(file),
+);
 if (strayReports.length > 0) {
   console.error(`Reports without a package export: ${strayReports.join(", ")}`);
   process.exitCode = 1;

@@ -158,15 +158,17 @@
       "src/core/pagination",
       "src/core/records"
     ],
-    "src/core/approvals": ["src/core/processes"],
+    "src/core/approvals": ["src/core/moduleManifest", "src/core/processes"],
     "src/core/notifications": [
       "src/integrations/mail",
       "src/core/instance",
+      "src/core/moduleManifest",
       "src/core/processes",
       "src/core/records"
     ],
     "src/core/processes": [
       "src/core/graphql",
+      "src/core/moduleManifest",
       "src/core/pagination",
       "src/core/records",
       "src/core/tasks"

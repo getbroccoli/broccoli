@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@broccoli/sdk/graphql";
-import type { ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import type { Mode } from "../../core/env";
 import type {
@@ -10,6 +10,7 @@ import type {
 } from "../../core/instance";
 import { createSystemService, type SystemServiceDependencies } from "./app";
 import { createResolvers } from "./graphql";
+import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export { createSystemService } from "./app";
@@ -26,7 +27,7 @@ export interface SystemDependencies
 }
 
 /** Platform-level API fields that belong to no business module: setup, the user, AI and mail. */
-export function systemModule(dependencies: SystemDependencies): ModuleManifest {
+export function systemModule(dependencies: SystemDependencies): BuiltInModuleManifest {
   return {
     name: "system",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),

@@ -1,6 +1,7 @@
-import type { ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import type { ApprovalService } from "./app";
+import type { BuiltInModuleManifest } from "../moduleManifest";
 
 // Public values.
 export { APPROVAL_TRIGGERING_EVENTS, createApprovalService } from "./app";
@@ -14,7 +15,7 @@ export type { ApprovalProcessKey } from "./domain";
 export function approvalsModule({
   logger,
   approvals,
-}: Pick<ModuleDependencies, "logger"> & { approvals: ApprovalService }): ModuleManifest {
+}: Pick<ModuleDependencies, "logger"> & { approvals: ApprovalService }): BuiltInModuleManifest {
   return {
     name: "approvals",
     eventsBeforeCommit: approvals.followApprovals,
