@@ -1,5 +1,4 @@
 import "./styles.css";
-import "./modules";
 
 import { ApolloProvider } from "@apollo/client/react";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
@@ -7,7 +6,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { createApolloClient } from "./apollo";
-import { routeTree } from "./routeTree.gen";
+import { routeTree } from "./modules";
 
 // The client tells the router to re-check the session when the API refuses a request
 // for want of one; the gates then send the user to sign in.
