@@ -4,7 +4,7 @@ import { codegenMappers } from "./src/codegen";
 
 const config: CodegenConfig = {
   generates: {
-    // Time off's resolver types, on the core schema it extends: the API's SDL without any module.
+    // Time off's resolver types, on the schema it extends: the API's own, without optional modules.
     "src/graphql/resolvers.gen.ts": {
       schema: ["node_modules/@broccoli/api/schema.gen.graphql", "src/**/*.graphql"],
       plugins: ["typescript", "typescript-resolvers"],

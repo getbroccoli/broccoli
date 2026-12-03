@@ -1,2 +1,6 @@
-// Every test database of the run starts from core's and time off's migrations.
-export { default } from "@broccoli/module-time-off/testing/globalSetup";
+import { migratedRun } from "@broccoli/api/testing/globalSetup";
+
+import { ENABLED_MODULES } from "../../src/enabledModules";
+import { optionalModules } from "../../src/modules";
+
+export default migratedRun(optionalModules(ENABLED_MODULES).map(({ migrations }) => migrations));

@@ -7,7 +7,7 @@ How we write tests in Broccoli. The decisions behind them are in [§9 of the arc
 Three layers, most tests in the middle one:
 
 - **Domain rules** with unit tests next to the code, named `<subject>.test.ts`. Domain code is pure, so these tests need no mocks.
-- **Use cases** with integration tests next to them, named `<use-case>.int.test.ts`. They call the module's use-case factory directly against a real, migrated Postgres, with any security context built in the test (`OWNER`, `ADMIN`, `EMPLOYEE` or `SYSTEM`, or `signedIn(orm, …)` for a caller linked to an employee); application code never sees an anonymous caller. Permissions, validation, uniqueness, paging, transactions, audit and events are verified here. The `test` fixtures in `packages/api/test/support`, shared by all layers that need Postgres, give each test its own database (`orm`), a `seed`, and `transact` for transactions whose events nobody receives.
+- **Use cases** with integration tests next to them, named `<use-case>.int.test.ts`. They call the module's use-case factory directly against a real, migrated Postgres, with any security context built in the test (`OWNER`, `ADMIN`, `EMPLOYEE` or `SYSTEM`, or `signedIn(orm, …)` for a caller linked to an employee); application code never sees an anonymous caller. Permissions, validation, uniqueness, paging, transactions, audit and events are verified here. The `test` fixtures in `packages/api/test/support`, shared by all layers that need Postgres, give each test its own database (`orm`), a `seed`, and `transact` for transactions whose events nobody receives. Each package's database has its own migrations: the API's core only, time off's core and time off's, the server's those of the modules it composes; a test of another module with time off present belongs in `packages/server/test`.
 - **API wiring** with a few end-to-end tests under `packages/server/test/e2e`. They start the real server with the modules the server composes and call GraphQL over HTTP: the session becomes the security context and a request without one is refused, each operation reaches its use case once on the happy path, errors keep their format. Rules already covered by integration tests are not repeated here.
 - **Bugs** with a test that reproduces the bug, written before the fix, at the lowest layer that shows it.
 
@@ -42,13 +42,13 @@ docker compose rm --stop --force postgres-test
 Property tests run many random cases, so they run only during development, never in `pnpm check` or CI:
 
 ```sh
-pnpm --filter "@broccoli/*" test:pbt
+pnpm --filter "@broccoli/*" --no-bail test:pbt
 ```
 
 Load tests fill Postgres with a large workspace, such as the daily allowance job's 10,000 people with five years of leave history, and check a run stays within its time. They live next to the code as `<use-case>.load.test.ts` and, like property tests, run only during development:
 
 ```sh
-pnpm --filter "@broccoli/*" test:load
+pnpm --filter "@broccoli/*" --no-bail test:load
 ```
 
 Each checkout gets its own container on a free port, so worktrees can run the tests at the same time. The data lives in memory; removing the container discards it, including databases left by an interrupted run. To use another Postgres server, set `TEST_DATABASE_URL` to an admin connection URL; the tests create and drop only databases named `broccoli_test_*`.
@@ -61,7 +61,7 @@ Run the evals when you change the model, a question or what is sent to the model
 
 ```sh
 docker compose up -d --wait postgres-test
-EVAL_OPEN_ROUTER_KEY=… pnpm --filter "@broccoli/*" eval
+EVAL_OPEN_ROUTER_KEY=… pnpm --filter "@broccoli/*" --no-bail eval
 EVAL_OPEN_ROUTER_KEY=… pnpm --filter @broccoli/api eval -t simple   # one case
 ```
 

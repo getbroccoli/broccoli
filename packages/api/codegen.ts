@@ -40,7 +40,7 @@ const config: CodegenConfig = {
       ...taskMappers,
       ...recordMappers,
     }),
-    // The core schema without any module, which modules generate their resolver types against.
+    // The API's own schema, without the optional modules' SDL; they generate their resolver types against it.
     "schema.gen.graphql": { schema: ["src/**/*.graphql"], plugins: ["schema-ast"] },
   },
 };

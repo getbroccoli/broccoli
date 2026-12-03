@@ -17,7 +17,7 @@ export interface Readiness {
 const STARTUP_TIMEOUT_MS = 10_000;
 let runModules: readonly OptionalModule[] = [];
 
-/** Sets the optional modules every test server of this run starts with, as a composition package lists them. */
+/** Sets the optional modules a test server of this run starts with when its caller names none, as a composition package lists them. */
 export function startServersWith(modules: readonly OptionalModule[]): void {
   runModules = modules;
 }

@@ -1,8 +1,12 @@
+import { sql } from "drizzle-orm";
+
 import {
   approveReviewedImport,
   callMcpMethod,
   callMcpTool,
   connectAgent,
+  connectDatabase,
+  createLogger,
   expect,
   optionalModules,
   registerAgentClient,
@@ -32,6 +36,15 @@ withoutTimeOff("a build without time off lists its modules without time off", as
   const { data } = (await response.json()) as { data: { enabledModules: { id: string }[] } };
   expect(data.enabledModules).toContainEqual({ id: "employees" });
   expect(data.enabledModules).not.toContainEqual({ id: "timeOff" });
+  const database = connectDatabase(env.db.url, createLogger("silent"));
+  try {
+    const tables = await database.orm.execute(
+      sql`select to_regclass('public.time_off') as time_off`,
+    );
+    expect(tables.rows).toEqual([{ time_off: null }]);
+  } finally {
+    await database.close();
+  }
 });
 
 withoutTimeOff("a build without time off has no time off API", async ({ env }) => {

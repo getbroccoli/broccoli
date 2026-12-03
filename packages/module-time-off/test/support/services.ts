@@ -32,13 +32,19 @@ export function employeeServices(
 }
 
 /** The import services on `orm`, with time off's setup and demo parts. */
-export function importServices(orm: Orm, options: Parameters<typeof coreImportServices>[1] = {}) {
-  return coreImportServices(orm, { ...timeOffModuleParts(orm), ...options });
+export function importServices(
+  orm: Orm,
+  options: Omit<NonNullable<Parameters<typeof coreImportServices>[1]>, keyof ModuleTestParts> = {},
+) {
+  return coreImportServices(orm, { ...options, ...timeOffModuleParts(orm) });
 }
 
 /** The system service on `orm`, whose reset clears time off too. */
-export function systemService(orm: Orm, options: Parameters<typeof coreSystemService>[1] = {}) {
-  return coreSystemService(orm, { ...timeOffModuleParts(orm), ...options });
+export function systemService(
+  orm: Orm,
+  options: Omit<NonNullable<Parameters<typeof coreSystemService>[1]>, keyof ModuleTestParts> = {},
+) {
+  return coreSystemService(orm, { ...options, ...timeOffModuleParts(orm) });
 }
 
 /** The demo service on `orm`, whose exit clears time off too. */

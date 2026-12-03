@@ -14,9 +14,6 @@
     },
     "./testing": {
       "development": "./test/support/index.ts"
-    },
-    "./testing/globalSetup": {
-      "development": "./test/support/globalSetup.ts"
     }
   },
   "files": [
