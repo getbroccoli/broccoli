@@ -244,6 +244,13 @@ interface TodayCardsPart {
 }
 
 // @public
+export interface WebModuleBasics {
+    id: string;
+    // (undocumented)
+    parts: WebModuleParts;
+}
+
+// @public
 export interface WebModuleChildPage {
     // (undocumented)
     component: RouteComponent;
@@ -252,12 +259,7 @@ export interface WebModuleChildPage {
 }
 
 // @public
-export interface WebModuleDefinition<TPages extends readonly WebModulePage[] = readonly WebModulePage[]> {
-    id: string;
-    pages?: TPages;
-    // (undocumented)
-    parts: WebModuleParts;
-}
+export type WebModuleDefinition<TPages extends readonly WebModulePage[] = readonly WebModulePage[]> = WebModuleBasics & ([] extends TPages ? Partial<WebModulePages<TPages>> : WebModulePages<TPages>);
 
 // @public
 export interface WebModulePage {
@@ -272,6 +274,11 @@ export interface WebModulePage {
         middlewares: readonly SearchMiddleware<any>[];
     };
     validateSearch?: (search: Record<string, unknown>) => object;
+}
+
+// @public
+export interface WebModulePages<TPages extends readonly WebModulePage[]> {
+    pages: TPages;
 }
 
 // @public

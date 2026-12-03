@@ -45,27 +45,22 @@ const FRAMES = { app: appFrame, settings: settingsFrame, setup: rootRoute };
 let mounted = false;
 
 function mountedPage(definition: WebModuleDefinition, page: WebModulePage): AnyRoute {
-  const gate = {
-    moduleId: definition.id,
-    setupStep: page.frame === "setup" ? setupStepOf(definition) : undefined,
-  };
-  const route: AnyRoute = pageRoute(FRAMES[page.frame], page, gate);
+  if (page.frame === "setup") requireSetupStep(definition);
+  const route: AnyRoute = pageRoute(FRAMES[page.frame], page, definition.id);
   const children = (page.children ?? []).map((child) => childRoute(route, child));
   return children.length > 0 ? route.addChildren(children) : route;
 }
 
-/** A setup page opens at its module's own setup step. */
-function setupStepOf({ id, parts }: WebModuleDefinition): string {
-  const step = parts.setup?.page.id;
-  if (step === undefined)
-    throw new Error(`The web module ${id} has a setup page but no setup step`);
-  return step;
+/** A setup page opens at its module's setup step, which setup knows by the module's id. */
+function requireSetupStep({ id, parts }: WebModuleDefinition): void {
+  if (parts.setup?.page.id !== id)
+    throw new Error(`The web module ${id} has a setup page but no setup step with its id`);
 }
 
 function pageRoute<TParent extends AnyRoute, TPage extends WebModulePage>(
   parent: TParent,
   page: TPage,
-  gate: PageGate,
+  moduleId: string,
 ) {
   const setup = page.frame === "setup";
   return createRoute({
@@ -77,8 +72,8 @@ function pageRoute<TParent extends AnyRoute, TPage extends WebModulePage>(
     beforeLoad: (options) => {
       // Every frame is the root or below it, so the gate carries the root's context.
       const rootGate = options as unknown as RootGate;
-      requireModule(rootGate.context.enabledModules, gate.moduleId);
-      if (gate.setupStep !== undefined) requireSetupPage(gate.setupStep, rootGate);
+      requireModule(rootGate.context.enabledModules, moduleId);
+      if (setup) requireSetupPage(moduleId, rootGate);
     },
     component: page.component,
   });
@@ -138,12 +133,6 @@ type FrameRoute<TFrame extends PageFrame> = (typeof FRAMES)[TFrame];
 type FramePath<TPage extends WebModulePage> = TPage["frame"] extends "setup"
   ? `/setup${TPage["path"]}`
   : TPage["path"];
-
-/** What a page's gate checks: its module runs, and a setup page's step is open. */
-interface PageGate {
-  moduleId: string;
-  setupStep: string | undefined;
-}
 
 type RootGate = Parameters<typeof requireSetupPage<unknown>>[1] & {
   context: { enabledModules: ReadonlySet<string> };

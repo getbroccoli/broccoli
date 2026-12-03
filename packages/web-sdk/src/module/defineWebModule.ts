@@ -18,15 +18,26 @@ export function defineWebModule<const TPages extends readonly WebModulePage[] = 
   return definition;
 }
 
-/** A module's web part: what it adds to the app, by extension point, and its pages. */
-export interface WebModuleDefinition<
+/**
+ * A module's web part: what it adds to the app, by extension point, and its pages. A definition typed
+ * with pages must carry them, since the app types its links from that type.
+ */
+export type WebModuleDefinition<
   TPages extends readonly WebModulePage[] = readonly WebModulePage[],
-> {
+> = WebModuleBasics &
+  ([] extends TPages ? Partial<WebModulePages<TPages>> : WebModulePages<TPages>);
+
+/** What every module's definition says. */
+export interface WebModuleBasics {
   /** The server module's id, as `enabledModules` names it. */
   id: string;
   parts: WebModuleParts;
+}
+
+/** A module definition's pages. */
+export interface WebModulePages<TPages extends readonly WebModulePage[]> {
   /** Pages the app mounts under their frames; each answers "not found" while the module is off. */
-  pages?: TPages;
+  pages: TPages;
 }
 
 /** The layout a page renders in: the app shell, Settings, or setup, whose page needs the module's setup part. */
