@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
-
-import type { Orm } from "@broccoli/sdk/db";
-import { employeeTerms, terms } from "../../src/modules/employees/db";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
+import type { Orm } from "@broccoli/sdk/db";
+
+import { employeeTerms, terms } from "../../src/modules/employees/db";
 import { calendarDate } from "./calendarDate";
 
 export async function defaultTermsId(orm: Orm): Promise<string> {

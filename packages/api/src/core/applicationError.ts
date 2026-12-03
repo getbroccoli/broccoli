@@ -1,5 +1,4 @@
 import type express from "express";
-
 import { ApplicationError } from "@broccoli/sdk";
 
 const HTTP_STATUS_OF = {

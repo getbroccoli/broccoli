@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import { boolean, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-
 import { jsonb } from "@broccoli/sdk/db";
 
 /**

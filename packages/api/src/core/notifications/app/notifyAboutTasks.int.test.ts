@@ -1,4 +1,5 @@
 import { assert } from "vitest";
+import type { Orm } from "@broccoli/sdk/db";
 
 import {
   ADMIN,
@@ -15,7 +16,6 @@ import {
   type TestSeed,
 } from "#test/support";
 
-import type { Orm } from "@broccoli/sdk/db";
 import { MailRefusedError } from "../../../integrations/mail";
 
 test.for([

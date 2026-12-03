@@ -1,6 +1,6 @@
 import { lt } from "drizzle-orm";
-
 import { isUniqueViolation, ormOf, type Tx } from "@broccoli/sdk/db";
+
 import { managedTicket } from "./managedTicketTable";
 
 /** Used tickets, inside the transaction that signs their user in. */

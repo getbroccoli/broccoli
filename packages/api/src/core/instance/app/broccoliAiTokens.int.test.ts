@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { onTestFinished } from "vitest";
+import type { Orm } from "@broccoli/sdk/db";
 
 import { expect, EMPLOYEE, SYSTEM, test, TEST_SECRET_BOX } from "#test/support";
 
 import { instance, instanceRepository } from "../db";
-import type { Orm } from "@broccoli/sdk/db";
 import { createBroccoliAiTokensService } from "./broccoliAiTokensService";
 
 test("keeps an existing trial token after the instance database is cleared", async ({ orm }) => {

@@ -1,7 +1,8 @@
 import { ApplicationError } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
-import { createExternalAgentChoiceService } from "../../../core/instance";
 import type { SecurityContext } from "@broccoli/sdk/security";
+
+import { createExternalAgentChoiceService } from "../../../core/instance";
 import type { ImportServices } from "../../imports";
 import { externalAgentRepository } from "../db";
 import type { ExternalAgentActivity } from "./externalAgentActivity";

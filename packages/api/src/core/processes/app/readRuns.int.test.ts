@@ -1,3 +1,6 @@
+import type { Orm } from "@broccoli/sdk/db";
+import type { DomainEvents } from "@broccoli/sdk/events";
+
 import {
   ADMIN,
   approvalParticipants,
@@ -18,8 +21,6 @@ import {
   expect,
 } from "#test/support";
 
-import type { Orm } from "@broccoli/sdk/db";
-import type { DomainEvents } from "@broccoli/sdk/events";
 import { WELCOME_NEW_STARTER } from "../domain";
 
 test("lists an admin's runs newest first", async ({ orm, seed }) => {

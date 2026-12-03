@@ -1,7 +1,8 @@
 import { ApplicationError } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { Logger } from "@broccoli/sdk";
+import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+
 import {
   agentConnectionRepository,
   type StoredAgentConnection,

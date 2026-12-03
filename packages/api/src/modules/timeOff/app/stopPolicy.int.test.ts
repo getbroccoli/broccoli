@@ -1,3 +1,5 @@
+import type { Orm } from "@broccoli/sdk/db";
+
 import {
   expect,
   OWNER,
@@ -16,7 +18,6 @@ import {
 } from "#test/support";
 import { timeOffPolicyRepository } from "../db";
 import type { TimeOffRulesInput } from "../domain";
-import type { Orm } from "@broccoli/sdk/db";
 
 test("publishing a future stop ends today's rules and deletes later rows", async ({
   orm,

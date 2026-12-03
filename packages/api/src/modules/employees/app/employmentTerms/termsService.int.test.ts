@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { ormOf } from "@broccoli/sdk/db";
 
 import {
   ADMIN,
@@ -13,7 +14,6 @@ import {
   timeOffService,
 } from "#test/support";
 
-import { ormOf } from "@broccoli/sdk/db";
 import { employeeTerms, locationRepository, termsRepository } from "../../db";
 
 test("lists the default terms first, then others by name ignoring case", async ({ orm, seed }) => {

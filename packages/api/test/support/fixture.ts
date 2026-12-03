@@ -1,6 +1,6 @@
 import { inject, test as baseTest } from "vitest";
-
 import type { Orm, Transact } from "@broccoli/sdk/db";
+
 import { connectDatabase } from "../../src/core/db";
 import { createLogger } from "../../src/core/logger";
 import { type FakeDecisions, startFakeDecisions } from "./fakeDecisions";

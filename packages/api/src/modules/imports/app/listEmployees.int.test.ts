@@ -1,6 +1,6 @@
-import { expect, importServices, OWNER, test } from "#test/support";
-
 import { parseCalendarDate } from "@broccoli/sdk/dates";
+
+import { expect, importServices, OWNER, test } from "#test/support";
 
 test("groups a Slack member and a file row with one email into one import employee", async ({
   orm,

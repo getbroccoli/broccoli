@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+
 import { createSlackApi, createSlackRelay } from "../../integrations/slack";
 import { createSlackConnectionService, type SlackConnectionService } from "./app";
 import { createResolvers } from "./graphql";

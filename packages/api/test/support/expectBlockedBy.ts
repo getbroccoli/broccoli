@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import { expect } from "vitest";
-
 import type { Orm } from "@broccoli/sdk/db";
 
 /** Waits until another connection is waiting for a lock the backend `blockingPid` holds. */

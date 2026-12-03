@@ -1,8 +1,8 @@
 import { and, eq, gte, isNull, or, type SQL, sql, type SQLWrapper } from "drizzle-orm";
 import { alias, type PgColumn, QueryBuilder } from "drizzle-orm/pg-core";
-
-import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 import type { CalendarDate } from "@broccoli/sdk/dates";
+import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+
 import { employments } from "./employmentsTable";
 
 /** Employments stored in Postgres, through the pool or inside a transaction. */

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 import { hashPassword } from "better-auth/crypto";
+import type { Orm } from "@broccoli/sdk/db";
 
 import { account, user } from "../../src/core/auth";
-import type { Orm } from "@broccoli/sdk/db";
 import { userPermissionProfiles } from "../../src/core/security";
 
 export async function seedUser(

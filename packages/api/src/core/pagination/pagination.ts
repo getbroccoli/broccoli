@@ -1,5 +1,4 @@
 import type { z } from "zod";
-
 import { invalidInput } from "@broccoli/sdk";
 
 /** How a list is sorted: by one of its fields, then by id. */

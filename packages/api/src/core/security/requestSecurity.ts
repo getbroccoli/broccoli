@@ -1,5 +1,4 @@
 import type { IncomingHttpHeaders } from "node:http";
-
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 /** The security context of a request, and the session cookies to send back with the response. */

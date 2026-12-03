@@ -1,6 +1,7 @@
 // What this module adds to core's shared registries.
 
 import type { CalendarDate } from "@broccoli/sdk/dates";
+
 import type { SendInviteJob } from "./invites/sendInviteJob";
 
 declare module "@broccoli/sdk/jobs" {

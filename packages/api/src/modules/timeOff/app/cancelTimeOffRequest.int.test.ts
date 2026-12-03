@@ -1,3 +1,6 @@
+import { ApplicationError } from "@broccoli/sdk";
+import type { Orm } from "@broccoli/sdk/db";
+
 import {
   ADMIN,
   OWNER,
@@ -12,8 +15,6 @@ import {
   type TestSeed,
 } from "#test/support";
 
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
 import { timeOff } from "../db";
 
 test("withdrawing a waiting request ends its approval and frees its held days", async ({

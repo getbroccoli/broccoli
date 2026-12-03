@@ -1,7 +1,8 @@
-import type { Orm, Tx } from "@broccoli/sdk/db";
-import { createOwnerService } from "../../../core/instance";
-import type { EmployeeDirectory } from "@broccoli/sdk/security";
 import { todayInUtc } from "@broccoli/sdk/dates";
+import type { Orm, Tx } from "@broccoli/sdk/db";
+import type { EmployeeDirectory } from "@broccoli/sdk/security";
+
+import { createOwnerService } from "../../../core/instance";
 import { employeeRepository, employmentRepository } from "../db";
 
 const owners = createOwnerService();

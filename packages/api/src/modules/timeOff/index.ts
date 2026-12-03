@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
+import type { Orm } from "@broccoli/sdk/db";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import type { ApprovalService } from "../../core/approvals";
 import type { TaskService } from "../../core/tasks";
-import { readSdl } from "@broccoli/sdk/graphql";
-import type { Orm } from "@broccoli/sdk/db";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { BankHolidayService } from "../bankHolidays";
 import {
   allowanceEventHandlers,

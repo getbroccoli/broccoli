@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
+import type { Logger } from "@broccoli/sdk";
 
 import type { Mode } from "../../../core/env";
-import type { Logger } from "@broccoli/sdk";
 
 const INVITE_PATHS = new Set(["/api/auth/invite/lookup", "/api/auth/invite/accept"]);
 

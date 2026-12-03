@@ -1,7 +1,7 @@
-import type { ModuleManifest } from "@broccoli/sdk/module";
-import type { EmployeeDirectory } from "@broccoli/sdk/security";
 import type { BetterAuthPlugin } from "better-auth";
 import type express from "express";
+import type { ModuleManifest } from "@broccoli/sdk/module";
+import type { EmployeeDirectory } from "@broccoli/sdk/security";
 
 import type { AgentSecurityResolver } from "./agentAccess";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";

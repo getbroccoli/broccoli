@@ -1,3 +1,6 @@
+import type { Orm } from "@broccoli/sdk/db";
+import type { DomainEvents } from "@broccoli/sdk/events";
+
 import {
   expect,
   OWNER,
@@ -6,9 +9,7 @@ import {
   termsPublishService,
   seedTermsWeek,
 } from "#test/support";
-import type { Orm } from "@broccoli/sdk/db";
 import { transactor } from "../../../../core/db";
-import type { DomainEvents } from "@broccoli/sdk/events";
 import { createEventBus } from "../../../../core/events";
 import { createLogger } from "../../../../core/logger";
 

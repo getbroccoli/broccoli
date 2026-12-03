@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+
 import { taskRecordType, type TaskService } from "./app";
 import { createResolvers } from "./graphql";
 import type { BuiltInModuleManifest } from "../moduleManifest";

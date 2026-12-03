@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { ormOf } from "@broccoli/sdk/db";
 
 import {
   ADMIN,
@@ -14,7 +15,6 @@ import {
   expectBlockedBy,
 } from "#test/support";
 
-import { ormOf } from "@broccoli/sdk/db";
 import { MANAGER_APPROVAL } from "../domain";
 
 test("starts one approval run with the requester's task for their manager", async ({

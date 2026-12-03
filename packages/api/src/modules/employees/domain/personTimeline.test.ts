@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-
 import type { CalendarDate, CalendarDateRange } from "@broccoli/sdk/dates";
+
 import { changesWithin, createPersonTimeline } from "./personTimeline";
 
 it("uses a direct assignment over the terms on a date it covers", () => {

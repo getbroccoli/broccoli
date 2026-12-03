@@ -1,3 +1,5 @@
+import type { Orm, Transact } from "@broccoli/sdk/db";
+
 import {
   EMPLOYEE,
   expect,
@@ -8,7 +10,6 @@ import {
   test,
   type TestSeed,
 } from "#test/support";
-import type { Orm, Transact } from "@broccoli/sdk/db";
 
 test("an employee's agent asks their manager for Annual leave and records who asked", async ({
   orm,

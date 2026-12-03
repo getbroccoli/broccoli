@@ -1,6 +1,6 @@
 import { z } from "zod";
-
 import { invalidInput } from "@broccoli/sdk";
+
 import { fieldErrorsOf } from "../helpers";
 
 /** A named set of people who share a working week and time off rules. */

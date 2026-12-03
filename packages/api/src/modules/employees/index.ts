@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 
+import express from "express";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
-import express from "express";
 
 import type { Mode } from "../../core/env";
 import { createActingAsService } from "../../core/instance";

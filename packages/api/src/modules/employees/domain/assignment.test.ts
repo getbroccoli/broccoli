@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-
 import type { CalendarDate } from "@broccoli/sdk/dates";
+
 import { planReplacement } from "./assignment";
 
 it("keeps earlier days and the old assignment's end when replacing from a date", () => {

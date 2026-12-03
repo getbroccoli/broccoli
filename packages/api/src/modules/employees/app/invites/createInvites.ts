@@ -1,9 +1,10 @@
 import { invalidInput } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
-import { createRecordHistoryService } from "../../../../core/records";
 import type { SecretBox } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+
+import { createRecordHistoryService } from "../../../../core/records";
 import { employeeRepository, inviteRepository } from "../../db";
 import {
   canBeInvited,

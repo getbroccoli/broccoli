@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
-
 import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+
 import { files } from "./filesTable";
 
 /** The files stored in Postgres, through the pool or inside a transaction. */

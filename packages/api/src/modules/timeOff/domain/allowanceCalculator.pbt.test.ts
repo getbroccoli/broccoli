@@ -1,9 +1,8 @@
 import Big from "big.js";
 import fc from "fast-check";
+import { addDays, weekdayOf } from "@broccoli/sdk/dates";
 
 import { allowanceInputs, calendarDate, expect, onTopPolicy, test } from "#test/support";
-
-import { addDays, weekdayOf } from "@broccoli/sdk/dates";
 
 import { calculateAllowance } from "./index";
 

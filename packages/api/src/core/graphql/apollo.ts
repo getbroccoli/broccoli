@@ -8,7 +8,6 @@ import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHt
 import { makeExecutableSchema } from "@graphql-tools/schema";
 import express from "express";
 import { GraphQLError } from "graphql";
-
 import type { Logger } from "@broccoli/sdk";
 import { GraphqlContext, readSdl, type Resolvers } from "@broccoli/sdk/graphql";
 

@@ -1,8 +1,8 @@
 import { z } from "zod";
+import type { Logger } from "@broccoli/sdk";
+import type { JobHandlers, JobQueue, Jobs } from "@broccoli/sdk/jobs";
 
 import type { InstanceMailer } from "../../instance";
-import type { JobHandlers, JobQueue, Jobs } from "@broccoli/sdk/jobs";
-import type { Logger } from "@broccoli/sdk";
 import type { ProcessActionRegistration, ProcessActionRegistrations } from "../../processes";
 import type { RecordTypeRegistry } from "../../records";
 import { type EmailTemplate, MailRefusedError, senderName } from "../../../integrations/mail";

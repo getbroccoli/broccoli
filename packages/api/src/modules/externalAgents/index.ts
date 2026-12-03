@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 
 import express from "express";
-
 import { readSdl } from "@broccoli/sdk/graphql";
-import type { Mode } from "../../core/env";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+
+import type { Mode } from "../../core/env";
 import type { ImportServices } from "../imports";
 import { createExternalAgentServices } from "./app";
 import { createResolvers } from "./graphql";

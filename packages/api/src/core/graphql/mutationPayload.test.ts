@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-
 import { ApplicationError } from "@broccoli/sdk";
+
 import { mutationPayload } from "./mutationPayload";
 
 it("returns the result under its field on success, with a null error when errors are expected", async () => {

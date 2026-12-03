@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-
 import { ApplicationError } from "@broccoli/sdk";
-import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { Logger } from "@broccoli/sdk";
+import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { SecretBox } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+
 import type {
   SlackApi,
   SlackAuthorization,

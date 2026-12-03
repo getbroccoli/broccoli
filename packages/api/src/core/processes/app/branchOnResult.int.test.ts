@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { type Orm, ormOf } from "@broccoli/sdk/db";
 
 import {
   ADMIN,
@@ -16,7 +17,6 @@ import {
   type TaskStepsDefinition,
 } from "#test/support";
 
-import { type Orm, ormOf } from "@broccoli/sdk/db";
 import { processRepository } from "../db";
 import { ONBOARDING_EXAMPLE } from "../domain";
 

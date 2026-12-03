@@ -1,5 +1,6 @@
-import type { HistoryLine } from "../../../core/records";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+
+import type { HistoryLine } from "../../../core/records";
 import type { Employee } from "../domain";
 
 /**

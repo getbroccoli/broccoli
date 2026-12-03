@@ -1,4 +1,6 @@
 import fc from "fast-check";
+import { ApplicationError } from "@broccoli/sdk";
+import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 
 import {
   calendarDate,
@@ -12,9 +14,6 @@ import {
   transactWithTimeOffEvents,
   workingPatternService,
 } from "#test/support";
-
-import { ApplicationError } from "@broccoli/sdk";
-import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 
 const TODAY = "2026-06-01";
 

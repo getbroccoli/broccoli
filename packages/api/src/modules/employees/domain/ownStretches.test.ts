@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-
 import type { CalendarDate } from "@broccoli/sdk/dates";
+
 import type { Assignment } from "./assignment";
 import {
   cancelOwnChange,

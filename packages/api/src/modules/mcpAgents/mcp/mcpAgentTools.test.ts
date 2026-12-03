@@ -1,9 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { expect, it } from "vitest";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { createLogger } from "../../../core/logger";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { McpAgentToolService } from "../app";
 import { type AgentToolPart, registerMcpAgentTools } from "./mcpAgentTools";
 

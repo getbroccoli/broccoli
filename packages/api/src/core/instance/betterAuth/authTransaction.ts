@@ -1,8 +1,8 @@
 import type { GenericEndpointContext } from "@better-auth/core";
 import { runWithAdapter } from "@better-auth/core/context";
+import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
 
 import { authDatabase } from "../../auth";
-import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
 
 /** Runs `work` in one transaction that Better Auth's writes join, so they hold the instance lock. */
 export function inAuthTransaction<T>(

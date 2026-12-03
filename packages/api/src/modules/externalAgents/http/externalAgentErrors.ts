@@ -1,5 +1,4 @@
 import type express from "express";
-
 import { ApplicationError } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import type { SecurityContext } from "@broccoli/sdk/security";

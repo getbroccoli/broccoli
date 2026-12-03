@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-
 import { readSdl } from "@broccoli/sdk/graphql";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+
 import { type ProcessService, startDueRunsJob, startRunsAfterCommitJob } from "./app";
 import { createResolvers } from "./graphql";
 

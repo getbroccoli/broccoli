@@ -1,4 +1,5 @@
 import fc from "fast-check";
+import { addDays } from "@broccoli/sdk/dates";
 
 import {
   allowanceIdentitySums,
@@ -10,8 +11,6 @@ import {
   OWNER,
   test,
 } from "#test/support";
-
-import { addDays } from "@broccoli/sdk/dates";
 
 test("invariant: reversing a start-date correction restores each dated ledger identity", async ({
   orm,

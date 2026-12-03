@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { assert } from "vitest";
+import { ormOf } from "@broccoli/sdk/db";
 
 import {
   recordChangedEvents,
@@ -14,8 +15,6 @@ import {
   test,
   employeeSetup,
 } from "#test/support";
-
-import { ormOf } from "@broccoli/sdk/db";
 
 import { employeeRepository, employmentRepository } from "../db";
 import { parseNewEmployee } from "../domain";

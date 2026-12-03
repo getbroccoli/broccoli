@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import {
   createAgentActivityService,
   createAgentConnectionService,
   deleteOldAgentActivityJob,
 } from "../../core/agentAccess";
-import { readSdl } from "@broccoli/sdk/graphql";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { TaskService } from "../../core/tasks";
 import { createMcpAgentToolService } from "./app";
 import { createResolvers } from "./graphql";

@@ -5,9 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { onTestFinished } from "vitest";
+import type { Logger } from "@broccoli/sdk";
+import { parseCalendarDate } from "@broccoli/sdk/dates";
+import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { JobQueue, JobName, Jobs } from "@broccoli/sdk/jobs";
+import type { SecretBox } from "@broccoli/sdk/module";
 
 import type { Decisions } from "../../src/integrations/ai";
-import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { Mode } from "../../src/core/env";
 import {
   type AiSettingsService,
@@ -17,10 +21,7 @@ import {
   type MailSettingsService,
   type OriginalFileReader,
 } from "../../src/core/instance";
-import type { JobQueue, JobName, Jobs } from "@broccoli/sdk/jobs";
-import type { Logger } from "@broccoli/sdk";
 import { createLogger } from "../../src/core/logger";
-import type { SecretBox } from "@broccoli/sdk/module";
 import { type BrandLookup } from "../../src/integrations/brandLookup";
 import type { SlackApi, SlackAuthorization } from "../../src/integrations/slack";
 import { createCompanyService } from "../../src/modules/company";
@@ -41,7 +42,6 @@ import { createImportServices } from "../../src/modules/imports";
 import { createExternalAgentServices } from "../../src/modules/externalAgents";
 import { createSystemService } from "../../src/modules/system";
 import { timeOffParts } from "../../src/modules/timeOff";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
 import { createSlackConnectionService } from "../../src/modules/slack";
 import { fakeMail } from "./fakeMail";
 import { TEST_SECRET_BOX } from "./testSecretBox";

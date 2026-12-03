@@ -1,5 +1,6 @@
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+
 import type { SlackConnectionService } from "../../slack";
 import { importReader } from "../db";
 import { mapSlackMembers } from "./mapSlackMembers";

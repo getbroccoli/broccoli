@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
 
 import type { Mode } from "../../core/env";
-import { readSdl } from "@broccoli/sdk/graphql";
 import type {
   AiSettingsService,
   MailSettingsService,
   PasswordResetEmailService,
 } from "../../core/instance";
-import type { ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
 import { createSystemService, type SystemServiceDependencies } from "./app";
 import { createResolvers } from "./graphql";
 

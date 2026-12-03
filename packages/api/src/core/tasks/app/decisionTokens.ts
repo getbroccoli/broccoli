@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-
 import { ApplicationError } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
+
 import { taskDecisionTokenRepository } from "../db";
 import type { Task } from "../domain";
 

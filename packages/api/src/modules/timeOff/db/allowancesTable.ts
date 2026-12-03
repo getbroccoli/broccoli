@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, date, index, pgTable, uuid } from "drizzle-orm/pg-core";
-
 import type { CalendarDate } from "@broccoli/sdk/dates";
+
 import { timeOffTypes } from "./timeOffTypesTable";
 
 /**

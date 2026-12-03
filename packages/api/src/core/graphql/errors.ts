@@ -1,5 +1,4 @@
 import { GraphQLError, type GraphQLFormattedError } from "graphql";
-
 import { ApplicationError } from "@broccoli/sdk";
 
 /**

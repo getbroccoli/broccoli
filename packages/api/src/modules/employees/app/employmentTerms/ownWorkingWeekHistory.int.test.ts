@@ -1,6 +1,7 @@
+import type { DomainEvents } from "@broccoli/sdk/events";
+
 import { employeeServices, expect, OWNER, test, workingPatternService } from "#test/support";
 import { transactor } from "../../../../core/db";
-import type { DomainEvents } from "@broccoli/sdk/events";
 import { createEventBus } from "../../../../core/events";
 import { createLogger } from "../../../../core/logger";
 

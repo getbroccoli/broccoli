@@ -1,4 +1,5 @@
 import type { ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
+
 import type { ApprovalService } from "./app";
 
 // Public values.

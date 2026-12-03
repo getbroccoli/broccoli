@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-
-import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { Logger } from "@broccoli/sdk";
+import type { Orm, Transact } from "@broccoli/sdk/db";
 import { readSdl } from "@broccoli/sdk/graphql";
+
 import type { Resolvers } from "../graphql";
 import { collectRegistrations } from "../../utils";
 import {

@@ -1,5 +1,4 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-
 import type { SecretBox } from "@broccoli/sdk/module";
 
 const ALGORITHM = "aes-256-gcm";

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-
 import { ApplicationError } from "@broccoli/sdk";
+
 import { MAX_READ_PEOPLE, parseReadPeople, readPeopleSchema } from "./readPeople";
 
 test.each([

@@ -1,5 +1,4 @@
 import { defaultFieldResolver, type GraphQLField, type GraphQLSchema } from "graphql";
-
 import type { GraphqlContext } from "@broccoli/sdk/graphql";
 
 /**

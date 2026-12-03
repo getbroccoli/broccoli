@@ -1,10 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { readFileSync } from "node:fs";
-
-import type { AgentActivityOutcome, AgentActivityService } from "../../../core/agentAccess";
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import type { SecurityContext } from "@broccoli/sdk/security";
+
+import type { AgentActivityOutcome, AgentActivityService } from "../../../core/agentAccess";
 import type { AgentScope } from "../../../core/agentAccess";
 import type { McpAgentToolService } from "../app";
 import {
