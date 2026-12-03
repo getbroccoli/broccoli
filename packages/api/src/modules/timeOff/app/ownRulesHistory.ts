@@ -1,15 +1,14 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
+import type { Records } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import { createRecordHistoryService } from "../../../core/records";
 import { rulesOfVersion, type TimeOffType } from "../domain";
 import { NOT_OFFERED, type OwnRules } from "./ownRulesStore";
 
-const recordHistory = createRecordHistoryService();
-
 /** The line in the person's history: their own rules before and after, each with the date. */
 export async function appendOwnRulesHistory(
+  records: Records,
   ctx: SecurityContext,
   tx: Tx,
   {
@@ -30,7 +29,7 @@ export async function appendOwnRulesHistory(
     cancelled?: boolean;
   },
 ) {
-  await recordHistory.append(ctx, tx, {
+  await records.trusted(tx).appendHistory(ctx, {
     recordType: "employee",
     operation: "UPDATED",
     cause: { kind: "EDITED_DIRECTLY" },

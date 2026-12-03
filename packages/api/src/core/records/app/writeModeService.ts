@@ -5,6 +5,7 @@ import type {
   Subject,
 } from "@broccoli/sdk/security";
 import { ApplicationError } from "@broccoli/sdk";
+import type { WriteMode } from "@broccoli/sdk/records";
 
 /** How the caller may write records: straight away, only by asking for approval, or not at all. */
 export interface WriteModeService {
@@ -32,9 +33,6 @@ export interface WriteModeService {
     subject: Subject,
   ) => Promise<Exclude<WriteMode, "refused">>;
 }
-
-/** How the caller may write a record: straight away, only by asking for approval, or not at all. */
-export type WriteMode = "direct" | "request" | "refused";
 
 export function createWriteModeService(): WriteModeService {
   const service: WriteModeService = {

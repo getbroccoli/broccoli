@@ -3,17 +3,18 @@ import { ormOf } from "@broccoli/sdk/db";
 
 import {
   calendarDate,
+  createLogger,
   employeesHandle,
   expect,
   expectBlockedBy,
   OWNER,
   ownTimeOffRulesService,
+  recordsHandle,
   seedAnnualLeaveEmployee,
   test,
   timeOffService,
   workingPatternService,
 } from "#test/support";
-import { createLogger } from "../../../core/logger";
 import { createOwnTimeOffRulesService } from "./ownTimeOffRulesService";
 
 test("returning to inherited rules and saving an own working week both finish without a deadlock", async ({
@@ -34,6 +35,7 @@ test("returning to inherited rules and saving an own working week both finish wi
   const resume = Promise.withResolvers<void>();
   const own = createOwnTimeOffRulesService({
     employees: employeesHandle(orm),
+    records: recordsHandle(orm),
     transact,
     today: () => calendarDate(today),
     logger: createLogger("silent"),

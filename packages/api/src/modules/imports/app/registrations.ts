@@ -3,7 +3,7 @@ import type { AddedPeople } from "./importApprovalService";
 import type { MapFileJob } from "./fileSourceService";
 import type { ReadOriginalFileJob } from "./originalFileReadService";
 
-declare module "../../../core/records" {
+declare module "@broccoli/sdk/records" {
   interface CauseKinds {
     /** People approved in the import, from a file or Slack, became employees. */
     ADDED_FROM_IMPORT: true;

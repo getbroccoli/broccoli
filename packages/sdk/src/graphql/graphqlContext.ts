@@ -27,3 +27,11 @@ export class GraphqlContext {
 /** A module's resolvers by GraphQL type and field; every field resolver gets the `GraphqlContext`. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each type's resolvers take their own parent.
 export type Resolvers = IResolvers<any, GraphqlContext>;
+
+/**
+ * One lazy value per GraphQL request, such as a module's DataLoaders: the API passes its
+ * implementation in. Create each accessor once and pass it to every resolver file.
+ */
+export type PerRequest = <T extends object>(
+  create: (context: GraphqlContext) => T,
+) => (context: GraphqlContext) => T;

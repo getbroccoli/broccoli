@@ -1,4 +1,4 @@
-import type { AgentToolPart } from "../../mcpAgents";
+import type { AgentToolPart } from "@broccoli/sdk/agents";
 import { MY_LEAVE_BALANCE, PREVIEW_LEAVE, REQUEST_LEAVE } from "./leaveToolDefinitions";
 import { createMcpLeaveToolService } from "./leaveToolService";
 

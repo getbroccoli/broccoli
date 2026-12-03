@@ -1,18 +1,13 @@
 import DataLoader from "dataloader";
-import { toEnum } from "@broccoli/sdk/graphql";
+import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql";
 
-import {
-  mutationPayload,
-  perRequest,
-  type Resolvers,
-  type ResolversTypes,
-} from "../../../core/graphql";
+import type { Resolvers, ResolversTypes } from "../../../resolvers.gen";
 import type { AllowanceService } from "../app";
 import type { AllowanceChange } from "../domain";
 import { toGraphqlTimeOffTypeRow } from "./graphqlValues";
 
 /** A balance's history and adjusting it; merged into the module's resolvers. */
-export function allowanceResolvers(allowances: AllowanceService) {
+export function allowanceResolvers(allowances: AllowanceService, perRequest: PerRequest) {
   const loaders = perRequest((context) => ({
     history: new DataLoader<string, AllowanceChange[] | null>(async (allowanceIds) => {
       const read = await allowances.readAllowanceHistory(context.getActor(), { allowanceIds });

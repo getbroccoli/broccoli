@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "../applicationError";
 
 import { mutationPayload } from "./mutationPayload";
 

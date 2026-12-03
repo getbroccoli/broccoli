@@ -4,6 +4,9 @@ import { type BeforeCommitHandler, type Orm, ormOf, type Tx } from "@broccoli/sd
 
 import {
   calendarDate,
+  createBeforeCommitBus,
+  createEventBus,
+  createLogger,
   employeesHandle,
   expect,
   expectBlockedBy,
@@ -12,18 +15,17 @@ import {
   ownTimeOffRulesService,
   readAllowances,
   readTermsPolicies,
+  recordsHandle,
   seedTimeOff,
   termsPublishService,
   test,
-  type TestSeed,
   testTransactor,
   timeOffPolicyService,
   timeOffService,
+  transactor,
+  type TestSeed,
   workingPatternService,
 } from "#test/support";
-import { createBeforeCommitBus, transactor } from "../../../core/db";
-import { createEventBus } from "../../../core/events";
-import { createLogger } from "../../../core/logger";
 import { allowanceEventHandlers } from "./allowanceEventHandlers";
 import { createOwnTimeOffRulesService } from "./ownTimeOffRulesService";
 import { refuseBookingsWithoutRules } from "./termsChangeBookings";
@@ -92,6 +94,7 @@ test("refuses No terms without a deadlock when a concurrent return to inherited 
     (pause) =>
       createOwnTimeOffRulesService({
         employees: employeesHandle(orm),
+        records: recordsHandle(orm),
         transact,
         logger: createLogger("silent"),
         today: () => calendarDate(today),

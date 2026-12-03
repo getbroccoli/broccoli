@@ -3,6 +3,7 @@ import type { Orm, Transact } from "@broccoli/sdk/db";
 import { createLogger } from "../../src/core/logger";
 import { createTermsPublishService } from "../../src/modules/employees";
 import { employeesHandle } from "./employeesHandle";
+import { recordsHandle } from "./recordsHandle";
 import { calendarDate } from "./calendarDate";
 import { testTransactor } from "./testTransactor";
 import { createTermsPartAdapter } from "../../src/modules/timeOff";
@@ -23,6 +24,7 @@ export function termsPublishService(
     termsParts: [
       createTermsPartAdapter({
         employees: employeesHandle(orm),
+        records: recordsHandle(orm),
         timeOff: timeOffService(orm, { today }),
         today: () => calendarDate(today),
       }),

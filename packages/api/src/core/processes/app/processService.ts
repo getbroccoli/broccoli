@@ -4,13 +4,9 @@ import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import type { HistoryLine, RecordTypeRegistry } from "@broccoli/sdk/records";
 
-import {
-  createRecordHistoryReaderService,
-  createRecordHistoryService,
-  type HistoryLine,
-  type RecordTypeRegistry,
-} from "../../records";
+import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import type { TaskService } from "../../tasks";
 import { processRepository, type StoredProcess } from "../db";
 import { FROM_EVENT, type TriggeringEvents } from "../domain";

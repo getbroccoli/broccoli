@@ -5,9 +5,9 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { transactor } from "../../src/core/db";
 import { createEventBus } from "../../src/core/events";
+import { perRequest } from "../../src/core/graphql";
 import type { ApprovalService } from "../../src/core/approvals";
 import { createLogger } from "../../src/core/logger";
-import { createDemoFillService } from "../../src/modules/demo";
 import {
   createAllowanceService,
   createBookTimeOffService,
@@ -17,7 +17,6 @@ import {
   createTimeOffService,
   createWhosOutService,
   timeOffModule,
-  timeOffParts,
 } from "../../src/modules/timeOff";
 import { employeeTerms } from "../../src/modules/employees/db";
 import {
@@ -35,6 +34,7 @@ import {
   type TimeOffTypeKey,
 } from "../../src/modules/timeOff/domain";
 import { employeesHandle } from "./employeesHandle";
+import { recordsHandle } from "./recordsHandle";
 import { calendarDate } from "./calendarDate";
 import { bankHolidayService } from "./bankHolidayService";
 import { employeeSetup } from "./statelessServices";
@@ -49,6 +49,7 @@ export function timeOffService(orm: Orm, { today = "2026-06-01" }: { today?: str
   return createTimeOffService({
     orm,
     employees: employeesHandle(orm),
+    records: recordsHandle(orm),
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     bankHolidays: bankHolidayService(),
@@ -77,6 +78,7 @@ export function bookTimeOffService(
 ) {
   return createBookTimeOffService({
     employees: employeesHandle(orm),
+    records: recordsHandle(orm),
     transact,
     logger: createLogger("silent"),
     timeOff: timeOffService(orm, { today }),
@@ -105,6 +107,7 @@ export function timeOffPolicyService(
 ) {
   return createTimeOffPolicyService({
     employees: employeesHandle(orm),
+    records: recordsHandle(orm),
     transact,
     logger: createLogger("silent"),
     timeOff: timeOffService(orm, { today }),
@@ -119,6 +122,7 @@ export function ownTimeOffRulesService(
 ) {
   return createOwnTimeOffRulesService({
     employees: employeesHandle(orm),
+    records: recordsHandle(orm),
     transact: testTransactor(orm),
     logger: createLogger("silent"),
     timeOff: timeOffService(orm, { today }),
@@ -249,16 +253,6 @@ export async function readTermsPolicyVersions(orm: Orm, termsId: string) {
   );
 }
 
-/** The demo fill on `orm`, turning time off on for "England and Wales" terms. */
-export function demoFillService(orm: Orm) {
-  return createDemoFillService({
-    demoParts: [
-      timeOffParts({ orm, timeOff: timeOffService(orm), employees: employeesHandle(orm) }).demo,
-    ],
-    tasks: taskService(orm),
-  });
-}
-
 /** Transactions on `orm` whose committed events reach time off's handlers, and no one else's. */
 export function transactWithTimeOffEvents(orm: Orm, { today }: { today?: string } = {}): Transact {
   const eventBus = createEventBus(createLogger("silent"));
@@ -266,6 +260,7 @@ export function transactWithTimeOffEvents(orm: Orm, { today }: { today?: string 
     timeOffModule({
       orm,
       employees: employeesHandle(orm),
+      records: recordsHandle(orm),
       timeOff: timeOffService(orm, { today }),
       timeOffSetup: createTimeOffSetupService({
         logger: createLogger("silent"),
@@ -275,6 +270,7 @@ export function transactWithTimeOffEvents(orm: Orm, { today }: { today?: string 
       bankHolidays: bankHolidayService(),
       approvals: approvalService(orm),
       tasks: taskService(orm),
+      perRequest,
       transact: testTransactor(orm),
       logger: createLogger("silent"),
     }).events!,

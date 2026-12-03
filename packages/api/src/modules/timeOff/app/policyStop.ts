@@ -10,6 +10,7 @@ import {
   type Employees,
   isSameOwner,
 } from "@broccoli/sdk/employees";
+import type { Records } from "@broccoli/sdk/records";
 
 import { timeOffPolicyRepository } from "../db";
 import { isPlannedStop, type PolicyVersion } from "../domain";
@@ -30,6 +31,7 @@ export interface StopDependencies {
   transact: Transact;
   logger: Logger;
   employees: Employees;
+  records: Records;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
   today: () => CalendarDate;
 }
@@ -67,7 +69,7 @@ export async function saveTimeOffStop(
  * time off of the type from `from` would be left without rules. Returns the employees reached.
  */
 export async function publishStop(
-  employees: Employees,
+  { employees, records }: { employees: Employees; records: Records },
   ctx: SecurityContext,
   tx: Tx,
   { version, policy, owners: plans }: PolicyPublish,
@@ -90,7 +92,7 @@ export async function publishStop(
       throw refusal;
     }
     await applyAssignmentPlan(repository, plan, () => Promise.resolve());
-    await appendRulesHistory(ctx, tx, owner, policy.timeOffType, {
+    await appendRulesHistory(records, ctx, tx, owner, policy.timeOffType, {
       before: replaced && {
         ...versionOf([policy], replaced.versionId),
         startDate: replaced.startDate,
@@ -129,7 +131,7 @@ export async function cancelPolicyStop(
  * NOT_FOUND without such an assignment; CONFLICT when it is no planned stop.
  */
 async function cancelPlannedStop(
-  { employees, timeOff, today }: StopDependencies,
+  { employees, records, timeOff, today }: StopDependencies,
   ctx: SecurityContext,
   tx: Tx,
   assignmentId: string,
@@ -150,7 +152,7 @@ async function cancelPlannedStop(
   const stopDate = addDays(stopped.endDate!, 1);
   await repository.endAssignment(stopped.id, null);
   const timeOffType = existingType(await repository.findAllTypes(), stopped.timeOffTypeId);
-  await appendRulesHistory(ctx, tx, stopped.owner, timeOffType, {
+  await appendRulesHistory(records, ctx, tx, stopped.owner, timeOffType, {
     before: { stopDate },
     after: null,
   });

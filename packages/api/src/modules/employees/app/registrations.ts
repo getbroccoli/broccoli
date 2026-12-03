@@ -33,7 +33,7 @@ declare module "@broccoli/sdk/events" {
   }
 }
 
-declare module "../../../core/records" {
+declare module "@broccoli/sdk/records" {
   interface RecordTypes {
     employee: true;
     /** A person's own working pattern changes; the record id is the employee's. */

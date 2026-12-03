@@ -17,6 +17,15 @@ export class GraphqlContext {
 }
 
 // @public
+export function mutationPayload<Payload>(run: () => Promise<PayloadResult<Awaited<NoInfer<Payload>>>>, expectedErrorCodes?: readonly PayloadErrorCode[]): Promise<Awaited<Payload>>;
+
+// @public (undocumented)
+export type PayloadErrorCode = keyof PayloadErrors & ApplicationErrorCode;
+
+// @public
+export type PerRequest = <T extends object>(create: (context: GraphqlContext) => T) => (context: GraphqlContext) => T;
+
+// @public
 export function readSdl(moduleUrl: string, path: string, readFile: (url: URL, encoding: "utf8") => string): string;
 
 // @public

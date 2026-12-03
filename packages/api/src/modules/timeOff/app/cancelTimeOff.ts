@@ -35,7 +35,7 @@ export async function cancelTimeOff(
         : null;
     await lockStillAsRead(dependencies, ctx, tx, { read, deleteScope });
     await timeOffRepository(tx).cancel(read.id, ctx.user?.employeeId ?? null);
-    await appendStatusChange(ctx, tx, {
+    await appendStatusChange(dependencies.records, ctx, tx, {
       id: read.id,
       from: read.status,
       to: "cancelled",
@@ -158,7 +158,7 @@ async function withdrawApproval(
     : canceller.id === read.employeeId
       ? `${canceller.firstName} withdrew this request.`
       : `${canceller.firstName} ${canceller.lastName} cancelled this request.`;
-  const ended = await approvals.cancelApproval(ctx, tx, {
+  const ended = await approvals.trusted(tx).cancelApproval(ctx, {
     record: { recordType: "time_off", recordId: read.id },
     reason,
   });

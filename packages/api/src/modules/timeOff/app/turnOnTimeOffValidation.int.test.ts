@@ -87,8 +87,8 @@ test("requires England and Wales even when another calendar is chosen", async ({
 });
 
 test("refuses two entries for one calendar", async ({ orm, transact }) => {
-  const input = scotlandTimeOffSetup();
-  input.terms.push({ ...input.terms[0]! });
+  const setup = scotlandTimeOffSetup();
+  const input = { ...setup, terms: [...setup.terms, setup.terms[0]!] };
 
   await expect(
     transact((tx) => timeOffService(orm).turnOnTimeOff(OWNER, tx, input)),

@@ -1,12 +1,7 @@
 import DataLoader from "dataloader";
-import { toEnum } from "@broccoli/sdk/graphql";
+import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql";
 
-import {
-  mutationPayload,
-  perRequest,
-  type Resolvers,
-  type ResolversTypes,
-} from "../../../core/graphql";
+import type { Resolvers, ResolversTypes } from "../../../resolvers.gen";
 import type {
   BookingInput,
   BookingPreview,
@@ -18,7 +13,11 @@ import type { TimeOffType } from "../domain";
 import { BALANCE_KINDS, toGraphqlType } from "./graphqlValues";
 
 /** Booking, cancelling and who's out; merged into the module's resolvers. */
-export function bookingResolvers(booking: BookTimeOffService, whosOut: WhosOutService) {
+export function bookingResolvers(
+  booking: BookTimeOffService,
+  whosOut: WhosOutService,
+  perRequest: PerRequest,
+) {
   const loaders = perRequest((context) => ({
     whosOutByRange: new Map<string, DataLoader<string, WhosOut | null>>(),
     types: new DataLoader<string, TimeOffType | null>(async (ids) => {

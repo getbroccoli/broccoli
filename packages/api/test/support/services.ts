@@ -10,8 +10,8 @@ import { parseCalendarDate } from "@broccoli/sdk/dates";
 import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { JobQueue, JobName, Jobs } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
+import type { Decisions } from "@broccoli/sdk/ai";
 
-import type { Decisions } from "../../src/integrations/ai";
 import type { Mode } from "../../src/core/env";
 import {
   type AiSettingsService,
@@ -44,8 +44,8 @@ import { createSystemService } from "../../src/modules/system";
 import { createSlackConnectionService } from "../../src/modules/slack";
 import { fakeMail } from "./fakeMail";
 import { TEST_SECRET_BOX } from "./testSecretBox";
-import { demoFillService, transactWithTimeOffEvents } from "./timeOffService";
-import { timeOffTestParts } from "./timeOffParts";
+import { transactWithTimeOffEvents } from "./timeOffService";
+import { demoFillService, timeOffTestParts } from "./timeOffParts";
 import { testTransactor } from "./testTransactor";
 import { deleteAllEmployees } from "./timeOffService";
 

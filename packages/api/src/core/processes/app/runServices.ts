@@ -1,6 +1,6 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
-import type { RecordTypeRegistry } from "../../records";
 import { parseProcessDefinition, type TriggeringEvents } from "../domain";
 import { createDueRunService } from "./dueRunService";
 import { createEventRunService } from "./eventRunService";

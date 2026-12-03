@@ -2,10 +2,10 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { readFileSync } from "node:fs";
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
+import type { AgentToolCall, AgentToolPart, AgentToolRun } from "@broccoli/sdk/agents";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { AgentActivityOutcome, AgentActivityService } from "../../../core/agentAccess";
-import type { AgentScope } from "../../../core/agentAccess";
 import type { McpAgentToolService } from "../app";
 import {
   APPROVAL_CARD_URI,
@@ -18,16 +18,6 @@ import {
 } from "./mcpAgentToolDefinitions";
 
 export { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
-
-/** A module's tools for people's agents, and how to use them together. */
-export interface AgentToolPart {
-  /** A line the agent reads when it connects, such as the order to call the tools in. */
-  instruction?: string;
-  /** Each tool, with the scope its token must hold. */
-  scopes: Record<string, { scope: AgentScope }>;
-  /** Adds the tools to `server`, each acting as `ctx` and answering through `run`; only tools in `scopes`. */
-  register: (server: Pick<McpServer, "registerTool">, ctx: SecurityContext, run: Run) => void;
-}
 
 /** The person an agent's call acts for, which agent it is, and where it reached Broccoli. */
 export interface AgentCaller {
@@ -53,7 +43,7 @@ export function registerMcpAgentTools(
 ): void {
   const { ctx } = caller;
   const { tools, toolParts } = dependencies;
-  const run: Run = (call) => resultOf(call, caller, dependencies);
+  const run: AgentToolRun = (call) => resultOf(call, caller, dependencies);
   server.registerTool("who_am_i", WHO_AM_I, () =>
     run({ tool: "who_am_i", answer: () => tools.whoAmI(ctx) }),
   );
@@ -100,7 +90,7 @@ function scopedTools(
  */
 function registerApprovalTools(
   server: McpServer,
-  { caller, tools, run }: { caller: AgentCaller; tools: McpAgentToolService; run: Run },
+  { caller, tools, run }: { caller: AgentCaller; tools: McpAgentToolService; run: AgentToolRun },
 ): void {
   const { ctx, origin } = caller;
   server.registerResource(
@@ -126,24 +116,12 @@ function registerApprovalTools(
   );
 }
 
-/** One tool call: its answer, and how many records it returned for tools that count. */
-interface ToolCall<T> {
-  tool: string;
-  answer: () => Promise<T>;
-  countOf?: (value: T) => number;
-  /** What the model reads, and what only the chat app's card gets in `_meta`. */
-  split?: (value: T) => { shown: object; meta: Record<string, unknown> };
-}
-
-/** Runs one tool call as the caller. */
-export type Run = <T extends object>(call: ToolCall<T>) => ReturnType<typeof resultOf<T>>;
-
 /**
  * The tool's answer; a refusal the person may read, or a failure that hides its cause. Records how
  * it ended as the person's agent activity.
  */
 async function resultOf<T extends object>(
-  { tool, answer, countOf, split }: ToolCall<T>,
+  { tool, answer, countOf, split }: AgentToolCall<T>,
   { ctx, clientId }: AgentCaller,
   { activity, logger }: { activity: AgentActivityService; logger: Logger },
 ) {

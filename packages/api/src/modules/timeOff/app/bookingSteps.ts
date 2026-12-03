@@ -4,10 +4,10 @@ import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Employees } from "@broccoli/sdk/employees";
+import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
+import type { ApprovalProcessKey, Approvals } from "@broccoli/sdk/approvals";
+import type { FieldChange, Records } from "@broccoli/sdk/records";
 
-import type { ApprovalProcessKey, ApprovalService } from "../../../core/approvals";
-import { createRecordHistoryService, type FieldChange } from "../../../core/records";
-import type { BankHolidayService } from "../../bankHolidays";
 import { timeOffPolicyRepository, timeOffRepository, type TimeOffStatus } from "../db";
 import { bookingWindow, type CostedDay, totalCost } from "../domain";
 import { type Person, readPeople } from "./readPeople";
@@ -21,9 +21,11 @@ export interface BookingDependencies {
   logger: Logger;
   timeOff: Pick<TimeOffService, "ensureAllowances">;
   employees: Employees;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
   /** Asks for approval of a request, and withdraws it when the request is cancelled. */
-  approvals: Pick<ApprovalService, "requestApproval" | "cancelApproval">;
+  approvals: Approvals;
+  /** Keeps each time off's history. */
+  records: Records;
   today: () => CalendarDate;
 }
 
@@ -95,6 +97,7 @@ export async function approvalProcessOf(
 
 /** Saves time off with the days that cost something, and its history line; returns them. */
 export async function saveTimeOff(
+  records: Records,
   ctx: SecurityContext,
   tx: Tx,
   booking: ParsedBooking,
@@ -109,7 +112,7 @@ export async function saveTimeOff(
     createdByEmployeeId: ctx.user?.employeeId ?? null,
     days: booked.map(({ date, dayPart }) => ({ date, dayPart })),
   });
-  await recordHistory.append(ctx, tx, {
+  await records.trusted(tx).appendHistory(ctx, {
     recordType: "time_off",
     operation: "CREATED",
     cause: { kind: "EDITED_DIRECTLY" },
@@ -131,6 +134,7 @@ export async function saveTimeOff(
 
 /** Appends the line of a time off's new status, with the decision's fields when there are any. */
 export async function appendStatusChange(
+  records: Records,
   ctx: SecurityContext,
   tx: Tx,
   input: {
@@ -144,7 +148,7 @@ export async function appendStatusChange(
   },
 ): Promise<void> {
   const { decision, cancelledByEmployeeId } = input;
-  await recordHistory.append(ctx, tx, {
+  await records.trusted(tx).appendHistory(ctx, {
     recordType: "time_off",
     operation: "UPDATED",
     cause: input.cause,
@@ -167,8 +171,6 @@ export async function appendStatusChange(
     ],
   });
 }
-
-const recordHistory = createRecordHistoryService();
 
 function change(field: string, oldValue: string | null, newValue: string | null): FieldChange {
   return { field, oldValue, newValue };

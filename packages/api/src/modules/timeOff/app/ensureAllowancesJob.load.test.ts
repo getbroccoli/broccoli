@@ -2,9 +2,15 @@ import { sql } from "drizzle-orm";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Orm, Transact } from "@broccoli/sdk/db";
 
-import { employeesHandle, expect, giveTermsPolicies, test, timeOffService } from "#test/support";
+import {
+  createLogger,
+  employeesHandle,
+  expect,
+  giveTermsPolicies,
+  test,
+  timeOffService,
+} from "#test/support";
 
-import { createLogger } from "../../../core/logger";
 import { ensureAllowancesJob } from "./ensureAllowancesJob";
 
 const EMPLOYEES = 10_000;

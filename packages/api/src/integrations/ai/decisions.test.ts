@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
+import { DecisionsError } from "@broccoli/sdk/ai";
 
-import { DecisionsError, refusal } from "./decisions";
+import { refusal } from "./decisions";
 
 it("keeps a refusal retryable when its body stream breaks", async () => {
   const body = new ReadableStream<Uint8Array>({

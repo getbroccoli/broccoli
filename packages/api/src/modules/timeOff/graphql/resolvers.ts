@@ -1,15 +1,10 @@
 import DataLoader from "dataloader";
 import type { CalendarDate } from "@broccoli/sdk/dates";
-import { toEnum } from "@broccoli/sdk/graphql";
+import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql";
+import type { ApprovalProcessKey } from "@broccoli/sdk/approvals";
+import type { Tasks } from "@broccoli/sdk/tasks";
 
-import type { ApprovalProcessKey } from "../../../core/approvals";
-import type { TaskService } from "../../../core/tasks";
-import {
-  mutationPayload,
-  perRequest,
-  type Resolvers,
-  type ResolversTypes,
-} from "../../../core/graphql";
+import type { Resolvers, ResolversTypes } from "../../../resolvers.gen";
 import type {
   AllowanceService,
   BookTimeOffService,
@@ -47,7 +42,9 @@ export interface TimeOffResolverServices {
   ownRules: OwnRulesServices;
   allowances: AllowanceService;
   requests: TimeOffRequestService;
-  tasks: Pick<TaskService, "listMyOpenTasksOnRecords">;
+  tasks: Tasks;
+  /** The API's per-request slot, for the resolvers' DataLoaders. */
+  perRequest: PerRequest;
 }
 
 export function createResolvers({
@@ -60,11 +57,12 @@ export function createResolvers({
   allowances,
   requests,
   tasks,
+  perRequest,
 }: TimeOffResolverServices): Resolvers {
-  const bookings = bookingResolvers(booking, whosOut);
-  const allowanceChanges = allowanceResolvers(allowances);
-  const requested = requestResolvers(requests, ownRules.employees, tasks);
-  const loaders = timeOffLoaders(timeOff);
+  const bookings = bookingResolvers(booking, whosOut, perRequest);
+  const allowanceChanges = allowanceResolvers(allowances, perRequest);
+  const requested = requestResolvers(requests, ownRules.employees, tasks, perRequest);
+  const loaders = timeOffLoaders(timeOff, perRequest);
   return {
     ...bookings,
     ...allowanceChanges,
@@ -222,7 +220,7 @@ export function createResolvers({
 }
 
 /** Per-request loaders batching each person's or terms' time off reads. */
-function timeOffLoaders(timeOff: TimeOffService) {
+function timeOffLoaders(timeOff: TimeOffService, perRequest: PerRequest) {
   return perRequest((context) => ({
     timeOffTypes: new DataLoader<string, TimeOffTypeRow[] | null>(async (employeeIds) => {
       const read = await timeOff.readTimeOffTypes(context.getActor(), { employeeIds });

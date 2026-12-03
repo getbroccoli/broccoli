@@ -1,0 +1,44 @@
+import type { Tx } from "../db";
+import type { SecurityContext } from "../security";
+
+/** The ready-made process that asks the manager of the person a request is about, or else the owner. */
+export const MANAGER_APPROVAL = "manager_approval";
+
+/** The ready-made process that asks the owner. */
+export const OWNER_APPROVAL = "owner_approval";
+
+/** A process a feature may name for an approval. */
+export type ApprovalProcessKey = typeof MANAGER_APPROVAL | typeof OWNER_APPROVAL;
+
+/** Asking for approval of a record, and cancelling it: trusted only, as the feature checks its caller first. */
+export interface Approvals {
+  /** Runs as the system in `tx`: never from GraphQL resolvers, MCP tools or agent tools. */
+  trusted(tx: Tx): TrustedApprovals;
+}
+
+/** What `Approvals.trusted(tx)` offers, in the caller's transaction; the feature hears how it ended. */
+export interface TrustedApprovals {
+  /**
+   * Asks for approval of a record: publishes `approvals.approval_requested`; before the commit the
+   * approval process starts one run, or the transaction fails.
+   */
+  requestApproval(request: ApprovalRequest): Promise<void>;
+  /**
+   * Cancels the record's approval run in progress and the approver's open task with the reason;
+   * `ctx` only names who cancels. Before the commit the feature hears `approvals.approval_finished`
+   * with `run_cancelled`. Null when none is in progress.
+   */
+  cancelApproval(
+    ctx: SecurityContext,
+    cancellation: { record: ApprovalRequest["record"]; reason: string },
+  ): Promise<{ runId: string } | null>;
+}
+
+/** What a feature asks approval for: its record, who asks, and the words of the approver's task. */
+export interface ApprovalRequest {
+  approvalProcessKey: string;
+  record: { recordType: string; recordId: string };
+  requesterEmployeeId: string;
+  title: string;
+  description: string | null;
+}

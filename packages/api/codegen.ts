@@ -15,7 +15,7 @@ import { codegenMappers as timeOffMappers } from "./src/modules/timeOff/codegen"
 const config: CodegenConfig = {
   schema: "src/**/*.graphql",
   generates: {
-    "src/core/graphql/resolvers.gen.ts": {
+    "src/resolvers.gen.ts": {
       plugins: ["typescript", "typescript-resolvers"],
       config: {
         useTypeImports: true,

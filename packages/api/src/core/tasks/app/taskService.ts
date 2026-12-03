@@ -3,13 +3,11 @@ import { parseUuid } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { TaskResult, Tasks } from "@broccoli/sdk/tasks";
 import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import type { HistoryLine } from "@broccoli/sdk/records";
 
-import {
-  createRecordHistoryReaderService,
-  createRecordHistoryService,
-  type HistoryLine,
-} from "../../records";
+import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import { taskRepository } from "../db";
 import { createTasks, DIRECT_EDIT, type NewTask, requireText, type TaskCause } from "./createTasks";
 import { issueDecisionToken, redeemDecisionToken } from "./decisionTokens";
@@ -19,7 +17,6 @@ import {
   resolvedRecentlySince,
   resultText,
   type Task,
-  type TaskResult,
 } from "../domain";
 import { taskRecordType } from "./taskRecordType";
 
@@ -27,7 +24,7 @@ import { taskRecordType } from "./taskRecordType";
  * Work asked of people: created by features, read and finished by the people who hold or asked
  * for it. Only they see a task; anyone else gets NOT_FOUND, so its existence does not leak.
  */
-export interface TaskService {
+export interface TaskService extends Tasks {
   /** Trusted, for features and the demo fill: a new task to do in `tx`; the caller authorizes. */
   createTask(ctx: SecurityContext, tx: Tx, task: NewTask): Promise<Task>;
   /** Trusted, for processes: new tasks to do in `tx`, with one insert, returned in the same order. */
@@ -49,15 +46,6 @@ export interface TaskService {
   listMyTasks(ctx: SecurityContext): Promise<MyTasks>;
   /** A task the caller holds or asked for. */
   readTask(ctx: SecurityContext, taskId: string): Promise<Task>;
-  /**
-   * The caller's open tasks on these records of one type, by record id, soonest due first; a
-   * record with none is missing from the map, and a caller with no employee gets an empty map.
-   */
-  listMyOpenTasksOnRecords(
-    ctx: SecurityContext,
-    recordType: string,
-    recordIds: readonly string[],
-  ): Promise<Map<string, Task[]>>;
   /**
    * A one-time token for deciding this task on a card in the caller's connected agent: their own
    * open task with a result form; valid for an hour, for this connection only.

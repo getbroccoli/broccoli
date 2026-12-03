@@ -1,17 +1,17 @@
 import {
   calendarDate,
+  createLogger,
   expect,
   giveTermsPolicies,
   OWNER,
   readAllowances,
+  termsPublishService,
   termsService,
   test,
-  termsPublishService,
   timeOffPolicyService,
   timeOffService,
   workingPatternService,
 } from "#test/support";
-import { createLogger } from "../../../core/logger";
 import { allowanceEventHandlers } from "./allowanceEventHandlers";
 
 test("a December terms move splits Annual leave between the old and new terms and records its cause", async ({

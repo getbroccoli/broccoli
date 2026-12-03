@@ -1,7 +1,7 @@
 import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
+import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
-import type { RecordTypeRegistration } from "../../records";
 import { taskRepository } from "../db";
 
 /**

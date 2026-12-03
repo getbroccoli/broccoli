@@ -3,10 +3,11 @@ import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { GraphqlContext } from "@broccoli/sdk/graphql";
 import type { PermissionObject, PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
 import type { Employee } from "@broccoli/sdk/employees";
+import type { WriteMode } from "@broccoli/sdk/records";
 
 import { perRequest } from "../../../core/graphql";
 import type { ActingAsService } from "../../../core/instance";
-import { createWriteModeService, type WriteMode } from "../../../core/records";
+import { createWriteModeService } from "../../../core/records";
 import type {
   EmployeeInviteService,
   EmployeeManagerService,

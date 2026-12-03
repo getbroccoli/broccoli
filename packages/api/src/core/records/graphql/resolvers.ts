@@ -1,15 +1,14 @@
 import DataLoader from "dataloader";
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
+import type { HistoryLine, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 
-import { mutationPayload, perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
-import {
-  type LoadedRecord,
-  type RecordCloneService,
-  type RecordHistoryReaderService,
-  type RecordTypeRegistry,
-  type VisibleFieldChange,
+import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
+import type {
+  LoadedRecord,
+  RecordCloneService,
+  RecordHistoryReaderService,
+  VisibleFieldChange,
 } from "../app";
-import type { HistoryLine, RecordType } from "../domain";
 
 export function createResolvers(
   registry: RecordTypeRegistry,

@@ -1,1 +1,1 @@
-export { parsePeriodDate, type BankHolidayDay } from "./bankHolidayCalendar";
+export { parsePeriodDate } from "./bankHolidayCalendar";

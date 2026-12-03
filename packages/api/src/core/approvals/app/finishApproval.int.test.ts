@@ -8,21 +8,19 @@ import {
   employeeServices,
   observeApprovals,
   transactWithApprovals,
-  signedIn,
   test,
   SYSTEM,
   expect,
 } from "#test/support";
-
-import { MANAGER_APPROVAL } from "../domain";
+import { MANAGER_APPROVAL } from "@broccoli/sdk/approvals";
 
 test("rejecting an approval delivers the outcome and decider to the feature before commit", async ({
   orm,
   seed,
 }) => {
-  const { sam, mia, requester, manager } = await approvalParticipants(orm, seed);
+  const { sam, mia, manager } = await approvalParticipants(orm, seed);
   const { transact, finished, approvals, tasks, processes } = observeApprovals(orm);
-  await transact((tx) => approvals.requestApproval(requester, tx, approvalRequest(sam.id)));
+  await transact((tx) => approvals.trusted(tx).requestApproval(approvalRequest(sam.id)));
   const {
     needsYou: [task],
   } = await tasks.listMyTasks(manager);
@@ -46,16 +44,14 @@ test("rolls back the decision when the feature cannot finish the approval", asyn
   orm,
   seed,
 }) => {
-  const { sam, requester, manager } = await approvalParticipants(orm, seed);
+  const { sam, manager } = await approvalParticipants(orm, seed);
   const transact = transactWithApprovals(orm, { today: approvalToday }, (_tx, events) => {
     if (events.some(({ type }) => type === "approvals.approval_finished")) {
       throw new Error("Cannot update the requested record");
     }
     return Promise.resolve();
   });
-  await transact((tx) =>
-    approvalService(orm).requestApproval(requester, tx, approvalRequest(sam.id)),
-  );
+  await transact((tx) => approvalService(orm).trusted(tx).requestApproval(approvalRequest(sam.id)));
   const tasks = taskService(orm, { transact });
   const {
     needsYou: [task],
@@ -71,10 +67,9 @@ test("rolls back the decision when the feature cannot finish the approval", asyn
 test("finishes the approval immediately when nobody can approve", async ({ orm, seed }) => {
   await seed.owner();
   const sam = await seed.employee();
-  const requester = signedIn(orm, { employeeId: sam.id, profiles: ["EMPLOYEE"] });
   const { transact, finished, approvals, processes } = observeApprovals(orm);
 
-  await transact((tx) => approvals.requestApproval(requester, tx, approvalRequest(sam.id)));
+  await transact((tx) => approvals.trusted(tx).requestApproval(approvalRequest(sam.id)));
 
   const [run] = await processes.listRuns(ADMIN, MANAGER_APPROVAL);
   expect(finished).toMatchObject([
@@ -86,9 +81,9 @@ test("finishes the approval without an outcome when the daily pass cancels its r
   orm,
   seed,
 }) => {
-  const { sam, mia, requester } = await approvalParticipants(orm, seed);
+  const { sam, mia } = await approvalParticipants(orm, seed);
   const { transact, finished, approvals, processes } = observeApprovals(orm);
-  await transact((tx) => approvals.requestApproval(requester, tx, approvalRequest(sam.id)));
+  await transact((tx) => approvals.trusted(tx).requestApproval(approvalRequest(sam.id)));
   const [run] = await processes.listRuns(ADMIN, MANAGER_APPROVAL);
   await employeeServices(orm).deleteEmployee(ADMIN, { id: mia.id });
 
@@ -110,7 +105,7 @@ test("cancelling a run after its decision clears the outcome for the feature and
     record: { recordType: "task", recordId: record.id },
   };
   const { transact, finished, approvals, tasks, processes } = observeApprovals(orm);
-  await transact((tx) => approvals.requestApproval(requester, tx, request));
+  await transact((tx) => approvals.trusted(tx).requestApproval(request));
   const [decision] = (await tasks.listMyTasks(manager)).needsYou;
   await tasks.deleteTask(requester, record.id);
   await tasks.markDone(manager, decision!.id, { result: { code: "approved", comment: null } });

@@ -2,10 +2,9 @@ import { invalidInput } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
+import { BANK_HOLIDAY_CALENDARS, type BankHolidays } from "@broccoli/sdk/bankHolidays";
 import type { Employees } from "@broccoli/sdk/employees";
 
-import { type BankHolidayService } from "../../bankHolidays";
 import { HELD, timeOffRepository } from "../db";
 import {
   type BookingRefusal,
@@ -20,7 +19,7 @@ import type { ParsedBooking } from "./parseBooking";
 
 type Dependencies = {
   employees: Employees;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
 };
 type Window = { start: CalendarDate; end: CalendarDate };
 
@@ -77,7 +76,7 @@ async function costBooking(
       employeeIds: [booking.employeeId],
       ...range,
     }),
-    bankHolidays.readBankHolidays(PrincipalSecurityContext.system(), {
+    bankHolidays.read(PrincipalSecurityContext.system(), {
       calendars: BANK_HOLIDAY_CALENDARS,
       ...range,
     }),

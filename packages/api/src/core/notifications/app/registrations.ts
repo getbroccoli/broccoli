@@ -1,4 +1,5 @@
 // What this module adds to core's shared registries.
+import type { NotifyOutcome } from "@broccoli/sdk/notifications";
 
 /** Who to tell: an employee field of the run's record, such as a task's "assignee". */
 export interface NotifyParams {
@@ -6,9 +7,6 @@ export interface NotifyParams {
   /** A template a module registered, such as "tasks.task_assigned". */
   emailTemplateKey: string;
 }
-
-/** Why a notify step told nobody, or that it queued the email. */
-export type NotifyOutcome = "queued" | "no_recipient_for_step" | "recipient_made_the_change";
 
 declare module "../../processes" {
   interface ProcessActions {

@@ -1,28 +1,15 @@
-import type { SecurityContext } from "@broccoli/sdk/security";
-import { type BankHolidayCalendar, parseBankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import { type BankHolidays, parseBankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 
-import { type BankHolidayDay, parsePeriodDate } from "../domain";
+import { parsePeriodDate } from "../domain";
 import type { BankHolidaySource } from "./bankHolidaySource";
-
-/** Each nation's bank holidays, for the modules that cost leave. Dates are public facts. */
-export interface BankHolidayService {
-  /**
-   * Each calendar's bank holidays from `from` to `until` inclusive, oldest first. Any signed-in
-   * caller or Broccoli itself may read them.
-   */
-  readBankHolidays: (
-    ctx: SecurityContext,
-    input: { calendars: readonly BankHolidayCalendar[]; from: string; until: string },
-  ) => Promise<Map<BankHolidayCalendar, BankHolidayDay[]>>;
-}
 
 export function createBankHolidayService({
   bankHolidaySource,
 }: {
   bankHolidaySource: BankHolidaySource;
-}): BankHolidayService {
+}): BankHolidays {
   return {
-    async readBankHolidays(ctx, input) {
+    async read(ctx, input) {
       if (!ctx.user) {
         ctx.requireSystem();
       }

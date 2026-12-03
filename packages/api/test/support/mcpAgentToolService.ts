@@ -4,6 +4,7 @@ import { createLogger } from "../../src/core/logger";
 import { createMcpAgentToolService } from "../../src/modules/mcpAgents";
 import { createMcpLeaveToolService } from "../../src/modules/timeOff";
 import { employeesHandle } from "./employeesHandle";
+import { recordsHandle } from "./recordsHandle";
 import { bankHolidayService } from "./bankHolidayService";
 import { calendarDate } from "./calendarDate";
 import { approvalService } from "./processService";
@@ -42,6 +43,7 @@ export function mcpLeaveToolService(
   return createMcpLeaveToolService({
     orm,
     employees: employeesHandle(orm),
+    records: recordsHandle(orm),
     transact,
     logger: createLogger("silent"),
     today,

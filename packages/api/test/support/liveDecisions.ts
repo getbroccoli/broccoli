@@ -1,10 +1,7 @@
 import express from "express";
+import type { Decisions } from "@broccoli/sdk/ai";
 
-import {
-  createResolvedDecisions,
-  type Decisions,
-  type OriginalFileReader,
-} from "../../src/integrations/ai";
+import { createResolvedDecisions, type OriginalFileReader } from "../../src/integrations/ai";
 import { startSimpleHttpServer } from "./simpleHttpServer";
 
 /** The real model for evals, reached through a local proxy that keeps every request. */

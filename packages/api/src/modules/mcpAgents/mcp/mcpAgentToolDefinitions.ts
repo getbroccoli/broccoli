@@ -1,6 +1,5 @@
 import { z } from "zod";
-
-import type { AgentScope } from "../../../core/agentAccess";
+import type { AgentScope } from "@broccoli/sdk/agents";
 
 /** The tools offered to a person's own agent: names, descriptions and the shapes of their answers. */
 

@@ -5,13 +5,9 @@ import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
 import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
+import type { FieldChange, HistoryLine } from "@broccoli/sdk/records";
 
-import {
-  createRecordHistoryService,
-  type FieldChange,
-  type HistoryLine,
-  parseChangeReason,
-} from "../../../core/records";
+import { createRecordHistoryService, parseChangeReason } from "../../../core/records";
 import {
   type EmployeeRepository,
   employeeRepository,

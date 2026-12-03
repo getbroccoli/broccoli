@@ -1,6 +1,1 @@
-export {
-  APPROVAL_PROCESS_KEYS,
-  type ApprovalProcessKey,
-  MANAGER_APPROVAL,
-  OWNER_APPROVAL,
-} from "./approvalProcesses";
+export { APPROVAL_PROCESS_KEYS } from "./approvalProcesses";

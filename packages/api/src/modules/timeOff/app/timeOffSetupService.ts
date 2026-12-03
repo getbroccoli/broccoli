@@ -2,10 +2,13 @@ import Big from "big.js";
 import type { Logger } from "@broccoli/sdk";
 import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
-import { BANK_HOLIDAY_CALENDARS, type BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import {
+  BANK_HOLIDAY_CALENDARS,
+  type BankHolidayCalendar,
+  type BankHolidays,
+} from "@broccoli/sdk/bankHolidays";
+import { type Decisions, DecisionsError } from "@broccoli/sdk/ai";
 
-import { type Decisions, DecisionsError } from "../../../integrations/ai";
-import { type BankHolidayService } from "../../bankHolidays";
 import {
   STANDARD_LEAVE_POLICIES,
   STANDARD_LEAVE_POLICY_KEYS,
@@ -54,7 +57,7 @@ export function createTimeOffSetupService({
 }: {
   logger: Logger;
   decisions: Decisions;
-  bankHolidays: BankHolidayService;
+  bankHolidays: BankHolidays;
   today?: () => CalendarDate;
 }): TimeOffSetupService {
   return {
@@ -62,7 +65,7 @@ export function createTimeOffSetupService({
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       const year = today().slice(0, 4);
       // The setup holder is no signed-in user; bank holidays are public facts, so Broccoli reads them.
-      const holidays = await bankHolidays.readBankHolidays(PrincipalSecurityContext.system(), {
+      const holidays = await bankHolidays.read(PrincipalSecurityContext.system(), {
         calendars: BANK_HOLIDAY_CALENDARS,
         from: `${year}-01-01`,
         until: `${year}-12-31`,

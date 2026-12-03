@@ -1,11 +1,12 @@
 import { onTestFinished, vi } from "vitest";
 import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { ApprovalProcessKey } from "@broccoli/sdk/approvals";
 
-import type { ApprovalProcessKey } from "../../src/core/approvals";
 import { createLogger } from "../../src/core/logger";
 import { createTimeOffRequestService, timeOffRecordType } from "../../src/modules/timeOff";
 import { STANDARD_TIME_OFF_TYPES } from "../../src/modules/timeOff/domain";
 import { employeesHandle } from "./employeesHandle";
+import { recordsHandle } from "./recordsHandle";
 import { bankHolidayService } from "./bankHolidayService";
 import { calendarDate } from "./calendarDate";
 import { mcpAgentToolService, mcpLeaveToolService } from "./mcpAgentToolService";
@@ -43,6 +44,7 @@ export async function leaveRequestSetup(
   const requests = createTimeOffRequestService({
     orm,
     employees: employeesHandle(orm),
+    records: recordsHandle(orm, recordTypes),
     transact,
     approvals,
     today,

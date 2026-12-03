@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
 import type { Orm } from "@broccoli/sdk/db";
 import { readSdl } from "@broccoli/sdk/graphql";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { PerRequest } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
 import type { Employees } from "@broccoli/sdk/employees";
+import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
+import type { Approvals } from "@broccoli/sdk/approvals";
+import type { Tasks } from "@broccoli/sdk/tasks";
+import type { Records, RecordTypeRegistry } from "@broccoli/sdk/records";
 
-import type { ApprovalService } from "../../core/approvals";
-import type { TaskService } from "../../core/tasks";
-import type { BankHolidayService } from "../bankHolidays";
+import type { Resolvers } from "../../resolvers.gen";
 import {
   allowanceEventHandlers,
   createAllowanceService,
@@ -24,7 +27,6 @@ import {
 } from "./app";
 import { createTermsPartAdapter } from "./adapters";
 import { createResolvers } from "./graphql";
-import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export { leaveAgentTools } from "./agent/leaveTools";
@@ -54,6 +56,7 @@ export type {
   TimeOffRequestService,
   TimeOffService,
   TurnedOnTimeOff,
+  TurnOnTimeOffInput,
 } from "./app";
 export type { AllowanceCause, StandardLeavePolicyKey } from "./domain";
 
@@ -65,15 +68,17 @@ export function timeOffParts({
   orm,
   timeOff,
   employees,
+  records,
 }: {
   orm: Orm;
   timeOff: TimeOffService;
   employees: Employees;
+  records: Records;
 }) {
   return {
     ...timeOffAppParts(timeOff),
     recordTypes: { time_off: timeOffRecordType(orm) },
-    termsPart: createTermsPartAdapter({ timeOff, employees }),
+    termsPart: createTermsPartAdapter({ timeOff, employees, records }),
   };
 }
 
@@ -87,15 +92,18 @@ export function timeOffModule({
   bankHolidays,
   approvals,
   tasks,
+  perRequest,
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   employees: Employees;
+  records: Records;
   timeOff: TimeOffService;
   timeOffSetup: TimeOffSetupService;
-  bankHolidays: BankHolidayService;
-  approvals: ApprovalService;
-  tasks: TaskService;
-}): BuiltInModuleManifest {
+  bankHolidays: BankHolidays;
+  approvals: Approvals;
+  tasks: Tasks;
+  perRequest: PerRequest;
+}): ModuleManifest & { resolvers: Resolvers; recordTypes: RecordTypeRegistry } {
   const requests = createTimeOffRequestService({
     ...dependencies,
     timeOff,
@@ -119,6 +127,7 @@ export function timeOffModule({
       allowances: createAllowanceService(dependencies),
       requests,
       tasks,
+      perRequest,
     }),
     // The decision on requested time off commits with the approval that decided it, and a terms
     // change only when nobody's booked time off loses its rules.

@@ -2,10 +2,12 @@ import { invalidInput } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import type { TaskRecord, TaskResultForm } from "@broccoli/sdk/tasks";
+import type { CauseKinds } from "@broccoli/sdk/records";
 
-import { createRecordHistoryService, type CauseKinds } from "../../records";
+import { createRecordHistoryService } from "../../records";
 import { type NewTaskRow, taskRepository } from "../db";
-import type { Task, TaskRecord, TaskResultForm } from "../domain";
+import type { Task } from "../domain";
 
 /**
  * A task a person, a feature or the demo asks of someone. A `manual_to_do` has the person who

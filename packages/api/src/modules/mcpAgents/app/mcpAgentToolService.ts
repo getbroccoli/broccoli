@@ -1,6 +1,7 @@
 import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
+import { NO_EMPLOYEE } from "@broccoli/sdk/agents";
 
 import type { Task, TaskService } from "../../../core/tasks";
 import {
@@ -9,14 +10,13 @@ import {
   type EmployeeReadService,
 } from "../../employees";
 import {
+  agentTaskOf,
   type AgentTasks,
-  approvalCardOf,
   type ApprovalCardAnswer,
+  approvalCardOf,
   type ApprovalDecisionInput,
   type DecidedTask,
   decidedTaskOf,
-  NO_EMPLOYEE,
-  agentTaskOf,
   type PeoplePage,
   type Person,
   type WhoAmI,

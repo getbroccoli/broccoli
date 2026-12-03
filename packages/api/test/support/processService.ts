@@ -1,6 +1,7 @@
 import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
 import type { BeforeCommitHandler, Orm, Transact } from "@broccoli/sdk/db";
 import type { JobQueue, Jobs } from "@broccoli/sdk/jobs";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import {
   APPROVAL_TRIGGERING_EVENTS,
@@ -16,7 +17,6 @@ import {
   type ProcessActionRegistrations,
   type TriggeringEventRegistration,
 } from "../../src/core/processes";
-import type { RecordTypeRegistry } from "../../src/core/records";
 import { TASK_TRIGGERING_EVENTS, taskRecordType } from "../../src/core/tasks";
 import {
   createPeopleAdapter,

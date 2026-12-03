@@ -35,7 +35,7 @@ test("the manager and requester both see who rejected the task and why", async (
   const requester = signedIn(db.orm, { employeeId: sam.id, profiles: ["EMPLOYEE"] });
   const transact = transactWithApprovals(db.orm, { today: approvalToday });
   await transact((tx) =>
-    approvalService(db.orm).requestApproval(requester, tx, approvalRequest(sam.id)),
+    approvalService(db.orm).trusted(tx).requestApproval(approvalRequest(sam.id)),
   );
   const {
     waitingOnOthers: [task],

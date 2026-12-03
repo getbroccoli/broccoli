@@ -35,7 +35,7 @@ export async function finishApproval(
     comment: finished.outcome?.comment ?? null,
   };
   await repository.decide(stored.id, { status, ...decision });
-  await appendStatusChange(SYSTEM, tx, {
+  await appendStatusChange(dependencies.records, SYSTEM, tx, {
     id: stored.id,
     from: "requested",
     to: status,

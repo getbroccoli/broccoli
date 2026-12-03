@@ -4,8 +4,8 @@ import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import { type AssignmentOwner, type Employees, existingTerms } from "@broccoli/sdk/employees";
+import type { Records } from "@broccoli/sdk/records";
 
-import { createRecordHistoryService } from "../../../core/records";
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import {
   type NewPolicyVersion,
@@ -16,8 +16,6 @@ import {
   type TimeOffType,
 } from "../domain";
 
-const recordHistory = createRecordHistoryService();
-
 /** Rules with the date they apply from, or a stop with the first day the type is not offered. */
 type RulesLine = (NewPolicyVersion & { startDate: CalendarDate }) | { stopDate: CalendarDate };
 
@@ -27,13 +25,14 @@ type RulesLine = (NewPolicyVersion & { startDate: CalendarDate }) | { stopDate: 
  * person in theirs.
  */
 export async function appendRulesHistory(
+  records: Records,
   ctx: SecurityContext,
   tx: Tx,
   owner: AssignmentOwner,
   timeOffType: TimeOffType,
   { before, after }: { before: RulesLine | null; after: RulesLine | null },
 ) {
-  await recordHistory.append(ctx, tx, {
+  await records.trusted(tx).appendHistory(ctx, {
     recordType: "termsId" in owner ? "terms" : "employee",
     operation: "UPDATED",
     cause: { kind: "EDITED_DIRECTLY" },

@@ -1,8 +1,8 @@
 import { and, countDistinct, eq, gte, ne, sql } from "drizzle-orm";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import { anyOf, ormOf, type Tx } from "@broccoli/sdk/db";
+import type { HistoryAuthor } from "@broccoli/sdk/records";
 
-import type { HistoryAuthor } from "../../../core/records";
 import type { LedgerLineKind, LedgerSum, NewLedgerLine, StoredLedgerLine } from "../domain";
 import { allowanceLedgerLines } from "./allowanceLedgerLinesTable";
 import { allowances } from "./allowancesTable";

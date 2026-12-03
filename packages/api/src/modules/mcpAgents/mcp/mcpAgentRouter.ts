@@ -3,6 +3,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import type { Logger } from "@broccoli/sdk";
+import type { AgentToolPart } from "@broccoli/sdk/agents";
 
 import {
   type AgentActivityService,
@@ -10,12 +11,7 @@ import {
   type AgentSecurityResolver,
 } from "../../../core/agentAccess";
 import type { McpAgentToolService } from "../app";
-import {
-  type AgentCaller,
-  type AgentToolPart,
-  MCP_AGENT_TOOLS,
-  registerMcpAgentTools,
-} from "./mcpAgentTools";
+import { type AgentCaller, MCP_AGENT_TOOLS, registerMcpAgentTools } from "./mcpAgentTools";
 
 /** Small enough to refuse anything but a tool call. */
 const MAX_BODY_BYTES = 64 * 1024;

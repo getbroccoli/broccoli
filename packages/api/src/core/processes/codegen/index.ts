@@ -1,5 +1,5 @@
-/** Resolver parent types for codegen; paths are relative to `src/core/graphql/resolvers.gen.ts`. */
+/** Resolver parent types for codegen; paths are relative to `src/resolvers.gen.ts`. */
 export const codegenMappers = {
-  TaskProcessRun: "../processes/app#StepProgress as StepProgressModel",
-  ProcessRunOutcome: "../processes/app#RunOutcome as RunOutcomeModel",
+  TaskProcessRun: "./core/processes/app#StepProgress as StepProgressModel",
+  ProcessRunOutcome: "./core/processes/app#RunOutcome as RunOutcomeModel",
 };

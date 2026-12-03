@@ -1,11 +1,10 @@
 import { z } from "zod";
+import { type Decisions, DecisionsError } from "@broccoli/sdk/ai";
 
 import { urlUnder } from "../../utils";
 
 import {
   createDecisions,
-  type Decisions,
-  DecisionsError,
   parseJson,
   postJson,
   readBody,

@@ -9,9 +9,10 @@ import {
   type TermsSetup,
   type SetUpTerms,
 } from "@broccoli/sdk/employees";
+import type { HistoryAppend } from "@broccoli/sdk/records";
 
 import { createOwnerService } from "../../../core/instance";
-import { createRecordHistoryService, type HistoryAppend } from "../../../core/records";
+import { createRecordHistoryService } from "../../../core/records";
 import type { RasterImage } from "../../../utils";
 import {
   employeeRepository,
