@@ -1,7 +1,7 @@
 import { expect, inject, it, onTestFinished } from "vitest";
 import type { OptionalModuleDependencies } from "@broccoli/api";
 import { timeOffModule } from "@broccoli/module-time-off";
-import { defineModule } from "@broccoli/sdk/module";
+import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
 
 import { createEmptyTestDatabase, startTestBroccoliServer, waitForStartup } from "#test/support";
 
@@ -28,6 +28,20 @@ it("refuses to start a module whose dependency the build does not run", async ()
 
   await expect(startup).rejects.toEqual(
     new Error("Module employeeSummary depends on employeeLookup, which this build does not run."),
+  );
+  expect(created).toEqual([]);
+});
+
+it("refuses a module that depends on an empty id", async () => {
+  const { url } = await emptyDatabase();
+  const { employeeLookup, created } = employeeModules();
+
+  const startup = startTestBroccoliServer(url, {
+    modules: [{ definition: { ...employeeLookup, dependsOn: [""] } }],
+  });
+
+  await expect(startup.then((server) => server.stop())).rejects.toEqual(
+    new Error("Module employeeLookup depends on , which this build does not run."),
   );
   expect(created).toEqual([]);
 });
@@ -63,7 +77,9 @@ it("refuses to start a module built for another SDK range", async () => {
   });
 
   await expect(startup).rejects.toEqual(
-    new Error("Module employeeSummary was built for SDK ^0.0.1, but this build has SDK 0.1.0."),
+    new Error(
+      `Module employeeSummary was built for SDK ^0.0.1, but this build has SDK ${SDK_VERSION}.`,
+    ),
   );
   expect(created).toEqual([]);
 });
@@ -94,6 +110,21 @@ it("refuses to start two modules with the same id", async () => {
       { definition: { ...employeeSummary, id: "employeeLookup", dependsOn: [] } },
     ],
   });
+
+  await expect(startup.then((server) => server.stop())).rejects.toEqual(
+    new Error(
+      "Module employeeLookup has the id of another module or of a handle Broccoli passes to modules.",
+    ),
+  );
+  expect(created).toEqual([]);
+});
+
+it("refuses the same module registered twice", async () => {
+  const { url } = await emptyDatabase();
+  const { employeeLookup, created } = employeeModules();
+  const lookup = { definition: employeeLookup };
+
+  const startup = startTestBroccoliServer(url, { modules: [lookup, lookup] });
 
   await expect(startup.then((server) => server.stop())).rejects.toEqual(
     new Error(
