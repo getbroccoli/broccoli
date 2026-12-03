@@ -1,7 +1,7 @@
 import { useQuery } from "@broccoli/web-sdk/data";
 import { ArrowRight, Lightbulb } from "@phosphor-icons/react";
-import { useNavigate } from "@broccoli/web-sdk/router";
-import { useState } from "react";
+import { useNavigate, useSearch } from "@broccoli/web-sdk/router";
+import { type ReactNode, useState } from "react";
 import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
 import { Button } from "@broccoli/web-sdk/ui";
 
@@ -27,6 +27,11 @@ type Props = {
   /** Who uses Broccoli's answers, carried through when the owner came back from it. */
   search: SetupInviteSearch;
 };
+
+/** Setup's time off page, at `/setup/time-off`. */
+export function TimeOffStepPage(): ReactNode {
+  return <TimeOffStep search={useSearch({ from: "/setup/time-off" })} />;
+}
 
 /**
  * "Company defaults", after Approve: the company's defaults, one holiday allowance and working week

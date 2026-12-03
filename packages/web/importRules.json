@@ -1,9 +1,9 @@
 {
   "elements": {
-    "src/main": ["src/apollo", "src/modules", "src/routeTree.gen", "src/styles.css"],
-    "src/modules": [
-      "src/addWebModules",
-      "src/features/timeOff",
+    "src/main": ["src/apollo", "src/modules", "src/styles.css"],
+    "src/modules": ["src/addWebModules", "src/features/timeOff", "src/mountModulePages"],
+    "src/mountModulePages": [
+      "src/features/setup",
       "src/lib/modules",
       "src/routeTree.gen",
       "src/routes"
@@ -193,5 +193,8 @@
     "src/lib/useFragmentToken": [],
     "src/lib/modules": []
   },
-  "deepImports": ["src/__generated__", "src/routes"]
+  "deepImports": ["src/__generated__", "src/routes"],
+  "testsMayImport": {
+    "src/mountModulePages": ["src/addWebModules", "src/__generated__"]
+  }
 }

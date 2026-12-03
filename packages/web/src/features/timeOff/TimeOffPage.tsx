@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useQuery } from "@broccoli/web-sdk/data";
 import { CalendarPlus, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@broccoli/web-sdk/router";
@@ -20,7 +21,7 @@ const MONTH_TITLE = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** Everyone's time off, a month at a time; whoever may book or ask for time off starts it here. */
-export function TimeOffPage() {
+export function TimeOffPage(): ReactNode {
   const { month, book } = useSearch({ from: "/_authenticated/time-off" });
   const navigate = useNavigate({ from: "/time-off" });
   const { me } = useRouteContext({ from: "/_authenticated" });

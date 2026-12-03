@@ -1,5 +1,6 @@
 import type { Icon } from "@phosphor-icons/react";
-import type { LinkProps } from "@tanstack/react-router";
+import type { LinkProps, SearchMiddleware } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
 import type { AgentPart } from "../agents";
 import type { PersonCachePart, PersonHistoryPart, PersonOverviewPart } from "../people";
@@ -8,16 +9,48 @@ import type { SetupPart } from "../setup";
 import type { EmploymentTermsPart, TermsSettingsPart } from "../terms";
 import type { TodayCardsPart } from "../today";
 
-/** Types a web module's definition, which the app's module list adds to the app's extension points. */
-export function defineWebModule(definition: WebModuleDefinition): WebModuleDefinition {
+/**
+ * Types a web module's definition, which the app's module list adds to the app's extension points
+ * and router; its pages keep their literal paths, so links to them stay typed.
+ */
+export function defineWebModule<const TPages extends readonly WebModulePage[] = []>(
+  definition: WebModuleDefinition<TPages>,
+): WebModuleDefinition<TPages> {
   return definition;
 }
 
-/** A module's web part: what it adds to the app, by extension point. */
-export interface WebModuleDefinition {
+/** A module's web part: what it adds to the app, by extension point, and its pages. */
+export interface WebModuleDefinition<
+  TPages extends readonly WebModulePage[] = readonly WebModulePage[],
+> {
   /** The server module's id, as `enabledModules` names it. */
   id: string;
   parts: WebModuleParts;
+  /** Pages the app mounts under their frames; each answers "not found" while the module is off. */
+  pages?: TPages;
+}
+
+/** The layout a page renders in: the app shell, Settings, or setup. */
+export type PageFrame = "app" | "settings" | "setup";
+
+/** A module's page, at `path` under its frame, such as `/time-off` under Settings for `/settings/time-off`. */
+export interface WebModulePage {
+  frame: PageFrame;
+  path: `/${string}`;
+  /** Reads the page's search parameters from the address; links to the page are typed by its result. */
+  validateSearch?: (search: Record<string, unknown>) => object;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each page's middlewares take that page's own search.
+  search?: { middlewares: readonly SearchMiddleware<any>[] };
+  /** Declares its return type: an inferred one runs through the router's types and turns them `any`. */
+  component: () => ReactNode;
+  /** Pages that open inside this one, which renders them in its `Outlet`. */
+  children?: readonly WebModuleChildPage[];
+}
+
+/** A page inside a module page, such as one item's panel over a list at `$itemId`. */
+export interface WebModuleChildPage {
+  path: `/${string}`;
+  component: () => ReactNode;
 }
 
 /** A module's part of each extension point the app offers; each is optional. */

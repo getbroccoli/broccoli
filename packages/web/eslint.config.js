@@ -14,13 +14,13 @@ export default defineConfig(
   globalIgnores(["src/__generated__/"]),
   // A component's markup is one level of abstraction, so it may run longer (RULE73).
   maxLinesPerFunctionConfig(50, 170),
-  // A build may leave time off out: only its own code, its routes and the module list name it.
+  // A build may leave time off out: only its own code and the module list name it.
   optionalModuleConfig({
     id: "timeOff",
     schema: "../{api,module-*}/src/**/*.graphql",
     moduleSdl: "../module-time-off/**",
     folder: "src/features/timeOff/**",
-    entryPoints: ["src/modules.ts", "src/routes/**"],
+    entryPoints: ["src/modules.ts"],
   }),
   {
     files: ["**/*.{js,ts,tsx}"],

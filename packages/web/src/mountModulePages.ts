@@ -1,0 +1,123 @@
+import type {
+  PageFrame,
+  WebModuleChildPage,
+  WebModuleDefinition,
+  WebModulePage,
+} from "@broccoli/web-sdk/module";
+import { type AnyRoute, createRoute } from "@tanstack/react-router";
+
+import { requireSetupPage } from "@/features/setup";
+import { requireModule } from "@/lib/modules";
+
+import { routeTree, type FileRouteTypes } from "./routeTree.gen";
+import { Route as rootRoute } from "./routes/__root";
+import { Route as appFrame } from "./routes/_authenticated";
+import { Route as settingsFrame } from "./routes/_authenticated/settings";
+
+/**
+ * Mounts each module's pages under their frames in the generated route tree and returns the
+ * tree typed with them, so links to module pages stay typed. Call it once, before creating the router.
+ */
+export function mountModulePages<const TDefinitions extends readonly WebModuleDefinition[]>(
+  definitions: TDefinitions,
+) {
+  for (const frame of Object.keys(FRAMES) as PageFrame[]) {
+    const pages = definitions.flatMap(({ id, pages = [] }) =>
+      pages.filter((page) => page.frame === frame).map((page) => mountedPage(id, page)),
+    );
+    // The generated tree has already given each frame its file children, as an array.
+    const parent: AnyRoute = FRAMES[frame];
+    parent.addChildren([...(parent.children as AnyRoute[]), ...pages]);
+  }
+  return routeTree._addFileTypes<WithModulePages<PageRoutes<TDefinitions[number]>>>();
+}
+
+/** The route each frame's pages go under. */
+const FRAMES = { app: appFrame, settings: settingsFrame, setup: rootRoute };
+
+function mountedPage(moduleId: string, page: WebModulePage): AnyRoute {
+  const route: AnyRoute = pageRoute(FRAMES[page.frame], moduleId, page);
+  const children = (page.children ?? []).map((child) => childRoute(route, child));
+  return children.length > 0 ? route.addChildren(children) : route;
+}
+
+function pageRoute<TParent extends AnyRoute, TPage extends WebModulePage>(
+  parent: TParent,
+  moduleId: string,
+  page: TPage,
+) {
+  const setup = page.frame === "setup";
+  return createRoute({
+    getParentRoute: () => parent,
+    // Setup has no layout route of its own: its pages sit under the root at `/setup/…`.
+    path: (setup ? `/setup${page.path}` : page.path) as FramePath<TPage>,
+    validateSearch: page.validateSearch as TPage["validateSearch"],
+    search: page.search as never,
+    beforeLoad: (gate) => {
+      // Every frame is the root or below it, so the gate carries the root's context.
+      const rootGate = gate as unknown as RootGate;
+      requireModule(rootGate.context.enabledModules, moduleId);
+      if (setup) requireSetupPage(moduleId, rootGate);
+    },
+    component: page.component,
+  });
+}
+
+function childRoute<TParent extends AnyRoute, TChild extends WebModuleChildPage>(
+  parent: TParent,
+  child: TChild,
+) {
+  return createRoute({
+    getParentRoute: () => parent,
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- keeps the literal path, so its params stay typed.
+    path: child.path as TChild["path"],
+    component: child.component,
+  });
+}
+
+type RootGate = Parameters<typeof requireSetupPage<unknown>>[1] & {
+  context: { enabledModules: ReadonlySet<string> };
+};
+
+/** A page's path from the root under its frame's parent route. */
+type FramePath<TPage extends WebModulePage> = TPage["frame"] extends "setup"
+  ? `/setup${TPage["path"]}`
+  : TPage["path"];
+
+type FrameRoute<TFrame extends PageFrame> = (typeof FRAMES)[TFrame];
+
+type PageRouteOf<TPage extends WebModulePage> =
+  FrameRoute<TPage["frame"]> extends infer TParent extends AnyRoute
+    ? ReturnType<typeof pageRoute<TParent, TPage>>
+    : never;
+
+type ChildRoutesOf<TPage extends WebModulePage> =
+  TPage["children"] extends readonly (infer TChild extends WebModuleChildPage)[]
+    ? PageRouteOf<TPage> extends infer TParent extends AnyRoute
+      ? TChild extends WebModuleChildPage
+        ? ReturnType<typeof childRoute<TParent, TChild>>
+        : never
+      : never
+    : never;
+
+/** Every route the definitions' pages add. */
+type PageRoutes<TDefinition> =
+  TDefinition extends WebModuleDefinition<infer TPages>
+    ? TPages[number] extends infer TPage extends WebModulePage
+      ? TPage extends WebModulePage
+        ? PageRouteOf<TPage> | ChildRoutesOf<TPage>
+        : never
+      : never
+    : never;
+
+/** The generated file route types with the module pages' routes added. */
+export interface WithModulePages<TRoutes extends AnyRoute> {
+  fileRoutesByFullPath: FileRouteTypes["fileRoutesByFullPath"] & {
+    [R in TRoutes as R["fullPath"]]: R;
+  };
+  fullPaths: FileRouteTypes["fullPaths"] | TRoutes["fullPath"];
+  to: FileRouteTypes["to"] | TRoutes["to"];
+  fileRoutesByTo: FileRouteTypes["fileRoutesByTo"] & { [R in TRoutes as R["to"]]: R };
+  id: FileRouteTypes["id"] | TRoutes["id"];
+  fileRoutesById: FileRouteTypes["fileRoutesById"] & { [R in TRoutes as R["id"]]: R };
+}

@@ -1,4 +1,14 @@
-import { defineWebModule } from "@broccoli/web-sdk/module";
+import {
+  defineWebModule,
+  type WebModuleDefinition,
+  type WebModulePage,
+} from "@broccoli/web-sdk/module";
+import { stripSearchParams } from "@broccoli/web-sdk/router";
+import {
+  DEFAULT_SETUP_INVITE_SEARCH,
+  parseSetupInviteSearch,
+  type SetupInviteSearch,
+} from "@broccoli/web-sdk/setup";
 import { CalendarBlank } from "@phosphor-icons/react";
 
 import { forgetEmployeeTimeOff } from "./cache";
@@ -7,6 +17,11 @@ import { LeaveYearNote } from "./PersonTerms/LeaveYearNote";
 import { ownRulesChangeSentence } from "./PersonTerms/ownRulesHistoryText";
 import { allowanceNote } from "./PersonTerms/ownRulesText";
 import { clearTimeOffSetup, readTimeOffSetup } from "./SetUpTimeOff/timeOffChoice";
+import { TimeOffStepPage } from "./SetUpTimeOff/TimeOffStep";
+import { TimeOffPage } from "./TimeOffPage";
+import { TimeOffSettingsPage } from "./TimeOffSettings/TimeOffSettingsPage";
+import { TimeOffTypeStackPage } from "./TimeOffSettings/TimeOffTypeStackPage";
+import { timeOffSearch } from "./timeOffSearch";
 import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
 import { useOwnRulesEdit } from "./PersonTerms/useOwnRulesEdit";
 import { useTimeOffMoveFacts } from "./PersonTerms/useTimeOffMoveFacts";
@@ -19,8 +34,29 @@ import { useTermsTimeOffPublish } from "./TermsSettings/useTermsTimeOffPublish";
 import { MyTimeOffCard } from "./Today/MyTimeOffCard";
 import { WhosOutCard } from "./Today/WhosOutCard";
 
-/** Time off's menus, setup, a person's panel, terms settings, Today cards and agent texts. */
-export const timeOffWebModule = defineWebModule({
+/**
+ * Time off's pages. The app types its router from them, and the parts' links are typed by that
+ * router, so the definition below declares its type instead of inferring it from the parts.
+ */
+const timeOffPages = [
+  { frame: "app", path: "/time-off", validateSearch: timeOffSearch, component: TimeOffPage },
+  {
+    frame: "settings",
+    path: "/time-off",
+    component: TimeOffSettingsPage,
+    children: [{ path: "/$timeOffTypeId", component: TimeOffTypeStackPage }],
+  },
+  {
+    frame: "setup",
+    path: "/time-off",
+    validateSearch: parseSetupInviteSearch,
+    search: { middlewares: [stripSearchParams<SetupInviteSearch>(DEFAULT_SETUP_INVITE_SEARCH)] },
+    component: TimeOffStepPage,
+  },
+] as const satisfies readonly WebModulePage[];
+
+/** Time off's pages, menus, setup, a person's panel, terms settings, Today cards and agent texts. */
+export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = defineWebModule({
   id: "timeOff",
   parts: {
     appMenu: [{ to: "/time-off", label: t("nav.timeOff"), icon: CalendarBlank }],
@@ -61,4 +97,5 @@ export const timeOffWebModule = defineWebModule({
       },
     },
   },
+  pages: timeOffPages,
 });

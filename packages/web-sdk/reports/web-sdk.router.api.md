@@ -5,11 +5,18 @@
 ```ts
 
 import { Link } from '@tanstack/react-router';
+import { Outlet } from '@tanstack/react-router';
+import { stripSearchParams } from '@tanstack/react-router';
 import { useNavigate } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { useRouteContext } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
+import { useRouterState } from '@tanstack/react-router';
 import { useSearch } from '@tanstack/react-router';
 
 export { Link }
+
+export { Outlet }
 
 // @public
 export function personPath(employeeId: string): {
@@ -19,9 +26,17 @@ export function personPath(employeeId: string): {
     };
 };
 
+export { stripSearchParams }
+
 export { useNavigate }
 
+export { useParams }
+
 export { useRouteContext }
+
+export { useRouter }
+
+export { useRouterState }
 
 export { useSearch }
 

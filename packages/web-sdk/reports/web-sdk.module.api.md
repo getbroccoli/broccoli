@@ -9,6 +9,8 @@ import { ComponentType } from 'react';
 import { DocumentNode } from 'graphql';
 import { Icon } from '@phosphor-icons/react';
 import { LinkProps } from '@tanstack/react-router';
+import { ReactNode } from 'react';
+import { SearchMiddleware } from '@tanstack/react-router';
 
 // @public
 interface AgentPart {
@@ -20,7 +22,7 @@ interface AgentPart {
 }
 
 // @public
-export function defineWebModule(definition: WebModuleDefinition): WebModuleDefinition;
+export function defineWebModule<const TPages extends readonly WebModulePage[] = []>(definition: WebModuleDefinition<TPages>): WebModuleDefinition<TPages>;
 
 // @public
 interface EmploymentTermsPart {
@@ -105,6 +107,9 @@ interface MoveFacts {
     pending: boolean;
     peopleWithOwnSettings: string[];
 }
+
+// @public
+export type PageFrame = "app" | "settings" | "setup";
 
 // @public
 type PersonCachePart = (cache: ApolloCache, employeeId: string) => void;
@@ -239,10 +244,34 @@ interface TodayCardsPart {
 }
 
 // @public
-export interface WebModuleDefinition {
+export interface WebModuleChildPage {
+    // (undocumented)
+    component: () => ReactNode;
+    // (undocumented)
+    path: `/${string}`;
+}
+
+// @public
+export interface WebModuleDefinition<TPages extends readonly WebModulePage[] = readonly WebModulePage[]> {
     id: string;
+    pages?: TPages;
     // (undocumented)
     parts: WebModuleParts;
+}
+
+// @public
+export interface WebModulePage {
+    children?: readonly WebModuleChildPage[];
+    component: () => ReactNode;
+    // (undocumented)
+    frame: PageFrame;
+    // (undocumented)
+    path: `/${string}`;
+    // (undocumented)
+    search?: {
+        middlewares: readonly SearchMiddleware<any>[];
+    };
+    validateSearch?: (search: Record<string, unknown>) => object;
 }
 
 // @public
