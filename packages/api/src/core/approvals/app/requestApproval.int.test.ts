@@ -20,13 +20,13 @@ test("starts one approval run with the requester's task for their manager", asyn
   orm,
   seed,
 }) => {
-  const { sam, mia, manager, requester } = await approvalParticipants(orm, seed);
+  const { sam, mia, manager } = await approvalParticipants(orm, seed);
   const request = approvalRequest(sam.id);
   const transact = transactWithApprovals(orm, { today: approvalToday });
   const processes = processService(orm);
   const tasks = taskService(orm);
 
-  await transact((tx) => approvalService(orm).requestApproval(requester, tx, request));
+  await transact((tx) => approvalService(orm).trusted(tx).requestApproval(request));
 
   const runs = await processes.listRuns(ADMIN, MANAGER_APPROVAL);
   expect(runs).toMatchObject([{ record: request.record, status: "in_progress" }]);
@@ -60,7 +60,7 @@ test("refuses an unknown approval process key and rolls back the caller's work",
   await expect(
     transact(async (tx) => {
       await tasks.createTask(requester, tx, preparationTask(sam.id));
-      await approvalService(orm).requestApproval(requester, tx, request);
+      await approvalService(orm).trusted(tx).requestApproval(request);
     }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
@@ -80,7 +80,7 @@ test("rolls back the caller's work when Manager approval is off", async ({ orm, 
   await expect(
     transact(async (tx) => {
       await tasks.createTask(requester, tx, preparationTask(sam.id));
-      await approvalService(orm).requestApproval(requester, tx, approvalRequest(sam.id));
+      await approvalService(orm).trusted(tx).requestApproval(approvalRequest(sam.id));
     }),
   ).rejects.toMatchObject(couldNotStart);
   expect((await tasks.listMyTasks(requester)).needsYou).toEqual([]);
@@ -91,16 +91,16 @@ test("refuses a second request for a record whose approval is in progress", asyn
   orm,
   seed,
 }) => {
-  const { sam, requester } = await approvalParticipants(orm, seed);
+  const { sam } = await approvalParticipants(orm, seed);
   const transact = transactWithApprovals(orm, { today: approvalToday });
   const request = approvalRequest(sam.id);
   const approvals = approvalService(orm);
-  await transact((tx) => approvals.requestApproval(requester, tx, request));
+  await transact((tx) => approvals.trusted(tx).requestApproval(request));
   const processes = processService(orm);
   const runs = await processes.listRuns(ADMIN, MANAGER_APPROVAL);
 
   await expect(
-    transact((tx) => approvals.requestApproval(requester, tx, request)),
+    transact((tx) => approvals.trusted(tx).requestApproval(request)),
   ).rejects.toMatchObject(couldNotStart);
   expect(await processes.listRuns(ADMIN, MANAGER_APPROVAL)).toEqual(runs);
 });
@@ -117,7 +117,7 @@ test("refuses an unregistered subject record type and rolls back the caller's wo
   await expect(
     transact(async (tx) => {
       await tasks.createTask(requester, tx, preparationTask(sam.id));
-      await approvalService(orm).requestApproval(requester, tx, request);
+      await approvalService(orm).trusted(tx).requestApproval(request);
     }),
   ).rejects.toThrow("Record type nope cannot be the subject of a process.");
 
@@ -141,13 +141,13 @@ test("a concurrent request for the same record gets a conflict and rolls back", 
     locked.resolve(rows[0]!.pid);
     await release.promise;
   });
-  const first = holdFirst((tx) => approvals.requestApproval(requester, tx, request));
+  const first = holdFirst((tx) => approvals.trusted(tx).requestApproval(request));
   await Promise.race([locked.promise, first]);
 
   const transact = transactWithApprovals(orm, { today: approvalToday });
   const second = transact(async (tx) => {
     await tasks.createTask(requester, tx, preparationTask(sam.id));
-    await approvals.requestApproval(requester, tx, request);
+    await approvals.trusted(tx).requestApproval(request);
   });
   const results = Promise.allSettled([first, second]);
   try {

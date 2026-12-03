@@ -10,23 +10,27 @@ export const OWNER_APPROVAL = "owner_approval";
 /** A process a feature may name for an approval. */
 export type ApprovalProcessKey = typeof MANAGER_APPROVAL | typeof OWNER_APPROVAL;
 
-/** Asking for approval of a record, and withdrawing it; the feature hears how it ended. */
+/** Asking for approval of a record, and cancelling it: trusted only, as the feature checks its caller first. */
 export interface Approvals {
+  /** Runs as the system in `tx`: never from GraphQL resolvers, MCP tools or agent tools. */
+  trusted(tx: Tx): TrustedApprovals;
+}
+
+/** What `Approvals.trusted(tx)` offers, in the caller's transaction; the feature hears how it ended. */
+export interface TrustedApprovals {
   /**
-   * Asks for approval of a record, in the caller's transaction (the feature authorized it):
-   * publishes `approvals.approval_requested`; before the commit the approval process starts one
-   * run, or the transaction fails.
+   * Asks for approval of a record: publishes `approvals.approval_requested`; before the commit the
+   * approval process starts one run, or the transaction fails.
    */
-  requestApproval(ctx: SecurityContext, tx: Tx, request: ApprovalRequest): Promise<void>;
+  requestApproval(request: ApprovalRequest): Promise<void>;
   /**
-   * Withdraws a record from its approval, in the caller's transaction (the feature authorized it):
-   * cancels its run in progress and the approver's open task with the reason; before the commit the
-   * feature hears `approvals.approval_finished` with `run_cancelled`. Null when none is in progress.
+   * Cancels the record's approval run in progress and the approver's open task with the reason;
+   * `ctx` only names who cancels. Before the commit the feature hears `approvals.approval_finished`
+   * with `run_cancelled`. Null when none is in progress.
    */
   cancelApproval(
     ctx: SecurityContext,
-    tx: Tx,
-    withdrawal: { record: ApprovalRequest["record"]; reason: string },
+    cancellation: { record: ApprovalRequest["record"]; reason: string },
   ): Promise<{ runId: string } | null>;
 }
 

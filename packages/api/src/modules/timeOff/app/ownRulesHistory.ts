@@ -29,7 +29,7 @@ export async function appendOwnRulesHistory(
     cancelled?: boolean;
   },
 ) {
-  await records.appendHistory(ctx, tx, {
+  await records.trusted(tx).appendHistory(ctx, {
     recordType: "employee",
     operation: "UPDATED",
     cause: { kind: "EDITED_DIRECTLY" },

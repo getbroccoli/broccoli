@@ -26,13 +26,7 @@ export interface ApprovalRequest {
 
 // @public
 export interface Approvals {
-    cancelApproval(ctx: SecurityContext, tx: Tx, withdrawal: {
-        record: ApprovalRequest["record"];
-        reason: string;
-    }): Promise<{
-        runId: string;
-    } | null>;
-    requestApproval(ctx: SecurityContext, tx: Tx, request: ApprovalRequest): Promise<void>;
+    trusted(tx: Tx): TrustedApprovals;
 }
 
 // @public
@@ -40,6 +34,17 @@ export const MANAGER_APPROVAL = "manager_approval";
 
 // @public
 export const OWNER_APPROVAL = "owner_approval";
+
+// @public
+export interface TrustedApprovals {
+    cancelApproval(ctx: SecurityContext, cancellation: {
+        record: ApprovalRequest["record"];
+        reason: string;
+    }): Promise<{
+        runId: string;
+    } | null>;
+    requestApproval(request: ApprovalRequest): Promise<void>;
+}
 
 // (No @packageDocumentation comment for this package)
 

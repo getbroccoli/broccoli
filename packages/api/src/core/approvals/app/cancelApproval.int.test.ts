@@ -15,13 +15,13 @@ test("cancelling an approval ends its run and task and tells the feature it ende
   const { sam, requester, manager } = await approvalParticipants(orm, seed);
   const { approvals, processes, tasks, transact, finished } = observeApprovals(orm);
   const request = approvalRequest(sam.id);
-  await transact((tx) => approvals.requestApproval(requester, tx, request));
+  await transact((tx) => approvals.trusted(tx).requestApproval(request));
   const [run] = await processes.listRuns(ADMIN, MANAGER_APPROVAL);
   const [task] = (await tasks.listMyTasks(manager)).needsYou;
   const reason = "Sam withdrew this request.";
 
   const cancelled = await transact((tx) =>
-    approvals.cancelApproval(requester, tx, { record: request.record, reason }),
+    approvals.trusted(tx).cancelApproval(requester, { record: request.record, reason }),
   );
 
   expect(cancelled).toEqual({ runId: run!.id });
@@ -55,11 +55,11 @@ test("cancelling a record with no approval in progress returns null and leaves o
 }) => {
   const { sam, mia, requester } = await approvalParticipants(orm, seed);
   const { approvals, processes, transact, finished } = observeApprovals(orm);
-  await transact((tx) => approvals.requestApproval(requester, tx, approvalRequest(sam.id)));
+  await transact((tx) => approvals.trusted(tx).requestApproval(approvalRequest(sam.id)));
   const before = await processes.listRuns(ADMIN, MANAGER_APPROVAL);
 
   const cancelled = await transact((tx) =>
-    approvals.cancelApproval(requester, tx, {
+    approvals.trusted(tx).cancelApproval(requester, {
       record: { recordType: "employee", recordId: mia.id },
       reason: "Request withdrawn.",
     }),

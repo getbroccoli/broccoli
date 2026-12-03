@@ -122,9 +122,7 @@ test("leaves out a task no process created", async ({ orm, seed }) => {
 test("shows the outcome step's decision to its assignee and its asker", async ({ orm, seed }) => {
   const { sam, mia, manager, requester } = await approvalParticipants(orm, seed);
   const transact = transactWithApprovals(orm, { today: approvalToday });
-  await transact((tx) =>
-    approvalService(orm).requestApproval(requester, tx, approvalRequest(sam.id)),
-  );
+  await transact((tx) => approvalService(orm).trusted(tx).requestApproval(approvalRequest(sam.id)));
   const tasks = taskService(orm, { transact });
   const {
     needsYou: [task],

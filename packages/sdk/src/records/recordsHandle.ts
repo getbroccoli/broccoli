@@ -5,14 +5,8 @@ import type { HistoryAppend, HistoryLine, RecordType } from "./recordHistory";
 /** How the caller may write a record: straight away, only by asking for approval, or not at all. */
 export type WriteMode = "direct" | "request" | "refused";
 
-/** Other modules keep record history and check write modes through this: checked by default, trusted by name. */
+/** Other modules read record history and check write modes through this: checked by default, trusted by name. */
 export interface Records {
-  /**
-   * Appends one history line per record in `tx`, made by the author of `ctx`, and publishes one
-   * `records.changed` per line; the feature authorized the write. Returns the lines in the order of
-   * `append.records`.
-   */
-  appendHistory(ctx: SecurityContext, tx: Tx, append: HistoryAppend): Promise<HistoryLine[]>;
   /**
    * One record's history, newest first, one page at a time. Refuses with FORBIDDEN a caller who may
    * not read the record, or a record type nobody registered; an id that names no record reads as empty.
@@ -49,6 +43,12 @@ export interface Records {
 
 /** What `Records.trusted(tx)` offers, in the caller's transaction. */
 export interface TrustedRecords {
+  /**
+   * Appends one history line per record, made by the author of `ctx`, and publishes one
+   * `records.changed` per line; `ctx` only names the author, as the feature checked the write.
+   * Returns the lines in the order of `append.records`.
+   */
+  appendHistory(ctx: SecurityContext, append: HistoryAppend): Promise<HistoryLine[]>;
   /**
    * Deletes every history line of one record type, without publishing; returns how many. Only a
    * deliberate reset calls it, such as leaving the demo, never an ordinary removal.

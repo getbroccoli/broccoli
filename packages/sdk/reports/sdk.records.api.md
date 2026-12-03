@@ -103,7 +103,6 @@ export interface RecordProcessCapabilities {
 
 // @public
 export interface Records {
-    appendHistory(ctx: SecurityContext, tx: Tx, append: HistoryAppend): Promise<HistoryLine[]>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
     requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject): Promise<Exclude<WriteMode, "refused">>;
     trusted(tx: Tx): TrustedRecords;
@@ -124,6 +123,7 @@ export interface RecordTypes {}
 
 // @public
 export interface TrustedRecords {
+    appendHistory(ctx: SecurityContext, append: HistoryAppend): Promise<HistoryLine[]>;
     purgeHistory(recordType: RecordType): Promise<number>;
 }
 

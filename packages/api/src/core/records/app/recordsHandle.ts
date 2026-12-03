@@ -13,7 +13,6 @@ export function createRecordsHandle(orm: Orm, recordTypes: () => RecordTypeRegis
   const history = createRecordHistoryService();
   const { writeModes, requireCreate } = createWriteModeService();
   return {
-    appendHistory: history.append,
     readHistory: (ctx, recordType, recordId, args) =>
       createRecordHistoryReaderService(orm, recordTypes()).readHistory(
         ctx,
@@ -23,6 +22,9 @@ export function createRecordsHandle(orm: Orm, recordTypes: () => RecordTypeRegis
       ),
     writeModes,
     requireCreate,
-    trusted: (tx) => ({ purgeHistory: (recordType) => history.purge(tx, recordType) }),
+    trusted: (tx) => ({
+      appendHistory: (ctx, append) => history.append(ctx, tx, append),
+      purgeHistory: (recordType) => history.purge(tx, recordType),
+    }),
   };
 }

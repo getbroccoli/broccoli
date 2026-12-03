@@ -201,7 +201,7 @@ function saveRequest(
         status: "requested",
       });
       approvalAsked = true;
-      await dependencies.approvals.requestApproval(ctx, tx, {
+      await dependencies.approvals.trusted(tx).requestApproval({
         approvalProcessKey,
         record: { recordType: "time_off", recordId: result.id },
         requesterEmployeeId: booking.employeeId,

@@ -112,7 +112,7 @@ export async function saveTimeOff(
     createdByEmployeeId: ctx.user?.employeeId ?? null,
     days: booked.map(({ date, dayPart }) => ({ date, dayPart })),
   });
-  await records.appendHistory(ctx, tx, {
+  await records.trusted(tx).appendHistory(ctx, {
     recordType: "time_off",
     operation: "CREATED",
     cause: { kind: "EDITED_DIRECTLY" },
@@ -148,7 +148,7 @@ export async function appendStatusChange(
   },
 ): Promise<void> {
   const { decision, cancelledByEmployeeId } = input;
-  await records.appendHistory(ctx, tx, {
+  await records.trusted(tx).appendHistory(ctx, {
     recordType: "time_off",
     operation: "UPDATED",
     cause: input.cause,

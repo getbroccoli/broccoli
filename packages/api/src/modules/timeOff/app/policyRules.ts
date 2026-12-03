@@ -32,7 +32,7 @@ export async function appendRulesHistory(
   timeOffType: TimeOffType,
   { before, after }: { before: RulesLine | null; after: RulesLine | null },
 ) {
-  await records.appendHistory(ctx, tx, {
+  await records.trusted(tx).appendHistory(ctx, {
     recordType: "termsId" in owner ? "terms" : "employee",
     operation: "UPDATED",
     cause: { kind: "EDITED_DIRECTLY" },

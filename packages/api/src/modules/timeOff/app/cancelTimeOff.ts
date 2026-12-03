@@ -158,7 +158,7 @@ async function withdrawApproval(
     : canceller.id === read.employeeId
       ? `${canceller.firstName} withdrew this request.`
       : `${canceller.firstName} ${canceller.lastName} cancelled this request.`;
-  const ended = await approvals.cancelApproval(ctx, tx, {
+  const ended = await approvals.trusted(tx).cancelApproval(ctx, {
     record: { recordType: "time_off", recordId: read.id },
     reason,
   });

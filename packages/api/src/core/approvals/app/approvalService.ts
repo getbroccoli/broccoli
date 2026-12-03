@@ -25,33 +25,35 @@ export function createApprovalService({
   processes: Pick<ProcessService, "cancelRunOfRecord">;
 }): ApprovalService {
   return {
-    requestApproval(_ctx, tx, { approvalProcessKey, record, requesterEmployeeId, ...words }) {
-      if (!APPROVAL_PROCESS_KEYS.includes(approvalProcessKey)) {
-        throw new ApplicationError("INVALID_INPUT", "No approval process has this key.", [
-          { field: "approvalProcessKey", code: "unknown" },
-        ]);
-      }
-      const title = words.title.trim();
-      if (!title) throw invalidInput([{ field: "title", code: "required" }]);
-      tx.publish("approvals.approval_requested", {
-        approvalProcessKey,
-        ...record,
-        requesterEmployeeId,
-        title,
-        description: words.description?.trim() || null,
-      });
-      return Promise.resolve();
-    },
+    trusted: (tx) => ({
+      requestApproval({ approvalProcessKey, record, requesterEmployeeId, ...words }) {
+        if (!APPROVAL_PROCESS_KEYS.includes(approvalProcessKey)) {
+          throw new ApplicationError("INVALID_INPUT", "No approval process has this key.", [
+            { field: "approvalProcessKey", code: "unknown" },
+          ]);
+        }
+        const title = words.title.trim();
+        if (!title) throw invalidInput([{ field: "title", code: "required" }]);
+        tx.publish("approvals.approval_requested", {
+          approvalProcessKey,
+          ...record,
+          requesterEmployeeId,
+          title,
+          description: words.description?.trim() || null,
+        });
+        return Promise.resolve();
+      },
 
-    async cancelApproval(ctx, tx, { record, reason }) {
-      const run = await processes.cancelRunOfRecord(tx, {
-        processKeys: APPROVAL_PROCESS_KEYS,
-        ...record,
-        reason,
-        byEmployeeId: ctx.user?.employeeId ?? null,
-      });
-      return run && { runId: run.id };
-    },
+      async cancelApproval(ctx, { record, reason }) {
+        const run = await processes.cancelRunOfRecord(tx, {
+          processKeys: APPROVAL_PROCESS_KEYS,
+          ...record,
+          reason,
+          byEmployeeId: ctx.user?.employeeId ?? null,
+        });
+        return run && { runId: run.id };
+      },
+    }),
 
     followApprovals(tx, events) {
       expectStarts(tx, events);

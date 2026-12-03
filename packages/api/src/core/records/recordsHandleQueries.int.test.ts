@@ -17,7 +17,7 @@ test("appending history uses the same query count for one record and a hundred",
     const ctx = signedIn(counter.orm, { employeeId: null, profiles: ["OWNER"] });
     return transact((tx) =>
       counter.count(() =>
-        records.appendHistory(ctx, tx, {
+        records.trusted(tx).appendHistory(ctx, {
           recordType: "employee",
           operation: "CREATED",
           cause: { kind: "EDITED_DIRECTLY" },

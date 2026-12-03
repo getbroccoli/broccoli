@@ -14,9 +14,9 @@ export interface TrustedNotifications {
   /**
    * Queues the email `emailTemplateKey` about `record` to the recipient in `tx`, unless nobody is
    * named or the recipient made the change. The email reads the record as it is when it is sent,
-   * and is dropped for a recipient who has not joined or may no longer see the record. `key` is
-   * reused for delivery idempotency: the send passes it to the mail provider, and queueing itself
-   * does not deduplicate.
+   * and is dropped for a recipient who has not joined or may no longer see the record. Reuse `key`
+   * for the same email: the send passes it to the mail provider as its idempotency key, where the
+   * provider supports one, and queueing itself does not deduplicate.
    */
   notify(notice: Notice): Promise<NotifyOutcome>;
 }

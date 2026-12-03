@@ -2,4 +2,9 @@
 export { MANAGER_APPROVAL, OWNER_APPROVAL } from "./approvalsHandle";
 
 // Public types.
-export type { ApprovalProcessKey, ApprovalRequest, Approvals } from "./approvalsHandle";
+export type {
+  ApprovalProcessKey,
+  ApprovalRequest,
+  Approvals,
+  TrustedApprovals,
+} from "./approvalsHandle";
