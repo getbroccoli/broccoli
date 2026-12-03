@@ -56,6 +56,7 @@ export type {
   TimeOffRequestService,
   TimeOffService,
   TurnedOnTimeOff,
+  TurnOnTimeOffInput,
 } from "./app";
 export type { AllowanceCause, StandardLeavePolicyKey } from "./domain";
 

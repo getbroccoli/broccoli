@@ -3,7 +3,12 @@ export { type AllowanceService, createAllowanceService } from "./allowanceServic
 export type { EmployeeTimeOffType } from "./readTimeOffTypes";
 export type { PersonTimeOff } from "./readPersonTimeOff";
 export type { TimeOffWithPolicies } from "./readTermsTimeOff";
-export { createTimeOffService, type TimeOffService, type TurnedOnTimeOff } from "./timeOffService";
+export {
+  createTimeOffService,
+  type TimeOffService,
+  type TurnedOnTimeOff,
+  type TurnOnTimeOffInput,
+} from "./timeOffService";
 export {
   copyTermsPolicies,
   planPolicyPublish,

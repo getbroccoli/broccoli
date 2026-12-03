@@ -5,7 +5,6 @@ import { readSdl } from "@broccoli/sdk/graphql";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { Resolvers } from "../graphql";
-import { collectRegistrations } from "../../utils";
 import { createRecordCloneService, createRecordHistoryReaderService } from "./app";
 import { createResolvers } from "./graphql";
 
@@ -28,12 +27,8 @@ export type { LoadedRecord, RecordChanged } from "./app";
  */
 export function recordsManifest(
   { orm, transact, logger }: { orm: Orm; transact: Transact; logger: Logger },
-  modules: readonly { recordTypes?: RecordTypeRegistry }[],
+  registry: RecordTypeRegistry,
 ): { name: string; typeDefs: string; resolvers: Resolvers } {
-  const registry: RecordTypeRegistry = collectRegistrations(
-    "record type",
-    modules.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
-  );
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),

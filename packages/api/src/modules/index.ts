@@ -105,7 +105,7 @@ export function createModules(
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
-  const records = createRecordsHandle(core.orm, () => recordTypes);
+  const records = createRecordsHandle(core.orm, () => allRecordTypes);
   const timeOff = enabledModules.timeOff
     ? createTimeOffService({ ...core, employees, bankHolidays, records })
     : null;
@@ -239,8 +239,13 @@ export function createModules(
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
   ];
+  // Every record type the modules register, for history, cloning and the records handle.
+  const allRecordTypes = collectRegistrations(
+    "record type",
+    manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
+  );
   return {
-    manifests: [...manifests, recordsManifest(core, manifests)],
+    manifests: [...manifests, recordsManifest(core, allRecordTypes)],
     setupDemo: {
       prepareStart: importServices.prepareDemoStart,
       deleteAllEmployees,

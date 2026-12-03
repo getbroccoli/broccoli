@@ -3,10 +3,9 @@ import { coversDate, parseCalendarDate } from "@broccoli/sdk/dates";
 import type { Orm } from "@broccoli/sdk/db";
 import type { Decisions } from "@broccoli/sdk/ai";
 
-import type { SetupTermsInput } from "../../src/core/instance";
 import { createLogger } from "../../src/core/logger";
 import { terms, workingPatternRepository } from "../../src/modules/employees/db";
-import { createTimeOffSetupService } from "../../src/modules/timeOff";
+import { createTimeOffSetupService, type TurnOnTimeOffInput } from "../../src/modules/timeOff";
 import { bankHolidayService } from "./bankHolidayService";
 
 /** Time off setup with the supplied decision boundary and shipped bank holidays. */
@@ -20,7 +19,7 @@ export function timeOffSetupService(orm: Orm, decisions: Decisions) {
 }
 
 /** The setup choice for Glasgow on four days and Leeds on the Standard week. */
-export function scotlandTimeOffSetup(): SetupTermsInput {
+export function scotlandTimeOffSetup(): TurnOnTimeOffInput {
   return {
     terms: [
       {
