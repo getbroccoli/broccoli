@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { useRefetchOnFocus } from "@broccoli/web-sdk/data";
+import { useRefetchOnFocus } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
 import { YourAgentDocument } from "@/__generated__/graphql";
@@ -17,10 +17,10 @@ import { agentParts } from "../agentParts";
 /** Where a person connects their own agent, sees it connected, and disconnects it. */
 export function YourAgentPage() {
   // An agent connects in another tab or app, so the page never trusts what an earlier visit cached.
-  const { data, error, refetch } = useQuery(YourAgentDocument, {
+  const { data, error, observable } = useQuery(YourAgentDocument, {
     fetchPolicy: "cache-and-network",
   });
-  useRefetchOnFocus(refetch);
+  useRefetchOnFocus(observable);
   // Calls from before this moment are history, not live.
   const [openedAt] = useState(Date.now);
   const parts = agentParts.useParts();
