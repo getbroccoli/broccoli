@@ -8,15 +8,16 @@ import { requireSignedIn, type SecurityContext } from "../security";
  */
 export class GraphqlContext {
   constructor(
-    /** The signed-in user's security context, or null without a session. */
+    /** The request's security context, such as a user's or the setup holder's, or null. */
     readonly security: SecurityContext | null,
     /** The origin browsers reach this instance at, as the request shows it. */
     readonly publicOrigin: () => Promise<string>,
   ) {}
 
   /**
-   * The security context to pass to a use case; throws `UNAUTHENTICATED` without a
-   * session. Root fields outside `@public` call it before their resolver runs.
+   * The security context to pass to a use case; throws `UNAUTHENTICATED` without one. It may
+   * have no signed-in user, as the setup holder's has not. Root fields outside `@public` call it
+   * before their resolver runs.
    */
   getActor(): SecurityContext {
     return requireSignedIn(this.security);

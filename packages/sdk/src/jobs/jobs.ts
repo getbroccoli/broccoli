@@ -12,8 +12,9 @@ export interface JobHandler<Name extends JobName> {
   /** After the last attempt failed, expired or died with the process. */
   onFailed(payload: Jobs[Name]): Promise<void>;
   /**
-   * How long one attempt may run before it counts as expired and runs again; longer than its
-   * slowest call, so a slow call is never sent twice. Two minutes by default.
+   * How long one whole attempt may run before it counts as expired; two minutes by default. A
+   * failed or expired attempt runs again, repeating any effect it already had, so `run` must
+   * tolerate running twice.
    */
   expireInSeconds?: number;
   /**
