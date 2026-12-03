@@ -1,5 +1,5 @@
 import { expect, inject, it, onTestFinished } from "vitest";
-import type { OptionalModuleDependencies } from "@broccoli/api";
+import type { OptionalModule, OptionalModuleDependencies } from "@broccoli/api";
 import { timeOffModule } from "@broccoli/module-time-off";
 import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
 
@@ -11,10 +11,10 @@ it("starts a dependant listed before its provider and passes it the provider's e
   const { url } = await emptyDatabase();
   const { employeeSummary, employeeLookup, descriptions } = employeeModules();
 
-  const server = await startTestBroccoliServer(url, {
-    modules: [{ definition: employeeSummary }, { definition: employeeLookup }],
-  });
-  onTestFinished(() => server.stop());
+  const server = await startWith(url, [
+    { definition: employeeSummary },
+    { definition: employeeLookup },
+  ]);
 
   expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
   expect(descriptions).toEqual(["employee 42"]);
@@ -24,7 +24,7 @@ it("refuses to start a module whose dependency the build does not run", async ()
   const { url } = await emptyDatabase();
   const { employeeSummary, created } = employeeModules();
 
-  const startup = startTestBroccoliServer(url, { modules: [{ definition: employeeSummary }] });
+  const startup = startWith(url, [{ definition: employeeSummary }]);
 
   await expect(startup).rejects.toEqual(
     new Error("Module employeeSummary depends on employeeLookup, which this build does not run."),
@@ -36,11 +36,9 @@ it("refuses a module that depends on an empty id", async () => {
   const { url } = await emptyDatabase();
   const { employeeLookup, created } = employeeModules();
 
-  const startup = startTestBroccoliServer(url, {
-    modules: [{ definition: { ...employeeLookup, dependsOn: [""] } }],
-  });
+  const startup = startWith(url, [{ definition: { ...employeeLookup, dependsOn: [""] } }]);
 
-  await expect(startup.then((server) => server.stop())).rejects.toEqual(
+  await expect(startup).rejects.toEqual(
     new Error("Module employeeLookup depends on , which this build does not run."),
   );
   expect(created).toEqual([]);
@@ -50,12 +48,10 @@ it("refuses to start modules that depend on each other in a cycle", async () => 
   const { url } = await emptyDatabase();
   const { employeeLookup, employeeSummary, created } = employeeModules();
 
-  const startup = startTestBroccoliServer(url, {
-    modules: [
-      { definition: { ...employeeLookup, dependsOn: ["employeeSummary"] } },
-      { definition: employeeSummary },
-    ],
-  });
+  const startup = startWith(url, [
+    { definition: { ...employeeLookup, dependsOn: ["employeeSummary"] } },
+    { definition: employeeSummary },
+  ]);
 
   await expect(startup).rejects.toEqual(
     new Error(
@@ -69,12 +65,10 @@ it("refuses to start a module built for another SDK range", async () => {
   const { url } = await emptyDatabase();
   const { employeeLookup, employeeSummary, created } = employeeModules();
 
-  const startup = startTestBroccoliServer(url, {
-    modules: [
-      { definition: employeeLookup },
-      { definition: { ...employeeSummary, sdkRange: "^0.0.1" } },
-    ],
-  });
+  const startup = startWith(url, [
+    { definition: employeeLookup },
+    { definition: { ...employeeSummary, sdkRange: "^0.0.1" } },
+  ]);
 
   await expect(startup).rejects.toEqual(
     new Error(
@@ -88,11 +82,11 @@ it("refuses to start a module whose id matches the built-in employees handle", a
   const { url } = await emptyDatabase();
   const { employeeLookup, created } = employeeModules();
 
-  const startup = startTestBroccoliServer(url, {
-    modules: [{ definition: { ...employeeLookup, id: "employees", dependsOn: [] } }],
-  });
+  const startup = startWith(url, [
+    { definition: { ...employeeLookup, id: "employees", dependsOn: [] } },
+  ]);
 
-  await expect(startup.then((server) => server.stop())).rejects.toEqual(
+  await expect(startup).rejects.toEqual(
     new Error(
       "Module employees has the id of another module or of a handle Broccoli passes to modules.",
     ),
@@ -104,14 +98,12 @@ it("refuses to start two modules with the same id", async () => {
   const { url } = await emptyDatabase();
   const { employeeLookup, employeeSummary, created } = employeeModules();
 
-  const startup = startTestBroccoliServer(url, {
-    modules: [
-      { definition: employeeLookup },
-      { definition: { ...employeeSummary, id: "employeeLookup", dependsOn: [] } },
-    ],
-  });
+  const startup = startWith(url, [
+    { definition: employeeLookup },
+    { definition: { ...employeeSummary, id: "employeeLookup", dependsOn: [] } },
+  ]);
 
-  await expect(startup.then((server) => server.stop())).rejects.toEqual(
+  await expect(startup).rejects.toEqual(
     new Error(
       "Module employeeLookup has the id of another module or of a handle Broccoli passes to modules.",
     ),
@@ -124,15 +116,24 @@ it("refuses the same module registered twice", async () => {
   const { employeeLookup, created } = employeeModules();
   const lookup = { definition: employeeLookup };
 
-  const startup = startTestBroccoliServer(url, { modules: [lookup, lookup] });
+  const startup = startWith(url, [lookup, lookup]);
 
-  await expect(startup.then((server) => server.stop())).rejects.toEqual(
+  await expect(startup).rejects.toEqual(
     new Error(
       "Module employeeLookup has the id of another module or of a handle Broccoli passes to modules.",
     ),
   );
   expect(created).toEqual([]);
 });
+
+function startWith(url: string, modules: readonly OptionalModule[]) {
+  const startup = startTestBroccoliServer(url, { modules });
+  void startup.then(
+    (server) => onTestFinished(() => server.stop()),
+    () => undefined,
+  );
+  return startup;
+}
 
 async function emptyDatabase() {
   const database = await createEmptyTestDatabase(run);
