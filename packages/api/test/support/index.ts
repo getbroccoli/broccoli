@@ -5,13 +5,13 @@ export {
   employeeRepository,
   employeeTerms,
   employmentRepository,
-  employments,
   locationRepository,
   terms,
   termsRepository,
   workingPatternRepository,
 } from "../../src/modules/employees/db";
 export { termsRecordType } from "../../src/modules/employees";
+export { seedEmploymentEnd } from "./seedEmploymentEnd";
 export { createRecordHistoryReaderService } from "../../src/core/records";
 export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
 export { user } from "../../src/core/auth";
@@ -173,7 +173,6 @@ export { startMailTestEnv, SAVE_MAIL_SETTINGS, RESEND_CHOICE } from "./mailTestE
 export { createGraphqlContext } from "./graphqlContext";
 export { demoFillService } from "./demoFillService";
 export { deleteAllEmployees } from "./deleteAllEmployees";
-export { createDemoFillService } from "../../src/modules/demo";
 export { perRequest } from "../../src/core/graphql";
 export type { ApprovalService } from "../../src/core/approvals";
 

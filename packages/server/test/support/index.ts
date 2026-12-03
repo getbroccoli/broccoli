@@ -101,6 +101,7 @@ export {
   WEBP,
   workingPatternRepository,
   workingPatternService,
+  seedEmploymentEnd,
 } from "@broccoli/api/testing";
 export {
   demoFillService,
@@ -115,7 +116,6 @@ export {
   readTimeOffTerms,
   readWorkingPatterns,
   scotlandTimeOffSetup,
-  seedEmploymentEnd,
   seedTermsPolicy,
   seedTimeOff,
   seedTimeOffAssignment,

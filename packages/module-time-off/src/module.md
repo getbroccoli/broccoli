@@ -1,6 +1,6 @@
 # Time off
 
-Time off lets a UK company run its leave from one choice. A fresh workspace has Annual leave, Sickness, Family leave and Other but no policy: time off is off, and nobody has a time off type until the owner turns time off on in setup, or the demo does. A company can then add its own types, policies, terms with different rules and one person's own policy without new code.
+Time off lets a UK company run its leave from one choice. A fresh workspace that runs time off has Annual leave, Sickness, Family leave and Other but no policy: time off is off, and nobody has a time off type until the owner turns time off on in setup, or the demo does. A company can then add its own types, policies, terms with different rules and one person's own policy without new code.
 
 Hours, accrual, carry-over and other countries arrive later as new columns, values or tables, without rewriting stored rows.
 

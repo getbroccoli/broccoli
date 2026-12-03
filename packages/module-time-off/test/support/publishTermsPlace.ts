@@ -9,11 +9,11 @@ import {
   workingPatternRepository,
   workingPatternService,
   type TestSeed,
+  seedEmploymentEnd,
 } from "@broccoli/api/testing";
 
 import { timeOffPolicyRepository } from "../../src/db";
 import { allowanceSnapshot } from "./allowanceSnapshot";
-import { seedEmploymentEnd } from "./seedTimeOff";
 import { termsService } from "./termsService";
 import { giveTermsPolicies, readTermsPolicies, timeOffPolicyService } from "./timeOffService";
 

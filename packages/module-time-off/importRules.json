@@ -10,17 +10,11 @@
     "src": ["fast-check", "vitest"]
   },
   "layers": {
-    "domain": ["helpers"],
-    "helpers": [],
-    "db": ["domain", "helpers"],
-    "ports": ["domain", "helpers"],
-    "app": ["db", "domain", "helpers", "ports"],
-    "adapters": ["app", "db", "domain", "helpers"],
-    "graphql": ["app", "domain", "helpers", "http"],
-    "http": ["app", "domain", "helpers", "jwt"],
-    "mcp": ["app", "domain", "helpers"],
-    "betterAuth": ["app", "domain", "helpers", "jwt"],
-    "jwt": ["domain", "helpers"]
+    "domain": [],
+    "db": ["domain"],
+    "app": ["db", "domain"],
+    "adapters": ["app", "db", "domain"],
+    "graphql": ["app", "domain"]
   },
   "testsMayImport": {
     "*": ["test/support"]

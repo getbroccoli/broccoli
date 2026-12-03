@@ -36,15 +36,13 @@ withoutTimeOff("a build without time off lists its modules without time off", as
   const { data } = (await response.json()) as { data: { enabledModules: { id: string }[] } };
   expect(data.enabledModules).toContainEqual({ id: "employees" });
   expect(data.enabledModules).not.toContainEqual({ id: "timeOff" });
-  const database = connectDatabase(env.db.url, createLogger("silent"));
-  try {
-    const tables = await database.orm.execute(
-      sql`select to_regclass('public.time_off') as time_off`,
-    );
-    expect(tables.rows).toEqual([{ time_off: null }]);
-  } finally {
-    await database.close();
-  }
+  await expectNoTimeOffTable(env);
+});
+
+withoutTimeOff("restarting a build without time off leaves its table absent", async ({ env }) => {
+  await env.restart();
+
+  await expectNoTimeOffTable(env);
 });
 
 withoutTimeOff("a build without time off has no time off API", async ({ env }) => {
@@ -203,3 +201,15 @@ test("a build lists time off among its modules", async ({ env }) => {
   const { data } = (await response.json()) as { data: { enabledModules: { id: string }[] } };
   expect(data.enabledModules).toContainEqual({ id: "timeOff" });
 });
+
+async function expectNoTimeOffTable(env: TestEnv) {
+  const database = connectDatabase(env.db.url, createLogger("silent"));
+  try {
+    const tables = await database.orm.execute(
+      sql`select to_regclass('public.time_off') as time_off`,
+    );
+    expect(tables.rows).toEqual([{ time_off: null }]);
+  } finally {
+    await database.close();
+  }
+}

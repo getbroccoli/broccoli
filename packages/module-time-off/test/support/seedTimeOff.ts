@@ -1,7 +1,7 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
-import { eq, type Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@broccoli/sdk/db";
 
-import { calendarDate, employments } from "@broccoli/api/testing";
+import { calendarDate } from "@broccoli/api/testing";
 
 import { timeOff, timeOffDays, timeOffPolicyRepository, timeOffTypes } from "../../src/db";
 import type { NewPolicyVersion } from "../../src/domain";
@@ -94,18 +94,6 @@ export async function seedTermsPolicy(
     endDate: input.endDate ? calendarDate(input.endDate) : null,
   });
   return { id, timeOffTypeId: input.timeOffTypeId, versionId, assignmentId };
-}
-
-/** Ends the person's employment on `endDate`. */
-export async function seedEmploymentEnd(
-  orm: Orm,
-  employeeId: string,
-  endDate: string,
-): Promise<void> {
-  await orm
-    .update(employments)
-    .set({ endDate: endDate as CalendarDate })
-    .where(eq(employments.employeeId, employeeId));
 }
 
 /** A person's time off with its days. */

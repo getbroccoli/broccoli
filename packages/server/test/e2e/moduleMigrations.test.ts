@@ -48,7 +48,7 @@ it("a build without time off creates no time off tables", async () => {
   expect(relations.rows).toEqual([{ journal: null, terms: true, employee_terms: true }]);
 });
 
-it("turning time off on adds its tables to a database migrated without it", async () => {
+it("registering time off adds its tables to a database migrated without it", async () => {
   const { url, orm } = await emptyDatabase();
   const first = await startTestBroccoliServer(url, withoutTimeOff);
   await expectReady(first);

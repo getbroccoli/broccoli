@@ -43,6 +43,7 @@ export class TestEnv {
     readonly db: TestDatabase,
     readonly dataDir: string,
     private server: RunningServer,
+    private readonly modules: TestEnvOptions["modules"],
   ) {
     this.database = connectDatabase(db.url, createLogger("silent"));
     this.seed = new TestSeed(this.database.orm);
@@ -56,7 +57,7 @@ export class TestEnv {
         ? await createTestDatabase(run)
         : await createEmptyTestDatabase(run);
     const dataDir = await mkdtemp(join(tmpdir(), "broccoli-data-"));
-    return new TestEnv(db, dataDir, await startReady(db, dataDir, options));
+    return new TestEnv(db, dataDir, await startReady(db, dataDir, options), options.modules);
   }
 
   get url(): string {
@@ -176,7 +177,10 @@ export class TestEnv {
   /** Stops the server and starts a new one on the same database and data folder. */
   async restart(options: TestEnvOptions = {}): Promise<void> {
     await this.server.stop();
-    this.server = await startReady(this.db, this.dataDir, options);
+    this.server = await startReady(this.db, this.dataDir, {
+      ...options,
+      modules: options.modules ?? this.modules,
+    });
   }
 
   async stop(): Promise<void> {

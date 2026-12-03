@@ -35,6 +35,7 @@ export {
   testTransactor,
   transactor,
   workingPatternService,
+  seedEmploymentEnd,
 } from "@broccoli/api/testing";
 export { allowanceInputs, balanceOf, calculatedRowsOf, onTopPolicy } from "./allowanceCalculator";
 export { allowanceIdentitySums, allowanceSnapshot } from "./allowanceSnapshot";
@@ -51,7 +52,6 @@ export {
 } from "./publishTermsPlace";
 export { seedMixedCountsEmployee } from "./seedMixedCountsEmployee";
 export {
-  seedEmploymentEnd,
   seedTermsPolicy,
   seedTimeOff,
   seedTimeOffAssignment,
