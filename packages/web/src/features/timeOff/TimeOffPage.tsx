@@ -1,4 +1,4 @@
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useQuery, useRefetchOnFocus } from "@broccoli/web-sdk/data";
 import { CalendarPlus, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@broccoli/web-sdk/router";
 import { useDeferredValue, useState } from "react";
@@ -30,6 +30,7 @@ export function TimeOffPage() {
     variables: range,
     fetchPolicy: "cache-and-network",
   });
+  useRefetchOnFocus(refetch);
   const buttons = headerButtons(
     data?.employees.edges.map(({ node }) => node) ?? [],
     me.employee?.id ?? null,

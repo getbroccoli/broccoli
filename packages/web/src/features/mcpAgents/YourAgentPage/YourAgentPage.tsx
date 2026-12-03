@@ -1,5 +1,6 @@
 import { useQuery } from "@apollo/client/react";
-import { useEffect, useState } from "react";
+import { useRefetchOnFocus } from "@broccoli/web-sdk/data";
+import { useState } from "react";
 
 import { YourAgentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -69,13 +70,4 @@ export function YourAgentPage() {
       )}
     </div>
   );
-}
-
-/** Reads the page again when the person comes back to the window, such as after Allow. */
-function useRefetchOnFocus(refetch: () => unknown): void {
-  useEffect(() => {
-    const onFocus = () => void refetch();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [refetch]);
 }

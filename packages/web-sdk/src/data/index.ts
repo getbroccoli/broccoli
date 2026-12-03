@@ -6,3 +6,4 @@ export type { DocumentNode } from "graphql";
 export { evictRecord } from "./evictRecord";
 export { useCache } from "./useCache";
 export { PayloadFailure, usePayloadMutation } from "./usePayloadMutation";
+export { useRefetchOnFocus } from "./useRefetchOnFocus";
