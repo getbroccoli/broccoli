@@ -26,7 +26,8 @@
   ],
   "scripts": {
     "build": "tsdown",
-    "codegen": "graphql-codegen && graphql-codegen --config codegen.web.ts",
+    "codegen": "graphql-codegen",
+    "codegen:web": "graphql-codegen --config codegen.web.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "test": "vitest run --maxWorkers=2 --passWithNoTests",

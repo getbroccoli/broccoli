@@ -3,6 +3,8 @@
   "extends": ["//"],
   "tasks": {
     "codegen": {
+      // The app compiles the modules' screens, so it needs their generated types too.
+      "dependsOn": ["^codegen", "^codegen:web"],
       // Web codegen reads the API's SDL, which Turborepo would not hash otherwise.
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/api/src/**/*.graphql"]
     }

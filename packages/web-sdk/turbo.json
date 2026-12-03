@@ -4,7 +4,7 @@
   "tasks": {
     "codegen": {
       // Codegen reads only its config, its helpers and documents, and the API's generated schema, so a component edit keeps dependants' codegen cached.
-      "inputs": ["codegen.ts", "codegen/**", "src/**/*.graphql"]
+      "inputs": ["codegen.ts", "codegen/**", "!codegen/**/*.test.ts", "src/**/*.graphql"]
     },
     // These need the generated core types, not the API's own build or typecheck.
     "build": { "dependsOn": ["codegen"] },

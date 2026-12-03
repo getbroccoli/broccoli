@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The server code and its resolver types never read web/, so a screen edit keeps the server build cached.
+    "codegen": { "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"] },
+    "build": { "inputs": ["$TURBO_DEFAULT$", "!web/**", "!codegen.web.ts"] },
+    "codegen:web": { "inputs": ["codegen.web.ts", "src/**/*.graphql", "web/**/*.graphql"] },
+    "typecheck": { "dependsOn": ["^typecheck", "codegen", "codegen:web"] },
+    "lint": { "dependsOn": ["^typecheck", "codegen", "codegen:web"] },
+    "test": { "dependsOn": ["^typecheck", "codegen", "codegen:web"] }
+  }
+}

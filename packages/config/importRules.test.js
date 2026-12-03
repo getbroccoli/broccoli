@@ -144,6 +144,33 @@ test("refuses a literal dynamic import of a refused package subpath", () => {
   ]);
 });
 
+test("lets an element import a refused package its own allow list names", () => {
+  const messages = lintImports(
+    `
+      import "@broccoli/payroll/reports";
+      export const load = () => import("@broccoli/payroll/reports");
+    `,
+    payrollReportsRules,
+  );
+
+  expect(messages).toEqual([]);
+});
+
+test("still refuses that package in an element whose allow list does not name it", () => {
+  const messages = lintImports(
+    'export const load = () => import("@broccoli/payroll/reports");',
+    payrollReportsRules,
+    "src/payroll/index.ts",
+  );
+
+  expect(messages).toMatchObject([
+    {
+      ruleId: "boundaries/dependencies",
+      message: 'importRules.json refuses "@broccoli/payroll/reports" in this package.',
+    },
+  ]);
+});
+
 test("refuses an import type of a refused package", () => {
   const messages = lintImports('export type Report = import("@broccoli/payroll").Report;');
 
@@ -257,6 +284,11 @@ test("rejects test packages for an element without a package allow list", () => 
     ),
   );
 });
+
+const payrollReportsRules = {
+  refusedPackages: ["@broccoli/payroll", "@broccoli/payroll/**"],
+  allowedPackages: { "src/billing": ["@broccoli/payroll"] },
+};
 
 const billingPackageRules = {
   layers: { app: [] },

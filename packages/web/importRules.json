@@ -1,4 +1,5 @@
 {
+  "refusedPackages": ["@broccoli/module-*", "@broccoli/module-*/**"],
   "elements": {
     "src/main": ["src/apollo", "src/features/tasks", "src/modules", "src/styles.css"],
     "src/modules": ["src/addWebModules", "src/mountModulePages"],
@@ -176,5 +177,8 @@
   "deepImports": ["src/__generated__", "src/routes"],
   "testsMayImport": {
     "src/mountModulePages": ["src/addWebModules", "src/__generated__"]
+  },
+  "allowedPackages": {
+    "src/modules": ["@broccoli/module-*"]
   }
 }

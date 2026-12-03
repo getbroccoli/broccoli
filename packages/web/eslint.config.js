@@ -67,26 +67,6 @@ export default defineConfig(
   {
     rules: { "no-restricted-imports": ["error", { paths: APOLLO_HOOKS }] },
   },
-  {
-    // A build may run without a module: only the module list imports a module's package.
-    files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/modules.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: APOLLO_HOOKS,
-          patterns: [
-            {
-              group: ["@broccoli/module-*"],
-              message:
-                "Only src/modules.ts imports a module; take its parts through an extension point.",
-            },
-          ],
-        },
-      ],
-    },
-  },
   cacheWritesConfig({ folder: "src", ignores: ["src/apollo/**"] }),
   webDocumentsConfig({ folder: "src", schema: CORE_SCHEMA }),
 );

@@ -1,6 +1,7 @@
 {
   "refusedPackages": ["@broccoli/*", "@broccoli/*/**"],
   "elements": {
+    "codegen": [],
     "src/__generated__": [],
     "src/agents": [],
     "src/copy": [],

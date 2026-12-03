@@ -28,6 +28,6 @@
     "graphql": ["app", "domain"]
   },
   "testsMayImport": {
-    "*": ["test/support"]
+    "src": ["test/support"]
   }
 }

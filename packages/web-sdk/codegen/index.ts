@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import type { Types } from "@graphql-codegen/plugin-helpers";
 
 /**
- * Codegen outputs for a package's GraphQL documents in `folder`: typed documents, as the app,
- * the web SDK and each module generate them, so all read the API's types the same way.
+ * Codegen outputs written to `folder`: the typed documents of the config's `documents`, as the
+ * app, the web SDK and each module generate them, so all read the API's types the same way.
  */
 export function documentsOutput(folder: `${string}/`): Types.Config["generates"] {
   return {
@@ -27,8 +27,8 @@ export function schemaTypesOutput(path: `${string}.ts`): Types.Config["generates
 }
 
 /**
- * Codegen outputs for the Apollo cache settings of the schema in `folder`: possible types,
- * namespace merge policies and connection types, which the app composes into its cache.
+ * Codegen outputs written to `folder`: the config schema's possible types, namespace merge
+ * policies and connection types, which the app composes into its Apollo cache.
  */
 export function cacheOutputs(folder: `${string}/`): Types.Config["generates"] {
   return {

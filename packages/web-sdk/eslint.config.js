@@ -1,4 +1,8 @@
-import { eslintConfig, maxLinesPerFunctionConfig } from "@broccoli/config/eslint";
+import {
+  eslintConfig,
+  maxLinesPerFunctionConfig,
+  webDocumentsConfig,
+} from "@broccoli/config/eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 
@@ -25,4 +29,6 @@ export default defineConfig(
       "check-file/filename-naming-convention": "off",
     },
   },
+  // The core schema, as the SDK's codegen reads it.
+  webDocumentsConfig({ folder: "src", schema: "node_modules/@broccoli/api/schema.gen.graphql" }),
 );

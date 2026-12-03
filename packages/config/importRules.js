@@ -20,9 +20,9 @@ const packageRefused = (element) =>
 /**
  * Builds the ESLint config that enforces a package's `importRules.json`: what each element
  * (a folder or a single file) may import, through which entry point, and without cycles, and
- * which packages (`refusedPackages`, patterns of import sources) no file may import. An element in
- * `allowedPackages` imports only the packages listed there, its tests also those in
- * `allowedTestPackages`.
+ * which packages (`refusedPackages`, patterns of import sources) no file may import unless its
+ * element's `allowedPackages` names them. An element in `allowedPackages` imports only the packages
+ * listed there, its tests also those in `allowedTestPackages`.
  * @param {string} packageDir Absolute path of the package that holds `importRules.json`.
  */
 export function importRulesConfig(packageDir) {
@@ -34,7 +34,7 @@ export function importRulesConfig(packageDir) {
   const files = [...elements].filter(([, { isFile }]) => isFile).map(([path]) => path);
   return [
     {
-      files: ["{src,test,web}/**/*.{js,ts,tsx}"],
+      files: ["{codegen,src,test,web}/**/*.{js,ts,tsx}"],
       plugins: { boundaries },
       settings: {
         "boundaries/root-path": packageDir,
@@ -207,7 +207,6 @@ function dependencyPolicies(
     { allow: { to: { module: { origin: ["external", "core"] } } } },
     ...elementPolicies,
     { disallow: { to: { file: { categories: TEST } } } },
-    ...packagePolicies,
     ...(refusedPackages.length > 0
       ? [
           {
@@ -216,6 +215,8 @@ function dependencyPolicies(
           },
         ]
       : []),
+    // Later policies win, so an element's own allow list may name a package the package refuses.
+    ...packagePolicies,
   ];
 }
 

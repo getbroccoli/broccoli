@@ -12,7 +12,7 @@ import {
 import { CalendarBlank } from "@phosphor-icons/react";
 
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
-import packageJson from "../package.json" with { type: "json" };
+import { broccoli } from "../package.json";
 import introspection from "./__generated__/possible-types";
 import { connectionTypes, typePolicies } from "./__generated__/type-policies";
 
@@ -78,7 +78,7 @@ const timeOffPages = [
 /** Time off's pages, menus, setup, a person's panel, terms settings, Today cards and agent texts. */
 export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = defineWebModule({
   id: "timeOff",
-  webSdkRange: packageJson.broccoli.webSdk,
+  webSdkRange: broccoli.webSdk,
   parts: {
     appMenu: [{ to: "/time-off", label: t("nav.timeOff"), icon: CalendarBlank }],
     settingsMenu: [{ to: "/settings/time-off", label: t("settings.timeOff.title") }],

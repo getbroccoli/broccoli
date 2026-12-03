@@ -8,12 +8,12 @@
     "codegen": {
       // A module generates its resolver types from the API's core schema.
       "dependsOn": ["^codegen"],
-      "outputs": [
-        "src/**/*.gen.ts",
-        "src/__generated__/**",
-        "web/__generated__/**",
-        "*.gen.graphql"
-      ]
+      "outputs": ["src/**/*.gen.ts", "src/__generated__/**", "*.gen.graphql"]
+    },
+    "codegen:web": {
+      // A module's screens: their types from the core schema, its SDL and the web documents.
+      "dependsOn": ["^codegen"],
+      "outputs": ["web/__generated__/**"]
     },
     "build": {
       "dependsOn": ["^build", "codegen"],
