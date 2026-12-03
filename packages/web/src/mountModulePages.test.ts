@@ -107,7 +107,29 @@ it("refuses a module that declares a setup page without a setup step", () => {
   });
 
   expect(() => mountModulePages([expenses])).toThrow(
-    new Error("The web module expenses has a setup page but no setup step"),
+    new Error("The web module expenses has a setup page but no setup step with its id"),
+  );
+});
+
+it("refuses a module whose setup step id differs from its module id", () => {
+  const expenses = defineWebModule({
+    id: "expenses",
+    parts: {
+      setup: {
+        page: {
+          id: "expenseDefaults",
+          title: "Expenses",
+          path: "/setup/expenses" as ModuleSetupPage["path"],
+        },
+        finishInput: () => ({}),
+        forget: () => {},
+      },
+    },
+    pages: [{ frame: "setup", path: "/expenses", component: () => null }],
+  });
+
+  expect(() => mountModulePages([expenses])).toThrow(
+    new Error("The web module expenses has a setup page but no setup step with its id"),
   );
 });
 
@@ -121,7 +143,7 @@ const reports = defineWebModule({
     setup: {
       // The app's registered router has only production paths. This router also mounts Reports.
       page: {
-        id: "reportDefaults",
+        id: "reports",
         title: "Reports",
         path: "/setup/reports" as ModuleSetupPage["path"],
       },
