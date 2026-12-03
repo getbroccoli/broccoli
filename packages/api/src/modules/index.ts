@@ -11,7 +11,7 @@ import {
   createApprovalService,
 } from "../core/approvals";
 import { createNotifications, notificationsModule } from "../core/notifications";
-import { recordsManifest } from "../core/records";
+import { recordsManifest, type RecordTypeRegistration } from "../core/records";
 import { PrincipalSecurityContext } from "../core/security";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
@@ -48,10 +48,9 @@ import {
 import { collectRegistrations } from "../utils";
 import {
   createTimeOffSetupService,
-  createTermsPartAdapter,
   createTimeOffService,
   timeOffModule,
-  timeOffRecordType,
+  timeOffParts,
 } from "./timeOff";
 import type { EnabledModules } from "./enabledModules";
 
@@ -97,12 +96,14 @@ export function createModules(
     bankHolidaySource: createStaticBankHolidaySource(),
   });
   const timeOff = enabledModules.timeOff ? createTimeOffService({ ...core, bankHolidays }) : null;
+  // What the optional modules the build runs add to the modules they extend.
+  const moduleParts = timeOff ? [timeOffParts({ orm: core.orm, timeOff })] : [];
   const tasks = createTaskService(core);
   // The record types a process may run on, registered by the modules that own them.
-  const recordTypes = {
+  const recordTypes: Record<string, RecordTypeRegistration> = {
     employee: employeeRecordType(core.orm),
     task: taskRecordType(core.orm),
-    ...(timeOff && { time_off: timeOffRecordType(core.orm) }),
+    ...Object.fromEntries(moduleParts.flatMap((parts) => Object.entries(parts.recordTypes))),
   };
   const notificationPeople = createNotificationPeopleAdapter(core);
   const system = PrincipalSecurityContext.system();
@@ -137,17 +138,17 @@ export function createModules(
     ]),
   });
   const approvals = createApprovalService({ processes });
-  // Every path that clears the people resets time off, processes and tasks too, back to a fresh workspace.
+  // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
   const deleteAllEmployees: typeof employeeSetup.deleteAllEmployees = async (ctx, tx) => {
-    // The policies' lock first: turning time off on holds it while its allowances wait on employee rows.
-    await timeOff?.lockPolicies(ctx, tx);
+    // Modules' locks first: turning time off on holds its policies while its allowances wait on employee rows.
+    for (const { reset } of moduleParts) await reset.lock(ctx, tx);
     // Then the processes: a run's start locks its process before it creates tasks.
     await processes.lockProcesses(ctx, tx);
     // Then the tasks: a task change can create tasks for employees before it commits.
     await tasks.lockTasks(ctx, tx);
     // Employees next: their assignments, allowances and ledger lines point at the policies.
     await employeeSetup.deleteAllEmployees(ctx, tx);
-    await timeOff?.resetTimeOff(ctx, tx);
+    for (const { reset } of moduleParts) await reset.reset(ctx, tx);
     await processes.resetProcesses(ctx, tx);
     await tasks.resetTasks(ctx, tx);
   };
@@ -163,9 +164,12 @@ export function createModules(
     slack: slackConnection,
     decisions: aiSettings.decisions,
     originalFileReader: aiSettings.originalFileReader,
-    prepareDemoFill: createDemoFillService({ timeOff, tasks }).prepareDemoFill,
+    prepareDemoFill: createDemoFillService({
+      demoParts: moduleParts.map(({ demo }) => demo),
+      tasks,
+    }).prepareDemoFill,
     invites,
-    turnOnTimeOff: timeOff?.turnOnTimeOff ?? null,
+    setupParts: moduleParts.map(({ setup }) => setup),
     deleteAllEmployees,
   });
   const timeOffManifests = timeOff
@@ -199,7 +203,7 @@ export function createModules(
       ...core,
       mode: deployment.mode,
       invites,
-      termsParts: timeOff ? [createTermsPartAdapter({ orm: core.orm, timeOff })] : [],
+      termsParts: moduleParts.map(({ termsPart }) => termsPart),
     }),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),

@@ -1,2 +1,2 @@
-export { createDemoFillService } from "./demoFillService";
+export { createDemoFillService, type DemoPart } from "./demoFillService";
 export { createDemoService, type DemoService } from "./demoService";

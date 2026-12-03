@@ -10,7 +10,7 @@ import {
   createImportApprovalService,
   type ImportApprovalService,
   type SetupInvites,
-  type TurnOnTimeOff,
+  type SetupPart,
 } from "./importApprovalService";
 import {
   createImportDemoService,
@@ -64,7 +64,7 @@ export function createImportServices({
   jobs,
   prepareDemoFill,
   invites,
-  turnOnTimeOff,
+  setupParts,
   deleteAllEmployees,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   slack: ImportSlack;
@@ -73,8 +73,8 @@ export function createImportServices({
   jobs: JobQueue;
   prepareDemoFill: () => Promise<DemoFill>;
   invites: SetupInvites;
-  /** Null in a build without time off. */
-  turnOnTimeOff: TurnOnTimeOff | null;
+  /** The setup parts of the modules the build runs. */
+  setupParts: readonly SetupPart[];
   deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
 }): ImportServices {
   const readUpload = createUploadReader();
@@ -84,7 +84,7 @@ export function createImportServices({
       transact,
       logger,
       invites,
-      turnOnTimeOff,
+      setupParts,
       deleteAllEmployees,
     }),
     ...createImportLifecycleService({ transact, logger }),

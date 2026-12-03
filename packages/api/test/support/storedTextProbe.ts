@@ -204,7 +204,7 @@ export async function storedTextProbe(
           ownerEmployeeKey: null,
           inviteAudience: "everyone",
           inviteNote: value,
-          timeOff: null,
+          moduleChoices: {},
           linkOrigin: "https://example.com",
         });
         ids = invites.map(({ employeeId }) => employeeId);

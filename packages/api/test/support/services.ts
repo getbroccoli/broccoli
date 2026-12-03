@@ -39,6 +39,7 @@ import {
 import { createImportServices } from "../../src/modules/imports";
 import { createExternalAgentServices } from "../../src/modules/externalAgents";
 import { createSystemService } from "../../src/modules/system";
+import { timeOffParts } from "../../src/modules/timeOff";
 import { parseCalendarDate } from "../../src/utils";
 import { createSlackConnectionService } from "../../src/modules/slack";
 import { fakeMail } from "./fakeMail";
@@ -242,7 +243,7 @@ export function importServices(
     originalFileReader: { ...aiSettings(orm).originalFileReader, ...originalFileReader },
     prepareDemoFill: prepareFill,
     invites,
-    turnOnTimeOff: timeOffService(orm).turnOnTimeOff,
+    setupParts: [timeOffParts({ orm, timeOff: timeOffService(orm) }).setup],
     deleteAllEmployees: deleteAllEmployees(orm),
     jobs: jobs ?? {
       send: (_tx, name, payload) => {

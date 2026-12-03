@@ -99,11 +99,12 @@ export function createResolvers(
       completeSetup: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["SetupCompletePayload"]>(async () => {
           const actor = context.getActor();
+          const { ownerEmployeeKey, inviteAudience, inviteNote, ...moduleChoices } = input ?? {};
           const invites = await system.completeSetup(actor, {
-            ownerEmployeeKey: input?.ownerEmployeeKey ?? null,
-            inviteAudience: SETUP_INVITE_AUDIENCE_INPUTS[input?.inviteAudience ?? "ONLY_ADMINS"],
-            inviteNote: input?.inviteNote ?? null,
-            timeOff: input?.timeOff ? setupTermsInput(input.timeOff) : null,
+            ownerEmployeeKey: ownerEmployeeKey ?? null,
+            inviteAudience: SETUP_INVITE_AUDIENCE_INPUTS[inviteAudience ?? "ONLY_ADMINS"],
+            inviteNote: inviteNote ?? null,
+            moduleChoices,
             linkOrigin: await context.publicOrigin(),
           });
           return { setup: await readSetup(actor), invites };
@@ -176,24 +177,4 @@ function toGraphql(ai: AiConfig | null) {
 
 function toMailGraphql(mail: MailConfig | null) {
   return mail && { id: "mail", ...mail, source: MAIL_SOURCES[mail.source] };
-}
-
-/** The time off choice as turning time off on takes it: enum values are its values in capitals. */
-function setupTermsInput({
-  terms,
-  locationTerms,
-  defaultBankHolidayCalendar,
-}: ResolversTypes["TurnOnTimeOffInput"]) {
-  return {
-    terms: terms.map(({ bankHolidayCalendar, workingWeek, annualLeavePolicyKey }) => ({
-      bankHolidayCalendar: bankHolidayCalendar.toLowerCase(),
-      workingWeek: workingWeek.toLowerCase(),
-      annualLeavePolicyKey: annualLeavePolicyKey.toLowerCase(),
-    })),
-    locationTerms: locationTerms.map(({ locationName, bankHolidayCalendar }) => ({
-      locationName,
-      bankHolidayCalendar: bankHolidayCalendar.toLowerCase(),
-    })),
-    defaultBankHolidayCalendar: defaultBankHolidayCalendar?.toLowerCase(),
-  };
 }

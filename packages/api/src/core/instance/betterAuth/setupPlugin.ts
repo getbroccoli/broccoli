@@ -45,28 +45,17 @@ const NOT_AT_OWNER_STEP = {
   code: "NOT_AT_OWNER_STEP",
   message: "Finish the import before creating the owner",
 };
-/** The owner's credentials and what they chose on "Who uses Broccoli". */
-const setupBody = credentialsBody.extend({
-  ownerEmployeeKey: z.string().nullish(),
-  inviteAudience: z.enum(SETUP_INVITE_AUDIENCES).optional(),
-  inviteNote: z.string().nullish(),
-  // Shapes only: turning time off on checks the values.
-  timeOff: z
-    .object({
-      terms: z.array(
-        z.object({
-          bankHolidayCalendar: z.string(),
-          workingWeek: z.string(),
-          annualLeavePolicyKey: z.string(),
-        }),
-      ),
-      locationTerms: z.array(
-        z.object({ locationName: z.string(), bankHolidayCalendar: z.string() }),
-      ),
-      defaultBankHolidayCalendar: z.string().optional(),
-    })
-    .nullish(),
-});
+/**
+ * The owner's credentials and what they chose on "Who uses Broccoli"; any other key is a module's
+ * choice from its own setup page, which the module checks.
+ */
+const setupBody = credentialsBody
+  .extend({
+    ownerEmployeeKey: z.string().nullish(),
+    inviteAudience: z.enum(SETUP_INVITE_AUDIENCES).optional(),
+    inviteNote: z.string().nullish(),
+  })
+  .catchall(z.unknown());
 
 const NOT_AT_IMPORT_STEP = {
   code: "NOT_AT_IMPORT_STEP",
@@ -127,7 +116,9 @@ export function setupPlugin(
                 ownerEmployeeKey: ctx.body.ownerEmployeeKey ?? null,
                 inviteAudience: ctx.body.inviteAudience ?? "only_admins",
                 inviteNote: ctx.body.inviteNote ?? null,
-                timeOff: ctx.body.timeOff ?? null,
+                moduleChoices: Object.fromEntries(
+                  Object.entries(ctx.body).filter(([key]) => !(key in setupBody.shape)),
+                ),
                 linkOrigin: new URL(publicUrl ?? ctx.request?.url ?? ctx.context.baseURL).origin,
               },
             }),
