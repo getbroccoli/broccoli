@@ -67,6 +67,9 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(d
 
 export { useQuery }
 
+// @public
+export function useRefetchOnFocus(refetch: () => Promise<unknown>): void;
+
 // @public (undocumented)
 type ValueOf<T> = T[Exclude<keyof T, "__typename">];
 
