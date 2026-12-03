@@ -1,0 +1,188 @@
+import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
+import { defineWebModule } from "@broccoli/web-sdk/module";
+import { stripSearchParams } from "@broccoli/web-sdk/router";
+import {
+  DEFAULT_SETUP_INVITE_SEARCH,
+  type ModuleSetupPage,
+  parseSetupInviteSearch,
+  type SetupInviteSearch,
+} from "@broccoli/web-sdk/setup";
+import { createMemoryHistory, createRouter, isNotFound } from "@tanstack/react-router";
+import { of } from "rxjs";
+import { afterEach, expect, it, vi } from "vitest";
+
+import type { SessionQuery } from "@/__generated__/graphql";
+
+import { addWebModules } from "./addWebModules";
+import { mountModulePages } from "./mountModulePages";
+
+it("opens a module page in the authenticated layout", async () => {
+  const { matches } = await openPage("/reports?year=2027");
+
+  expect(matches.map(({ routeId }) => routeId)).toEqual([
+    "__root__",
+    "/_authenticated",
+    "/_authenticated/reports",
+  ]);
+  expect(matches.at(-1)?.status).toBe("success");
+});
+
+it("uses the module page's default year for malformed search", async () => {
+  const { redirect } = await openPage("/reports?year=invalid");
+
+  expect(redirect).toBe("/reports?year=2026");
+});
+
+it.each(["/reports?year=2027", "/settings/reports/weekly", "/setup/reports"])(
+  "answers not found at %s when its module is off",
+  async (path) => {
+    const { matches } = await openPage(path, { enabledModules: [] });
+
+    expect(matches.some(({ error }) => isNotFound(error))).toBe(true);
+  },
+);
+
+it.each(["/settings/reports", "/setup/reports"])(
+  "sends a signed-out visitor at %s to sign in with their destination",
+  async (path) => {
+    const { redirect } = await openPage(path, { me: null });
+
+    expect(redirect).toBe(`/login?redirect=${encodeURIComponent(path)}`);
+  },
+);
+
+it("opens a report by id under its settings page", async () => {
+  const { matches } = await openPage("/settings/reports/weekly");
+
+  expect(matches.map(({ routeId }) => routeId)).toEqual([
+    "__root__",
+    "/_authenticated",
+    "/_authenticated/settings",
+    "/_authenticated/settings/reports",
+    "/_authenticated/settings/reports/$reportId",
+  ]);
+  expect(matches.at(-1)).toMatchObject({ status: "success", params: { reportId: "weekly" } });
+});
+
+it("sends a member without workspace management away from module settings", async () => {
+  const { redirect } = await openPage("/settings/reports", {
+    me: { ...admin, operations: [], permissionProfiles: ["EMPLOYEE"] },
+  });
+
+  expect(redirect).toBe("/");
+});
+
+it("opens a module's setup page for the holder at its step", async () => {
+  const { matches } = await openPage("/setup/reports", setupHolder);
+
+  expect(matches.at(-1)).toMatchObject({ routeId: "/setup/reports", status: "success" });
+});
+
+it("sends the holder to the current step before the module's setup page opens", async () => {
+  const { redirect } = await openPage("/setup/reports", {
+    ...setupHolder,
+    setup: { ...setupHolder.setup, step: "COMPANY" },
+  });
+
+  expect(redirect).toBe("/setup/company");
+});
+
+it("leaves the default setup invite audience out of the address", async () => {
+  const { redirect } = await openPage("/setup/reports?audience=ONLY_ADMINS", setupHolder);
+
+  expect(redirect).toBe("/setup/reports");
+});
+
+it("opens the core People route alongside module pages", async () => {
+  const { matches } = await openPage("/people");
+
+  expect(matches.at(-1)).toMatchObject({ routeId: "/_authenticated/people", status: "success" });
+});
+
+const reports = defineWebModule({
+  id: "reports",
+  parts: {
+    setup: {
+      // The app's registered router has only production paths. This router also mounts Reports.
+      page: { id: "reports", title: "Reports", path: "/setup/reports" as ModuleSetupPage["path"] },
+      finishInput: () => ({}),
+      forget: () => {},
+    },
+  },
+  pages: [
+    {
+      frame: "app",
+      path: "/reports",
+      validateSearch: ({ year }: Record<string, unknown>) => ({
+        year: typeof year === "number" && Number.isInteger(year) ? year : 2026,
+      }),
+      component: () => null,
+    },
+    {
+      frame: "settings",
+      path: "/reports",
+      component: () => null,
+      children: [{ path: "/$reportId", component: () => null }],
+    },
+    {
+      frame: "setup",
+      path: "/reports",
+      validateSearch: parseSetupInviteSearch,
+      search: { middlewares: [stripSearchParams<SetupInviteSearch>(DEFAULT_SETUP_INVITE_SEARCH)] },
+      component: () => null,
+    },
+  ],
+});
+
+addWebModules([reports]);
+const routeTree = mountModulePages([reports]);
+
+const admin: NonNullable<SessionQuery["me"]> = {
+  id: "admin",
+  email: "admin@example.com",
+  isOwner: false,
+  permissionProfiles: ["ADMIN"],
+  operations: ["MANAGE_WORKSPACE"],
+  employee: null,
+  actingAs: null,
+};
+const setup: SessionQuery["setup"] = {
+  id: "instance",
+  step: "DONE",
+  mode: "SELF_HOSTED",
+  holder: "NOBODY",
+  demoExpiresAt: null,
+  ownerSignInMethod: null,
+  passwordResetByEmail: false,
+};
+const setupHolder = {
+  me: null,
+  setup: { ...setup, step: "OWNER", holder: "YOU" },
+} satisfies Partial<SessionQuery>;
+
+afterEach(() => vi.restoreAllMocks());
+
+async function openPage(path: string, session: Partial<SessionQuery> = {}) {
+  const data = { me: admin, setup, enabledModules: [{ id: "reports" }], ...session };
+  if (data.setup.holder === "YOU") {
+    // The setup holder renews the cookie over HTTP when the session is first read.
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+  }
+  const apolloClient = new ApolloClient({
+    cache: new InMemoryCache(),
+    link: new ApolloLink(() => of({ data })),
+  });
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [path] }),
+    context: { apolloClient },
+  });
+
+  await router.load();
+
+  const result = router._serverResult;
+  return {
+    matches: router.state.matches,
+    redirect: result?.type === "redirect" ? result.redirect.headers.get("Location") : null,
+  };
+}
