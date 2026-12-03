@@ -15,8 +15,7 @@ export const DEFAULT_SETUP_INVITE_SEARCH: {
 export interface ModuleSetupPage {
     // (undocumented)
     id: string;
-    // (undocumented)
-    path: NonNullable<LinkProps["to"]>;
+    path: Extract<LinkProps["to"], `/setup/${string}`>;
     // (undocumented)
     title: string;
 }

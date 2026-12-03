@@ -14,5 +14,6 @@ export interface SetupPart {
 export interface ModuleSetupPage {
   id: string;
   title: string;
-  path: NonNullable<LinkProps["to"]>;
+  /** A page under /setup, so finishing it moves setup on. */
+  path: Extract<LinkProps["to"], `/setup/${string}`>;
 }
