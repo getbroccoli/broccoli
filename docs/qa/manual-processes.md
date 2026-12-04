@@ -52,7 +52,7 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] Reassign again, pick Ben in the Driver input (search "Ben"), and Save: "Jobs today" shows again with Ben as J-1's driver. Note the run id: `screenRun.id` in the Save response (network panel).
 - [ ] J-1's history (GraphiQL: `recordHistory(recordType: "acme.fleet.Job", recordId: "<J-1 id>")`) has one new line: author Ben, cause `PROCESS_RUN_STEP` with ref `<run id>/6`, Driver from Samuel to Ben with their names.
 - [ ] `manualProcessRun(id: "<run id>")` shows status IN_PROGRESS and visits board (open), job (reassign), reassign (back), job (reassign), reassign (save, driver Ben's id), save, board, in that order; as Samuel it is null.
-- [ ] The counts show two more runs (the board's, and J-1's journey for its new driver), one more history line and one more task (Ben's journey), and no step progress.
+- [ ] The counts show three more runs (the board's, J-1's journey for its new driver, and the notice of Ben's new task), one more step progress (that notice's), two more history lines (J-1's driver and Ben's new task) and one more task (Ben's journey).
 - [ ] Leaving the board then makes the board's run CANCELLED, its visits kept; the journey's run stays IN_PROGRESS.
 - [ ] With the record's read slowed (devtools › Network › Slow 3G) on the reassign page, the input shows a loading placeholder and no Save until it loads. On Slow 3G, block `/api/graphql` (devtools › Network › Block request URL) once Reassign has opened the page but before its record loads, so only the `PageRecord` request fails: the page shows "The record could not load." and Try again, and no Save. Unblock: Try again loads the job, and Back still works.
 - [ ] At 390 px, the Driver input, Save and Back span the page's width, and the search list fits the screen.
@@ -61,7 +61,7 @@ A manual check that a person opens a module's manual process from the app menu o
 
 Changing a job's driver gives the new driver a Journey task, whose page they answer.
 
-- [ ] As Ben, after the reassignment above, Tasks lists "Journey" of type Page about J-1. Its panel shows "Open page" and no "Mark done".
+- [ ] As Ben, after the reassignment above, Tasks lists "Journey" of type Page with "Open page". Its panel shows "Open page" and no "Mark done".
 - [ ] Reassign J-1 back to Samuel: Ben's Journey task is CANCELLED and Samuel has a new one; `manualProcessRun` of the journey's run (`process_runs` where `start_cause` is `started_on_event`) still shows one open visit, journey.
 - [ ] As Ben, `/tasks/<Samuel's task id>/page` shows Page not found.
 - [ ] As Samuel, "Open page" opens `/tasks/<task id>/page` full screen, as the journey's layout asks, with "Back to Broccoli" and no app menu: "Journey" with J-1's reference, its status and date, and Finished and Problem.
@@ -93,5 +93,5 @@ Changing a job's driver gives the new driver a Journey task, whose page they ans
 
 ## Afterwards
 
-- [ ] The counts from setup changed only by the reassignments and journeys above: their runs, tasks and history lines, and no step progress.
+- [ ] The counts from setup changed only by the reassignments and journeys above: their runs, tasks, the new tasks' notices and history lines.
 - [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, "Screen run refused" with `outcome` and, for a known process, its module and process ids, "Event process run checked" with the event, record and its `outcome`, and "Task page result given" and "Task page result refused" with task, run and visit ids, never the text of the link or a person's name.
