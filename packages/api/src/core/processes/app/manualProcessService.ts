@@ -23,6 +23,7 @@ import type {
   ScreenRunResult,
   ScreenRunResume,
   ScreenRunStart,
+  ScreenRunToResume,
 } from "./manualProcessTypes";
 import { readOwnTask } from "./pageTasks";
 import { createPageTaskService, type PageTaskService } from "./pageTaskService";
@@ -72,9 +73,10 @@ export interface ManualProcessService extends PageTaskService {
   /**
    * The signed-in person's run again: their screen run still open, or a stored run they started at
    * its open visit when no task holds it; waiting while a task does, with its id when the task is
-   * theirs; the id of a run that ended. NOT_FOUND for anything else.
+   * theirs; the id of a run that ended. UNAVAILABLE while its save is on its way; NOT_FOUND for
+   * a run of another process or anything else.
    */
-  resumeScreenRun: (ctx: SecurityContext, id: string) => Promise<ScreenRunResume>;
+  resumeScreenRun: (ctx: SecurityContext, run: ScreenRunToResume) => Promise<ScreenRunResume>;
   /**
    * Drops the signed-in person's screen run and returns its id, cancelling it if stored;
    * NOT_FOUND when gone or someone else's.
@@ -202,13 +204,23 @@ export function createManualProcessService(
       const move = moved(committed, screenRunId, visit, result);
       return move.screenRun ? move : { ...move, nextTaskId: ownTaskId(ctx, nextTask) };
     },
-    resumeScreenRun: async (ctx, id) => {
+    resumeScreenRun: async (ctx, { id, moduleId, processKey }) => {
       const user = signedInUser(ctx);
+      const processId = `${moduleId}/${processKey}`;
       const live = screenRuns.currentVisit(user.userId, id);
-      if (live) return { ...RESUMED, screenRun: opened(live) };
+      if (live && idOf(processOf.get(live.step)!) === processId) {
+        return { ...RESUMED, screenRun: opened(live) };
+      }
+      if (screenRuns.saving(user.userId, id)) {
+        logger.info({ screenRunId: id, outcome: "save_pending" }, "Screen run not resumed");
+        throw new ApplicationError(
+          "UNAVAILABLE",
+          "This page is still being saved: try again shortly.",
+        );
+      }
       const runId = parseUuid(id);
-      const stored = runId && (await store.readStartedRun(user.userId, runId));
-      const process = stored && byId.get(stored.processKey);
+      const stored = !live && runId && (await store.readStartedRun(user.userId, runId));
+      const process = stored && stored.processKey === processId && byId.get(processId);
       if (!stored || !process) {
         logger.info({ outcome: "screen_run_not_found" }, "Screen run not resumed");
         throw new ApplicationError("NOT_FOUND", "There is no such screen run.");

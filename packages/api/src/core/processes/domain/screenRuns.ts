@@ -26,6 +26,8 @@ export interface ScreenRuns {
   giveResult(userId: string, id: string, given: GivenResult): ResultOutcome;
   /** The open visit of the user's run in memory; null when it is gone, idle for a day, someone else's or saving. */
   currentVisit(userId: string, id: string): OpenVisit | null;
+  /** Whether the user's run in memory has a planned change on its way to storage. */
+  saving(userId: string, id: string): boolean;
   /**
    * Opens a stored run again in memory at its open visit, the last of `run.visits`, as `start`
    * opens a new one; it replaces the user's run of the same id.
@@ -226,6 +228,10 @@ export function createScreenRuns({
       const last = run.visits.pop()!;
       use(id, run);
       return openVisit(id, run, last.step as CheckedPageStep, now());
+    },
+    saving(userId, id) {
+      const run = open.get(id);
+      return run?.starter.userId === userId && run.planned;
     },
     currentVisit(userId, id) {
       dropIdle();

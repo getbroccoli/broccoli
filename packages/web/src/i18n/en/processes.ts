@@ -12,6 +12,9 @@ export const processesEn = {
   "processes.taskList.empty": "Nothing needs you right now.",
   "processes.task.gone":
     "This page is no longer yours to answer. It may have been answered or given to someone else.",
+  "processes.task.conflict":
+    "This page can't be answered now. It may have been answered already, or nobody can take its next step.",
+  "processes.run.nobody": "Nobody can take this process's first step right now.",
   "processes.page.startAgain":
     "This process can't go on from here. Reload the page to start it again.",
   "processes.list.pick": "Choose {title}",

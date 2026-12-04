@@ -84,7 +84,7 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
         void close({ variables: { input: { id } } }).catch(() => undefined);
     };
     const opened = runId
-      ? resume({ variables: { input: { id: runId } } })
+      ? resume({ variables: { input: { id: runId, moduleId, processKey } } })
       : start({ variables: { input: { moduleId, processKey, recordId } } });
     opened
       .then(({ screenRun: opened }) => {
@@ -109,15 +109,21 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
   const [waitsElsewhere, setWaitsElsewhere] = useState(false);
   useEffect(() => {
     if (!endedRunId || handedToViewer) return;
+    // A person who left meanwhile stays where they went.
+    let left = false;
     // A run waiting for someone else keeps its id in the address, to come back to; one that finished goes home.
-    void checkEnded({ variables: { input: { id: endedRunId } } })
+    void checkEnded({ variables: { input: { id: endedRunId, moduleId, processKey } } })
       .then(({ waiting }) => {
+        if (left) return;
         if (!waiting) return navigate({ to: "/" });
         setWaitsElsewhere(true);
         return navigate({ to: ".", search: { run: endedRunId }, replace: true });
       })
-      .catch(() => navigate({ to: "/" }));
-  }, [endedRunId, handedToViewer, checkEnded, navigate]);
+      .catch(() => (left ? undefined : navigate({ to: "/" })));
+    return () => {
+      left = true;
+    };
+  }, [endedRunId, handedToViewer, checkEnded, navigate, moduleId, processKey]);
 
   const opened = runId ? resumed : started;
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
@@ -125,15 +131,25 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- Apollo's errors are Error instances typed as ErrorLike.
   if (opened.error && !opened.payloadError) throw opened.error;
   // Navigating as the page draws, not when the response comes, so a person who left stays where they went.
+  // Replacing the process's address, so Back does not start it again.
   if (handedToViewer)
-    return <Navigate to="/tasks/$taskId/page" params={{ taskId: handedToViewer }} />;
+    return <Navigate to="/tasks/$taskId/page" params={{ taskId: handedToViewer }} replace />;
   const resumedRun = runId ? resumed.data?.processes.resumeScreenRun : null;
-  if (waitsElsewhere || resumedRun?.waiting || resumedRun?.endedScreenRunId) {
+  // Nobody to take the first step, or the run's save still going: neither opens a page.
+  const refusal = opened.payloadError?.__typename;
+  const blocked = refusal === "ConflictError" || refusal === "UnavailableError";
+  if (blocked || waitsElsewhere || resumedRun?.waiting || resumedRun?.endedScreenRunId) {
+    const status =
+      refusal === "ConflictError"
+        ? t("processes.run.nobody")
+        : refusal === "UnavailableError"
+          ? t("processes.page.busy")
+          : resumedRun?.endedScreenRunId
+            ? t("processes.run.ended")
+            : t("processes.run.waiting");
     return (
       <div className="flex flex-col gap-3">
-        <p role="status">
-          {resumedRun?.endedScreenRunId ? t("processes.run.ended") : t("processes.run.waiting")}
-        </p>
+        <p role="status">{status}</p>
         <Link to="/" className="text-sm font-medium underline">
           {t("processes.run.home")}
         </Link>

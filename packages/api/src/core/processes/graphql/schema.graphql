@@ -147,7 +147,8 @@ type ProcessesMutations {
   The signed-in person's run again, as after a page refresh: their screen run still open, or a
   stored run they started at its open visit when no task holds it; `waiting` while a task does,
   with `nextTaskId` when that task is theirs; `endedScreenRunId` for a run that ended. Not found for
-  anyone else's run.
+  anyone else's run or one of another process; unavailable while its save is still going, to try
+  again shortly.
   """
   resumeScreenRun(input: ScreenRunResumeInput!): ScreenRunResumePayload!
   """
@@ -223,18 +224,22 @@ type ScreenRunResultPayload {
 
 input ScreenRunResumeInput {
   id: ID!
+  "The process the run's address names; a run of another process is not found."
+  moduleId: String!
+  processKey: String!
 }
 
 "The run's page, or that it waits for a task, or the id of the run that ended; or why it was not found."
 type ScreenRunResumePayload {
   screenRun: ScreenRun
-  waiting: Boolean!
+  "Whether a task holds the run's open page; null with an error."
+  waiting: Boolean
   nextTaskId: ID
   endedScreenRunId: ID
   error: ScreenRunResumeError
 }
 
-union ScreenRunResumeError = NotFoundError
+union ScreenRunResumeError = NotFoundError | UnavailableError
 
 input TaskPageResultInput {
   taskId: ID!

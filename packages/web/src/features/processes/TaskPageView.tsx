@@ -33,15 +33,15 @@ export function TaskPageView({ taskPage: { taskId, process, page } }: Props) {
       .finally(() => (submitting.current = false));
   };
   const failed = submitted.error ?? submitted.payloadError;
-  // Answered already, moved to someone else, or no longer the viewer's: pressing again cannot help.
-  const gone =
-    submitted.payloadError?.__typename === "NotFoundError" ||
-    submitted.payloadError?.__typename === "ConflictError";
-  const failure = gone
-    ? t("processes.task.gone")
-    : submitted.payloadError?.__typename === "InvalidInputError"
-      ? t("processes.page.resultRefused")
-      : t("processes.page.resultFailed");
+  // No longer the viewer's, or answered or stuck meanwhile: pressing again cannot help.
+  const failures: Record<string, string> = {
+    NotFoundError: t("processes.task.gone"),
+    ConflictError: t("processes.task.conflict"),
+    InvalidInputError: t("processes.page.resultRefused"),
+    UnavailableError: t("processes.page.busy"),
+  };
+  const failure =
+    failures[submitted.payloadError?.__typename ?? ""] ?? t("processes.page.resultFailed");
   return (
     // Disabled while a result is on its way, so a second press cannot answer the same visit.
     <fieldset disabled={submitted.loading} className="flex min-w-0 flex-col gap-4">

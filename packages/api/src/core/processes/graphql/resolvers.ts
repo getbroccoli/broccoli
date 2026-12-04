@@ -55,8 +55,8 @@ export function createResolvers(
         ),
       resumeScreenRun: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ScreenRunResumePayload"]>(
-          () => manualProcesses.resumeScreenRun(context.getActor(), input.id),
-          ["NOT_FOUND"],
+          () => manualProcesses.resumeScreenRun(context.getActor(), input),
+          ["NOT_FOUND", "UNAVAILABLE"],
         ),
       submitTaskPageResult: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["TaskPageResultPayload"]>(async () => {

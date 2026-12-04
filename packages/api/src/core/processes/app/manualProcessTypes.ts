@@ -67,6 +67,13 @@ export type ScreenRunMove =
   | { screenRun: OpenedScreenRun; endedScreenRunId: null; nextTaskId: null }
   | { screenRun: null; endedScreenRunId: string; nextTaskId: string | null };
 
+/** The run to resume, with the process its address names. */
+export interface ScreenRunToResume {
+  id: string;
+  moduleId: string;
+  processKey: string;
+}
+
 /** A run resumed: its page, or waiting for a task, or the id of a run that ended. */
 export interface ScreenRunResume {
   screenRun: OpenedScreenRun | null;

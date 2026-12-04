@@ -173,8 +173,11 @@ mutation SubmitTaskPageResult($input: TaskPageResultInput!) {
   processes {
     submitTaskPageResult(input: $input) {
       task {
-        id
-        status
+        ...TaskFields @unmask
+        # A done task's custom fields are no longer editable.
+        access {
+          editableFields
+        }
       }
       nextTaskId
       error {
