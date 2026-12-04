@@ -104,13 +104,11 @@ export function createEmployeeService({
       const { changes, managerId, locationId, reason } = parseEmployeeUpdate(input);
       const customSent = input.fields ?? [];
       const { employee, historyLine } = await transact(async (tx) => {
-        if (managerId !== undefined || locationId !== undefined || customSent.length > 0) {
-          // Before the employee row and the location, in the order a deletion or reset takes them, so they cannot deadlock.
-          await employmentRepository(tx).lockForWrites();
-          // The reporting line may have changed while the update waited for the lock.
-          const directory = employeeDirectory(tx);
-          await ctx.requireWrite("employee", [employeeId], sent, { sensitiveFields, directory });
-        }
+        // Before the employee row and the location, in the order a deletion or reset takes them, so they cannot deadlock.
+        await employmentRepository(tx).lockForWrites();
+        // The reporting line may have changed while the update waited for the lock.
+        const directory = employeeDirectory(tx);
+        await ctx.requireWrite("employee", [employeeId], sent, { sensitiveFields, directory });
         const custom = await changeCustomFields(ctx, tx, customFields, employeeId, customSent);
         const { startDate, ...fields } = changes;
         const location = locationId === undefined ? undefined : await holdLocation(tx, locationId);

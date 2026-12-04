@@ -107,12 +107,11 @@ function checkGrant(
     throw refuse(`must be keyed ${moduleId}.<name>`);
   }
   const builtIn = PERMISSION_PROFILES[profile].grants;
+  const holds = (grants: readonly Grant[]) => grants.some(({ key }) => key === grant.key);
   // The owner holds Admin's grants too, so a key is taken across both.
-  const taken =
-    profile === "EMPLOYEE" ? known.added.EMPLOYEE : [...known.added.ADMIN, ...known.added.OWNER];
-  if ([...builtIn, ...taken].some(({ key }) => key === grant.key)) {
-    throw refuse(`is already a grant of ${profile}`);
-  }
+  const sharing: PermissionProfile[] = profile === "EMPLOYEE" ? ["EMPLOYEE"] : ["ADMIN", "OWNER"];
+  const holder = holds(builtIn) ? profile : sharing.find((one) => holds(known.added[one]));
+  if (holder) throw refuse(`is already a grant of ${holder}`);
   const foreign = foreignField(moduleId, grant, known.fields);
   if (foreign) {
     throw refuse(

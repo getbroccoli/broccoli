@@ -165,7 +165,7 @@ test("refuses to make a sensitive field ordinary while a history reason it guard
     id,
     jobTitle: "Director",
     fields: [{ fieldId: EXAMPLE_SALARY.id, valueJson: null }],
-    reason: "Salary stays as agreed",
+    changeReason: "Salary stays as agreed",
   });
 
   await expect(

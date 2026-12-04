@@ -27,7 +27,7 @@ export interface RecordHistoryService {
     recordId: string,
     args: HistoryPageArgs,
   ) => Promise<Connection<HistoryLine>>;
-  /** Whether a line of the record type gives the field a value, old or new, in `db` or `tx`. */
+  /** Whether a line of the record type gives the field a value, old or new, or has a reason it guards, in `db` or `tx`. */
   holdsValue: (db: Orm | Tx, recordType: RecordType, field: string) => Promise<boolean>;
   /**
    * Deletes every history line of one record type in `tx`, without publishing; returns how many.

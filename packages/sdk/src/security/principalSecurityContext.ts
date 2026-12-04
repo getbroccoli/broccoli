@@ -39,7 +39,7 @@ export class PrincipalSecurityContext implements SecurityContext {
 
   private ownersEmployeeId: Promise<string | null> | undefined;
   private effective: EffectiveProfile | undefined;
-  private readonly subjects: ScopeResolver;
+  private subjects: ScopeResolver;
 
   /**
    * A signed-in user, their connected agent acting as them, or with `actor` the signed-in user
@@ -183,6 +183,7 @@ export class PrincipalSecurityContext implements SecurityContext {
     const resolver = directory
       ? new ScopeResolver(this.user?.employeeId ?? null, directory)
       : this.subjects;
+    if (directory && this.actor) await this.requireStillActing(directory);
     const access = await this.actionsOnEach(object, subjects, ["update"], resolver);
     const writables = [...access.values()].map((actions) => actions.get("update"));
     if (writables.some((writable) => !writable)) {
@@ -205,6 +206,23 @@ export class PrincipalSecurityContext implements SecurityContext {
         "You cannot change some of these fields.",
         refused.map((field) => ({ field, code: "not_allowed" })),
       );
+    }
+    // Later reads in the request, such as the write's answer, must not use the line read before.
+    if (directory) this.subjects = new ScopeResolver(this.user?.employeeId ?? null, this.directory);
+  }
+
+  /** Refuses unless the actor may still act as the employee on the reporting line `directory` reads. */
+  private async requireStillActing(directory: EmployeeDirectory): Promise<void> {
+    const actor = this.actor!;
+    const scopes = actor.permissionProfiles.flatMap((name) =>
+      this.profiles[name].grants.flatMap((grant) =>
+        grant.object === "employee" && grant.actions.includes("act_as") ? [grant.scope] : [],
+      ),
+    );
+    const resolver = new ScopeResolver(actor.employeeId, directory);
+    const scope = await resolver.resolve(scopes, "act_as");
+    if (!isInRecordScope(scope, this.user!.employeeId!)) {
+      throw new ApplicationError("FORBIDDEN", NOT_ALLOWED);
     }
   }
 
@@ -286,10 +304,15 @@ export class PrincipalSecurityContext implements SecurityContext {
       const grants: readonly Pick<Grant, "scope" | "fields">[] = this.isSystem
         ? [{ scope: "all", fields: "*" }]
         : this.grants(object, action);
-      for (const grant of grants) {
+      // Grants on every record first, so a wildcard among them settles the rest unresolved.
+      const ordered = [...grants].sort(
+        (a, b) => Number(b.scope === "all") - Number(a.scope === "all"),
+      );
+      for (const grant of ordered) {
         // A grant adding no field to an action every subject holds changes nothing to resolve.
         const adds = grant.fields !== undefined && grant.fields.length > 0;
-        if (!adds && [...access.values()].every((held) => held.has(action))) continue;
+        const holding = [...access.values()];
+        if (holding.every((one) => one.get(action) === "*" || (!adds && one.has(action)))) continue;
         const scope = await resolver.resolve([grant.scope], action);
         for (const [subject, held] of access) {
           if (!isInRecordScope(scope, subject)) continue;

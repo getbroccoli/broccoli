@@ -91,7 +91,9 @@ export interface SecurityContext {
    * The sent fields among `sensitiveFields` need update grants naming them in their own
    * `sensitiveFields` that together reach every subject, as `sensitiveFieldScope` says; "*" never
    * does. The caller classifies: a sensitive field left out of `sensitiveFields` counts as ordinary,
-   * so pass every sensitive field the record type has. A `directory` reads the reporting line afresh, such as inside a transaction after a lock.
+   * so pass every sensitive field the record type has. A `directory` reads the reporting line
+   * afresh, such as inside a transaction after a lock: while acting, the actor must still be able
+   * to act as the employee on it, and the context's later reads resolve the reporting line again.
    */
   requireWrite(
     object: PermissionObject,
