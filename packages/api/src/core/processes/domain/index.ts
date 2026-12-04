@@ -58,5 +58,10 @@ export {
   type StepStatus,
 } from "./processRun";
 export { outcomeOf } from "./runOutcome";
-export { checkManualProcesses, type ManualProcessModule } from "./checkManualProcesses";
+export {
+  checkManualProcesses,
+  type CheckedManualProcess,
+  type ManualProcessModule,
+} from "./checkManualProcesses";
 export { createScreenRuns, type ScreenRun, type ScreenRuns } from "./screenRuns";
+export { withToday } from "./withToday";

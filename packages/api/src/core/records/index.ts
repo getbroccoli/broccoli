@@ -17,6 +17,7 @@ export {
   createRecordCloneService,
   createRecordHistoryReaderService,
   createRecordHistoryService,
+  createRecordPortService,
   createRecordsHandle,
   createWriteModeService,
 } from "./app";

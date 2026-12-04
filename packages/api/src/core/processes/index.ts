@@ -3,12 +3,23 @@ import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
-import { type ProcessService, startDueRunsJob, startRunsAfterCommitJob } from "./app";
+import {
+  type ManualProcessService,
+  type ProcessService,
+  startDueRunsJob,
+  startRunsAfterCommitJob,
+} from "./app";
 import { createResolvers } from "./graphql";
 
 // Public values.
-export { createProcessService, PROCESS_STEP_TO_DO } from "./app";
-export { FROM_EVENT, type IsWorkingDay, MAX_SEARCH_DAYS, workingDaysOf } from "./domain";
+export { createManualProcessService, createProcessService, PROCESS_STEP_TO_DO } from "./app";
+export {
+  checkManualProcesses,
+  FROM_EVENT,
+  type IsWorkingDay,
+  MAX_SEARCH_DAYS,
+  workingDaysOf,
+} from "./domain";
 
 // Public types.
 export type {
@@ -21,15 +32,22 @@ import type { BuiltInModuleManifest } from "../moduleManifest";
 export type { PeoplePort, RunSubject, WorkingCalendarsPort } from "./ports";
 export type { TriggeringEventRegistration, TriggeringEvents } from "./domain";
 
-/** Processes that give people tasks when something happens to a record, and their runs. */
+/**
+ * Processes that give people tasks when something happens to a record, and their runs; and the
+ * manual processes people open themselves.
+ */
 export function processesModule({
   logger,
   processes,
-}: Pick<ModuleDependencies, "logger"> & { processes: ProcessService }): BuiltInModuleManifest {
+  manualProcesses,
+}: Pick<ModuleDependencies, "logger"> & {
+  processes: ProcessService;
+  manualProcesses: ManualProcessService;
+}): BuiltInModuleManifest {
   return {
     name: "processes",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(processes),
+    resolvers: createResolvers(processes, manualProcesses),
     jobs: {
       ...startDueRunsJob({ processes, logger }),
       ...startRunsAfterCommitJob({ processes, logger }),

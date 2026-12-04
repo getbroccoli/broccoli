@@ -17,13 +17,26 @@ export interface ManualProcessModule {
   pages?: readonly PageDeclaration[];
 }
 
+/** A manual process as checked at startup, with the page its first step shows parsed. */
+export interface CheckedManualProcess {
+  moduleId: string;
+  key: string;
+  menu: { label: string; position: number } | null;
+  /** The record type a link may name as its subject; null when a link may name none. */
+  subjectRecordType: string | null;
+  firstStep: { key: string; page: { title: string; spec: PageSpec } };
+}
+
 /**
  * Refuses, naming the module and its process, page or element, a manual process or page that could
  * not open: a page it does not declare, a spec the catalog refuses, or records it cannot reach.
+ * Returns the processes with their first pages parsed.
  */
-export function checkManualProcesses(modules: readonly ManualProcessModule[]): void {
+export function checkManualProcesses(
+  modules: readonly ManualProcessModule[],
+): CheckedManualProcess[] {
   const ports = portsByType(modules);
-  for (const module of modules) {
+  return modules.flatMap((module) => {
     const refuse = (reason: string) => new Error(`Module ${module.id}: ${reason}.`);
     const portOf = (recordType: string) => {
       const owned = ports.get(recordType);
@@ -37,11 +50,14 @@ export function checkManualProcesses(modules: readonly ManualProcessModule[]): v
       const reason = processProblem(process, pageIds, portOf);
       if (reason) throw refuse(`process ${process.key} ${reason}`);
     }
+    const specs = new Map<string, PageSpec>();
     for (const page of module.pages ?? []) {
-      const reason = pageProblem(page, portOf);
-      if (reason) throw refuse(`page ${page.id} ${reason}`);
+      const parsed = parsePage(page, portOf);
+      if (typeof parsed === "string") throw refuse(`page ${page.id} ${parsed}`);
+      specs.set(page.id, parsed);
     }
-  }
+    return (module.processes ?? []).map((process) => checked(module, process, specs));
+  });
 }
 
 /** Reads a record type's port, if the declaring module reaches it. */
@@ -91,7 +107,24 @@ function processProblem(
   return null;
 }
 
-function pageProblem({ catalog, spec }: PageDeclaration, portOf: PortOf): string | null {
+function checked(
+  module: ManualProcessModule,
+  { key, trigger, subject, steps }: ManualProcessDeclaration,
+  specs: ReadonlyMap<string, PageSpec>,
+): CheckedManualProcess {
+  const [first] = steps;
+  const page = module.pages!.find(({ id }) => id === first!.page)!;
+  return {
+    moduleId: module.id,
+    key,
+    menu: trigger.menu ?? null,
+    subjectRecordType: subject?.recordType ?? null,
+    firstStep: { key: first!.key, page: { title: page.title, spec: specs.get(page.id)! } },
+  };
+}
+
+/** The page's spec as parsed, or why it was refused. */
+function parsePage({ catalog, spec }: PageDeclaration, portOf: PortOf): PageSpec | string {
   if (!satisfies(PAGE_CATALOG_VERSION, catalog)) {
     return `needs page catalog ${catalog}, but this build has ${PAGE_CATALOG_VERSION}`;
   }
@@ -102,7 +135,7 @@ function pageProblem({ catalog, spec }: PageDeclaration, portOf: PortOf): string
     const reason = recordListProblem(props, portOf);
     if (reason) return `element ${key} ${reason}`;
   }
-  return null;
+  return parsed.spec;
 }
 
 function recordLists(spec: PageSpec): [string, RecordListProps][] {

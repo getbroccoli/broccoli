@@ -7,6 +7,7 @@ import type { Tx } from "@broccoli/sdk/db";
 import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
 import { type PerRequest, readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDefinition, ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
+import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import type { RecordTypeRegistration, RecordTypeRegistry, Records } from "@broccoli/sdk/records";
 import type { Tasks } from "@broccoli/sdk/tasks";
@@ -54,6 +55,8 @@ import { externalAgentsModule } from "./externalAgents";
 import { createImportServices, importsModule, type SetupPart } from "./imports";
 import { mcpAgentsModule } from "./mcpAgents";
 import {
+  checkManualProcesses,
+  createManualProcessService,
   createProcessService,
   type ProcessActionRegistration,
   processesModule,
@@ -97,6 +100,10 @@ export interface OptionalModuleContribution extends ModuleManifest {
   exports?: object;
   /** Each part it has; a module may offer only some, such as a reset for its own tables. */
   parts?: Partial<ModuleParts>;
+  /** The processes people start themselves, inside the app, each showing its module's pages. */
+  processes?: readonly ManualProcessDeclaration[];
+  /** The pages its processes' page steps show. */
+  pages?: readonly PageDeclaration[];
 }
 
 interface ModuleParts {
@@ -180,13 +187,18 @@ export function createModules(
     created.set(definition.id, definition.create({ ...shared, ...Object.fromEntries(providers) }));
   }
   const optionalModules = [...created.values()];
-  checkRecordPorts(
-    ordered.map(({ definition: { id, dependsOn } }) => ({
-      id,
-      dependsOn,
-      recordTypes: created.get(id)!.recordTypes,
-    })),
-  );
+  const moduleDeclarations = ordered.map(({ definition: { id, dependsOn } }) => ({
+    id,
+    dependsOn,
+    ...created.get(id)!,
+  }));
+  checkRecordPorts(moduleDeclarations);
+  // After the ports, so a page's record list meets only well-formed ones.
+  const manualProcesses = createManualProcessService({
+    processes: checkManualProcesses(moduleDeclarations),
+    recordTypes: () => allRecordTypes,
+    logger: core.logger,
+  });
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
@@ -310,7 +322,7 @@ export function createModules(
     }),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
-    processesModule({ logger: core.logger, processes }),
+    processesModule({ logger: core.logger, processes, manualProcesses }),
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
     customFieldsManifest(customFields),

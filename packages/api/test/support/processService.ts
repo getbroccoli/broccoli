@@ -13,7 +13,9 @@ import { createEventBus } from "../../src/core/events";
 import { findPendingJobValues } from "../../src/core/jobs";
 import { createLogger } from "../../src/core/logger";
 import {
+  createManualProcessService,
   createProcessService,
+  type ProcessService,
   processesModule,
   type ProcessActionRegistrations,
   type TriggeringEventRegistration,
@@ -102,7 +104,7 @@ export function transactWithProcesses(
   const beforeCommit = createBeforeCommitBus();
   const transact = transactor(orm, createEventBus(logger), beforeCommit);
   const processes = processService(orm, { today, transact, jobs, actions, recordTypes });
-  beforeCommit.subscribe(processesModule({ logger, processes }).eventsBeforeCommit!);
+  beforeCommit.subscribe(processesManifest(processes).eventsBeforeCommit!);
   for (const handler of handlers) beforeCommit.subscribe(handler);
   return transact;
 }
@@ -142,11 +144,22 @@ export function afterCommitProcesses(
   };
   const transact = transactWithProcesses(orm, { today, jobs, actions });
   const processes = processService(orm, { today, transact, jobs, actions });
-  const module = processesModule({ logger: createLogger("silent"), processes });
+  const module = processesManifest(processes);
   return {
     transact,
     queuedJobs,
     runJob: (payload: Jobs["processes.startRunsAfterCommit"]) =>
       module.jobs!["processes.startRunsAfterCommit"]!.run(payload),
   };
+}
+
+/** The processes module's manifest over `processes`, with no manual processes, for its jobs and events. */
+export function processesManifest(processes: ProcessService) {
+  const logger = createLogger("silent");
+  const manualProcesses = createManualProcessService({
+    processes: [],
+    recordTypes: () => ({}),
+    logger,
+  });
+  return processesModule({ logger, processes, manualProcesses });
 }
