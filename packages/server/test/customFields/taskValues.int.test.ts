@@ -214,6 +214,29 @@ test("refuses a field edit that started while another transaction was marking th
   ]);
 });
 
+test("checks that the caller is the task's assignee or asker before locking it", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { ctx, id, service } = await openTask(orm, seed);
+  const outsider = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    profiles: ["EMPLOYEE"],
+  });
+
+  const edit = await transact(async (tx) => {
+    await taskService(orm, { transact: (work) => work(tx) }).markDone(ctx, id);
+    const waited = new Promise((resolve) => setTimeout(() => resolve("waited for the lock"), 2000));
+    return Promise.race([
+      service.updateFields(outsider, { id, fields: [deal] }).catch((error: unknown) => error),
+      waited,
+    ]);
+  });
+
+  expect(edit).toMatchObject(notFound);
+});
+
 test("reads three tasks' deal values in one query, as for one", async ({ orm, seed }) => {
   const assignee = await seed.employee();
   const ctx = signedIn(orm, { employeeId: assignee.id, profiles: ["EMPLOYEE"] });
