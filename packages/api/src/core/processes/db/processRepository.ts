@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, ne, type SQL, sql } from "drizzle-orm";
 import { ApplicationError } from "@broccoli/sdk";
 import { isUniqueViolation, ormOf, type Orm, type OrmTransaction, type Tx } from "@broccoli/sdk/db";
 import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
@@ -74,7 +74,7 @@ export interface ProcessRepository {
   saveRun(run: ProcessRun): Promise<void>;
   /** The runs of the process whose subject is in `scope`, newest first; FORBIDDEN for "none". */
   listRuns(processId: string, scope: RecordScope): Promise<ProcessRunFields[]>;
-  /** Every run in progress, of every process. */
+  /** Every run in progress of every process, but those of manual processes. */
   listRunsInProgress(): Promise<ProcessRunFields[]>;
   /** The records among these that already had any run of the process. */
   findRecordsWithRuns(
@@ -252,7 +252,16 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
     },
 
     async listRunsInProgress() {
-      return await orm.select().from(processRuns).where(eq(processRuns.status, "in_progress"));
+      return await orm
+        .select()
+        .from(processRuns)
+        .where(
+          and(
+            eq(processRuns.status, "in_progress"),
+            // A manual process's runs end with their screen run, or the daily idle check.
+            ne(processRuns.startCause, "started_by_person"),
+          ),
+        );
     },
 
     findRecordsWithRuns: (processId, recordType, recordIds) =>

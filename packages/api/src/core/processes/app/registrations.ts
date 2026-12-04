@@ -9,6 +9,8 @@ declare module "@broccoli/sdk/records" {
   interface CauseKinds {
     /** A process run made the change on its own, such as creating or cancelling a step's task; the ref is the run. */
     PROCESS_RUN: true;
+    /** A manual process's action step made the change after a person's page result; the ref is `<runId>/<visit>`. */
+    PROCESS_RUN_STEP: true;
   }
 }
 

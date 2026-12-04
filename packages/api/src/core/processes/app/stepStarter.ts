@@ -215,10 +215,13 @@ async function runActions(
 ): Promise<void> {
   for (const { key, action } of steps) {
     try {
-      await actions[action.name]!.run(PrincipalSecurityContext.system(), tx, {
+      const system = PrincipalSecurityContext.system();
+      await actions[action.name]!.run(system, tx, {
         run,
         step: { key },
         params: action.params,
+        author: system,
+        cause: { kind: "PROCESS_RUN", ref: run.id },
       });
     } catch (error) {
       const kind = (error as Error | undefined)?.constructor?.name;

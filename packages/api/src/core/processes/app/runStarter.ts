@@ -151,6 +151,7 @@ function newRun(start: RunStart, progress: readonly RunStep[], now: Date) {
     subjectEmployeeId: start.subject?.id ?? null,
     startCause: start.startCause,
     startedByEmployeeId: start.startedByEmployeeId,
+    startedByUserId: null,
     triggerDate: start.triggerDate,
     triggerEvent: start.triggerEvent,
     startKey: start.startKey,

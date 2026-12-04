@@ -2,6 +2,8 @@
 enum RecordChangeCauseKind {
   "A process run made the change on its own, such as creating or cancelling a step's task; the ref is the run."
   PROCESS_RUN
+  "A manual process's action step made the change after a person's page result; the ref is `<runId>/<visit>`, its action's visit in the run."
+  PROCESS_RUN_STEP
 }
 
 extend enum TaskType {

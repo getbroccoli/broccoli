@@ -10,6 +10,7 @@ export type {
   PageComponent,
   PagePropsOf,
   RecordListFilter,
+  RecordFormProps,
   RecordListProps,
 } from "./pageCatalog";
 export type { PageActionBinding, PageElement, PageSpec, PageSpecParse } from "./parsePageSpec";

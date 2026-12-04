@@ -21,6 +21,7 @@ export const START_CAUSES = [
   "started_on_record_date",
   "started_by_admin",
   "started_on_event",
+  "started_by_person",
 ] as const;
 export type StartCause = (typeof START_CAUSES)[number];
 
@@ -28,6 +29,7 @@ export const CANCEL_CAUSES = [
   "cancelled_because_step_assignee_was_removed",
   "cancelled_because_subject_was_removed",
   "cancelled_because_record_was_withdrawn",
+  "cancelled_because_person_left",
 ] as const;
 export type CancelCause = (typeof CANCEL_CAUSES)[number];
 
@@ -61,6 +63,8 @@ export interface ProcessRunFields {
   subjectEmployeeId: string | null;
   startCause: StartCause;
   startedByEmployeeId: string | null;
+  /** The user who started a manual process's run; null for other runs. */
+  startedByUserId: string | null;
   /** The date the trigger fired for; with the process, `startKey` keeps it from starting twice. */
   triggerDate: CalendarDate | null;
   startKey: string | null;
@@ -173,6 +177,7 @@ export class ProcessRun implements Readonly<ProcessRunFields> {
   declare readonly subjectEmployeeId: string | null;
   declare readonly startCause: StartCause;
   declare readonly startedByEmployeeId: string | null;
+  declare readonly startedByUserId: string | null;
   declare readonly triggerDate: CalendarDate | null;
   declare readonly startKey: string | null;
   declare readonly triggerEvent: TriggerEvent | null;

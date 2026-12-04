@@ -15,7 +15,7 @@ export interface ManualProcessDeclaration {
    * The first step shows when the process opens; after a result, the step whose `after` names it
    * shows, in any order of declaration, and a result no step follows ends the run.
    */
-  steps: readonly PageStepDeclaration[];
+  steps: readonly (PageStepDeclaration | ActionStepDeclaration)[];
 }
 
 /** Who may start a manual process and where: signed-in people inside the app, from its menu entry or link. */
@@ -53,8 +53,21 @@ export interface PageStepDeclaration {
   after?: readonly PageStepAfter[];
   /** The result codes its page's buttons and lists may give; one no step follows ends the run. */
   results?: readonly string[];
-  /** The values its result returns: by name, the page state path a list's selection writes, such as `{ jobId: "/selected/jobId" }`. */
+  /** The values its result returns: by name, the page state path a list's selection or a form's field writes, such as `{ jobId: "/selected/jobId" }`. */
   values?: Readonly<Record<string, string>>;
+}
+
+/**
+ * A step in which Broccoli changes records itself, by running an action a module registered; the
+ * first one a run reaches stores the run. Each param is a literal, a value an earlier step
+ * returned (`{ "$step": "<step>.values.<name>" }`) or the run's subject (`{ "$run": "subject" }`).
+ */
+export interface ActionStepDeclaration {
+  key: string;
+  kind: "action";
+  /** As a page step's; an action gives no result, so a step following it names it alone. */
+  after?: readonly PageStepAfter[];
+  action: { name: string; params: Readonly<Record<string, unknown>> };
 }
 
 /** A step whose result shows the step: by key for any of its results, or with `when` for one. */

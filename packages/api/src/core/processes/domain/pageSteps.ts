@@ -1,7 +1,14 @@
-import type { PageStepAfter, PageStepDeclaration } from "@broccoli/sdk/processes";
+import type {
+  ActionStepDeclaration,
+  ManualProcessDeclaration,
+  PageStepAfter,
+} from "@broccoli/sdk/processes";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
 
 import { stepsOnCycle } from "./processDefinition";
+
+/** A step of a manual process as startup checked it: a page step or an action step. */
+export type CheckedStep = CheckedPageStep | CheckedActionStep;
 
 /** A page step as startup checked it: its page, the step each result leads to, and the values it returns. */
 export interface CheckedPageStep {
@@ -9,17 +16,37 @@ export interface CheckedPageStep {
   page: { title: string; spec: PageSpec };
   /** By result code, the step it leads to; null for a result that ends the run. Its keys are the step's results. */
   next: Readonly<Record<string, string | null>>;
-  /** By value name, the state path a list's selection writes and the record type whose id it holds. */
-  values: Readonly<Record<string, { path: string; recordType: string }>>;
+  /**
+   * By value name, the state path a list's selection or a form's field writes and the record type
+   * whose id it holds; `selected` for a list's, which the person must be able to read.
+   */
+  values: Readonly<Record<string, CheckedValue>>;
 }
+
+export interface CheckedValue {
+  path: string;
+  recordType: string;
+  selected?: boolean;
+}
+
+/** An action step as startup checked it: its action with params as declared, and the step after it. */
+export interface CheckedActionStep {
+  key: string;
+  action: ActionStepDeclaration["action"];
+  /** The step it leads to; null when the run ends after it. */
+  next: string | null;
+}
+
+type DeclaredStep = ManualProcessDeclaration["steps"][number];
 
 /**
  * Why a manual process's steps could not run one page at a time, worded to follow "process <key> ":
- * a repeated key, a step that is not a page step (a loop of them first), a step following a step or
- * result the process does not have, or a result two steps follow. Null when none.
+ * a repeated key, a loop of action steps, a step that is neither a page nor an action step, a first
+ * step that is not a page step, a step following a step or result the process does not have, or a
+ * result or action two steps follow. Null when none.
  */
-export function stepGraphProblem(steps: readonly PageStepDeclaration[]): string | null {
-  // Declarations are code typed to page steps; a step of another kind can still reach startup.
+export function stepGraphProblem(steps: readonly DeclaredStep[]): string | null {
+  // Declarations are code typed to page and action steps; a step of another kind can still reach startup.
   const declared: readonly { key: string; kind: string; after?: readonly PageStepAfter[] }[] =
     steps;
   const repeated = declared.find(
@@ -29,54 +56,75 @@ export function stepGraphProblem(steps: readonly PageStepDeclaration[]): string 
   const others = declared.filter(({ kind }) => kind !== "page");
   const loop = stepsOnCycle(others.map(({ key, after }) => ({ key, after: entriesOf(after) })));
   if (loop.length > 0) return `steps ${loop.join(", ")} loop without a page step`;
-  const [other] = others;
-  if (other)
-    return `step ${other.key} is a ${other.kind} step, but a manual process has page steps only`;
-  return followProblem(steps) ?? ambiguousResult(steps);
+  const other = others.find(({ kind }) => kind !== "action");
+  if (other) {
+    return `step ${other.key} is a ${other.kind} step, but a manual process has page and action steps only`;
+  }
+  const [first] = declared;
+  if (first && first.kind !== "page") {
+    return `step ${first.key} is an action step, but a manual process opens on a page step`;
+  }
+  return followProblem(steps) ?? ambiguousFollower(steps);
 }
 
 /**
- * The steps with the step each result leads to and the values they return, or why a step's page
- * gives a result the step does not offer or a value no list on it selects into.
+ * The steps with the step each result or action leads to and the values page steps return, or why
+ * a step's page gives a result the step does not offer or a value no list or form on it fills.
  */
-export function checkedPageSteps(
-  steps: readonly PageStepDeclaration[],
+export function checkedSteps(
+  steps: readonly DeclaredStep[],
   pages: ReadonlyMap<string, CheckedPageStep["page"]>,
-): CheckedPageStep[] | string {
-  const checked: CheckedPageStep[] = [];
+): CheckedStep[] | string {
+  const checked: CheckedStep[] = [];
   for (const step of steps) {
+    if (step.kind === "action") {
+      checked.push({ key: step.key, action: step.action, next: nextOf(steps, step.key, null) });
+      continue;
+    }
     const page = pages.get(step.page)!;
     const results = step.results ?? [];
     const given = resultsGiven(page.spec).find(({ code }) => !results.includes(code));
     if (given) {
       return `step ${step.key} shows page ${step.page}, whose element ${given.element} gives result ${given.code}, which the step does not offer`;
     }
-    const selections = selectionsOf(page.spec);
-    const values: Record<string, { path: string; recordType: string }> = {};
+    const filled = pathsFilled(page.spec);
+    // Entries, not assignments, so a value named `__proto__` stays an own property.
+    const values: [string, CheckedValue][] = [];
     for (const [name, path] of Object.entries(step.values ?? {})) {
-      const [recordType, otherType] = selections.get(path) ?? [];
-      if (!recordType) {
-        return `step ${step.key} returns value ${name} from ${path}, which no list on page ${step.page} selects into`;
+      const [value, other] = filled.get(path) ?? [];
+      if (!value) {
+        return `step ${step.key} returns value ${name} from ${path}, which no list or form on page ${step.page} fills`;
       }
-      if (otherType) {
-        return `step ${step.key} returns value ${name} from ${path}, which lists of both ${recordType} and ${otherType} select into`;
+      if (other) {
+        return `step ${step.key} returns value ${name} from ${path}, which lists of both ${value.recordType} and ${other.recordType} select into`;
       }
-      values[name] = { path, recordType };
+      values.push([name, { path, ...value }]);
     }
     const next = Object.fromEntries(
-      results.map((result) => [result, followersOf(steps, step.key, result)[0]?.key ?? null]),
+      results.map((result) => [result, nextOf(steps, step.key, result)]),
     );
-    checked.push({ key: step.key, page, next, values });
+    checked.push({ key: step.key, page, next, values: Object.fromEntries(values) });
   }
   return checked;
 }
 
-function followProblem(steps: readonly PageStepDeclaration[]): string | null {
+/** Whether the step is an action step. */
+export function isActionStep(step: CheckedStep): step is CheckedActionStep {
+  return "action" in step;
+}
+
+/** The key of the first step following a step's result, or the action step, in declared order. */
+function nextOf(steps: readonly DeclaredStep[], key: string, result: string | null): string | null {
+  return followersOf(steps, key, result)[0]?.key ?? null;
+}
+
+function followProblem(steps: readonly DeclaredStep[]): string | null {
   for (const { key, after } of steps) {
     for (const { step, when } of entriesOf(after)) {
       const followed = steps.find((each) => each.key === step);
       if (!followed) return `step ${key} follows step ${step}, which the process does not have`;
-      if (when && !followed.results?.includes(when.result)) {
+      const results = followed.kind === "page" ? (followed.results ?? []) : [];
+      if (when && !results.includes(when.result)) {
         return `step ${key} follows result ${when.result} of step ${step}, which that step does not offer`;
       }
     }
@@ -84,24 +132,29 @@ function followProblem(steps: readonly PageStepDeclaration[]): string | null {
   return null;
 }
 
-function ambiguousResult(steps: readonly PageStepDeclaration[]): string | null {
-  for (const { key, results = [] } of steps) {
-    for (const result of results) {
-      const [first, second] = followersOf(steps, key, result);
+function ambiguousFollower(steps: readonly DeclaredStep[]): string | null {
+  for (const step of steps) {
+    if (step.kind === "action") {
+      const [first, second] = followersOf(steps, step.key, null);
+      if (second) return `step ${step.key} leads to both steps ${first!.key} and ${second.key}`;
+      continue;
+    }
+    for (const result of step.results ?? []) {
+      const [first, second] = followersOf(steps, step.key, result);
       if (second) {
-        return `step ${key} offers result ${result}, which leads to both steps ${first!.key} and ${second.key}`;
+        return `step ${step.key} offers result ${result}, which leads to both steps ${first!.key} and ${second.key}`;
       }
     }
   }
   return null;
 }
 
-/** The steps that follow a step's result, in declared order. */
+/** The steps that follow a step's result, or an action step when `result` is null, in declared order. */
 function followersOf(
-  steps: readonly PageStepDeclaration[],
+  steps: readonly DeclaredStep[],
   key: string,
-  result: string,
-): PageStepDeclaration[] {
+  result: string | null,
+): DeclaredStep[] {
   return steps.filter(({ after }) =>
     entriesOf(after).some(({ step, when }) => step === key && (!when || when.result === result)),
   );
@@ -122,21 +175,39 @@ function resultsGiven(spec: PageSpec): { element: string; code: string }[] {
   );
 }
 
-/** The record types whose ids a page's shown list selections write, by state path, in element order. */
-function selectionsOf(spec: PageSpec): Map<string, string[]> {
+/**
+ * What a page's shown list selections and form fields write, by state path, in element order: the
+ * record type whose id they hold, a person's for a form's field.
+ */
+function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> {
   const shown = shownKeys(spec);
-  const typesByPath = new Map<string, string[]>();
+  const filled = new Map<string, Omit<CheckedValue, "path">[]>();
+  const add = (path: string, value: Omit<CheckedValue, "path">) => {
+    const values = filled.get(path) ?? [];
+    const same = values.find(({ recordType }) => recordType === value.recordType);
+    // A list's selection keeps its read check, whichever element fills the path first.
+    if (same) same.selected ||= value.selected;
+    else filled.set(path, [...values, { ...value }]);
+  };
   for (const [key, element] of Object.entries(spec.elements)) {
     if (!shown.has(key)) continue;
-    if (element.type !== "RecordList" || !element.props.selection) continue;
-    const path = element.props.selection.$bindState;
-    const types = typesByPath.get(path) ?? [];
-    if (!types.includes(element.props.recordType)) {
-      typesByPath.set(path, [...types, element.props.recordType]);
+    if (element.type === "RecordList" && element.props.selection) {
+      add(element.props.selection.$bindState, {
+        recordType: element.props.recordType,
+        selected: true,
+      });
+    }
+    if (element.type === "RecordForm") {
+      for (const field of element.props.fields) {
+        add(`${element.props.state.$bindState}/${field}`, { recordType: PERSON_RECORD_TYPE });
+      }
     }
   }
-  return typesByPath;
+  return filled;
 }
+
+/** The record type a form's person field holds the id of. */
+export const PERSON_RECORD_TYPE = "employee";
 
 /** The keys of the elements a page shows: its root and, through their children, those under it. */
 function shownKeys({ root, elements }: PageSpec): Set<string> {

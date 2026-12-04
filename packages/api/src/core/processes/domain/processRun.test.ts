@@ -295,6 +295,7 @@ function runIn(status: RunStatus, steps: readonly RunStep[]): ProcessRun {
       subjectEmployeeId: "employee-subject",
       startCause: "started_by_admin",
       startedByEmployeeId: "employee-admin",
+      startedByUserId: null,
       triggerDate: null,
       startKey: null,
       triggerEvent: null,

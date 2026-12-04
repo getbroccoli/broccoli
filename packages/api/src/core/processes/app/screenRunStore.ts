@@ -1,0 +1,281 @@
+import { ApplicationError, type Logger } from "@broccoli/sdk";
+import { dateInLondon } from "@broccoli/sdk/dates";
+import { isUniqueViolation, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
+import type { ProcessActionRun } from "@broccoli/sdk/processes";
+import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+
+import { createRecordPortService } from "../../records";
+import { manualRunRepository, type StoredManualRun } from "../db";
+import {
+  type CheckedManualProcess,
+  type ManualProcessActions,
+  type PlannedChange,
+  resolvedParam,
+  selectedRecordTypeOf,
+  type StepValues,
+} from "../domain";
+
+/**
+ * Stores the runs of manual processes: a run with every visit so far at its first change, each
+ * later result, and the actions they run as Broccoli, all in one transaction per result.
+ */
+export interface ScreenRunStore {
+  /**
+   * Stores the planned change and runs its actions as Broccoli, with the person as history author,
+   * in one transaction; returns the ids of the records actions created, by action visit. Nothing is
+   * stored when an action or a check fails. NOT_FOUND for a stored run that ended meanwhile;
+   * CONFLICT for a visit answered meanwhile; INVALID_INPUT for a list selection the person cannot
+   * read or params the action's schema refuses; an action's own refusal as it gave it.
+   */
+  storeChange(
+    ctx: SecurityContext,
+    process: CheckedManualProcess,
+    change: PlannedChange,
+  ): Promise<Map<number, string>>;
+  /** Cancels these runs as left by their person, if stored and in progress; returns those cancelled. */
+  cancelLeftRuns(ids: readonly string[]): Promise<string[]>;
+  /** Cancels the stored runs whose latest visit is more than a day old; returns how many. */
+  cancelIdleRuns(): Promise<number>;
+  /** The stored run, for whoever started it and those who may read its subject's runs; null otherwise. */
+  readRun(ctx: SecurityContext, id: string): Promise<StoredManualRun | null>;
+}
+
+export interface ScreenRunStoreDependencies {
+  orm: Orm;
+  transact: Transact;
+  actions: ManualProcessActions;
+  recordTypes: () => RecordTypeRegistry;
+  logger: Logger;
+  now: () => Date;
+}
+
+/** How long a stored run may go without a visit before the daily check cancels it. */
+const IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
+
+/** The keys a second store of one run or visit breaks. */
+const VISIT_KEY = "process_run_visits_run_id_visit_pk";
+const RUN_KEY = "process_runs_pkey";
+
+/** Why a stored run ended before its end, as its readers see it. */
+const PERSON_LEFT_REASON = "The person left the process before its end.";
+
+export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): ScreenRunStore {
+  const { transact, now } = dependencies;
+  const cancel = (tx: Tx, ids: readonly string[]) =>
+    manualRunRepository(tx).cancelRuns(
+      ids,
+      now(),
+      "cancelled_because_person_left",
+      PERSON_LEFT_REASON,
+    );
+  return {
+    storeChange: async (ctx, process, change) => {
+      try {
+        return await transact((tx) => storeChangeIn(dependencies, tx, ctx, process, change));
+      } catch (error) {
+        // Another instance stored the same run or visit first.
+        if (isUniqueViolation(error, VISIT_KEY) || isUniqueViolation(error, RUN_KEY)) {
+          throw new ApplicationError("CONFLICT", "This page has already been answered.");
+        }
+        throw error;
+      }
+    },
+    cancelLeftRuns: (ids) => transact((tx) => cancel(tx, ids)),
+    cancelIdleRuns: () =>
+      transact(async (tx) => {
+        const idle = await manualRunRepository(tx).findIdleRuns(
+          new Date(now().getTime() - IDLE_LIMIT_MS),
+        );
+        return (await cancel(tx, idle)).length;
+      }),
+    readRun: async (ctx, id) => {
+      const run = await manualRunRepository(dependencies.orm).readRun(id);
+      if (!run) return null;
+      if (run.startedByUserId === ctx.user?.userId) return run;
+      const scope = await ctx.recordScope("process_run", "read");
+      return scope === "all" ? run : null;
+    },
+  };
+}
+
+async function storeChangeIn(
+  dependencies: ScreenRunStoreDependencies,
+  tx: Tx,
+  ctx: SecurityContext,
+  process: CheckedManualProcess,
+  change: PlannedChange,
+): Promise<Map<number, string>> {
+  const { now } = dependencies;
+  const runs = manualRunRepository(tx);
+  const run = change.stored
+    ? await answerStoredRun(tx, change)
+    : await insertRun(dependencies, tx, process, change);
+  const latestValues: Record<string, StepValues> = { ...change.latestValues };
+  let subjectId = change.subjectId;
+  const created = new Map<number, string>();
+  for (const { visit, step } of change.actions) {
+    const params = await actionParams(dependencies, ctx, change, step.action.params, {
+      latestValues,
+      subjectId: run.recordId,
+    });
+    const registration = dependencies.actions[step.action.name]!;
+    const parsed = registration.params.safeParse(params);
+    if (!parsed.success) {
+      throw new ApplicationError(
+        "INVALID_INPUT",
+        "The page's values do not fit the step's action.",
+        [{ field: "stateJson", code: "invalid_value" }],
+      );
+    }
+    const system = PrincipalSecurityContext.system();
+    const outcome = await registration.run(system, tx, {
+      run,
+      step: { key: step.key },
+      params: parsed.data,
+      author: ctx,
+      cause: { kind: "PROCESS_RUN_STEP", ref: `${change.screenRunId}/${visit}` },
+    });
+    const recordId = outcome?.createdRecord.recordId ?? null;
+    latestValues[step.key] = recordId ? { recordId } : {};
+    if (recordId) created.set(visit, recordId);
+    if (outcome && subjectId === null) {
+      subjectId = recordId;
+      Object.assign(run, await subjectOf(dependencies, tx, outcome.createdRecord));
+      await runs.setSubject(change.screenRunId, run);
+    }
+    await runs.insertVisits(change.screenRunId, [
+      { visit, stepKey: step.key, result: null, values: latestValues[step.key]!, visitedAt: now() },
+    ]);
+  }
+  if (change.next) {
+    await runs.insertVisits(change.screenRunId, [
+      {
+        visit: change.next.visit,
+        stepKey: change.next.step.key,
+        result: null,
+        values: {},
+        visitedAt: now(),
+      },
+    ]);
+  } else {
+    await runs.finishRun(change.screenRunId, now());
+  }
+  return created;
+}
+
+/** Locks the stored run and gives its open visit the result; refused when it ended or was answered meanwhile. */
+async function answerStoredRun(tx: Tx, change: PlannedChange): Promise<ProcessActionRun> {
+  const runs = manualRunRepository(tx);
+  const run = await runs.lockRun(change.screenRunId);
+  if (run?.status !== "in_progress") {
+    throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
+  }
+  const answered = change.visits.at(-1 - change.actions.length)!;
+  if (!(await runs.answerVisit(change.screenRunId, answered))) {
+    throw new ApplicationError("CONFLICT", "This page has already been answered.");
+  }
+  return { id: change.screenRunId, ...run, triggerEvent: null };
+}
+
+/** Stores the run at its first change: its definition, the run about its subject, and every visit so far. */
+async function insertRun(
+  dependencies: ScreenRunStoreDependencies,
+  tx: Tx,
+  process: CheckedManualProcess,
+  change: PlannedChange,
+): Promise<ProcessActionRun> {
+  const runs = manualRunRepository(tx);
+  const { processId, versionId } = await runs.retainDefinition({
+    key: `${process.moduleId}/${process.key}`,
+    name: process.menu?.label ?? process.key,
+    definition: process.declaration,
+  });
+  const { userId, employeeId } = change.starter;
+  const subject =
+    change.subjectId !== null
+      ? await subjectOf(dependencies, tx, {
+          recordType: process.subjectRecordType!,
+          recordId: change.subjectId,
+        })
+      : starterSubject(userId, employeeId);
+  await runs.insertRun({
+    id: change.screenRunId,
+    processId,
+    processVersionId: versionId,
+    ...subject,
+    startedByUserId: userId,
+    startedByEmployeeId: employeeId,
+    startDay: dateInLondon(dependencies.now()),
+  });
+  await runs.insertVisits(
+    change.screenRunId,
+    change.visits.slice(0, -change.actions.length || undefined),
+  );
+  return { id: change.screenRunId, ...subject, triggerEvent: null };
+}
+
+/** The person who started the run, as its subject when it has no record: their employee, else their user. */
+function starterSubject(userId: string, employeeId: string | null) {
+  return employeeId
+    ? { recordType: "employee", recordId: employeeId, subjectEmployeeId: employeeId }
+    : { recordType: "user", recordId: userId, subjectEmployeeId: null };
+}
+
+/** A record as a run's subject, with the employee it is about when its type tells processes. */
+async function subjectOf(
+  { recordTypes }: ScreenRunStoreDependencies,
+  tx: Tx,
+  record: { recordType: string; recordId: string },
+) {
+  const capabilities = recordTypes()[record.recordType as RecordType]?.processes;
+  const subjects = await capabilities?.readSubjects(tx, [record.recordId]);
+  return { ...record, subjectEmployeeId: subjects?.get(record.recordId) ?? null };
+}
+
+/**
+ * The action's params as it reads them: references resolved, and each record a list selection
+ * names re-read as the person, so a forged id they cannot read changes nothing.
+ */
+async function actionParams(
+  { recordTypes }: ScreenRunStoreDependencies,
+  ctx: SecurityContext,
+  change: PlannedChange,
+  declared: Readonly<Record<string, unknown>>,
+  read: { latestValues: Readonly<Record<string, StepValues>>; subjectId: string },
+): Promise<Record<string, unknown>> {
+  // Entries, not assignments, so a param named `__proto__` stays an own property.
+  const params = Object.entries(declared).map(([name, param]) => [
+    name,
+    resolvedParam(param, read.latestValues, read.subjectId),
+  ]);
+  for (const [index, [, value]] of params.entries()) {
+    const recordType = selectedRecordTypeOf(Object.values(declared)[index], change.steps);
+    if (
+      recordType &&
+      typeof value === "string" &&
+      !(await readable(ctx, recordTypes(), recordType, value))
+    ) {
+      throw new ApplicationError("INVALID_INPUT", "A value is not an id of its record type.", [
+        { field: "stateJson", code: "invalid_value" },
+      ]);
+    }
+  }
+  return Object.fromEntries(params);
+}
+
+async function readable(
+  ctx: SecurityContext,
+  registry: RecordTypeRegistry,
+  recordType: string,
+  id: string,
+): Promise<boolean> {
+  try {
+    const port = createRecordPortService(registry);
+    return (await port.readRecordsByIds(ctx, recordType as RecordType, [id], [])).length === 1;
+  } catch (error) {
+    // Without any read grant on the type, the record is as unknown as a missing one.
+    if (error instanceof ApplicationError && error.code === "FORBIDDEN") return false;
+    throw error;
+  }
+}

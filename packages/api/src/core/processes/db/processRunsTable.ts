@@ -4,6 +4,7 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -44,6 +45,8 @@ export const processRuns = pgTable(
     subjectEmployeeId: uuid("subject_employee_id"),
     startCause: text("start_cause", { enum: START_CAUSES }).notNull(),
     startedByEmployeeId: uuid("started_by_employee_id"),
+    /** No foreign key, as for the subject: a manual run keeps who started it. */
+    startedByUserId: text("started_by_user_id"),
     triggerDate: date("trigger_date", { mode: "string" }).$type<CalendarDate>(),
     startKey: text("start_key"),
     triggerEvent: jsonb("trigger_event").$type<TriggerEvent>(),
@@ -71,9 +74,10 @@ export const processRuns = pgTable(
     uniqueIndex("process_runs_start_key_unique")
       .on(table.processId, table.startKey)
       .where(sql`${table.startKey} is not null`),
+    // A person may run a manual process on one record several times at once.
     uniqueIndex(RUN_IN_PROGRESS_PER_RECORD)
       .on(table.processId, table.recordType, table.recordId)
-      .where(sql`${table.status} = 'in_progress'`),
+      .where(sql`${table.status} = 'in_progress' and ${table.startCause} <> 'started_by_person'`),
     index("process_runs_process_status_idx").on(table.processId, table.status),
     // Whether a record ever had a run of the process, which the daily job asks for each due record.
     index("process_runs_record_idx").on(table.processId, table.recordType, table.recordId),
@@ -84,7 +88,11 @@ export const processRuns = pgTable(
     ),
     check(
       "process_runs_start_cause_known",
-      sql`${table.startCause} in ('started_on_record_date', 'started_by_admin', 'started_on_event')`,
+      sql`${table.startCause} in ('started_on_record_date', 'started_by_admin', 'started_on_event', 'started_by_person')`,
+    ),
+    check(
+      "process_runs_started_by_user_follows_start_cause",
+      sql`(${table.startCause} = 'started_by_person') = (${table.startedByUserId} is not null)`,
     ),
     check(
       "process_runs_trigger_event_follows_start_cause",
@@ -92,7 +100,7 @@ export const processRuns = pgTable(
     ),
     check(
       "process_runs_cancel_cause_known",
-      sql`${table.cancelCause} in ('cancelled_because_step_assignee_was_removed', 'cancelled_because_subject_was_removed', 'cancelled_because_record_was_withdrawn')`,
+      sql`${table.cancelCause} in ('cancelled_because_step_assignee_was_removed', 'cancelled_because_subject_was_removed', 'cancelled_because_record_was_withdrawn', 'cancelled_because_person_left')`,
     ),
     check(
       "process_runs_columns_follow_status",
@@ -152,6 +160,32 @@ export const runStepProgress = pgTable(
         and (${table.resultCode} is null or ${table.status} = 'step_completed')
         and (${table.resultComment} is null or ${table.resultCode} is not null)`,
     ),
+  ],
+);
+
+/**
+ * One visit of a manual process's run to a step, in order from 1: a page step's result and values,
+ * none while open; an action step's `recordId` when its action created a record. The run and visit
+ * number keep a result or action from being stored twice.
+ */
+export const runVisits = pgTable(
+  "process_run_visits",
+  {
+    runId: uuid("run_id").notNull(),
+    visit: integer("visit").notNull(),
+    stepKey: text("step_key").notNull(),
+    result: text("result"),
+    values: jsonb("values").$type<Record<string, string | null>>().notNull(),
+    visitedAt: timestamp("visited_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.runId, table.visit] }),
+    foreignKey({
+      name: "process_run_visits_run_fk",
+      columns: [table.runId],
+      foreignColumns: [processRuns.id],
+    }).onDelete("cascade"),
+    check("process_run_visits_visit_positive", sql`${table.visit} > 0`),
   ],
 );
 

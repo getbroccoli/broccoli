@@ -103,14 +103,35 @@ export const PAGE_CATALOG = {
     events: [],
     description: "A record's choice field as a status badge.",
   },
+  RecordForm: {
+    props: z
+      .object({
+        recordType: z.string().min(1),
+        recordId: dynamicTextSchema.optional(),
+        fields: fieldNamesSchema,
+        state: z.object({ $bindState: z.string() }).strict(),
+      })
+      .strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.",
+  },
   Button: {
     props: z
-      .object({ label: z.string().min(1), variant: z.enum(["primary", "secondary"]).optional() })
+      .object({
+        label: z.string().min(1),
+        variant: z.enum(["primary", "secondary"]).optional(),
+        requires: z
+          .object({ ...recordSchema, access: z.literal("update") })
+          .strict()
+          .optional(),
+      })
       .strict(),
     takesChildren: false,
     events: ["press"],
     description:
-      "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result; without one it does nothing.",
+      "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result; without one it does nothing. With `requires`, it shows only to a viewer who may update that record.",
   },
 } as const;
 
@@ -130,6 +151,9 @@ export const PAGE_ACTIONS = {
 
 /** The name of a component the page catalog offers. */
 export type PageComponent = keyof typeof PAGE_CATALOG;
+
+/** A `RecordForm`'s props: the record type, its record, the fields it takes and the state it writes. */
+export type RecordFormProps = z.infer<(typeof PAGE_CATALOG)["RecordForm"]["props"]>;
 
 /** A `RecordList`'s props: the record type, the fields it shows, its conditions and its selection. */
 export type RecordListProps = z.infer<(typeof PAGE_CATALOG)["RecordList"]["props"]>;

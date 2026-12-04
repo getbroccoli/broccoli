@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import type { Tx } from "../db";
+import type { CauseKind } from "../records";
 import type { SecurityContext } from "../security";
 
 /** Actions an action step may name, by name, with their params; modules add theirs by declaration merging. */
@@ -25,16 +26,31 @@ export interface ProcessActionContext<Params> {
   run: ProcessActionRun;
   step: { key: string };
   params: Params;
+  /** Whom history names as the change's author: the person whose page result led here; Broccoli itself otherwise. */
+  author: SecurityContext;
+  /** The history cause of the change: the run, or the run's step visit for a manual process. */
+  cause: { kind: CauseKind; ref: string };
+}
+
+/** What an action that created a record returns, so later steps and the run's subject can use it. */
+export interface ProcessActionResult {
+  createdRecord: { recordType: string; recordId: string };
 }
 
 /** An action a module registers: the schema its step's params must match, and what it does. */
 export interface ProcessActionRegistration<Params> {
   params: z.ZodType<Params>;
+  /** The record type whose new record's id `run` returns, if it creates one. */
+  creates?: string;
   /**
    * Trusted, as `ctx`, in the transaction the step completes in: writes in `tx` and jobs queued
    * in it only, never another transaction or outside I/O. Throwing rolls the transaction back.
    */
-  run(ctx: SecurityContext, tx: Tx, context: ProcessActionContext<Params>): Promise<void>;
+  run(
+    ctx: SecurityContext,
+    tx: Tx,
+    context: ProcessActionContext<Params>,
+  ): Promise<void | ProcessActionResult>;
   /**
    * The record's employee fields these stored params name, such as a recipient's: checked against
    * the process's record type and kept active while a process uses them; none when absent. Reads

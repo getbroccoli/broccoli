@@ -1,9 +1,12 @@
 import { satisfies } from "semver";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
+import { z } from "zod";
 import type {
+  ActionStepDeclaration,
   ManualLayout,
   ManualProcessDeclaration,
   PageDeclaration,
+  ProcessActionRegistration,
 } from "@broccoli/sdk/processes";
 import type { RecordPort, RecordTypeRegistry } from "@broccoli/sdk/records";
 import {
@@ -17,10 +20,15 @@ import {
 } from "@broccoli/web-sdk/pages";
 
 import { parseRecordListArgs } from "../../records";
-import { type CheckedPageStep, checkedPageSteps, stepGraphProblem } from "./pageSteps";
+import {
+  type CheckedPageStep,
+  type CheckedStep,
+  checkedSteps,
+  stepGraphProblem,
+} from "./pageSteps";
 import { conditionWithToday, usesToday } from "./withToday";
 
-export type { CheckedPageStep } from "./pageSteps";
+export type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./pageSteps";
 
 /** A module as the check reads it: its id, the modules it depends on, its record types, processes and pages. */
 export interface ManualProcessModule {
@@ -39,9 +47,14 @@ export interface CheckedManualProcess {
   layout: ManualLayout;
   /** The record type a link may name as its subject; null when a link may name none. */
   subjectRecordType: string | null;
-  /** The first shows when the process opens. */
-  steps: CheckedPageStep[];
+  /** The first, a page step, shows when the process opens. */
+  steps: CheckedStep[];
+  /** The declaration as the module wrote it, which a run stores as its definition. */
+  declaration: ManualProcessDeclaration;
 }
+
+/** The actions modules registered, by name, which action steps may run. */
+export type ManualProcessActions = Readonly<Record<string, ProcessActionRegistration<unknown>>>;
 
 /**
  * Refuses, naming the module and its process, page or element, a manual process or page that could
@@ -51,6 +64,7 @@ export interface CheckedManualProcess {
  */
 export function checkManualProcesses(
   modules: readonly ManualProcessModule[],
+  actions: ManualProcessActions = {},
 ): CheckedManualProcess[] {
   const ports = portsByType(modules);
   const canonicalId = canonicalIdOf(modules);
@@ -70,7 +84,7 @@ export function checkManualProcesses(
           `process key ${process.key} is not lowercase letters, digits and hyphens starting with a letter`,
         );
       }
-      const reason = processProblem(process, pageIds, portOf);
+      const reason = processProblem(process, pageIds, portOf, actions);
       if (reason) throw refuse(`process ${process.key} ${reason}`);
     }
     const pages = new Map<string, CheckedPageStep["page"]>();
@@ -79,16 +93,18 @@ export function checkManualProcesses(
       if (typeof spec === "string") throw refuse(`page ${page.id} ${spec}`);
       pages.set(page.id, { title: page.title, spec });
     }
-    return (module.processes ?? []).map(({ key, trigger, subject, steps }) => {
-      const checkedSteps = checkedPageSteps(steps, pages);
-      if (typeof checkedSteps === "string") throw refuse(`process ${key} ${checkedSteps}`);
+    return (module.processes ?? []).map((declaration) => {
+      const { key, trigger, subject, steps } = declaration;
+      const checked = checkedSteps(steps, pages);
+      if (typeof checked === "string") throw refuse(`process ${key} ${checked}`);
       return {
         moduleId: module.id,
         key,
         menu: trigger.menu ?? null,
         layout: trigger.layout ?? "with_navigation",
         subjectRecordType: subject?.recordType ?? null,
-        steps: checkedSteps,
+        steps: checked,
+        declaration,
       };
     });
   });
@@ -144,6 +160,7 @@ function processProblem(
   { trigger, subject, steps }: ManualProcessDeclaration,
   pageIds: ReadonlySet<string>,
   portOf: PortOf,
+  actions: ManualProcessActions,
 ): string | null {
   if (!trigger.visibility.includes("in_app")) return "must be visible in_app";
   if (trigger.layout !== undefined && !Object.hasOwn(LAYOUTS, trigger.layout)) {
@@ -156,14 +173,85 @@ function processProblem(
   if (steps.length === 0) return "has no steps";
   const graphProblem = stepGraphProblem(steps);
   if (graphProblem) return graphProblem;
-  const unknownPage = steps.find(({ page }) => !pageIds.has(page));
-  if (unknownPage) {
-    return `step ${unknownPage.key} shows page ${unknownPage.page}, which the module does not declare`;
+  for (const step of steps) {
+    if (step.kind === "page" && !pageIds.has(step.page)) {
+      return `step ${step.key} shows page ${step.page}, which the module does not declare`;
+    }
+    const reason = step.kind === "action" ? actionProblem(step, steps, actions) : null;
+    if (reason) return `step ${step.key} ${reason}`;
   }
   if (subject && !portOf(subject.recordType)) {
     return `names subject record type ${subject.recordType}, ${UNREACHED}`;
   }
   return null;
+}
+
+/**
+ * Why an action step cannot run: an action no module registers, a `$step` reference to a value its
+ * step does not return, or a literal param its action's params schema refuses or does not take.
+ */
+function actionProblem(
+  { action }: ActionStepDeclaration,
+  steps: ManualProcessDeclaration["steps"],
+  actions: ManualProcessActions,
+): string | null {
+  const registration = Object.hasOwn(actions, action.name) ? actions[action.name] : undefined;
+  if (!registration) return `runs action ${action.name}, which no module registers`;
+  const shape = registration.params instanceof z.ZodObject ? registration.params.shape : null;
+  for (const [name, value] of Object.entries(action.params)) {
+    if (shape && !Object.hasOwn(shape, name)) {
+      return `gives action ${action.name} param ${name}, which the action does not take`;
+    }
+    const reference = stepReferenceOf(value);
+    if (reference !== undefined) {
+      const reason = referenceProblem(reference, steps, actions);
+      if (reason) return reason;
+    } else if (!isSubjectReference(value) && shape && !shape[name]!.safeParse(value).success) {
+      return `gives action ${action.name} param ${name} a value its schema refuses`;
+    }
+  }
+  return null;
+}
+
+/** Why a `$step` reference names no value its step returns: a page step's own value, or an action's created `recordId`. */
+function referenceProblem(
+  reference: string,
+  steps: ManualProcessDeclaration["steps"],
+  actions: ManualProcessActions,
+): string | null {
+  const match = STEP_REFERENCE.exec(reference);
+  if (!match) return `reads $step ${reference}, which is not <step>.values.<name>`;
+  const [, key, name] = match;
+  const step = steps.find((each) => each.key === key);
+  const returned =
+    step?.kind === "page"
+      ? Object.hasOwn(step.values ?? {}, name!)
+      : step?.kind === "action" &&
+        name === CREATED_RECORD_VALUE &&
+        actions[step.action.name]?.creates !== undefined;
+  return returned ? null : `reads ${reference}, which step ${key} does not return`;
+}
+
+/** The text of a `{ "$step": … }` param; undefined for any other value. */
+export function stepReferenceOf(value: unknown): string | undefined {
+  return isRecord(value) && Object.keys(value).length === 1 && typeof value.$step === "string"
+    ? value.$step
+    : undefined;
+}
+
+/** Whether a param is `{ "$run": "subject" }`. */
+export function isSubjectReference(value: unknown): boolean {
+  return isRecord(value) && Object.keys(value).length === 1 && value.$run === "subject";
+}
+
+/** The value an action step returns when its action created a record: that record's id. */
+export const CREATED_RECORD_VALUE = "recordId";
+
+/** `<step>.values.<name>`. */
+export const STEP_REFERENCE = /^([^.]+)\.values\.([^.]+)$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The page's spec as parsed, or why it was refused. */
@@ -204,6 +292,22 @@ function recordReadProblem(
       return recordFieldsProblem(element.props.recordType, element.props.fields, portOf);
     case "Field":
       return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
+    case "RecordForm": {
+      const { recordType, fields } = element.props;
+      const problem = recordFieldsProblem(recordType, fields, portOf);
+      if (problem) return problem;
+      const described = portOf(recordType)!.fields;
+      const other = fields.find(
+        (name) => described.find((f) => f.name === name)!.kind !== "person",
+      );
+      return other ? `shows field ${other} in a form, which is not a person field` : null;
+    }
+    case "Button": {
+      const recordType = element.props.requires?.recordType;
+      return recordType && !portOf(recordType)
+        ? `requires update of record type ${recordType}, ${UNREACHED}`
+        : null;
+    }
     case "Status": {
       const { recordType, field } = element.props;
       const problem = recordFieldsProblem(recordType, [field], portOf);

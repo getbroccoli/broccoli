@@ -60,14 +60,22 @@ export {
 export { outcomeOf } from "./runOutcome";
 export {
   checkManualProcesses,
+  type CheckedActionStep,
   type CheckedManualProcess,
   type CheckedPageStep,
+  type CheckedStep,
+  type ManualProcessActions,
   type ManualProcessModule,
 } from "./checkManualProcesses";
 export {
   createScreenRuns,
+  type CommittedOutcome,
   type OpenVisit,
+  type PlannedChange,
   type ResultOutcome,
+  resolvedParam,
   type ScreenRuns,
+  selectedRecordTypeOf,
+  type StepValues,
 } from "./screenRuns";
 export { withToday } from "./withToday";

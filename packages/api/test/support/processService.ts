@@ -104,7 +104,7 @@ export function transactWithProcesses(
   const beforeCommit = createBeforeCommitBus();
   const transact = transactor(orm, createEventBus(logger), beforeCommit);
   const processes = processService(orm, { today, transact, jobs, actions, recordTypes });
-  beforeCommit.subscribe(processesManifest(processes).eventsBeforeCommit!);
+  beforeCommit.subscribe(processesManifest(processes, orm).eventsBeforeCommit!);
   for (const handler of handlers) beforeCommit.subscribe(handler);
   return transact;
 }
@@ -144,7 +144,7 @@ export function afterCommitProcesses(
   };
   const transact = transactWithProcesses(orm, { today, jobs, actions });
   const processes = processService(orm, { today, transact, jobs, actions });
-  const module = processesManifest(processes);
+  const module = processesManifest(processes, orm);
   return {
     transact,
     queuedJobs,
@@ -154,9 +154,12 @@ export function afterCommitProcesses(
 }
 
 /** The processes module's manifest over `processes`, with no manual processes, for its jobs and events. */
-export function processesManifest(processes: ProcessService) {
+export function processesManifest(processes: ProcessService, orm: Orm) {
   const logger = createLogger("silent");
   const manualProcesses = createManualProcessService({
+    orm,
+    transact: testTransactor(orm),
+    actions: {},
     processes: [],
     recordTypes: () => ({}),
     logger,
