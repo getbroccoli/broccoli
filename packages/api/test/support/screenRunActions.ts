@@ -1,12 +1,22 @@
 import { z } from "zod";
+import { todayInUtc } from "@broccoli/sdk/dates";
 import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { ManualProcessDeclaration, ProcessActionRegistration } from "@broccoli/sdk/processes";
+import type {
+  ManualProcessDeclaration,
+  ProcessActionRegistration,
+  ProcessDeclaration,
+  TriggeringEventRegistration,
+} from "@broccoli/sdk/processes";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
 import { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
 import { board, boardStep, dispatch } from "./manualProcessFixtures";
-import { employeeDirectory, employeeRecordType } from "../../src/modules/employees";
+import {
+  createPeopleAdapter,
+  employeeDirectory,
+  employeeRecordType,
+} from "../../src/modules/employees";
 import { employeeRepository } from "../../src/modules/employees/db";
 import { createLogger } from "../../src/core/logger";
 import { EXAMPLE_RECORD } from "./exampleRecord";
@@ -38,8 +48,8 @@ const review = {
 } as const;
 export const createStep = { ...saveStep, action: { name: "test.create", params: {} } };
 
-export async function screenRunPerson(orm: Orm, seed: TestSeed) {
-  const user = await seed.user({ email: "person@example.com" });
+export async function screenRunPerson(orm: Orm, seed: TestSeed, email = "person@example.com") {
+  const user = await seed.user({ email });
   const employee = await seed.employee({ userId: user.id });
   return PrincipalSecurityContext.user(
     {
@@ -58,21 +68,39 @@ export function screenRunProcess(
   orm: Orm,
   ctx: SecurityContext,
   {
+    processes,
+    triggeringEvents = {},
     changes = [saveStep],
     actions = {},
     now,
     transact = testTransactor(orm),
   }: {
+    processes?: readonly ProcessDeclaration[];
+    triggeringEvents?: Record<string, TriggeringEventRegistration>;
     changes?: ManualProcessDeclaration["steps"];
     actions?: Readonly<Record<string, ProcessActionRegistration<unknown>>>;
     now?: () => Date;
     transact?: Transact;
   } = {},
 ) {
+  const employees = employeesHandle(orm);
+  const people = createPeopleAdapter({ employees });
+  const employee = employeeRecordType(orm);
   const recordTypes: RecordTypeRegistry = {
     task: taskRecordType(orm),
     example: {
-      ...employeeRecordType(orm),
+      ...employee,
+      processes: {
+        ...employee.processes!,
+        employeeFields: ["manager"],
+        readEmployees: async (tx, id) => {
+          const managers = await people.readManagersOn(tx, {
+            employeeIds: [id],
+            date: todayInUtc(),
+          });
+          return { manager: managers.get(id) ?? null };
+        },
+      },
       port: {
         object: "employee",
         label: "Example",
@@ -137,7 +165,7 @@ export function screenRunProcess(
     id: "example",
     dependsOn: [],
     recordTypes,
-    processes: [{ ...dispatch, subject: { recordType: "example" }, steps }],
+    processes: processes ?? [{ ...dispatch, subject: { recordType: "example" }, steps }],
     pages: [
       board({
         type: "RecordList",
@@ -155,8 +183,11 @@ export function screenRunProcess(
     orm,
     transact,
     actions: registrations,
-    employees: employeesHandle(orm),
-    processes: checkManualProcesses([module], registrations),
+    employees,
+    people,
+    tasks: taskService(orm, { transact }),
+    triggeringEvents,
+    processes: checkManualProcesses([module], registrations, triggeringEvents),
     recordTypes: () => recordTypes,
     logger: createLogger("silent"),
     now,

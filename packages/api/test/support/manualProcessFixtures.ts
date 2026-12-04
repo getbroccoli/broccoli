@@ -152,7 +152,10 @@ const truckRegistration = {
 } as const;
 
 const fleetTypes: Record<string, RecordTypeRegistration> = {
-  "acme.fleet.Job": jobRegistration,
+  "acme.fleet.Job": {
+    ...jobRegistration,
+    processes: { employeeFields: ["driver"], readSubjects: jobRegistration.subjectsOf },
+  },
   "acme.fleet.Truck": truckRegistration,
 };
 const garageTypes: Record<string, RecordTypeRegistration> = {

@@ -153,6 +153,7 @@ export {
   setupSteps,
 } from "./statelessServices";
 export { actionProcess, testActions } from "./testActions";
+export { assignedPageProcess } from "./assignedPageProcess";
 export { createStep, saveStep, screenRunPerson, screenRunProcess } from "./screenRunActions";
 export { EXAMPLE_PROFILES } from "./exampleProfiles";
 export { EXAMPLE_PAYLOAD } from "./exampleEvent";
