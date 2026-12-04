@@ -25,13 +25,14 @@ A module adds grants to the built-in profiles in its manifest (`grants`, each a 
 - a profile that does not exist;
 - a key outside the module's `<module id>.` prefix, or one the profile, Admin or the owner already has;
 - `fields` or `sensitiveFields` naming anything but the module's own custom fields, `"*"` included;
+- `sensitiveFields` with `update` but not `read`, so whoever writes a sensitive field reads it too;
 - an action and scope the profile's built-in grants on that object do not already reach (`all` reaches every scope, `all_reports` also `direct_reports`), so a module never gives employees writes on everyone.
 
 `OWNER` holds the assembled Admin grants plus the grants modules add to `OWNER` itself.
 
 ## Sensitive custom fields
 
-A sensitive custom field is read only through read grants naming it whose scopes reach the person, or by the person themself; while someone acts as a person, neither that exception nor a `self` grant reaches the field. It is written only through update grants naming it that together reach every person written, so a read grant never makes it editable. Values and history decide per person. List queries ask `readableCustomFields(ctx, recordType, subjects)`: a field shows across many people only when it shows on each of them, and across everyone only through a grant on `all`; a list filter or sort by a hidden field is refused. Where it is hidden, history keeps the line with its values, labels and reason hidden, also a reason given while the field was sent unchanged, and a history filter ignores it.
+A sensitive custom field is read only through read grants naming it whose scopes reach the person, or by the person themself; while someone acts as a person, neither that exception nor a `self` grant reaches the field. It is written only through update grants naming it that together reach every person written, each of them a read grant too, so a read grant never makes it editable and a writer never learns from a write what they could not read. Values and history decide per person. List queries ask `readableCustomFields(ctx, recordType, subjects)`: a field shows across many people only when it shows on each of them, and across everyone only through a grant on `all`; a list filter or sort by a hidden field is refused. Where it is hidden, history keeps the line with its values, labels and reason hidden, also a reason given while the field was sent unchanged, and a history filter ignores it.
 
 - The profiles given to a user are stored in `user_permission_profiles` (`ADMIN` today). `EMPLOYEE` is never stored: everyone has it. `OWNER` is never stored either: the instance's owner has it. Employees who never sign in have none.
 - Several profiles let an admin combine roles instead of building one per combination; grants only add, so the union never conflicts.

@@ -27,8 +27,9 @@ export interface GrantableField {
  * The built-in profiles with every module's grants added: `OWNER` holds the assembled Admin's
  * grants as well as its own. Throws, naming the module and the grant, a grant of the wrong shape,
  * for an unknown profile, keyed outside its module or twice, naming a field that is not the
- * module's own ordinary (`fields`) or sensitive (`sensitiveFields`) field on the grant's object, or
- * reaching further than the profile's built-in grants do.
+ * module's own ordinary (`fields`) or sensitive (`sensitiveFields`) field on the grant's object,
+ * updating sensitive fields without reading them, or reaching further than the profile's built-in
+ * grants do.
  */
 export function assembleProfiles(
   modules: readonly GrantingModule[],
@@ -117,6 +118,14 @@ function checkGrant(
     throw refuse(
       `names field ${foreign.id}, which is not one of its own ${foreign.kind} fields on ${grant.object}`,
     );
+  }
+  // A writer who could not read the field would learn its value from whether a write changed it.
+  if (
+    grant.sensitiveFields?.length &&
+    grant.actions.includes("update") &&
+    !grant.actions.includes("read")
+  ) {
+    throw refuse("updates sensitive fields without reading them");
   }
   const beyond = grant.actions.find(
     (action) =>

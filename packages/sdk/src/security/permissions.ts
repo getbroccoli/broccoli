@@ -60,7 +60,10 @@ export interface Grant {
   scope: Scope;
   /** The fields the listed write actions may change; "*" for every ordinary editable field. */
   fields?: readonly string[] | "*";
-  /** The sensitive custom fields its actions reach, which "*" never does: read reads them, update writes them. */
+  /**
+   * The sensitive custom fields its actions reach, which "*" never does: read reads them, update
+   * writes them; a module grant updating them reads them too.
+   */
   sensitiveFields?: readonly string[];
 }
 
