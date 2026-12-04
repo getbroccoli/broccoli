@@ -185,7 +185,7 @@ export type RecordCondition =
   | { field: string; equals: unknown }
   | { field: string; in: readonly unknown[] }
   | { field: string; isEmpty: boolean }
-  | { field: string; from: unknown; to: unknown }
+  | { field: string; from: number | string | null; to: number | string | null }
   | { field: string; contains: string };
 
 /** How `RecordPort.list` sorts: by one field, then the title and the id. */
