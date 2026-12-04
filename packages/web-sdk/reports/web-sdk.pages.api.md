@@ -155,7 +155,7 @@ export const PAGE_CATALOG: {
         readonly props: z.ZodObject<{}, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "The viewer's own open tasks, newest first, each opening its page or the task; it reads nothing else.";
+        readonly description: "The viewer's own open tasks, soonest due first, each opening its page or the task; it reads nothing else.";
     };
     readonly Button: {
         readonly props: z.ZodObject<{
