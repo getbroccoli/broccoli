@@ -10,6 +10,7 @@ Broccoli is a single-tenant modular monolith. Each company gets one Postgres dat
 - [web](../packages/web) owns the app shell, router, Apollo client and built-in screens. It mounts enabled modules’ pages and contributions.
 - [web-sdk](../packages/web-sdk) provides the shared UI, GraphQL and router helpers, and the contracts for extending app screens.
 - [module-time-off](../packages/module-time-off) owns time off policies, allowances, bookings and requests, including their tables, migrations and screens.
+- [module-fleet](../packages/module-fleet) is an example module with its own tables, trucks and jobs, offered through the record port. Only tests compose it.
 - [config](../packages/config) shares TypeScript, ESLint and Prettier configuration and the checks for import boundaries and SDK contracts.
 
 ## Layout of the API
@@ -37,7 +38,7 @@ Dependencies point inward through each layer’s public entry point. For example
 
 ## 2. API
 
-GraphQL is the web app’s internal contract. Each module owns its schema and resolvers. Related types link in both directions, and request-scoped batching keeps field resolution from issuing one query per record. Lists use keyset pagination with opaque cursors and a unique tie-breaker. A record whose sort key changes can move during paging.
+GraphQL is the web app’s internal contract. Each module owns its schema and resolvers. A module’s record type may also offer the record port, so screens list and read its records through generic queries, as the module’s own permission rules allow, without knowing its tables; they never write through it. Related types link in both directions, and request-scoped batching keeps field resolution from issuing one query per record. Lists use keyset pagination with opaque cursors and a unique tie-breaker. A record whose sort key changes can move during paging.
 
 The server allows one namespace and one operation per mutation because GraphQL guarantees serial execution only at the root. Payloads return changed objects and typed business failures. Authentication and authorization failures remain top-level errors. Update inputs omit unchanged fields, clear nullable fields with `null`, and set fields supplied with a value. Calendar dates stay `YYYY-MM-DD` strings. Date-times identify instants and come back in UTC. [API rules](code-quality.md#api)
 

@@ -1,0 +1,171 @@
+import { expect, it } from "vitest";
+import type { FieldDescription, RecordTypeRegistration } from "@broccoli/sdk/records";
+import type { PermissionObject } from "@broccoli/sdk/security";
+
+import { checkRecordPorts } from "./index";
+
+it("accepts a link to a port of the same module", () => {
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: linkedJob(truck), [truck]: truckRegistration })]),
+  ).not.toThrow();
+});
+
+it("accepts a link to a port of a declared dependency", () => {
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: linkedJob("acme.garage.Truck") }, ["acme.garage"]), garage]),
+  ).not.toThrow();
+});
+
+it("refuses a port outside the module's namespace", () => {
+  expect(() => checkRecordPorts([fleet({ Job: jobRegistration })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type Job must be named acme.fleet.<Name> to offer the record port.",
+    ),
+  );
+});
+
+it("requires the title to name a text field", () => {
+  const port = {
+    ...jobPort,
+    title: "date",
+    fields: [{ name: "date", label: "Date", kind: "date" }],
+  } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: { ...jobRegistration, port } })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job names title date, which is not one of its text fields.",
+    ),
+  );
+});
+
+it("refuses duplicate field names", () => {
+  const driver = { name: "driver", label: "Driver", kind: "person" } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(driver, driver) })])).toThrow(
+    new Error("Module acme.fleet: record type acme.fleet.Job has two fields named driver."),
+  );
+});
+
+it.for([
+  { reason: "absent", to: undefined },
+  { reason: "unregistered", to: "acme.fleet.Missing" },
+  { reason: "registered without a port", to: "acme.fleet.Legacy" },
+  { reason: "owned by an undeclared dependency", to: "acme.garage.Truck" },
+])("refuses a link whose target is $reason", ({ to }) => {
+  const module = fleet({ [job]: linkedJob(to), "acme.fleet.Legacy": scoped });
+
+  expect(() => checkRecordPorts([module, garage])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field truck must link to a record type with a port of this module or one it depends on.",
+    ),
+  );
+});
+
+it("refuses options on a date field", () => {
+  const date = {
+    name: "date",
+    label: "Date",
+    kind: "date",
+    options: [{ id: "today", label: "Today" }],
+  } as const;
+
+  expect(() => checkRecordPorts([fleet({ [job]: jobWith(date) })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field date has options, which only a choice field has.",
+    ),
+  );
+});
+
+it.for([
+  { name: "driver", label: "Driver", kind: "person" },
+  { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck" },
+] as const)("refuses a sortable $kind field", (field) => {
+  const module = fleet({
+    [job]: jobWith({ ...field, sortable: true }),
+    [truck]: truckRegistration,
+  });
+
+  expect(() => checkRecordPorts([module])).toThrow(
+    new Error(
+      `Module acme.fleet: record type acme.fleet.Job field ${field.name} is sortable, which a person or link field cannot be.`,
+    ),
+  );
+});
+
+it("accepts an own-reading port naming its permission object", () => {
+  const registration = { ...ownReading, port: { ...jobPort, object: jobObject } };
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).not.toThrow();
+});
+
+it("requires an own-reading port to name its permission object", () => {
+  const registration = { ...ownReading, port: jobPort } as unknown as RecordTypeRegistration;
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job reads its own records, so its port must name its permission object.",
+    ),
+  );
+});
+
+const job = "acme.fleet.Job";
+const truck = "acme.fleet.Truck";
+const jobObject = "acme.fleet.job" as PermissionObject;
+const basics = {
+  graphqlType: "RecordRow",
+  canonicalId: (id: string) => id,
+  loadRecords: () => Promise.resolve(new Map()),
+};
+const scoped = {
+  ...basics,
+  subjectsOf: () => Promise.resolve(new Map()),
+  permissions: { object: jobObject, editableFields: [] },
+};
+const ownReading = { ...basics, readableIds: () => Promise.resolve(new Set<string>()) };
+const jobPort = {
+  label: "Job",
+  labelPlural: "Jobs",
+  title: "reference",
+  fields: [{ name: "reference", label: "Reference", kind: "text" }],
+  list: () => {
+    throw new Error("Unexpected list");
+  },
+  read: () => {
+    throw new Error("Unexpected read");
+  },
+} as const;
+const jobRegistration = { ...scoped, port: jobPort };
+const truckRegistration = {
+  ...scoped,
+  permissions: { object: "acme.fleet.truck" as PermissionObject, editableFields: [] },
+  port: {
+    ...jobPort,
+    label: "Truck",
+    labelPlural: "Trucks",
+    title: "plate",
+    fields: [{ name: "plate", label: "Plate", kind: "text" }],
+  },
+} as const;
+const garageTypes: Record<string, RecordTypeRegistration> = {
+  "acme.garage.Truck": {
+    ...truckRegistration,
+    permissions: { object: "acme.garage.truck" as PermissionObject, editableFields: [] },
+  },
+};
+const garage = {
+  id: "acme.garage",
+  dependsOn: [],
+  recordTypes: garageTypes,
+};
+
+function jobWith(...fields: FieldDescription[]) {
+  return { ...scoped, port: { ...jobPort, fields: [...jobPort.fields, ...fields] } };
+}
+
+function linkedJob(to?: string) {
+  return jobWith({ name: "truck", label: "Truck", kind: "link", ...(to && { to }) });
+}
+
+function fleet(recordTypes: Record<string, RecordTypeRegistration>, dependsOn: string[] = []) {
+  return { id: "acme.fleet", dependsOn, recordTypes };
+}
