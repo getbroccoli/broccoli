@@ -87,6 +87,8 @@ export interface LockedManualRun {
   recordId: string;
   subjectEmployeeId: string | null;
   startedByEmployeeId: string | null;
+  /** The event that started the run; null for one a person started. */
+  triggerEvent: TriggerEvent | null;
 }
 
 export interface NewVisit {
@@ -195,6 +197,7 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
           recordId: processRuns.recordId,
           subjectEmployeeId: processRuns.subjectEmployeeId,
           startedByEmployeeId: processRuns.startedByEmployeeId,
+          triggerEvent: processRuns.triggerEvent,
         })
         .from(processRuns)
         .where(and(eq(processRuns.id, id), keepsVisits(processRuns.id)))

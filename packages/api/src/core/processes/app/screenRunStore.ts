@@ -285,9 +285,9 @@ async function answerStoredRun(tx: Tx, change: PlannedChange): Promise<ChangedRu
   if (!(await runs.answerVisit(change.screenRunId, answered))) {
     throw new ApplicationError("CONFLICT", "This page has already been answered.");
   }
-  const { startedByEmployeeId, recordType, recordId, subjectEmployeeId } = locked;
+  const { startedByEmployeeId, recordType, recordId, subjectEmployeeId, triggerEvent } = locked;
   return {
-    run: { id: change.screenRunId, recordType, recordId, subjectEmployeeId, triggerEvent: null },
+    run: { id: change.screenRunId, recordType, recordId, subjectEmployeeId, triggerEvent },
     starterEmployeeId: startedByEmployeeId,
   };
 }
