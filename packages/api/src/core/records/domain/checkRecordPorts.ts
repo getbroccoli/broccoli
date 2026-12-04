@@ -1,5 +1,6 @@
 import type { FieldDescription, RecordPort, RecordTypeRegistry } from "@broccoli/sdk/records";
 import { isNamespacedBy } from "../../../utils";
+import { portReferences } from "./withPortReferences";
 
 /** A module as the port check reads it: its id, the modules it depends on and its record types. */
 export interface PortModule {
@@ -27,6 +28,12 @@ export function checkRecordPorts(modules: readonly PortModule[]): void {
       if (!isNamespacedBy(module.id, recordType)) {
         throw refuse(`must be named ${module.id}.<Name> to offer the record port`);
       }
+      if (
+        typeof registration.port.list !== "function" ||
+        typeof registration.port.read !== "function"
+      ) {
+        throw refuse("port must offer list and read");
+      }
       if ("readableIds" in registration && !registration.port.object) {
         throw refuse("reads its own records, so its port must name its permission object");
       }
@@ -38,6 +45,12 @@ export function checkRecordPorts(modules: readonly PortModule[]): void {
         );
       };
       checkPort(registration.port, refuse, reaches);
+      for (const [field, reference] of Object.entries(portReferences(registration.port.fields))) {
+        const declared = registration.references?.[field];
+        if (declared !== undefined && declared !== reference) {
+          throw refuse(`field ${field} must reference ${reference}, as its port field does`);
+        }
+      }
     }
   }
 }

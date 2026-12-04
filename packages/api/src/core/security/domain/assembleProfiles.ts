@@ -5,6 +5,7 @@ import {
   type PermissionObject,
   type PermissionProfile,
   type ProfileDefinitions,
+  type RecordAction,
   type Scope,
 } from "@broccoli/sdk/security";
 
@@ -56,13 +57,28 @@ export function assembleProfiles(
   };
 }
 
-// Values are checked against the built-in profiles below, so the shape only needs their types.
+const RECORD_ACTIONS = [
+  "create",
+  "read",
+  "update",
+  "delete",
+  "act_as",
+] as const satisfies readonly RecordAction[];
+const SCOPES = [
+  "self",
+  "direct_reports",
+  "all_reports",
+  "managers",
+  "all",
+] as const satisfies readonly Scope[];
+
+// Profiles and objects are checked below; actions and scopes here, as grants on a module's own objects skip the built-in check.
 const moduleGrantSchema = z.object({
   profile: z.string(),
   key: z.string(),
   object: z.string(),
-  actions: z.array(z.string()).min(1),
-  scope: z.string(),
+  actions: z.array(z.enum(RECORD_ACTIONS)).min(1),
+  scope: z.enum(SCOPES),
   fields: z.union([z.array(z.string()), z.literal("*")]).optional(),
   sensitiveFields: z.array(z.string()).optional(),
 });

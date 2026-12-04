@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { FieldDescription, RecordTypeRegistration } from "@broccoli/sdk/records";
+import type { FieldDescription, RecordType, RecordTypeRegistration } from "@broccoli/sdk/records";
 import type { PermissionObject } from "@broccoli/sdk/security";
 
 import { checkRecordPorts } from "./index";
@@ -16,11 +16,59 @@ it("accepts a link to a port of a declared dependency", () => {
   ).not.toThrow();
 });
 
+it.for([
+  {
+    field: { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck" },
+    declared: "employee",
+    expected: "acme.fleet.Truck",
+  },
+  {
+    field: { name: "driver", label: "Driver", kind: "person" },
+    declared: "example",
+    expected: "employee",
+  },
+] as const)(
+  "refuses a declared reference that disagrees with the $field.name port field",
+  ({ field, declared, expected }) => {
+    const registration = { ...jobWith(field), references: { [field.name]: declared } };
+
+    expect(() =>
+      checkRecordPorts([fleet({ [job]: registration, [truck]: truckRegistration })]),
+    ).toThrow(
+      new Error(
+        `Module acme.fleet: record type acme.fleet.Job field ${field.name} must reference ${expected}, as its port field does.`,
+      ),
+    );
+  },
+);
+
+it("accepts a declared reference to the port field's linked truck type", () => {
+  const registration = { ...linkedJob(truck), references: { truck: truck as RecordType } };
+
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: registration, [truck]: truckRegistration })]),
+  ).not.toThrow();
+});
+
 it("refuses a port outside the module's namespace", () => {
   expect(() => checkRecordPorts([fleet({ Job: jobRegistration })])).toThrow(
     new Error(
       "Module acme.fleet: record type Job must be named acme.fleet.<Name> to offer the record port.",
     ),
+  );
+});
+
+it.for([
+  { method: "list", value: "list" },
+  { method: "read", value: undefined },
+])("refuses a port without a callable $method", ({ method, value }) => {
+  const registration = {
+    ...jobRegistration,
+    port: { ...jobPort, [method]: value },
+  } as unknown as RecordTypeRegistration;
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    new Error("Module acme.fleet: record type acme.fleet.Job port must offer list and read."),
   );
 });
 

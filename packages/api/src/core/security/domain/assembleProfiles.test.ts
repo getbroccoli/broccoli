@@ -171,6 +171,26 @@ it("names the malformed grant and its first invalid property", () => {
   );
 });
 
+it.each([
+  { actions: ["drive"], scope: "self", property: "actions.0" },
+  { actions: ["read"], scope: "slef", property: "scope" },
+])(
+  "refuses an invalid $property in a grant on the module's own jobs",
+  ({ actions, scope, property }) => {
+    const invalid = {
+      key: "acme.fleet.job.read.self",
+      profile: "EMPLOYEE",
+      object: "acme.fleet.job",
+      actions,
+      scope,
+    };
+
+    expect(() => assembleProfiles([{ id: "acme.fleet", grants: [invalid] }], [])).toThrow(
+      new Error(`Module acme.fleet: grant acme.fleet.job.read.self has an invalid ${property}.`),
+    );
+  },
+);
+
 it("identifies a malformed entry without a key by its position", () => {
   expect(() => assembleProfiles([{ id: "example", grants: [grant, null] }], fields)).toThrow(
     new Error("Module example: grant #2 has an invalid grant."),
