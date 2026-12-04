@@ -6,6 +6,7 @@ import { SECTION_LABEL } from "@broccoli/web-sdk/tasks";
 
 import {
   type TaskCustomFieldsFragment,
+  TaskCustomFieldsFragmentDoc,
   UpdateTaskFieldsDocument,
   type UpdateTaskFieldsMutation,
 } from "@/__generated__/graphql";
@@ -55,9 +56,17 @@ export function TaskCustomFields({ task }: Props) {
   const changed = fields.filter(
     ({ key }) => draftOf(key) !== undefined && (draftOf(key)!.value || null) !== saved[key],
   );
+  // A task deleted or refused meanwhile has left the cache; its draft cannot be saved, so leaving asks nothing.
+  const unsaved = () =>
+    changed.length > 0 &&
+    cache.readFragment({
+      fragment: TaskCustomFieldsFragmentDoc,
+      fragmentName: "TaskCustomFields",
+      id: cache.identify(task),
+    }) !== null;
   const blocker = useBlocker({
-    shouldBlockFn: () => changed.length > 0,
-    enableBeforeUnload: () => changed.length > 0,
+    shouldBlockFn: unsaved,
+    enableBeforeUnload: unsaved,
     withResolver: true,
   });
   // A save can finish while navigation is already waiting for the discard decision.
