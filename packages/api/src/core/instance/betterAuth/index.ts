@@ -1,6 +1,10 @@
 export { setupPlugin } from "./setupPlugin";
 export { selfHostedAuth } from "./selfHostedAuth";
-export { resolveSecurityContext, resolveUserSecurity } from "./resolveSecurityContext";
+export {
+  type Permissions,
+  resolveSecurityContext,
+  resolveUserSecurity,
+} from "./resolveSecurityContext";
 export { actingAsPlugin } from "./actingAsPlugin";
 export { refuseBearerAuth } from "./refuseBearerAuth";
 export { inAuthTransaction } from "./authTransaction";

@@ -21,8 +21,15 @@ interface RecordTypeBasics {
   loadRecords(ids: readonly string[]): Promise<Map<string, unknown>>;
   /** The change fields in its history whose values are ids of another record type, by field. */
   references?: Partial<Record<string, RecordType>>;
-  /** The change fields in its history whose values the caller may not read, such as a sensitive custom field's. */
-  hiddenFields?(ctx: SecurityContext): ReadonlySet<string>;
+  /**
+   * The change fields in each record's history whose values the caller may not read, such as a
+   * sensitive custom field's, by record id; `subjects` holds the ones the caller already read.
+   */
+  hiddenFields?(
+    ctx: SecurityContext,
+    recordIds: readonly string[],
+    subjects?: ReadonlyMap<string, Subject>,
+  ): Promise<Map<string, ReadonlySet<string>>>;
   /**
    * Starts a new record from the one with `id` under `name`, inside `tx`, and returns its id;
    * absent when records of the type cannot be cloned. It checks the caller's permission.
@@ -89,8 +96,18 @@ interface ScopedReading {
    * core decides from it who may read the record, its history and what they may do to it.
    */
   subjectsOf(ids: readonly string[]): Promise<Map<string, Subject>>;
-  /** Its permission object, and the fields an update may change by their input names, for `access`. */
-  permissions: { object: PermissionObject; editableFields: readonly string[] };
+  /** The subject of a record known to exist, from its canonical id alone, for callers that need no `subjectsOf` read. */
+  subjectOf?(id: string): Subject;
+  /**
+   * Its permission object, and the fields an update may change by their input names, for `access`:
+   * the ordinary `editableFields` through grants with "*" or naming them, and the `sensitiveFields`,
+   * never among them, only through grants naming them in their own `sensitiveFields`.
+   */
+  permissions: {
+    object: PermissionObject;
+    editableFields: readonly string[];
+    sensitiveFields?: readonly string[];
+  };
 }
 
 interface OwnReading {

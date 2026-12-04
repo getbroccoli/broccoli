@@ -1,6 +1,7 @@
 import type { OptionalModule } from "@broccoli/api";
 import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
 import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
+import type { ModuleGrant } from "@broccoli/sdk/security";
 
 export const EXAMPLE_FIELDS: CustomFieldDeclaration[] = [
   {
@@ -30,14 +31,51 @@ export const EXAMPLE_FIELDS: CustomFieldDeclaration[] = [
   { id: "example.dealValue", on: "Task", type: "number", label: "Deal value", position: 10 },
 ];
 
-export function exampleFieldsModule(fields = EXAMPLE_FIELDS): OptionalModule {
+export const EXAMPLE_SALARY: CustomFieldDeclaration = {
+  id: "example.salary",
+  on: "Employee",
+  type: "number",
+  label: "Salary",
+  position: 70,
+  sensitive: true,
+};
+
+export const EXAMPLE_GRANTS: ModuleGrant[] = [
+  {
+    profile: "ADMIN",
+    key: "example.salary.manage.all",
+    object: "employee",
+    actions: ["read", "update"],
+    scope: "all",
+    sensitiveFields: [EXAMPLE_SALARY.id],
+  },
+  {
+    profile: "EMPLOYEE",
+    key: "example.salary.read.reports",
+    object: "employee",
+    actions: ["read"],
+    scope: "all_reports",
+    sensitiveFields: [EXAMPLE_SALARY.id],
+  },
+];
+
+export const SALARY_READ_SELF: ModuleGrant = {
+  ...EXAMPLE_GRANTS[1]!,
+  key: "example.salary.read.self",
+  scope: "self",
+};
+
+export function exampleFieldsModule(
+  fields = EXAMPLE_FIELDS,
+  grants: ModuleGrant[] = [],
+): OptionalModule {
   return {
     definition: defineModule({
       id: "example",
       version: "1.0.0",
       sdkRange: SDK_VERSION,
       dependsOn: [],
-      create: () => ({ name: "example", fields }),
+      create: () => ({ name: "example", fields, grants }),
     }),
   };
 }

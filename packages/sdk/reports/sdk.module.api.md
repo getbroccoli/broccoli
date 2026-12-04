@@ -39,6 +39,7 @@ export interface ModuleManifest {
     events?: EventHandlers;
     eventsBeforeCommit?: BeforeCommitHandler;
     fields?: readonly CustomFieldDeclaration[];
+    grants?: readonly ModuleGrant[];
     jobs?: JobHandlers;
     // (undocumented)
     name: string;

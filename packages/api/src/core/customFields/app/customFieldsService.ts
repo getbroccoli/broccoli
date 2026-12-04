@@ -1,4 +1,4 @@
-import { ApplicationError, type FieldError, invalidInput, type Logger } from "@broccoli/sdk";
+import { type FieldError, invalidInput, type Logger } from "@broccoli/sdk";
 import type { CustomFieldValue, CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { Employee, Employees } from "@broccoli/sdk/employees";
@@ -6,8 +6,10 @@ import type { FieldChange, RecordType, RecordTypeRegistry } from "@broccoli/sdk/
 import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
+import type { GrantableField } from "../../security";
 import { customFieldDefinitionRepository } from "../db";
-import { readableFields, withCustomFields } from "./withCustomFields";
+import { createCustomFieldVisibility } from "./customFieldVisibility";
+import { withCustomFields } from "./withCustomFields";
 import { offeredByDeclared } from "./withProcessFields";
 import {
   type CustomField,
@@ -23,6 +25,7 @@ import {
   parseSent,
   personIds,
   refusal,
+  unchangedSensitive,
   withSent,
 } from "../domain";
 
@@ -37,6 +40,10 @@ export interface CustomFields {
    * `CustomFieldDefinitionsRefused`, storing nothing and serving none.
    */
   load: () => Promise<void>;
+  /** The ids of the record type's active sensitive fields, which "*" in a grant never reaches. */
+  sensitiveFieldIds: (recordType: RecordType) => string[];
+  /** Every declared field as module grants may name it, for assembling the permission profiles. */
+  grantableFields: () => GrantableField[];
   /**
    * The registry with each host's active fields among its editable fields, its person fields among
    * its references and its process employee fields, and its date fields among its process date
@@ -44,24 +51,33 @@ export interface CustomFields {
    */
   addTo: (registry: RecordTypeRegistry) => RecordTypeRegistry;
   /**
-   * The active fields of a record type the caller may read on records with these subjects, such
-   * as their read scope, in position order; none for no subjects.
+   * The active fields of the record type the caller may read on every record of `subjects`, such as
+   * their read scope, in position order: none for no subject; a sensitive field only through read
+   * grants naming it that reach every subject, all of them for "all", or on the caller's own record
+   * while nobody acts as them.
    */
   readableCustomFields: (
     ctx: SecurityContext,
     recordType: RecordType,
     subjects: RecordScope,
   ) => Promise<CustomField[]>;
-  /** Every active field the caller may read on each of these records, empty ones included, in position order, by id; one query. */
+  /**
+   * Every active field the caller may read on each of these records, empty ones included, in
+   * position order, by id, each record's subject decided as `readableCustomFields` does; one query
+   * for the values, and one for the subjects when a sensitive field shows on some records only and
+   * the record type cannot tell a subject from its id.
+   */
   readValues: (
     ctx: SecurityContext,
     recordType: RecordType,
     ids: readonly string[],
   ) => Promise<Map<string, CustomFieldReading[]>>;
   /**
-   * The record's values after the ones sent and the history changes they make. Refuses, naming
-   * each field, a field nobody may write here with FORBIDDEN, and with INVALID_INPUT an unknown
-   * or inactive field, a value of the wrong kind, an unknown option and an unknown person.
+   * The record's values after the ones sent, the history changes they make, and the sensitive
+   * fields sent unchanged, whose readers alone may read the update's reason. Refuses with
+   * INVALID_INPUT, naming each field, an unknown or inactive field, a value of the wrong kind, an
+   * unknown option and an unknown person; the host checks who may write them first, passing
+   * `sensitiveFieldIds` to `requireWrite`.
    */
   change: (
     ctx: SecurityContext,
@@ -71,7 +87,7 @@ export interface CustomFields {
       current: CustomFieldValues;
       sent: readonly CustomFieldValueInput[];
     },
-  ) => Promise<{ values: CustomFieldValues; changes: FieldChange[] }>;
+  ) => Promise<{ values: CustomFieldValues; changes: FieldChange[]; reasonGuard: string[] }>;
 }
 
 /** One field's value on a record, null when empty. */
@@ -174,17 +190,33 @@ export function createCustomFields({
             : registration,
         ]),
       ),
-    readableCustomFields: (_ctx, recordType, subjects) =>
-      Promise.resolve(
-        subjects === "none" || subjects.length === 0 ? [] : readableFields(activeOn(recordType)),
-      ),
+    sensitiveFieldIds: (recordType) =>
+      idsOf(activeOn(recordType).filter((field) => field.sensitive)),
+    grantableFields: () =>
+      declared.map(({ id, module, recordType, sensitive }) => {
+        const registration = recordTypes[recordType];
+        const object =
+          registration && "permissions" in registration ? registration.permissions.object : null;
+        return { id, module, object, sensitive };
+      }),
+    readableCustomFields: (ctx, recordType, subjects) =>
+      visibility.readableAcross(ctx, recordTypes[recordType], activeOn(recordType), subjects),
     readValues: async (ctx, recordType, ids) => {
-      const fields = readableFields(activeOn(recordType));
+      const fields = activeOn(recordType);
       if (fields.length === 0) return new Map(ids.map((id) => [id, []]));
+      const registration = recordTypes[recordType]!;
       const stored = await readReadable(ctx, recordType, ids);
-      const people = await existingPeople(recordTypes, fields, [...stored.values()]);
+      const existing = [...stored.keys()];
+      // Stored values prove each record exists, so its subject may follow from its id alone.
+      const known =
+        "subjectOf" in registration && registration.subjectOf
+          ? new Map(existing.map((id) => [id, registration.subjectOf!(id)]))
+          : undefined;
+      const readable = await visibility.readableOnEach(ctx, registration, fields, existing, known);
+      const shown = [...stored].map(([id, values]) => ({ id, values, fields: readable.get(id)! }));
+      const people = await existingPeople(recordTypes, shown);
       return new Map(
-        [...stored].map(([id, values]) => [
+        shown.map(({ id, values, fields }) => [
           id,
           fields.map((field) => ({ field, value: shownValue(field, values[field.id], people) })),
         ]),
@@ -192,7 +224,6 @@ export function createCustomFields({
     },
     change: async (_ctx, tx, { recordType, current, sent }) => {
       const fields = new Map(activeOn(recordType).map((field) => [field.id, field]));
-      refuseUnwritable(fields, sent);
       const parsed = parseSent(fields, sent);
       const people = await peopleNamed(
         employees.trusted(tx),
@@ -203,7 +234,8 @@ export function createCustomFields({
       );
       refuseInvalid([...parsed.errors, ...missingPeople(fields, parsed.values, people)]);
       const values = withSent(current, parsed.values);
-      return { values, changes: changesOf(fields, parsed.values, current, values, people) };
+      const changes = changesOf(fields, parsed.values, current, values, people);
+      return { values, changes, reasonGuard: unchangedSensitive(fields, parsed.values, changes) };
     },
   };
 }
@@ -254,16 +286,22 @@ async function sensitiveFieldsWithValues(
   return held;
 }
 
-/** The employees that still exist among the people these values name. */
+const visibility = createCustomFieldVisibility();
+
+function idsOf(fields: readonly CustomField[]): string[] {
+  return fields.map(({ id }) => id);
+}
+
+/** The employees that still exist among the people these records' readable fields name; one read. */
 async function existingPeople(
   recordTypes: RecordTypeRegistry,
-  fields: readonly CustomField[],
-  values: readonly CustomFieldValues[],
+  records: readonly { values: CustomFieldValues; fields: readonly CustomField[] }[],
 ): Promise<ReadonlySet<string>> {
-  const people = fields.filter(({ type }) => type === "person");
   const ids = new Set(
-    values.flatMap((stored) =>
-      people.flatMap(({ id }) => (typeof stored[id] === "string" ? [stored[id]] : [])),
+    records.flatMap(({ values, fields }) =>
+      fields.flatMap(({ id, type }) =>
+        type === "person" && typeof values[id] === "string" ? [values[id]] : [],
+      ),
     ),
   );
   if (ids.size === 0) return new Set();
@@ -286,20 +324,6 @@ async function peopleNamed(
   ids: readonly string[],
 ): Promise<ReadonlyMap<string, Employee>> {
   return ids.length > 0 ? employees.read(ids) : new Map();
-}
-
-function refuseUnwritable(
-  fields: ReadonlyMap<string, CustomField>,
-  sent: readonly CustomFieldValueInput[],
-): void {
-  const refused = sent.filter(({ fieldId }) => fields.get(fieldId)?.sensitive);
-  if (refused.length > 0) {
-    throw new ApplicationError(
-      "FORBIDDEN",
-      "You cannot change some of these fields.",
-      refused.map(({ fieldId }) => ({ field: fieldId, code: "not_allowed" })),
-    );
-  }
 }
 
 function refuseInvalid(errors: readonly FieldError[]): void {

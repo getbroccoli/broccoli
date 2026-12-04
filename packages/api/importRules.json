@@ -28,6 +28,7 @@
       "src/core/notifications",
       "src/core/records",
       "src/core/processes",
+      "src/core/security",
       "src/core/tasks",
       "src/modules/*",
       "src/utils"
@@ -163,7 +164,7 @@
       "src/core/records",
       "src/core/tasks"
     ],
-    "src/core/customFields": ["src/core/graphql", "src/core/records"]
+    "src/core/customFields": ["src/core/graphql", "src/core/records", "src/core/security"]
   },
   "layers": {
     "domain": ["helpers"],

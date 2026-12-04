@@ -5,6 +5,7 @@ import {
   PrincipalSecurityContext,
   type Grant,
   type PermissionProfile,
+  type ProfileDefinitions,
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import type { Orm } from "@broccoli/sdk/db";
@@ -55,16 +56,18 @@ export function actingAs(
     actor,
     employeeId,
     profiles = ["EMPLOYEE"],
+    definitions,
   }: {
     actor: SecurityContext;
     employeeId: string;
     profiles?: readonly PermissionProfile[];
+    definitions?: ProfileDefinitions;
   },
 ) {
   assert(actor.user);
   return PrincipalSecurityContext.user(
     { ...actor.user, employeeId, permissionProfiles: profiles, isOwner: false },
     employeeDirectory(orm),
-    { actor: actor.user },
+    { actor: actor.user, profiles: definitions },
   );
 }

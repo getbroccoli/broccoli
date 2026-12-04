@@ -97,6 +97,7 @@ export async function startServer(
       setupDemo,
       addApprovedPeople,
       employeeDirectory,
+      profiles,
       passwordResetEmail,
       migrations,
       loadCustomFields: loadFields,
@@ -111,9 +112,10 @@ export async function startServer(
     modules = manifests;
     journals = migrations;
     loadCustomFields = loadFields;
+    const permissions = { directory: employeeDirectory, profiles };
     const people = {
-      directory: employeeDirectory,
-      actingAs: createActingAsService({ orm: database.orm, directory: employeeDirectory, logger }),
+      ...permissions,
+      actingAs: createActingAsService({ orm: database.orm, ...permissions, logger }),
     };
     const plugins = [
       // First, so its refusal while acting comes before any other plugin's checks.
@@ -142,12 +144,7 @@ export async function startServer(
     resolveSecurity = (headers) => resolveSecurityContext(auth, database.orm, people, headers);
     live = createLiveNudges(resolveSecurity);
     eventBus.subscribe(live.events);
-    resolveAgentSecurity = agentSecurityResolver(
-      auth,
-      database.orm,
-      employeeDirectory,
-      agentConnections,
-    );
+    resolveAgentSecurity = agentSecurityResolver(auth, database.orm, permissions, agentConnections);
     graphql = await startGraphqlApi(
       modules,
       httpServer,

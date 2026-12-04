@@ -3,6 +3,7 @@ import {
   isInRecordScope,
   type PermissionProfile,
   PrincipalSecurityContext,
+  type ProfileDefinitions,
   profilesOf,
   type SecurityContext,
 } from "@broccoli/sdk/security";
@@ -48,10 +49,13 @@ export interface ActingAsService {
 export function createActingAsService({
   orm,
   directory,
+  profiles,
   logger,
 }: {
   orm: Orm;
   directory: EmployeeDirectory;
+  /** The build's permission profiles, which the employee's rights come from. */
+  profiles: ProfileDefinitions;
   logger: Logger;
 }): ActingAsService {
   const actableProfiles = (ctx: SecurityContext, employeeIds: readonly string[]) =>
@@ -82,8 +86,8 @@ export function createActingAsService({
     },
 
     async resolveActing(actor, { sessionId, employeeId }) {
-      const profiles = (await actableProfiles(actor, [employeeId])).get(employeeId);
-      if (!actor.user || !profiles) {
+      const theirs = (await actableProfiles(actor, [employeeId])).get(employeeId);
+      if (!actor.user || !theirs) {
         await actingSessionRepository(orm).stopActingAs(sessionId, employeeId);
         logger.info(
           { userId: actor.user?.userId, employeeId },
@@ -94,12 +98,12 @@ export function createActingAsService({
       return PrincipalSecurityContext.user(
         {
           ...actor.user,
-          isOwner: profiles.includes("OWNER"),
-          permissionProfiles: profiles,
+          isOwner: theirs.includes("OWNER"),
+          permissionProfiles: theirs,
           employeeId,
         },
         directory,
-        { actor: actor.user },
+        { profiles, actor: actor.user },
       );
     },
   };

@@ -8,6 +8,7 @@ import {
   type AgentConnectionOfCall,
   type EmployeeDirectory,
   PrincipalSecurityContext,
+  type ProfileDefinitions,
   profilesOf,
   type SecurityContext,
 } from "@broccoli/sdk/security";
@@ -15,6 +16,12 @@ import { permissionProfileRepository, type RequestSecurity } from "../../securit
 import { type ActingAsService, createSetupSessionService, createInstanceService } from "../app";
 import type { Instance } from "../domain";
 import { readSetupToken } from "./setupCookie";
+
+/** What resolving a user's rights reads: their reporting line and the build's permission profiles. */
+export interface Permissions {
+  directory: EmployeeDirectory;
+  profiles: ProfileDefinitions;
+}
 
 const setupSessions = createSetupSessionService();
 const instances = createInstanceService();
@@ -28,7 +35,7 @@ const instances = createInstanceService();
 export async function resolveSecurityContext(
   authSource: AuthSource,
   orm: Orm,
-  people: { directory: EmployeeDirectory; actingAs: ActingAsService },
+  people: Permissions & { actingAs: ActingAsService },
   requestHeaders: IncomingHttpHeaders,
 ): Promise<RequestSecurity> {
   const auth = await authSource.current();
@@ -61,13 +68,13 @@ export async function resolveSecurityContext(
  */
 export async function resolveSessionSecurity(
   orm: Orm,
-  people: { directory: EmployeeDirectory; actingAs: ActingAsService },
+  people: Permissions & { actingAs: ActingAsService },
   session: {
     user: { id: string; email: string };
     session: { id: string; actingAsEmployeeId?: string | null };
   },
 ): Promise<SecurityContext | null> {
-  const user = await resolveUserSecurity(orm, people.directory, session.user);
+  const user = await resolveUserSecurity(orm, people, session.user);
   const { id: sessionId, actingAsEmployeeId: employeeId } = session.session;
   if (!user || !employeeId) {
     return user;
@@ -82,7 +89,7 @@ export async function resolveSessionSecurity(
  */
 export async function resolveUserSecurity(
   orm: Orm,
-  directory: EmployeeDirectory,
+  { directory, profiles }: Permissions,
   {
     id: userId,
     email,
@@ -104,7 +111,7 @@ export async function resolveUserSecurity(
     ),
     employeeId: await directory.employeeIdOfUser(userId),
   };
-  return PrincipalSecurityContext.user(user, directory, { agentConnection });
+  return PrincipalSecurityContext.user(user, directory, { profiles, agentConnection });
 }
 
 /** Whether the user is the demo's provisional owner after its deadline, which nothing extends. */

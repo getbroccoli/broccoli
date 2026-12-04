@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { invalidInput } from "@broccoli/sdk";
+import type { FieldChange } from "@broccoli/sdk/records";
 
 const REASON_MAX_LENGTH = 500;
 
@@ -21,4 +22,29 @@ export function parseChangeReason(changeReason: string | null | undefined): stri
     throw invalidInput([{ field: "changeReason", code: "too_long" }]);
   }
   return result.data;
+}
+
+/**
+ * A stored change that also names the fields an update sent unchanged, whose readers alone may read
+ * its line's reason; it is never shown.
+ */
+export interface GuardedFieldChange extends FieldChange {
+  reasonGuard?: readonly string[];
+}
+
+/** The changes with `guard` kept on the first, as `GuardedFieldChange` says; unchanged when either is empty. */
+export function withReasonGuard(changes: FieldChange[], guard: readonly string[]): FieldChange[] {
+  const [first, ...rest] = changes;
+  if (!first || guard.length === 0) return changes;
+  const guarded: GuardedFieldChange = { ...first, reasonGuard: guard };
+  return [guarded, ...rest];
+}
+
+/** The change as readers get it, without its guard. */
+export function withoutReasonGuard<Change extends GuardedFieldChange>(
+  change: Change,
+): Omit<Change, "reasonGuard"> {
+  const shown = { ...change };
+  delete shown.reasonGuard;
+  return shown;
 }

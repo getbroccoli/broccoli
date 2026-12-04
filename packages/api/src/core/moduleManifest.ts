@@ -2,7 +2,7 @@ import type { BetterAuthPlugin } from "better-auth";
 import type express from "express";
 import { satisfies } from "semver";
 import { type ModuleDefinition, type ModuleManifest, SDK_VERSION } from "@broccoli/sdk/module";
-import type { EmployeeDirectory } from "@broccoli/sdk/security";
+import type { EmployeeDirectory, ProfileDefinitions } from "@broccoli/sdk/security";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "./agentAccess";
@@ -41,6 +41,8 @@ export interface Modules {
   addApprovedPeople: AddApprovedPeople;
   /** What permission checks read about people. */
   employeeDirectory: EmployeeDirectory;
+  /** The built-in permission profiles with the grants the build's modules add. */
+  profiles: ProfileDefinitions;
   passwordResetEmail: Pick<PasswordResetEmailService, "queue">;
   /** The optional modules' own migrations, applied after core's. */
   migrations: readonly MigrationJournal[];

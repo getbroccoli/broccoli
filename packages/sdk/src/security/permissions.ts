@@ -60,6 +60,19 @@ export interface Grant {
   scope: Scope;
   /** The fields the listed write actions may change; "*" for every ordinary editable field. */
   fields?: readonly string[] | "*";
+  /**
+   * The sensitive custom fields its actions reach, which "*" never does: read reads them, update
+   * writes them; a module grant updating them reads them too.
+   */
+  sensitiveFields?: readonly string[];
+}
+
+/**
+ * A grant a module adds to a built-in profile, keyed `<module id>.<name>`. Its `fields` and
+ * `sensitiveFields` name the module's own custom fields, never "*".
+ */
+export interface ModuleGrant extends Grant {
+  profile: PermissionProfile;
 }
 
 export interface ProfileDefinition {
@@ -118,7 +131,7 @@ const ADMIN: ProfileDefinition = {
 };
 
 /**
- * The built-in profiles. `OWNER` holds Admin's grants and operations plus resetting the workspace,
+ * The built-in profiles, before modules add their grants. `OWNER` holds Admin's grants and operations plus resetting the workspace,
  * by sharing the definition in code, not by a link between profiles: stored edits to the Admin profile will not reach the owner.
  */
 export const PERMISSION_PROFILES: Record<PermissionProfile, ProfileDefinition> = {

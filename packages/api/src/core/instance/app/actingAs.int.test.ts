@@ -1,3 +1,4 @@
+import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
 import type { Orm } from "@broccoli/sdk/db";
 
 import {
@@ -207,6 +208,7 @@ function actingAs(orm: Orm) {
   return createActingAsService({
     orm,
     directory: employeeDirectory(orm),
+    profiles: PERMISSION_PROFILES,
     logger: createLogger("silent"),
   });
 }

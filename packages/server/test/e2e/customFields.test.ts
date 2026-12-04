@@ -2,6 +2,7 @@ import { onTestFinished } from "vitest";
 
 import {
   EXAMPLE_FIELDS,
+  EXAMPLE_SALARY,
   exampleFieldsModule,
   expect,
   optionalModules,
@@ -210,9 +211,42 @@ test("returns a list argument error for an unknown custom sort field", async () 
   });
 });
 
-async function startWithExampleFields() {
+test("a wildcard admin sees ordinary list fields and is refused salary sorting", async () => {
+  const env = await startWithExampleFields([...EXAMPLE_FIELDS, EXAMPLE_SALARY]);
+  await env.seed.owner();
+  const { browser } = await signInEmployee(env, "Avery", ["ADMIN"]);
+
+  const fields = await browser.graphql(`query { customFields(on: "Employee") { id } }`);
+  expect(await fields.json()).toEqual({
+    data: {
+      customFields: EXAMPLE_FIELDS.filter(({ on }) => on === "Employee").map(({ id }) => ({ id })),
+    },
+  });
+
+  const sorted = await browser.graphql(`query {
+    employees(orderBy: { field: CUSTOM_FIELD, customFieldId: "example.salary" }) {
+      edges { node { id } }
+    }
+  }`);
+
+  expect(await sorted.json()).toMatchObject({
+    data: null,
+    errors: [
+      {
+        path: ["employees"],
+        message: "The input is invalid.",
+        extensions: {
+          code: "INVALID_INPUT",
+          fieldErrors: [{ field: "orderBy.customFieldId", code: "not_found" }],
+        },
+      },
+    ],
+  });
+});
+
+async function startWithExampleFields(fields = EXAMPLE_FIELDS) {
   const env = await TestEnv.start({
-    modules: [...optionalModules({ timeOff: true }), exampleFieldsModule()],
+    modules: [...optionalModules({ timeOff: true }), exampleFieldsModule(fields)],
   });
   onTestFinished(() => env.stop());
   return env;

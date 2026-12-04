@@ -96,6 +96,18 @@ export function parseSent(
   return { values, errors: [...errors.values()] };
 }
 
+/** The history fields of the sensitive fields sent with a value that the changes do not change. */
+export function unchangedSensitive(
+  fields: ReadonlyMap<string, CustomField>,
+  sent: ReadonlyMap<string, unknown>,
+  changes: readonly FieldChange[],
+): string[] {
+  return [...sent.keys()]
+    .filter((id) => fields.get(id)!.sensitive)
+    .map(historyField)
+    .filter((field) => !changes.some((change) => change.field === field));
+}
+
 /** The person fields sent naming nobody among these employees. */
 export function missingPeople(
   fields: ReadonlyMap<string, CustomField>,

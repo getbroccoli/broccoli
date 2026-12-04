@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { expect, inject, it, onTestFinished } from "vitest";
 import type { Orm } from "@broccoli/sdk/db";
+import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
 
 import {
   createBrowser,
@@ -134,6 +135,7 @@ it("rejects startup and closes the database pool when a module router throws", a
       orm = dependencies.orm;
       return {
         employeeDirectory: employeeDirectory(orm),
+        profiles: PERMISSION_PROFILES,
         manifests: [
           {
             name: "broken",

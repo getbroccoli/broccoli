@@ -9,8 +9,9 @@ import type {
 import type { CustomField } from "../domain";
 
 /**
- * A host's process capabilities with its active person fields as employee fields, and its active
- * date fields as date fields when it has date triggers; Task has none. Read when used, after a load.
+ * A host's process capabilities with its active ordinary person fields as employee fields, and its
+ * active ordinary date fields as date fields when it has date triggers; Task has none. Its date
+ * lookup refuses any other field. Read when used, after a load.
  */
 export function withProcessFields(
   capabilities: RecordProcessCapabilities,
@@ -18,10 +19,17 @@ export function withProcessFields(
   active: () => readonly CustomField[],
   employees: Employees,
 ): RecordProcessCapabilities {
-  const idsOf = (type: CustomField["type"]) =>
-    active().flatMap((field) => (field.type === type ? [field.id] : []));
+  const idsOf = (type: CustomField["type"]) => offeredIds(active(), type);
   return {
     ...capabilities,
+    findByDateBetween:
+      capabilities.findByDateBetween &&
+      ((tx, query) => {
+        if (!processFieldsOf(capabilities, active()).dateFields.includes(query.field)) {
+          throw new Error(`Processes are not offered the date field ${query.field}.`);
+        }
+        return capabilities.findByDateBetween!(tx, query);
+      }),
     get dateFields() {
       return processFieldsOf(capabilities, active()).dateFields;
     },
@@ -58,8 +66,7 @@ function processFieldsOf(
   capabilities: RecordProcessCapabilities,
   active: readonly CustomField[],
 ): { dateFields: string[]; employeeFields: string[] } {
-  const idsOf = (type: CustomField["type"]) =>
-    active.flatMap((field) => (field.type === type ? [field.id] : []));
+  const idsOf = (type: CustomField["type"]) => offeredIds(active, type);
   return {
     // Only a host with date triggers starts processes on its custom dates; Task has none.
     dateFields: [
@@ -80,4 +87,9 @@ export function offeredByDeclared(
     const active = declared.filter((field) => field.active && field.recordType === recordType);
     return capabilities && processFieldsOf(capabilities, active);
   };
+}
+
+// Processes run as Broccoli itself, so a sensitive field would reach people without a grant naming it.
+function offeredIds(fields: readonly CustomField[], type: CustomField["type"]): string[] {
+  return fields.flatMap((field) => (field.type === type && !field.sensitive ? [field.id] : []));
 }

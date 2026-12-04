@@ -5,10 +5,9 @@ import { getSessionFromCtx, sessionMiddleware } from "better-auth/api";
 import { z } from "zod";
 import { ApplicationError } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
-import type { EmployeeDirectory } from "@broccoli/sdk/security";
 
 import type { ActingAsService } from "../app";
-import { resolveSessionSecurity } from "./resolveSecurityContext";
+import { type Permissions, resolveSessionSecurity } from "./resolveSecurityContext";
 
 /**
  * Acting as another employee in the browser session: `POST /api/auth/act-as` with the employee's
@@ -58,7 +57,7 @@ export function actingAsPlugin(orm: Orm, people: People) {
   } satisfies BetterAuthPlugin;
 }
 
-type People = { directory: EmployeeDirectory; actingAs: ActingAsService };
+type People = Permissions & { actingAs: ActingAsService };
 
 type BrowserSession = Parameters<typeof resolveSessionSecurity>[2];
 

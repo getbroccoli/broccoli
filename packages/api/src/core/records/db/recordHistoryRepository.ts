@@ -106,7 +106,8 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
         .where(
           and(
             eq(recordHistory.recordType, recordType),
-            sql`exists (select 1 from jsonb_array_elements(${recordHistory.changes}) as change where change ->> 'field' = ${field} and (change ->> 'oldValue' is not null or change ->> 'newValue' is not null))`,
+            // A reason the field guards holds what an update said about it, as a value does.
+            sql`exists (select 1 from jsonb_array_elements(${recordHistory.changes}) as change where (change ->> 'field' = ${field} and (change ->> 'oldValue' is not null or change ->> 'newValue' is not null)) or (${recordHistory.reason} is not null and change -> 'reasonGuard' @> to_jsonb(${field}::text)))`,
           ),
         )
         .limit(1);
