@@ -82,6 +82,13 @@ it("tracks changed permission profiles without sending them in the employee upda
   expect(input).toStrictEqual({ id: "employee-1" });
 });
 
+it("keeps the draft clean when only the permission profile order changes", () => {
+  const values = { ...saved, permissionProfiles: "EMPLOYEE,ADMIN,acme.fleet.DISPATCHER" };
+  const draft = { permissionProfiles: "EMPLOYEE,acme.fleet.DISPATCHER,ADMIN" };
+
+  expect(changedFields(values, draft)).toEqual([]);
+});
+
 it("keeps the Dispatcher profile when adding Admin", () => {
   expect(toggleProfile("EMPLOYEE,acme.fleet.DISPATCHER", "ADMIN", true)).toBe(
     "EMPLOYEE,acme.fleet.DISPATCHER,ADMIN",

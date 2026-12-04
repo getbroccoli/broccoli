@@ -99,6 +99,12 @@ it("refuses an unknown built-in profile even when its grant list is empty", () =
   );
 });
 
+it("refuses a list as the module's permissions declaration", () => {
+  expect(() => assembleProfiles([{ id: "acme.fleet", permissions: [] }], [])).toThrow(
+    new Error("Module acme.fleet: permissions must be an object."),
+  );
+});
+
 it("refuses a module whose permissions.profiles is not a list", () => {
   expect(() => assembleFleetProfiles(dispatcher)).toThrow(
     new Error("Module acme.fleet: permissions.profiles must be a list of profiles."),

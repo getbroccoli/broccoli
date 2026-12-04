@@ -12,6 +12,10 @@ it("ignores a stored OWNER profile for someone who is not the owner", () => {
   expect(profilesOf(["OWNER"], false)).toEqual(["EMPLOYEE"]);
 });
 
+it("accepts Admin using the default built-in profiles", () => {
+  expect(parseGivenProfiles(["ADMIN"])).toEqual(["ADMIN"]);
+});
+
 it("stores each assigned profile once and leaves out the default profile", () => {
   expect(
     parseGivenProfiles(["EMPLOYEE", "example.DISPATCHER", "example.DISPATCHER"], definitions),

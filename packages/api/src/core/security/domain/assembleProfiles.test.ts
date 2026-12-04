@@ -104,7 +104,7 @@ it("refuses an unknown profile", () => {
 
   expect(() => assembleProfiles([{ id: "example", grants: [invalid] }], fields)).toThrow(
     new Error(
-      "Module example: grant example.x names profile MANAGER, which is not a permission profile.",
+      "Module example: grant example.x names profile MANAGER, which is not a built-in profile.",
     ),
   );
 });
