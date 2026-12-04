@@ -91,7 +91,7 @@ export const processCatalog = {
     task: { dateFields: [], employeeFields: ["assignee"] },
   },
   triggeringEvents: {
-    "approvals.approval_requested": { recordType: "from_event" },
+    "approvals.approval_requested": { recordType: "from_event", recordTypeField: "recordType" },
     "employees.added": { recordType: "employee" },
     "tasks.task_created": { recordType: "task" },
     "tasks.task_status_changed": { recordType: "task" },

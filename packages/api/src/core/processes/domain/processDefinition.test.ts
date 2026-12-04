@@ -52,16 +52,28 @@ test("refuses an action recipient whose employee field is missing from the subje
   );
 });
 
-test("refuses a task assignee field when the event supplies the subject record type", () => {
-  const definition = eventDefinition("approvals.approval_requested", "from_event");
-  const step = definition.steps[0]!;
-  const assignee = { kind: "record_employee", field: "example.accountOwner" };
-  const stored = { ...definition, steps: [{ ...step, task: { ...step.task, assignee } }] };
+test("accepts a task assignee field when the approval event is limited to tasks", () => {
+  const definition = approvalAssignedTo("assignee", ["task"]);
 
-  expect(() => parseProcessDefinition(1, stored, catalog)).toThrow(
-    new Error("A process on its event's record cannot name employee field example.accountOwner."),
+  expect(parseProcessDefinition(1, definition, catalog)).toEqual(definition);
+});
+
+test("refuses a task assignee field missing from one of the approval event's record types", () => {
+  const definition = approvalAssignedTo("assignee", ["task", "employee"]);
+
+  expect(() => parseProcessDefinition(1, definition, catalog)).toThrow(
+    new Error("Record type employee has no employee field assignee."),
   );
 });
+
+test.for(["example.accountOwner", "assignee"])(
+  "refuses %s as the assignee field when the event supplies an unrestricted record type",
+  (field) => {
+    expect(() => parseProcessDefinition(1, approvalAssignedTo(field), catalog)).toThrow(
+      new Error(`A process on its event's record cannot name employee field ${field}.`),
+    );
+  },
+);
 
 test("a step without after waits for no steps", () => {
   const definition = welcomeDefinition();
@@ -352,3 +364,13 @@ test("refuses an outcome naming a missing step", () => {
   const parse = () => parseProcessDefinition(1, definition, catalog);
   expect(parse).toThrow("The outcome names decide, which is not a step.");
 });
+
+function approvalAssignedTo(field: string, recordTypes?: string[]) {
+  const definition = eventDefinition("approvals.approval_requested", "from_event");
+  const step = definition.steps[0]!;
+  const assignee = { kind: "record_employee", field };
+  const trigger = recordTypes
+    ? { ...definition.trigger, when: { field: "recordType", in: recordTypes } }
+    : definition.trigger;
+  return { ...definition, trigger, steps: [{ ...step, task: { ...step.task, assignee } }] };
+}

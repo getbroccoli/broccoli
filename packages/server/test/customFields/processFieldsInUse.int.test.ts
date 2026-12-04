@@ -1,5 +1,7 @@
+import { onTestFinished } from "vitest";
 import { sql } from "drizzle-orm";
 import {
+  afterCommitProcess,
   employeeRecordType,
   employeeServices,
   eventProcess,
@@ -14,6 +16,8 @@ import {
   ADMIN,
   accountOwner,
   calendarDate,
+  createJobRunner,
+  createLogger,
   exampleProcessFields,
   EXAMPLE_FIELDS,
   expect,
@@ -90,6 +94,60 @@ test("keeps a field active when only the version of a run in progress uses it", 
     moduleId: "example",
     fieldId: accountOwner.field,
     message: `Module example: custom field ${accountOwner.field} must stay active while process ${process.key} uses it.`,
+  });
+});
+
+test("keeps a field active while a queued start still needs its process version", async ({
+  orm,
+  seed,
+  databaseUrl,
+}) => {
+  const { recordTypes } = await exampleProcessFields(orm);
+  const employee = await seed.employee();
+  const definition = afterCommitProcess("employees.added");
+  definition.steps[0]!.task.assignee = accountOwner;
+  const process = await seedProcess(orm, { key: "follow_up", definition });
+  const runner = createJobRunner(databaseUrl, createLogger("silent"));
+  onTestFinished(() => runner.stop());
+  await runner.start([]);
+  // Create the queue without a worker so the first version's start stays pending.
+  await orm.execute(
+    sql`select pgboss.create_queue('processes.startRunsAfterCommit', '{"policy":"standard"}')`,
+  );
+  const transact = transactWithProcesses(orm, {
+    today: () => calendarDate("2026-12-03"),
+    recordTypes,
+    jobs: runner.queue,
+  });
+  await transact((tx) => {
+    tx.publish("employees.added", { employeeIds: [employee.id] });
+    return Promise.resolve();
+  });
+  await seedSecondProcessVersion(orm, {
+    processId: process.id,
+    definition: eventProcess("employees.added"),
+  });
+
+  await expect(loadedExampleFields(orm, deactivate(accountOwner.field))).rejects.toMatchObject({
+    name: "CustomFieldDefinitionsRefused",
+    fieldId: accountOwner.field,
+    message: `Module example: custom field ${accountOwner.field} must stay active while process ${process.key} uses it.`,
+  });
+});
+
+test("refuses a published process date field that no module declares", async ({ orm }) => {
+  const { key } = await seedProcess(orm, {
+    key: "renewal",
+    definition: { ...eventProcess("employees.added"), trigger: renewalTrigger },
+  });
+  const fieldId = renewalTrigger.dateField;
+  const declarations = EXAMPLE_FIELDS.filter((field) => field.id !== fieldId);
+
+  await expect(loadedExampleFields(orm, declarations)).rejects.toMatchObject({
+    name: "CustomFieldDefinitionsRefused",
+    moduleId: "example",
+    fieldId,
+    message: `Module example: custom field ${fieldId} is used by process ${key} but no module declares it.`,
   });
 });
 
