@@ -11,7 +11,7 @@ import type {
 } from "@broccoli/sdk/records";
 import type { PermissionObject, SecurityContext } from "@broccoli/sdk/security";
 
-import { registrationOf } from "../domain";
+import { permissionObjectOf, registrationOf } from "../domain";
 
 /** Lists and reads the records of every record type that offers the port, as the caller may read them. */
 export interface RecordPortService {
@@ -62,14 +62,16 @@ export function createRecordPortService(registry: RecordTypeRegistry): RecordPor
   return {
     listRecordTypes: async (ctx) => {
       const readable = await Promise.all(
-        ported.map(async ({ registration }) => hasReadGrant(ctx, objectOf(registration))),
+        ported.map(async ({ recordType, registration }) =>
+          hasReadGrant(ctx, permissionObjectOf(recordType, registration)),
+        ),
       );
       return ported
         .filter((_, index) => readable[index])
         .map(({ recordType, registration }) => descriptionOf(recordType, registration.port!));
     },
     listRecords: async (ctx, recordType, { fields, ...page }) => {
-      const port = await readablePort(ctx, registrationOf(registry, recordType));
+      const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
       if (page.first !== undefined && (page.first < 1 || page.first > PAGE_SIZE_MAX)) {
         throw invalidInput([{ field: "first", code: "out_of_range" }]);
       }
@@ -83,7 +85,7 @@ export function createRecordPortService(registry: RecordTypeRegistry): RecordPor
     readRecordsByIds: async (ctx, recordType, ids, fields) => {
       if (ids.length > IDS_MAX) throw invalidInput([{ field: "ids", code: "too_many" }]);
       const registration = registrationOf(registry, recordType);
-      const port = await readablePort(ctx, registration);
+      const port = await readablePort(ctx, recordType, registration);
       const source = { recordType, registration: registration!, port };
       return readPortRows(ctx, source, ids, shownFields(port, fields));
     },
@@ -125,13 +127,6 @@ export async function readPortRows(
   });
 }
 
-/** The permission object whose read grants show the type: scoped types' own, or the one the port names. */
-function objectOf(registration: RecordTypeRegistration): PermissionObject {
-  return "readableIds" in registration
-    ? registration.port!.object
-    : registration.permissions.object;
-}
-
 async function hasReadGrant(ctx: SecurityContext, object: PermissionObject): Promise<boolean> {
   return (await ctx.recordScope(object, "read")) !== "none";
 }
@@ -139,9 +134,13 @@ async function hasReadGrant(ctx: SecurityContext, object: PermissionObject): Pro
 /** The type's port; refuses with FORBIDDEN a type without one, or a caller with no read grant on it. */
 async function readablePort(
   ctx: SecurityContext,
+  recordType: RecordType,
   registration: RecordTypeRegistration | undefined,
 ): Promise<RecordPort> {
-  if (!registration?.port || !(await hasReadGrant(ctx, objectOf(registration)))) {
+  if (
+    !registration?.port ||
+    !(await hasReadGrant(ctx, permissionObjectOf(recordType, registration)))
+  ) {
     throw new ApplicationError("FORBIDDEN", "You cannot read these records.");
   }
   return registration.port;
