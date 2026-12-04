@@ -11,7 +11,7 @@ export interface ManualProcessDeclaration {
    * link naming a record is not found. Without a record, the run is about whoever starts it.
    */
   subject?: { recordType: string };
-  /** The first step shows when the process opens. */
+  /** The first step shows when the process opens; the others follow the results of the steps before. */
   steps: readonly PageStepDeclaration[];
 }
 
@@ -34,13 +34,28 @@ export type ManualVisibility = "in_app";
  */
 export type ManualLayout = "with_navigation" | "full_screen";
 
-/** A step that shows the person running the run one of its module's pages. */
+/**
+ * A step that shows the person running the run one of its module's pages and completes with the
+ * result they give it; the server then shows the step that result leads to.
+ */
 export interface PageStepDeclaration {
   key: string;
   kind: "page";
   /** The id of a page its module declares. */
   page: string;
+  /**
+   * The steps whose results show it, any one entry sufficing, as a run shows one page at a time.
+   * An entry may name a later step, looping back; the first step shows when the run opens anyway.
+   */
+  after?: readonly PageStepAfter[];
+  /** The result codes its page's buttons and lists may give; one no step follows ends the run. */
+  results?: readonly string[];
+  /** The values its result returns: by name, the page state path a list's selection writes, such as `{ jobId: "/selected/jobId" }`. */
+  values?: Readonly<Record<string, string>>;
 }
+
+/** A step whose result shows the step: by key for any of its results, or with `when` for one. */
+export type PageStepAfter = string | { step: string; when?: { result: string } };
 
 /** A screen a page step shows: a spec over the page catalog, checked when Broccoli starts. */
 export interface PageDeclaration {

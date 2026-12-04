@@ -1,7 +1,18 @@
-import { validateSpec } from "@json-render/core";
+import {
+  validateSpec,
+  type VisibilityCondition,
+  VisibilityConditionStrictSchema,
+} from "@json-render/core";
 import { z } from "zod";
 
-import { PAGE_CATALOG, type PageComponent, type RecordListProps } from "./pageCatalog";
+import {
+  PAGE_ACTIONS,
+  PAGE_CATALOG,
+  type PageActionName,
+  type PageComponent,
+  type PagePropsOf,
+} from "./pageCatalog";
+import { isServerFilledPath } from "./pageState";
 
 /** A page's spec, every element a catalog component with checked props, its children filled. */
 export interface PageSpec {
@@ -9,13 +20,23 @@ export interface PageSpec {
   elements: Record<string, PageElement>;
 }
 
-/** One element of a page: a catalog component with its props and the keys of its children. */
-export type PageElement = { children: string[] } & (
-  | { type: "Page"; props: { title: string } }
-  | { type: "Section"; props: { title?: string } }
-  | { type: "Text"; props: { text: string } }
-  | { type: "RecordList"; props: RecordListProps }
-);
+/**
+ * One element of a page: a catalog component with its props, the keys of its children, the action
+ * each of its events runs, and when it shows and repeats over the page's state.
+ */
+export type PageElement = {
+  children: string[];
+  on?: Record<string, PageActionBinding>;
+  visible?: VisibilityCondition;
+  repeat?: { statePath: string; key?: string };
+} & {
+  [Component in PageComponent]: { type: Component; props: PagePropsOf<Component> };
+}[PageComponent];
+
+/** An action an event runs, with its params. */
+export type PageActionBinding = {
+  [Action in PageActionName]: { action: Action; params?: z.infer<(typeof PAGE_ACTIONS)[Action]> };
+}[PageActionName];
 
 /** A parsed page, or the first problem that keeps it from rendering. */
 export type PageSpecParse = { spec: PageSpec; problem: null } | { spec: null; problem: string };
@@ -65,23 +86,23 @@ const elementShape = z
     type: z.string(),
     props: z.unknown(),
     children: z.array(z.string()).default([]),
+    on: z.record(z.string(), z.unknown()).optional(),
+    visible: z.unknown().optional(),
+    repeat: z.unknown().optional(),
   })
   .strict();
 
+const repeatShape = z.object({ statePath: z.string(), key: z.string().optional() }).strict();
+
+const bindingShape = z.object({ action: z.string(), params: z.unknown().optional() }).strict();
+
 /** The element as parsed, or why it was refused, worded to follow "element <key> ". */
 function parseElement(key: string, element: unknown): PageElement | string {
-  if (isRecord(element) && ("on" in element || "watch" in element)) {
-    return "has an action, which pages do not offer yet.";
-  }
-  // Pages hold no state, so a repeat or a condition would never show.
-  if (isRecord(element) && "repeat" in element) return "repeats, which pages do not offer yet.";
-  if (isRecord(element) && "visible" in element) {
-    return "shows on a condition, which pages do not offer yet.";
-  }
+  if (isRecord(element) && "watch" in element) return "watches state, which pages do not offer.";
   if (containsComputed(element)) return "computes a value, which pages do not allow.";
   const shape = elementShape.safeParse(element);
   if (!shape.success) return "is not an element with a type and props.";
-  const { type, props, children } = shape.data;
+  const { type, props, children, on, visible, repeat } = shape.data;
   if (!isComponent(type)) return `is a ${type}, which the page catalog does not offer.`;
   const component = PAGE_CATALOG[type];
   const parsedProps = component.props.safeParse(props);
@@ -92,7 +113,66 @@ function parseElement(key: string, element: unknown): PageElement | string {
   if (!component.takesChildren && children.length > 0) {
     return `is a ${type}, which takes no children.`;
   }
-  return { ...shape.data, props: parsedProps.data } as PageElement;
+  if (visible !== undefined && !VisibilityConditionStrictSchema.safeParse(visible).success) {
+    return "has a visibility condition pages cannot read.";
+  }
+  if (repeat !== undefined && !repeatShape.safeParse(repeat).success) {
+    return "repeats over something other than a state path.";
+  }
+  const bindings = parseBindings(type, on ?? {});
+  if (typeof bindings === "string") return bindings;
+  const parsed = {
+    type,
+    props: parsedProps.data,
+    children,
+    ...(on && { on: bindings }),
+    ...(visible !== undefined && { visible: visible as VisibilityCondition }),
+    ...(repeat !== undefined && { repeat: repeatShape.parse(repeat) }),
+  } as PageElement;
+  const written = writtenPaths(parsed).find(isServerFilledPath);
+  return written ? `writes ${written}, which the server fills.` : parsed;
+}
+
+/** Each event's action, or why one was refused: an event the component does not give, an action pages do not offer, or invalid params. */
+function parseBindings(
+  type: PageComponent,
+  on: Record<string, unknown>,
+): Record<string, PageActionBinding> | string {
+  const bindings: Record<string, PageActionBinding> = {};
+  for (const [event, binding] of Object.entries(on)) {
+    if (!(PAGE_CATALOG[type].events as readonly string[]).includes(event)) {
+      return `handles event ${event}, which a ${type} does not give.`;
+    }
+    const shape = bindingShape.safeParse(binding);
+    if (!shape.success) return "has invalid action params.";
+    const { action, params } = shape.data;
+    if (!Object.hasOwn(PAGE_ACTIONS, action)) {
+      return `runs action ${action}, which pages do not offer.`;
+    }
+    const parsedParams = PAGE_ACTIONS[action as PageActionName].safeParse(params);
+    if (!parsedParams.success) {
+      const path = parsedParams.error.issues[0]?.path.join(".");
+      return path
+        ? `has invalid action params at on.${event}.params.${path}.`
+        : "has invalid action params.";
+    }
+    bindings[event] = {
+      action,
+      ...(params !== undefined && { params: parsedParams.data }),
+    } as PageActionBinding;
+  }
+  return bindings;
+}
+
+/** The state paths an element writes: its list selection and its state actions' paths. */
+function writtenPaths(element: PageElement): string[] {
+  const selection = element.type === "RecordList" ? element.props.selection?.$bindState : undefined;
+  const actionPaths = Object.values(element.on ?? {}).flatMap(({ action, params }) =>
+    action === "result" || !params
+      ? []
+      : [params.statePath, "clearStatePath" in params ? params.clearStatePath : undefined],
+  );
+  return [selection, ...actionPaths].filter((path) => path !== undefined);
 }
 
 function missingChild(elements: Record<string, PageElement>): string | null {

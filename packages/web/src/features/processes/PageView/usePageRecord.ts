@@ -1,0 +1,46 @@
+import { useQuery } from "@apollo/client/react";
+
+import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
+
+import type { ListField } from "./FieldValue";
+import { type LinkedLabels, useLinkedLabels } from "./useLinkedLabels";
+
+/** One record's fields as the viewer may read them, or why they cannot show. */
+export type PageRecord =
+  | { status: "ready"; fields: ListField[]; values: Record<string, unknown>; labels: LinkedLabels }
+  | { status: "loading" | "refused" | "missing" }
+  | { status: "failed"; retry: () => void };
+
+/**
+ * Reads the named fields of one record through the record port, as the viewer: refused without a
+ * read grant on its type, missing when there is no id or the viewer cannot read the record.
+ */
+export function usePageRecord(
+  recordType: string,
+  recordId: string | null | undefined,
+  fieldNames: readonly string[],
+): PageRecord {
+  const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
+  const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
+  const records = useQuery(PageRecordDocument, {
+    variables: { recordType, ids: recordId ? [recordId] : [], fields: [...fieldNames] },
+    skip: !type || !recordId,
+    // A record holds only the fields asked for: kept out of the cache, as a list's rows are.
+    fetchPolicy: "no-cache",
+  });
+  const record = records.data?.recordsByIds[0];
+  const fields = fieldNames.flatMap((name) => type?.fields.find((f) => f.name === name) ?? []);
+  const values = record?.valuesJson as Record<string, unknown> | undefined;
+  const labels = useLinkedLabels(fields, values && [{ values }]);
+
+  if (types.error && !types.data) return { status: "failed", retry: () => void types.refetch() };
+  if (!types.data) return { status: "loading" };
+  if (!type) return { status: "refused" };
+  if (!recordId) return { status: "missing" };
+  if (records.error && !records.data) {
+    return { status: "failed", retry: () => void records.refetch() };
+  }
+  if (!records.data) return { status: "loading" };
+  if (!values) return { status: "missing" };
+  return { status: "ready", fields, values, labels };
+}

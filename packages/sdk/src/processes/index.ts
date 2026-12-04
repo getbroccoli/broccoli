@@ -5,5 +5,6 @@ export type {
   ManualTrigger,
   ManualVisibility,
   PageDeclaration,
+  PageStepAfter,
   PageStepDeclaration,
 } from "./manualProcess";

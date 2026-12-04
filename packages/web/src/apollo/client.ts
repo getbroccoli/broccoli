@@ -49,6 +49,8 @@ export function createApolloClient({
         CustomFieldOption: { keyFields: false },
         // A record field's option id too: two choice fields may each have a `done`.
         FieldOption: { keyFields: false },
+        // A screen run's page has no id: each visit's page replaces the last one's fields.
+        ScreenRunPage: { merge: true },
         // A record's id is unique within its record type only.
         RecordRow: { keyFields: ["recordType", "id"] },
       }),

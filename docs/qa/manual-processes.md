@@ -28,10 +28,21 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] At a phone width (390 px), the header fits on one line, the table scrolls sideways with Truck pinned, and nothing else overflows the page.
 - [ ] Opening another page and coming back shows the board again; the counts noted in setup are unchanged.
 
+## Moving between pages, as Ben
+
+- [ ] On the board, clicking J-1's row shows the "Job" page: its Reference (J-1), a Planned status badge, then Truck ACME 1, Driver Samuel with his photo or initials, and today's Date; the heading has focus.
+- [ ] Back returns to "Jobs today" with focus on the heading; picking J-2 now shows J-2's page, never J-1's.
+- [ ] With the keyboard only: Tab reaches the first cell of each row as a button ("Choose J-1" to a screen reader); Enter opens its page; Tab reaches Back; Enter returns to the board.
+- [ ] At 390 px, the job's fields stack label over value, Back spans the page's width, and nothing overflows.
+- [ ] Pressing a row twice quickly opens one job page; the address stays `/apps/acme.fleet/dispatch` throughout.
+- [ ] With the API stopped, picking a row shows "That did not go through. Try again." above the board; with it running again, picking the row opens the job.
+- [ ] After moving between pages several times, the counts noted in setup are unchanged.
+
 ## As Samuel, an employee
 
 - [ ] Dispatch is in his menu; the board lists only J-1, his, with an empty Truck cell (drivers cannot read trucks); never Ben's J-2 or J-4.
 - [ ] `/apps/acme.fleet/dispatch/<J-1 id>` opens the board; the same with J-2's id, a made-up uuid or `x` shows Page not found.
+- [ ] Picking J-1 shows its page with an empty Truck (drivers cannot read trucks).
 - [ ] `/apps/acme.fleet/nope` and `/apps/acme.garage/dispatch` show Page not found.
 
 ## With navigation
@@ -55,4 +66,4 @@ A manual check that a person opens a module's manual process from the app menu o
 ## Afterwards
 
 - [ ] The counts from setup are unchanged.
-- [ ] The API's log shows "Screen run started" and "Screen run closed" lines with ids only, and "Screen run refused" with `outcome` and, for a known process, its module and process ids, never the text of the link.
+- [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, and "Screen run refused" with `outcome` and, for a known process, its module and process ids, never the text of the link.

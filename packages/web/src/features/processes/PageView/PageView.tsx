@@ -4,14 +4,20 @@ import { PageFailureBoundary, type PageIds } from "./PageFailureBoundary";
 type Props = {
   /** The page's spec as the server sent it, read here before anything renders. */
   spec: unknown;
+  /** The page's starting state as the server sent it. */
+  state: unknown;
+  /** Moves focus to the page's heading once it shows, as after moving on from another page. */
+  focusHeading: boolean;
+  /** Gives the step a result, with the page's state at that moment. */
+  onResult: (result: string, state: unknown) => void;
   ids: PageIds;
 };
 
 /** A page step's page, drawn from its spec over the page catalog; a page that fails shows "This page needs fixing". */
-export function PageView({ spec, ids }: Props) {
+export function PageView({ ids, ...page }: Props) {
   return (
     <PageFailureBoundary ids={ids}>
-      <CheckedPage spec={spec} />
+      <CheckedPage {...page} />
     </PageFailureBoundary>
   );
 }

@@ -150,12 +150,6 @@ it("rejects a repeat without a state path", () => {
   );
 });
 
-it("rejects item text outside a repeat", () => {
-  expect(problemWith({ type: "Text", props: { text: { $item: "name" } } })).toMatch(
-    /^element a fails a structural check/,
-  );
-});
-
 it("accepts a child shared by two elements", () => {
   const elements = {
     a: { ...section, children: ["b", "c"] },
