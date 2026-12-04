@@ -72,6 +72,8 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
     );
   return {
     storeChange: async (ctx, process, change) => {
+      // Before the transaction: the record port reads on its own connection, which a held lock must not wait on.
+      await checkSelections(dependencies, ctx, change);
       try {
         return await transact((tx) => storeChangeIn(dependencies, tx, ctx, process, change));
       } catch (error) {
@@ -151,10 +153,13 @@ async function runActions(
   let subjectId = change.subjectId;
   const created = new Map<number, string>();
   for (const { visit, step } of change.actions) {
-    const params = await actionParams(dependencies, ctx, change, step.action.params, {
-      latestValues,
-      subjectId: run.recordId,
-    });
+    // Entries, not assignments, so a param named `__proto__` stays an own property.
+    const params = Object.fromEntries(
+      Object.entries(step.action.params).map(([name, param]) => [
+        name,
+        resolvedParam(param, latestValues, run.recordId),
+      ]),
+    );
     const registration = dependencies.actions[step.action.name]!;
     const parsed = registration.params.safeParse(params);
     if (!parsed.success) {
@@ -257,23 +262,18 @@ async function subjectOf(
 }
 
 /**
- * The action's params as it reads them: references resolved, and each record a list selection
- * names re-read as the person, so a forged id they cannot read changes nothing.
+ * Re-reads as the person each record a list selection gives an action, so a forged id they cannot
+ * read changes nothing. A selection is a page step's value, which no action changes.
  */
-async function actionParams(
+async function checkSelections(
   { recordTypes }: ScreenRunStoreDependencies,
   ctx: SecurityContext,
   change: PlannedChange,
-  declared: Readonly<Record<string, unknown>>,
-  read: { latestValues: Readonly<Record<string, StepValues>>; subjectId: string },
-): Promise<Record<string, unknown>> {
-  // Entries, not assignments, so a param named `__proto__` stays an own property.
-  const params = Object.entries(declared).map(([name, param]): [string, unknown] => [
-    name,
-    resolvedParam(param, read.latestValues, read.subjectId),
-  ]);
-  for (const [index, [, value]] of params.entries()) {
-    const recordType = selectedRecordTypeOf(Object.values(declared)[index], change.steps);
+): Promise<void> {
+  for (const param of change.actions.flatMap(({ step }) => Object.values(step.action.params))) {
+    const recordType = selectedRecordTypeOf(param, change.steps);
+    // A selection is a `$step` reference, which never reads the subject.
+    const value = recordType && resolvedParam(param, change.latestValues, "");
     if (
       recordType &&
       typeof value === "string" &&
@@ -284,7 +284,6 @@ async function actionParams(
       ]);
     }
   }
-  return Object.fromEntries(params);
 }
 
 async function readable(
