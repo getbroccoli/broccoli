@@ -9,6 +9,7 @@ import {
   expect,
   OWNER,
   signedIn,
+  SYSTEM,
   test,
 } from "#test/support";
 
@@ -104,6 +105,48 @@ test("reads only records allowed by the record type's own rule", async ({ orm })
 
   expect(records).toEqual(
     new Map([["example-1", { id: "example-1", title: "Allowed", __typename: "Example" }]]),
+  );
+});
+
+test("history returns only the rows and values exposed by the record port", async ({ orm }) => {
+  const shown = { id: "first", title: "First", values: { title: "First" } };
+  const hidden = { id: "second", title: "Second", values: { title: "Second" } };
+  const reader = createRecordHistoryReaderService(orm, {
+    example: {
+      ...EXAMPLE_REGISTRATION,
+      graphqlType: "RecordRow",
+      permissions: { object: "example", editableFields: [] },
+      subjectsOf: () =>
+        Promise.resolve(
+          new Map([
+            [shown.id, "public"],
+            [hidden.id, "public"],
+          ]),
+        ),
+      loadRecords: () =>
+        Promise.resolve(
+          new Map<string, unknown>([
+            [shown.id, { ...shown, values: { ...shown.values, note: "Internal" } }],
+            [hidden.id, hidden],
+          ]),
+        ),
+      port: {
+        label: "Example",
+        labelPlural: "Examples",
+        title: "title",
+        fields: [{ name: "title", label: "Title", kind: "text" }],
+        list: () => {
+          throw new Error("Unexpected list");
+        },
+        read: () => Promise.resolve(new Map([[shown.id, shown]])),
+      },
+    },
+  });
+
+  const records = await reader.readRecords(SYSTEM, "example", [shown.id, hidden.id]);
+
+  expect(records).toEqual(
+    new Map([[shown.id, { ...shown, __typename: "RecordRow", recordType: "example" }]]),
   );
 });
 

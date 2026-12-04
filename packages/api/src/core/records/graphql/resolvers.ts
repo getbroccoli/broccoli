@@ -107,7 +107,13 @@ export function createResolvers(
       recordType: ({ recordType }) => publicRecordType(recordType),
       valuesJson: ({ values }) => values,
       history: (row, { first, after }, context) =>
-        histories(context).load({ recordType: row.recordType, recordId: row.id, first, after }),
+        // The field's default page size when a client sends null.
+        histories(context).load({
+          recordType: row.recordType,
+          recordId: row.id,
+          first: first ?? 50,
+          after,
+        }),
       access: (row, _args, context) =>
         access(context).load({ recordType: row.recordType, recordId: row.id }),
     },
@@ -142,46 +148,64 @@ function accessLoader(reader: RecordHistoryReaderService) {
   );
 }
 
-/** `RecordRow.history`: one read per record type and page arguments, however many rows a page holds. */
+/** The most history lines one request's `RecordRow.history` selections may ask for, as one history page may. */
+const HISTORY_LINES_MAX = 10_000;
+
+/**
+ * `RecordRow.history`: one read per record type and page arguments, however many rows a page
+ * holds. One allowance per request: each distinct page counts its `first` lines once, and asking
+ * for more than the allowance is refused before any history is read.
+ */
 function historyLoader(reader: RecordHistoryReaderService) {
-  return perRequest(
-    (context) =>
-      new DataLoader<HistoryKey, Connection<HistoryLine>, string>(
-        async (keys) => {
-          const found = new Map<string, Connection<HistoryLine>>();
-          for (const ofPage of Map.groupBy(keys, (key) =>
-            historyKeyOf({ ...key, recordId: "" }),
-          ).values()) {
-            const { recordType, first, after } = ofPage[0]!;
-            const ids = ofPage.map(({ recordId }) => recordId);
-            const pages = await reader.readHistories(context.getActor(), recordType, ids, {
-              first: first ?? undefined,
+  return perRequest((context) => {
+    let allowance = HISTORY_LINES_MAX;
+    return new DataLoader<HistoryKey, Connection<HistoryLine>, string>(
+      async (keys) => {
+        const pages = [
+          ...Map.groupBy(keys, (key) => historyKeyOf({ ...key, recordId: "" })).values(),
+        ];
+        // A page size out of range is refused as its own error, so it spends nothing.
+        const asked = keys
+          .filter(({ first }) => first >= 1 && first <= HISTORY_LINES_MAX)
+          .reduce((sum, { first }) => sum + first, 0);
+        if (asked > allowance) {
+          return keys.map(() => invalidInput([{ field: "first", code: "out_of_range" }]));
+        }
+        allowance -= asked;
+        const found = new Map<string, Connection<HistoryLine> | Error>();
+        for (const page of pages) {
+          const { recordType, first, after } = page[0]!;
+          const ids = page.map(({ recordId }) => recordId);
+          try {
+            const read = await reader.readHistories(context.getActor(), recordType, ids, {
+              first,
               after,
             });
-            for (const [recordId, page] of pages) {
-              found.set(historyKeyOf({ recordType, recordId, first, after }), page);
+            for (const [recordId, connection] of read) {
+              found.set(historyKeyOf({ recordType, recordId, first, after }), connection);
             }
+          } catch (error) {
+            // An invalid page refuses only the selections that asked for it.
+            for (const key of page) found.set(historyKeyOf(key), error as Error);
           }
-          // A row the caller may not read the history of is refused, as `recordHistory` refuses it.
-          return keys.map(
-            (key) =>
-              found.get(historyKeyOf(key)) ??
-              new ApplicationError("FORBIDDEN", "You cannot read this history."),
-          );
-        },
-        { cacheKeyFn: historyKeyOf },
-      ),
-  );
+        }
+        // A row the caller may not read the history of is refused, as `recordHistory` refuses it.
+        return keys.map(
+          (key) =>
+            found.get(historyKeyOf(key)) ??
+            new ApplicationError("FORBIDDEN", "You cannot read this history."),
+        );
+      },
+      { cacheKeyFn: historyKeyOf },
+    );
+  });
 }
 
 /** One record's history page, as `RecordRow.history` asks for it. */
-type HistoryKey = RecordKey & {
-  first: number | null | undefined;
-  after: string | null | undefined;
-};
+type HistoryKey = RecordKey & { first: number; after: string | null | undefined };
 
 function historyKeyOf({ recordType, recordId, first, after }: HistoryKey): string {
-  return JSON.stringify([recordType, first ?? null, after ?? null, recordId]);
+  return JSON.stringify([recordType, first, after ?? null, recordId]);
 }
 
 /**

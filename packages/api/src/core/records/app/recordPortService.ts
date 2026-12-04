@@ -81,22 +81,49 @@ export function createRecordPortService(registry: RecordTypeRegistry): RecordPor
       };
     },
     readRecordsByIds: async (ctx, recordType, ids, fields) => {
+      if (ids.length > IDS_MAX) throw invalidInput([{ field: "ids", code: "too_many" }]);
       const registration = registrationOf(registry, recordType);
       const port = await readablePort(ctx, registration);
-      const shown = shownFields(port, fields);
-      const canonical = [...new Set(ids.flatMap((id) => registration!.canonicalId(id) ?? []))];
-      const found =
-        canonical.length > 0 ? await port.read(ctx, canonical) : new Map<string, PortRecord>();
-      return canonical.flatMap((id) => {
-        const record = found.get(id);
-        return record ? [rowOf(recordType, record, shown)] : [];
-      });
+      const source = { recordType, registration: registration!, port };
+      return readPortRows(ctx, source, ids, shownFields(port, fields));
     },
   };
 }
 
 /** The most records a page holds, so a screen's page stays one bounded read. */
 const PAGE_SIZE_MAX = 100;
+
+/** A ported record type: its id, its registration and the registration's port. */
+interface PortSource {
+  recordType: RecordType;
+  registration: RecordTypeRegistration;
+  port: RecordPort;
+}
+
+/** The most ids one read by ids takes, as for employees. */
+const IDS_MAX = 1_000;
+
+/** The most field names one read takes, counted before repeats are dropped. */
+const FIELDS_MAX = 100;
+
+/**
+ * The rows of a ported type among these ids that its port's checked read returns, each once, in
+ * their order, with the `shown` fields' values, null when empty; malformed ids are left out.
+ */
+export async function readPortRows(
+  ctx: SecurityContext,
+  { recordType, registration, port }: PortSource,
+  ids: readonly string[],
+  shown: readonly string[],
+): Promise<RecordRow[]> {
+  const canonical = [...new Set(ids.flatMap((id) => registration.canonicalId(id) ?? []))];
+  const found =
+    canonical.length > 0 ? await port.read(ctx, canonical) : new Map<string, PortRecord>();
+  return canonical.flatMap((id) => {
+    const record = found.get(id);
+    return record ? [rowOf(recordType, record, shown)] : [];
+  });
+}
 
 /** The permission object whose read grants show the type: scoped types' own, or the one the port names. */
 function objectOf(registration: RecordTypeRegistration): PermissionObject {
@@ -124,10 +151,11 @@ async function readablePort(
 function shownFields(port: RecordPort, fields: readonly string[] | null | undefined): string[] {
   const names = port.fields.map(({ name }) => name);
   if (!fields) return names;
+  if (fields.length > FIELDS_MAX) throw invalidInput([{ field: "fields", code: "too_many" }]);
   if (fields.some((field) => !names.includes(field))) {
     throw invalidInput([{ field: "fields", code: "invalid" }]);
   }
-  return [...fields];
+  return [...new Set(fields)];
 }
 
 function rowOf(recordType: RecordType, record: PortRecord, fields: readonly string[]): RecordRow {

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { onTestFinished } from "vitest";
+import { recordsHandle } from "@broccoli/api/testing";
 import { seedJob, seedTruck } from "@broccoli/module-fleet/testing";
 
 import {
@@ -9,7 +10,9 @@ import {
   fleetJobs,
   fleetTest as test,
   signInEmployee,
+  SYSTEM,
   test as baseTest,
+  testTransactor,
 } from "#test/support";
 
 test("describes only the record types the caller may read", async ({ env }) => {
@@ -103,6 +106,24 @@ test("refuses a driver who asks to list trucks", async ({ env }) => {
   });
 });
 
+test("refuses more than 1,000 record ids before removing repeats", async ({ env }) => {
+  await env.seed.owner();
+  const sam = await signInEmployee(env, "Sam");
+  const ids = Array<string>(1001).fill(missingId);
+
+  const response = await sam.browser.graphql(
+    `query($ids: [ID!]!) { recordsByIds(recordType: "acme.fleet.Job", ids: $ids) { id } }`,
+    { ids },
+  );
+
+  expect(await response.json()).toMatchObject({
+    data: null,
+    errors: [
+      { extensions: { code: "INVALID_INPUT", fieldErrors: [{ field: "ids", code: "too_many" }] } },
+    ],
+  });
+});
+
 test("lists every driver's jobs for an admin", async ({ env }) => {
   const { admin, own, other, unassigned } = await fleetJobs(env);
 
@@ -190,6 +211,33 @@ test("refuses a page of more than one hundred jobs", async ({ env }) => {
   });
 });
 
+test.for([
+  {
+    name: "records",
+    selection: 'records(recordType: "acme.fleet.Job", fields: $fields) { edges { node { id } } }',
+  },
+  {
+    name: "recordsByIds",
+    selection:
+      'recordsByIds(recordType: "acme.fleet.Job", ids: ["00000000-0000-4000-8000-000000000001"], fields: $fields) { id }',
+  },
+])("$name refuses more than 100 fields before removing repeats", async ({ selection }, { env }) => {
+  const { browser } = await env.signInAsOwner();
+
+  const response = await browser.graphql(`query($fields: [String!]!) { ${selection} }`, {
+    fields: Array<string>(101).fill("status"),
+  });
+
+  expect(await response.json()).toMatchObject({
+    data: null,
+    errors: [
+      {
+        extensions: { code: "INVALID_INPUT", fieldErrors: [{ field: "fields", code: "too_many" }] },
+      },
+    ],
+  });
+});
+
 test("names the fields argument when a requested job field is unknown", async ({ env }) => {
   await env.seed.owner();
   const sam = await signInEmployee(env, "Sam");
@@ -234,17 +282,37 @@ test("resetting the demo workspace removes its jobs and trucks", async ({ env })
   const driver = await env.seed.employee();
   const truckId = await seedTruck(database.orm, { plate: "ACME 1" });
   const date = "2026-12-04";
-  await seedJob(database.orm, { reference: "J-1", date, driverId: driver.id, truckId });
+  const jobId = await seedJob(database.orm, {
+    reference: "J-1",
+    date,
+    driverId: driver.id,
+    truckId,
+  });
   await seedJob(database.orm, { reference: "J-2", date, truckId });
+  await testTransactor(database.orm)(async (tx) => {
+    const records = recordsHandle(database.orm).trusted(tx);
+    for (const [recordType, recordId, field, newValue] of [
+      ["acme.fleet.Job", jobId, "reference", "J-1"],
+      ["acme.fleet.Truck", truckId, "plate", "ACME 1"],
+    ] as const) {
+      await records.appendHistory(SYSTEM, {
+        recordType,
+        operation: "CREATED",
+        cause: { kind: "EDITED_DIRECTLY" },
+        records: [{ recordId, changes: [{ field, oldValue: null, newValue }] }],
+      });
+    }
+  });
 
   const response = await browser.post("/api/auth/setup/demo/reset", undefined);
 
   expect(response.status).toBe(200);
   const remaining = await database.orm.execute(sql`
     select (select count(*)::int from fleet_jobs) as jobs,
-           (select count(*)::int from fleet_trucks) as trucks
+           (select count(*)::int from fleet_trucks) as trucks,
+           (select count(*)::int from record_history where record_type in ('acme.fleet.Job', 'acme.fleet.Truck')) as history
   `);
-  expect(remaining.rows).toEqual([{ jobs: 0, trucks: 0 }]);
+  expect(remaining.rows).toEqual([{ jobs: 0, trucks: 0, history: 0 }]);
 });
 
 baseTest("a build without the fleet lists no record types for an admin", async ({ env }) => {

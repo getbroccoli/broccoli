@@ -148,11 +148,8 @@ function createModeLoader(
       const modes = new Map<string, WriteMode>();
       for (const [recordType, group] of Map.groupBy(keys, (key) => key.recordType)) {
         const employeeIds = group.map((key) => key.employeeId);
-        // A record type this build does not register has nothing to create, whatever the grants say.
-        const parsed = parseRecordType(recordType);
-        if (!parsed || !registrationOf(recordTypes, parsed)) continue;
-        // A built-in record type's permission object has its stored name.
-        const object = parsed as PermissionObject;
+        const object = createObjectOf(recordTypes, recordType);
+        if (!object) continue;
         const found = await writeModes.writeModes(ctx, object, "create", employeeIds);
         for (const [employeeId, mode] of found) modes.set(keyOf({ recordType, employeeId }), mode);
       }
@@ -161,6 +158,22 @@ function createModeLoader(
     },
     { cacheKeyFn: keyOf },
   );
+}
+
+/**
+ * The permission object a create of this public record type id is checked on: a scoped type's
+ * own, else the one its port names, else its stored id, as a built-in's object is named. A type
+ * this build does not register has nothing to create, whatever the grants say: null.
+ */
+function createObjectOf(
+  recordTypes: RecordTypeRegistry,
+  publicId: string,
+): PermissionObject | null {
+  const recordType = parseRecordType(publicId);
+  const registration = recordType && registrationOf(recordTypes, recordType);
+  if (!registration) return null;
+  if ("permissions" in registration) return registration.permissions.object;
+  return registration.port?.object ?? (recordType as PermissionObject);
 }
 
 /** A person and a record type to create about them. */

@@ -13,6 +13,7 @@ import type {
 import { findUserEmails } from "../db";
 import { type GuardedFieldChange, registrationOf, withoutReasonGuard } from "../domain";
 import { createRecordHistoryService, type HistoryPageArgs } from "./recordHistoryService";
+import { readPortRows } from "./recordPortService";
 
 /** Reads the history of a record of any type, its records and their access, for whoever its type allows. */
 export interface RecordHistoryReaderService {
@@ -74,7 +75,7 @@ export type VisibleHistoryLine = Omit<HistoryLine, "changes"> & { changes: Visib
 
 /**
  * A record as `RecordChange.record` returns it, marked with its GraphQL type; a `RecordRow`, which
- * several record types share, also with its record type.
+ * several record types share, also with its record type, as the port reads it.
  */
 export type LoadedRecord = { __typename: string; id: string; recordType?: RecordType };
 
@@ -130,6 +131,13 @@ export function createRecordHistoryReaderService(
     },
     readRecords: async (ctx, recordType, ids) => {
       const registration = requireRegistration(recordType);
+      // A row is shown as the port's checked read shows it, every field, as `recordsByIds` does.
+      const { port } = registration;
+      if (registration.graphqlType === "RecordRow" && port) {
+        const fields = port.fields.map(({ name }) => name);
+        const rows = await readPortRows(ctx, { recordType, registration, port }, ids, fields);
+        return new Map(rows.map((row) => [row.id, { ...row, __typename: "RecordRow" }]));
+      }
       const [isReadable, records] = await Promise.all([
         readableAmong(ctx, registration, ids),
         registration.loadRecords(ids),
@@ -139,11 +147,7 @@ export function createRecordHistoryReaderService(
           .filter(([id]) => isReadable(id))
           .map(([id, record]) => [
             id,
-            {
-              ...(record as { id: string }),
-              __typename: registration.graphqlType,
-              ...(registration.graphqlType === "RecordRow" && { recordType }),
-            },
+            { ...(record as { id: string }), __typename: registration.graphqlType },
           ]),
       );
     },
