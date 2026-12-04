@@ -6,6 +6,7 @@ import {
   type ProcessDefinition,
   type StoredProcessDefinition,
 } from "./processDefinition";
+import { fieldsOfRule } from "./assigneeRule";
 
 /** The record types a definition runs on, and the date and employee fields of theirs it reads. */
 export interface RecordFieldUses {
@@ -73,9 +74,5 @@ function employeeFieldsOf(
   if (step.kind === "action") {
     return actions[step.action.name]?.employeeFieldsOf?.(step.action.params) ?? [];
   }
-  const fields: string[] = [];
-  for (let rule = step.task.assignee as AssigneeRule | undefined; rule; rule = rule.otherwise) {
-    if (rule.kind === "record_employee") fields.push(rule.field);
-  }
-  return fields;
+  return fieldsOfRule(step.task.assignee as AssigneeRule);
 }

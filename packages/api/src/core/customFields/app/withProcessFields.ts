@@ -54,7 +54,7 @@ export function withProcessFields(
 }
 
 /** The date and employee fields processes may name on a host with these active custom fields. */
-export function processFieldsOf(
+function processFieldsOf(
   capabilities: RecordProcessCapabilities,
   active: readonly CustomField[],
 ): { dateFields: string[]; employeeFields: string[] } {
