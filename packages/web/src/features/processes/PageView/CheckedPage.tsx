@@ -22,7 +22,7 @@ export function CheckedPage({ spec, state, focusHeading, onResult }: Props) {
   useEffect(() => {
     const focusLost = document.activeElement === null || document.activeElement === document.body;
     if (focusHeading && focusLost) {
-      container.current?.querySelector("h1")?.focus({ preventScroll: true });
+      container.current?.querySelector("h1")?.focus();
     }
   }, [focusHeading]);
   const parsed = parsePageSpec(spec);

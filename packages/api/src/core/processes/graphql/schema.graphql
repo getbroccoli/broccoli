@@ -84,9 +84,9 @@ type Mutation {
 type ProcessesMutations {
   """
   Opens a manual process for the signed-in person and shows its first page, keeping the screen run
-  in memory only: nothing is stored. Opening a 21st run drops the person's oldest open one. Not found
-  for a process the build does not run, a record the person cannot read, or a record for a process
-  without a subject record type.
+  in memory only: nothing is stored. Opening a 21st run drops the person's least recently used one.
+  Not found for a process the build does not run, a record the person cannot read, or a record for a
+  process without a subject record type.
   """
   startScreenRun(input: ScreenRunStartInput!): ScreenRunStartPayload!
   """
@@ -117,7 +117,7 @@ type ScreenRunStartPayload {
 
 union ScreenRunStartError = NotFoundError
 
-"A run of a manual process that the server keeps in memory and never stores; it ends when closed or after a day idle."
+"A run of a manual process that the server keeps in memory and never stores; it ends on a result no step follows, when closed, after a day idle, or when dropped for the person's newer runs."
 type ScreenRun {
   id: ID!
   process: ManualProcess!

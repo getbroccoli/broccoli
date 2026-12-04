@@ -53,7 +53,8 @@ const MAX_DEPTH = 8;
 
 /**
  * Reads a page's spec (json-render's flat spec over the page catalog) and checks it renders: known
- * components with valid props, children that exist, no actions or computed values, and its size.
+ * components with valid props, children that exist, events bound to the actions pages offer, no
+ * computed values or state watchers, and its size.
  */
 export function parsePageSpec(input: unknown): PageSpecParse {
   const shape = specShape.safeParse(input);
@@ -117,12 +118,11 @@ function parseElement(key: string, element: unknown): PageElement | string {
   if (!component.takesChildren && children.length > 0) {
     return `is a ${type}, which takes no children.`;
   }
-  if (visible !== undefined && !VisibilityConditionStrictSchema.safeParse(visible).success) {
-    return "has a visibility condition pages cannot read.";
-  }
-  if (repeat !== undefined && !repeatShape.safeParse(repeat).success) {
-    return "repeats over something other than a state path.";
-  }
+  const parsedVisible =
+    visible === undefined ? undefined : VisibilityConditionStrictSchema.safeParse(visible);
+  if (parsedVisible?.success === false) return "has a visibility condition pages cannot read.";
+  const parsedRepeat = repeat === undefined ? undefined : repeatShape.safeParse(repeat);
+  if (parsedRepeat?.success === false) return "repeats over something other than a state path.";
   const bindings = parseBindings(type, on ?? {});
   if (typeof bindings === "string") return bindings;
   const parsed = {
@@ -130,8 +130,8 @@ function parseElement(key: string, element: unknown): PageElement | string {
     props: parsedProps.data,
     children,
     ...(on && { on: bindings }),
-    ...(visible !== undefined && { visible: visible as VisibilityCondition }),
-    ...(repeat !== undefined && { repeat: repeatShape.parse(repeat) }),
+    ...(parsedVisible && { visible: parsedVisible.data }),
+    ...(parsedRepeat && { repeat: parsedRepeat.data }),
   } as PageElement;
   const written = writtenPaths(parsed).find(isServerFilledPath);
   return written ? `writes ${written}, which the server fills.` : parsed;

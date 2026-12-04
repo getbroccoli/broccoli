@@ -83,7 +83,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: ["select"],
     description:
-      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id to `selection`, then runs `on.select`'s action.",
+      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id to `selection` when it has one, then runs `on.select`'s action when bound.",
   },
   RecordDetail: {
     props: z.object({ ...recordSchema, fields: fieldNamesSchema }).strict(),

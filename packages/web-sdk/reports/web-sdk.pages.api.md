@@ -8,9 +8,6 @@ import { VisibilityCondition } from '@json-render/core';
 import { z } from 'zod';
 
 // @public
-export function isServerFilledPath(path: string): boolean;
-
-// @public
 export const PAGE_ACTIONS: {
     readonly result: z.ZodObject<{
         code: z.ZodString;
@@ -85,7 +82,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["select"];
-        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id to `selection`, then runs `on.select`'s action.";
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id to `selection` when it has one, then runs `on.select`'s action when bound.";
     };
     readonly RecordDetail: {
         readonly props: z.ZodObject<{

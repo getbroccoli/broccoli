@@ -122,10 +122,12 @@ function resultsGiven(spec: PageSpec): { element: string; code: string }[] {
   );
 }
 
-/** The record types whose ids a page's list selections write, by state path, in element order. */
+/** The record types whose ids a page's shown list selections write, by state path, in element order. */
 function selectionsOf(spec: PageSpec): Map<string, string[]> {
+  const shown = shownKeys(spec);
   const typesByPath = new Map<string, string[]>();
-  for (const element of Object.values(spec.elements)) {
+  for (const [key, element] of Object.entries(spec.elements)) {
+    if (!shown.has(key)) continue;
     if (element.type !== "RecordList" || !element.props.selection) continue;
     const path = element.props.selection.$bindState;
     const types = typesByPath.get(path) ?? [];
@@ -134,4 +136,17 @@ function selectionsOf(spec: PageSpec): Map<string, string[]> {
     }
   }
   return typesByPath;
+}
+
+/** The keys of the elements a page shows: its root and, through their children, those under it. */
+function shownKeys({ root, elements }: PageSpec): Set<string> {
+  const shown = new Set<string>();
+  const pending = [root];
+  while (pending.length > 0) {
+    const key = pending.pop()!;
+    if (shown.has(key)) continue;
+    shown.add(key);
+    pending.push(...(elements[key]?.children ?? []));
+  }
+  return shown;
 }

@@ -250,24 +250,28 @@ The list reads `records` as Ana. She picks J-1, and the page sends its result wi
 }
 ```
 
-The server checks the visit is the run's open one and Ana's, that the board offers `open`, and that `jobId` is a job id; it keeps the visit's result and values and opens visit 2 at the job page, whose components read `/steps/board/values/jobId`:
+The server checks the visit is the run's open one and Ana's, that the board offers `open`, and that `jobId` has the form of a job id, which it stores in its canonical form; whether the job exists and Ana may read it is up to the next page, whose components read it as her. It keeps the visit's result and values and opens visit 2 at the job page, whose components read `/steps/board/values/jobId`:
 
 ```json
 {
-  "page": {
-    "visit": 2,
-    "stepKey": "job",
-    "title": "Job",
-    "stateJson": {
-      "run": { "subject": null },
-      "me": "ana",
-      "steps": { "board": { "values": { "jobId": "j1" } } }
+  "screenRun": {
+    "id": "run-1",
+    "page": {
+      "visit": 2,
+      "stepKey": "job",
+      "title": "Job",
+      "stateJson": {
+        "run": { "subject": null },
+        "me": "ana",
+        "steps": { "board": { "values": { "jobId": "j1" } } }
+      }
     }
-  }
+  },
+  "endedScreenRunId": null
 }
 ```
 
-`back` opens visit 3 at the board; picking J-2 there opens visit 4, whose state holds the board's latest value, `j2`. Leaving the page closes the run (`processes.closeScreenRun`); a run idle for a day is dropped.
+`back` opens visit 3 at the board; picking J-2 there opens visit 4, whose state holds the board's latest value, `j2`. Leaving the page closes the run (`processes.closeScreenRun`); a run idle for a day is dropped, and so is a person's least recently used one beyond their 20.
 
 ## Rules
 
@@ -286,7 +290,7 @@ The server checks the visit is the run's open one and Ana's, that the board offe
 - A definition may name an outcome step (`"outcome": { "step": "decide", "labels": { "rejected": "Rejected" } }`), a task step asking for a result; its result is the run's outcome, read as its label. When a run finishes or is cancelled, processes publishes `processes.run_ended` before the commit, with the outcome and who gave it.
 - A task step may name who asked for its task from the trigger event (`"askedBy": { "kind": "event_employee", "field": "requesterEmployeeId" }`), and its title and description may name the event's fields (`{event.title}`). A process whose subject is `from_event` runs on the record each event names, for an event whose registration names the payload field holding the record type, such as `approvals.approval_requested`'s `recordType`; it starts only from its event. It may name employee fields only when its `when` lists record types (`in` on that field) that all list them.
 - A manual process starts when a signed-in person opens it; any signed-in person may. Startup refuses, naming the module and its process, page or element, a process whose key is not lowercase letters, digits and hyphens, that is not `in_app`, has a menu position GraphQL's `Int` cannot carry, has no steps, or shows a page its module does not declare; a page whose catalog range excludes the web SDK's, or whose spec the page catalog refuses (unknown components, invalid props, missing children or one named twice by a parent, `watch`, `$computed`, more than 100 elements declared or shown, or more than 8 levels), or whose `Page` heading differs from its title; and a subject or `RecordList` naming a record type with no port in the module or a module it depends on, a field the port does not describe, a condition the port's list parsing refuses, or `$today` on a field that is not a date. A link naming a record the person cannot read, a missing or malformed one, a process the build does not run, or a record for a process without a subject record type is not found. Opening, reading and leaving store no run, history line or task.
-- A page step's `after` entries name the steps whose results show it, any one entry sufficing; an entry may name a later step, looping back, and the first step shows when the run opens anyway. Startup also refuses two steps with one key, a step that is not a page step (a loop of them first, as "loop without a page step"), an entry naming a step the process does not have or a result its step does not offer, a result two steps follow, a page giving a result its step does not offer, and a value whose state path no list on the step's page selects into, or lists of two record types do. A result no step follows ends the run. Pages may run only `result` and json-render's state actions (`setState`, `pushState`, `removeState`, `validateForm`), on the events their components give (a `Button`'s `press`, a `RecordList`'s `select`), and may not write `/run`, `/me` or `/steps`, which the server fills; `visible` and `repeat` read the page's state. A `RecordDetail`, `Field` or `Status` names a record type and fields its port describes, a `Status` a choice field.
+- A page step's `after` entries name the steps whose results show it, any one entry sufficing; an entry may name a later step, looping back, and the first step shows when the run opens anyway. Startup also refuses two steps with one key, a step that is not a page step (a loop of them first, as "loop without a page step"), an entry naming a step the process does not have or a result its step does not offer, a result two steps follow, a page giving a result its step does not offer, and a value whose state path no list the step's page shows selects into, or lists of two record types do. A result no step follows ends the run. Pages may run only `result` and json-render's state actions (`setState`, `pushState`, `removeState`, `validateForm`), on the events their components give (a `Button`'s `press`, a `RecordList`'s `select`), and may not write `/run`, `/me` or `/steps`, which the server fills; `visible` and `repeat` read the page's state. A `RecordDetail`, `Field` or `Status` names a record type and fields its port describes, a `Status` a choice field.
 - Only the person who opened a screen run gives its results, only to its open visit: another person's run, or a closed or dropped one, is not found; a visit already answered, a result that would open a 1,001st visit, or values that would make the run keep more than 128 KiB of record ids, is a conflict; a result the step does not offer, or a value that is not an id of its record type, is invalid input. A refused result changes nothing. Each visit keeps its result and values; a step's values on later pages are those of its latest visit. A result keeps the run from going idle.
 
 ## Data model

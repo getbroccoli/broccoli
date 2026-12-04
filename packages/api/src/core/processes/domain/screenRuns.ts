@@ -140,18 +140,17 @@ export function createScreenRuns({ now, newId, canonicalId }: ScreenRunsDependen
       const values = valuesOf(visit.step, given.state, canonicalId);
       if (typeof values === "string") return { outcome: "value_refused", value: values };
       const nextKey = visit.step.next[given.result]!;
-      if (nextKey !== null && visit.number >= MAX_VISITS_PER_SCREEN_RUN) {
-        return { outcome: "visit_limit_reached" };
+      if (nextKey === null) {
+        drop(id);
+        return { outcome: "screen_run_ended", screenRunId: id };
       }
+      if (visit.number >= MAX_VISITS_PER_SCREEN_RUN) return { outcome: "visit_limit_reached" };
+      // A run the result ends keeps nothing, so only a run that goes on counts its values.
       const retainedBytes = run.retainedBytes + bytesOf(values);
       if (retainedBytes > MAX_RETAINED_VALUE_BYTES) return { outcome: "value_limit_reached" };
       run.retainedBytes = retainedBytes;
       visit.result = given.result;
       visit.values = values;
-      if (nextKey === null) {
-        drop(id);
-        return { outcome: "screen_run_ended", screenRunId: id };
-      }
       use(id, run);
       const next = run.steps.find(({ key }) => key === nextKey)!;
       return { outcome: "visit_opened", visit: openVisit(id, run, next) };
@@ -192,8 +191,8 @@ function openVisit(id: string, run: ScreenRun, step: CheckedPageStep): OpenVisit
 
 /** Each visited step's values come from its latest visit, as later visits overwrite earlier ones. */
 function stateOf({ subjectId, employeeId, visits }: ScreenRun): PageState {
-  const steps: PageState["steps"] = {};
-  for (const { step, values } of visits) steps[step.key] = { values };
+  // Entries, not assignments, so a step keyed `__proto__` stays an own property.
+  const steps = Object.fromEntries(visits.map(({ step, values }) => [step.key, { values }]));
   return { run: { subject: subjectId }, me: employeeId, steps };
 }
 
@@ -206,18 +205,19 @@ function valuesOf(
   state: unknown,
   canonicalId: ScreenRunsDependencies["canonicalId"],
 ): Record<string, string | null> | string {
-  const values: Record<string, string | null> = {};
+  // Entries, not assignments, so a value named `__proto__` stays an own property.
+  const values: [string, string | null][] = [];
   for (const [name, { path, recordType }] of Object.entries(step.values)) {
     const value = stateValueAt(state, path);
     if (value === undefined || value === null) {
-      values[name] = null;
+      values.push([name, null]);
       continue;
     }
     const id = typeof value === "string" ? canonicalId(recordType, value) : null;
     if (id === null) return name;
-    values[name] = id;
+    values.push([name, id]);
   }
-  return values;
+  return Object.fromEntries(values);
 }
 
 function bytesOf(values: Record<string, string | null>): number {

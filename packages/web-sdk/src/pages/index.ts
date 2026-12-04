@@ -1,7 +1,7 @@
 // Public values.
 export { PAGE_ACTIONS, PAGE_CATALOG, PAGE_CATALOG_VERSION } from "./pageCatalog";
 export { parsePageSpec } from "./parsePageSpec";
-export { isServerFilledPath, stateValueAt } from "./pageState";
+export { stateValueAt } from "./pageState";
 export { portFilterOf } from "./portFilterOf";
 
 // Public types.

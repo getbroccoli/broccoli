@@ -34,11 +34,19 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
       if (openedId) retainScreenRun(cache, openedId);
     },
   });
-  const [submit, submitted] = usePayloadMutation(SubmitScreenRunResultDocument);
   // One result at a time: a row's click is no control the fieldset disables.
   const submitting = useRef(false);
   // The run a result ended, which the server already dropped.
   const endedId = useRef<string | null>(null);
+  // The run the page left, which a late response must not bring back.
+  const leftId = useRef<string | null>(null);
+  const [submit, submitted] = usePayloadMutation(SubmitScreenRunResultDocument, {
+    // A response that comes after the page left would write its run back: it goes again.
+    update: (cache, { data }) => {
+      const movedId = data?.processes.submitScreenRunResult.screenRun?.id;
+      if (movedId && movedId === leftId.current) evictScreenRun(cache, movedId);
+    },
+  });
   const [close] = usePayloadMutation(CloseScreenRunDocument);
   const screenRunId = started.data?.processes.startScreenRun.screenRun?.id;
   // The open visit's page, as the latest start or result wrote it to the cache.
@@ -53,6 +61,7 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
     let openedId: string | null = null;
     // Its page leaves the cache even when the server no longer has the run, as after a day idle.
     const closeRun = (id: string) => {
+      leftId.current = id;
       evictScreenRun(cache, id);
       if (id !== endedId.current)
         void close({ variables: { input: { id } } }).catch(() => undefined);
@@ -75,9 +84,6 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
   if (started.payloadError?.__typename === "NotFoundError") throw notFound();
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- Apollo's errors are Error instances typed as ErrorLike.
   if (started.error && !started.payloadError) throw started.error;
-  // A run dropped after a day idle is as gone as one never opened.
-  // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
-  if (submitted.payloadError?.__typename === "NotFoundError") throw notFound();
   // Navigating as the page draws, not when the response comes, so a person who left stays where they went.
   if (submitted.data?.processes.submitScreenRunResult.endedScreenRunId) return <Navigate to="/" />;
   if (!screenRunId || !complete) return null;
@@ -95,11 +101,12 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
       .finally(() => (submitting.current = false));
   };
   const failed = submitted.error ?? submitted.payloadError;
-  // A visit already answered, as when a response was lost, cannot be answered again: only a fresh run moves on.
-  const failure =
-    submitted.payloadError?.__typename === "ConflictError"
-      ? t("processes.page.outOfDate")
-      : t("processes.page.resultFailed");
+  // A run gone (idle for a day, or the server restarted) or a visit it cannot move on from (already
+  // answered, as when a response was lost, or at its limits) needs a fresh run, not another press.
+  const runCannotGoOn =
+    submitted.payloadError?.__typename === "NotFoundError" ||
+    submitted.payloadError?.__typename === "ConflictError";
+  const failure = runCannotGoOn ? t("processes.page.startAgain") : t("processes.page.resultFailed");
   return (
     // Disabled while a result is on its way, so a second press cannot answer the same visit.
     <fieldset disabled={submitted.loading} className="flex min-w-0 flex-col gap-4">
