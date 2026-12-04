@@ -107,11 +107,11 @@ No screen builds a process, so this adds one in the development database (`docke
 
 Add the sensitive Salary field and the example module's grants: in `packages/server/src/modules.ts`, import `EXAMPLE_FIELDS`, `EXAMPLE_SALARY` and `EXAMPLE_GRANTS` too and return `exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY], EXAMPLE_GRANTS)`, then restart with `pnpm dev`, keeping the database. The grants let admins read and change Salary, and managers read their reports' Salary.
 
-- [ ] As the owner, a person's Custom fields show Salary after Badge name. Set it to 60000 with a change reason and Save: the panel and History show the value and the reason.
+- [ ] As the owner, open a person who reports to a manager able to sign in, not the owner's own person: Custom fields show Salary after Badge name. Set it to 60000 with a change reason and Save: the panel and History show the value and the reason. The checks below mean this person's Salary.
 - [ ] Signed in as an employee who is not an admin and has no reports, not acting, their own Salary shows read-only; a colleague's panel has no Salary.
 - [ ] Signed in as a manager who is not an admin, a report's Salary shows read-only; a peer's panel has no Salary.
 - [ ] As a manager acting as a report, the report's panel has no Salary, and the report's History shows the Salary line with its values and reason hidden.
-- [ ] Without the grants (`exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY])`), the owner's view of a person has no Salary, and History shows the earlier Salary line with its values and reason hidden, while the other custom fields stay editable.
+- [ ] Without the grants (`exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY])`), the owner's view of that person has no Salary, and History shows the earlier Salary line with its values and reason hidden, while the other custom fields stay editable.
 - [ ] A grant naming another module's field stops the start with a message naming the module, the grant and the field.
 
 ## Example off

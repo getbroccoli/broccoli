@@ -37,7 +37,7 @@ A sensitive custom field is read only through read grants naming it whose scopes
 - The profiles given to a user are stored in `user_permission_profiles` (`ADMIN` today). `EMPLOYEE` is never stored: everyone has it. `OWNER` is never stored either: the instance's owner has it. Employees who never sign in have none.
 - Several profiles let an admin combine roles instead of building one per combination; grants only add, so the union never conflicts.
 - A manager is not a profile. Having reports gives the report-scoped grants at once; losing them takes the rights away.
-- Profiles do not extend each other: a person who needs two sets of rights holds two profiles.
+- Apart from `OWNER`, which the start gives the assembled Admin grants, profiles do not extend each other: a person who needs two sets of rights holds two profiles. A module therefore adds a grant to `ADMIN` or `OWNER`, never both, as they share keys.
 - All three profiles are built in: defined in code and changed by releases.
 
 ## How a check resolves
