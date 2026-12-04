@@ -45,10 +45,19 @@ export function groupByDay<Line extends Pick<HistoryLine, "occurredAt">>(
   return groups.map(({ label, lines }) => ({ label, lines }));
 }
 
+/** A field's label: the record type's, else a custom field's id, else the key in sentence case. */
+export function fieldLabel(description: RecordDescription, key: string): string {
+  const label = description.fields.find((field) => field.key === key)?.label;
+  if (label) return label;
+  return key.startsWith(CUSTOM_FIELD_KEY) ? key.slice(CUSTOM_FIELD_KEY.length) : sentenceCase(key);
+}
+
+/** How history names a custom field's changes: this, then the field's id. */
+const CUSTOM_FIELD_KEY = "fields.";
+
 /** What a line changed, with field labels and values as the record type shows them. */
 export function summaryOf(line: HistoryLine, description: RecordDescription): Summary {
-  const fieldOf = (key: string) => description.fields.find((field) => field.key === key);
-  const labelOf = (key: string) => fieldOf(key)?.label ?? sentenceCase(key);
+  const labelOf = (key: string) => fieldLabel(description, key);
   const labels = line.changes.map(({ field }) => labelOf(field));
   const titleChange = line.changes.find(({ field }) => field === description.titleField);
   switch (line.operation) {

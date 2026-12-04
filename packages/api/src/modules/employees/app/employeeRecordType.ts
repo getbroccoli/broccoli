@@ -2,7 +2,12 @@ import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
-import { employeeRepository, employees, employmentRepository } from "../db";
+import {
+  employeeFieldValuesRepository,
+  employeeRepository,
+  employees,
+  employmentRepository,
+} from "../db";
 
 /** The fields an employee update may change, by their input names; `avatar` arrives with the photo upload. */
 const EDITABLE_FIELDS = [
@@ -38,7 +43,7 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
     references: { manager: "employee" },
     customFields: {
       read: (db, ids) =>
-        employeeRepository(db).findCustomFieldValues(ids.flatMap((id) => parseUuid(id) ?? [])),
+        employeeFieldValuesRepository(db).find(ids.flatMap((id) => parseUuid(id) ?? [])),
       column: employees.fields,
     },
     processes: {

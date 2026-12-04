@@ -13,8 +13,9 @@ A manual check that a module's custom fields show, save and reach history on a p
    ];
    ```
 
-2. Start the stack on a fresh database with `pnpm dev --drop-db` and sign in as the owner with the demo company, as in [QA setup](setup.md). The API logs "Loaded custom fields" with the six field ids once it is ready.
-3. Afterwards, restore the file with `git checkout packages/server/src/modules.ts`.
+2. Start the stack on a fresh database with `pnpm dev --drop-db`. On `/setup/ai` choose "Explore the demo" to sign in as the demo's owner, as [QA setup](setup.md) describes; `/readyz` answers ready once the fields loaded.
+
+"Example off" at the end restores the file.
 
 The example module adds Territory (a choice of North, South and an inactive West), Quota (a number), Renewal date, Works remotely (yes or no), Account owner (a person) and Badge name (text) to people.
 
@@ -26,7 +27,7 @@ The example module adds Territory (a choice of North, South and an inactive West
 - [ ] Each other field saves and reads back: a quota of 12.5, a renewal date, Works remotely Yes, an account owner by name, a badge name. Emptying a field saves it empty.
 - [ ] Several built-in and custom fields changed together save as one history line.
 - [ ] An employee without permission to edit people sees the section read-only, with no pencil.
-- [ ] Fields work by keyboard: Tab reaches each, Enter opens it, Escape reverts it.
+- [ ] Fields work by keyboard: Tab reaches each and Enter opens it. In a text field, Escape reverts that field; in an open menu, arrows and Enter pick an option and Escape closes the menu, reverting the field. Once a menu is closed, Escape is the panel's and asks to discard unsaved changes.
 - [ ] At phone width the section stacks under the others and its values stay readable.
 
 ## Wrong values refused
@@ -52,3 +53,4 @@ Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database
 - [ ] A person's panel has no Custom fields section.
 - [ ] History still shows the earlier lines. Without the module the web app no longer knows the fields, so each change reads by its field id, such as `example.territory`, and its value as stored, such as `true` or `2026-12-15`; a choice and a person keep the name the change stored, such as North or the person's name.
 - [ ] Add the example back and restart: the earlier values show again in Custom fields.
+- [ ] Finally, restore the file with `git checkout packages/server/src/modules.ts` and restart the stack.

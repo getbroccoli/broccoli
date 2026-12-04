@@ -8,7 +8,7 @@ type CustomField {
   type: CustomFieldType!
   "Orders the fields of one record type, ascending."
   position: Float!
-  "Whether it is a column in the record type's list."
+  "Whether it asks for a column in the record type's list, once the list shows custom fields."
   inList: Boolean!
   "Whether only a permission naming it lets people read it."
   sensitive: Boolean!
@@ -45,6 +45,6 @@ type CustomFieldValue {
 "A value for one custom field."
 input CustomFieldValueInput {
   fieldId: ID!
-  "In the stored form of the field's type; null or left out empties the field."
+  "In the stored form of the field's type; null empties the field and leaving it out keeps the value."
   valueJson: JSON
 }

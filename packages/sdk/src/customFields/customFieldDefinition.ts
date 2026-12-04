@@ -22,11 +22,11 @@ export interface CustomFieldDeclaration {
   label: string;
   /** Orders the fields of one record type across modules, ascending. */
   position: number;
-  /** A column in the record type's list; false by default. */
+  /** Asks for a column in the record type's list, once the list shows custom fields; false by default. */
   inList?: boolean;
   /** Readable only through a grant that names it; false by default. */
   sensitive?: boolean;
-  /** An inactive field is hidden everywhere and keeps its values; true by default. */
+  /** An inactive field leaves current values and edits but keeps its values and history; true by default. */
   active?: boolean;
   /** A choice's options, at least one; none for other types. */
   options?: { id: string; label: string; position: number; active?: boolean }[];
@@ -61,9 +61,16 @@ export type CustomFieldValue = string | number | boolean;
 /** A record's custom field values by field id; a missing key is empty. */
 export type CustomFieldValues = Readonly<Record<string, CustomFieldValue>>;
 
+// Postgres cannot store a NUL in JSONB.
+const LABEL = z
+  .string()
+  .trim()
+  .min(1)
+  .regex(/^[^\0]*$/);
+
 const optionSchema = z.strictObject({
   id: z.string().regex(/^[a-z][a-z0-9_]*$/),
-  label: z.string().trim().min(1),
+  label: LABEL,
   position: z.number(),
   active: z.boolean().default(true),
 });
@@ -77,7 +84,7 @@ export const customFieldDeclarationSchema: z.ZodType<
     id: z.string(),
     on: z.string(),
     type: z.enum(CUSTOM_FIELD_TYPES),
-    label: z.string().trim().min(1),
+    label: LABEL,
     position: z.number(),
     inList: z.boolean().default(false),
     sensitive: z.boolean().default(false),

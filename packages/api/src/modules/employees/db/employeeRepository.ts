@@ -28,7 +28,7 @@ import {
   type EmployeeOrderField,
   type NewEmployee,
 } from "../domain";
-import { employees } from "./employeesTable";
+import { EMPLOYEE_COLUMNS, employees } from "./employeesTable";
 import { employmentRepository, firstEmploymentOf } from "./employmentRepository";
 import { employments } from "./employmentsTable";
 import { termsRepository } from "./termsRepository";
@@ -68,8 +68,6 @@ export interface EmployeeRepository {
   findByUserId(userId: string): Promise<Employee | null>;
   /** The employees among these ids that exist. */
   findByIds(ids: readonly string[]): Promise<Employee[]>;
-  /** The custom field values of the employees among these ids that exist, by id. */
-  findCustomFieldValues(ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
   /**
    * Deletes every employee, their avatars and the users who sign in as them, but `keptUserId`,
    * locking out other employee writes until the caller commits; a file another row still
@@ -120,7 +118,10 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
     insert: async (newEmployee: EmployeeRow): Promise<Employee> => {
       await employmentRepository(db).lockForWrites();
       try {
-        const inserted = await orm().insert(employees).values(newEmployee).returning();
+        const inserted = await orm()
+          .insert(employees)
+          .values(newEmployee)
+          .returning(EMPLOYEE_COLUMNS);
         const [employee] = await openEmployments(db, inserted, [newEmployee]);
         return employee!;
       } catch (error) {
@@ -139,7 +140,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       }
       await employmentRepository(db).lockForWrites();
       try {
-        const inserted = await orm().insert(employees).values(rows).returning();
+        const inserted = await orm().insert(employees).values(rows).returning(EMPLOYEE_COLUMNS);
         return await openEmployments(db, inserted, rows);
       } catch (error) {
         throw isUniqueViolation(error, EMAIL_UNIQUE_CONSTRAINT) ? new EmailTakenError() : error;
@@ -155,7 +156,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
           .insert(employees)
           .values(batch)
           .onConflictDoNothing({ target: employees.email })
-          .returning();
+          .returning(EMPLOYEE_COLUMNS);
         inserted.push(...(await openEmployments(db, rows, batch)));
       }
       return inserted;
@@ -165,7 +166,10 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       await employmentRepository(db).lockForWrites();
       // Locked before it is read, so the read sees a change committed while it waited.
       await lockEmployees(orm(), [id]);
-      const [before] = await orm().select().from(employees).where(eq(employees.id, id));
+      const [before] = await orm()
+        .select(EMPLOYEE_COLUMNS)
+        .from(employees)
+        .where(eq(employees.id, id));
       if (!before) {
         return null;
       }
@@ -175,11 +179,16 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
         throw isUniqueViolation(error, EMAIL_UNIQUE_CONSTRAINT) ? new EmailTakenError() : error;
       }
       // The changes are normalised as stored, so the stored employee is the old one with them.
-      return { before, after: { ...before, ...changes } };
+      const after = { ...before, ...changes };
+      delete after.fields;
+      return { before, after };
     },
 
     delete: async (id: string): Promise<Employee | null> => {
-      const [employee] = await orm().delete(employees).where(eq(employees.id, id)).returning();
+      const [employee] = await orm()
+        .delete(employees)
+        .where(eq(employees.id, id))
+        .returning(EMPLOYEE_COLUMNS);
       if (employee?.avatarFileId) {
         await fileStorage.deleteFiles(db, [employee.avatarFileId]);
       }
@@ -191,7 +200,10 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
     },
 
     findById: async (id: string): Promise<Employee | null> => {
-      const [employee] = await orm().select().from(employees).where(eq(employees.id, id));
+      const [employee] = await orm()
+        .select(EMPLOYEE_COLUMNS)
+        .from(employees)
+        .where(eq(employees.id, id));
       return employee ?? null;
     },
 
@@ -202,7 +214,10 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
     },
 
     findByUserId: async (userId) => {
-      const [employee] = await orm().select().from(employees).where(eq(employees.userId, userId));
+      const [employee] = await orm()
+        .select(EMPLOYEE_COLUMNS)
+        .from(employees)
+        .where(eq(employees.userId, userId));
       return employee ?? null;
     },
 
@@ -227,17 +242,9 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
 
     findByIds: (ids: readonly string[]) =>
       orm()
-        .select()
+        .select(EMPLOYEE_COLUMNS)
         .from(employees)
         .where(sql`${employees.id} = any(${sql.param([...ids])}::uuid[])`),
-
-    findCustomFieldValues: async (ids) => {
-      const rows = await orm()
-        .select({ id: employees.id, fields: employees.fields })
-        .from(employees)
-        .where(sql`${employees.id} = any(${sql.param([...ids])}::uuid[])`);
-      return new Map(rows.map(({ id, fields }) => [id, fields]));
-    },
 
     findTakenEmails: async (emails: readonly string[]): Promise<string[]> => {
       const rows = await orm()
@@ -248,7 +255,8 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       return rows.map(({ email }) => email);
     },
 
-    findWithAvatars: () => orm().select().from(employees).where(isNotNull(employees.avatarFileId)),
+    findWithAvatars: () =>
+      orm().select(EMPLOYEE_COLUMNS).from(employees).where(isNotNull(employees.avatarFileId)),
 
     hasAny: () => exists(orm(), sql`true`),
 
@@ -268,7 +276,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
         columns.map(({ expression }, index) => [`key${index}`, expression]),
       );
       const rows = await orm()
-        .select({ employee: employees, ...keys })
+        .select({ employee: EMPLOYEE_COLUMNS, ...keys })
         .from(employees)
         .where(
           sql.join(

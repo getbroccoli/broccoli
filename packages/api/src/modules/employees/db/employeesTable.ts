@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { getTableColumns, sql } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import { jsonb } from "@broccoli/sdk/db";
@@ -40,3 +40,10 @@ export const employees = pgTable(
     ),
   ],
 );
+
+const allColumns = getTableColumns(employees);
+
+/** The columns employee reads select: every one but the custom field values, which only custom fields read. */
+export const EMPLOYEE_COLUMNS = Object.fromEntries(
+  Object.entries(allColumns).filter(([name]) => name !== "fields"),
+) as Omit<typeof allColumns, "fields">;

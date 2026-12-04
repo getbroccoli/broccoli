@@ -103,7 +103,7 @@ test("refuses to expose a sensitive field while an employee holds a value", asyn
   await expect(loadedExampleFields(orm, [extra, ...EXAMPLE_FIELDS, salary])).rejects.toMatchObject({
     name: "CustomFieldDefinitionsRefused",
     message:
-      "Module example: custom field example.salaryBand cannot stop being sensitive while records hold values.",
+      "Module example: custom field example.salaryBand cannot stop being sensitive while records or their history hold values.",
   });
 
   const restored = await loadedExampleFields(orm, sensitive);
@@ -141,7 +141,7 @@ test("refuses to make a sensitive field ordinary when only history holds its val
   await expect(loadedExampleFields(orm)).rejects.toMatchObject({
     name: "CustomFieldDefinitionsRefused",
     message:
-      "Module example: custom field example.territory cannot stop being sensitive while records hold values.",
+      "Module example: custom field example.territory cannot stop being sensitive while records or their history hold values.",
   });
 });
 

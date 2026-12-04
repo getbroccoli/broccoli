@@ -5,7 +5,14 @@ import { Button, cn } from "@broccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
-import { authorName, causeLabel, type HistoryLine, shownValues, summaryOf } from "./historyLines";
+import {
+  authorName,
+  causeLabel,
+  fieldLabel,
+  type HistoryLine,
+  shownValues,
+  summaryOf,
+} from "./historyLines";
 import type { RecordDescription } from "../recordDescription";
 import { ChangeValues } from "./ChangeValues";
 import { SummaryText } from "./SummaryText";
@@ -77,10 +84,9 @@ export function HistoryRow({ line, description, tag = null }: Props) {
       {expandable && open && (
         <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 px-12 pb-3 text-[13px]">
           {line.changes.map((change) => {
-            const field = description.fields.find(({ key }) => key === change.field);
             return (
               <div key={change.field} className="contents">
-                <dt className="text-muted-foreground">{field?.label ?? change.field}</dt>
+                <dt className="text-muted-foreground">{fieldLabel(description, change.field)}</dt>
                 <dd className="min-w-0 break-words">
                   <ChangeValues {...shownValues(change, description)} />
                 </dd>

@@ -21,6 +21,8 @@ export function customFieldDefinitionRepository(tx: Tx): CustomFieldDefinitionRe
   const orm = () => ormOf(tx);
   return {
     lock: async () => {
+      // Bounded, so a stop never waits on another connection's lock for long; the start retries.
+      await orm().execute(sql`set local lock_timeout = '5s'`);
       await orm().execute(sql`lock table ${customFieldDefinitions} in exclusive mode`);
     },
     findAll: async () => {

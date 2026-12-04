@@ -16,6 +16,7 @@ import {
   createAgentConnectionService,
   createLiveNudges,
   type LiveNudges,
+  MCP_PATH,
 } from "./agentAccess";
 import { authHandler, type DeploymentServer } from "./auth";
 import { CustomFieldDefinitionsRefused } from "./customFields";
@@ -29,7 +30,7 @@ import {
 import type { Env } from "./env";
 import { createEventBus } from "./events";
 import { type GraphqlApi, startGraphqlApi } from "./graphql";
-import { healthRouter } from "./health";
+import { healthRouter, refuseUntilStarted } from "./health";
 import { createJobRunner } from "./jobs";
 import {
   actingAsPlugin,
@@ -160,6 +161,7 @@ export async function startServer(
   }
   try {
     app.use(healthRouter(readiness, deployment.initStatus));
+    app.use([MCP_PATH, "/api/graphql"], refuseUntilStarted(readiness));
     app.use("/api/auth", refuseBearerAuth);
     app.use(deployment.router);
     app.use(agentDiscoveryRouter(deployment.auth, deployment.publicOrigin));
@@ -250,7 +252,10 @@ async function migrate(
       readiness.markFailed();
       if (error instanceof CustomFieldDefinitionsRefused) {
         const { moduleId, fieldId } = error;
-        logger.error({ err: error, moduleId, fieldId }, "Custom fields refused; not ready");
+        logger.error(
+          { err: error, moduleId, fieldId },
+          "Custom fields refused; not ready, not retrying",
+        );
         return;
       }
       logger.error({ err: error }, "Start failed; not ready, retrying");

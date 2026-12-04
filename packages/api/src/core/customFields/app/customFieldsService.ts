@@ -18,8 +18,10 @@ import {
   checkDefinitionChanges,
   changesOf,
   type DeclaringModule,
-  parseCustomFieldValue,
+  historyField,
+  missingPeople,
   parseDeclarations,
+  parseSent,
   personIds,
   withSent,
 } from "../domain";
@@ -65,7 +67,7 @@ export interface CustomFieldReading {
   value: CustomFieldValue | null;
 }
 
-/** A value sent for one field, in its stored form; null or left out empties the field. */
+/** A value sent for one field, in its stored form; null empties the field, left out keeps it. */
 export interface CustomFieldValueInput {
   fieldId: string;
   valueJson?: unknown;
@@ -134,8 +136,8 @@ export function createCustomFields({
       ),
     readValues: async (ctx, recordType, ids) => {
       const fields = readableFields(activeOn(recordType));
+      if (fields.length === 0) return new Map(ids.map((id) => [id, []]));
       const readableIds = await records.filterReadable(ctx, recordType, ids);
-      if (fields.length === 0) return new Map(readableIds.map((id) => [id, []]));
       const stored = await recordTypes[recordType]!.customFields!.read(orm, readableIds);
       const people = await existingPeople(recordTypes, fields, [...stored.values()]);
       return new Map(
@@ -149,9 +151,13 @@ export function createCustomFields({
       const fields = new Map(activeOn(recordType).map((field) => [field.id, field]));
       refuseUnwritable(fields, sent);
       const parsed = parseSent(fields, sent);
-      const people = await employees
-        .trusted(tx)
-        .read(personIds(fields, [current, Object.fromEntries(parsed.values)]));
+      const people = await peopleNamed(
+        employees.trusted(tx),
+        personIds(new Map([...parsed.values.keys()].map((id) => [id, fields.get(id)!])), [
+          current,
+          Object.fromEntries(parsed.values),
+        ]),
+      );
       refuseInvalid([...parsed.errors, ...missingPeople(fields, parsed.values, people)]);
       const values = withSent(current, parsed.values);
       return { values, changes: changesOf(fields, parsed.values, current, values, people) };
@@ -182,7 +188,7 @@ async function sensitiveFieldsWithValues(
     if (!field.sensitive || !madeOrdinary || !column) continue;
     const holds =
       (await customFieldDefinitionRepository(tx).holdsValues(column, field.id)) ||
-      (await createRecordHistoryService().holdsValue(tx, field.recordType, field.id));
+      (await createRecordHistoryService().holdsValue(tx, field.recordType, historyField(field.id)));
     if (holds) held.add(field.id);
   }
   return held;
@@ -204,7 +210,7 @@ function withCustomFields(
       const people = (fields.known() ?? []).filter(({ type }) => type === "person");
       return {
         ...registration.references,
-        ...Object.fromEntries(people.map(({ id }) => [id, "employee"])),
+        ...Object.fromEntries(people.map(({ id }) => [historyField(id), "employee"])),
       };
     },
     // shortcut: every sensitive field's history is hidden from everyone; named grants show it to some.
@@ -212,7 +218,7 @@ function withCustomFields(
       const known = fields.known();
       // Which stored fields are sensitive is unknown until a load succeeds.
       if (!known) throw new ApplicationError("CONFLICT", HISTORY_NOT_READY);
-      return new Set(known.flatMap(({ id, sensitive }) => (sensitive ? [id] : [])));
+      return new Set(known.flatMap(({ id, sensitive }) => (sensitive ? [historyField(id)] : [])));
     },
   };
   if (!("permissions" in registration)) return merged;
@@ -261,6 +267,14 @@ function shownValue(
   return field.type === "person" && !people.has(value as string) ? null : value;
 }
 
+/** The employees with these ids, read only when there are any. */
+async function peopleNamed(
+  employees: ReturnType<Employees["trusted"]>,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, Employee>> {
+  return ids.length > 0 ? employees.read(ids) : new Map();
+}
+
 function refuseUnwritable(
   fields: ReadonlyMap<string, CustomField>,
   sent: readonly CustomFieldValueInput[],
@@ -273,43 +287,6 @@ function refuseUnwritable(
       refused.map(({ fieldId }) => ({ field: fieldId, code: "not_allowed" })),
     );
   }
-}
-
-/** The values sent by field, each parsed against its field, and why each refused one is. */
-function parseSent(
-  fields: ReadonlyMap<string, CustomField>,
-  sent: readonly CustomFieldValueInput[],
-): { values: Map<string, CustomFieldValue | null>; errors: FieldError[] } {
-  const values = new Map<string, CustomFieldValue | null>();
-  const errors: FieldError[] = [];
-  const refuse = (field: string, code: string) => {
-    if (!errors.some((error) => error.field === field)) errors.push({ field, code });
-  };
-  for (const { fieldId, valueJson } of sent) {
-    const field = fields.get(fieldId);
-    if (!field) {
-      refuse(fieldId, "unknown");
-    } else if (values.has(fieldId)) {
-      refuse(fieldId, "invalid");
-    } else {
-      const parsed = parseCustomFieldValue(field, valueJson);
-      if ("code" in parsed) refuse(fieldId, parsed.code);
-      else values.set(fieldId, parsed.value);
-    }
-  }
-  return { values, errors };
-}
-
-function missingPeople(
-  fields: ReadonlyMap<string, CustomField>,
-  values: ReadonlyMap<string, CustomFieldValue | null>,
-  people: ReadonlyMap<string, Employee>,
-): FieldError[] {
-  return [...values].flatMap(([fieldId, value]) =>
-    fields.get(fieldId)!.type === "person" && value !== null && !people.has(value as string)
-      ? [{ field: fieldId, code: "not_found" }]
-      : [],
-  );
 }
 
 function refuseInvalid(errors: readonly FieldError[]): void {

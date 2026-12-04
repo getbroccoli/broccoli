@@ -84,6 +84,20 @@ export const EMPLOYEE_DESCRIPTION = {
   ],
 } satisfies RecordDescription;
 
+/** The employee's description in history, their custom fields by the keys history gives them. */
+export function employeeHistoryDescription(
+  customFields: readonly CustomField[],
+): RecordDescription {
+  const { fields } = employeeDescriptionWith(customFields);
+  const custom = new Set(customFields.map(({ id }) => id));
+  return {
+    ...EMPLOYEE_DESCRIPTION,
+    fields: fields.map((field) =>
+      custom.has(field.key) ? { ...field, key: `fields.${field.key}` } : field,
+    ),
+  };
+}
+
 /** The employee's description with their custom fields after the built-in ones. */
 export function employeeDescriptionWith(customFields: readonly CustomField[]): RecordDescription {
   return {

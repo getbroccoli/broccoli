@@ -37,7 +37,7 @@ test("an admin saves a territory and reads its field and history through GraphQL
           employee: { id },
           historyLine: {
             operation: "UPDATED",
-            changes: [{ field: "example.territory", newValue: "north", newLabel: "North" }],
+            changes: [{ field: "fields.example.territory", newValue: "north", newLabel: "North" }],
           },
           error: null,
         },

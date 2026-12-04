@@ -1,7 +1,7 @@
 // Public values.
-export { byPosition, parseDeclarations } from "./customField";
+export { byPosition, historyField, parseDeclarations } from "./customField";
 export { CustomFieldDefinitionsRefused, checkDefinitionChanges } from "./definitionChanges";
-export { changesOf, personIds, withSent } from "./customFieldChanges";
+export { changesOf, missingPeople, parseSent, personIds, withSent } from "./customFieldChanges";
 export { parseCustomFieldValue } from "./customFieldValue";
 
 // Public types.

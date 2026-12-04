@@ -61,6 +61,18 @@ it("names the later module when two modules declare the same field id", () => {
   ).toThrow(new Error("Module sales: custom field example.territory is declared more than once."));
 });
 
+it.each([
+  { path: "label", field: { ...territory, label: "Sales\u0000territory" } },
+  {
+    path: "options.0.label",
+    field: { ...territory, options: [{ id: "north", label: "North\u0000region", position: 10 }] },
+  },
+])("refuses a null character in $path and identifies the field", ({ path, field }) => {
+  expect(() => declare([field])).toThrow(
+    new Error(`Module example: custom field example.territory has an invalid ${path}.`),
+  );
+});
+
 it("refuses an unknown field type", () => {
   expect(() => declare([{ ...territory, type: "money" }])).toThrow(
     new Error("Module example: custom field example.territory has an invalid type."),

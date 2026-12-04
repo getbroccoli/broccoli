@@ -48,6 +48,11 @@ export function byPosition(a: CustomField, b: CustomField): number {
   return a.position - b.position || a.module.localeCompare(b.module) || a.id.localeCompare(b.id);
 }
 
+/** The field its changes have in history, apart from a module's own history fields such as `timeOff.*`. */
+export function historyField(fieldId: string): string {
+  return `fields.${fieldId}`;
+}
+
 /** An error naming the declaring module and the field, as every refused declaration reads. */
 export function refusal(moduleId: string, fieldId: string, reason: string): Error {
   return new Error(`Module ${moduleId}: custom field ${fieldId} ${reason}.`);

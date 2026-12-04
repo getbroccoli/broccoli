@@ -64,7 +64,8 @@ export function EmployeeRecord({ employee, onClose }: Props) {
         !employee.permissionProfiles?.includes("OWNER") &&
         !me.actingAs
       : editable.has(INPUT_KEYS[key as keyof typeof INPUT_KEYS] ?? key);
-  const description = employeeDescriptionWith(employee.fields.map(({ field }) => field));
+  const customFields = employee.fields.map(({ field }) => field);
+  const description = employeeDescriptionWith(customFields);
   // In panel order, as the person reads the fields.
   const changedLabels = description.fields
     .filter((field) => draft.changed.includes(field.key))
@@ -158,7 +159,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
           </TabsPanel>
         )}
         <TabsPanel value="history" className="subtle-scrollbar flex-1 overflow-y-auto px-6 py-6">
-          <EmployeeHistory employeeId={employee.id} description={description} />
+          <EmployeeHistory employeeId={employee.id} customFields={customFields} />
         </TabsPanel>
       </Tabs>
 

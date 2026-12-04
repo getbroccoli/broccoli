@@ -1,9 +1,10 @@
+import type { FieldError } from "@broccoli/sdk";
 import type { CustomFieldValue, CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { Employee } from "@broccoli/sdk/employees";
 import type { FieldChange } from "@broccoli/sdk/records";
 
-import type { CustomField } from "./customField";
-import { historyText, optionLabel } from "./customFieldValue";
+import { type CustomField, historyField } from "./customField";
+import { historyText, optionLabel, parseCustomFieldValue } from "./customFieldValue";
 
 /** The person fields' ids among these values, the employees their labels and checks need. */
 export function personIds(
@@ -44,7 +45,7 @@ export function changesOf(
   return [...fields.values()]
     .filter(({ id }) => sent.has(id) && before[id] !== after[id])
     .map((field) => ({
-      field: field.id,
+      field: historyField(field.id),
       oldValue: historyText(before[field.id]),
       newValue: historyText(after[field.id]),
       ...labelsOf(field, before[field.id] ?? null, after[field.id] ?? null, people),
@@ -67,4 +68,42 @@ function labelsOf(
     return person ? `${person.firstName} ${person.lastName}` : null;
   };
   return { oldLabel: nameOf(before), newLabel: nameOf(after) };
+}
+
+/** The values sent by field, each parsed against its field, and why each refused one is. */
+export function parseSent(
+  fields: ReadonlyMap<string, CustomField>,
+  sent: readonly { fieldId: string; valueJson?: unknown }[],
+): { values: Map<string, CustomFieldValue | null>; errors: FieldError[] } {
+  const values = new Map<string, CustomFieldValue | null>();
+  const errors: FieldError[] = [];
+  const refuse = (field: string, code: string) => {
+    if (!errors.some((error) => error.field === field)) errors.push({ field, code });
+  };
+  for (const { fieldId, valueJson } of sent) {
+    const field = fields.get(fieldId);
+    if (!field) {
+      refuse(fieldId, "unknown");
+    } else if (values.has(fieldId)) {
+      refuse(fieldId, "invalid");
+    } else if (valueJson !== undefined) {
+      const parsed = parseCustomFieldValue(field, valueJson);
+      if ("code" in parsed) refuse(fieldId, parsed.code);
+      else values.set(fieldId, parsed.value);
+    }
+  }
+  return { values, errors };
+}
+
+/** The person fields sent naming nobody among these employees. */
+export function missingPeople(
+  fields: ReadonlyMap<string, CustomField>,
+  values: ReadonlyMap<string, CustomFieldValue | null>,
+  people: ReadonlyMap<string, Employee>,
+): FieldError[] {
+  return [...values].flatMap(([fieldId, value]) =>
+    fields.get(fieldId)!.type === "person" && value !== null && !people.has(value as string)
+      ? [{ field: fieldId, code: "not_found" }]
+      : [],
+  );
 }

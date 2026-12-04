@@ -5,7 +5,7 @@ import type { FieldChange } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { CustomFields, CustomFieldValueInput } from "../../../core/customFields";
-import { employeeRepository } from "../db";
+import { employeeFieldValuesRepository, employeeRepository } from "../db";
 
 /**
  * The custom field values to save, when any changed, and their history changes; read under the
@@ -19,9 +19,8 @@ export async function changeCustomFields(
   sent: readonly CustomFieldValueInput[],
 ): Promise<{ saved: { fields?: CustomFieldValues }; changes: FieldChange[] }> {
   if (sent.length === 0) return { saved: {}, changes: [] };
-  const employees = employeeRepository(tx);
-  await employees.lockByIds([employeeId]);
-  const current = (await employees.findCustomFieldValues([employeeId])).get(employeeId);
+  await employeeRepository(tx).lockByIds([employeeId]);
+  const current = (await employeeFieldValuesRepository(tx).find([employeeId])).get(employeeId);
   if (!current) {
     throw employeeNotFound();
   }

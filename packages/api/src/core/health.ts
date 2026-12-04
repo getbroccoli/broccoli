@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import { Router } from "express";
+import { type RequestHandler, Router } from "express";
 
 import type { Readiness } from "./readiness";
 
@@ -56,4 +56,17 @@ async function readInitStatus(initStatus: () => Promise<InitStatus>): Promise<In
   } catch {
     return null;
   }
+}
+
+/**
+ * Answers 503 until the start finished, for routes that read the migrated database and the loaded
+ * custom fields, such as GraphQL and MCP; health and init routes stay reachable.
+ */
+export function refuseUntilStarted(readiness: Readiness): RequestHandler {
+  return (_request, response, next) => {
+    if (readiness.started) return next();
+    response.status(503).json({
+      errors: [{ message: "The server is not ready.", extensions: { code: "UNAVAILABLE" } }],
+    });
+  };
 }

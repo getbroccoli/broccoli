@@ -3,6 +3,7 @@ import {
   customFieldsService,
   employeeRecordType,
   employeeServices,
+  recordsHandle,
 } from "@broccoli/api/testing";
 import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
 import type { Orm } from "@broccoli/sdk/db";
@@ -20,6 +21,7 @@ test("keeps person history scoped after the field is inactive and after its modu
   await employeeServices(orm, { customFields }).updateEmployee(ADMIN, {
     id,
     fields: [{ fieldId: "example.accountOwner", valueJson: person.id }],
+    changeReason: "New account owner",
   });
   const inactive = EXAMPLE_FIELDS.map((field) =>
     field.id === "example.accountOwner" ? { ...field, active: false } : field,
@@ -34,8 +36,9 @@ test("keeps person history scoped after the field is inactive and after its modu
 
     expect(restricted).toMatchObject([
       {
+        reason: "New account owner",
         changes: [
-          { field: "example.accountOwner", newHidden: true, newValue: null, newLabel: null },
+          { field: "fields.example.accountOwner", newHidden: true, newValue: null, newLabel: null },
         ],
       },
     ]);
@@ -43,7 +46,7 @@ test("keeps person history scoped after the field is inactive and after its modu
       {
         changes: [
           {
-            field: "example.accountOwner",
+            field: "fields.example.accountOwner",
             newHidden: false,
             newValue: person.id,
             newLabel: "Avery Stone",
@@ -103,11 +106,8 @@ test("hides earlier territory history from an admin after it becomes sensitive a
     id,
     fields: [{ fieldId: "example.territory", valueJson: "south" }],
   });
-  const sensitive = EXAMPLE_FIELDS.map((field) =>
-    field.id === "example.territory" ? { ...field, sensitive: true } : field,
-  );
 
-  for (const declarations of [sensitive, undefined]) {
+  for (const declarations of [sensitiveTerritory, undefined]) {
     const reader = await restartHistoryReader(orm, declarations);
     const { edges } = await reader.readHistory(ADMIN, "employee", id, {});
     const visible = await reader.hideOutOfScopeReferences(
@@ -116,7 +116,7 @@ test("hides earlier territory history from an admin after it becomes sensitive a
     );
 
     const hidden = {
-      field: "example.territory",
+      field: "fields.example.territory",
       oldHidden: true,
       newHidden: true,
       oldValue: null,
@@ -131,6 +131,74 @@ test("hides earlier territory history from an admin after it becomes sensitive a
       )
       .toEqual([[hidden], [hidden]]);
   }
+});
+
+test("hides the reason for a line with a sensitive change and keeps an ordinary edit's reason", async ({
+  orm,
+  seed,
+}) => {
+  const { id } = await seed.employee();
+  const customFields = await loadedExampleFields(orm);
+  const employees = employeeServices(orm, { customFields });
+  await employees.updateEmployee(ADMIN, {
+    id,
+    jobTitle: "Engineer",
+    changeReason: "Joined the team",
+  });
+  await employees.updateEmployee(ADMIN, {
+    id,
+    jobTitle: "Lead",
+    fields: [{ fieldId: "example.territory", valueJson: "north" }],
+    changeReason: "Leads the northern region",
+  });
+  const reader = await restartHistoryReader(orm, sensitiveTerritory);
+  const { edges } = await reader.readHistory(ADMIN, "employee", id, {});
+
+  const visible = await reader.hideOutOfScopeReferences(
+    ADMIN,
+    edges.map(({ node }) => node),
+  );
+
+  expect(visible.map((line) => line.reason)).toEqual([null, "Joined the team"]);
+});
+
+test("hides sensitive field values and labels in history read through the SDK records handle", async ({
+  orm,
+  seed,
+}) => {
+  const { id } = await seed.employee();
+  const customFields = await loadedExampleFields(orm);
+  const employees = employeeServices(orm, { customFields });
+  await employees.updateEmployee(ADMIN, {
+    id,
+    fields: [{ fieldId: "example.territory", valueJson: "north" }],
+  });
+  await employees.updateEmployee(ADMIN, {
+    id,
+    fields: [{ fieldId: "example.territory", valueJson: "south" }],
+  });
+  const restarted = await loadedExampleFields(orm, sensitiveTerritory);
+  const records = recordsHandle(orm, restarted.addTo({ employee: employeeRecordType(orm) }));
+
+  const page = await records.readHistory(ADMIN, "employee", id, { first: 1 });
+
+  expect(page.edges).toMatchObject([
+    {
+      node: {
+        changes: [
+          {
+            field: "fields.example.territory",
+            oldHidden: true,
+            newHidden: true,
+            oldValue: null,
+            oldLabel: null,
+            newValue: null,
+            newLabel: null,
+          },
+        ],
+      },
+    },
+  ]);
 });
 
 test.for(["before load", "after load is refused"] as const)(
@@ -181,17 +249,17 @@ test.for(["before load", "after load is refused"] as const)(
 test.for([
   {
     behaviour: "excludes a line when its only matching field is sensitive",
-    filter: { changingAnyOf: ["example.territory"] },
+    filter: { changingAnyOf: ["fields.example.territory"] },
     included: false,
   },
   {
     behaviour: "excludes a line when a wildcard matches only its sensitive field",
-    filter: { changingAnyOf: ["example.*"] },
+    filter: { changingAnyOf: ["fields.example.*"] },
     included: false,
   },
   {
     behaviour: "keeps a line when changingNoneOf names its sensitive field",
-    filter: { changingNoneOf: ["example.territory"] },
+    filter: { changingNoneOf: ["fields.example.territory"] },
     included: true,
   },
   {
@@ -207,12 +275,7 @@ test.for([
     jobTitle: "Lead",
     fields: [{ fieldId: "example.territory", valueJson: "north" }],
   });
-  const reader = await restartHistoryReader(
-    orm,
-    EXAMPLE_FIELDS.map((field) =>
-      field.id === "example.territory" ? { ...field, sensitive: true } : field,
-    ),
-  );
+  const reader = await restartHistoryReader(orm, sensitiveTerritory);
 
   const page = await reader.readHistory(ADMIN, "employee", id, filter);
 
@@ -234,3 +297,7 @@ async function restartHistoryReader(orm: Orm, fields?: CustomFieldDeclaration[])
     customFields.addTo({ employee: employeeRecordType(orm) }),
   );
 }
+
+const sensitiveTerritory = EXAMPLE_FIELDS.map((field) =>
+  field.id === "example.territory" ? { ...field, sensitive: true } : field,
+);

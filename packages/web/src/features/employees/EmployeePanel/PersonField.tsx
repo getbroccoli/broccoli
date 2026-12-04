@@ -15,6 +15,8 @@ export function PersonField(props: Props) {
   useQuery(CustomFieldPersonDocument, {
     variables: { id: props.saved ?? "" },
     skip: !props.saved,
+    // A renamed person shows by their new name when the panel opens again.
+    fetchPolicy: "cache-and-network",
   });
   const field = { ...props.field, format: (id: string) => cachedEmployeeName(cache, id) ?? id };
   return <EditableField {...props} field={field} />;

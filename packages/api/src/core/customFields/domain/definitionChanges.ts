@@ -57,7 +57,7 @@ function checkChange(
     refuse(after, `cannot remove option ${removed.id}; mark it inactive instead`);
   }
   if (before.sensitive && !after.sensitive && fieldsWithValues.has(after.id)) {
-    refuse(after, "cannot stop being sensitive while records hold values");
+    refuse(after, "cannot stop being sensitive while records or their history hold values");
   }
 }
 

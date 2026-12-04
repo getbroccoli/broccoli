@@ -30,7 +30,8 @@ export interface RecordHistoryReaderService {
   ) => Promise<Map<string, LoadedRecord>>;
   /**
    * The lines, in their order, with each value of a field the caller may not read, or that names a
-   * record they may not read, hidden: value and label null, its flag set. A record that is gone stays shown only to a caller who
+   * record they may not read, hidden: value and label null, its flag set; a line hiding a field
+   * the caller may not read shows no reason. A record that is gone stays shown only to a caller who
    * reads every record of its type. Never refuses.
    */
   hideOutOfScopeReferences: (
@@ -134,23 +135,29 @@ export function createRecordHistoryReaderService(
         readable.set(type, await readableAmong(ctx, registry[type], [...ids]));
       }
       const hidden = hiddenFieldsOf(ctx, registry, lines);
-      return lines.map((line) => ({
-        ...line,
-        changes: line.changes.map((change) => {
-          const type = registry[line.recordType]?.references?.[change.field];
-          const isHidden = hidden.get(line.recordType)!.has(change.field);
-          const shown = (id: string | null) =>
-            !isHidden && (id === null || !type || readable.get(type)!(id));
-          const [oldShown, newShown] = [shown(change.oldValue), shown(change.newValue)];
-          return {
-            ...change,
-            ...(oldShown ? {} : { oldValue: null, oldLabel: null }),
-            ...(newShown ? {} : { newValue: null, newLabel: null }),
-            oldHidden: !oldShown,
-            newHidden: !newShown,
-          };
-        }),
-      }));
+      return lines.map((line) => {
+        const hides = (field: string) => hidden.get(line.recordType)!.has(field);
+        return {
+          ...line,
+          // A reason may name a hidden value, so a line hiding one shows none.
+          reason: line.changes.some(({ field }) => hides(field)) ? null : line.reason,
+          changes: line.changes.map((change: FieldChange & Partial<VisibleFieldChange>) => {
+            const type = registry[line.recordType]?.references?.[change.field];
+            const shown = (id: string | null) =>
+              !hides(change.field) && (id === null || !type || readable.get(type)!(id));
+            // A line hidden once, as the records handle returns it, stays hidden.
+            const oldShown = !change.oldHidden && shown(change.oldValue);
+            const newShown = !change.newHidden && shown(change.newValue);
+            return {
+              ...change,
+              ...(oldShown ? {} : { oldValue: null, oldLabel: null }),
+              ...(newShown ? {} : { newValue: null, newLabel: null }),
+              oldHidden: !oldShown,
+              newHidden: !newShown,
+            };
+          }),
+        };
+      });
     },
     filterReadable: async (ctx, recordType, ids) => {
       const isReadable = await readableAmong(ctx, registrationOf(recordType), ids);

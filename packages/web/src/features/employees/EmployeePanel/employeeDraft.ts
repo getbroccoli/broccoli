@@ -21,7 +21,8 @@ type UpdatedFieldKey = Exclude<EmployeeFieldKey, "permissionProfiles">;
  * An employee's saved values by field key, custom fields by their id: the manager and location as
  * their ids, custom values as text; null is empty.
  */
-export type EmployeeValues = Record<string, string | null>;
+export type EmployeeValues = Record<EmployeeFieldKey, string | null> &
+  Partial<Record<string, string | null>>;
 
 /** The fields whose draft differs from the saved value, in saved order; an empty draft equals an empty value. */
 export function changedFields(saved: EmployeeValues, draft: Partial<EmployeeValues>): string[] {

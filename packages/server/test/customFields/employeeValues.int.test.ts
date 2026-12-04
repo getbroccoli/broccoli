@@ -2,6 +2,7 @@ import {
   createRecordHistoryReaderService,
   employeeRecordType,
   employeeServices,
+  employeesHandle,
 } from "@broccoli/api/testing";
 import { queryCounter } from "@broccoli/sdk/testing";
 
@@ -33,6 +34,47 @@ test("reads each custom value with its stored JSON type", async ({ orm, seed }) 
   ]);
 });
 
+test("omits raw custom fields from the employees that modules read and list", async ({
+  orm,
+  seed,
+}) => {
+  const { id } = await seed.employee();
+  const customFields = await loadedExampleFields(orm);
+  await employeeServices(orm, { customFields }).updateEmployee(ADMIN, {
+    id,
+    fields: [{ fieldId: "example.territory", valueJson: "north" }],
+  });
+  const employees = employeesHandle(orm);
+
+  const found = await employees.read(ADMIN, [id]);
+  const page = await employees.list(ADMIN, { first: 1 });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([id]);
+  expect(Object.keys(found.get(id)!)).not.toContain("fields");
+  expect(Object.keys(page.edges[0]!.node)).not.toContain("fields");
+});
+
+test("keeps the saved quota and its history when valueJson is omitted", async ({ orm, seed }) => {
+  const { id } = await seed.employee();
+  const customFields = await loadedExampleFields(orm);
+  const employees = employeeServices(orm, { customFields });
+  const saved = await employees.updateEmployee(ADMIN, {
+    id,
+    fields: [{ fieldId: "example.quota", valueJson: 12.5 }],
+  });
+
+  const update = await employees.updateEmployee(ADMIN, {
+    id,
+    fields: [{ fieldId: "example.quota" }],
+  });
+
+  expect(update.historyLine).toBeNull();
+  const values = (await customFields.readValues(ADMIN, "employee", [id])).get(id)!;
+  expect(values.find(({ field }) => field.id === "example.quota")?.value).toBe(12.5);
+  const history = await employees.readEmployeeHistory(ADMIN, id, {});
+  expect(history.edges.map(({ node }) => node.id)).toEqual([saved.historyLine!.id]);
+});
+
 test("clears every kind of custom value with null and keeps its former value in history", async ({
   orm,
   seed,
@@ -62,23 +104,23 @@ test("clears every kind of custom value with null and keeps its former value in 
   );
   expect(historyLine?.changes).toEqual([
     {
-      field: "example.territory",
+      field: "fields.example.territory",
       oldValue: "south",
       newValue: null,
       oldLabel: "South",
       newLabel: null,
     },
-    { field: "example.quota", oldValue: "12.5", newValue: null },
-    { field: "example.renewalDate", oldValue: "2028-02-29", newValue: null },
-    { field: "example.remote", oldValue: "false", newValue: null },
+    { field: "fields.example.quota", oldValue: "12.5", newValue: null },
+    { field: "fields.example.renewalDate", oldValue: "2028-02-29", newValue: null },
+    { field: "fields.example.remote", oldValue: "false", newValue: null },
     {
-      field: "example.accountOwner",
+      field: "fields.example.accountOwner",
       oldValue: owner.id,
       oldLabel: "Avery Stone",
       newValue: null,
       newLabel: null,
     },
-    { field: "example.badgeName", oldValue: "Kit", newValue: null },
+    { field: "fields.example.badgeName", oldValue: "Kit", newValue: null },
   ]);
 });
 
@@ -112,16 +154,16 @@ test("records built-in changes first and only changed custom fields in position 
   expect(edges[0]!.node.changes).toEqual([
     { field: "jobTitle", oldValue: "Engineer", newValue: "Lead" },
     {
-      field: "example.territory",
+      field: "fields.example.territory",
       oldValue: null,
       newValue: "north",
       oldLabel: null,
       newLabel: "North",
     },
-    { field: "example.quota", oldValue: null, newValue: "120000" },
-    { field: "example.remote", oldValue: null, newValue: "true" },
+    { field: "fields.example.quota", oldValue: null, newValue: "120000" },
+    { field: "fields.example.remote", oldValue: null, newValue: "true" },
     {
-      field: "example.accountOwner",
+      field: "fields.example.accountOwner",
       oldValue: null,
       newValue: owner.id,
       oldLabel: null,
@@ -156,11 +198,11 @@ test("keeps an inactive option's value and label until it is cleared", async ({ 
   });
   const { historyLine } = await employeeServices(orm, { customFields }).updateEmployee(ADMIN, {
     id,
-    fields: [{ fieldId: "example.territory" }],
+    fields: [{ fieldId: "example.territory", valueJson: null }],
   });
   expect(historyLine?.changes).toEqual([
     {
-      field: "example.territory",
+      field: "fields.example.territory",
       oldValue: "west",
       oldLabel: "West",
       newValue: null,

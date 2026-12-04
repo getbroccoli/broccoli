@@ -8,6 +8,7 @@ import { expect, inject, it, onTestFinished } from "vitest";
 import type { Orm } from "@broccoli/sdk/db";
 
 import {
+  createBrowser,
   createEmptyTestDatabase,
   createLogger,
   employeeDirectory,
@@ -16,6 +17,8 @@ import {
   startDisconnectingProxy,
   startServer,
   startTestBroccoliServer,
+  test,
+  TEST_OWNER,
   type TestDatabase,
   waitForStartup,
 } from "#test/support";
@@ -51,6 +54,41 @@ it("stays alive and unavailable when its connection drops during migration", asy
 
   expect(await waitForStartup(server)).toEqual(UNAVAILABLE);
   expect((await fetch(`${server.url}/healthz`)).status).toBe(200);
+});
+
+test("rejects GraphQL and MCP during migration and serves the owner once ready", async ({
+  databaseUrl,
+  seed,
+}) => {
+  await seed.owner(TEST_OWNER);
+  const lock = await holdMigrationLock(databaseUrl);
+  const query = "{ me { email } }";
+  const server = await startTestBroccoliServer(databaseUrl).catch(async (error: unknown) => {
+    await lock.release();
+    throw error;
+  });
+  onTestFinished(() => server.stop());
+  const browser = createBrowser(server.url);
+  try {
+    await expect.poll(() => lock.hasWaitingSession()).toBe(true);
+    expect((await browser.get("/healthz")).status).toBe(200);
+    expect((await browser.get("/readyz")).status).toBe(503);
+    const graphql = await browser.graphql(query);
+    const mcp = await browser.post("/api/mcp", { jsonrpc: "2.0", id: 1, method: "ping" });
+    for (const response of [graphql, mcp]) {
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        errors: [{ message: "The server is not ready.", extensions: { code: "UNAVAILABLE" } }],
+      });
+    }
+  } finally {
+    await lock.release();
+  }
+  expect(await waitForStartup(server)).toEqual(READY);
+  expect((await browser.post("/api/auth/sign-in/email", TEST_OWNER)).status).toBe(200);
+  const response = await browser.graphql(query);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ data: { me: { email: TEST_OWNER.email } } });
 });
 
 it("stops while another instance holds the migration lock", async () => {

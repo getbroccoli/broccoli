@@ -145,7 +145,7 @@ input EmployeeUpdateInput {
   locationId: ID
   "Why the change is made, kept on the history line as its reason; at most 500 characters."
   changeReason: String
-  "Custom field values to set; a field left out stays as it is."
+  "Custom field values to set; a field left out stays as it is, and null or an empty list changes none."
   fields: [CustomFieldValueInput!]
 }
 
