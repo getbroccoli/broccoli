@@ -6,6 +6,7 @@ import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import {
   type ManualProcessService,
   type ProcessService,
+  cancelIdleRunsJob,
   startDueRunsJob,
   startRunsAfterCommitJob,
 } from "./app";
@@ -50,6 +51,7 @@ export function processesModule({
     resolvers: createResolvers(processes, manualProcesses),
     jobs: {
       ...startDueRunsJob({ processes, logger }),
+      ...cancelIdleRunsJob({ manualProcesses, logger }),
       ...startRunsAfterCommitJob({ processes, logger }),
     },
     events: {

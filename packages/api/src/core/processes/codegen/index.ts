@@ -4,5 +4,7 @@ export const codegenMappers = {
   ProcessesMutations: "Record<PropertyKey, never>",
   TaskProcessRun: "./core/processes/app#StepProgress as StepProgressModel",
   ManualProcess: "./core/processes/app#ManualProcess as ManualProcessModel",
+  ManualProcessRun: "./core/processes/app#ManualProcessRun as ManualProcessRunModel",
+  ManualProcessRunVisit: "./core/processes/app#ManualProcessRunVisit as ManualProcessRunVisitModel",
   ProcessRunOutcome: "./core/processes/app#RunOutcome as RunOutcomeModel",
 };

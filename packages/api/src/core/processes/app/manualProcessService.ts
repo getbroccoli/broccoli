@@ -58,12 +58,15 @@ export interface ManualProcessRun {
   id: string;
   process: ManualProcess;
   status: "in_progress" | "finished" | "cancelled";
-  visits: {
-    visit: number;
-    stepKey: string;
-    result: string | null;
-    values: Record<string, string | null>;
-  }[];
+  visits: ManualProcessRunVisit[];
+}
+
+/** A visit of a stored run: a page's with its result and values, or an action step's. */
+export interface ManualProcessRunVisit {
+  visit: number;
+  stepKey: string;
+  result: string | null;
+  values: Record<string, string | null>;
 }
 
 /** A manual process as the app menu and its link see it. */

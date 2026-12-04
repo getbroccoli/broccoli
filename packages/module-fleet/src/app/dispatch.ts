@@ -1,6 +1,9 @@
 import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
 
-/** A dispatcher's board: opened from the app menu, it shows the day's jobs, and one job's page on a pick. */
+/**
+ * A dispatcher's board: opened from the app menu, it shows the day's jobs, one job's page on a pick,
+ * and from there a form that saves the job's new driver and shows the board again.
+ */
 export const dispatchProcess: ManualProcessDeclaration = {
   key: "dispatch",
   trigger: {
@@ -17,7 +20,7 @@ export const dispatchProcess: ManualProcessDeclaration = {
       key: "board",
       kind: "page",
       page: "board",
-      after: [{ step: "job", when: { result: "back" } }],
+      after: [{ step: "job", when: { result: "back" } }, "save"],
       results: ["open"],
       values: { jobId: "/selected/jobId" },
     },
@@ -25,8 +28,31 @@ export const dispatchProcess: ManualProcessDeclaration = {
       key: "job",
       kind: "page",
       page: "job",
-      after: [{ step: "board", when: { result: "open" } }],
-      results: ["back"],
+      after: [
+        { step: "board", when: { result: "open" } },
+        { step: "reassign", when: { result: "back" } },
+      ],
+      results: ["back", "reassign"],
+    },
+    {
+      key: "reassign",
+      kind: "page",
+      page: "reassign",
+      after: [{ step: "job", when: { result: "reassign" } }],
+      results: ["save", "back"],
+      values: { driver: "/form/driver" },
+    },
+    {
+      key: "save",
+      kind: "action",
+      after: [{ step: "reassign", when: { result: "save" } }],
+      action: {
+        name: "acme.fleet.reassignJob",
+        params: {
+          jobId: { $step: "board.values.jobId" },
+          driverId: { $step: "reassign.values.driver" },
+        },
+      },
     },
   ],
 };
@@ -60,24 +86,61 @@ const PICKED_JOB = {
   recordId: { $state: "/steps/board/values/jobId" },
 };
 
-/** The picked job: its reference, status, truck, driver and date, and Back to the board. */
+/** The picked job: its reference, status, truck, driver and date, Reassign for those who may change it, and Back. */
 export const jobPage: PageDeclaration = {
   id: "job",
   title: "Job",
-  catalog: "^0.1.1",
+  catalog: "^0.1.2",
   spec: {
     root: "page",
     elements: {
       page: {
         type: "Page",
         props: { title: "Job" },
-        children: ["reference", "status", "details", "back"],
+        children: ["reference", "status", "details", "reassign", "back"],
       },
       reference: { type: "Field", props: { ...PICKED_JOB, field: "reference" } },
       status: { type: "Status", props: { ...PICKED_JOB, field: "status" } },
       details: {
         type: "RecordDetail",
         props: { ...PICKED_JOB, fields: ["truck", "driver", "date"] },
+      },
+      reassign: {
+        type: "Button",
+        props: { label: "Reassign", requires: { ...PICKED_JOB, access: "update" } },
+        on: { press: { action: "result", params: { code: "reassign" } } },
+      },
+      back: {
+        type: "Button",
+        props: { label: "Back", variant: "secondary" },
+        on: { press: { action: "result", params: { code: "back" } } },
+      },
+    },
+  },
+};
+
+/** The picked job's driver in a form: Save gives it to the job, Back leaves it as it was. */
+export const reassignPage: PageDeclaration = {
+  id: "reassign",
+  title: "Reassign job",
+  catalog: "^0.1.2",
+  spec: {
+    root: "page",
+    elements: {
+      page: {
+        type: "Page",
+        props: { title: "Reassign job" },
+        children: ["reference", "form", "save", "back"],
+      },
+      reference: { type: "Field", props: { ...PICKED_JOB, field: "reference" } },
+      form: {
+        type: "RecordForm",
+        props: { ...PICKED_JOB, fields: ["driver"], state: { $bindState: "/form" } },
+      },
+      save: {
+        type: "Button",
+        props: { label: "Save" },
+        on: { press: { action: "result", params: { code: "save" } } },
       },
       back: {
         type: "Button",

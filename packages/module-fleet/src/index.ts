@@ -10,6 +10,7 @@ import {
   jobActions,
   jobPage,
   jobRecordType,
+  reassignPage,
   truckRecordType,
 } from "./app";
 
@@ -45,7 +46,7 @@ export const fleetModule = defineModule({
     parts: { reset: fleetReset(records) },
     processes: [dispatchProcess],
     processActions: jobActions(employees, records),
-    pages: [boardPage, jobPage],
+    pages: [boardPage, jobPage, reassignPage],
   }),
 });
 

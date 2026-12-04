@@ -19,6 +19,8 @@ export function createResolvers(
     Query: {
       manualProcesses: (_parent, _args, context) =>
         manualProcesses.listManualProcesses(context.getActor()),
+      manualProcessRun: (_parent, { id }, context) =>
+        manualProcesses.readManualProcessRun(context.getActor(), id),
     },
     Mutation: {
       processes: () => ({}),
@@ -38,19 +40,17 @@ export function createResolvers(
       submitScreenRunResult: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ScreenRunResultPayload"]>(
           () =>
-            Promise.resolve(
-              manualProcesses.submitScreenRunResult(context.getActor(), {
-                screenRunId: input.screenRunId,
-                visit: input.visit,
-                result: input.result,
-                state: input.stateJson,
-              }),
-            ),
+            manualProcesses.submitScreenRunResult(context.getActor(), {
+              screenRunId: input.screenRunId,
+              visit: input.visit,
+              result: input.result,
+              state: input.stateJson,
+            }),
           ["NOT_FOUND", "CONFLICT", "INVALID_INPUT"],
         ),
       closeScreenRun: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ScreenRunClosePayload"]>(
-          () => Promise.resolve(manualProcesses.closeScreenRun(context.getActor(), input.id)),
+          () => manualProcesses.closeScreenRun(context.getActor(), input.id),
           ["NOT_FOUND"],
         ),
     },
@@ -59,6 +59,12 @@ export function createResolvers(
     },
     ManualProcess: {
       layout: ({ layout }) => toEnum(layout),
+    },
+    ManualProcessRun: {
+      status: ({ status }) => toEnum(status),
+    },
+    ManualProcessRunVisit: {
+      valuesJson: ({ values }) => values,
     },
     TaskProcessRun: {
       status: ({ status }) => toEnum(status),

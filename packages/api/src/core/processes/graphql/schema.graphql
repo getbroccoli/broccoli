@@ -50,6 +50,28 @@ type ProcessRunOutcome {
 type Query {
   "The manual processes a signed-in person may start inside the app, by menu position."
   manualProcesses: [ManualProcess!]!
+  "A stored run of a manual process, for whoever started it and those who may read every process run; null otherwise."
+  manualProcessRun(id: ID!): ManualProcessRun
+}
+
+"A run of a manual process, stored at its first change with every visit so far, kept after its module is turned off."
+type ManualProcessRun {
+  id: ID!
+  process: ManualProcess!
+  status: ProcessRunStatus!
+  "Its visits in order: answered pages with their results, action steps, and the open page last while it goes on."
+  visits: [ManualProcessRunVisit!]!
+}
+
+"One visit of a stored run of a manual process."
+type ManualProcessRunVisit {
+  "Its number in the run, from 1."
+  visit: Int!
+  stepKey: String!
+  "The result its page gave; null for an action step or the open page."
+  result: String
+  "The record ids it returned, by value name; for an action step that created a record, its `recordId`."
+  valuesJson: JSON!
 }
 
 "A process a person starts themselves inside the app, declared by its module."
@@ -94,13 +116,16 @@ type ProcessesMutations {
   """
   Gives the open visit of the signed-in person's screen run one of its step's results, reading the
   step's values from the page's state, and opens a visit of the step the result leads to, or ends
-  the run when no step follows it. Nothing is stored. Not found when the run is gone or someone
-  else's; a conflict when the visit is no longer open, the result would open a 1,001st visit, or
-  the run would keep more than 128 KiB of record ids; invalid input for a result the step does not
-  offer or a value that is not an id of its record type.
+  the run when no step follows it. A result that leads through action steps stores the run with
+  its visits and runs the actions as Broccoli, with the person as the history's author, all in one
+  transaction; otherwise nothing new is stored. Not found when the run is gone or someone else's;
+  a conflict when the visit is no longer open, the result would open a 1,001st visit, or the run
+  would keep more than 128 KiB of record ids; invalid input for a result the step does not offer, a
+  value that is not an id of its record type the person can read, or values the action refuses.
+  An action's own refusal, such as forbidden, is an error of the request.
   """
   submitScreenRunResult(input: ScreenRunResultInput!): ScreenRunResultPayload!
-  "Drops the signed-in person's screen run; not found when it is gone, idle for a day, dropped for a newer one, or someone else's."
+  "Drops the signed-in person's screen run, cancelling it if stored; not found when it is gone, idle for a day, dropped for a newer one, or someone else's."
   closeScreenRun(input: ScreenRunCloseInput!): ScreenRunClosePayload!
 }
 
@@ -119,7 +144,7 @@ type ScreenRunStartPayload {
 
 union ScreenRunStartError = NotFoundError
 
-"A run of a manual process that the server keeps in memory and never stores; it ends on a result no step follows, when closed, after a day idle, or when dropped for the person's newer runs."
+"A run of a manual process that the server keeps in memory until a result leads through an action step, which stores it; it ends on a result no step follows, when closed, after a day idle, or when dropped for the person's newer runs."
 type ScreenRun {
   id: ID!
   process: ManualProcess!

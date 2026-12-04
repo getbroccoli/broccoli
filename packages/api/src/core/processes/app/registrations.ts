@@ -17,6 +17,7 @@ declare module "@broccoli/sdk/records" {
 declare module "@broccoli/sdk/jobs" {
   interface Jobs {
     "processes.startDueRuns": Record<never, never>;
+    "processes.cancelIdleManualRuns": Record<never, never>;
     /** Starts a process version's runs for an event after the change that published it commits. */
     "processes.startRunsAfterCommit": {
       processId: string;
