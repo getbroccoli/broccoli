@@ -6,6 +6,8 @@ import { NavLink } from "./NavLink";
 
 export interface NavItem {
   to: LinkProps["to"];
+  /** The path parameters `to` names, such as a manual process's module and key. */
+  params?: LinkProps["params"];
   label: string;
   icon?: Icon;
   /** A count beside the label, such as the tasks that need you; hidden at 0. */

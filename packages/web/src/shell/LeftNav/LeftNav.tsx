@@ -1,10 +1,13 @@
 import { useQuery } from "@apollo/client/react";
-import { CaretLeft, CheckSquare, House, Robot, Users } from "@phosphor-icons/react";
+import { AppWindow, CaretLeft, CheckSquare, House, Robot, Users } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 import { cn } from "@broccoli/web-sdk/ui";
 
-import { LeftNavAgentConnectionDocument } from "@/__generated__/graphql";
+import {
+  LeftNavAgentConnectionDocument,
+  LeftNavManualProcessesDocument,
+} from "@/__generated__/graphql";
 
 import { useDemoPresent } from "@/features/demo";
 import { useTasksNeedingYou } from "@/features/tasks";
@@ -53,6 +56,7 @@ export function LeftNav({ agentActivity }: Props) {
     },
     { to: "/people", label: t("nav.people"), icon: Users },
     ...appMenuItems.useParts().flat(),
+    ...useManualProcessItems(),
     {
       to: "/agent",
       label: t("nav.yourAgent"),
@@ -109,3 +113,21 @@ const menuClass =
 
 const groupLabelClass =
   "px-2 pb-1 text-[10.5px] font-medium tracking-wide text-foreground/40 uppercase max-md:hidden";
+
+/** The menu entries of the manual processes the build's modules declare, by position. */
+function useManualProcessItems(): NavItem[] {
+  const processes = useQuery(LeftNavManualProcessesDocument, { fetchPolicy: "cache-first" }).data
+    ?.manualProcesses;
+  return (processes ?? []).flatMap(({ moduleId, key, menu }) =>
+    menu
+      ? [
+          {
+            to: "/apps/$moduleId/$processKey/{-$recordId}",
+            params: { moduleId, processKey: key },
+            label: menu.label,
+            icon: AppWindow,
+          },
+        ]
+      : [],
+  );
+}

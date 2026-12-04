@@ -1,0 +1,88 @@
+mutation StartScreenRun($input: ScreenRunStartInput!) {
+  processes {
+    startScreenRun(input: $input) {
+      screenRun {
+        id
+        page {
+          stepKey
+          title
+          specJson
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation CloseScreenRun($input: ScreenRunCloseInput!) {
+  processes {
+    closeScreenRun(input: $input) {
+      closedScreenRunId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+query RecordListType {
+  recordTypes {
+    recordType
+    labelPlural
+    fields {
+      name
+      label
+      kind
+      to
+      options {
+        id
+        label
+      }
+    }
+  }
+}
+
+query RecordListRows(
+  $recordType: ID!
+  $filter: [RecordFieldFilter!]
+  $fields: [String!]
+  $after: String
+) {
+  records(recordType: $recordType, filter: $filter, fields: $fields, first: 50, after: $after) {
+    edges {
+      node {
+        id
+        title
+        valuesJson
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query RecordListLinkedTitles($recordType: ID!, $ids: [ID!]!) {
+  recordsByIds(recordType: $recordType, ids: $ids, fields: []) {
+    id
+    title
+  }
+}
+
+query RecordListPeople($ids: [ID!]!) {
+  employeesByIds(ids: $ids) {
+    id
+    firstName
+    lastName
+    avatarUrl
+  }
+}
