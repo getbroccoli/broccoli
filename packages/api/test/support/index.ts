@@ -1,4 +1,5 @@
 export { expect } from "vitest";
+export { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
 export {
   createEmployeeSetupService,
   createPeopleAdapter,
