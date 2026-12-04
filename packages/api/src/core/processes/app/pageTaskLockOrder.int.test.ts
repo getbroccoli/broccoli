@@ -4,10 +4,14 @@ import {
   ADMIN,
   assignedPageProcess,
   deleteAllEmployees,
+  dispatch,
   eventPageProcess,
   expect,
   lockWait,
+  saveStep,
   screenRunPerson,
+  screenRunProcess,
+  SYSTEM,
   test,
 } from "#test/support";
 
@@ -104,6 +108,81 @@ test.for(["reset", "answer"] as const)(
     expect(tasks.rows).toEqual([]);
   },
 );
+
+test("the first action save of a revised process commits alongside a workspace reset", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const starter = await screenRunPerson(orm, seed);
+  const subject = starter.user!.employeeId!;
+  // Put Dispatch first even when the database already contains built-in processes.
+  await orm.execute(sql`insert into processes (id, key, name, description)
+    values ('00000000-0000-4000-8000-000000000001', 'example/dispatch', 'Dispatch', '')`);
+  const page = { kind: "page", key: "review", page: "review", results: ["save"] } as const;
+  const build = (note: string) =>
+    screenRunProcess(orm, starter, {
+      processes: [
+        {
+          ...dispatch,
+          subject: { recordType: "example" },
+          steps: [
+            page,
+            {
+              ...saveStep,
+              after: ["review"],
+              action: { name: "test.note", params: { note } },
+            },
+          ],
+        },
+        {
+          key: "event",
+          trigger: { kind: "on_event", event: "example.happened" },
+          subject: { recordType: "example" },
+          steps: [{ ...page, assignee: { kind: "subject" } }],
+        },
+      ],
+      triggeringEvents: {
+        "example.happened": {
+          recordType: "example",
+          recordIds: () => [subject],
+          payloadFor: (payload) => payload,
+        },
+      },
+    });
+  const original = build("Original");
+  const previous = await original.start();
+  await original.answer(previous.id, 1, "save");
+  await transact((tx) =>
+    original.service.startRunsOnEvents(SYSTEM, tx, [
+      { id: "first", type: "example.happened", payload: { id: subject } },
+    ]),
+  );
+  const revised = build("Revised");
+  const { id } = await revised.start();
+  const wait = lockWait(orm);
+  const reset = transact(async (tx) => {
+    const db = ormOf(tx);
+    // Pause the reset's ordered scan after Dispatch, before it locks the event process.
+    await db.execute(
+      sql`declare reset_processes cursor for select key from processes order by id for no key update`,
+    );
+    expect((await db.execute(sql`fetch next from reset_processes`)).rows).toEqual([
+      { key: "example/dispatch" },
+    ]);
+    await db.execute(sql`set local deadlock_timeout = '1ms'`);
+    await wait.hold(tx);
+    const remaining = await db.execute(sql`fetch all from reset_processes`);
+    expect(remaining.rows).toContainEqual({ key: "example/event" });
+    await db.execute(sql`select id from tasks order by id for update`);
+    await db.execute(sql`lock table employments in share row exclusive mode`);
+  });
+  const results = await wait.during(reset, () => revised.answer(id, 1, "save"));
+  for (const result of results) if (result.status === "rejected") throw result.reason;
+  const versions = await orm.execute(sql`select distinct process_version_id from process_runs
+    where id in (${previous.id}, ${id}) and status = 'finished'`);
+  expect(versions.rows).toHaveLength(2);
+});
 
 function deleteWhileWaiting(
   orm: Orm,

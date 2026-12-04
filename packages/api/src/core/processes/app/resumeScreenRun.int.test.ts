@@ -9,6 +9,7 @@ import {
   recordHistory,
   screenRunPerson,
   screenRunProcess,
+  signedIn,
   taskService,
   test,
 } from "#test/support";
@@ -56,7 +57,7 @@ test("the unlinked starter resumes the returned page from storage and finishes i
         title: "Review",
         specJson: { root: "back" },
         stateJson: {
-          run: { subject: createdId },
+          run: { subject: null },
           me: null,
           steps: {
             start: { values: {} },
@@ -180,13 +181,14 @@ test("resuming a live run returns its current page and selections", async ({ orm
   const starter = await screenRunPerson(orm, seed);
   const run = screenRunProcess(orm, starter);
   const subject = starter.user!.employeeId;
-  const { id } = await run.start(subject);
+  const { id, page } = await run.start(subject);
+  expect(page.stateJson).toMatchObject({ run: { subject } });
   const { screenRun } = await run.answer(id, 1, "open", { picked: subject });
   expect(screenRun).toMatchObject({
     page: {
       visit: 2,
       stepKey: "review",
-      stateJson: { steps: { pick: { values: { person: subject } } } },
+      stateJson: { run: { subject }, steps: { pick: { values: { person: subject } } } },
     },
   });
   expect(await run.service.resumeScreenRun(starter, dispatchRun(id))).toEqual({
@@ -197,6 +199,27 @@ test("resuming a live run returns its current page and selections", async ({ orm
   });
   expect(await run.read(id)).toBeNull();
 });
+
+test.for(["readable", "revoked"] as const)(
+  "a stored resume shows the linked subject according to the starter's current access (%s)",
+  async (access, { orm, seed }) => {
+    const { id: subject } = await seed.employee();
+    const starter = signedIn(orm, { employeeId: subject, profiles: ["EMPLOYEE"] });
+    const run = screenRunProcess(orm, starter);
+    const id = await run.openReview(subject, null);
+    await run.answer(id, 2, "save");
+
+    const viewer =
+      access === "readable" ? starter : signedIn(orm, { employeeId: subject, grants: [] });
+    const rebuilt = screenRunProcess(orm, viewer);
+    const resumed = await rebuilt.service.resumeScreenRun(viewer, dispatchRun(id));
+    expect(resumed.screenRun?.page).toMatchObject({
+      visit: 4,
+      stepKey: "pick",
+      stateJson: { run: { subject: access === "readable" ? subject : null } },
+    });
+  },
+);
 
 test.for(["finished", "cancelled"] as const)(
   "resuming a stored %s run returns its ended id",

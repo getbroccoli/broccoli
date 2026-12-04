@@ -4,6 +4,7 @@ import {
   EXAMPLE_RECORD,
   expect,
   createStep,
+  dispatch,
   saveStep,
   screenRunPerson,
   screenRunProcess,
@@ -85,25 +86,69 @@ test("stores a later page-only result and the newly opened visit", async ({ orm,
   ]);
 });
 
-test("takes the first record created as the subject of the run and its next page", async ({
+test("keeps the first created task as the subject of the live and resumed page", async ({
   orm,
   seed,
 }) => {
   const person = await screenRunPerson(orm, seed);
-  const run = screenRunProcess(orm, person, {
-    changes: [createStep, { ...createStep, key: "another", after: ["save"] }],
-  });
+  const changes = [createStep, { ...createStep, key: "another", after: ["save"] }];
+  const run = screenRunProcess(orm, person, { changes });
   const id = await run.openReview();
   const next = await run.answer(id, 2, "save");
   const visits = (await run.read(id))!.visits;
   const first = visits[2]!.values.recordId;
-  expect(first).toEqual(expect.any(String));
+  const { needsYou } = await taskService(orm).listMyTasks(person);
+  expect(needsYou.map(({ id }) => id)).toContain(first);
   expect(visits[3]!.values.recordId).not.toBe(first);
   expect(await processRepository(orm).findRun(id)).toMatchObject({
     recordType: "task",
     recordId: first,
   });
   expect(next.screenRun?.page.stateJson).toMatchObject({ run: { subject: first } });
+  const rebuilt = screenRunProcess(orm, person, { changes });
+  const resumed = await rebuilt.service.resumeScreenRun(person, {
+    moduleId: "example",
+    processKey: dispatch.key,
+    id,
+  });
+  expect(resumed.screenRun?.page.stateJson).toMatchObject({ run: { subject: first } });
+});
+
+test("the holder sees the action-created task as the subject of the handed-off page", async ({
+  orm,
+  seed,
+}) => {
+  const owner = await seed.owner();
+  const employee = await seed.employee({ userId: owner.user!.userId });
+  const holder = signedIn(orm, { employeeId: employee.id, profiles: ["OWNER"] });
+  const run = screenRunProcess(orm, holder, {
+    processes: [
+      {
+        ...dispatch,
+        subject: { recordType: "example" },
+        steps: [
+          { kind: "page", key: "review", page: "review", results: ["save"] },
+          createStep,
+          {
+            kind: "page",
+            key: "follow",
+            page: "review",
+            after: ["save"],
+            results: ["finish"],
+            assignee: { kind: "workspace_owner" },
+          },
+        ],
+      },
+    ],
+  });
+  const { id } = await run.start();
+  const { nextTaskId } = await run.answer(id, 1, "save");
+  const { needsYou } = await taskService(orm).listMyTasks(holder);
+  const subject = needsYou.find((task) => task.type === "test_to_do");
+  expect(subject).toBeDefined();
+  expect(await run.service.readTaskPage(holder, nextTaskId!)).toMatchObject({
+    page: { stepKey: "follow", stateJson: { run: { subject: subject!.id } } },
+  });
 });
 
 test("passes the created record id to the next action while keeping the linked subject", async ({

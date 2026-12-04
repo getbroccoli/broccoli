@@ -18,7 +18,7 @@ import {
 
 const alreadyAnswered = { code: "CONFLICT", message: "This page has already been answered." };
 
-test("the holder sees the assigned page with unreadable earlier selections cleared", async ({
+test("the holder sees the assigned page with its unreadable subject and earlier selection cleared", async ({
   orm,
   seed,
 }) => {
@@ -33,7 +33,7 @@ test("the holder sees the assigned page with unreadable earlier selections clear
       title: "Jobs today",
       specJson: { root: "page", elements: { list: { type: "RecordList" } } },
       stateJson: {
-        run: { subject: run.subject },
+        run: { subject: null },
         me: run.manager.user!.employeeId,
         steps: { pick: { values: { person: null } }, review: { values: {} } },
       },
@@ -243,7 +243,12 @@ test("the holder keeps a readable earlier selection", async ({ orm, seed }) => {
   const run = await assignedPageProcess(orm, seed, { assignee: { kind: "subject" } });
   const { taskId } = await run.handOff();
   expect(await run.service.readTaskPage(run.starter, taskId)).toMatchObject({
-    page: { stateJson: { steps: { pick: { values: { person: run.subject } } } } },
+    page: {
+      stateJson: {
+        run: { subject: run.subject },
+        steps: { pick: { values: { person: run.subject } } },
+      },
+    },
   });
 });
 
@@ -251,8 +256,6 @@ test.for(["menu", "employee link"] as const)(
   "an employee process task preserves its subject when opened from the %s",
   async (source, { orm, seed }) => {
     const starter = await screenRunPerson(orm, seed);
-    const holder = await screenRunPerson(orm, seed, "manager@example.com");
-    await seed.manager(starter.user!.employeeId!, holder.user!.employeeId);
     const run = screenRunProcess(orm, starter, {
       processes: [
         {
@@ -265,7 +268,7 @@ test.for(["menu", "employee link"] as const)(
               key: "review",
               page: "review",
               after: ["pick"],
-              assignee: { kind: "subjects_manager" },
+              assignee: { kind: "subject" },
               results: ["finish"],
             },
           ],
@@ -275,8 +278,8 @@ test.for(["menu", "employee link"] as const)(
     const recordId = source === "menu" ? null : starter.user!.employeeId;
     const { id } = await run.start(recordId);
     await run.answer(id, 1, "send");
-    const [task] = (await taskService(orm).listMyTasks(holder)).needsYou;
-    expect(await run.service.readTaskPage(holder, task!.id)).toMatchObject({
+    const [task] = (await taskService(orm).listMyTasks(starter)).needsYou;
+    expect(await run.service.readTaskPage(starter, task!.id)).toMatchObject({
       page: { stateJson: { run: { subject: recordId } } },
     });
   },

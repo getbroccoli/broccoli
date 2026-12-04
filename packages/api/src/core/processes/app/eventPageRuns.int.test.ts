@@ -45,7 +45,7 @@ test("a matching event opens visit one on its record for the employee in that re
     page: {
       visit: 1,
       stepKey: "review",
-      stateJson: { run: { subject: run.subject }, me: run.manager.user!.employeeId },
+      stateJson: { run: { subject: null }, me: run.manager.user!.employeeId },
     },
   });
 });
