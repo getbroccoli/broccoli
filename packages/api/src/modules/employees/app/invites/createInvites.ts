@@ -2,7 +2,7 @@ import { invalidInput } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
 import { employeeNotFound } from "@broccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../../core/records";
@@ -39,7 +39,9 @@ export async function chooseDelivery(
 interface NewInvites {
   employeeIds: string[];
   /** None keeps an open invite's. */
-  profiles: "ADMIN"[] | null;
+  profiles: PermissionProfile[] | null;
+  /** The loaded profiles' keys; a new invite keeps the others an open one gives, such as an off module's. */
+  loaded: readonly PermissionProfile[];
   note: string | null;
   invitedByUserId: string | null;
   delivery: InviteDelivery;
@@ -54,7 +56,7 @@ export async function createInvites(
   ctx: SecurityContext,
   tx: Tx,
   { jobs, secretBox }: { jobs: JobQueue; secretBox: SecretBox },
-  { employeeIds, profiles, note, invitedByUserId, delivery, linkOrigin }: NewInvites,
+  { employeeIds, profiles, loaded, note, invitedByUserId, delivery, linkOrigin }: NewInvites,
 ): Promise<SentInvite[]> {
   const now = new Date();
   const { invited, openOf, employeesById } = await readInvitees(tx, employeeIds);
@@ -68,7 +70,9 @@ export async function createInvites(
         email: employee.email.toLowerCase(),
         tokenHash,
         // A new link without profiles keeps the ones its invite had.
-        profiles: profiles ?? replaced?.profiles ?? [],
+        profiles: profiles
+          ? [...profiles, ...(replaced?.profiles ?? []).filter((kept) => !loaded.includes(kept))]
+          : (replaced?.profiles ?? []),
         note,
         invitedByUserId,
         expiresAt: inviteExpiry(now),

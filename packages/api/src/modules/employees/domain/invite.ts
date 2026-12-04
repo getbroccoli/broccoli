@@ -1,6 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { invalidInput } from "@broccoli/sdk";
-import { parseGivenProfiles, type PermissionProfile } from "@broccoli/sdk/security";
+import {
+  parseGivenProfiles,
+  type PermissionProfile,
+  type ProfileDefinitions,
+} from "@broccoli/sdk/security";
 
 import { parseEmployeeIds } from "./employee";
 
@@ -45,7 +49,7 @@ export interface Invite {
   /** The SHA-256 of the token in the link; the token itself is never stored. */
   tokenHash: string;
   /** The profiles the person gets beside `EMPLOYEE`. */
-  profiles: "ADMIN"[];
+  profiles: PermissionProfile[];
   note: string | null;
   /** Null once the inviter's user is deleted. */
   invitedByUserId: string | null;
@@ -144,20 +148,26 @@ export function signInStatus(
     : { state: "not_invited", expiresAt: null, notSent: false, ...known };
 }
 
-/** The input of a send as the service uses it: canonical ids, each once, the profiles to give and the note. */
-export function parseInviteInput({
-  employeeIds,
-  profiles,
-  note,
-}: {
-  employeeIds: readonly string[];
-  profiles?: readonly PermissionProfile[] | null;
-  note?: string | null;
-}) {
+/**
+ * The input of a send as the service uses it: canonical ids, each once, the profiles to give, each
+ * one of `definitions`, and the note.
+ */
+export function parseInviteInput(
+  {
+    employeeIds,
+    profiles,
+    note,
+  }: {
+    employeeIds: readonly string[];
+    profiles?: readonly PermissionProfile[] | null;
+    note?: string | null;
+  },
+  definitions: ProfileDefinitions,
+) {
   const ids = parseEmployeeIds(employeeIds);
   return {
     employeeIds: ids,
-    profiles: profiles ? parseGivenProfiles(profiles) : null,
+    profiles: profiles ? parseGivenProfiles(profiles, definitions) : null,
     note: parseInviteNote(note),
   };
 }

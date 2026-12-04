@@ -1,4 +1,4 @@
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -80,14 +80,15 @@ export function employeeServices(
   {
     transact = testTransactor(orm),
     customFields = customFieldsService(orm, []),
-  }: { transact?: Transact; customFields?: CustomFields } = {},
+    profiles = PERMISSION_PROFILES,
+  }: { transact?: Transact; customFields?: CustomFields; profiles?: ProfileDefinitions } = {},
 ): EmployeeServices {
   const dependencies = { orm, transact, logger: createLogger("silent") };
   return {
     ...createEmployeeService({ ...dependencies, customFields }),
     ...createEmployeeReadService({ ...dependencies, customFields }),
     ...createEmployeeManagerService(dependencies),
-    ...createEmployeePermissionService(dependencies),
+    ...createEmployeePermissionService({ ...dependencies, profiles }),
     ...createLocationService(dependencies),
   };
 }
@@ -182,7 +183,7 @@ export function passwordResetEmail(
 
 export function employeeInviteService(
   orm: Orm,
-  options: NonNullable<Parameters<typeof mailSettings>[1]> = {},
+  options: NonNullable<Parameters<typeof mailSettings>[1]> & { profiles?: ProfileDefinitions } = {},
 ) {
   const sentJobs: { name: "employees.sendInvite"; payload: Jobs["employees.sendInvite"] }[] = [];
   const service = createEmployeeInviteService({
@@ -191,7 +192,7 @@ export function employeeInviteService(
     secretBox: TEST_SECRET_BOX,
     mailSettings: mailSettings(orm, options),
     readCompany: companyService(orm).readStoredCompany,
-    profiles: PERMISSION_PROFILES,
+    profiles: options.profiles ?? PERMISSION_PROFILES,
     logger: createLogger("silent"),
     jobs: {
       send: (_tx, name, payload) => {

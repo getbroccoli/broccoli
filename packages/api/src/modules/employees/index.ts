@@ -99,7 +99,7 @@ export function employeesModule({
   termsParts: readonly TermsPartPort[];
   /** Checks and reads the custom fields modules add to employees. */
   customFields: CustomFields;
-  /** The build's permission profiles, which acting as someone applies. */
+  /** The build's permission profiles: the ones admins give, and what acting as someone applies. */
   profiles: ProfileDefinitions;
   /** Every record type the build registers, known once all modules are made. */
   recordTypes: () => RecordTypeRegistry;
@@ -108,7 +108,7 @@ export function employeesModule({
     ...createEmployeeService({ ...dependencies, customFields }),
     ...createEmployeeReadService({ ...dependencies, customFields }),
     ...createEmployeeManagerService(dependencies),
-    ...createEmployeePermissionService(dependencies),
+    ...createEmployeePermissionService({ ...dependencies, profiles }),
     ...createLocationService(dependencies),
     ...createTermsService({ ...dependencies, termsParts }),
     ...createTermsPublishService({ ...dependencies, termsParts }),

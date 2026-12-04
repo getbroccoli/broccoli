@@ -27,8 +27,8 @@ type Employee implements AnyRecord {
   canCreate(recordType: String!): Permit!
   "Whether the signed-in user may act as this person now: use Broccoli with their rights, records and tasks."
   canActAs: Boolean!
-  "The permission profiles of the user who signs in as this person, EMPLOYEE first; null when nobody does."
-  permissionProfiles: [PermissionProfile!]
+  "The permission profiles of the user who signs in as this person, EMPLOYEE first; an off module's are left out. Null when nobody signs in as them."
+  permissionProfiles: [String!]
   "Whether this person can sign in, and their invite; null for callers who may not manage invites."
   signInStatus: SignInStatus
   "The person's terms, earlier, today and planned, and their working week from today on; null for callers who may not read their working week. Admins, the person and their managers may."
@@ -153,8 +153,8 @@ input EmployeeUpdateInput {
 
 input EmployeeSetPermissionProfilesInput {
   id: ID!
-  "The profiles the person has beside EMPLOYEE, which everyone has; the owner's never change."
-  profiles: [PermissionProfile!]!
+  "The profiles the person has beside EMPLOYEE, which everyone has: ADMIN and module profiles' keys; an off module's stay as they are. The owner's never change."
+  profiles: [String!]!
   "Why the change is made, kept on the history line as its reason; at most 500 characters."
   changeReason: String
 }
@@ -371,8 +371,8 @@ union WorkingPatternCancelChangeError = NotFoundError | ConflictError
 input InviteSendInput {
   "1 to 1,000 employees."
   employeeIds: [ID!]!
-  "The profiles beside EMPLOYEE, which everyone has; never OWNER."
-  profiles: [PermissionProfile!]
+  "The profiles beside EMPLOYEE, which everyone has: ADMIN or a module profile's key; never OWNER. Omitted, a person's new invite keeps their open one's; an off module's stay either way."
+  profiles: [String!]
   "Goes into every emailed invite; plain text, up to 1,000 characters."
   note: String
   "COPIED_BY_OWNER for links even while mail is chosen; defaults to `Setup.inviteDelivery`."
@@ -468,6 +468,8 @@ type User {
 type Query {
   "Every location, by name ignoring case."
   locations: [Location!]!
+  "The permission profiles the build's modules declare, in load order; a module that is off adds none."
+  moduleProfiles: [ModuleProfile!]!
   "One employee; null when there is none."
   employee(id: ID!): Employee
   "The employees among these ids the caller may read, in the order asked, each once; at most 1000 ids."
@@ -486,6 +488,14 @@ type Query {
   terms(id: ID!): Terms
   "What changeTerms would do with this input, writing nothing. Admins only."
   termsChangePreview(input: EmployeeTermsChangeInput!): EmployeeTermsChangePreview!
+}
+
+"A permission profile a module declares, which admins give beside ADMIN."
+type ModuleProfile {
+  "Its key, `<module id>.<NAME>`, as `Employee.permissionProfiles` lists it."
+  id: ID!
+  label: String!
+  description: String!
 }
 
 "A named set of people who share a working week and time off rules; new people start on their location's terms."

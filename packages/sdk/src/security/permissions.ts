@@ -1,7 +1,11 @@
 import { invalidInput } from "../applicationError";
+import type { ProfileDefinitions } from "./securityContext";
 
 /** A named list of grants and operations; a user has the default one and any number of others. */
-export type PermissionProfile = "EMPLOYEE" | "ADMIN" | "OWNER";
+export type BuiltInProfile = "EMPLOYEE" | "ADMIN" | "OWNER";
+
+/** A built-in profile or a module's, keyed `<module id>.<NAME>`. */
+export type PermissionProfile = string;
 
 /** The default profile: every user has it; it is never stored and never removed. */
 export const DEFAULT_PROFILE = "EMPLOYEE";
@@ -72,7 +76,27 @@ export interface Grant {
  * `sensitiveFields` name the module's own custom fields, never "*".
  */
 export interface ModuleGrant extends Grant {
-  profile: PermissionProfile;
+  profile: BuiltInProfile;
+}
+
+/** A permission profile a module declares, keyed `<module id>.<NAME>`; its grants name only the module's own objects. */
+export interface ModuleProfile {
+  /** `<module id>.<NAME>`, `NAME` in capitals; stored for whoever holds it, so it never changes. */
+  key: string;
+  /** What admins see in the pickers, such as "Dispatcher". */
+  label: string;
+  /** What the profile is for, shown under its label. */
+  description: string;
+  /** Its grants, each keyed `<module id>.<name>`, on the module's own objects only. */
+  grants: readonly Grant[];
+}
+
+/** What a module's manifest declares about permissions. */
+export interface ModulePermissions {
+  /** Grants it adds to built-in profiles, by profile, each keyed `<module id>.<name>`. */
+  grants?: Partial<Record<BuiltInProfile, readonly Grant[]>>;
+  /** The profiles it declares, which admins give beside Admin. */
+  profiles?: readonly ModuleProfile[];
 }
 
 export interface ProfileDefinition {
@@ -80,6 +104,9 @@ export interface ProfileDefinition {
   builtIn: boolean;
   grants: readonly Grant[];
   operations: readonly Operation[];
+  /** A module profile's name and what it is for, shown where admins give it; built-in profiles have none. */
+  label?: string;
+  description?: string;
 }
 
 /** The union of the profiles a user holds. */
@@ -134,7 +161,7 @@ const ADMIN: ProfileDefinition = {
  * The built-in profiles, before modules add their grants. `OWNER` holds Admin's grants and operations plus resetting the workspace,
  * by sharing the definition in code, not by a link between profiles: stored edits to the Admin profile will not reach the owner.
  */
-export const PERMISSION_PROFILES: Record<PermissionProfile, ProfileDefinition> = {
+export const PERMISSION_PROFILES: Record<BuiltInProfile, ProfileDefinition> = {
   EMPLOYEE: {
     builtIn: true,
     grants: [
@@ -190,31 +217,32 @@ export const PERMISSION_PROFILES: Record<PermissionProfile, ProfileDefinition> =
   OWNER: { ...ADMIN, operations: [...ADMIN.operations, "RESET_WORKSPACE"] },
 };
 
-/** A user's profiles in their shown order: the default, the stored ones, then `OWNER` for the owner. */
+/**
+ * A user's profiles, in the order `definitions` lists them: the default, the stored ones `definitions`
+ * holds, and `OWNER` for the owner alone.
+ */
 export function profilesOf(
   stored: readonly PermissionProfile[],
   isOwner: boolean,
+  definitions: ProfileDefinitions = PERMISSION_PROFILES,
 ): PermissionProfile[] {
-  const order = Object.keys(PERMISSION_PROFILES) as PermissionProfile[];
-  const held = new Set<PermissionProfile>([
-    DEFAULT_PROFILE,
-    ...stored,
-    ...(isOwner ? ["OWNER" as const] : []),
-  ]);
-  return order.filter((profile) => held.has(profile));
+  const held = new Set<PermissionProfile>([DEFAULT_PROFILE, ...stored]);
+  return Object.keys(definitions).filter((profile) =>
+    profile === "OWNER" ? isOwner : held.has(profile),
+  );
 }
 
-/** The profiles to store from the ones an admin sent: each once, without the default; refuses `OWNER`. */
-export function parseGivenProfiles(profiles: readonly PermissionProfile[]) {
-  if (profiles.includes("OWNER")) {
+/**
+ * The profiles to store from the ones an admin sent: each once, without the default; refuses
+ * `OWNER` and any profile missing from `definitions`, by default the built-in ones, such as an off
+ * module's.
+ */
+export function parseGivenProfiles(
+  profiles: readonly PermissionProfile[],
+  definitions: ProfileDefinitions = PERMISSION_PROFILES,
+): PermissionProfile[] {
+  if (profiles.some((profile) => profile === "OWNER" || !Object.hasOwn(definitions, profile))) {
     throw invalidInput([{ field: "profiles", code: "not_assignable" }]);
   }
-  return [
-    ...new Set(
-      profiles.filter(
-        (profile): profile is Exclude<PermissionProfile, "EMPLOYEE" | "OWNER"> =>
-          profile !== DEFAULT_PROFILE,
-      ),
-    ),
-  ];
+  return [...new Set(profiles.filter((profile) => profile !== DEFAULT_PROFILE))];
 }

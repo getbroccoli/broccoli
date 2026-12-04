@@ -1,4 +1,5 @@
 import type {
+  BuiltInProfile,
   Operation,
   PermissionObject,
   PermissionProfile,
@@ -132,5 +133,6 @@ export interface SignedInUser {
   employeeId: string | null;
 }
 
-/** Every profile's definition, by profile. */
-export type ProfileDefinitions = Record<PermissionProfile, ProfileDefinition>;
+/** Every loaded profile's definition by profile: the built-in ones, then module profiles in load order. */
+export type ProfileDefinitions = Record<BuiltInProfile, ProfileDefinition> &
+  Readonly<Partial<Record<PermissionProfile, ProfileDefinition>>>;

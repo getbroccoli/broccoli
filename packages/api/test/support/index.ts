@@ -141,6 +141,7 @@ export {
   setupSteps,
 } from "./statelessServices";
 export { actionProcess, testActions } from "./testActions";
+export { EXAMPLE_PROFILES } from "./exampleProfiles";
 export { EXAMPLE_PAYLOAD } from "./exampleEvent";
 export {
   fetchReadiness,

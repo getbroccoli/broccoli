@@ -1,7 +1,7 @@
 import type { Employees } from "@broccoli/sdk/employees";
 import { defineModule, type ModuleDependencies, SDK_VERSION } from "@broccoli/sdk/module";
 import type { Records } from "@broccoli/sdk/records";
-import type { ModuleGrant } from "@broccoli/sdk/security";
+import type { ModulePermissions } from "@broccoli/sdk/security";
 
 import { fleetReset, jobRecordType, truckRecordType } from "./app";
 
@@ -9,12 +9,13 @@ import { fleetReset, jobRecordType, truckRecordType } from "./app";
 export { jobRecordType, truckRecordType } from "./app";
 export { fleetMigrations } from "./migrations";
 
-/** The module's id, which namespaces its record types, permission objects and grants. */
+/** The module's id, which namespaces its record types, permission objects, grants and profiles. */
 const FLEET = "acme.fleet";
 
 /**
  * The fleet: trucks and the jobs drivers drive, in the module's own tables, which screens list and
- * read through the record port. A driver reads their own jobs; an admin reads every job and truck.
+ * read through the record port. A driver reads their own jobs; a dispatcher reads every job and
+ * truck, as an admin does through the grants admins get on every module object.
  */
 export const fleetModule = defineModule({
   id: FLEET,
@@ -31,31 +32,41 @@ export const fleetModule = defineModule({
       "acme.fleet.Truck": truckRecordType(orm),
       "acme.fleet.Job": jobRecordType(orm, employees),
     },
-    grants: FLEET_GRANTS,
+    permissions: FLEET_PERMISSIONS,
     parts: { reset: fleetReset(records) },
   }),
 });
 
-const FLEET_GRANTS: ModuleGrant[] = [
-  {
-    profile: "EMPLOYEE",
-    key: "acme.fleet.job.read.self",
-    object: "acme.fleet.job",
-    actions: ["read"],
-    scope: "self",
+const FLEET_PERMISSIONS: ModulePermissions = {
+  grants: {
+    EMPLOYEE: [
+      {
+        key: "acme.fleet.job.read.self",
+        object: "acme.fleet.job",
+        actions: ["read"],
+        scope: "self",
+      },
+    ],
   },
-  {
-    profile: "ADMIN",
-    key: "acme.fleet.job.read.all",
-    object: "acme.fleet.job",
-    actions: ["read"],
-    scope: "all",
-  },
-  {
-    profile: "ADMIN",
-    key: "acme.fleet.truck.read.all",
-    object: "acme.fleet.truck",
-    actions: ["read"],
-    scope: "all",
-  },
-];
+  profiles: [
+    {
+      key: "acme.fleet.DISPATCHER",
+      label: "Dispatcher",
+      description: "Plans every truck's jobs.",
+      grants: [
+        {
+          key: "acme.fleet.job.read.all",
+          object: "acme.fleet.job",
+          actions: ["read"],
+          scope: "all",
+        },
+        {
+          key: "acme.fleet.truck.read.all",
+          object: "acme.fleet.truck",
+          actions: ["read"],
+          scope: "all",
+        },
+      ],
+    },
+  ],
+};

@@ -3,6 +3,7 @@ import pg from "pg";
 import { sql } from "drizzle-orm";
 import { eventProcess, seedProcess } from "@broccoli/api/testing";
 import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
+import type { ModulePermissions } from "@broccoli/sdk/security";
 
 import {
   connectDatabase,
@@ -161,6 +162,48 @@ it("refuses startup when a module grants access to another module's field", asyn
   await expect(startup).rejects.toEqual(
     new Error(
       "Module example: grant example.x names field other.quota, which is not one of its own sensitive fields on employee.",
+    ),
+  );
+});
+
+it("refuses startup when a module profile grants access to core employee records", async () => {
+  const { url } = await emptyDatabase();
+  const fleet = defineModule({
+    id: "acme.fleet",
+    version: "1.0.0",
+    sdkRange: SDK_VERSION,
+    dependsOn: [],
+    create: () => ({
+      name: "acme.fleet",
+      permissions: {
+        profiles: [
+          {
+            key: "acme.fleet.DISPATCHER",
+            label: "Dispatcher",
+            description: "Plans jobs.",
+            grants: [
+              {
+                key: "acme.fleet.employee.read",
+                object: "employee",
+                actions: ["read"],
+                scope: "all",
+              },
+            ],
+          },
+        ],
+      } satisfies ModulePermissions,
+    }),
+  });
+
+  const startup = startTestBroccoliServer(url, { modules: [{ definition: fleet }] });
+  void startup.then(
+    (server) => onTestFinished(() => server.stop()),
+    () => undefined,
+  );
+
+  await expect(startup).rejects.toEqual(
+    new Error(
+      "Module acme.fleet: profile acme.fleet.DISPATCHER grant acme.fleet.employee.read names object employee, which is not one of the module's own objects.",
     ),
   );
 });

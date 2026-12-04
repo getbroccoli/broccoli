@@ -3,6 +3,7 @@ import { useCache } from "@broccoli/web-sdk/data";
 import { companyToday } from "@broccoli/web-sdk/terms";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
+import { useModuleProfiles } from "@/features/invites";
 import { EditableField } from "@/features/records";
 import { t } from "@/i18n";
 
@@ -22,9 +23,13 @@ type Props = {
 /** The person's fields in their sections, each edited in place. */
 export function EmployeeDetails({ employee, draft, canEdit }: Props) {
   const cache = useCache();
+  const moduleProfiles = useModuleProfiles();
   // The draft holds the manager's id; the panel shows their name.
   // Permissions show only for someone who signs in.
-  const fields = employeeDescriptionWith(employee.fields.map(({ field }) => field))
+  const fields = employeeDescriptionWith(
+    employee.fields.map(({ field }) => field),
+    moduleProfiles,
+  )
     .fields.filter((field) => !("historyOnly" in field))
     .filter((field) => field.key !== "permissionProfiles" || employee.permissionProfiles)
     .map((field) =>

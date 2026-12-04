@@ -9,3 +9,4 @@ export { InviteMenuItems } from "./InviteMenuItems";
 export { InvitePage } from "./InvitePage";
 export { InviteButton, SignInLine } from "./SignInFact";
 export { SignInCell } from "./SignInCell";
+export { type ModuleProfile, useModuleProfiles } from "./useModuleProfiles";

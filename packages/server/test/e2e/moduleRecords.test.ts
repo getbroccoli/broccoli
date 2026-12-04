@@ -138,7 +138,9 @@ test("lists every driver's jobs for an admin", async ({ env }) => {
   });
 });
 
-test("returns read-only access for jobs and trucks in the same query", async ({ env }) => {
+test("an admin may delete but not update jobs and trucks, read in the same query", async ({
+  env,
+}) => {
   const { admin, own, truck } = await fleetJobs(env);
 
   const response = await admin.browser.graphql(
@@ -150,7 +152,7 @@ test("returns read-only access for jobs and trucks in the same query", async ({ 
     { job: own, truck },
   );
 
-  const access = { canUpdate: false, canDelete: false, editableFields: [] };
+  const access = { canUpdate: false, canDelete: true, editableFields: [] };
   expect(await response.json()).toEqual({
     data: {
       jobs: [{ id: own, recordType: "acme.fleet.Job", access }],

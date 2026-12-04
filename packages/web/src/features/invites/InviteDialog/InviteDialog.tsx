@@ -58,7 +58,7 @@ const MAX_PEOPLE = 1_000;
  */
 export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
   const { data } = useQuery(InviteDeliveryDocument, { skip: !open });
-  const [admin, setAdmin] = useState(false);
+  const [profiles, setProfiles] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [links, setLinks] = useState<CopiedLink[] | null>(null);
   const [invite, { loading, error, payloadError, reset }] = usePayloadMutation(
@@ -88,7 +88,7 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
         variables: {
           input: {
             employeeIds: invited.map(({ person }) => person.id),
-            profiles: admin ? ["ADMIN"] : [],
+            profiles,
             note: chosen === "SENT_BY_EMAIL" ? note.trim() || null : null,
             delivery: chosen,
           },
@@ -115,7 +115,7 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
     reset();
     setLinks(null);
     setNote("");
-    setAdmin(false);
+    setProfiles([]);
   };
 
   return (
@@ -158,7 +158,9 @@ export function InviteDialog({ people, open, onOpenChange, onInvited }: Props) {
                 <p className="text-sm text-muted-foreground">{t("invites.dialog.nobody")}</p>
               )}
             </div>
-            {invited.length > 0 && <PermissionsField admin={admin} onAdminChange={setAdmin} />}
+            {invited.length > 0 && (
+              <PermissionsField profiles={profiles} onProfilesChange={setProfiles} />
+            )}
             {invited.length > 0 && byEmail && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="invite-note">{t("invites.dialog.note")}</Label>

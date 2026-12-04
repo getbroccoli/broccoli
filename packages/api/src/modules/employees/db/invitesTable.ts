@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { PermissionProfile } from "@broccoli/sdk/security";
 
 import { user } from "../../../core/auth";
 import { employees } from "./employeesTable";
@@ -18,7 +19,7 @@ export const invites = pgTable(
     tokenHash: text("token_hash").notNull().unique("employee_invites_token_hash_unique"),
     profiles: text("profiles")
       .array()
-      .$type<"ADMIN"[]>()
+      .$type<PermissionProfile[]>()
       .notNull()
       .default(sql`'{}'`),
     note: text("note"),

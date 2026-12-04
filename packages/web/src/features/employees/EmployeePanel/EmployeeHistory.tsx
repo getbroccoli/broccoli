@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { cn } from "@broccoli/web-sdk/ui";
 
+import { useModuleProfiles } from "@/features/invites";
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 
@@ -19,6 +20,7 @@ type Props = {
 export function EmployeeHistory({ employeeId, customFields }: Props) {
   const { changes } = useSearch({ from: "/_authenticated/people/$employeeId" });
   const navigate = useNavigate({ from: "/people/$employeeId" });
+  const moduleProfiles = useModuleProfiles();
 
   return (
     <div className="flex flex-col gap-4">
@@ -51,7 +53,7 @@ export function EmployeeHistory({ employeeId, customFields }: Props) {
         key={changes}
         recordType="EMPLOYEE"
         recordId={employeeId}
-        description={employeeHistoryDescription(customFields)}
+        description={employeeHistoryDescription(customFields, moduleProfiles)}
         titled={false}
         filter={filterOf(changes)}
         tagOf={(line) =>

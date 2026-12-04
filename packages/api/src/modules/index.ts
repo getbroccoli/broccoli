@@ -34,9 +34,9 @@ import {
   recordsManifest,
   withPortReferences,
 } from "../core/records";
-import { assembleProfiles } from "../core/security";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
+import { moduleProfiles } from "./moduleProfiles";
 import { createDemoFillService, type DemoPart, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
@@ -206,10 +206,7 @@ export function createModules(
     processes: { fieldsInUse: (tx) => processes.fieldsInUse(tx) },
   });
   // After the declarations parse, so a grant names fields already known to be well formed.
-  const profiles = assembleProfiles(
-    [...created].map(([id, { grants }]) => ({ id, grants })),
-    customFields.grantableFields(),
-  );
+  const profiles = moduleProfiles(created, customFields.grantableFields());
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
   const notificationPeople = createNotificationPeopleAdapter(core);

@@ -3,6 +3,7 @@ import {
   ADMIN,
   EMPLOYEE,
   employeeServices,
+  EXAMPLE_PROFILES,
   expect,
   OWNER,
   signedIn,
@@ -220,4 +221,77 @@ test("reads joined employees' profiles and leaves out employees without a user",
   ]);
 
   expect(profiles).toEqual(new Map([[joined.id, ["EMPLOYEE"]]]));
+});
+
+test("records and reads the module profile an admin gives a joined employee", async ({
+  orm,
+  seed,
+}) => {
+  const user = await seed.user({ email: "ana@example.com" });
+  const employee = await seed.employee({ userId: user.id });
+  const employees = employeeServices(orm, { profiles: EXAMPLE_PROFILES });
+
+  const { historyLine } = await employees.setPermissionProfiles(ADMIN, {
+    id: employee.id,
+    profiles: ["example.DISPATCHER"],
+  });
+
+  expect(historyLine?.changes).toEqual([
+    { field: "permissionProfiles", oldValue: "EMPLOYEE", newValue: "EMPLOYEE, example.DISPATCHER" },
+  ]);
+  expect((await employees.readPermissionProfiles(ADMIN, [employee.id])).get(employee.id)).toEqual([
+    "EMPLOYEE",
+    "example.DISPATCHER",
+  ]);
+});
+
+test("refuses giving an unknown module profile", async ({ orm, seed }) => {
+  const user = await seed.user({ email: "ana@example.com" });
+  const employee = await seed.employee({ userId: user.id });
+
+  await expect(
+    employeeServices(orm, { profiles: EXAMPLE_PROFILES }).setPermissionProfiles(ADMIN, {
+      id: employee.id,
+      profiles: ["example.UNKNOWN"],
+    }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "profiles", code: "not_assignable" }],
+  });
+});
+
+test("keeps a stored profile hidden and unassignable until its module returns", async ({
+  orm,
+  seed,
+}) => {
+  const user = await seed.user({
+    email: "ana@example.com",
+    permissionProfiles: ["example.DISPATCHER"],
+  });
+  const employee = await seed.employee({ userId: user.id });
+  const employees = employeeServices(orm);
+  expect((await employees.readPermissionProfiles(ADMIN, [employee.id])).get(employee.id)).toEqual([
+    "EMPLOYEE",
+  ]);
+  await expect(
+    employees.setPermissionProfiles(ADMIN, { id: employee.id, profiles: ["example.DISPATCHER"] }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "profiles", code: "not_assignable" }],
+  });
+
+  const { historyLine } = await employees.setPermissionProfiles(ADMIN, {
+    id: employee.id,
+    profiles: ["ADMIN"],
+  });
+
+  expect(historyLine?.changes).toEqual([
+    { field: "permissionProfiles", oldValue: "EMPLOYEE", newValue: "EMPLOYEE, ADMIN" },
+  ]);
+  const loaded = employeeServices(orm, { profiles: EXAMPLE_PROFILES });
+  expect((await loaded.readPermissionProfiles(ADMIN, [employee.id])).get(employee.id)).toEqual([
+    "EMPLOYEE",
+    "ADMIN",
+    "example.DISPATCHER",
+  ]);
 });

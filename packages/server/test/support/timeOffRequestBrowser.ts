@@ -15,7 +15,7 @@ import {
 export async function signInEmployee(
   env: TestEnv,
   firstName: string,
-  permissionProfiles: "ADMIN"[] = [],
+  permissionProfiles: string[] = [],
 ) {
   const credentials = {
     email: firstName.toLowerCase() + "@example.com",

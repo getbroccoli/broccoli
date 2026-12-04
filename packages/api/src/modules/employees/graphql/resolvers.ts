@@ -44,6 +44,7 @@ export function createResolvers(
   return {
     Query: {
       locations: (_parent, _args, context) => services.listLocations(context.getActor()),
+      moduleProfiles: (_parent, _args, context) => services.readModuleProfiles(context.getActor()),
       employee: (_parent, { id }, context) => services.readEmployee(context.getActor(), id),
       employeesByIds: async (_parent, { ids }, context) => {
         const { employee } = loaders(context);

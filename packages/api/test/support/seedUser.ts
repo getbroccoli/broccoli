@@ -17,7 +17,7 @@ export async function seedUser(
     email: string;
     password?: string;
     name?: string;
-    permissionProfiles?: "ADMIN"[];
+    permissionProfiles?: string[];
   },
 ): Promise<{ id: string; email: string }> {
   const saved = { id: randomUUID(), email: email.toLowerCase() };

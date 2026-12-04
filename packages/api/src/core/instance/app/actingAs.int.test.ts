@@ -1,9 +1,10 @@
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
 import type { Orm } from "@broccoli/sdk/db";
 
 import {
   employeeDirectory,
   employeeServices,
+  EXAMPLE_PROFILES,
   expect,
   recordHistory,
   signedIn,
@@ -204,11 +205,30 @@ test("a change made while acting names the signed-in user as its change author",
   ]);
 });
 
-function actingAs(orm: Orm) {
+test("a report's extra profile prevents acting as them only while its module is loaded", async ({
+  orm,
+  seed,
+}) => {
+  const manager = await seed.employee();
+  const user = await seed.user({
+    email: "report@example.com",
+    permissionProfiles: ["example.DISPATCHER"],
+  });
+  const report = await seed.employee({ userId: user.id });
+  await seed.manager(report.id, manager.id);
+  const ctx = signedIn(orm, { employeeId: manager.id, profiles: ["EMPLOYEE"] });
+
+  expect(await actingAs(orm, EXAMPLE_PROFILES).actableEmployees(ctx, [report.id])).toEqual(
+    new Set(),
+  );
+  expect(await actingAs(orm).actableEmployees(ctx, [report.id])).toEqual(new Set([report.id]));
+});
+
+function actingAs(orm: Orm, profiles: ProfileDefinitions = PERMISSION_PROFILES) {
   return createActingAsService({
     orm,
     directory: employeeDirectory(orm),
-    profiles: PERMISSION_PROFILES,
+    profiles,
     logger: createLogger("silent"),
   });
 }

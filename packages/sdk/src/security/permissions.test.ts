@@ -1,0 +1,41 @@
+import { expect, it } from "vitest";
+
+import { parseGivenProfiles, PERMISSION_PROFILES, profilesOf } from "./permissions";
+
+it("lists held profiles in definition order and hides profiles of unloaded modules", () => {
+  expect(
+    profilesOf(["example.BOOKER", "off.MANAGER", "ADMIN", "example.DISPATCHER"], true, definitions),
+  ).toEqual(["EMPLOYEE", "ADMIN", "OWNER", "example.DISPATCHER", "example.BOOKER"]);
+});
+
+it("ignores a stored OWNER profile for someone who is not the owner", () => {
+  expect(profilesOf(["OWNER"], false)).toEqual(["EMPLOYEE"]);
+});
+
+it("accepts Admin using the default built-in profiles", () => {
+  expect(parseGivenProfiles(["ADMIN"])).toEqual(["ADMIN"]);
+});
+
+it("stores each assigned profile once and leaves out the default profile", () => {
+  expect(
+    parseGivenProfiles(["EMPLOYEE", "example.DISPATCHER", "example.DISPATCHER"], definitions),
+  ).toEqual(["example.DISPATCHER"]);
+});
+
+it("refuses assigning the owner profile or an unknown profile", () => {
+  for (const profile of ["OWNER", "example.UNKNOWN"]) {
+    expect(() => parseGivenProfiles([profile], definitions)).toThrowError(
+      expect.objectContaining({
+        code: "INVALID_INPUT",
+        fieldErrors: [{ field: "profiles", code: "not_assignable" }],
+      }),
+    );
+  }
+});
+
+const moduleProfile = { builtIn: false, grants: [], operations: [] };
+const definitions = {
+  ...PERMISSION_PROFILES,
+  "example.DISPATCHER": moduleProfile,
+  "example.BOOKER": moduleProfile,
+};

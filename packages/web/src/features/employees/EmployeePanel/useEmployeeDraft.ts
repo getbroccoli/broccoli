@@ -11,7 +11,6 @@ import {
   type UpdateEmployeeMutation,
   type CustomFieldType,
   type EmployeePanel_EmployeeFragment,
-  type PermissionProfile,
 } from "@/__generated__/graphql";
 import { addHistoryLine } from "@/features/records";
 import { t, type MessageKey } from "@/i18n";
@@ -138,7 +137,7 @@ function useSaveEmployee(employeeId: string) {
         }
         if (changed.includes("permissionProfiles")) {
           const changeReason = reason.trim() || null;
-          const profiles = (draft.permissionProfiles ?? "").split(",") as PermissionProfile[];
+          const profiles = (draft.permissionProfiles ?? "").split(",");
           await setPermissionProfiles({
             variables: { input: { id: employeeId, profiles, changeReason } },
           });
