@@ -45,6 +45,8 @@ export function createApolloClient({
         ImportEmployeeValue: { merge: true },
         // A person's terms have no id; the panel names their periods and its tab the rest.
         EmployeeEmploymentTerms: { merge: true },
+        // An option's id is unique within its field only.
+        CustomFieldOption: { keyFields: false },
       }),
     }),
     dataMasking: true,

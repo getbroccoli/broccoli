@@ -1,0 +1,103 @@
+import { expect, inject, it, onTestFinished } from "vitest";
+import pg from "pg";
+
+import {
+  createBrowser,
+  createEmptyTestDatabase,
+  EXAMPLE_FIELDS,
+  exampleFieldsModule,
+  startTestBroccoliServer,
+  waitForStartup,
+} from "#test/support";
+
+const run = inject("testRun");
+
+it("becomes ready on a fresh database with employee fields declared", async () => {
+  const { url } = await emptyDatabase();
+  const server = await startTestBroccoliServer(url, { modules: [exampleFieldsModule()] });
+  onTestFinished(() => server.stop());
+
+  expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
+});
+
+it("refuses startup when a module declares a field outside its namespace", async () => {
+  const { url } = await emptyDatabase();
+  const module = exampleFieldsModule([{ ...EXAMPLE_FIELDS[0]!, id: "other.territory" }]);
+
+  const startup = startTestBroccoliServer(url, { modules: [module] });
+  void startup.then(
+    (server) => onTestFinished(() => server.stop()),
+    () => undefined,
+  );
+
+  await expect(startup).rejects.toEqual(
+    new Error(
+      "Module example: custom field other.territory must be named example.<name>, the name a lowercase letter then letters or digits.",
+    ),
+  );
+});
+
+it("keeps health available and rejects GraphQL after a module drops a stored field", async () => {
+  const { url } = await emptyDatabase();
+  const first = await startTestBroccoliServer(url, { modules: [exampleFieldsModule()] });
+  try {
+    expect(await waitForStartup(first)).toEqual({ httpStatus: 200, status: "ready" });
+  } finally {
+    await first.stop();
+  }
+  const module = exampleFieldsModule(
+    EXAMPLE_FIELDS.filter((field) => field.id !== "example.quota"),
+  );
+
+  const restarted = await startTestBroccoliServer(url, { modules: [module] });
+  onTestFinished(() => restarted.stop());
+
+  expect(await waitForStartup(restarted)).toEqual({ httpStatus: 503, status: "unavailable" });
+  const browser = createBrowser(restarted.url);
+  expect((await browser.get("/healthz")).status).toBe(200);
+  const response = await browser.graphql("{ me { email } }");
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({
+    errors: [{ message: "The server is not ready.", extensions: { code: "UNAVAILABLE" } }],
+  });
+});
+
+it("stops while another connection holds the custom field definitions lock", async () => {
+  const { url } = await emptyDatabase();
+  const modules = [exampleFieldsModule()];
+  const first = await startTestBroccoliServer(url, { modules });
+  try {
+    expect(await waitForStartup(first)).toEqual({ httpStatus: 200, status: "ready" });
+  } finally {
+    await first.stop();
+  }
+  const blocker = new pg.Client({ connectionString: url });
+  await blocker.connect();
+  onTestFinished(() => blocker.end());
+  await blocker.query("begin");
+  await blocker.query("lock table custom_field_definitions in exclusive mode");
+
+  const restarted = await startTestBroccoliServer(url, { modules });
+  onTestFinished(async () => {
+    await blocker.query("rollback");
+    await restarted.stop();
+  });
+  await expect
+    .poll(async () => {
+      const { rows } = await blocker.query<{ waiting: boolean }>(`select exists (
+      select from pg_locks where relation = 'custom_field_definitions'::regclass
+        and database = (select oid from pg_database where datname = current_database())
+        and not granted
+    ) as waiting`);
+      return rows[0]!.waiting;
+    })
+    .toBe(true);
+
+  await expect(restarted.stop()).resolves.toBeUndefined();
+}, 15_000);
+
+async function emptyDatabase() {
+  const db = await createEmptyTestDatabase(run);
+  onTestFinished(() => db.drop());
+  return db;
+}

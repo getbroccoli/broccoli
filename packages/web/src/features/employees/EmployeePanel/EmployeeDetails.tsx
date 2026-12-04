@@ -7,15 +7,15 @@ import { EditableField } from "@/features/records";
 import { t } from "@/i18n";
 
 import { cachedEmployeeName, cachedLocationName } from "../cache";
-import { EMPLOYEE_DESCRIPTION } from "./employeeDescription";
+import { PersonField } from "./PersonField";
+import { employeeDescriptionWith } from "./employeeDescription";
 import { termsPeriodsOn } from "./EmploymentTermsTab";
-import type { EmployeeFieldKey } from "./employeeDraft";
 import type { useEmployeeDraft } from "./useEmployeeDraft";
 
 type Props = {
   employee: EmployeePanel_EmployeeFragment;
   draft: ReturnType<typeof useEmployeeDraft>;
-  canEdit: (key: EmployeeFieldKey) => boolean;
+  canEdit: (key: string) => boolean;
 };
 
 /** The person's fields in their sections, each edited in place. */
@@ -23,8 +23,8 @@ export function EmployeeDetails({ employee, draft, canEdit }: Props) {
   const cache = useCache();
   // The draft holds the manager's id; the panel shows their name.
   // Permissions show only for someone who signs in.
-  const fields = EMPLOYEE_DESCRIPTION.fields
-    .filter((field) => !("historyOnly" in field))
+  const fields = employeeDescriptionWith(employee.fields.map(({ field }) => field))
+    .fields.filter((field) => !("historyOnly" in field))
     .filter((field) => field.key !== "permissionProfiles" || employee.permissionProfiles)
     .map((field) =>
       field.key === "manager"
@@ -34,6 +34,10 @@ export function EmployeeDetails({ employee, draft, canEdit }: Props) {
           : field,
     );
   const sections = Map.groupBy(fields, (field) => field.section);
+  // A custom person field loads the name of the person it holds.
+  const personFields = new Set(
+    employee.fields.flatMap(({ field }) => (field.type === "PERSON" ? [field.id] : [])),
+  );
   const navigate = useNavigate({ from: "/people/$employeeId" });
   const terms =
     employee.employmentTerms &&
@@ -58,13 +62,14 @@ export function EmployeeDetails({ employee, draft, canEdit }: Props) {
               {section}
             </h3>
             {fields.map((field) => {
-              const key = field.key as EmployeeFieldKey;
+              const key = field.key;
+              const Row = personFields.has(key) ? PersonField : EditableField;
               return (
-                <EditableField
+                <Row
                   key={key}
                   field={field}
                   recordId={employee.id}
-                  saved={draft.saved[key]}
+                  saved={draft.saved[key] ?? null}
                   draft={draft.draft[key]}
                   error={draft.fieldErrors[key]}
                   disabled={draft.saving}

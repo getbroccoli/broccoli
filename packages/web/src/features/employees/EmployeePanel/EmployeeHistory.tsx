@@ -4,16 +4,19 @@ import { cn } from "@broccoli/web-sdk/ui";
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 
-import { EMPLOYEE_DESCRIPTION } from "./employeeDescription";
+import type { CustomField } from "./customFieldDescription";
+import { employeeHistoryDescription } from "./employeeDescription";
 import { employmentTermsFields, historyAreaOf } from "./employeeHistoryArea";
 import type { EmployeePanelSearch } from "./employeePanelSearch";
 
 type Props = {
   employeeId: string;
+  /** The person's custom fields, which history shows by label. */
+  customFields: readonly CustomField[];
 };
 
 /** A person's History tab: every change, or only those to their employment terms or their details. */
-export function EmployeeHistory({ employeeId }: Props) {
+export function EmployeeHistory({ employeeId, customFields }: Props) {
   const { changes } = useSearch({ from: "/_authenticated/people/$employeeId" });
   const navigate = useNavigate({ from: "/people/$employeeId" });
 
@@ -48,7 +51,7 @@ export function EmployeeHistory({ employeeId }: Props) {
         key={changes}
         recordType="EMPLOYEE"
         recordId={employeeId}
-        description={EMPLOYEE_DESCRIPTION}
+        description={employeeHistoryDescription(customFields)}
         titled={false}
         filter={filterOf(changes)}
         tagOf={(line) =>

@@ -80,6 +80,10 @@ type Scalars = {
         input: string;
         output: string;
     };
+    JSON: {
+        input: unknown;
+        output: unknown;
+    };
 };
 
 // @public

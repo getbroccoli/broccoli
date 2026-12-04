@@ -2,11 +2,13 @@ import { invalidInput } from "@broccoli/sdk";
 import { parseUuid } from "@broccoli/sdk";
 import { type CalendarDate, todayInUtc } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
+import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
 import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 import type { FieldChange, HistoryLine } from "@broccoli/sdk/records";
 
+import type { CustomFields } from "../../../core/customFields";
 import { createRecordHistoryService, parseChangeReason } from "../../../core/records";
 import {
   type EmployeeRepository,
@@ -26,6 +28,7 @@ import {
   parseEmployeeUpdate,
   parseNewEmployee,
 } from "../domain";
+import { changeCustomFields } from "./changeCustomFields";
 import { changeManagers } from "./employeeManagerService";
 import { readableResult } from "./readableResult";
 import { recordCreatedEmployees } from "./recordCreatedEmployees";
@@ -61,7 +64,10 @@ export interface EmployeeService {
 export function createEmployeeService({
   transact,
   logger,
-}: Pick<ModuleDependencies, "transact" | "logger">): EmployeeService {
+  customFields,
+}: Pick<ModuleDependencies, "transact" | "logger"> & {
+  customFields: CustomFields;
+}): EmployeeService {
   return {
     async createEmployee(ctx, input) {
       ctx.requireEveryRecord("employee", "create");
@@ -88,16 +94,19 @@ export function createEmployeeService({
       }
       await ctx.requireWrite("employee", [employeeId], fieldsSent(input));
       const { changes, managerId, locationId, reason } = parseEmployeeUpdate(input);
+      const customSent = input.fields ?? [];
       const { employee, historyLine } = await transact(async (tx) => {
-        if (managerId !== undefined || locationId !== undefined) {
+        if (managerId !== undefined || locationId !== undefined || customSent.length > 0) {
           // Before the employee row and the location, in the order a deletion or reset takes them, so they cannot deadlock.
           await employmentRepository(tx).lockForWrites();
         }
+        const custom = await changeCustomFields(ctx, tx, customFields, employeeId, customSent);
         const { startDate, ...fields } = changes;
         const location = locationId === undefined ? undefined : await holdLocation(tx, locationId);
         const { before, after } = await saveChanges(employeeRepository(tx), employeeId, {
           ...fields,
           ...(location !== undefined && { locationId: location?.id ?? null }),
+          ...custom.saved,
         });
         const startDateChanges =
           startDate === undefined ? [] : await changeStartDate(tx, employeeId, startDate);
@@ -108,18 +117,12 @@ export function createEmployeeService({
           ...(managerId === undefined
             ? []
             : (await changeManagers(tx, [employeeId], managerId)).get(employeeId)!),
+          ...custom.changes,
         ];
-        if (changed.length === 0) {
-          return { employee: after, historyLine: null };
-        }
-        const [line] = await recordHistory.append(ctx, tx, {
-          recordType: "employee",
-          operation: "UPDATED",
-          cause: { kind: "EDITED_DIRECTLY" },
-          reason,
-          records: [{ recordId: employeeId, changes: changed }],
-        });
-        return { employee: after, historyLine: line! };
+        return {
+          employee: after,
+          historyLine: await appendUpdate(ctx, tx, employeeId, changed, reason),
+        };
       });
       if (historyLine) {
         logger.info(
@@ -227,6 +230,25 @@ async function changeStartDate(
   return employeeChanges({ startDate: before }, { startDate });
 }
 
+/** Appends the update's history line, or none for an update that changed nothing. */
+async function appendUpdate(
+  ctx: SecurityContext,
+  tx: Tx,
+  employeeId: string,
+  changes: FieldChange[],
+  reason: string | null,
+): Promise<HistoryLine | null> {
+  if (changes.length === 0) return null;
+  const [line] = await recordHistory.append(ctx, tx, {
+    recordType: "employee",
+    operation: "UPDATED",
+    cause: { kind: "EDITED_DIRECTLY" },
+    reason,
+    records: [{ recordId: employeeId, changes }],
+  });
+  return line!;
+}
+
 /** The location an update moves the person to, held until commit; refuses an id that names none. */
 async function holdLocation(tx: Tx, locationId: string | null): Promise<Location | null> {
   if (locationId === null) {
@@ -254,7 +276,9 @@ async function movedLocation(
 async function saveChanges(
   employees: EmployeeRepository,
   employeeId: string,
-  changes: Partial<Omit<NewEmployee, "startDate"> & Pick<Employee, "locationId">>,
+  changes: Partial<
+    Omit<NewEmployee, "startDate"> & Pick<Employee, "locationId"> & { fields: CustomFieldValues }
+  >,
 ): Promise<{ before: Employee; after: Employee }> {
   if (Object.keys(changes).length === 0) {
     const employee = await employees.findById(employeeId);
@@ -277,11 +301,14 @@ async function saveChanges(
   }
 }
 
-/** The fields an update sends, by their input names; the reason is not a field. */
-function fieldsSent(input: EmployeeUpdateInput): string[] {
-  return Object.entries(input)
-    .filter(([field, value]) => field !== "changeReason" && value !== undefined)
-    .map(([field]) => field);
+/** The fields an update sends, by their input names, and each custom field by its id; the reason is not a field. */
+function fieldsSent({ fields, ...input }: EmployeeUpdateInput): string[] {
+  return [
+    ...Object.entries(input)
+      .filter(([field, value]) => field !== "changeReason" && value !== undefined)
+      .map(([field]) => field),
+    ...(fields ?? []).map(({ fieldId }) => fieldId),
+  ];
 }
 
 function fieldsOf(line: HistoryLine): string[] {

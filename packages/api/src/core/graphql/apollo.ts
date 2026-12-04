@@ -16,7 +16,7 @@ import { depthLimit } from "./depthLimit";
 import { errorLoggingPlugin } from "./errorLogging";
 import { formatError } from "./errors";
 import { requireSessionOutsidePublicFields } from "./publicFields";
-import { DateScalar, DateTimeScalar } from "./scalars";
+import { DateScalar, DateTimeScalar, JsonScalar } from "./scalars";
 import { singleMutationField } from "./singleMutationField";
 
 /** Deepest field nesting a request may use. */
@@ -29,7 +29,7 @@ export type PublicOrigin = (request: express.Request) => Promise<string>;
 
 /** Scalars and types that every module may use. */
 const CORE_TYPE_DEFS = readSdl(import.meta.url, "./schema.graphql", readFileSync);
-const CORE_RESOLVERS = { Date: DateScalar, DateTime: DateTimeScalar };
+const CORE_RESOLVERS = { Date: DateScalar, DateTime: DateTimeScalar, JSON: JsonScalar };
 
 export interface GraphqlApi {
   /** Serves `POST /api/graphql`. */

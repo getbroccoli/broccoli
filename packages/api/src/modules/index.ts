@@ -16,6 +16,7 @@ import {
   createMailSettingsService,
   createPasswordResetEmailService,
 } from "../core/instance";
+import { createCustomFields, customFieldsManifest } from "../core/customFields";
 import type { MigrationJournal } from "../core/db";
 import type { Deployment } from "../core/env";
 import { type BuiltInModuleManifest, type Modules, startOrder } from "../core/moduleManifest";
@@ -176,6 +177,13 @@ export function createModules(
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
     ...optionalModules.flatMap((module) => (module.recordTypes ? [module.recordTypes] : [])),
   ]);
+  // Fails the start on a malformed declaration; `loadCustomFields` checks them against stored ones.
+  const customFields = createCustomFields({
+    ...core,
+    employees,
+    recordTypes,
+    modules: [...created].map(([id, { fields }]) => ({ id, fields })),
+  });
   const notificationPeople = createNotificationPeopleAdapter(core);
   const system = PrincipalSecurityContext.system();
   const notifications = createNotifications({
@@ -258,6 +266,7 @@ export function createModules(
       mode: deployment.mode,
       invites,
       termsParts: moduleParts.map(({ termsPart }) => termsPart),
+      customFields,
     }),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),
@@ -274,11 +283,14 @@ export function createModules(
     processesModule({ logger: core.logger, processes }),
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
+    customFieldsManifest(),
   ];
   // Every record type the modules register, for history, cloning and the records handle.
-  const allRecordTypes = collectRegistrations(
-    "record type",
-    manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
+  const allRecordTypes = customFields.addTo(
+    collectRegistrations(
+      "record type",
+      manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
+    ),
   );
   return {
     manifests: [...manifests, recordsManifest(core, allRecordTypes)],
@@ -290,5 +302,6 @@ export function createModules(
     employeeDirectory: employeeDirectory(core.orm),
     passwordResetEmail,
     migrations: ordered.flatMap(({ migrations }) => (migrations ? [migrations] : [])),
+    loadCustomFields: customFields.load,
   };
 }

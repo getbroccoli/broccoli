@@ -17,6 +17,7 @@ export type {
 } from "./recordHistory";
 export type { Records, TrustedRecords, WriteMode } from "./recordsHandle";
 export type {
+  RecordCustomFields,
   RecordProcessCapabilities,
   RecordTypeRegistration,
   RecordTypeRegistry,

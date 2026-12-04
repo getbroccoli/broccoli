@@ -1,5 +1,6 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
 
+import { codegenMappers as customFieldMappers } from "./src/core/customFields/codegen";
 import { codegenMappers as recordMappers } from "./src/core/records/codegen";
 import { codegenMappers as companyMappers } from "./src/modules/company/codegen";
 import { codegenMappers as demoMappers } from "./src/modules/demo/codegen";
@@ -19,7 +20,7 @@ const resolverTypes = (schema: string[], mappers: Record<string, string>) => ({
     useTypeImports: true,
     strictScalars: true,
     enumsAsTypes: true,
-    scalars: { Date: "string", DateTime: "Date" },
+    scalars: { Date: "string", DateTime: "Date", JSON: "unknown" },
     contextType: "@broccoli/sdk/graphql#GraphqlContext",
     mappers,
   },
@@ -30,6 +31,7 @@ const config: CodegenConfig = {
     // The API's own modules' mappers meet only in this one generated file.
     "src/resolvers.gen.ts": resolverTypes(["src/**/*.graphql"], {
       ...companyMappers,
+      ...customFieldMappers,
       ...demoMappers,
       ...employeeMappers,
       ...externalAgentMappers,

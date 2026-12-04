@@ -70,6 +70,11 @@
       "types": "./dist/records/index.d.ts",
       "default": "./dist/records/index.js"
     },
+    "./customFields": {
+      "development": "./src/customFields/index.ts",
+      "types": "./dist/customFields/index.d.ts",
+      "default": "./dist/customFields/index.js"
+    },
     "./notifications": {
       "development": "./src/notifications/index.ts",
       "types": "./dist/notifications/index.d.ts",

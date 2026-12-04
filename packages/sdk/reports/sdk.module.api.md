@@ -38,6 +38,7 @@ export interface ModuleDependencies {
 export interface ModuleManifest {
     events?: EventHandlers;
     eventsBeforeCommit?: BeforeCommitHandler;
+    fields?: readonly CustomFieldDeclaration[];
     jobs?: JobHandlers;
     // (undocumented)
     name: string;

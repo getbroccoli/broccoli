@@ -1,5 +1,8 @@
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+
+import type { CustomFieldValues } from "../customFields";
 import type { CalendarDate } from "../dates";
-import type { Tx } from "../db";
+import type { Orm, Tx } from "../db";
 import type { PermissionObject, SecurityContext, Subject } from "../security";
 import type { RecordType } from "./recordHistory";
 
@@ -18,6 +21,8 @@ interface RecordTypeBasics {
   loadRecords(ids: readonly string[]): Promise<Map<string, unknown>>;
   /** The change fields in its history whose values are ids of another record type, by field. */
   references?: Partial<Record<string, RecordType>>;
+  /** The change fields in its history whose values the caller may not read, such as a sensitive custom field's. */
+  hiddenFields?(ctx: SecurityContext): ReadonlySet<string>;
   /**
    * Starts a new record from the one with `id` under `name`, inside `tx`, and returns its id;
    * absent when records of the type cannot be cloned. It checks the caller's permission.
@@ -25,6 +30,16 @@ interface RecordTypeBasics {
   clone?: (ctx: SecurityContext, tx: Tx, input: { id: string; name: string }) => Promise<string>;
   /** What a process needs to run on its records; absent when no process may be about one. */
   processes?: RecordProcessCapabilities;
+  /** Where its records keep custom field values; absent when modules may not add fields to it. */
+  customFields?: RecordCustomFields;
+}
+
+/** How core reads a record type's custom field values; its own update writes them. */
+export interface RecordCustomFields {
+  /** The values of these records that exist, by id; an empty object for a record without any. */
+  read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
+  /** The JSONB column holding them, for queries across records. */
+  column: AnyPgColumn;
 }
 
 /** How a process reads the records it runs on, inside the run's transaction. */

@@ -150,6 +150,18 @@ it("keeps a missing new value null when a field is cleared", () => {
   });
 });
 
+it("labels a custom field missing from the description with its declaration id", () => {
+  const fieldChange = change({
+    field: "fields.example.territory",
+    newValue: "north",
+    newLabel: "North",
+  });
+
+  const summary = summaryOf({ ...line, changes: [fieldChange] }, description);
+
+  expect(summary).toMatchObject({ kind: "changed", label: "example.territory" });
+});
+
 it("labels an unknown field in sentence case and leaves its values unformatted", () => {
   const fieldChange = change({
     field: "costCenter",

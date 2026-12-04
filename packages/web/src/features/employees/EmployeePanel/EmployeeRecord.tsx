@@ -13,9 +13,9 @@ import { EmployeeHeader } from "./EmployeeHeader";
 import { EmployeeHistory } from "./EmployeeHistory";
 import { TermsTabFooter } from "./TermsTabFooter";
 import { EmploymentTermsTab, useTermsTabEdits } from "./EmploymentTermsTab";
-import { EMPLOYEE_DESCRIPTION } from "./employeeDescription";
+import { EMPLOYEE_DESCRIPTION, employeeDescriptionWith } from "./employeeDescription";
 import { shownTab } from "./employeePanelSearch";
-import { type EmployeeFieldKey, INPUT_KEYS } from "./employeeDraft";
+import { INPUT_KEYS } from "./employeeDraft";
 import { KeyFacts } from "./KeyFacts";
 import { RemoveEmployeeDialog } from "./RemoveEmployeeDialog";
 import { useEmployeeDraft } from "./useEmployeeDraft";
@@ -58,15 +58,17 @@ export function EmployeeRecord({ employee, onClose }: Props) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const { operations } = me;
   const editable = new Set(employee.access.editableFields);
-  const canEdit = (key: EmployeeFieldKey) =>
+  const canEdit = (key: string) =>
     key === "permissionProfiles"
       ? operations.includes("MANAGE_WORKSPACE") &&
         !employee.permissionProfiles?.includes("OWNER") &&
         !me.actingAs
       : editable.has(INPUT_KEYS[key as keyof typeof INPUT_KEYS] ?? key);
+  const customFields = employee.fields.map(({ field }) => field);
+  const description = employeeDescriptionWith(customFields);
   // In panel order, as the person reads the fields.
-  const changedLabels = EMPLOYEE_DESCRIPTION.fields
-    .filter((field) => draft.changed.includes(field.key as EmployeeFieldKey))
+  const changedLabels = description.fields
+    .filter((field) => draft.changed.includes(field.key))
     .map((field) => field.label);
 
   return (
@@ -110,7 +112,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
               <FieldValue
                 field={EMAIL_FIELD}
                 recordId={employee.id}
-                saved={draft.saved.email}
+                saved={draft.saved.email ?? null}
                 draft={draft.draft.email}
                 error={draft.fieldErrors.email}
                 disabled={draft.saving}
@@ -157,7 +159,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
           </TabsPanel>
         )}
         <TabsPanel value="history" className="subtle-scrollbar flex-1 overflow-y-auto px-6 py-6">
-          <EmployeeHistory employeeId={employee.id} />
+          <EmployeeHistory employeeId={employee.id} customFields={customFields} />
         </TabsPanel>
       </Tabs>
 

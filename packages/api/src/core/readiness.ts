@@ -15,6 +15,11 @@ export class Readiness {
     this.#startup = "migrated";
   }
 
+  /** Whether the start finished: migrated, custom fields loaded and jobs started. */
+  get started(): boolean {
+    return this.#startup === "migrated";
+  }
+
   markFailed(): void {
     this.#startup = "failed";
   }

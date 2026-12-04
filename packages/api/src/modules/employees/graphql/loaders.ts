@@ -5,6 +5,7 @@ import type { PermissionObject, PermissionProfile, SecurityContext } from "@broc
 import type { Employee } from "@broccoli/sdk/employees";
 import type { WriteMode } from "@broccoli/sdk/records";
 
+import type { CustomFieldReading, CustomFields } from "../../../core/customFields";
 import { perRequest } from "../../../core/graphql";
 import type { ActingAsService } from "../../../core/instance";
 import { createWriteModeService } from "../../../core/records";
@@ -45,6 +46,8 @@ export interface EmployeeLoaders {
   employmentTerms: DataLoader<string, EmploymentTerms | null>;
   /** An employee by id, with the caller's access, or null; for the people a task names. */
   employee: DataLoader<string, Employee | null>;
+  /** An employee's custom fields the caller may read, with their values. */
+  fields: DataLoader<string, CustomFieldReading[]>;
   /** How the caller may create a record of a type about an employee; one read per type. */
   createMode: DataLoader<CreateKey, WriteMode, string>;
 }
@@ -67,8 +70,10 @@ export function employeeLoaders(
   services: LoadedServices,
   invites: EmployeeInviteService,
   actingAs: ActingAsService,
+  customFields: CustomFields,
 ): (context: GraphqlContext) => EmployeeLoaders {
   return perRequest((context) => ({
+    fields: fieldsLoader(customFields, context.getActor()),
     employee: new DataLoader<string, Employee | null>(async (employeeIds) => {
       const found = await services.readEmployees(context.getActor(), employeeIds);
       return employeeIds.map((id) => found.get(id) ?? null);
@@ -108,6 +113,17 @@ export function employeeLoaders(
     }),
     createMode: createModeLoader(context.getActor()),
   }));
+}
+
+/** `fields`: the custom fields of every employee a request asks about, in one read. */
+function fieldsLoader(
+  customFields: CustomFields,
+  ctx: SecurityContext,
+): DataLoader<string, CustomFieldReading[]> {
+  return new DataLoader(async (employeeIds) => {
+    const read = await customFields.readValues(ctx, "employee", employeeIds);
+    return employeeIds.map((id) => read.get(id) ?? []);
+  });
 }
 
 /** `actable`: whom the caller may act as, in one read for every employee a request asks about. */

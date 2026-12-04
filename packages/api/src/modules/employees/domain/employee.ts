@@ -48,6 +48,8 @@ export interface EmployeeUpdateInput {
   locationId?: string | null;
   /** Why the change is made, kept on its history line. */
   changeReason?: string | null;
+  /** Custom field values to set, each null to empty it; null or absent changes none. */
+  fields?: readonly { fieldId: string; valueJson?: unknown }[] | null;
 }
 
 /** A validated update: the fields to change, normalised, the manager, the location and the reason for its history line. */

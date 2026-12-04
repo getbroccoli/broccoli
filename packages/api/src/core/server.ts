@@ -16,8 +16,10 @@ import {
   createAgentConnectionService,
   createLiveNudges,
   type LiveNudges,
+  MCP_PATH,
 } from "./agentAccess";
 import { authHandler, type DeploymentServer } from "./auth";
+import { CustomFieldDefinitionsRefused } from "./customFields";
 import {
   connectDatabase,
   createBeforeCommitBus,
@@ -28,7 +30,7 @@ import {
 import type { Env } from "./env";
 import { createEventBus } from "./events";
 import { type GraphqlApi, startGraphqlApi } from "./graphql";
-import { healthRouter } from "./health";
+import { healthRouter, refuseUntilStarted } from "./health";
 import { createJobRunner } from "./jobs";
 import {
   actingAsPlugin,
@@ -82,6 +84,7 @@ export async function startServer(
   const httpServer = createServer(app);
   let modules: readonly BuiltInModuleManifest[];
   let journals: readonly MigrationJournal[];
+  let loadCustomFields: () => Promise<void>;
   let deployment: DeploymentServer;
   let resolveSecurity: SecurityResolver;
   let resolveAgentSecurity: AgentSecurityResolver;
@@ -96,6 +99,7 @@ export async function startServer(
       employeeDirectory,
       passwordResetEmail,
       migrations,
+      loadCustomFields: loadFields,
     } = createModules({
       dataDir: env.dataDir,
       orm: database.orm,
@@ -106,6 +110,7 @@ export async function startServer(
     });
     modules = manifests;
     journals = migrations;
+    loadCustomFields = loadFields;
     const people = {
       directory: employeeDirectory,
       actingAs: createActingAsService({ orm: database.orm, directory: employeeDirectory, logger }),
@@ -156,6 +161,7 @@ export async function startServer(
   }
   try {
     app.use(healthRouter(readiness, deployment.initStatus));
+    app.use([MCP_PATH, "/api/graphql"], refuseUntilStarted(readiness));
     app.use("/api/auth", refuseBearerAuth);
     app.use(deployment.router);
     app.use(agentDiscoveryRouter(deployment.auth, deployment.publicOrigin));
@@ -188,9 +194,10 @@ export async function startServer(
 
   const stopped = new AbortController();
   const jobHandlers = modules.flatMap((module) => (module.jobs ? [module.jobs] : []));
-  const migration = migrate(database, journals, readiness, logger, stopped.signal, () =>
-    jobRunner.start(jobHandlers),
-  );
+  const migration = migrate(database, journals, readiness, logger, stopped.signal, async () => {
+    await loadCustomFields();
+    await jobRunner.start(jobHandlers);
+  });
   let stopping: Promise<void> | undefined;
 
   return {
@@ -219,19 +226,22 @@ async function closeAfterFailedStart(graphql: GraphqlApi, database: Database): P
   }
 }
 
-/** Migrates, then starts the jobs, which need the migrated database; ready after both. */
+/**
+ * Migrates, then loads custom fields and starts the jobs, which need the migrated database; ready
+ * after all of them. Custom fields that would lose data stop the start for good: retrying cannot help.
+ */
 async function migrate(
   database: Database,
   journals: readonly MigrationJournal[],
   readiness: Readiness,
   logger: Logger,
   stopped: AbortSignal,
-  startJobs: () => Promise<void>,
+  finishStart: () => Promise<void>,
 ): Promise<void> {
   while (!stopped.aborted) {
     try {
       await database.migrate(journals);
-      await startJobs();
+      await finishStart();
       readiness.markMigrated();
       logger.info("Database migrations applied");
       return;
@@ -240,7 +250,15 @@ async function migrate(
         return;
       }
       readiness.markFailed();
-      logger.error({ err: error }, "Database migrations failed; not ready, retrying");
+      if (error instanceof CustomFieldDefinitionsRefused) {
+        const { moduleId, fieldId } = error;
+        logger.error(
+          { err: error, moduleId, fieldId },
+          "Custom fields refused; not ready, not retrying",
+        );
+        return;
+      }
+      logger.error({ err: error }, "Start failed; not ready, retrying");
     }
     await delay(MIGRATION_RETRY_MS, undefined, { signal: stopped }).catch(() => {});
   }

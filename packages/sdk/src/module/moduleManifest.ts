@@ -1,5 +1,6 @@
 import type { Logger } from "pino";
 
+import type { CustomFieldDeclaration } from "../customFields";
 import type { BeforeCommitHandler, Orm, Transact } from "../db";
 import type { EventHandlers } from "../events";
 import type { Resolvers } from "../graphql";
@@ -43,4 +44,6 @@ export interface ModuleManifest {
   eventsBeforeCommit?: BeforeCommitHandler;
   /** The module's background jobs, run as the system. */
   jobs?: JobHandlers;
+  /** The custom fields it adds to records other modules own, each named `<module id>.<name>`. */
+  fields?: readonly CustomFieldDeclaration[];
 }

@@ -6,6 +6,7 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { TermsPartPort } from "@broccoli/sdk/employees";
 
 import type { Mode } from "../../core/env";
+import type { CustomFields } from "../../core/customFields";
 import { createActingAsService } from "../../core/instance";
 import {
   createEmployeeManagerService,
@@ -83,6 +84,7 @@ export function employeesModule({
   mode,
   invites,
   termsParts,
+  customFields,
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   mode: Mode;
@@ -90,9 +92,11 @@ export function employeesModule({
   invites: EmployeeInviteService;
   /** What other modules keep on terms, such as time off rules: locked, copied and published with them. */
   termsParts: readonly TermsPartPort[];
+  /** Checks and reads the custom fields modules add to employees. */
+  customFields: CustomFields;
 }): BuiltInModuleManifest {
   const services = {
-    ...createEmployeeService(dependencies),
+    ...createEmployeeService({ ...dependencies, customFields }),
     ...createEmployeeReadService(dependencies),
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService(dependencies),
@@ -111,7 +115,7 @@ export function employeesModule({
   return {
     name: "employees",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(services, invites, actingAs),
+    resolvers: createResolvers(services, invites, actingAs, customFields),
     recordTypes: {
       employee: employeeRecordType(dependencies.orm),
       terms: { ...termsRecordType(dependencies.orm), clone: services.cloneTerms },

@@ -1,0 +1,50 @@
+"A custom field a module adds to a record type."
+type CustomField {
+  "The module's id, then the field's name, such as `acme.territory`."
+  id: ID!
+  "The id of the module that adds it."
+  module: String!
+  label: String!
+  type: CustomFieldType!
+  "Orders the fields of one record type, ascending."
+  position: Float!
+  "Whether it asks for a column in the record type's list, once the list shows custom fields."
+  inList: Boolean!
+  "Whether only a permission naming it lets people read it."
+  sensitive: Boolean!
+  "Choice options in position order, inactive ones included; empty for other types."
+  options: [CustomFieldOption!]!
+}
+
+enum CustomFieldType {
+  TEXT
+  NUMBER
+  DATE
+  BOOLEAN
+  CHOICE
+  PERSON
+}
+
+"One option of a choice field; an inactive one stays on the records that hold it and can't be picked."
+type CustomFieldOption {
+  id: ID!
+  label: String!
+  position: Float!
+  active: Boolean!
+}
+
+"One custom field's value on a record."
+type CustomFieldValue {
+  field: CustomField!
+  "The field's type, repeated so a client reads the value without opening the field."
+  customFieldType: CustomFieldType!
+  "The value as stored: TEXT a string, NUMBER a number, DATE \"YYYY-MM-DD\", BOOLEAN true or false, CHOICE the option id, PERSON the employee id; null when empty."
+  valueJson: JSON
+}
+
+"A value for one custom field."
+input CustomFieldValueInput {
+  fieldId: ID!
+  "In the stored form of the field's type; null empties the field and leaving it out keeps the value."
+  valueJson: JSON
+}

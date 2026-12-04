@@ -1,2 +1,2 @@
-export { EmployeePicker } from "./EmployeePicker";
+export { AnyEmployeePicker, EmployeePicker } from "./EmployeePicker";
 export { EmployeeSearch } from "./EmployeeSearch";

@@ -5,7 +5,7 @@ export {
   deleteOldAgentActivityJob,
 } from "./app";
 export { agentAccessPlugins, agentSecurityResolver } from "./betterAuth";
-export { agentResourceMetadataOf } from "./domain";
+export { agentResourceMetadataOf, MCP_PATH } from "./domain";
 export { agentDiscoveryRouter, createLiveNudges } from "./http";
 
 // Public types.

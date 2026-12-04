@@ -44,6 +44,8 @@ export interface Modules {
   passwordResetEmail: Pick<PasswordResetEmailService, "queue">;
   /** The optional modules' own migrations, applied after core's. */
   migrations: readonly MigrationJournal[];
+  /** Checks the modules' custom fields against the stored ones once migrated, then serves them. */
+  loadCustomFields: () => Promise<void>;
 }
 
 /**
