@@ -51,7 +51,8 @@ West can't be picked while it is inactive, so make it active for one run:
 Open Tasks and a task you hold that is to do, such as "Sign James Whitfield's new contract".
 
 - [ ] The panel shows a Custom fields section after what is asked, above History, with Deal value empty.
-- [ ] Set Deal value to 12000 and Save with a reason: History shows "Deal value" from empty to 12000 with the reason at the top, without a reload, and the value stays after a reload.
+- [ ] Set Deal value to 12000 and Save with a reason: History shows "You set deal value to 12000" with the reason at the top, without a reload, and the value stays after a reload.
+- [ ] Change Deal value to 15000 and Save: History adds "You changed deal value" from 12000 to 15000 at the top.
 - [ ] `twelve` is refused with "Enter a number." and nothing reaches History.
 - [ ] Emptying Deal value and saving clears it, with a line in History.
 - [ ] On a task you asked for, such as "Agree the updated expenses policy", the section is editable too.

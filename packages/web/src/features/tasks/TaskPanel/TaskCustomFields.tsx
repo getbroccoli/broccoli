@@ -1,5 +1,5 @@
 import { useBlocker } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PayloadFailure, useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
 import { SECTION_LABEL } from "@broccoli/web-sdk/tasks";
@@ -18,10 +18,10 @@ import {
   useCustomFieldPeople,
   valueJsonOf,
 } from "@/features/employees";
-import { EditableField, EditBar } from "@/features/records";
+import { addHistoryLineOnLoad, EditableField, EditBar } from "@/features/records";
 import { t } from "@/i18n";
 
-import { addTaskHistoryLine, forgetStaleTask } from "../cache";
+import { forgetStaleTask } from "../cache";
 
 type Props = { task: TaskCustomFieldsFragment & { title: string } };
 
@@ -33,9 +33,16 @@ export function TaskCustomFields({ task }: Props) {
   const cache = useCache();
   const [edits, setEdits] = useState<Edits>({});
   const [reason, setReason] = useState("");
-  const [update, { loading: saving, error, reset }] = usePayloadMutation(UpdateTaskFieldsDocument, {
-    update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.updateFields),
-  });
+  const [update, { loading: saving, error, reset }] = usePayloadMutation(UpdateTaskFieldsDocument);
+  // Saves' lines waiting for the history's first page; none wait once the panel closes.
+  const historyWaits = useRef<(() => void)[] | null>(null);
+  useEffect(() => {
+    historyWaits.current = [];
+    return () => {
+      historyWaits.current?.forEach((stop) => stop());
+      historyWaits.current = null;
+    };
+  }, []);
   const customFields = task.fields.map(({ field }) => field);
   const people = task.fields.filter(({ field }) => field.type === "PERSON");
   // The names of the people its fields hold, in one read.
@@ -71,7 +78,7 @@ export function TaskCustomFields({ task }: Props) {
     // A new attempt starts without the last one's refusals.
     setEdits((current) => mapEdits(current, ({ value }) => ({ value })));
     try {
-      await update({
+      const payload = await update({
         variables: {
           input: {
             id: task.id,
@@ -83,6 +90,15 @@ export function TaskCustomFields({ task }: Props) {
           },
         },
       });
+      if (payload.historyLine && historyWaits.current) {
+        historyWaits.current.push(
+          addHistoryLineOnLoad(cache, {
+            recordType: "TASK",
+            recordId: task.id,
+            line: payload.historyLine,
+          }),
+        );
+      }
       cancel();
     } catch (failure) {
       const refused =
