@@ -17,6 +17,7 @@
       "src/terms",
       "src/today"
     ],
+    "src/pages": [],
     "src/people": ["src/graphql", "src/ui"],
     "src/records": [],
     "src/router": [],

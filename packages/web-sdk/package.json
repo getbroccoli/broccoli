@@ -39,6 +39,11 @@
       "types": "./dist/module/index.d.ts",
       "default": "./dist/module/index.js"
     },
+    "./pages": {
+      "development": "./src/pages/index.ts",
+      "types": "./dist/pages/index.d.ts",
+      "default": "./dist/pages/index.js"
+    },
     "./people": {
       "development": "./src/people/index.ts",
       "types": "./dist/people/index.d.ts",
@@ -94,6 +99,9 @@
     "api:check": "node node_modules/@broccoli/config/apiReports.js",
     "api:update": "node node_modules/@broccoli/config/apiReports.js --local"
   },
+  "dependencies": {
+    "@json-render/core": "0.23.0"
+  },
   "peerDependencies": {
     "@apollo/client": "^4.3.3",
     "@base-ui/react": "^1.8.0",
@@ -114,7 +122,6 @@
   "devDependencies": {
     "@apollo/client": "4.3.3",
     "@base-ui/react": "1.8.0",
-    "@broccoli/api": "workspace:*",
     "@broccoli/config": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
     "@graphql-codegen/client-preset": "6.2.2",
