@@ -1,0 +1,13 @@
+# One catalog for the app menu and the layout of the process being opened, so either fills the cache for the other.
+query ManualProcesses {
+  manualProcesses {
+    id
+    moduleId
+    key
+    layout
+    menu {
+      label
+      position
+    }
+  }
+}

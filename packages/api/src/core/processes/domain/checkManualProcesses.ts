@@ -88,7 +88,8 @@ const UNREACHED = "which has no record port in the module or a module it depends
 /** What a process key may hold: it is a segment of the process's address. */
 const PROCESS_KEY = /^[a-z][a-z0-9-]*$/;
 
-const LAYOUTS: readonly string[] = ["with_navigation", "full_screen"] satisfies ManualLayout[];
+/** Every layout, so a new one in the SDK fails to compile until startup accepts it. */
+const LAYOUTS = { with_navigation: true, full_screen: true } satisfies Record<ManualLayout, true>;
 
 /** The menu position range GraphQL's `Int` carries. */
 const MIN_POSITION = -(2 ** 31);
@@ -128,8 +129,8 @@ function processProblem(
   portOf: PortOf,
 ): string | null {
   if (!trigger.visibility.includes("in_app")) return "must be visible in_app";
-  if (trigger.layout !== undefined && !LAYOUTS.includes(trigger.layout)) {
-    return `has layout ${trigger.layout}, which is not ${LAYOUTS.join(" or ")}`;
+  if (trigger.layout !== undefined && !Object.hasOwn(LAYOUTS, trigger.layout)) {
+    return `has layout ${trigger.layout}, which is not ${Object.keys(LAYOUTS).join(" or ")}`;
   }
   const position = trigger.menu?.position;
   if (position !== undefined && !isMenuPosition(position)) {

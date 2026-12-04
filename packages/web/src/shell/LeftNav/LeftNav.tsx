@@ -5,10 +5,7 @@ import { type ReactNode } from "react";
 import { useViewer } from "@broccoli/web-sdk/people";
 import { cn } from "@broccoli/web-sdk/ui";
 
-import {
-  LeftNavAgentConnectionDocument,
-  LeftNavManualProcessesDocument,
-} from "@/__generated__/graphql";
+import { LeftNavAgentConnectionDocument, ManualProcessesDocument } from "@/__generated__/graphql";
 
 import { useDemoPresent } from "@/features/demo";
 import { useTasksNeedingYou } from "@/features/tasks";
@@ -117,7 +114,7 @@ const groupLabelClass =
 
 /** The menu entries of the manual processes the build's modules declare, by position. */
 function useManualProcessItems(): NavItem[] {
-  const processes = useQuery(LeftNavManualProcessesDocument, { fetchPolicy: "cache-first" }).data
+  const processes = useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data
     ?.manualProcesses;
   return (processes ?? []).flatMap(({ id, moduleId, key, menu }) =>
     menu

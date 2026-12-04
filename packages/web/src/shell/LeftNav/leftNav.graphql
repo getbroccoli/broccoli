@@ -3,17 +3,3 @@ query LeftNavAgentConnection {
     id
   }
 }
-
-query LeftNavManualProcesses {
-  manualProcesses {
-    id
-    moduleId
-    key
-    # So opening one from the menu finds its layout cached.
-    layout
-    menu {
-      label
-      position
-    }
-  }
-}

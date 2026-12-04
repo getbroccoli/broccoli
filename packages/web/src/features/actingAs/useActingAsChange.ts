@@ -7,6 +7,12 @@ import { ACTING_AS_CHANNEL } from "./useReloadWhenActingChanges";
 let switches = 0;
 
 /**
+ * Whether a switch is under way in this page; held outside the hook because opening Today can draw
+ * the banner again in another frame, whose own state would let a second request start.
+ */
+let switching = false;
+
+/**
  * Runs an action that changes whom the session acts as, then loads Today afresh in every tab, so
  * nothing a page holds for one person shows as the other; `pending` lasts until the page unloads.
  * It opens Today first, so an unsaved edit asks to be discarded before anything changes; keeping
@@ -19,13 +25,23 @@ export function useActingAsChange<Args extends unknown[]>(
   const [running, startTransition] = useTransition();
   const [leaving, setLeaving] = useState(false);
 
-  const switchNow = (args: Args) =>
+  const switchNow = (args: Args) => {
+    if (switching) return;
+    switching = true;
     startTransition(async () => {
-      if (!(await action(...args))) return;
+      let changed = false;
+      try {
+        changed = await action(...args);
+      } finally {
+        // A switch that went through stays under way until the page reloads.
+        if (!changed) switching = false;
+      }
+      if (!changed) return;
       setLeaving(true);
       new BroadcastChannel(ACTING_AS_CHANNEL).postMessage("changed");
       window.location.replace("/");
     });
+  };
 
   const change = (...args: Args) => {
     const visit = `switch-${++switches}`;

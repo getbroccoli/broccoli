@@ -1,7 +1,7 @@
 import type { ApolloClient } from "@apollo/client";
 import { notFound } from "@tanstack/react-router";
 
-import { type ManualProcessLayout, ManualProcessLayoutsDocument } from "@/__generated__/graphql";
+import { type ManualProcessLayout, ManualProcessesDocument } from "@/__generated__/graphql";
 
 /**
  * How a manual process's pages show, read before its page renders so the frame never changes
@@ -12,7 +12,7 @@ export async function readManualProcessLayout(
   moduleId: string,
   processKey: string,
 ): Promise<ManualProcessLayout> {
-  const { data } = await apolloClient.query({ query: ManualProcessLayoutsDocument });
+  const { data } = await apolloClient.query({ query: ManualProcessesDocument });
   const process = data?.manualProcesses.find(
     (candidate) => candidate.moduleId === moduleId && candidate.key === processKey,
   );
