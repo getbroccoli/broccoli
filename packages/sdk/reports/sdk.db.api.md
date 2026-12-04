@@ -35,6 +35,7 @@ import { timestamp } from 'drizzle-orm/pg-core';
 import { unique } from 'drizzle-orm/pg-core';
 import { uniqueIndex } from 'drizzle-orm/pg-core';
 import { uuid } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 
 // @public
 export function afterKeyset(order: KeysetOrder, values: readonly unknown[]): SQL;
@@ -141,6 +142,38 @@ export type KeysetOrder = readonly KeysetColumn[] & {
 // @public
 export function keysetOrder(sort: KeysetColumn[], id: SQL, descending: boolean): KeysetOrder;
 
+// @public
+export interface KeysetQuery<Field extends string, Values> {
+    // (undocumented)
+    after: Values | null;
+    // (undocumented)
+    limit: number;
+    // (undocumented)
+    order: ListOrder<Field>;
+}
+
+// @public
+export interface KeysetRow<T, Values> {
+    // (undocumented)
+    node: T;
+    // (undocumented)
+    values: Values;
+}
+
+// @public
+export interface ListArgs<Field extends string> extends PageArgs {
+    // (undocumented)
+    orderBy?: OrderArg<Field>;
+}
+
+// @public
+export interface ListOrder<Field extends string> {
+    // (undocumented)
+    direction: "ASC" | "DESC";
+    // (undocumented)
+    field: Field;
+}
+
 export { min }
 
 export { ne }
@@ -171,6 +204,12 @@ export interface PageArgs {
     // (undocumented)
     first?: number;
 }
+
+// @public
+export function paginate<Field extends string, Values extends readonly unknown[], T>(args: ListArgs<NoInfer<Field>>, list: KeysetList<Field, Values, Promise<KeysetRow<T, Values>[]>>): Promise<Connection<T>>;
+
+// @public (undocumented)
+export function paginate<Field extends string, Values extends readonly unknown[], T>(args: ListArgs<NoInfer<Field>>, list: KeysetList<Field, Values, KeysetRow<T, Values>[]>): Connection<T>;
 
 export { pgTable }
 

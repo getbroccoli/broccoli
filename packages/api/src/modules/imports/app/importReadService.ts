@@ -5,7 +5,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Connection, PageArgs } from "@broccoli/sdk/db";
 
 import { createFileStorageService, type StoredFile } from "../../../core/files";
-import { type ListOrder, paginate } from "../../../core/pagination";
+import { type ListOrder, paginate } from "@broccoli/sdk/db";
 import { importPhotoRepository, importReader } from "../db";
 import {
   type ImportEmployeeRecord,

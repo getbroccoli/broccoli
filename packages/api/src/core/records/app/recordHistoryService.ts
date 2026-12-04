@@ -10,7 +10,7 @@ import {
   type RecordType,
 } from "@broccoli/sdk/records";
 
-import { paginate } from "../../pagination";
+import { paginate } from "@broccoli/sdk/db";
 import { HISTORY_SORT_VALUES, type HistoryFieldFilter, recordHistoryRepository } from "../db";
 
 /** Writes and raw reads of record history, in the caller's `db` or `tx`; the caller authorizes them. */

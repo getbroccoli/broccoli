@@ -12,7 +12,7 @@
     "src/applicationError": [],
     "src/uuid": [],
     "src/dates": [],
-    "src/db": ["src/events"],
+    "src/db": ["src/applicationError", "src/events"],
     "src/events": [],
     "src/jobs": ["src/db"],
     "src/graphql": ["src/applicationError", "src/security"],

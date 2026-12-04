@@ -11,7 +11,7 @@ import type {
   RecordType,
 } from "@broccoli/sdk/records";
 
-import type { KeysetRow } from "../../pagination";
+import type { KeysetRow } from "@broccoli/sdk/db";
 import { recordHistory } from "./recordHistoryTable";
 
 /** Record history stored in Postgres; lines are only ever appended or purged by record type. */

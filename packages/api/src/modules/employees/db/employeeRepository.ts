@@ -16,7 +16,7 @@ import type { Employee } from "@broccoli/sdk/employees";
 import { containsPattern } from "../../../core/db";
 import { user } from "../../../core/auth";
 import { createFileStorageService } from "../../../core/files";
-import type { KeysetQuery, KeysetRow } from "../../../core/pagination";
+import type { KeysetQuery, KeysetRow } from "@broccoli/sdk/db";
 import type { RasterImage } from "../../../utils";
 import { EmailTakenError, type EmployeeOrderField, type NewEmployee } from "../domain";
 import { EMPLOYEE_COLUMNS, employees } from "./employeesTable";

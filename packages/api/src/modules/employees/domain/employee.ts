@@ -6,7 +6,7 @@ import { fieldErrorCode, fieldErrorsOf } from "@broccoli/sdk";
 import { type Employee, locationNameSchema } from "@broccoli/sdk/employees";
 import type { FieldChange } from "@broccoli/sdk/records";
 
-import type { ListOrder } from "../../../core/pagination";
+import type { ListOrder } from "@broccoli/sdk/db";
 import { changeReasonSchema } from "../../../core/records";
 
 const NAME_MAX_LENGTH = 100;
