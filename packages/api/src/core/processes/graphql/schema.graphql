@@ -92,7 +92,7 @@ type ManualProcess {
   moduleId: String!
   key: String!
   layout: ManualProcessLayout!
-  "Its entry in the app menu; null for a process only its link opens."
+  "Its entry in the app menu; null for a process only its link opens or an event starts."
   menu: ManualProcessMenuEntry
 }
 

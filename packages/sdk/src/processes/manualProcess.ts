@@ -36,14 +36,14 @@ export interface EventProcessDeclaration {
 
 /**
  * Starts a run, in the transaction that published the event, for each record of a registered
- * triggering event, only for a payload whose `field` holds a value of `in`, or none of `notIn`; for a
- * list field, any of its values.
+ * triggering event, only for a payload whose `field` holds a value of `in`, or none of `notIn`; a
+ * list field matches `in` when any of its values is listed, and `notIn` when none is.
  */
 export interface EventProcessTrigger {
   kind: "on_event";
   /** A triggering event a module registered. */
   event: string;
-  /** Only events whose payload field holds one of `in`, or none of `notIn`; a missing field is null. */
+  /** Only events whose payload field holds one of `in`, or none of `notIn`, never both; a missing field is null. */
   when?: { field: string } & ({ in: (string | null)[] } | { notIn: (string | null)[] });
   /** How its pages show to their assignees; left out, `with_navigation`. */
   layout?: ManualLayout;

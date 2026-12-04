@@ -122,7 +122,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: [],
     description:
-      "The viewer's own open tasks, newest first, each opening its page or the task; it reads nothing else.",
+      "The viewer's own open tasks, soonest due first, each opening its page or the task; it reads nothing else.",
   },
   Button: {
     props: z
