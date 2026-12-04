@@ -371,7 +371,7 @@ union WorkingPatternCancelChangeError = NotFoundError | ConflictError
 input InviteSendInput {
   "1 to 1,000 employees."
   employeeIds: [ID!]!
-  "The profiles beside EMPLOYEE, which everyone has: ADMIN or a module profile's key; never OWNER."
+  "The profiles beside EMPLOYEE, which everyone has: ADMIN or a module profile's key; never OWNER. Omitted, a person's new invite keeps their open one's; an off module's stay either way."
   profiles: [String!]
   "Goes into every emailed invite; plain text, up to 1,000 characters."
   note: String

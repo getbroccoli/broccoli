@@ -11,7 +11,7 @@ export interface PermissionProfileRepository {
   findProfiles(userIds: readonly string[]): Promise<Map<string, PermissionProfile[]>>;
   /**
    * Replaces a user's stored profiles among `loaded` with `profiles` under a lock on the user,
-   * keeping the others, such as an off module's, and returns every profile stored before.
+   * keeping the others, such as an off module's, and returns the ones it replaced.
    */
   replaceProfiles(
     userId: string,
@@ -42,21 +42,21 @@ export function permissionProfileRepository(db: Orm | Tx): PermissionProfileRepo
     replaceProfiles: async (userId, profiles, loaded) => {
       // Two saves at once take turns, so each sees what the other saved.
       await orm().select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update");
-      const before = (await findProfiles([userId])).get(userId) ?? [];
-      await orm()
+      const before = await orm()
         .delete(userPermissionProfiles)
         .where(
           and(
             eq(userPermissionProfiles.userId, userId),
             inArray(userPermissionProfiles.profile, [...loaded]),
           ),
-        );
+        )
+        .returning({ profile: userPermissionProfiles.profile });
       if (profiles.length > 0) {
         await orm()
           .insert(userPermissionProfiles)
           .values(profiles.map((profile) => ({ userId, profile })));
       }
-      return before;
+      return before.map(({ profile }) => profile);
     },
   };
 }

@@ -11,6 +11,8 @@ import { useModuleProfiles } from "@/features/invites";
 import type { FieldEditorProps } from "@/features/records";
 import { t } from "@/i18n";
 
+import { toggleProfile } from "./employeeDraft";
+
 type Props = FieldEditorProps;
 
 /** Everyone has it; it shows checked and cannot be removed. */
@@ -32,12 +34,6 @@ export function PermissionProfilePicker({
 }: Props) {
   const held = new Set(value.split(","));
   const assignable = [{ id: "ADMIN", description: null }, ...useModuleProfiles()];
-  const toggle = (profile: string, checked: boolean) => {
-    const next = [DEFAULT_PROFILE, ...assignable.map(({ id }) => id)].filter((name) =>
-      name === profile ? checked : held.has(name) || name === DEFAULT_PROFILE,
-    );
-    onChange(next.join(","));
-  };
 
   return (
     <DropdownMenu
@@ -71,7 +67,7 @@ export function PermissionProfilePicker({
           <DropdownMenuCheckboxItem
             key={id}
             checked={held.has(id)}
-            onCheckedChange={(checked: boolean) => toggle(id, checked)}
+            onCheckedChange={(checked: boolean) => onChange(toggleProfile(value, id, checked))}
           >
             <span className="flex flex-col">
               {field.format(id)}

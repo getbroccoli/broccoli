@@ -29,6 +29,12 @@ export function changedFields(saved: EmployeeValues, draft: Partial<EmployeeValu
   return Object.keys(saved).filter((key) => key in draft && (draft[key] || null) !== saved[key]);
 }
 
+/** The comma-separated profiles `value` holds, with `profile` added or removed; the others stay as they are. */
+export function toggleProfile(value: string, profile: string, checked: boolean): string {
+  const others = value.split(",").filter((held) => held !== profile);
+  return (checked ? [...others, profile] : others).join(",");
+}
+
 /**
  * One `employees.update` for every changed field but the permission profiles, which save on their
  * own, an emptied one as null and the manager and location by id, the custom fields in their order

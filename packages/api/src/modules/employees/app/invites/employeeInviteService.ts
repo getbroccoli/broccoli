@@ -151,6 +151,7 @@ export function createEmployeeInviteService({
         createInvites(ctx, tx, newInvite, {
           employeeIds,
           profiles: given,
+          loaded: Object.keys(profiles),
           note,
           invitedByUserId: ctx.user?.userId ?? null,
           delivery,
@@ -174,6 +175,7 @@ export function createEmployeeInviteService({
       return createInvites(ctx, tx, newInvite, {
         employeeIds,
         profiles: [],
+        loaded: Object.keys(profiles),
         note: trimmedNote,
         invitedByUserId,
         // In `tx`: setup holds its locks here, so another connection could wait on them.

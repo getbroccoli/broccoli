@@ -171,6 +171,12 @@ function parseDeclarations(module: GrantingModule): {
   if (!Array.isArray(profiles)) {
     throw new Error(`Module ${module.id}: permissions.profiles must be a list of profiles.`);
   }
+  const unknown = Object.keys(grants).find((profile) => !isBuiltIn(profile));
+  if (unknown !== undefined) {
+    throw new Error(
+      `Module ${module.id}: permissions.grants names profile ${unknown}, which is not a built-in profile.`,
+    );
+  }
   return {
     grants: [
       ...rootGrants,

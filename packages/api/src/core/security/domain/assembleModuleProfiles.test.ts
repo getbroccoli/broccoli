@@ -84,7 +84,7 @@ it("refuses a nested grant for an unknown built-in profile", () => {
     assembleProfiles([{ ...fleet, permissions: { grants: { MANAGER: [readJobs] } } }], []),
   ).toThrow(
     new Error(
-      "Module acme.fleet: grant acme.fleet.job.read.all names profile MANAGER, which is not a permission profile.",
+      "Module acme.fleet: permissions.grants names profile MANAGER, which is not a built-in profile.",
     ),
   );
 });

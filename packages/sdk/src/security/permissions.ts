@@ -213,20 +213,18 @@ export const PERMISSION_PROFILES: Record<BuiltInProfile, ProfileDefinition> = {
 };
 
 /**
- * A user's loaded profiles in the order `definitions` lists them: the default, the stored ones,
- * then `OWNER` for the owner. A stored profile no loaded module declares is left out.
+ * A user's profiles, in the order `definitions` lists them: the default, the stored ones `definitions`
+ * holds, and `OWNER` for the owner alone.
  */
 export function profilesOf(
   stored: readonly PermissionProfile[],
   isOwner: boolean,
   definitions: ProfileDefinitions = PERMISSION_PROFILES,
 ): PermissionProfile[] {
-  const held = new Set<PermissionProfile>([
-    DEFAULT_PROFILE,
-    ...stored,
-    ...(isOwner ? ["OWNER"] : []),
-  ]);
-  return Object.keys(definitions).filter((profile) => held.has(profile));
+  const held = new Set<PermissionProfile>([DEFAULT_PROFILE, ...stored]);
+  return Object.keys(definitions).filter((profile) =>
+    profile === "OWNER" ? isOwner : held.has(profile),
+  );
 }
 
 /**

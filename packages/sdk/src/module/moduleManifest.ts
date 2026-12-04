@@ -49,6 +49,6 @@ export interface ModuleManifest {
   fields?: readonly CustomFieldDeclaration[];
   /** The grants it adds to built-in permission profiles, each keyed `<module id>.<name>` and naming only its own fields. */
   grants?: readonly ModuleGrant[];
-  /** The grants it adds to built-in profiles and the profiles it declares, on its own objects. */
+  /** The grants it adds to built-in profiles, as `grants` does, and the profiles it declares, whose grants reach only its own objects. */
   permissions?: ModulePermissions;
 }

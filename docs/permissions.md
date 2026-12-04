@@ -39,7 +39,7 @@ A module declares its own profiles in `permissions.profiles`: `{ key, label, des
 - a label, description or grant of the wrong shape;
 - a grant keyed outside the module or twice in the profile, or naming any object but one of the module's own record types' objects: never core's, never another module's.
 
-A module that is off adds no profile: a profile it declared stays stored for whoever holds it, counts for nothing, shows nowhere, can't be given and stays through edits to the person's other profiles; turning the module back on restores it. Acting as compares only loaded profiles.
+A module that is off adds no profile: a profile it declared stays stored for whoever holds it or an open invite gives, counts for nothing, shows nowhere, can't be given and stays through edits to the person's other profiles and through a new invite; turning the module back on restores it. Acting as compares only loaded profiles. Switching a module off on a database in use is otherwise [not supported yet](architecture.md#1-shape-of-the-system).
 
 ## Sensitive custom fields
 
