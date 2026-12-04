@@ -5,6 +5,7 @@ import type { ManualLayout } from "@broccoli/sdk/processes";
 import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { SecurityContext, SignedInUser } from "@broccoli/sdk/security";
 import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Employees } from "@broccoli/sdk/employees";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
 
 import { createRecordPortService } from "../../records";
@@ -114,6 +115,8 @@ export interface ManualProcessServiceDependencies {
   processes: readonly CheckedManualProcess[];
   /** The actions modules registered, which action steps run. */
   actions: ManualProcessActions;
+  /** Held while a stored run that names employees changes, as deleting one takes it first. */
+  employees: Employees;
   /** Every registered record type, read on each start: a subject is read through its record port. */
   recordTypes: () => RecordTypeRegistry;
   logger: Logger;
@@ -122,23 +125,18 @@ export interface ManualProcessServiceDependencies {
   newId?: () => string;
 }
 
-export function createManualProcessService({
-  orm,
-  transact,
-  processes,
-  actions,
-  recordTypes,
-  logger,
-  now = () => new Date(),
-  newId = randomUUID,
-}: ManualProcessServiceDependencies): ManualProcessService {
+export function createManualProcessService(
+  dependencies: ManualProcessServiceDependencies,
+): ManualProcessService {
+  const { processes, recordTypes, logger } = dependencies;
+  const { now = () => new Date(), newId = randomUUID } = dependencies;
   const byId = new Map(processes.map((process) => [idOf(process), process]));
   const menuOrder = [...processes].sort(byMenuPosition).map(manualProcessOf);
   // Each checked step belongs to one process: a visit's step names the run's process.
   const processOf = new Map<CheckedStep, CheckedManualProcess>(
     processes.flatMap((process) => process.steps.map((step) => [step, process] as const)),
   );
-  const store = createScreenRunStore({ orm, transact, actions, recordTypes, logger, now });
+  const store = createScreenRunStore({ ...dependencies, now });
   // A person's 21st run crowds out their least recently used one, which ends if it was stored.
   const evicted: string[] = [];
   const screenRuns = createScreenRuns({

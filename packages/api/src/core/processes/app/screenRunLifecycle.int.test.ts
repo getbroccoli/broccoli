@@ -8,6 +8,7 @@ import {
   SYSTEM,
   calendarDate,
   createLogger,
+  employeesHandle,
   expect,
   expectBlockedBy,
   processService,
@@ -118,6 +119,7 @@ test("reads a stored run after its module is no longer built", async ({ orm, see
     transact,
     processes: [],
     actions: {},
+    employees: employeesHandle(orm),
     recordTypes: () => ({}),
     logger: createLogger("silent"),
   });

@@ -214,6 +214,7 @@ export function createModules(
     ...core,
     processes: checkManualProcesses(moduleDeclarations, actions),
     actions,
+    employees,
     recordTypes: () => allRecordTypes,
   });
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.

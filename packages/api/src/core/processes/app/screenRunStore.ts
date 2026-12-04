@@ -1,6 +1,7 @@
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import { dateInLondon } from "@broccoli/sdk/dates";
 import { isUniqueViolation, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
+import type { Employees } from "@broccoli/sdk/employees";
 import type { ProcessActionRun } from "@broccoli/sdk/processes";
 import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
@@ -46,6 +47,7 @@ export interface ScreenRunStoreDependencies {
   orm: Orm;
   transact: Transact;
   actions: ManualProcessActions;
+  employees: Employees;
   recordTypes: () => RecordTypeRegistry;
   logger: Logger;
   now: () => Date;
@@ -110,6 +112,8 @@ async function storeChangeIn(
   change: PlannedChange,
 ): Promise<Map<number, string>> {
   const { now } = dependencies;
+  // First: a stored run names employees, whose deletion takes this lock before their rows.
+  await dependencies.employees.trusted(tx).holdWrites();
   const runs = manualRunRepository(tx);
   const run = change.stored
     ? await answerStoredRun(tx, change)

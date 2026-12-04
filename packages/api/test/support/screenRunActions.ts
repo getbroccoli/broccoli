@@ -13,6 +13,7 @@ import { EXAMPLE_RECORD } from "./exampleRecord";
 import { recordsHandle } from "./recordsHandle";
 import { taskService } from "./services";
 import { taskRecordType } from "../../src/core/tasks";
+import { employeesHandle } from "./employeesHandle";
 import type { TestSeed } from "./testSeed";
 import { testTransactor } from "./testTransactor";
 
@@ -154,6 +155,7 @@ export function screenRunProcess(
     orm,
     transact,
     actions: registrations,
+    employees: employeesHandle(orm),
     processes: checkManualProcesses([module], registrations),
     recordTypes: () => recordTypes,
     logger: createLogger("silent"),

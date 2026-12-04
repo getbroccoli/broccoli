@@ -160,6 +160,7 @@ export function processesManifest(processes: ProcessService, orm: Orm) {
     orm,
     transact: testTransactor(orm),
     actions: {},
+    employees: employeesHandle(orm),
     processes: [],
     recordTypes: () => ({}),
     logger,
