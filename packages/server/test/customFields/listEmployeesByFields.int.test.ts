@@ -334,7 +334,9 @@ test("lists active non-sensitive employee fields in position order", async ({ or
 
   const fields = await customFields.readableCustomFields(ADMIN, "employee", "all");
 
-  expect(fields.map((field) => field.id)).toEqual(EXAMPLE_FIELDS.map((field) => field.id));
+  expect(fields.map((field) => field.id)).toEqual(
+    EXAMPLE_FIELDS.filter((field) => field.on === "Employee").map((field) => field.id),
+  );
 });
 
 test("lists no employee fields for an empty read scope", async ({ orm }) => {
