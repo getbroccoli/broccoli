@@ -256,7 +256,8 @@ function fieldMessage(field: string, code: string): string {
   return t(FIELD_MESSAGES[code] ?? "people.panel.error.invalid");
 }
 
-function customFieldMessage(type: CustomFieldType, code: string): string {
+/** Why a custom field's value was refused, by its type and the refusal's code. */
+export function customFieldMessage(type: CustomFieldType, code: string): string {
   if (code === "invalid" && type === "NUMBER") return t("people.panel.error.number");
   if (code === "not_found" && type === "CHOICE") return t("people.panel.error.optionNotFound");
   return t(CUSTOM_FIELD_MESSAGES[code] ?? FIELD_MESSAGES[code] ?? "people.panel.error.invalid");

@@ -1,16 +1,16 @@
 import { formatCalendarDate } from "@broccoli/web-sdk/format";
 
-import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
+import type { CustomFieldReadingFragment } from "@/__generated__/graphql";
 import type { RecordField } from "@/features/records";
 import { t } from "@/i18n";
 
 import { AnyEmployeePicker } from "../EmployeePicker";
 
-/** A custom field as the panel reads it. */
-export type CustomField = EmployeePanel_EmployeeFragment["fields"][number]["field"];
+/** A custom field as a panel reads it. */
+export type CustomField = CustomFieldReadingFragment["field"];
 
 /**
- * The person's custom fields as the panel and its history show them, in position order. A choice
+ * A record's custom fields as its panel and its history show them, in position order. A choice
  * offers only its active options; a held inactive one still shows by its label.
  */
 export function customRecordFields(fields: readonly CustomField[]): RecordField[] {
@@ -22,9 +22,9 @@ export function customRecordFields(fields: readonly CustomField[]): RecordField[
   }));
 }
 
-/** The person's custom values by field id, as the text the panel edits; null is empty. */
+/** A record's custom values by field id, as the text its panel edits; null is empty. */
 export function customValues(
-  readings: EmployeePanel_EmployeeFragment["fields"],
+  readings: readonly CustomFieldReadingFragment[],
 ): Record<string, string | null> {
   return Object.fromEntries(
     readings.map(({ field, valueJson }) => [

@@ -106,17 +106,7 @@ fragment EmployeePanel_employee on Employee {
     editableFields
   }
   fields {
-    field {
-      id
-      label
-      type
-      options {
-        id
-        label
-        active
-      }
-    }
-    valueJson
+    ...CustomFieldReading @unmask
   }
   employmentTerms {
     periods {
@@ -126,6 +116,21 @@ fragment EmployeePanel_employee on Employee {
       endDate
     }
   }
+}
+
+# A custom field's value on a record, as a panel reads and edits it.
+fragment CustomFieldReading on CustomFieldValue {
+  field {
+    id
+    label
+    type
+    options {
+      id
+      label
+      active
+    }
+  }
+  valueJson
 }
 
 # The name of a person a custom field holds, for the panel to show it.

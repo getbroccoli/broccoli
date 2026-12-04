@@ -1,3 +1,4 @@
+import { type CustomField, customRecordFields } from "@/features/employees";
 import type { RecordDescription } from "@/features/records";
 import { t } from "@/i18n";
 
@@ -23,6 +24,16 @@ export const TASK_DESCRIPTION: RecordDescription = {
     },
   ],
 };
+
+/** The task's description in history, with its custom fields by the keys history gives them. */
+export function taskDescriptionWith(customFields: readonly CustomField[]): RecordDescription {
+  const custom = customRecordFields(customFields).map((field) => ({
+    ...field,
+    key: `fields.${field.key}`,
+    historyOnly: true as const,
+  }));
+  return { ...TASK_DESCRIPTION, fields: [...TASK_DESCRIPTION.fields, ...custom] };
+}
 
 /** "marked it done" or "cancelled it". */
 function statusChangeSentence(newValue: string | null): string | null {
