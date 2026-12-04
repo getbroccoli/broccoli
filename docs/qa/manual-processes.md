@@ -26,7 +26,7 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## As Samuel, an employee
 
-- [ ] Dispatch is in his menu; the board lists only J-1, his; never Ben's J-2 or J-4.
+- [ ] Dispatch is in his menu; the board lists only J-1, his, with an empty Truck cell (drivers cannot read trucks); never Ben's J-2 or J-4.
 - [ ] `/apps/acme.fleet/dispatch/<J-1 id>` opens the board; the same with J-2's id, a made-up uuid or `x` shows Page not found.
 - [ ] `/apps/acme.fleet/nope` and `/apps/acme.garage/dispatch` show Page not found.
 
