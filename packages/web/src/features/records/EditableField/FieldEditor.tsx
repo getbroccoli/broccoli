@@ -3,16 +3,21 @@ import { DatePicker, Input } from "@broccoli/web-sdk/ui";
 import { t } from "@/i18n";
 
 import type { FieldEditorProps } from "../recordDescription";
+import { OptionsEditor } from "./OptionsEditor";
 
 type Props = FieldEditorProps;
 
-/** The editor a record field uses: a text input, a date picker that closes on a pick, or its own. */
+/**
+ * The editor a record field uses: a text input, a date picker that closes on a pick, a menu of
+ * options, or its own.
+ */
 export function FieldEditor(props: Props) {
   const { field, value, invalid, describedBy, onChange, onDone, onRevert } = props;
   if (typeof field.editor === "function") {
     const OwnEditor = field.editor;
     return <OwnEditor {...props} />;
   }
+  if (field.editor === "options") return <OptionsEditor {...props} />;
   if (field.editor === "date") {
     return (
       <div

@@ -94,6 +94,125 @@ it("omits a blank change reason", () => {
   expect(input).toStrictEqual({ id: "employee-1", jobTitle: "Designer" });
 });
 
+it("returns changed custom and built-in keys in their saved order", () => {
+  const values = { "example.quota": "12", ...saved, "example.territory": "north" };
+  const draft = { "example.territory": "south", firstName: "Kit", "example.quota": "15" };
+
+  expect(changedFields(values, draft)).toEqual(["example.quota", "firstName", "example.territory"]);
+});
+
+it("sends just the changed custom fields in declaration order", () => {
+  const values = {
+    ...saved,
+    "example.quota": "0",
+    "example.remote": "false",
+    "example.territory": "south",
+  };
+  const draft = {
+    jobTitle: "Lead",
+    "example.territory": "north",
+    "example.remote": "false",
+    "example.quota": "12.5",
+  };
+
+  const input = toUpdateInput("employee-1", values, draft, "", [
+    { id: "example.quota", type: "NUMBER" },
+    { id: "example.remote", type: "BOOLEAN" },
+    { id: "example.territory", type: "CHOICE" },
+  ]);
+
+  expect(input).toStrictEqual({
+    id: "employee-1",
+    jobTitle: "Lead",
+    fields: [
+      { fieldId: "example.quota", valueJson: 12.5 },
+      { fieldId: "example.territory", valueJson: "north" },
+    ],
+  });
+});
+
+it("sends an emptied custom number as null", () => {
+  const input = toUpdateInput(
+    "employee-1",
+    { ...saved, "example.quota": "5" },
+    { "example.quota": "" },
+    "",
+    [{ id: "example.quota", type: "NUMBER" }],
+  );
+
+  expect(input).toStrictEqual({
+    id: "employee-1",
+    fields: [{ fieldId: "example.quota", valueJson: null }],
+  });
+});
+
+it.each(["twelve", "Infinity"])(
+  "preserves invalid number text %s for server validation",
+  (text) => {
+    const input = toUpdateInput(
+      "employee-1",
+      { ...saved, "example.quota": null },
+      { "example.quota": text },
+      "",
+      [{ id: "example.quota", type: "NUMBER" }],
+    );
+
+    expect(input).toStrictEqual({
+      id: "employee-1",
+      fields: [{ fieldId: "example.quota", valueJson: text }],
+    });
+  },
+);
+
+it.each([
+  ["true", true],
+  ["false", false],
+] as const)("sends %s as a JSON boolean", (draft, expected) => {
+  const input = toUpdateInput(
+    "employee-1",
+    { ...saved, "example.remote": null },
+    { "example.remote": draft },
+    "",
+    [{ id: "example.remote", type: "BOOLEAN" }],
+  );
+
+  expect(input).toStrictEqual({
+    id: "employee-1",
+    fields: [{ fieldId: "example.remote", valueJson: expected }],
+  });
+});
+
+it.each([
+  ["TEXT", "001"],
+  ["DATE", "2028-02-29"],
+  ["PERSON", "employee-2"],
+] as const)("keeps a %s value as text", (type, text) => {
+  const input = toUpdateInput(
+    "employee-1",
+    { ...saved, "example.value": null },
+    { "example.value": text },
+    "",
+    [{ id: "example.value", type }],
+  );
+
+  expect(input).toStrictEqual({
+    id: "employee-1",
+    fields: [{ fieldId: "example.value", valueJson: text }],
+  });
+});
+
+it("omits fields when no custom value changed", () => {
+  const input = toUpdateInput(
+    "employee-1",
+    { ...saved, "example.remote": "false" },
+    { jobTitle: "Lead", "example.remote": "false" },
+    "",
+    [{ id: "example.remote", type: "BOOLEAN" }],
+  );
+
+  expect(input).toStrictEqual({ id: "employee-1", jobTitle: "Lead" });
+});
+
 const saved: EmployeeValues = {
   firstName: "Avery",
   lastName: "Morgan",

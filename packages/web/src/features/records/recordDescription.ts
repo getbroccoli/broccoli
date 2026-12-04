@@ -8,8 +8,10 @@ export interface RecordField {
   label: string;
   /** The panel section the field sits in, such as "Job"; none for a field shown elsewhere. */
   section?: string;
-  /** A text input, a date picker, or the record type's own editor. */
-  editor: "text" | "date" | ComponentType<FieldEditorProps>;
+  /** A text input, a date picker, a menu of `options`, or the record type's own editor. */
+  editor: "text" | "date" | "options" | ComponentType<FieldEditorProps>;
+  /** What the options editor offers, in order; it adds a "none". */
+  options?: readonly { value: string; label: string }[];
   /** How a stored value shows, such as a date as DD/MM/YYYY. */
   format: (value: string) => string;
   /** Never among the panel's sections: only in history, such as a person's sign-in, or elsewhere. */

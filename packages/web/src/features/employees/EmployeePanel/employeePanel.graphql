@@ -105,6 +105,19 @@ fragment EmployeePanel_employee on Employee {
     canDelete
     editableFields
   }
+  fields {
+    field {
+      id
+      label
+      type
+      options {
+        id
+        label
+        active
+      }
+    }
+    valueJson
+  }
   employmentTerms {
     periods {
       termsId
@@ -112,6 +125,13 @@ fragment EmployeePanel_employee on Employee {
       startDate
       endDate
     }
+  }
+}
+
+# The name of a person a custom field holds, for the panel to show it.
+query CustomFieldPerson($id: ID!) {
+  employee(id: $id) {
+    ...EmployeeName @unmask
   }
 }
 

@@ -3,6 +3,7 @@ import { formatCalendarDate } from "@broccoli/web-sdk/format";
 import type { RecordDescription } from "@/features/records";
 import { t } from "@/i18n";
 
+import { type CustomField, customRecordFields } from "./customFieldDescription";
 import type { EmployeeFieldKey } from "./employeeDraft";
 import { employeeChangeSentence } from "./employeeHistoryText";
 import { EmployeePicker } from "../EmployeePicker";
@@ -82,6 +83,14 @@ export const EMPLOYEE_DESCRIPTION = {
     },
   ],
 } satisfies RecordDescription;
+
+/** The employee's description with their custom fields after the built-in ones. */
+export function employeeDescriptionWith(customFields: readonly CustomField[]): RecordDescription {
+  return {
+    ...EMPLOYEE_DESCRIPTION,
+    fields: [...EMPLOYEE_DESCRIPTION.fields, ...customRecordFields(customFields)],
+  };
+}
 
 function textField(
   key: EmployeeFieldKey,

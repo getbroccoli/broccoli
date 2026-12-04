@@ -9,19 +9,15 @@ import {
   type SetPermissionProfilesMutation,
   UpdateEmployeeDocument,
   type UpdateEmployeeMutation,
+  type CustomFieldType,
   type EmployeePanel_EmployeeFragment,
   type PermissionProfile,
 } from "@/__generated__/graphql";
 import { addHistoryLine } from "@/features/records";
 import { t, type MessageKey } from "@/i18n";
 
-import {
-  changedFields,
-  type EmployeeFieldKey,
-  type EmployeeValues,
-  INPUT_KEYS,
-  toUpdateInput,
-} from "./employeeDraft";
+import { type CustomField, customValues } from "./customFieldDescription";
+import { changedFields, type EmployeeValues, INPUT_KEYS, toUpdateInput } from "./employeeDraft";
 import { useLocationSavedToast } from "./useLocationSavedToast";
 import { forgetModuleParts } from "../cache";
 
@@ -34,6 +30,7 @@ export type SaveFailure = "removed" | "failed";
  */
 export function useEmployeeDraft(employee: EmployeePanel_EmployeeFragment) {
   const saved = valuesOf(employee);
+  const customFields = employee.fields.map(({ field }) => field);
   const { edits, setEdits, edit, revert } = useEdits();
   const [reason, setReason] = useState("");
   const { saving, failure, reset, saveChanges } = useSaveEmployee(employee.id);
@@ -56,11 +53,11 @@ export function useEmployeeDraft(employee: EmployeePanel_EmployeeFragment) {
     if (saving) return;
     setEdits((current) => mapEdits(current, ({ value }) => ({ value })));
     try {
-      if (!(await saveChanges(saved, draft, reason))) return;
+      if (!(await saveChanges({ saved, draft, reason, customFields }))) return;
       if (draft.location && changed.includes("location")) announceLocation(draft.location);
       cancel();
     } catch (failed) {
-      const messages = refusedFieldMessages(failed);
+      const messages = refusedFieldMessages(failed, customFields);
       if (!messages) return;
       setEdits((current) =>
         mapEdits(current, ({ value }, key) => ({ value, error: messages.get(key) })),
@@ -125,7 +122,7 @@ function useSaveEmployee(employeeId: string) {
       latestSave.current++;
       setState({ saving: false, failure: null });
     },
-    saveChanges: async (saved: EmployeeValues, draft: Partial<EmployeeValues>, reason: string) => {
+    saveChanges: async ({ saved, draft, reason, customFields }: SaveInput) => {
       const thisSave = ++latestSave.current;
       let failure: SaveFailure | null = null;
       setState({ saving: true, failure: null });
@@ -133,7 +130,9 @@ function useSaveEmployee(employeeId: string) {
         const changed = changedFields(saved, draft);
         if (changed.some((key) => key !== "permissionProfiles")) {
           await updateEmployee({
-            variables: { input: toUpdateInput(employeeId, saved, draft, reason) },
+            variables: {
+              input: toUpdateInput(employeeId, saved, draft, reason, customFields),
+            },
           });
         }
         if (changed.includes("permissionProfiles")) {
@@ -171,9 +170,9 @@ function useSaveEmployee(employeeId: string) {
 function useEdits() {
   const [edits, setEdits] = useState<Edits>({});
   // A new value replaces the field's edit, and with it the error the last save gave it.
-  const edit = (key: EmployeeFieldKey, value: string) =>
+  const edit = (key: string, value: string) =>
     setEdits((current) => ({ ...current, [key]: { value } }));
-  const revert = (key: EmployeeFieldKey) =>
+  const revert = (key: string) =>
     setEdits((current) => {
       const rest = { ...current };
       delete rest[key];
@@ -183,14 +182,14 @@ function useEdits() {
 }
 
 /** The unsaved fields: each new value, and why the last save refused it until it changes. */
-type Edits = Partial<Record<EmployeeFieldKey, { value: string; error?: string }>>;
+type Edits = Partial<Record<string, { value: string; error?: string }>>;
 
 function mapEdits<Result>(
   edits: Edits,
-  map: (edit: { value: string; error?: string }, key: EmployeeFieldKey) => Result,
-): Partial<Record<EmployeeFieldKey, Result>> {
+  map: (edit: { value: string; error?: string }, key: string) => Result,
+): Partial<Record<string, Result>> {
   return Object.fromEntries(
-    Object.entries(edits).map(([key, edit]) => [key, map(edit, key as EmployeeFieldKey)]),
+    Object.entries(edits).flatMap(([key, edit]) => (edit ? [[key, map(edit, key)]] : [])),
   );
 }
 
@@ -214,17 +213,32 @@ function valuesOf(employee: EmployeePanel_EmployeeFragment): EmployeeValues {
     manager: managerId ?? null,
     startDate: startDate ?? null,
     permissionProfiles: permissionProfiles?.join(",") ?? null,
+    ...customValues(employee.fields),
   };
 }
 
 /** Each refused field's message by its draft field, or null when the save failed otherwise. */
-function refusedFieldMessages(failed: unknown): Map<string, string> | null {
+function refusedFieldMessages(
+  failed: unknown,
+  customFields: readonly CustomField[],
+): Map<string, string> | null {
   const refused = failed instanceof PayloadFailure ? (failed.payloadError as SaveError) : null;
   if (refused?.__typename !== "InvalidInputError") return null;
+  const typeOf = (field: string) => customFields.find(({ id }) => id === field)?.type;
   return new Map(
-    refused.fields.map(({ field, code }) => [draftKey(field), fieldMessage(field, code)]),
+    refused.fields.map(({ field, code }) => [
+      draftKey(field),
+      typeOf(field) ? customFieldMessage(typeOf(field)!, code) : fieldMessage(field, code),
+    ]),
   );
 }
+
+type SaveInput = {
+  saved: EmployeeValues;
+  draft: Partial<EmployeeValues>;
+  reason: string;
+  customFields: readonly CustomField[];
+};
 
 type SaveError =
   | UpdateEmployeeMutation["employees"]["update"]["error"]
@@ -241,6 +255,16 @@ function fieldMessage(field: string, code: string): string {
   }
   return t(FIELD_MESSAGES[code] ?? "people.panel.error.invalid");
 }
+
+function customFieldMessage(type: CustomFieldType, code: string): string {
+  if (code === "invalid" && type === "NUMBER") return t("people.panel.error.number");
+  if (code === "not_found" && type === "CHOICE") return t("people.panel.error.optionNotFound");
+  return t(CUSTOM_FIELD_MESSAGES[code] ?? FIELD_MESSAGES[code] ?? "people.panel.error.invalid");
+}
+
+const CUSTOM_FIELD_MESSAGES: Partial<Record<string, MessageKey>> = {
+  unknown: "people.panel.error.fieldGone",
+};
 
 const FIELD_MESSAGES: Partial<Record<string, MessageKey>> = {
   required: "people.panel.error.required",

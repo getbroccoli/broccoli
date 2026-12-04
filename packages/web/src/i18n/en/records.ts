@@ -2,6 +2,7 @@
 export const recordsEn = {
   "records.field.empty": "—",
   "records.field.edit": "Edit {field}",
+  "records.field.none": "None",
   "records.edit.unsaved": "{count} unsaved changes",
   "records.edit.unsavedOne": "1 unsaved change",
   "records.edit.oneEntry": "saved as one history entry",

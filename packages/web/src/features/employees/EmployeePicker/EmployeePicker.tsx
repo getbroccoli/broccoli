@@ -1,7 +1,6 @@
-import { CaretDown } from "@phosphor-icons/react";
-import { Button, cn, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
 
-import type { FieldEditorProps } from "@/features/records";
+import { type FieldEditorProps, PickerButton } from "@/features/records";
 import { t } from "@/i18n";
 
 import { EmployeeSearch } from "./EmployeeSearch";
@@ -36,17 +35,13 @@ export function EmployeePicker({
     >
       <PopoverTrigger
         render={
-          <Button
-            type="button"
-            variant="outline"
-            aria-label={`${field.label}: ${shown}`}
+          <PickerButton
+            label={field.label}
+            shown={shown}
+            empty={!value}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            className={cn("w-full justify-between font-normal", !value && "text-muted-foreground")}
-          >
-            <span className="truncate">{shown}</span>
-            <CaretDown aria-hidden className="text-muted-foreground" />
-          </Button>
+          />
         }
       />
       <PopoverContent align="start" className="w-72 p-0">
