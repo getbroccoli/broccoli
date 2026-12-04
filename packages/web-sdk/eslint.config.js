@@ -1,4 +1,6 @@
 import {
+  apolloHooksConfig,
+  cacheWritesConfig,
   eslintConfig,
   maxLinesPerFunctionConfig,
   webDocumentsConfig,
@@ -29,6 +31,9 @@ export default defineConfig(
       "check-file/filename-naming-convention": "off",
     },
   },
+  // data/ implements the helpers the rest of the SDK, the app and modules use.
+  apolloHooksConfig({ folder: "src", ignores: ["src/data/**"] }),
+  cacheWritesConfig({ folder: "src", ignores: ["src/data/**"] }),
   // The core schema, as the SDK's codegen reads it.
   webDocumentsConfig({ folder: "src", schema: "node_modules/@broccoli/api/schema.gen.graphql" }),
 );

@@ -287,7 +287,7 @@ test("rejects test packages for an element without a package allow list", () => 
 
 const payrollReportsRules = {
   refusedPackages: ["@broccoli/payroll", "@broccoli/payroll/**"],
-  allowedPackages: { "src/billing": ["@broccoli/payroll"] },
+  allowedPackages: { "src/billing": ["@broccoli/payroll"], "src/payroll": ["zod"] },
 };
 
 const billingPackageRules = {

@@ -11,7 +11,7 @@ import { useSetupPages } from "./useSetupPages";
 /** A module's setup page in setup's frame: the layout with the module's step, and the way on. */
 export function moduleSetupPage(moduleId: string, Page: RouteComponent): RouteComponent {
   // Made once per page, so the layout keeps its identity and the page never remounts.
-  const Layout = (props: SetupFrameLayoutProps) => <SetupLayout step={moduleId} {...props} />;
+  const Layout = (props: SetupFrameLayoutProps) => <SetupLayout {...props} step={moduleId} />;
   const FramedPage = () => {
     const { next } = useSetupPages(moduleId);
     const navigate = useNavigate();

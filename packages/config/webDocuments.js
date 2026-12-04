@@ -31,6 +31,31 @@ export function webDocumentsConfig({ folder, schema }) {
 }
 
 /**
+ * RULE51 and RULE63 in docs/code-quality.md: web code runs mutations and reaches the Apollo cache through the web SDK's data helpers.
+ * @param {{ folder: string; ignores?: string[] }} options The source folder, and the files that implement those helpers.
+ */
+export function apolloHooksConfig({ folder, ignores = [] }) {
+  return {
+    files: [`${folder}/**/*.{ts,tsx}`],
+    ignores,
+    rules: { "@typescript-eslint/no-restricted-imports": ["error", { paths: APOLLO_HOOKS }] },
+  };
+}
+
+const APOLLO_HOOKS = [
+  {
+    name: "@apollo/client/react",
+    importNames: ["useMutation"],
+    message: 'Run mutations with usePayloadMutation from "@broccoli/web-sdk/data".',
+  },
+  {
+    name: "@apollo/client/react",
+    importNames: ["useApolloClient"],
+    message: 'Access the cache with useCache from "@broccoli/web-sdk/data".',
+  },
+];
+
+/**
  * RULE63 in docs/code-quality.md: a web package's feature writes the Apollo cache only in its `cache.ts`.
  * @param {{ folder: string; ignores?: string[] }} options The source folder, and other files that may write it.
  */

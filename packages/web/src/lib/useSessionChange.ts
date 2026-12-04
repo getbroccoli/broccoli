@@ -1,4 +1,4 @@
-// eslint-disable-next-line no-restricted-imports -- Session changes need clearStore(), not just the cache.
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Session changes need clearStore(), not just the cache.
 import { useApolloClient } from "@apollo/client/react";
 
 import { useRouteAction } from "@broccoli/web-sdk/router";

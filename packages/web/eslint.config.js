@@ -1,8 +1,10 @@
 import {
+  apolloHooksConfig,
   cacheWritesConfig,
   eslintConfig,
   maxLinesPerFunctionConfig,
   optionalModuleConfig,
+  restrictedSyntax,
   webDocumentsConfig,
 } from "@broccoli/config/eslint";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -12,19 +14,12 @@ import { defineConfig, globalIgnores } from "eslint/config";
 // The core schema: the app's documents never select what a module adds.
 const CORE_SCHEMA = "../api/src/**/*.graphql";
 
-const APOLLO_HOOKS = [
-  // RULE51 in docs/code-quality.md: a payload error must never pass as success.
-  {
-    name: "@apollo/client/react",
-    importNames: ["useMutation"],
-    message: 'Run mutations with usePayloadMutation from "@broccoli/web-sdk/data".',
-  },
-  {
-    name: "@apollo/client/react",
-    importNames: ["useApolloClient"],
-    message: 'Access the cache with useCache from "@broccoli/web-sdk/data".',
-  },
-];
+// importRules.json allows module packages by name, so the registry names the browser entry here.
+const MODULE_SERVER_ENTRY = {
+  selector:
+    ":matches(ImportDeclaration, ImportExpression) > Literal.source[value=/^@broccoli\\x2Fmodule-[^\\x2F]+(?!\\x2Fweb$)(\\x2F|$)/]",
+  message: 'Import a module\'s screens from its "/web" entry, never its server code.',
+};
 
 export default defineConfig(
   eslintConfig(import.meta.dirname),
@@ -65,8 +60,10 @@ export default defineConfig(
     },
   },
   {
-    rules: { "no-restricted-imports": ["error", { paths: APOLLO_HOOKS }] },
+    files: ["src/modules.ts"],
+    rules: { "no-restricted-syntax": restrictedSyntax(MODULE_SERVER_ENTRY) },
   },
+  apolloHooksConfig({ folder: "src" }),
   cacheWritesConfig({ folder: "src", ignores: ["src/apollo/**"] }),
   webDocumentsConfig({ folder: "src", schema: CORE_SCHEMA }),
 );

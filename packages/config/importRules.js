@@ -191,22 +191,29 @@ function dependencyPolicies(
 
   const packages = (source) => ({ to: { module: { origin: ["external", "core"], source } } });
   // An element with an allow list, its layers and its tests refuse every other package.
-  const packagePolicies = [...elements]
-    .filter(([, { owner }]) => Object.hasOwn(allowedPackages, owner))
-    .flatMap(([path, { owner }]) => [
-      { from: source(path), disallow: packages("**"), message: packageRefused(owner) },
-      { from: source(path), allow: packages(allowedPackages[owner]) },
-      {
-        from: testSource(path),
-        allow: packages([...allowedPackages[owner], ...(allowedTestPackages[owner] ?? [])]),
-      },
-    ]);
+  const listingElements = [...elements].filter(([, { owner }]) =>
+    Object.hasOwn(allowedPackages, owner),
+  );
+  const unlistedPackages = listingElements.map(([path, { owner }]) => ({
+    from: source(path),
+    disallow: packages("**"),
+    message: packageRefused(owner),
+  }));
+  const listedPackages = listingElements.flatMap(([path, { owner }]) => [
+    { from: source(path), allow: packages(allowedPackages[owner]) },
+    {
+      from: testSource(path),
+      allow: packages([...allowedPackages[owner], ...(allowedTestPackages[owner] ?? [])]),
+    },
+  ]);
 
+  // Later policies win: a refused package keeps the package's refusal unless an allow list names it.
   return [
     { allow: { dependency: { relationship: { to: "internal" } } } },
     { allow: { to: { module: { origin: ["external", "core"] } } } },
     ...elementPolicies,
     { disallow: { to: { file: { categories: TEST } } } },
+    ...unlistedPackages,
     ...(refusedPackages.length > 0
       ? [
           {
@@ -215,8 +222,7 @@ function dependencyPolicies(
           },
         ]
       : []),
-    // Later policies win, so an element's own allow list may name a package the package refuses.
-    ...packagePolicies,
+    ...listedPackages,
   ];
 }
 
