@@ -56,9 +56,9 @@ Open Tasks and a task you hold that is to do, such as "Sign James Whitfield's ne
 - [ ] `twelve` is refused with "Enter a number." and nothing reaches History.
 - [ ] Emptying Deal value and saving clears it, with a line in History.
 - [ ] On a task you asked for, such as "Agree the updated expenses policy", the section is editable too.
-- [ ] Back on "Sign James Whitfield's new contract", set Deal value again, then Mark done: the section stays, read-only, with its value.
 - [ ] Change Deal value without saving and close the panel: "Discard 1 unsaved change?" asks first; Keep editing keeps the edit.
 - [ ] Fields work by keyboard as on a person; at phone width the panel is full screen and the section stays readable.
+- [ ] Back on "Sign James Whitfield's new contract", set and save Deal value again, then Mark done: the section stays, read-only, with its value.
 
 ## Example off
 

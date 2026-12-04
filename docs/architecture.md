@@ -84,7 +84,7 @@ Every use case checks its security context. Grants apply to a record’s subject
 
 A use case appends record history in the same transaction as the change, with its author, cause, optional reason and field changes. Ordinary deletion preserves history. The separate security audit for reads and refusals is planned.
 
-Modules can declare custom fields on participating record types. Definitions live in core and values in the owning record’s JSONB column. Startup rejects incompatible definitions to protect existing data. Omitting a module preserves its definitions and values. A task's custom fields are read only by its assignee and asker, who change them while it is to do, so tasks take no sensitive field.
+Modules can declare custom fields on participating record types. Definitions live in core and values in the owning record’s JSONB column. Startup rejects incompatible definitions to protect existing data. Omitting a module preserves its definitions and values. Only a task's assignee and asker read its custom fields, done or not, and change them while it is to do; as tasks grant no permissions, startup refuses a sensitive field on Task.
 
 ## 8. Frontend
 
