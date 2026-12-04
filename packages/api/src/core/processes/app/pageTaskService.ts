@@ -13,6 +13,7 @@ import {
   openVisitOf,
   planResult,
   type ScreenRun,
+  type ScreenRuns,
   type TriggeringEvents,
 } from "../domain";
 import type { StoredManualRun } from "../db";
@@ -20,6 +21,7 @@ import type { OpenedScreenRun, TaskPage, TaskPageMove, TaskPageResult } from "./
 import { readOwnTask } from "./pageTasks";
 import type { ScreenRunStore, StoredChange } from "./screenRunStore";
 import {
+  countedSave,
   declaredAsStored,
   idOf,
   manualProcessOf,
@@ -64,6 +66,8 @@ export interface PageTaskServiceDependencies {
   byId: ReadonlyMap<string, CheckedManualProcess>;
   canonicalId: (recordType: string, id: string) => string | null;
   pageOf: (step: CheckedPageStep, visit: number, state: unknown) => OpenedScreenRun["page"];
+  /** The open screen runs, which count a person's saves on their way. */
+  screenRuns: ScreenRuns;
   logger: Logger;
   now: () => Date;
   newId: () => string;
@@ -156,7 +160,7 @@ async function readTaskRun(
 
 /** Stores the assignee's result for the task's open page; the error for a task or visit not open. */
 async function answerTaskPage(
-  { store, canonicalId, logger, now }: PageTaskServiceDependencies,
+  { store, screenRuns, canonicalId, logger, now }: PageTaskServiceDependencies,
   ctx: SecurityContext,
   found: TaskRun,
   { taskId, visit, result, state }: TaskPageResult,
@@ -190,7 +194,9 @@ async function answerTaskPage(
   const logged = { taskId, screenRunId: stored.id, visit, result };
   let next: StoredChange["nextTask"];
   try {
-    ({ nextTask: next } = await store.storeChange(ctx, process, change));
+    ({ nextTask: next } = await countedSave(screenRuns, ctx.user!.userId, () =>
+      store.storeChange(ctx, process, change),
+    ));
   } catch (error) {
     const outcome = error instanceof ApplicationError ? error.code : "failed";
     logger.info({ ...logged, outcome }, "Task page result refused");

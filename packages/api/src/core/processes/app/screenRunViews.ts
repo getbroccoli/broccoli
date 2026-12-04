@@ -9,6 +9,7 @@ import {
   type OpenVisit,
   type ResultOutcome,
   type ScreenRun,
+  type ScreenRuns,
   type ScreenRunStarter,
   type Visit,
 } from "../domain";
@@ -26,6 +27,22 @@ import type { StoredChange } from "./screenRunStore";
 /** The new task's id when it is the caller's own, as the caller's page goes on there. */
 export function ownTaskId(ctx: SecurityContext, task: StoredChange["nextTask"]): string | null {
   return task && task.assigneeEmployeeId === ctx.user?.employeeId ? task.id : null;
+}
+
+/** Stores a change no screen run plans among the person's saves; UNAVAILABLE when too many are on their way. */
+export async function countedSave<T>(
+  screenRuns: ScreenRuns,
+  userId: string,
+  save: () => Promise<T>,
+): Promise<T> {
+  if (!screenRuns.holdSave(userId)) {
+    throw new ApplicationError("UNAVAILABLE", "Too many saves are still going: try again shortly.");
+  }
+  try {
+    return await save();
+  } finally {
+    screenRuns.releaseSave(userId);
+  }
 }
 
 /** Whether the build declares the process as the run stored it, so its pages and answers still fit. */

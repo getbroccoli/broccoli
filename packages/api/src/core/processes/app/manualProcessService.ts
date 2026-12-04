@@ -30,6 +30,7 @@ import { createPageTaskService, type PageTaskService } from "./pageTaskService";
 import { createScreenRunChanges } from "./screenRunChanges";
 import { createScreenRunStore } from "./screenRunStore";
 import {
+  countedSave,
   idOf,
   manualProcessOf,
   type MoveOutcome,
@@ -94,11 +95,7 @@ export function createManualProcessService(
   const { processes, recordTypes, logger, tasks } = dependencies;
   const { now = () => new Date(), newId = randomUUID } = dependencies;
   const byId = new Map(processes.map((process) => [idOf(process), process]));
-  // People start manual processes; events start the others.
-  const menuOrder = processes
-    .filter(({ eventTrigger }) => !eventTrigger)
-    .sort(byMenuPosition)
-    .map(manualProcessOf);
+  const menuOrder = menuOf(processes);
   // Each checked step belongs to one process: a visit's step names the run's process.
   const processOf = new Map<CheckedStep, CheckedManualProcess>(
     processes.flatMap((process) => process.steps.map((step) => [step, process] as const)),
@@ -132,6 +129,7 @@ export function createManualProcessService(
   const pageTasks = createPageTaskService({
     ...dependencies,
     store,
+    screenRuns,
     byId,
     canonicalId,
     pageOf,
@@ -170,13 +168,13 @@ export function createManualProcessService(
         // Its first page goes to someone as a task: the run is stored at once, and no screen opens.
         const id = newId();
         const change = handOffAtStart(id, starter, process.steps, subjectId);
-        const { nextTask } = await store
-          .storeChange(ctx, process, change)
-          .catch((error: unknown) => {
-            const outcome = error instanceof ApplicationError ? error.code : "failed";
-            logger.info({ ...logged, outcome }, "Screen run refused");
-            throw error;
-          });
+        const { nextTask } = await countedSave(screenRuns, userId, () =>
+          store.storeChange(ctx, process, change),
+        ).catch((error: unknown) => {
+          const outcome = error instanceof ApplicationError ? error.code : "failed";
+          logger.info({ ...logged, outcome }, "Screen run refused");
+          throw error;
+        });
         logger.info(
           { ...logged, screenRunId: id, nextTaskId: nextTask?.id },
           "Screen run started as a task",
@@ -274,6 +272,14 @@ const RESUMED: ScreenRunResume = {
   nextTaskId: null,
   endedScreenRunId: null,
 };
+
+/** The processes people start, as the menu and links show them; events start the others. */
+function menuOf(processes: readonly CheckedManualProcess[]): ManualProcess[] {
+  return processes
+    .filter(({ eventTrigger }) => !eventTrigger)
+    .sort(byMenuPosition)
+    .map(manualProcessOf);
+}
 
 /** Menu entries first, by position, then processes only their links open, each by id. */
 function byMenuPosition(a: CheckedManualProcess, b: CheckedManualProcess): number {
