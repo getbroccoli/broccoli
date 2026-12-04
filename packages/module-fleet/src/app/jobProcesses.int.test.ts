@@ -81,3 +81,16 @@ test("a scheduled job and deletion of its driver can both finish", async ({
   const remaining = await orm.execute(sql`select driver_id from fleet_jobs where id = ${job}`);
   expect(remaining.rows).toEqual([{ driver_id: null }]);
 });
+
+test("a date range finds only jobs with a date", async ({ orm, transact }) => {
+  const date = calendarDate("2026-12-04");
+  const dated = await seedJob(orm, { reference: "J-1", date });
+  await seedJob(orm, { reference: "J-2", date: null });
+  const processes = jobRecordType(orm, employeesHandle(orm)).processes!;
+
+  const dates = await transact((tx) =>
+    processes.findByDateBetween!(tx, { field: "date", from: date, until: date }),
+  );
+
+  expect(dates).toEqual(new Map([[dated, date]]));
+});

@@ -96,20 +96,135 @@ test("applies the caller's scope before limiting the page and checking for anoth
   expect(page.pageInfo.hasNextPage).toBe(false);
 });
 
-test("listing one job and one hundred jobs takes the same number of queries", async ({ orm }) => {
-  await manyJobs(orm);
-  const counter = queryCounter(orm);
-  const port = jobRecordType(counter.orm, employeesHandle(counter.orm)).port!;
-  const reader = allReader(counter.orm);
+test.for([
+  ["status equality", { field: "status", equals: "driving" }, ["West-2"]],
+  ["status membership", { field: "status", in: ["planned", "done"] }, ["East-1", "East-3"]],
+  ["empty dates", { field: "date", isEmpty: true }, ["East-3"]],
+  ["nonempty dates", { field: "date", isEmpty: false }, ["East-1", "West-2"]],
+  ["a case-insensitive substring", { field: "reference", contains: "AsT-" }, ["East-1", "East-3"]],
+  ["an empty membership list", { field: "status", in: [] }, []],
+] as const)("filters jobs by %s", async ([, condition, expected], { orm }) => {
+  await seedJob(orm, { reference: "East-1", date, status: "planned" });
+  await seedJob(orm, { reference: "West-2", date, status: "driving" });
+  await seedJob(orm, { reference: "East-3", date: null, status: "done" });
 
-  const one = await counter.count(() => port.list(reader, { first: 1 }));
-  const hundred = await counter.count(() => port.list(reader, { first: 100 }));
+  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {
+    filter: [condition],
+  });
 
-  expect(one.result.edges).toHaveLength(1);
-  expect(hundred.result.edges).toHaveLength(100);
-  expect(one.queries).toBe(1);
-  expect(hundred.queries).toBe(one.queries);
+  expect(page.edges.map(({ node }) => node.title)).toEqual(expected);
 });
+
+test("includes both bounds when filtering jobs by date", async ({ orm }) => {
+  for (const day of ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]) {
+    await seedJob(orm, { reference: day, date: day });
+  }
+  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {
+    filter: [{ field: "date", from: "2026-12-02", to: "2026-12-03" }],
+  });
+
+  expect(page.edges.map(({ node }) => node.title)).toEqual(["2026-12-02", "2026-12-03"]);
+});
+
+test.for(["%", "_", "\\"])("matches %s literally in a reference", async (character, { orm }) => {
+  const match = await seedJob(orm, { reference: `A${character}B`, date });
+  await seedJob(orm, { reference: "AxB", date });
+  await seedJob(orm, { reference: "AB", date });
+
+  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {
+    filter: [{ field: "reference", contains: character }],
+  });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
+});
+
+test("searches job titles by case-insensitive literal substring", async ({ orm }) => {
+  const match = await seedJob(orm, { reference: "Depot A%_\\B", date });
+  await seedJob(orm, { reference: "Depot AxB", date });
+  await seedJob(orm, { reference: "Depot A%_B", date });
+
+  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {
+    titleContains: "a%_\\b",
+  });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
+});
+
+test.for(["ASC", "DESC"] as const)(
+  "pages by date %s, then reference and id, with undated jobs last",
+  async (direction, { orm }) => {
+    const later = await seedJob(orm, { reference: "C", date: "2026-12-05" });
+    const b = await seedJob(orm, { reference: "B", date });
+    const a1 = await seedJob(orm, { reference: "A", date });
+    const a2 = await seedJob(orm, { reference: "A", date });
+    const undatedA = await seedJob(orm, { reference: "A", date: null });
+    const undatedB = await seedJob(orm, { reference: "B", date: null });
+    const tied = [...[a1, a2].sort(), b];
+    const dated = direction === "ASC" ? [...tied, later] : [later, ...tied];
+    const expected = [...dated, undatedA, undatedB];
+    const port = jobRecordType(orm, employeesHandle(orm)).port!;
+    const reader = allReader(orm);
+    let after: string | null = null;
+
+    for (const id of expected) {
+      const page = await port.list(reader, {
+        order: { field: "date", direction },
+        first: 1,
+        after,
+      });
+
+      expect(page.edges.map(({ node }) => node.id)).toEqual([id]);
+      expect(page.pageInfo.hasNextPage).toBe(id !== undatedB);
+      after = page.pageInfo.endCursor;
+    }
+  },
+);
+
+test("fills the page with matching jobs in the driver's scope", async ({ orm, seed }) => {
+  const sam = await seed.employee({ firstName: "Sam" });
+  const ben = await seed.employee({ firstName: "Ben" });
+  await seedJob(orm, { reference: "A", driverId: ben.id, date });
+  await seedJob(orm, { reference: "B", driverId: sam.id, date, status: "done" });
+  const c = await seedJob(orm, { reference: "C", driverId: sam.id, date });
+  const d = await seedJob(orm, { reference: "D", driverId: sam.id, date });
+
+  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(selfReader(orm, sam.id), {
+    filter: [{ field: "status", equals: "planned" }],
+    first: 2,
+  });
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual([c, d]);
+  expect(page.pageInfo.hasNextPage).toBe(false);
+});
+
+test.for([
+  { name: "unfiltered jobs", args: {}, firstTitle: "A" },
+  {
+    name: "matching jobs in date order",
+    args: {
+      filter: [{ field: "status", equals: "planned" }],
+      order: { field: "date", direction: "ASC" },
+    },
+    firstTitle: "J-0",
+  },
+] as const)(
+  "listing one or one hundred $name takes one query",
+  async ({ args, firstTitle }, { orm }) => {
+    await manyJobs(orm);
+    await seedJob(orm, { reference: "A", date, status: "done" });
+    const counter = queryCounter(orm);
+    const port = jobRecordType(counter.orm, employeesHandle(counter.orm)).port!;
+    const reader = allReader(counter.orm);
+
+    const one = await counter.count(() => port.list(reader, { ...args, first: 1 }));
+    const hundred = await counter.count(() => port.list(reader, { ...args, first: 100 }));
+
+    expect(one.result.edges.map(({ node }) => node.title)).toEqual([firstTitle]);
+    expect(hundred.result.edges).toHaveLength(100);
+    expect(one.queries).toBe(1);
+    expect(hundred.queries).toBe(one.queries);
+  },
+);
 
 test("reading one job and one hundred jobs by id takes the same number of queries", async ({
   orm,
