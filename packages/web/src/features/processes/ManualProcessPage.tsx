@@ -1,7 +1,7 @@
 import { useFragment } from "@apollo/client/react";
-import { notFound, useNavigate } from "@tanstack/react-router";
+import { Navigate, notFound } from "@tanstack/react-router";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import {
   CloseScreenRunDocument,
@@ -11,7 +11,7 @@ import {
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { evictScreenRun } from "./cache";
+import { evictScreenRun, retainScreenRun } from "./cache";
 import { PageView } from "./PageView";
 
 type Props = {
@@ -27,9 +27,21 @@ type Props = {
  * so opening, moving between pages and leaving store nothing.
  */
 export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
-  const navigate = useNavigate();
-  const [start, started] = usePayloadMutation(StartScreenRunDocument);
-  const [submit, submitted] = usePayloadMutation(SubmitScreenRunResultDocument);
+  const [start, started] = usePayloadMutation(StartScreenRunDocument, {
+    update: (cache, { data }) => {
+      const openedId = data?.processes.startScreenRun.screenRun?.id;
+      if (openedId) retainScreenRun(cache, openedId);
+    },
+  });
+  const [submit, submitted] = usePayloadMutation(SubmitScreenRunResultDocument, {
+    // A run its result ended is gone, as a closed one is.
+    update: (cache, { data }) => {
+      const endedId = data?.processes.submitScreenRunResult.endedScreenRunId;
+      if (endedId) evictScreenRun(cache, endedId);
+    },
+  });
+  // One result at a time: a row's click is no control the fieldset disables.
+  const submitting = useRef(false);
   const [close] = usePayloadMutation(CloseScreenRunDocument, {
     // A closed run is gone: its page leaves the cache with it.
     update: (cache, { data }) => {
@@ -72,29 +84,37 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
   // A run dropped after a day idle is as gone as one never opened.
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
   if (submitted.payloadError?.__typename === "NotFoundError") throw notFound();
+  // Navigating as the page draws, not when the response comes, so a person who left stays where they went.
+  if (submitted.data?.processes.submitScreenRunResult.endedScreenRunId) return <Navigate to="/" />;
   if (!screenRunId || !complete) return null;
   const { page } = screenRun;
 
-  const giveResult = (result: string, state: unknown) =>
+  const giveResult = (result: string, state: unknown) => {
+    if (submitting.current) return;
+    submitting.current = true;
     void submit({
       variables: { input: { screenRunId, visit: page.visit, result, stateJson: state } },
     })
-      .then(({ endedScreenRunId }) => {
-        if (endedScreenRunId) void navigate({ to: "/" });
-      })
       // A failure shows through `payloadError` or `error`.
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => (submitting.current = false));
+  };
   const failed = submitted.error ?? submitted.payloadError;
+  // A visit already answered, as when a response was lost, cannot be answered again: only a fresh run moves on.
+  const failure =
+    submitted.payloadError?.__typename === "ConflictError"
+      ? t("processes.page.outOfDate")
+      : t("processes.page.resultFailed");
   return (
     // Disabled while a result is on its way, so a second press cannot answer the same visit.
     <fieldset disabled={submitted.loading} className="flex min-w-0 flex-col gap-4">
-      {/* The page stays as it was, so pressing again tries again. */}
+      {/* The page stays as it was, so pressing again tries again when the request failed. */}
       {failed && (
         <p
           role="alert"
           className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
         >
-          {t("processes.page.resultFailed")}
+          {failure}
         </p>
       )}
       <PageView

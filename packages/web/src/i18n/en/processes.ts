@@ -3,6 +3,7 @@ export const processesEn = {
   "processes.page.needsFixing": "This page needs fixing",
   "processes.page.needsFixingDetail": "Tell your admin which page you were opening.",
   "processes.page.resultFailed": "That did not go through. Try again.",
+  "processes.page.outOfDate": "This page is out of date. Reload it to carry on.",
   "processes.list.pick": "Choose {title}",
   "processes.record.refused": "You cannot see this record.",
   "processes.record.missing": "This record is not there, or you cannot see it.",

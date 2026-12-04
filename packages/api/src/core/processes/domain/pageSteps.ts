@@ -54,9 +54,12 @@ export function checkedPageSteps(
     const selections = selectionsOf(page.spec);
     const values: Record<string, { path: string; recordType: string }> = {};
     for (const [name, path] of Object.entries(step.values ?? {})) {
-      const recordType = selections.get(path);
+      const [recordType, otherType] = selections.get(path) ?? [];
       if (!recordType) {
         return `step ${step.key} returns value ${name} from ${path}, which no list on page ${step.page} selects into`;
+      }
+      if (otherType) {
+        return `step ${step.key} returns value ${name} from ${path}, which lists of both ${recordType} and ${otherType} select into`;
       }
       values[name] = { path, recordType };
     }
@@ -119,13 +122,16 @@ function resultsGiven(spec: PageSpec): { element: string; code: string }[] {
   );
 }
 
-/** The record type each list selection on a page writes an id of, by state path. */
-function selectionsOf(spec: PageSpec): Map<string, string> {
-  return new Map(
-    Object.values(spec.elements).flatMap((element) =>
-      element.type === "RecordList" && element.props.selection
-        ? [[element.props.selection.$bindState, element.props.recordType] as const]
-        : [],
-    ),
-  );
+/** The record types whose ids a page's list selections write, by state path, in element order. */
+function selectionsOf(spec: PageSpec): Map<string, string[]> {
+  const typesByPath = new Map<string, string[]>();
+  for (const element of Object.values(spec.elements)) {
+    if (element.type !== "RecordList" || !element.props.selection) continue;
+    const path = element.props.selection.$bindState;
+    const types = typesByPath.get(path) ?? [];
+    if (!types.includes(element.props.recordType)) {
+      typesByPath.set(path, [...types, element.props.recordType]);
+    }
+  }
+  return typesByPath;
 }

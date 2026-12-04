@@ -1,9 +1,20 @@
-import type { ApolloCache } from "@apollo/client";
+import { type ApolloCache, InMemoryCache } from "@apollo/client";
 
 /**
- * Drops a closed screen run and its page. No garbage collection: the open run, written by
- * mutations alone, hangs off no query and would go too.
+ * Keeps an open screen run while its page shows: only mutations write it, so no query reaches it,
+ * and another feature's `cache.gc()` would collect it and blank the page.
  */
+export function retainScreenRun(cache: ApolloCache, id: string): void {
+  if (cache instanceof InMemoryCache) cache.retain(screenRunCacheId(cache, id));
+}
+
+/** Drops a closed or ended screen run and its page. */
 export function evictScreenRun(cache: ApolloCache, id: string): void {
-  cache.evict({ id: cache.identify({ __typename: "ScreenRun", id }) });
+  const cacheId = screenRunCacheId(cache, id);
+  if (cache instanceof InMemoryCache) cache.release(cacheId);
+  cache.evict({ id: cacheId });
+}
+
+function screenRunCacheId(cache: ApolloCache, id: string): string {
+  return cache.identify({ __typename: "ScreenRun", id })!;
 }
