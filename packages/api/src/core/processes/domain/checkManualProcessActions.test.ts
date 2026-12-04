@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
 import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
+import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
 import {
   backButton,
@@ -23,6 +24,32 @@ it("accepts a form's driver as the input to the action after Save", () => {
       [board(), job({ details: form("driver") })],
     ),
   ).toHaveLength(1);
+});
+
+it("keeps the selection check when a person form and an employee list fill the same path", () => {
+  const path = "/form/driver";
+  const page = job({
+    page: { type: "Page", props: { title: "Job" }, children: ["form", "employees"] },
+    form: form("driver"),
+    employees: {
+      type: "RecordList",
+      props: { recordType: "employee", columns: ["reference"], selection: { $bindState: path } },
+    },
+  });
+  const types: Record<string, RecordTypeRegistration> = fleet().recordTypes!;
+  const module = fleet({
+    recordTypes: { ...types, employee: types["acme.fleet.Job"]! },
+    processes: [{ ...dispatch, steps: [boardStep, { ...jobStep, values: { driver: path } }] }],
+    pages: [board(), page],
+  });
+
+  const [process] = checkManualProcesses([module], actions);
+  const step = process!.steps[1]!;
+  expect("values" in step && step.values.driver).toEqual({
+    path,
+    recordType: "employee",
+    selected: true,
+  });
 });
 
 it("refuses an unregistered action", () => {
