@@ -136,8 +136,9 @@ function requireDeclaredType(
 }
 
 /**
- * Re-reads as the person each record a list selection gives an action, so a forged id they cannot
- * read changes nothing. A selection is a page step's value, which no action changes.
+ * Re-reads as the person each record a list selection gives an action, and each one the visits
+ * they store select, so a forged id they cannot read changes nothing, nor reaches whoever answers
+ * a later page. A selection is a page step's value, which no action changes.
  */
 async function checkSelections(
   { recordTypes }: ScreenRunActionsDependencies,
@@ -145,12 +146,20 @@ async function checkSelections(
   change: PlannedChange,
 ): Promise<void> {
   const selected = new Map<string, Set<string>>();
+  const select = (recordType: string, id: unknown) => {
+    if (typeof id === "string")
+      selected.set(recordType, (selected.get(recordType) ?? new Set()).add(id));
+  };
   for (const param of change.actions.flatMap(({ step }) => Object.values(step.action.params))) {
     const recordType = selectedRecordTypeOf(param, change.steps);
     // A selection is a `$step` reference, which never reads the subject.
-    const value = recordType && resolvedParam(param, change.latestValues, "");
-    if (recordType && typeof value === "string") {
-      selected.set(recordType, (selected.get(recordType) ?? new Set()).add(value));
+    if (recordType) select(recordType, resolvedParam(param, change.latestValues, ""));
+  }
+  for (const { stepKey, values } of change.visits) {
+    const step = change.steps.get(stepKey);
+    if (!step || "action" in step) continue;
+    for (const [name, value] of Object.entries(step.values)) {
+      if (value.selected) select(value.recordType, values[name]);
     }
   }
   for (const [recordType, ids] of selected) {
