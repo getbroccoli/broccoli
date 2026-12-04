@@ -91,7 +91,7 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
         throw error;
       }
     },
-    cancelLeftRuns: (ids) => transact((tx) => cancel(tx, ids)),
+    cancelLeftRuns: async (ids) => (ids.length === 0 ? [] : transact((tx) => cancel(tx, ids))),
     cancelIdleRuns: () =>
       transact(async (tx) => {
         const idle = await manualRunRepository(tx).lockIdleRuns(
@@ -302,15 +302,17 @@ async function checkSelections(
   ctx: SecurityContext,
   change: PlannedChange,
 ): Promise<void> {
+  const selected = new Map<string, Set<string>>();
   for (const param of change.actions.flatMap(({ step }) => Object.values(step.action.params))) {
     const recordType = selectedRecordTypeOf(param, change.steps);
     // A selection is a `$step` reference, which never reads the subject.
     const value = recordType && resolvedParam(param, change.latestValues, "");
-    if (
-      recordType &&
-      typeof value === "string" &&
-      !(await readable(ctx, recordTypes(), recordType, value))
-    ) {
+    if (recordType && typeof value === "string") {
+      selected.set(recordType, (selected.get(recordType) ?? new Set()).add(value));
+    }
+  }
+  for (const [recordType, ids] of selected) {
+    if (!(await allReadable(ctx, recordTypes(), recordType, [...ids]))) {
       throw new ApplicationError("INVALID_INPUT", "A value is not an id of its record type.", [
         { field: "stateJson", code: "invalid_value" },
       ]);
@@ -318,15 +320,17 @@ async function checkSelections(
   }
 }
 
-async function readable(
+/** Whether the person can read every one of these records, read in one go. */
+async function allReadable(
   ctx: SecurityContext,
   registry: RecordTypeRegistry,
   recordType: string,
-  id: string,
+  ids: string[],
 ): Promise<boolean> {
   try {
     const port = createRecordPortService(registry);
-    return (await port.readRecordsByIds(ctx, recordType as RecordType, [id], [])).length === 1;
+    const rows = await port.readRecordsByIds(ctx, recordType as RecordType, ids, []);
+    return rows.length === ids.length;
   } catch (error) {
     // Without any read grant on the type, the record is as unknown as a missing one.
     if (error instanceof ApplicationError && error.code === "FORBIDDEN") return false;
