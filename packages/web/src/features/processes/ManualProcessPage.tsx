@@ -1,16 +1,10 @@
 import { notFound } from "@tanstack/react-router";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-import {
-  CloseScreenRunDocument,
-  StartScreenRunDocument,
-  type StartScreenRunMutation,
-} from "@/__generated__/graphql";
+import { CloseScreenRunDocument, StartScreenRunDocument } from "@/__generated__/graphql";
 
 import { PageView } from "./PageView";
-
-type ScreenRun = NonNullable<StartScreenRunMutation["processes"]["startScreenRun"]["screenRun"]>;
 
 type Props = {
   moduleId: string;
@@ -24,9 +18,8 @@ type Props = {
  * and closes the run on leaving, so opening and leaving store nothing.
  */
 export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
-  const [start, { error, payloadError }] = usePayloadMutation(StartScreenRunDocument);
+  const [start, { data, error, payloadError }] = usePayloadMutation(StartScreenRunDocument);
   const [close] = usePayloadMutation(CloseScreenRunDocument);
-  const [screenRun, setScreenRun] = useState<ScreenRun | null>(null);
 
   // The screen run lives on the server while this page shows: started on opening, dropped on leaving.
   useEffect(() => {
@@ -40,7 +33,6 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
         if (!opened) return;
         openedId = opened.id;
         if (left) closeRun(opened.id);
-        else setScreenRun(opened);
       })
       // A refusal shows through `payloadError` or `error`.
       .catch(() => undefined);
@@ -54,6 +46,7 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
   if (payloadError?.__typename === "NotFoundError") throw notFound();
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- Apollo's errors are Error instances typed as ErrorLike.
   if (error && !payloadError) throw error;
+  const screenRun = data?.processes.startScreenRun.screenRun;
   if (!screenRun) return null;
   return (
     <PageView
