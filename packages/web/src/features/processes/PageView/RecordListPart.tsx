@@ -59,7 +59,12 @@ export function RecordListPart({ element }: ComponentRenderProps<RecordListProps
           title={t("processes.list.empty", { records: type?.labelPlural.toLowerCase() ?? "" })}
         />
       }
-      notice={listNotice({ refused, failed, retry: () => void records.refetch() })}
+      notice={listNotice({
+        refused,
+        failed,
+        // The rows wait on the record type, so a failed type read is the one to try again.
+        retry: () => void (types.error ? types.refetch() : records.refetch()),
+      })}
       pager={
         connection && {
           hasNextPage: connection.pageInfo.hasNextPage,

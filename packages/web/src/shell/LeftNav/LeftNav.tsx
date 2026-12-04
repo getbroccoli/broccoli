@@ -118,10 +118,11 @@ const groupLabelClass =
 function useManualProcessItems(): NavItem[] {
   const processes = useQuery(LeftNavManualProcessesDocument, { fetchPolicy: "cache-first" }).data
     ?.manualProcesses;
-  return (processes ?? []).flatMap(({ moduleId, key, menu }) =>
+  return (processes ?? []).flatMap(({ id, moduleId, key, menu }) =>
     menu
       ? [
           {
+            id,
             to: "/apps/$moduleId/$processKey/{-$recordId}",
             params: { moduleId, processKey: key },
             label: menu.label,

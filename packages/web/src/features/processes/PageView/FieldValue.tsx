@@ -1,7 +1,8 @@
 import { formatCalendarDate } from "@broccoli/web-sdk/format";
+import { useQuery } from "@apollo/client/react";
 import { Avatar } from "@broccoli/web-sdk/people";
 
-import type { RecordListTypeQuery } from "@/__generated__/graphql";
+import { RecordListLinkedTitlesDocument, type RecordListTypeQuery } from "@/__generated__/graphql";
 
 import type { LinkedLabels } from "./useLinkedLabels";
 
@@ -35,7 +36,11 @@ export function FieldValue({ field, value, labels }: Props) {
       );
     }
     case "LINK":
-      return labels.titles.get(id) ?? null;
+      return (
+        field.to && (
+          <LinkedTitle recordType={field.to} ids={labels.linkIds.get(field.name) ?? [id]} id={id} />
+        )
+      );
     case "CHOICE":
       return field.options.find((option) => option.id === id)?.label ?? id;
     case "DATE":
@@ -45,4 +50,15 @@ export function FieldValue({ field, value, labels }: Props) {
     case "TEXT":
       return id;
   }
+}
+
+type LinkedTitleProps = { recordType: string; ids: string[]; id: string };
+
+/**
+ * A linked record's title, as the viewer may read it. The cells of a column ask for the same ids,
+ * so Apollo reads them in one request per column.
+ */
+function LinkedTitle({ recordType, ids, id }: LinkedTitleProps) {
+  const titles = useQuery(RecordListLinkedTitlesDocument, { variables: { recordType, ids } });
+  return titles.data?.recordsByIds?.find((record) => record.id === id)?.title ?? null;
 }
