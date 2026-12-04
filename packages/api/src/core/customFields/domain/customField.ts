@@ -31,6 +31,10 @@ export function parseDeclarations(
 ): CustomField[] {
   const fields: CustomField[] = [];
   for (const module of modules) {
+    const declared: unknown = module.fields;
+    if (declared !== undefined && !Array.isArray(declared)) {
+      throw new Error(`Module ${module.id}: fields must be a list of custom field declarations.`);
+    }
     for (const [index, declaration] of (module.fields ?? []).entries()) {
       const definition = parseShape(module.id, declaration, index);
       // Before the name check, so a module repeating another's field hears that it is taken.
@@ -68,9 +72,10 @@ function parseShape(
 ): CustomFieldDefinition {
   const parsed = customFieldDeclarationSchema.safeParse(declaration);
   if (parsed.success) return parsed.data;
-  const rawId = (declaration as { id?: unknown }).id;
+  const rawId = (declaration as { id?: unknown } | null)?.id;
   const named = typeof rawId === "string" ? rawId : `#${index + 1}`;
-  throw refusal(moduleId, named, `has an invalid ${parsed.error.issues[0]!.path.join(".")}`);
+  const property = parsed.error.issues[0]!.path.join(".") || "declaration";
+  throw refusal(moduleId, named, `has an invalid ${property}`);
 }
 
 /** The field on its record type; refuses a name outside its module and a type that takes no fields. */

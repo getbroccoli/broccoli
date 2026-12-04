@@ -13,8 +13,10 @@ import type { FieldEditorProps } from "../recordDescription";
 import { PickerButton } from "./PickerButton";
 
 type Props = FieldEditorProps & {
-  /** What the empty choice reads as; "None" by default. */
+  /** What an empty field reads as; "None" by default. */
   noneLabel?: string;
+  /** The menu item that empties the field; apart from noneLabel so an option named "None" stays distinct. */
+  clearLabel?: string;
 };
 
 /** An editor that picks one of the field's options, or none; a held value it no longer offers still shows. */
@@ -27,6 +29,7 @@ export function OptionsEditor({
   onDone,
   onRevert,
   noneLabel = t("records.field.none"),
+  clearLabel = t("records.field.clear"),
 }: Props) {
   const shown = value ? field.format(value) : noneLabel;
   return (
@@ -58,7 +61,7 @@ export function OptionsEditor({
           ))}
           {field.options?.length ? <DropdownMenuSeparator /> : null}
           <DropdownMenuRadioItem value="" closeOnClick>
-            {noneLabel}
+            {clearLabel}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>

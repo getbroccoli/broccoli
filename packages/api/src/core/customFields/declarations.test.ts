@@ -92,6 +92,22 @@ it.each([
   );
 });
 
+it("accepts a module that omits its custom fields", () => {
+  expect(parseDeclarations([{ id: "example" }], new Map())).toEqual([]);
+});
+
+it("refuses a module whose fields are null", () => {
+  expect(() => declare(null)).toThrow(
+    new Error("Module example: fields must be a list of custom field declarations."),
+  );
+});
+
+it("identifies a null declaration by its position", () => {
+  expect(() => declare([territory, null])).toThrow(
+    new Error("Module example: custom field #2 has an invalid declaration."),
+  );
+});
+
 it("identifies a declaration without a string id by its position", () => {
   expect(() => declare([territory, { ...territory, id: 2 }])).toThrow(
     new Error("Module example: custom field #2 has an invalid id."),
@@ -106,7 +122,7 @@ it("refuses a field on a record type that takes no custom fields", () => {
   );
 });
 
-function declare(fields: unknown[]) {
+function declare(fields: unknown) {
   // A module can supply malformed declarations at run time.
   return customFieldsService(database.orm, [
     { id: "example", fields: fields as CustomFieldDeclaration[] },

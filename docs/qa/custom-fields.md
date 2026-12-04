@@ -44,7 +44,7 @@ West can't be picked while it is inactive, so make it active for one run:
 2. Pick West for a person's Territory and Save.
 3. Put `active: false` back and restart again, keeping the database.
 
-- [ ] The panel shows West; the picker offers North, South and None only.
+- [ ] The panel shows West; the picker offers North, South and Clear value only.
 
 ## Example off
 

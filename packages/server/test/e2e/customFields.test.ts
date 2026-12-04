@@ -1,6 +1,7 @@
 import { onTestFinished } from "vitest";
 
 import {
+  EXAMPLE_FIELDS,
   exampleFieldsModule,
   expect,
   optionalModules,
@@ -66,6 +67,50 @@ test("an admin saves a territory and reads its field and history through GraphQL
     customFieldType: "CHOICE",
     valueJson: "north",
   });
+});
+
+test("hides the reason for an edit to a now-sensitive field even when only reasons are requested", async () => {
+  const env = await startWithExampleFields();
+  await env.seed.owner();
+  const { browser } = await signInEmployee(env, "Avery", ["ADMIN"]);
+  const { id } = await env.seed.employee();
+  for (const edit of [
+    { jobTitle: "Engineer", changeReason: "Joined the team" },
+    {
+      fields: [{ fieldId: "example.territory", valueJson: "north" }],
+      changeReason: "Leads the northern region",
+    },
+  ]) {
+    const saved = await browser.graphql(update, { input: { id, ...edit } });
+    expect(await saved.json()).toMatchObject({
+      data: { employees: { update: { employee: { id }, error: null } } },
+    });
+  }
+  const sensitive = EXAMPLE_FIELDS.map((field) =>
+    field.id === "example.territory" ? { ...field, sensitive: true } : field,
+  );
+  await env.restart({
+    modules: [...optionalModules({ timeOff: true }), exampleFieldsModule(sensitive)],
+  });
+
+  for (const selection of ["reason", "reason changes { field }"]) {
+    const response = await browser.graphql(
+      `query History($id: ID!) {
+      employee(id: $id) { history { edges { node { ${selection} } } } }
+    }`,
+      { id },
+    );
+
+    expect.soft(await response.json(), selection).toMatchObject({
+      data: {
+        employee: {
+          history: {
+            edges: [{ node: { reason: null } }, { node: { reason: "Joined the team" } }],
+          },
+        },
+      },
+    });
+  }
 });
 
 test("returns the refused custom field and code in the mutation payload", async () => {

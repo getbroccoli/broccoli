@@ -24,6 +24,11 @@ test.for([
     fields: [{ fieldId: "example.badgeName", valueJson: "A\nB" }],
   },
   {
+    reason: "a NUL in text",
+    code: "invalid",
+    fields: [{ fieldId: "example.badgeName", valueJson: "A\u0000B" }],
+  },
+  {
     reason: "an impossible date",
     code: "invalid",
     fields: [{ fieldId: "example.renewalDate", valueJson: "2026-02-29" }],

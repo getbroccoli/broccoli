@@ -54,7 +54,7 @@ export function optionLabel(field: CustomField, optionId: CustomFieldValue | nul
 }
 
 function parseText(valueJson: unknown): ParsedValue {
-  if (typeof valueJson !== "string" || /[\r\n]/.test(valueJson)) return { code: "invalid" };
+  if (typeof valueJson !== "string" || /[\r\n\0]/.test(valueJson)) return { code: "invalid" };
   const text = valueJson.trim();
   if (text === "") return { code: "required" };
   if (text.length > MAX_CUSTOM_TEXT_LENGTH) return { code: "too_long" };

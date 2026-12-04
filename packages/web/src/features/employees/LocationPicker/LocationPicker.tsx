@@ -16,6 +16,7 @@ export function LocationPicker(props: Props) {
       {...props}
       field={{ ...props.field, options }}
       noneLabel={t("people.panel.location.none")}
+      clearLabel={t("people.panel.location.none")}
     />
   );
 }

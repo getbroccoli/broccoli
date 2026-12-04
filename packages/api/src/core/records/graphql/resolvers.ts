@@ -7,7 +7,7 @@ import type {
   LoadedRecord,
   RecordCloneService,
   RecordHistoryReaderService,
-  VisibleFieldChange,
+  VisibleHistoryLine,
 } from "../app";
 
 export function createResolvers(
@@ -30,13 +30,10 @@ export function createResolvers(
       ),
   );
   // Every line that leaves the API, from a history page or a mutation, hides what its reader may not see.
-  const visibleChanges = perRequest(
+  const visibleLines = perRequest(
     (context) =>
-      new DataLoader<HistoryLine, VisibleFieldChange[], string>(
-        async (lines) =>
-          (await reader.hideOutOfScopeReferences(context.getActor(), lines)).map(
-            ({ changes }) => changes,
-          ),
+      new DataLoader<HistoryLine, VisibleHistoryLine, string>(
+        (lines) => reader.hideOutOfScopeReferences(context.getActor(), lines),
         { cacheKeyFn: (line) => line.id },
       ),
   );
@@ -68,7 +65,8 @@ export function createResolvers(
     },
     RecordChange: {
       record: (line, _args, context) => records(context).load(line),
-      changes: (line, _args, context) => visibleChanges(context).load(line),
+      changes: async (line, _args, context) => (await visibleLines(context).load(line)).changes,
+      reason: async (line, _args, context) => (await visibleLines(context).load(line)).reason,
     },
     AnyRecord: {
       // A module names its GraphQL type in its registration; core cannot list them statically.
