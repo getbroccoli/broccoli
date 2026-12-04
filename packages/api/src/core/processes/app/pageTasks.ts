@@ -1,7 +1,8 @@
+import { ApplicationError } from "@broccoli/sdk";
 import { dateInLondon } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
 import type { TaskService } from "../../tasks";
 import { type AssigneeRule, type CheckedPageStep, fieldsOfRule, resolveAssignee } from "../domain";
@@ -83,4 +84,17 @@ export async function createPageTask(
     },
   ]);
   return task!.id;
+}
+
+/** The page task the caller holds; null for one they do not, or that gives no page. */
+export async function readOwnTask(tasks: TaskService, ctx: SecurityContext, taskId: string) {
+  try {
+    const task = await tasks.readTask(ctx, taskId);
+    return task.assigneeEmployeeId === ctx.user?.employeeId && task.type === PROCESS_PAGE_TO_DO
+      ? task
+      : null;
+  } catch (error) {
+    if (error instanceof ApplicationError && error.code === "NOT_FOUND") return null;
+    throw error;
+  }
 }

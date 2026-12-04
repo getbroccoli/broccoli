@@ -4,37 +4,29 @@ import { ApplicationError, type Logger } from "@broccoli/sdk";
 import { dateInLondon } from "@broccoli/sdk/dates";
 import { isUniqueViolation, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
 import type { Employees } from "@broccoli/sdk/employees";
-import type {
-  ProcessActionRegistration,
-  ProcessActionResult,
-  ProcessActionRun,
-} from "@broccoli/sdk/processes";
-import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import type { ProcessActionRun } from "@broccoli/sdk/processes";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
-import { createRecordPortService } from "../../records";
 import type { TaskService } from "../../tasks";
-import { manualRunRepository, type StoredManualRun } from "../db";
+import { manualRunRepository, pageTaskVisitRepository, type StoredManualRun } from "../db";
 import {
   actionVisitBytesOf,
   type CheckedManualProcess,
-  type CheckedActionStep,
-  type CheckedPageStep,
-  type RegisteredActions,
   type PlannedChange,
-  resolvedParam,
-  selectedRecordTypeOf,
-  type StepValues,
-  type TriggerEvent,
+  type RegisteredActions,
 } from "../domain";
 import type { PeoplePort } from "../ports";
+import { createEventRunStore, type EventRunStore } from "./eventRunStore";
 import { createPageTask, pageAssignee, type PageTaskRun } from "./pageTasks";
+import { createScreenRunActions, type ScreenRunActions } from "./screenRunActions";
+import { retainDefinition, subjectOf } from "./storedRuns";
 
 /**
  * Stores the runs of manual processes: a run with every visit so far at its first change, each
  * later result, and the actions they run as Broccoli, all in one transaction per result.
  */
-export interface ScreenRunStore {
+export interface ScreenRunStore extends EventRunStore {
   /**
    * Stores the planned change and runs its actions as Broccoli, with the person as history author,
    * in one transaction, first marking done the task it answers; returns the ids of the records
@@ -61,36 +53,7 @@ export interface ScreenRunStore {
   readStartedRun(userId: string, id: string): Promise<StoredManualRun | null>;
   /** Trusted: the stored run whose visit this task gives its assignee; null for none. */
   readRunOfTask(taskId: string): Promise<StoredManualRun | null>;
-  /**
-   * Trusted, in the event's transaction: starts a run of the event process about the record, its
-   * first page a task for its assignee; or, with a run in progress, gives its open page to whoever
-   * the step's rule names now, cancelling the task of the one it named before, and the run when it
-   * names nobody. Returns what it did.
-   */
-  startEventRun(
-    tx: Tx,
-    process: CheckedManualProcess,
-    start: EventRunStart,
-  ): Promise<EventRunOutcome>;
-  /** Whether any of these tasks still gives its assignee an open page visit. */
-  holdsOpenPage(tx: Tx, taskIds: readonly string[]): Promise<boolean>;
 }
-
-/** A run an event starts about one of its records, with the event as that record's run keeps it. */
-export interface EventRunStart {
-  id: string;
-  recordType: string;
-  recordId: string;
-  triggerEvent: TriggerEvent;
-  startKey: string;
-}
-
-export type EventRunOutcome =
-  | { outcome: "run_started"; runId: string; taskId: string }
-  | { outcome: "no_assignee" }
-  | { outcome: "assignee_kept"; runId: string }
-  | { outcome: "assignee_changed"; runId: string; taskId: string }
-  | { outcome: "run_cancelled"; runId: string };
 
 /** What a stored change made: the records its actions created, by visit, and the next page's task. */
 export interface StoredChange {
@@ -130,6 +93,7 @@ const PERSON_LEFT_REASON = "The person left the process before its end.";
 
 export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): ScreenRunStore {
   const { transact, now } = dependencies;
+  const actions = createScreenRunActions(dependencies);
   const cancel = (tx: Tx, ids: readonly string[]) =>
     manualRunRepository(tx).cancelRuns(
       ids,
@@ -138,13 +102,13 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
       PERSON_LEFT_REASON,
     );
   return {
+    ...createEventRunStore(dependencies),
     storeChange: async (ctx, process, change) => {
       const attempt = async () => {
         for (const { step } of change.actions)
           dependencies.actions[step.action.name]!.authorize?.(ctx);
-        // Before the transaction: the record port reads on its own connection, which a held lock must not wait on.
-        await checkSelections(dependencies, ctx, change);
-        return transact((tx) => storeChangeIn(dependencies, tx, ctx, process, change));
+        await actions.checkSelections(ctx, change);
+        return transact((tx) => storeChangeIn(dependencies, actions, tx, ctx, process, change));
       };
       try {
         return await attempt().catch((error: unknown) => {
@@ -181,136 +145,15 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
     },
     readStartedRun: (userId, id) => manualRunRepository(dependencies.orm).readRun(id, userId),
     readRunOfTask: async (taskId) => {
-      const runs = manualRunRepository(dependencies.orm);
-      const runId = await runs.findRunOfTask(taskId);
-      return runId ? runs.readRun(runId, null) : null;
+      const runId = await pageTaskVisitRepository(dependencies.orm).findRunOfTask(taskId);
+      return runId ? manualRunRepository(dependencies.orm).readRun(runId, null) : null;
     },
-    startEventRun: (tx, process, start) => startEventRunIn(dependencies, tx, process, start),
-    holdsOpenPage: (tx, taskIds) => manualRunRepository(tx).holdsOpenPage(taskIds),
   };
-}
-
-/** Why an event process's run was cancelled, as its readers see it. */
-const ASSIGNEE_REMOVED_REASON = "Nobody can take the step any more.";
-
-/** Why a page's task was cancelled when its step went to someone else. */
-const REASSIGNED_REASON = "The step went to someone else.";
-
-async function startEventRunIn(
-  dependencies: ScreenRunStoreDependencies,
-  tx: Tx,
-  process: CheckedManualProcess,
-  start: EventRunStart,
-): Promise<EventRunOutcome> {
-  const { tasks, now } = dependencies;
-  const runs = manualRunRepository(tx);
-  // Processes first, then tasks, employees and the run, in the order a reset and a task's answer take them.
-  const definition = await retainDefinition(tx, process);
-  const current = await runs.findRunInProgress(
-    definition.processId,
-    start.recordType,
-    start.recordId,
-  );
-  if (current?.taskId) await tasks.lockInTransaction(tx, [current.taskId]);
-  await dependencies.employees.trusted(tx).holdWrites();
-  if (current) {
-    const locked = await runs.lockRun(current.id);
-    // Answered or ended while its task was being locked: the answer decided where it goes.
-    const open = await runs.findRunInProgress(
-      definition.processId,
-      start.recordType,
-      start.recordId,
-    );
-    const taskId = open?.id === current.id ? open.taskId : null;
-    if (!locked || !taskId || taskId !== current.taskId) {
-      return { outcome: "assignee_kept", runId: current.id };
-    }
-    return reassignOpenPage(
-      dependencies,
-      tx,
-      process,
-      { id: current.id, ...locked },
-      { ...open!, taskId },
-    );
-  }
-  const step = process.steps[0] as CheckedPageStep;
-  const subject = await subjectOf(dependencies, tx, start);
-  const run = { id: start.id, ...subject };
-  const assigneeEmployeeId = await pageAssignee(dependencies, tx, step.assignee!, run);
-  if (!assigneeEmployeeId) return { outcome: "no_assignee" };
-  await runs.insertRun({
-    ...run,
-    processId: definition.processId,
-    processVersionId: definition.versionId,
-    startDay: dateInLondon(now()),
-    triggerEvent: start.triggerEvent,
-    startKey: start.startKey,
-  });
-  const processKey = `${process.moduleId}/${process.key}`;
-  const taskId = await createPageTask(dependencies, tx, {
-    run,
-    processKey,
-    step,
-    assigneeEmployeeId,
-  });
-  await runs.insertVisits(start.id, [
-    { visit: 1, stepKey: step.key, result: null, values: {}, visitedAt: now(), taskId },
-  ]);
-  return { outcome: "run_started", runId: start.id, taskId };
-}
-
-/** Gives the run's open page to whoever its step's rule names now; cancels the run when nobody. */
-async function reassignOpenPage(
-  dependencies: ScreenRunStoreDependencies,
-  tx: Tx,
-  process: CheckedManualProcess,
-  run: PageTaskRun,
-  open: { visit: number; stepKey: string; taskId: string },
-): Promise<EventRunOutcome> {
-  const { tasks, now } = dependencies;
-  const step = process.steps.find(({ key }) => key === open.stepKey) as CheckedPageStep | undefined;
-  // A step the build no longer gives anyone keeps its task, as the run's definition does.
-  if (!step?.assignee) return { outcome: "assignee_kept", runId: run.id };
-  const assigneeEmployeeId = await pageAssignee(dependencies, tx, step.assignee, run);
-  const [task] = await tasks.readTasksInTransaction(tx, [open.taskId]);
-  if (assigneeEmployeeId === task?.assigneeEmployeeId) {
-    return { outcome: "assignee_kept", runId: run.id };
-  }
-  const system = PrincipalSecurityContext.system();
-  const cause = { kind: "PROCESS_RUN" as const, ref: run.id };
-  const runs = manualRunRepository(tx);
-  if (!assigneeEmployeeId) {
-    await tasks.cancelInTransaction(system, tx, {
-      taskIds: [open.taskId],
-      reason: ASSIGNEE_REMOVED_REASON,
-      cause,
-    });
-    await runs.cancelRun(
-      run.id,
-      now(),
-      "cancelled_because_step_assignee_was_removed",
-      ASSIGNEE_REMOVED_REASON,
-    );
-    return { outcome: "run_cancelled", runId: run.id };
-  }
-  await tasks.cancelInTransaction(system, tx, {
-    taskIds: [open.taskId],
-    reason: REASSIGNED_REASON,
-    cause,
-  });
-  const processKey = `${process.moduleId}/${process.key}`;
-  const taskId = await createPageTask(dependencies, tx, {
-    run,
-    processKey,
-    step,
-    assigneeEmployeeId,
-  });
-  await runs.setVisitTask(run.id, open.visit, taskId);
-  return { outcome: "assignee_changed", runId: run.id, taskId };
 }
 
 async function storeChangeIn(
   dependencies: ScreenRunStoreDependencies,
+  actions: ScreenRunActions,
   tx: Tx,
   ctx: SecurityContext,
   process: CheckedManualProcess,
@@ -331,7 +174,7 @@ async function storeChangeIn(
   const { run, starterEmployeeId } = definition
     ? await insertRun(dependencies, tx, process, change, definition)
     : await answerStoredRun(tx, change);
-  const created = await runActions(dependencies, tx, ctx, change, run);
+  const created = await actions.runActions(tx, ctx, change, run);
   // The run keeps the created ids, which a record type may make of any length.
   if (actionVisitBytesOf(change.actions, created) > change.retainedBytesLeft) {
     throw new ApplicationError("CONFLICT", "This screen run is too long: open the process again.");
@@ -340,8 +183,25 @@ async function storeChangeIn(
     await runs.finishRun(change.screenRunId, now());
     return { created, nextTask: null };
   }
-  const { step, visit } = change.next;
-  // After a task's answer, a page without an assignee goes back to whoever started the run.
+  const nextTask = await openNextPage(dependencies, tx, process, change, {
+    run,
+    starterEmployeeId,
+  });
+  return { created, nextTask };
+}
+
+/**
+ * Opens the change's next page: as a task for its step's assignee, or, after a task's answer, for
+ * the employee who started the run; else for the starter to see at once.
+ */
+async function openNextPage(
+  dependencies: ScreenRunStoreDependencies,
+  tx: Tx,
+  process: CheckedManualProcess,
+  change: PlannedChange,
+  { run, starterEmployeeId }: ChangedRun,
+): Promise<StoredChange["nextTask"]> {
+  const { step, visit } = change.next!;
   const assigneeEmployeeId = step.assignee
     ? await pageAssignee(dependencies, tx, step.assignee, run)
     : change.answeredTaskId && starterEmployeeId;
@@ -355,10 +215,17 @@ async function storeChangeIn(
         assigneeEmployeeId,
       }
     : null;
-  await runs.insertVisits(change.screenRunId, [
-    { visit, stepKey: step.key, result: null, values: {}, visitedAt: now(), taskId: nextTask?.id },
+  await manualRunRepository(tx).insertVisits(change.screenRunId, [
+    {
+      visit,
+      stepKey: step.key,
+      result: null,
+      values: {},
+      visitedAt: dependencies.now(),
+      taskId: nextTask?.id,
+    },
   ]);
-  return { created, nextTask };
+  return nextTask;
 }
 
 /** Marks done the page task a result answers, as its assignee: a task done meanwhile has its page answered. */
@@ -378,87 +245,6 @@ async function markAnswered(
       throw new ApplicationError("NOT_FOUND", "No task has this id.");
     }
     throw error;
-  }
-}
-
-/**
- * Runs the change's actions in order as Broccoli, with the person as history author, each visit
- * stored with the record it created, which later steps and the run's subject read; returns those
- * ids by visit.
- */
-async function runActions(
-  dependencies: ScreenRunStoreDependencies,
-  tx: Tx,
-  ctx: SecurityContext,
-  change: PlannedChange,
-  run: ProcessActionRun,
-): Promise<Map<number, string>> {
-  const { now } = dependencies;
-  const runs = manualRunRepository(tx);
-  let latestValues: Record<string, StepValues> = { ...change.latestValues };
-  let subjectId = change.subjectId;
-  const created = new Map<number, string>();
-  for (const { visit, step } of change.actions) {
-    const registration = dependencies.actions[step.action.name]!;
-    const system = PrincipalSecurityContext.system();
-    const outcome = await registration.run(system, tx, {
-      run,
-      step: { key: step.key },
-      params: parsedParams(registration, step, latestValues, run.recordId),
-      author: ctx,
-      cause: { kind: "PROCESS_RUN_STEP", ref: `${change.screenRunId}/${visit}` },
-    });
-    requireDeclaredType(step.action.name, registration.creates, outcome);
-    const recordId = outcome?.createdRecord.recordId ?? null;
-    // A computed key, not an assignment, so a step keyed `__proto__` stays an own entry.
-    latestValues = { ...latestValues, [step.key]: recordId ? { recordId } : {} };
-    if (recordId) created.set(visit, recordId);
-    if (outcome && subjectId === null) {
-      subjectId = recordId;
-      Object.assign(run, await subjectOf(dependencies, tx, outcome.createdRecord));
-      await runs.setSubject(change.screenRunId, run);
-    }
-    await runs.insertVisits(change.screenRunId, [
-      { visit, stepKey: step.key, result: null, values: latestValues[step.key]!, visitedAt: now() },
-    ]);
-  }
-  return created;
-}
-
-/** The step's params with their references resolved, as its action's schema parses them. */
-function parsedParams(
-  registration: ProcessActionRegistration<unknown>,
-  step: CheckedActionStep,
-  latestValues: Readonly<Record<string, StepValues>>,
-  subjectId: string,
-): unknown {
-  // Entries, not assignments, so a param named `__proto__` stays an own property.
-  const params = Object.fromEntries(
-    Object.entries(step.action.params).map(([name, param]) => [
-      name,
-      resolvedParam(param, latestValues, subjectId),
-    ]),
-  );
-  const parsed = registration.params.safeParse(params);
-  if (!parsed.success) {
-    throw new ApplicationError("INVALID_INPUT", "The page's values do not fit the step's action.", [
-      { field: "stateJson", code: "invalid_value" },
-    ]);
-  }
-  return parsed.data;
-}
-
-/** Refuses a created record of another type than the action declares, which later steps would misread. */
-function requireDeclaredType(
-  action: string,
-  creates: string | undefined,
-  outcome: void | ProcessActionResult,
-): void {
-  const createdType = outcome?.createdRecord.recordType;
-  if (createdType !== undefined && createdType !== creates) {
-    throw new Error(
-      `Action ${action} returned a ${createdType} record, but declares that it creates ${creates ?? "none"}.`,
-    );
   }
 }
 
@@ -484,15 +270,6 @@ async function answerStoredRun(tx: Tx, change: PlannedChange): Promise<ChangedRu
     run: { id: change.screenRunId, recordType, recordId, subjectEmployeeId, triggerEvent: null },
     starterEmployeeId: startedByEmployeeId,
   };
-}
-
-/** The stored process and version of the process's declaration, stored first if new. */
-function retainDefinition(tx: Tx, process: CheckedManualProcess) {
-  return manualRunRepository(tx).retainDefinition({
-    key: `${process.moduleId}/${process.key}`,
-    name: process.menu?.label ?? process.key,
-    definition: process.declaration,
-  });
 }
 
 /**
@@ -545,60 +322,4 @@ function starterSubject(userId: string, employeeId: string | null) {
   return employeeId
     ? { recordType: "employee", recordId: employeeId, subjectEmployeeId: employeeId }
     : { recordType: "user", recordId: userId, subjectEmployeeId: null };
-}
-
-/** A record as a run's subject, with the employee it is about when its type tells processes. */
-async function subjectOf(
-  { recordTypes }: ScreenRunStoreDependencies,
-  tx: Tx,
-  record: { recordType: string; recordId: string },
-) {
-  const capabilities = recordTypes()[record.recordType as RecordType]?.processes;
-  const subjects = await capabilities?.readSubjects(tx, [record.recordId]);
-  return { ...record, subjectEmployeeId: subjects?.get(record.recordId) ?? null };
-}
-
-/**
- * Re-reads as the person each record a list selection gives an action, so a forged id they cannot
- * read changes nothing. A selection is a page step's value, which no action changes.
- */
-async function checkSelections(
-  { recordTypes }: ScreenRunStoreDependencies,
-  ctx: SecurityContext,
-  change: PlannedChange,
-): Promise<void> {
-  const selected = new Map<string, Set<string>>();
-  for (const param of change.actions.flatMap(({ step }) => Object.values(step.action.params))) {
-    const recordType = selectedRecordTypeOf(param, change.steps);
-    // A selection is a `$step` reference, which never reads the subject.
-    const value = recordType && resolvedParam(param, change.latestValues, "");
-    if (recordType && typeof value === "string") {
-      selected.set(recordType, (selected.get(recordType) ?? new Set()).add(value));
-    }
-  }
-  for (const [recordType, ids] of selected) {
-    if (!(await allReadable(ctx, recordTypes(), recordType, [...ids]))) {
-      throw new ApplicationError("INVALID_INPUT", "A value is not an id of its record type.", [
-        { field: "stateJson", code: "invalid_value" },
-      ]);
-    }
-  }
-}
-
-/** Whether the person can read every one of these records, read in one go. */
-async function allReadable(
-  ctx: SecurityContext,
-  registry: RecordTypeRegistry,
-  recordType: string,
-  ids: string[],
-): Promise<boolean> {
-  try {
-    const port = createRecordPortService(registry);
-    const rows = await port.readRecordsByIds(ctx, recordType as RecordType, ids, []);
-    return rows.length === ids.length;
-  } catch (error) {
-    // Without any read grant on the type, the record is as unknown as a missing one.
-    if (error instanceof ApplicationError && error.code === "FORBIDDEN") return false;
-    throw error;
-  }
 }

@@ -69,13 +69,11 @@ export {
   type RegisteredActions,
   type ManualProcessModule,
 } from "./checkManualProcesses";
-export { openVisitOf } from "./plannedChange";
+export { handOffAtStart, openVisitOf, planResult } from "./plannedChange";
 export {
   createScreenRuns,
   currentPageState,
-  handOffAtStart,
   newScreenRun,
-  planResult,
   type CommittedOutcome,
   type OpenVisit,
   type PlannedChange,

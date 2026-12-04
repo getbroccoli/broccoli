@@ -202,10 +202,8 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
     },
 
     async findStepProgressRun(id) {
-      const [row] = await orm
-        .select()
-        .from(processRuns)
-        .where(and(eq(processRuns.id, id), not(keepsVisits(processRuns.id))));
+      const stepProgress = and(eq(processRuns.id, id), not(keepsVisits(processRuns.id)));
+      const [row] = await orm.select().from(processRuns).where(stepProgress);
       return row ?? null;
     },
 
@@ -263,16 +261,12 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
     },
 
     async listRunsInProgress() {
+      // A module process's runs keep visits, which end their own way.
+      const stepProgress = not(keepsVisits(processRuns.id));
       return await orm
         .select()
         .from(processRuns)
-        .where(
-          and(
-            eq(processRuns.status, "in_progress"),
-            // A module process's runs keep visits, which end their own way.
-            not(keepsVisits(processRuns.id)),
-          ),
-        );
+        .where(and(eq(processRuns.status, "in_progress"), stepProgress));
     },
 
     findRecordsWithRuns: (processId, recordType, recordIds) =>

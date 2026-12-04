@@ -2,3 +2,4 @@ export { type NewRunRow, processRepository, type StoredProcess } from "./process
 export { processVersionRepository } from "./processVersionRepository";
 export { runStepRepository } from "./runStepRepository";
 export { manualRunRepository, type StoredManualRun } from "./manualRunRepository";
+export { pageTaskVisitRepository } from "./pageTaskVisitRepository";
