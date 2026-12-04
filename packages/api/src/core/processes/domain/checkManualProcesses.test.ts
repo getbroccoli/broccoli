@@ -30,6 +30,27 @@ it("refuses duplicate process keys", () => {
   );
 });
 
+it.for(["dispatch/review", "Dispatch", "2dispatch"])(
+  "refuses the invalid process key %s",
+  (key) => {
+    const process = { ...dispatch, key };
+    expect(() => checkManualProcesses([fleet({ processes: [process] })])).toThrow(
+      new Error(
+        `Module acme.fleet: process key ${key} is not lowercase letters, digits and hyphens starting with a letter.`,
+      ),
+    );
+  },
+);
+
+it.for([10.5, -2147483649, 2147483648])("refuses the invalid menu position %s", (position) => {
+  const trigger = { ...dispatch.trigger, menu: { label: "Dispatch", position } };
+  expect(() => checkManualProcesses([fleet({ processes: [{ ...dispatch, trigger }] })])).toThrow(
+    new Error(
+      `Module acme.fleet: process dispatch has menu position ${position}, which is not a whole number from -2147483648 to 2147483647.`,
+    ),
+  );
+});
+
 it("refuses duplicate page ids", () => {
   expect(() => checkManualProcesses([fleet({ pages: [board(), board()] })])).toThrow(
     new Error("Module acme.fleet: two pages have the id board."),
@@ -62,7 +83,7 @@ it("refuses a subject from an undeclared dependency", () => {
   const process = { ...dispatch, subject: { recordType: "acme.garage.Truck" } };
   expect(() => checkManualProcesses([fleet({ processes: [process] }), garage])).toThrow(
     new Error(
-      "Module acme.fleet: process dispatch names subject record type acme.garage.Truck, which offers no record port the module reaches.",
+      "Module acme.fleet: process dispatch names subject record type acme.garage.Truck, which has no record port in the module or a module it depends on.",
     ),
   );
 });
@@ -92,7 +113,7 @@ it("refuses a record list from an undeclared dependency", () => {
   });
   expect(() => checkManualProcesses([fleet({ pages: [page] }), garage])).toThrow(
     new Error(
-      "Module acme.fleet: page board element list names record type acme.garage.Truck, which offers no record port the module reaches.",
+      "Module acme.fleet: page board element list names record type acme.garage.Truck, which has no record port in the module or a module it depends on.",
     ),
   );
 });
@@ -114,6 +135,18 @@ it("refuses a filter on a field the port does not mark filterable", () => {
   expect(() => checkManualProcesses([fleet({ pages: [page] })])).toThrow(
     new Error(
       "Module acme.fleet: page board element list filters on field notes, which acme.fleet.Job does not mark filterable.",
+    ),
+  );
+});
+
+it("refuses a contains filter on a choice field", () => {
+  const page = board({
+    type: "RecordList",
+    props: { ...jobList.props, filter: [{ field: "status", contains: "plan" }] },
+  });
+  expect(() => checkManualProcesses([fleet({ pages: [page] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page board element list filters on field status with an operator or value its kind does not take.",
     ),
   );
 });

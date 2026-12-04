@@ -53,9 +53,10 @@ test("cannot start Dispatch without Fleet", async ({ env }) => {
 fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
-  const today = todayInLondon();
+  const before = todayInLondon();
 
   const { screenRun, error } = await startScreenRun(browser);
+  const after = todayInLondon();
 
   expect(error).toBeNull();
   expect(screenRun).toMatchObject({
@@ -72,7 +73,9 @@ fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ e
       props: expect.objectContaining({
         recordType: "acme.fleet.Job",
         columns: ["truck", "driver", "status"],
-        filter: [{ field: "date", from: today, to: today }],
+        filter: expect.toBeOneOf(
+          [before, after].map((date) => [{ field: "date", from: date, to: date }]),
+        ) as unknown,
       }) as unknown,
     }),
   );

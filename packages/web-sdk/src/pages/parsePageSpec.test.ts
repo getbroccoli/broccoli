@@ -79,19 +79,40 @@ it("requires every child to name an own element, including on an unreachable sec
   });
 });
 
-it("reports a structural problem on a repeated section without children", () => {
-  const elements = { a: { ...section, repeat: { statePath: "/items" } } };
-  const result = parsePageSpec({ root: "a", elements });
-  expect(result.spec).toBeNull();
-  expect(result.problem).toMatch(/^element a fails a structural check: /);
-});
-
-it("accepts a repeated section with a text child", () => {
+it("rejects a repeated section", () => {
   const elements = {
     a: { ...section, repeat: { statePath: "/items" }, children: ["item"] },
     item: { type: "Text", props: { text: "Item" } },
   };
-  expect(parsePageSpec({ root: "a", elements }).problem).toBeNull();
+  expect(parsePageSpec({ root: "a", elements }).problem).toBe(
+    "element a repeats, which pages do not offer yet.",
+  );
+});
+
+it("rejects a visibility condition", () => {
+  const elements = { a: { ...section, visible: { $state: "/open" } } };
+  expect(parsePageSpec({ root: "a", elements }).problem).toBe(
+    "element a shows on a condition, which pages do not offer yet.",
+  );
+});
+
+it("rejects a child shared by two elements", () => {
+  const elements = {
+    a: { ...section, children: ["b", "c"] },
+    b: { ...section, children: ["d"] },
+    c: { ...section, children: ["d"] },
+    d: { type: "Text", props: { text: "Item" } },
+  };
+  expect(parsePageSpec({ root: "a", elements }).problem).toBe(
+    "element d is a child of more than one element.",
+  );
+});
+
+it("rejects a child named twice by one element", () => {
+  const elements = { a: { ...section, children: ["b", "b"] }, b: section };
+  expect(parsePageSpec({ root: "a", elements }).problem).toBe(
+    "element b is a child of more than one element.",
+  );
 });
 
 it("rejects a component outside the catalog", () => {
