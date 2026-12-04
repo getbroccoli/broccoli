@@ -36,12 +36,12 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## With navigation
 
-- [ ] With `layout: "full_screen"` removed from Dispatch's trigger in `packages/module-fleet/src/app/dispatch.ts`, the board opens beside the app menu, with the demo banner and profile menu as on other pages; at 390 px the menu sits above the page. Restore the line afterwards.
+- [ ] With `layout: "full_screen"` removed from Dispatch's trigger in `packages/module-fleet/src/app/dispatch.ts`, the board opens beside the app menu, with the demo banner and profile menu as on other pages; at 390 px the menu sits above the page. Going from People to the board and on to Today keeps the menu in place: it does not redraw, and a connected agent's dot stays. Restore the line afterwards.
 
 ## Acting as
 
 - [ ] Acting as Samuel, the full-screen board shows the "Acting as Samuel Adeyemi" banner above the frame. "Stop acting as" opens your own Today, without the banner.
-- [ ] With the browser offline (devtools › Network), "Stop acting as" on the board opens Today, still acting as Samuel, with the toast "Couldn’t stop acting. Try again."
+- [ ] With `/api/auth/act-as/stop` blocked (devtools › Network › Block request URL), "Stop acting as" on the board opens Today, still acting as Samuel, with the toast "Couldn’t stop acting. Try again."
 
 ## Signed out
 
