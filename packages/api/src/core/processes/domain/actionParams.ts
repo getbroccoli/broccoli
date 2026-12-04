@@ -1,0 +1,106 @@
+import type { ActionStepDeclaration, ManualProcessDeclaration } from "@broccoli/sdk/processes";
+import { z } from "zod";
+
+import type { ManualProcessActions } from "./checkManualProcesses";
+import type { StepValues } from "./screenRuns";
+import { type CheckedStep, isActionStep } from "./pageSteps";
+
+/**
+ * Why an action step cannot run: an action no module registers, a `$step` reference to a value its
+ * step does not return, or a literal param its action's params schema refuses or does not take.
+ */
+export function actionProblem(
+  { action }: ActionStepDeclaration,
+  steps: ManualProcessDeclaration["steps"],
+  actions: ManualProcessActions,
+): string | null {
+  const registration = Object.hasOwn(actions, action.name) ? actions[action.name] : undefined;
+  if (!registration) return `runs action ${action.name}, which no module registers`;
+  const shape: Record<string, z.ZodType> | null =
+    registration.params instanceof z.ZodObject ? registration.params.shape : null;
+  for (const [name, value] of Object.entries(action.params)) {
+    if (shape && !Object.hasOwn(shape, name)) {
+      return `gives action ${action.name} param ${name}, which the action does not take`;
+    }
+    const reference = stepReferenceOf(value);
+    if (reference !== undefined) {
+      const reason = referenceProblem(reference, steps, actions);
+      if (reason) return reason;
+    } else if (!isSubjectReference(value) && shape && !shape[name]!.safeParse(value).success) {
+      return `gives action ${action.name} param ${name} a value its schema refuses`;
+    }
+  }
+  return null;
+}
+
+/** Why a `$step` reference names no value its step returns: a page step's own value, or an action's created `recordId`. */
+function referenceProblem(
+  reference: string,
+  steps: ManualProcessDeclaration["steps"],
+  actions: ManualProcessActions,
+): string | null {
+  const match = STEP_REFERENCE.exec(reference);
+  if (!match) return `reads $step ${reference}, which is not <step>.values.<name>`;
+  const [, key, name] = match;
+  const step = steps.find((each) => each.key === key);
+  const returned =
+    step?.kind === "page"
+      ? Object.hasOwn(step.values ?? {}, name!)
+      : step?.kind === "action" &&
+        name === CREATED_RECORD_VALUE &&
+        actions[step.action.name]?.creates !== undefined;
+  return returned ? null : `reads ${reference}, which step ${key} does not return`;
+}
+
+/** The text of a `{ "$step": … }` param; undefined for any other value. */
+export function stepReferenceOf(value: unknown): string | undefined {
+  return isRecord(value) && Object.keys(value).length === 1 && typeof value.$step === "string"
+    ? value.$step
+    : undefined;
+}
+
+/** Whether a param is `{ "$run": "subject" }`. */
+export function isSubjectReference(value: unknown): boolean {
+  return isRecord(value) && Object.keys(value).length === 1 && value.$run === "subject";
+}
+
+/** The value an action step returns when its action created a record: that record's id. */
+export const CREATED_RECORD_VALUE = "recordId";
+
+/** `<step>.values.<name>`. */
+export const STEP_REFERENCE = /^([^.]+)\.values\.([^.]+)$/;
+
+/**
+ * The value an action reads from a param: a `$step` reference's latest value (null when that step
+ * was never visited), the run's subject for `$run`, or the literal itself.
+ */
+export function resolvedParam(
+  param: unknown,
+  latestValues: Readonly<Record<string, StepValues>>,
+  subjectId: string,
+): unknown {
+  if (isSubjectReference(param)) return subjectId;
+  const reference = stepReferenceOf(param);
+  if (reference === undefined) return param;
+  const [key, , name] = reference.split(".");
+  const values = Object.hasOwn(latestValues, key!) ? latestValues[key!]! : {};
+  return Object.hasOwn(values, name!) ? values[name!] : null;
+}
+
+/** The record type a param's `$step` reference reads a list selection of; null for any other param. */
+export function selectedRecordTypeOf(
+  param: unknown,
+  steps: ReadonlyMap<string, CheckedStep>,
+): string | null {
+  const reference = stepReferenceOf(param);
+  if (reference === undefined) return null;
+  const [key, , name] = reference.split(".");
+  const step = steps.get(key!);
+  if (!step || isActionStep(step) || !Object.hasOwn(step.values, name!)) return null;
+  const value = step.values[name!]!;
+  return value.selected ? value.recordType : null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

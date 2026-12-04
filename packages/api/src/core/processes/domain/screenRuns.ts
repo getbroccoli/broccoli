@@ -1,7 +1,6 @@
-import { stateValueAt } from "@broccoli/web-sdk/pages";
-
 import type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./checkManualProcesses";
 import { isActionStep } from "./pageSteps";
+import { bytesOf, valuesOf } from "./pageValues";
 
 /**
  * The screen runs people have open, in this process's memory. A run is stored only once a result
@@ -277,39 +276,6 @@ export function createScreenRuns({
   };
 }
 
-/**
- * The value an action reads from a param: a `$step` reference's latest value (null when that step
- * was never visited), the run's subject for `$run`, or the literal itself.
- */
-export function resolvedParam(
-  param: unknown,
-  latestValues: Readonly<Record<string, StepValues>>,
-  subjectId: string,
-): unknown {
-  if (isRecord(param) && Object.keys(param).length === 1) {
-    if (param.$run === "subject") return subjectId;
-    if (typeof param.$step === "string") {
-      const [key, , name] = param.$step.split(".");
-      const values = Object.hasOwn(latestValues, key!) ? latestValues[key!]! : {};
-      return Object.hasOwn(values, name!) ? values[name!] : null;
-    }
-  }
-  return param;
-}
-
-/** The record type a param's `$step` reference reads a list selection of; null for any other param. */
-export function selectedRecordTypeOf(
-  param: unknown,
-  steps: ReadonlyMap<string, CheckedStep>,
-): string | null {
-  if (!isRecord(param) || typeof param.$step !== "string") return null;
-  const [key, , name] = param.$step.split(".");
-  const step = steps.get(key!);
-  if (!step || isActionStep(step) || !Object.hasOwn(step.values, name!)) return null;
-  const value = step.values[name!]!;
-  return value.selected ? value.recordType : null;
-}
-
 interface ScreenRun {
   starter: ScreenRunStarter;
   linkedSubjectId: string | null;
@@ -407,37 +373,4 @@ function stateOf({ subjectId, starter, visits }: ScreenRun): PageState {
   // Entries, not assignments, so a step keyed `__proto__` stays an own property.
   const steps = Object.fromEntries(visits.map(({ step, values }) => [step.key, { values }]));
   return { run: { subject: subjectId }, me: starter.employeeId, steps };
-}
-
-/**
- * The step's values read from the page state, each a record id in its stored form or null when
- * empty; or the name of the first value that is not an id of its record type.
- */
-function valuesOf(
-  step: CheckedPageStep,
-  state: unknown,
-  canonicalId: ScreenRunsDependencies["canonicalId"],
-): StepValues | string {
-  // Entries, not assignments, so a value named `__proto__` stays an own property.
-  const values: [string, string | null][] = [];
-  for (const [name, { path, recordType }] of Object.entries(step.values)) {
-    const value = stateValueAt(state, path);
-    if (value === undefined || value === null) {
-      values.push([name, null]);
-      continue;
-    }
-    const id = typeof value === "string" ? canonicalId(recordType, value) : null;
-    if (id === null) return name;
-    values.push([name, id]);
-  }
-  return Object.fromEntries(values);
-}
-
-/** The UTF-8 bytes of the record ids among these values, as a run's retained budget counts them. */
-export function bytesOf(values: StepValues): number {
-  return Object.values(values).reduce((sum, id) => sum + (id ? Buffer.byteLength(id) : 0), 0);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

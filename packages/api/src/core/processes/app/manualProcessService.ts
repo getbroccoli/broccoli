@@ -15,10 +15,11 @@ import {
   createScreenRuns,
   type ManualProcessActions,
   type OpenVisit,
-  type PlannedChange,
   type ResultOutcome,
   withToday,
 } from "../domain";
+import type { StoredManualRun } from "../db";
+import { createScreenRunChanges } from "./screenRunChanges";
 import { createScreenRunStore } from "./screenRunStore";
 
 /** Opens the manual processes modules declare as screen runs, which store nothing. */
@@ -147,14 +148,7 @@ export function createManualProcessService({
       recordTypes()[recordType as RecordType]?.canonicalId(id) ?? null,
     onEvicted: (id) => evicted.push(id),
   });
-  const cancelLeft = async (ids: readonly string[]) => {
-    for (const id of await store.cancelLeftRuns(ids)) {
-      logger.info(
-        { screenRunId: id, outcome: "cancelled_because_person_left" },
-        "Stored screen run ended",
-      );
-    }
-  };
+  const changes = createScreenRunChanges({ store, screenRuns, logger });
   const opened = (visit: OpenVisit): OpenedScreenRun => ({
     id: visit.screenRunId,
     process: manualProcessOf(processOf.get(visit.step)!),
@@ -166,31 +160,8 @@ export function createManualProcessService({
       stateJson: visit.state,
     },
   });
-  const processOfChange = (change: PlannedChange) =>
-    processOf.get(change.steps.values().next().value!)!;
-  const moved = (
-    outcome: Exclude<ResultOutcome, { outcome: "change_planned" }> | CommittedOutcome,
-    screenRunId: string,
-    visit: number,
-    result: string,
-  ): ScreenRunMove => {
-    switch (outcome.outcome) {
-      case "visit_opened":
-        logger.info(
-          { screenRunId, visit, result, nextStepKey: outcome.visit.step.key },
-          "Screen run result given",
-        );
-        return { screenRun: opened(outcome.visit), endedScreenRunId: null };
-      case "screen_run_ended":
-        logger.info(
-          { screenRunId, visit, result, outcome: outcome.outcome },
-          "Screen run result given",
-        );
-        return { screenRun: null, endedScreenRunId: screenRunId };
-      default:
-        throw refusedResult(outcome, screenRunId, visit, logger);
-    }
-  };
+  const moved = (outcome: MoveOutcome, screenRunId: string, visit: number, result: string) =>
+    moveOf(outcome, { screenRunId, visit, result }, opened, logger);
   return {
     listManualProcesses: (ctx) => {
       signedInUserId(ctx);
@@ -211,7 +182,7 @@ export function createManualProcessService({
       }
       const starter = { userId, employeeId: signedInUser(ctx).employeeId };
       const visit = screenRuns.start(starter, process.steps, subject?.recordId ?? null);
-      await cancelLeft(evicted.splice(0));
+      await changes.cancelLeft(evicted.splice(0));
       logger.info(
         {
           screenRunId: visit.screenRunId,
@@ -233,36 +204,8 @@ export function createManualProcessService({
       });
       if (given.outcome !== "change_planned") return moved(given, screenRunId, visit, result);
       const { change } = given;
-      let created: Map<number, string>;
-      try {
-        created = await store.storeChange(ctx, processOfChange(change), change);
-      } catch (error) {
-        screenRuns.release(change);
-        const outcome = error instanceof ApplicationError ? error.code : "failed";
-        logger.info({ screenRunId, visit, result, outcome }, "Screen run change not stored");
-        throw error;
-      }
-      logger.info(
-        {
-          screenRunId,
-          visit,
-          result,
-          firstChange: !change.stored,
-          actionSteps: change.actions.map(({ step }) => step.key),
-        },
-        "Screen run change stored",
-      );
-      const committed = screenRuns.commit(change, created);
-      // Closed or dropped while saving: its cancel ran before the stored run was visible.
-      if (committed.outcome === "screen_run_ended" && change.next) {
-        // The change is stored; a failed cancel leaves the run to the daily idle check.
-        await cancelLeft([screenRunId]).catch((error: unknown) =>
-          logger.error(
-            { screenRunId, kind: error instanceof Error ? error.name : "unknown" },
-            "Stored screen run not ended",
-          ),
-        );
-      }
+      const process = processOf.get(change.steps.values().next().value!)!;
+      const committed = await changes.save(ctx, process, change, { visit, result });
       return moved(committed, screenRunId, visit, result);
     },
     closeScreenRun: async (ctx, id) => {
@@ -271,27 +214,13 @@ export function createManualProcessService({
         throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
       }
       logger.info({ screenRunId: id }, "Screen run closed");
-      await cancelLeft([id]);
+      await changes.cancelLeft([id]);
       return { closedScreenRunId: id };
     },
     readManualProcessRun: async (ctx, id) => {
       const runId = parseUuid(id);
       const run = runId && (await store.readRun(ctx, runId));
-      if (!run) return null;
-      // From the stored definition, so a run stays readable after its module is turned off.
-      const { menu, layout } = run.definition.trigger;
-      const [moduleId, key] = splitProcessKey(run.processKey);
-      return {
-        id: run.id,
-        process: manualProcessOf({
-          moduleId,
-          key,
-          menu: menu ?? null,
-          layout: layout ?? "with_navigation",
-        }),
-        status: run.status,
-        visits: run.visits,
-      };
+      return run ? storedRunOf(run) : null;
     },
     cancelIdleRuns: async (ctx) => {
       ctx.requireSystem();
@@ -300,6 +229,33 @@ export function createManualProcessService({
       return cancelled;
     },
   };
+}
+
+type MoveOutcome = Exclude<ResultOutcome, { outcome: "change_planned" }> | CommittedOutcome;
+
+/** Where a result took the run, logged with only what the run holds; the error for a refusal. */
+function moveOf(
+  outcome: MoveOutcome,
+  { screenRunId, visit, result }: { screenRunId: string; visit: number; result: string },
+  opened: (visit: OpenVisit) => OpenedScreenRun,
+  logger: Logger,
+): ScreenRunMove {
+  switch (outcome.outcome) {
+    case "visit_opened":
+      logger.info(
+        { screenRunId, visit, result, nextStepKey: outcome.visit.step.key },
+        "Screen run result given",
+      );
+      return { screenRun: opened(outcome.visit), endedScreenRunId: null };
+    case "screen_run_ended":
+      logger.info(
+        { screenRunId, visit, result, outcome: outcome.outcome },
+        "Screen run result given",
+      );
+      return { screenRun: null, endedScreenRunId: screenRunId };
+    default:
+      throw refusedResult(outcome, screenRunId, visit, logger);
+  }
 }
 
 /** The error for a refused result, logged with only what the run itself holds: the caller's text stays out. */
@@ -346,6 +302,14 @@ type ProcessShown = Pick<CheckedManualProcess, "moduleId" | "key" | "menu" | "la
 
 function idOf({ moduleId, key }: ProcessShown): string {
   return `${moduleId}/${key}`;
+}
+
+/** A stored run as people read it, from its stored definition, so it outlives its module. */
+function storedRunOf(run: StoredManualRun): ManualProcessRun {
+  const { menu, layout } = run.definition.trigger;
+  const [moduleId, key] = splitProcessKey(run.processKey);
+  const process = { moduleId, key, menu: menu ?? null, layout: layout ?? "with_navigation" };
+  return { id: run.id, process: manualProcessOf(process), status: run.status, visits: run.visits };
 }
 
 /** `<moduleId>/<key>` split at its last slash, as a module id may hold dots but a key no slash. */

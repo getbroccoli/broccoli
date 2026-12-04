@@ -1,8 +1,6 @@
 import { satisfies } from "semver";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
-import { z } from "zod";
 import type {
-  ActionStepDeclaration,
   ManualLayout,
   ManualProcessDeclaration,
   PageDeclaration,
@@ -26,6 +24,7 @@ import {
   checkedSteps,
   stepGraphProblem,
 } from "./pageSteps";
+import { actionProblem } from "./actionParams";
 import { conditionWithToday, usesToday } from "./withToday";
 
 export type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./pageSteps";
@@ -184,74 +183,6 @@ function processProblem(
     return `names subject record type ${subject.recordType}, ${UNREACHED}`;
   }
   return null;
-}
-
-/**
- * Why an action step cannot run: an action no module registers, a `$step` reference to a value its
- * step does not return, or a literal param its action's params schema refuses or does not take.
- */
-function actionProblem(
-  { action }: ActionStepDeclaration,
-  steps: ManualProcessDeclaration["steps"],
-  actions: ManualProcessActions,
-): string | null {
-  const registration = Object.hasOwn(actions, action.name) ? actions[action.name] : undefined;
-  if (!registration) return `runs action ${action.name}, which no module registers`;
-  const shape = registration.params instanceof z.ZodObject ? registration.params.shape : null;
-  for (const [name, value] of Object.entries(action.params)) {
-    if (shape && !Object.hasOwn(shape, name)) {
-      return `gives action ${action.name} param ${name}, which the action does not take`;
-    }
-    const reference = stepReferenceOf(value);
-    if (reference !== undefined) {
-      const reason = referenceProblem(reference, steps, actions);
-      if (reason) return reason;
-    } else if (!isSubjectReference(value) && shape && !shape[name]!.safeParse(value).success) {
-      return `gives action ${action.name} param ${name} a value its schema refuses`;
-    }
-  }
-  return null;
-}
-
-/** Why a `$step` reference names no value its step returns: a page step's own value, or an action's created `recordId`. */
-function referenceProblem(
-  reference: string,
-  steps: ManualProcessDeclaration["steps"],
-  actions: ManualProcessActions,
-): string | null {
-  const match = STEP_REFERENCE.exec(reference);
-  if (!match) return `reads $step ${reference}, which is not <step>.values.<name>`;
-  const [, key, name] = match;
-  const step = steps.find((each) => each.key === key);
-  const returned =
-    step?.kind === "page"
-      ? Object.hasOwn(step.values ?? {}, name!)
-      : step?.kind === "action" &&
-        name === CREATED_RECORD_VALUE &&
-        actions[step.action.name]?.creates !== undefined;
-  return returned ? null : `reads ${reference}, which step ${key} does not return`;
-}
-
-/** The text of a `{ "$step": … }` param; undefined for any other value. */
-export function stepReferenceOf(value: unknown): string | undefined {
-  return isRecord(value) && Object.keys(value).length === 1 && typeof value.$step === "string"
-    ? value.$step
-    : undefined;
-}
-
-/** Whether a param is `{ "$run": "subject" }`. */
-export function isSubjectReference(value: unknown): boolean {
-  return isRecord(value) && Object.keys(value).length === 1 && value.$run === "subject";
-}
-
-/** The value an action step returns when its action created a record: that record's id. */
-export const CREATED_RECORD_VALUE = "recordId";
-
-/** `<step>.values.<name>`. */
-export const STEP_REFERENCE = /^([^.]+)\.values\.([^.]+)$/;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The page's spec as parsed, or why it was refused. */

@@ -112,6 +112,41 @@ async function storeChangeIn(
   const run = change.stored
     ? await answerStoredRun(tx, change)
     : await insertRun(dependencies, tx, process, change);
+  const created = await runActions(dependencies, tx, ctx, change, run);
+  // A run that goes on keeps the created ids, which a record type may make of any length.
+  if (change.next && bytesOf(Object.fromEntries(created)) > change.retainedBytesLeft) {
+    throw new ApplicationError("CONFLICT", "This screen run is too long: open the process again.");
+  }
+  if (change.next) {
+    await runs.insertVisits(change.screenRunId, [
+      {
+        visit: change.next.visit,
+        stepKey: change.next.step.key,
+        result: null,
+        values: {},
+        visitedAt: now(),
+      },
+    ]);
+  } else {
+    await runs.finishRun(change.screenRunId, now());
+  }
+  return created;
+}
+
+/**
+ * Runs the change's actions in order as Broccoli, with the person as history author, each visit
+ * stored with the record it created, which later steps and the run's subject read; returns those
+ * ids by visit.
+ */
+async function runActions(
+  dependencies: ScreenRunStoreDependencies,
+  tx: Tx,
+  ctx: SecurityContext,
+  change: PlannedChange,
+  run: ProcessActionRun,
+): Promise<Map<number, string>> {
+  const { now } = dependencies;
+  const runs = manualRunRepository(tx);
   const latestValues: Record<string, StepValues> = { ...change.latestValues };
   let subjectId = change.subjectId;
   const created = new Map<number, string>();
@@ -148,23 +183,6 @@ async function storeChangeIn(
     await runs.insertVisits(change.screenRunId, [
       { visit, stepKey: step.key, result: null, values: latestValues[step.key]!, visitedAt: now() },
     ]);
-  }
-  // A run that goes on keeps the created ids, which a record type may make of any length.
-  if (change.next && bytesOf(Object.fromEntries(created)) > change.retainedBytesLeft) {
-    throw new ApplicationError("CONFLICT", "This screen run is too long: open the process again.");
-  }
-  if (change.next) {
-    await runs.insertVisits(change.screenRunId, [
-      {
-        visit: change.next.visit,
-        stepKey: change.next.step.key,
-        result: null,
-        values: {},
-        visitedAt: now(),
-      },
-    ]);
-  } else {
-    await runs.finishRun(change.screenRunId, now());
   }
   return created;
 }
@@ -250,7 +268,7 @@ async function actionParams(
   read: { latestValues: Readonly<Record<string, StepValues>>; subjectId: string },
 ): Promise<Record<string, unknown>> {
   // Entries, not assignments, so a param named `__proto__` stays an own property.
-  const params = Object.entries(declared).map(([name, param]) => [
+  const params = Object.entries(declared).map(([name, param]): [string, unknown] => [
     name,
     resolvedParam(param, read.latestValues, read.subjectId),
   ]);
