@@ -58,7 +58,8 @@ export type ResultOutcome =
   | { outcome: "visit_not_open" }
   | { outcome: "result_not_offered" }
   | { outcome: "value_refused"; value: string }
-  | { outcome: "visit_limit_reached" };
+  | { outcome: "visit_limit_reached" }
+  | { outcome: "value_limit_reached" };
 
 export interface ScreenRunsDependencies {
   now: () => Date;
@@ -75,6 +76,12 @@ const MAX_OPEN_SCREEN_RUNS_PER_USER = 20;
 
 /** Most visits one screen run keeps, bounding the memory of a run someone keeps going back and forth in. */
 const MAX_VISITS_PER_SCREEN_RUN = 1000;
+
+/**
+ * Most UTF-8 bytes of record ids one screen run's visits keep: about three UUIDs for each of its
+ * 1,000 visits, as a record type may accept ids of any length.
+ */
+const MAX_RETAINED_VALUE_BYTES = 128 * 1024;
 
 /** Screen runs, each dropped once closed, ended, idle for a day or crowded out, so leaving a page never needs a close. */
 export function createScreenRuns({ now, newId, canonicalId }: ScreenRunsDependencies): ScreenRuns {
@@ -111,7 +118,15 @@ export function createScreenRuns({ now, newId, canonicalId }: ScreenRunsDependen
       const ids = openByUser.get(userId);
       if (ids && ids.size >= MAX_OPEN_SCREEN_RUNS_PER_USER) drop(ids.values().next().value!);
       const id = newId();
-      const run: ScreenRun = { userId, employeeId, subjectId, steps, visits: [], usedAt: 0 };
+      const run: ScreenRun = {
+        userId,
+        employeeId,
+        subjectId,
+        steps,
+        visits: [],
+        retainedBytes: 0,
+        usedAt: 0,
+      };
       use(id, run);
       return openVisit(id, run, steps[0]!);
     },
@@ -128,6 +143,9 @@ export function createScreenRuns({ now, newId, canonicalId }: ScreenRunsDependen
       if (nextKey !== null && visit.number >= MAX_VISITS_PER_SCREEN_RUN) {
         return { outcome: "visit_limit_reached" };
       }
+      const retainedBytes = run.retainedBytes + bytesOf(values);
+      if (retainedBytes > MAX_RETAINED_VALUE_BYTES) return { outcome: "value_limit_reached" };
+      run.retainedBytes = retainedBytes;
       visit.result = given.result;
       visit.values = values;
       if (nextKey === null) {
@@ -152,6 +170,8 @@ interface ScreenRun {
   steps: readonly CheckedPageStep[];
   /** In order; the last is open. */
   visits: Visit[];
+  /** The UTF-8 bytes of the record ids its visits keep. */
+  retainedBytes: number;
   usedAt: number;
 }
 
@@ -198,4 +218,8 @@ function valuesOf(
     values[name] = id;
   }
   return values;
+}
+
+function bytesOf(values: Record<string, string | null>): number {
+  return Object.values(values).reduce((sum, id) => sum + (id ? Buffer.byteLength(id) : 0), 0);
 }

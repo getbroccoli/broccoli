@@ -35,7 +35,7 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] With the keyboard only: Tab reaches the first cell of each row as a button ("Choose J-1" to a screen reader); Enter opens its page; Tab reaches Back; Enter returns to the board.
 - [ ] At 390 px, the job's fields stack label over value, Back spans the page's width, and nothing overflows.
 - [ ] Pressing a row twice quickly opens one job page; the address stays `/apps/acme.fleet/dispatch` throughout.
-- [ ] With the API stopped, picking a row shows "That did not go through. Try again." above the board; with it running again, picking the row opens the job.
+- [ ] With the browser offline (devtools' Network panel), picking a row shows "That did not go through. Try again." above the board; back online, picking the row opens the job. Restarting the API instead drops the run, which then shows Page not found.
 - [ ] After moving between pages several times, the counts noted in setup are unchanged.
 
 ## As Samuel, an employee

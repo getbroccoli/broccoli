@@ -33,10 +33,14 @@ export type PageElement = {
   [Component in PageComponent]: { type: Component; props: PagePropsOf<Component> };
 }[PageComponent];
 
-/** An action an event runs, with its params. */
+/** An action an event runs, with its params, which only an action whose params are optional may leave out. */
 export type PageActionBinding = {
-  [Action in PageActionName]: { action: Action; params?: z.infer<(typeof PAGE_ACTIONS)[Action]> };
+  [Action in PageActionName]: undefined extends PageActionParams<Action>
+    ? { action: Action; params?: PageActionParams<Action> }
+    : { action: Action; params: PageActionParams<Action> };
 }[PageActionName];
+
+type PageActionParams<Action extends PageActionName> = z.infer<(typeof PAGE_ACTIONS)[Action]>;
 
 /** A parsed page, or the first problem that keeps it from rendering. */
 export type PageSpecParse = { spec: PageSpec; problem: null } | { spec: null; problem: string };

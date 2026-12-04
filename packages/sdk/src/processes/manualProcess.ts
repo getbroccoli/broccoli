@@ -11,7 +11,10 @@ export interface ManualProcessDeclaration {
    * link naming a record is not found. Without a record, the run is about whoever starts it.
    */
   subject?: { recordType: string };
-  /** The first step shows when the process opens; the others follow the results of the steps before. */
+  /**
+   * The first step shows when the process opens; after a result, the step whose `after` names it
+   * shows, in any order of declaration, and a result no step follows ends the run.
+   */
   steps: readonly PageStepDeclaration[];
 }
 

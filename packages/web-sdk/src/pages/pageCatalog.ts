@@ -83,7 +83,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: ["select"],
     description:
-      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows. Picking a row writes its id to the `selection` state path, then gives `select`.",
+      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id to `selection`, then runs `on.select`'s action.",
   },
   RecordDetail: {
     props: z.object({ ...recordSchema, fields: fieldNamesSchema }).strict(),
@@ -109,7 +109,8 @@ export const PAGE_CATALOG = {
       .strict(),
     takesChildren: false,
     events: ["press"],
-    description: "A button that gives `press`, such as to give the step a result.",
+    description:
+      "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result; without one it does nothing.",
   },
 } as const;
 

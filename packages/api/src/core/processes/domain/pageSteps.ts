@@ -117,7 +117,7 @@ function entriesOf(
 function resultsGiven(spec: PageSpec): { element: string; code: string }[] {
   return Object.entries(spec.elements).flatMap(([element, { on = {} }]) =>
     Object.values(on).flatMap((binding) =>
-      binding.action === "result" && binding.params ? [{ element, code: binding.params.code }] : [],
+      binding.action === "result" ? [{ element, code: binding.params.code }] : [],
     ),
   );
 }

@@ -17,9 +17,13 @@ export function CheckedPage({ spec, state, focusHeading, onResult }: Props) {
   const container = useRef<HTMLDivElement>(null);
   // One store per visit: the page's inputs write to it and its result sends it.
   const [store] = useState(() => createStateStore(isObject(state) ? state : {}));
-  // The control that gave the last page its result is gone: the new page's heading takes focus.
+  // The control that gave the last page its result is gone: the new page's heading takes focus,
+  // unless the person moved focus elsewhere meanwhile.
   useEffect(() => {
-    if (focusHeading) container.current?.querySelector("h1")?.focus({ preventScroll: true });
+    const focusLost = document.activeElement === null || document.activeElement === document.body;
+    if (focusHeading && focusLost) {
+      container.current?.querySelector("h1")?.focus({ preventScroll: true });
+    }
   }, [focusHeading]);
   const parsed = parsePageSpec(spec);
   // The boundary shows and logs it, as it does a component that fails to render.

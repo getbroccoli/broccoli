@@ -1,6 +1,6 @@
 import { useFragment } from "@apollo/client/react";
 import { Navigate, notFound } from "@tanstack/react-router";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
 import { useEffect, useRef } from "react";
 
 import {
@@ -27,28 +27,19 @@ type Props = {
  * so opening, moving between pages and leaving store nothing.
  */
 export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
+  const cache = useCache();
   const [start, started] = usePayloadMutation(StartScreenRunDocument, {
     update: (cache, { data }) => {
       const openedId = data?.processes.startScreenRun.screenRun?.id;
       if (openedId) retainScreenRun(cache, openedId);
     },
   });
-  const [submit, submitted] = usePayloadMutation(SubmitScreenRunResultDocument, {
-    // A run its result ended is gone, as a closed one is.
-    update: (cache, { data }) => {
-      const endedId = data?.processes.submitScreenRunResult.endedScreenRunId;
-      if (endedId) evictScreenRun(cache, endedId);
-    },
-  });
+  const [submit, submitted] = usePayloadMutation(SubmitScreenRunResultDocument);
   // One result at a time: a row's click is no control the fieldset disables.
   const submitting = useRef(false);
-  const [close] = usePayloadMutation(CloseScreenRunDocument, {
-    // A closed run is gone: its page leaves the cache with it.
-    update: (cache, { data }) => {
-      const closedId = data?.processes.closeScreenRun.closedScreenRunId;
-      if (closedId) evictScreenRun(cache, closedId);
-    },
-  });
+  // The run a result ended, which the server already dropped.
+  const endedId = useRef<string | null>(null);
+  const [close] = usePayloadMutation(CloseScreenRunDocument);
   const screenRunId = started.data?.processes.startScreenRun.screenRun?.id;
   // The open visit's page, as the latest start or result wrote it to the cache.
   const { data: screenRun, complete } = useFragment({
@@ -60,9 +51,12 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
   useEffect(() => {
     let left = false;
     let openedId: string | null = null;
-    // One already gone needs nothing more.
-    const closeRun = (id: string) =>
-      void close({ variables: { input: { id } } }).catch(() => undefined);
+    // Its page leaves the cache even when the server no longer has the run, as after a day idle.
+    const closeRun = (id: string) => {
+      evictScreenRun(cache, id);
+      if (id !== endedId.current)
+        void close({ variables: { input: { id } } }).catch(() => undefined);
+    };
     start({ variables: { input: { moduleId, processKey, recordId } } })
       .then(({ screenRun: opened }) => {
         if (!opened) return;
@@ -75,7 +69,7 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
       left = true;
       if (openedId) closeRun(openedId);
     };
-  }, [start, close, moduleId, processKey, recordId]);
+  }, [cache, start, close, moduleId, processKey, recordId]);
 
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
   if (started.payloadError?.__typename === "NotFoundError") throw notFound();
@@ -95,6 +89,7 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
     void submit({
       variables: { input: { screenRunId, visit: page.visit, result, stateJson: state } },
     })
+      .then((moved) => (endedId.current = moved.endedScreenRunId ?? null))
       // A failure shows through `payloadError` or `error`.
       .catch(() => undefined)
       .finally(() => (submitting.current = false));

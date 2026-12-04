@@ -93,8 +93,9 @@ type ProcessesMutations {
   Gives the open visit of the signed-in person's screen run one of its step's results, reading the
   step's values from the page's state, and opens a visit of the step the result leads to, or ends
   the run when no step follows it. Nothing is stored. Not found when the run is gone or someone
-  else's; a conflict when the visit is no longer open or the run has 1,000 visits; invalid input
-  for a result the step does not offer or a value that is not an id of its record type.
+  else's; a conflict when the visit is no longer open, the result would open a 1,001st visit, or
+  the run would keep more than 128 KiB of record ids; invalid input for a result the step does not
+  offer or a value that is not an id of its record type.
   """
   submitScreenRunResult(input: ScreenRunResultInput!): ScreenRunResultPayload!
   "Drops the signed-in person's screen run; not found when it is gone, idle for a day, dropped for a newer one, or someone else's."

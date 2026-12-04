@@ -30,7 +30,7 @@ export interface ManualProcessService {
    * Gives the open visit of the signed-in person's screen run a result, with the values its step
    * reads from the page's state, and returns the run at the next step's page, or the id of the run
    * the result ended. NOT_FOUND for a run gone or someone else's; CONFLICT for a visit no longer
-   * open or a run at its visit limit; INVALID_INPUT for a result the step does not offer or a value
+   * open or a run that would pass its visit or value limit; INVALID_INPUT for a result the step does not offer or a value
    * that is not an id of its record type.
    */
   submitScreenRunResult: (ctx: SecurityContext, given: ScreenRunResult) => ScreenRunMove;
@@ -198,6 +198,7 @@ function refusedResult(
     case "visit_not_open":
       return new ApplicationError("CONFLICT", "This page has already been answered.");
     case "visit_limit_reached":
+    case "value_limit_reached":
       return new ApplicationError(
         "CONFLICT",
         "This screen run is too long: open the process again.",

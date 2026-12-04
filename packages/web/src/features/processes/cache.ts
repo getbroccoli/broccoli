@@ -8,7 +8,7 @@ export function retainScreenRun(cache: ApolloCache, id: string): void {
   if (cache instanceof InMemoryCache) cache.retain(screenRunCacheId(cache, id));
 }
 
-/** Drops a closed or ended screen run and its page. */
+/** Drops a screen run the page left and its page. */
 export function evictScreenRun(cache: ApolloCache, id: string): void {
   const cacheId = screenRunCacheId(cache, id);
   if (cache instanceof InMemoryCache) cache.release(cacheId);
