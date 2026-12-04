@@ -30,8 +30,21 @@ export function taskRecordType(orm: Orm): RecordTypeRegistration {
       return new Set(found.filter((task) => task.isEditableBy(employeeId)).map(({ id }) => id));
     },
     customFields: {
-      read: (db, ids) =>
-        taskRepository(db).findFieldValues(ids.flatMap((id) => parseUuid(id) ?? [])),
+      read: async (db, ids) => {
+        const found = await taskRepository(db).findWithFieldValues(taskIds(ids));
+        return new Map(found.map(({ task, fields }) => [task.id, fields]));
+      },
+      // The task's own reading rule, in the same query as its values.
+      readReadable: async (ctx, db, ids) => {
+        const employeeId = ctx.user?.employeeId;
+        if (!employeeId) return new Map();
+        const found = await taskRepository(db).findWithFieldValues(taskIds(ids));
+        return new Map(
+          found.flatMap(({ task, fields }) =>
+            task.isVisibleTo(employeeId) ? [[task.id, fields] as const] : [],
+          ),
+        );
+      },
       column: tasks.fields,
     },
     // A process on a task is about the task's subject, who gains no access to the task by it.
@@ -48,4 +61,8 @@ export function taskRecordType(orm: Orm): RecordTypeRegistration {
       },
     },
   };
+}
+
+function taskIds(ids: readonly string[]): string[] {
+  return ids.flatMap((id) => parseUuid(id) ?? []);
 }

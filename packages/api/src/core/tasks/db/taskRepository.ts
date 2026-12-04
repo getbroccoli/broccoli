@@ -23,8 +23,8 @@ export interface TaskRepository {
   lockAll(): Promise<void>;
   /** Deletes the task. */
   delete(id: string): Promise<void>;
-  /** The custom field values of the tasks among these ids, by id. */
-  findFieldValues(ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
+  /** The tasks among these ids, each with its custom field values. */
+  findWithFieldValues(ids: readonly string[]): Promise<{ task: Task; fields: CustomFieldValues }[]>;
   /** Writes the task's custom field values. */
   saveFieldValues(id: string, fields: CustomFieldValues): Promise<Task>;
   /** Writes the task's status and the columns that follow it, its result among them. */
@@ -96,12 +96,13 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
       await orm.delete(tasks).where(eq(tasks.id, id));
     },
 
-    async findFieldValues(ids) {
+    async findWithFieldValues(ids) {
+      if (ids.length === 0) return [];
       const rows = await orm
-        .select({ id: tasks.id, fields: tasks.fields })
+        .select({ task: TASK_COLUMNS, fields: tasks.fields })
         .from(tasks)
         .where(inArray(tasks.id, [...ids]));
-      return new Map(rows.map(({ id, fields }) => [id, fields]));
+      return rows.map(({ task, fields }) => ({ task: toTask(task), fields }));
     },
 
     async saveFieldValues(id, fields) {

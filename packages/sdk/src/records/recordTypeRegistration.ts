@@ -38,6 +38,15 @@ interface RecordTypeBasics {
 export interface RecordCustomFields {
   /** The values of these records that exist, by id; an empty object for a record without any. */
   read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
+  /**
+   * The values of these records the caller may read, by id, in one query with the type's reading
+   * rule; without it, core checks that rule before `read`.
+   */
+  readReadable?(
+    ctx: SecurityContext,
+    db: Orm | Tx,
+    ids: readonly string[],
+  ): Promise<Map<string, CustomFieldValues>>;
   /** The JSONB column holding them, for queries across records. */
   column: AnyPgColumn;
 }

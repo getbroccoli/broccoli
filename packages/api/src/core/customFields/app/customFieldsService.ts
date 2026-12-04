@@ -102,6 +102,18 @@ export function createCustomFields({
   const on = (fields: readonly CustomField[], recordType: RecordType) =>
     fields.filter((field) => field.recordType === recordType);
   const activeOn = (recordType: RecordType) => on(active, recordType);
+  const readReadable = async (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    ids: readonly string[],
+  ) => {
+    const port = recordTypes[recordType]!.customFields!;
+    if (port.readReadable) return port.readReadable(ctx, orm, ids);
+    const readableIds = await records.filterReadable(ctx, recordType, ids);
+    return readableIds.length > 0
+      ? port.read(orm, readableIds)
+      : new Map<string, CustomFieldValues>();
+  };
   return {
     load: async () => {
       const stored = await transact(async (tx) => {
@@ -139,8 +151,7 @@ export function createCustomFields({
     readValues: async (ctx, recordType, ids) => {
       const fields = readableFields(activeOn(recordType));
       if (fields.length === 0) return new Map(ids.map((id) => [id, []]));
-      const readableIds = await records.filterReadable(ctx, recordType, ids);
-      const stored = await recordTypes[recordType]!.customFields!.read(orm, readableIds);
+      const stored = await readReadable(ctx, recordType, ids);
       const people = await existingPeople(recordTypes, fields, [...stored.values()]);
       return new Map(
         [...stored].map(([id, values]) => [

@@ -41,10 +41,10 @@ export function createTaskFieldsService({
         const { task } = await lockVisible(ctx, tx, id);
         task.refuseClosed();
         const tasks = taskRepository(tx);
-        const current = (await tasks.findFieldValues([task.id])).get(task.id)!;
+        const [stored] = await tasks.findWithFieldValues([task.id]);
         const { values, changes } = await customFields.change(ctx, tx, {
           recordType: "task",
-          current,
+          current: stored!.fields,
           sent: fields,
         });
         if (changes.length === 0) return { task, historyLine: null };

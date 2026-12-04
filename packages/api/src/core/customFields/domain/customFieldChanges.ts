@@ -76,9 +76,10 @@ export function parseSent(
   sent: readonly { fieldId: string; valueJson?: unknown }[],
 ): { values: Map<string, CustomFieldValue | null>; errors: FieldError[] } {
   const values = new Map<string, CustomFieldValue | null>();
-  const errors: FieldError[] = [];
+  const errors = new Map<string, FieldError>();
+  // Keyed by field, so a long list of refused fields costs one lookup each.
   const refuse = (field: string, code: string) => {
-    if (!errors.some((error) => error.field === field)) errors.push({ field, code });
+    if (!errors.has(field)) errors.set(field, { field, code });
   };
   for (const { fieldId, valueJson } of sent) {
     const field = fields.get(fieldId);
@@ -92,7 +93,7 @@ export function parseSent(
       else values.set(fieldId, parsed.value);
     }
   }
-  return { values, errors };
+  return { values, errors: [...errors.values()] };
 }
 
 /** The person fields sent naming nobody among these employees. */
