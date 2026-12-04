@@ -29,16 +29,21 @@ export function TaskCustomFields({ task }: Props) {
   const cache = useCache();
   const [edits, setEdits] = useState<Edits>({});
   const [reason, setReason] = useState("");
-  const [failed, setFailed] = useState(false);
-  const [update, { loading: saving }] = usePayloadMutation(UpdateTaskFieldsDocument, {
-    update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.updateFields),
-  });
+  const [update, { loading: saving, error, payloadError, reset }] = usePayloadMutation(
+    UpdateTaskFieldsDocument,
+    {
+      update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.updateFields),
+    },
+  );
   if (task.fields.length === 0) return null;
 
   const customFields = task.fields.map(({ field }) => field);
   const fields = customRecordFields(customFields);
   const saved = customValues(task.fields);
   const editable = new Set(task.access.editableFields);
+  // A refused value shows on its field; any other failure shows on the bar.
+  const failed =
+    Boolean(error) || (payloadError && payloadError.__typename !== "InvalidInputError");
   const changed = fields.filter(
     ({ key }) => edits[key] !== undefined && (edits[key].value || null) !== saved[key],
   );
@@ -46,12 +51,11 @@ export function TaskCustomFields({ task }: Props) {
   const cancel = () => {
     setEdits({});
     setReason("");
-    setFailed(false);
+    reset();
   };
 
   const save = async () => {
     if (saving) return;
-    setFailed(false);
     const typeOf = (id: string) => customFields.find((field) => field.id === id)?.type;
     try {
       await update({
@@ -71,7 +75,6 @@ export function TaskCustomFields({ task }: Props) {
       const refused =
         failure instanceof PayloadFailure ? (failure.payloadError as SaveError) : null;
       if (refused?.__typename !== "InvalidInputError") {
-        setFailed(true);
         // Done or gone meanwhile: the panel loads the task again as it now stands.
         if (refused) forgetStaleTask(cache, task.id);
         return;
