@@ -3,12 +3,12 @@ import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { GraphqlContext } from "@broccoli/sdk/graphql";
 import type { PermissionObject, PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
 import type { Employee } from "@broccoli/sdk/employees";
-import { parseRecordType, type WriteMode } from "@broccoli/sdk/records";
+import { parseRecordType, type RecordTypeRegistry, type WriteMode } from "@broccoli/sdk/records";
 
 import type { CustomFieldReading, CustomFields } from "../../../core/customFields";
 import { perRequest } from "../../../core/graphql";
 import type { ActingAsService } from "../../../core/instance";
-import { createWriteModeService } from "../../../core/records";
+import { createWriteModeService, registrationOf } from "../../../core/records";
 import type {
   EmployeeInviteService,
   EmployeeManagerService,
@@ -71,6 +71,7 @@ export function employeeLoaders(
   invites: EmployeeInviteService,
   actingAs: ActingAsService,
   customFields: CustomFields,
+  recordTypes: () => RecordTypeRegistry,
 ): (context: GraphqlContext) => EmployeeLoaders {
   return perRequest((context) => ({
     fields: fieldsLoader(customFields, context.getActor()),
@@ -111,7 +112,7 @@ export function employeeLoaders(
       const read = await services.readEmploymentTerms(context.getActor(), { employeeIds });
       return employeeIds.map((id) => read.get(id) ?? null);
     }),
-    createMode: createModeLoader(context.getActor()),
+    createMode: createModeLoader(context.getActor(), recordTypes()),
   }));
 }
 
@@ -138,15 +139,20 @@ function actableLoader(
 }
 
 /** `createMode`: one write-modes read per record type, however many people a list holds. */
-function createModeLoader(ctx: SecurityContext): DataLoader<CreateKey, WriteMode, string> {
+function createModeLoader(
+  ctx: SecurityContext,
+  recordTypes: RecordTypeRegistry,
+): DataLoader<CreateKey, WriteMode, string> {
   return new DataLoader(
     async (keys) => {
       const modes = new Map<string, WriteMode>();
       for (const [recordType, group] of Map.groupBy(keys, (key) => key.recordType)) {
         const employeeIds = group.map((key) => key.employeeId);
-        // A built-in record type's permission object has its stored name; one without has no grants, so is refused.
-        const object = parseRecordType(recordType) as PermissionObject | null;
-        if (!object) continue;
+        // A record type this build does not register has nothing to create, whatever the grants say.
+        const parsed = parseRecordType(recordType);
+        if (!parsed || !registrationOf(recordTypes, parsed)) continue;
+        // A built-in record type's permission object has its stored name.
+        const object = parsed as PermissionObject;
         const found = await writeModes.writeModes(ctx, object, "create", employeeIds);
         for (const [employeeId, mode] of found) modes.set(keyOf({ recordType, employeeId }), mode);
       }

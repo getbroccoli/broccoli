@@ -5,6 +5,7 @@ import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { TermsPartPort } from "@broccoli/sdk/employees";
 import type { ProfileDefinitions } from "@broccoli/sdk/security";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { Mode } from "../../core/env";
 import type { CustomFields } from "../../core/customFields";
@@ -27,7 +28,7 @@ import {
   termsRecordType,
 } from "./app";
 import { invitePlugin } from "./betterAuth";
-import { createResolvers } from "./graphql";
+import { createResolvers, employeeLoaders } from "./graphql";
 import { avatarRouter, inviteRateLimit } from "./http";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
@@ -88,6 +89,7 @@ export function employeesModule({
   termsParts,
   customFields,
   profiles,
+  recordTypes,
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   mode: Mode;
@@ -99,6 +101,8 @@ export function employeesModule({
   customFields: CustomFields;
   /** The build's permission profiles, which acting as someone applies. */
   profiles: ProfileDefinitions;
+  /** Every record type the build registers, known once all modules are made. */
+  recordTypes: () => RecordTypeRegistry;
 }): BuiltInModuleManifest {
   const services = {
     ...createEmployeeService({ ...dependencies, customFields }),
@@ -121,7 +125,11 @@ export function employeesModule({
   return {
     name: "employees",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(services, invites, actingAs, customFields),
+    resolvers: createResolvers(
+      services,
+      invites,
+      employeeLoaders(services, invites, actingAs, customFields, recordTypes),
+    ),
     recordTypes: {
       employee: employeeRecordType(dependencies.orm),
       terms: { ...termsRecordType(dependencies.orm), clone: services.cloneTerms },

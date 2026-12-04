@@ -39,6 +39,21 @@ withoutTimeOff("a build without time off lists its modules without time off", as
   await expectNoTimeOffTable(env);
 });
 
+withoutTimeOff(
+  "an owner cannot create time off for an employee without the time off module",
+  async ({ env }) => {
+    const { browser } = await env.signInAsOwner();
+    const employee = await env.seed.employee();
+
+    const response = await browser.graphql(
+      `query($id: ID!) { employee(id: $id) { canCreate(recordType: "TIME_OFF") } }`,
+      { id: employee.id },
+    );
+
+    expect(await response.json()).toEqual({ data: { employee: { canCreate: "NOT_ALLOWED" } } });
+  },
+);
+
 withoutTimeOff("restarting a build without time off leaves its table absent", async ({ env }) => {
   await env.restart();
 

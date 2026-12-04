@@ -1,12 +1,25 @@
 import type { Orm } from "@broccoli/sdk/db";
+import type { FieldChange } from "@broccoli/sdk/records";
 import { queryCounter } from "@broccoli/sdk/testing";
 
-import { jobRecordType, expect, seedJob, signedIn, test, type TestSeed } from "#test/support";
+import {
+  createRecordHistoryReaderService,
+  employeesHandle,
+  jobRecordType,
+  recordsHandle,
+  SYSTEM,
+  testTransactor,
+  expect,
+  seedJob,
+  signedIn,
+  test,
+  type TestSeed,
+} from "#test/support";
 
 test("returns the caller's own jobs and jobs with no driver", async ({ orm, seed }) => {
   const { sam, own, unassigned } = await driverJobs(orm, seed);
 
-  const page = await jobRecordType(orm).port!.list(selfReader(orm, sam), {});
+  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(selfReader(orm, sam), {});
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([own, unassigned]);
 });
@@ -14,7 +27,7 @@ test("returns the caller's own jobs and jobs with no driver", async ({ orm, seed
 test("returns every job to a caller with a read grant on all jobs", async ({ orm, seed }) => {
   const { own, other, unassigned } = await driverJobs(orm, seed);
 
-  const page = await jobRecordType(orm).port!.list(allReader(orm), {});
+  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {});
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([own, other, unassigned]);
 });
@@ -25,7 +38,7 @@ test("reads only visible jobs by id and returns their stored field values", asyn
 }) => {
   const { sam, own, other, unassigned } = await driverJobs(orm, seed);
 
-  const rows = await jobRecordType(orm).port!.read(selfReader(orm, sam), [
+  const rows = await jobRecordType(orm, employeesHandle(orm)).port!.read(selfReader(orm, sam), [
     other,
     own,
     unassigned,
@@ -52,7 +65,7 @@ test("continues by title then id when a page ends between identical titles", asy
   const a = await seedJob(orm, { reference: "A", date });
   const b = await seedJob(orm, { reference: "A", date });
   const [firstId, secondId] = [a, b].sort();
-  const port = jobRecordType(orm).port!;
+  const port = jobRecordType(orm, employeesHandle(orm)).port!;
   const reader = allReader(orm);
 
   const first = await port.list(reader, { first: 1 });
@@ -75,7 +88,9 @@ test("applies the caller's scope before limiting the page and checking for anoth
   const own = await seedJob(orm, { reference: "C", driverId: sam.id, date });
   await seedJob(orm, { reference: "D", driverId: ben.id, date });
 
-  const page = await jobRecordType(orm).port!.list(selfReader(orm, sam.id), { first: 1 });
+  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(selfReader(orm, sam.id), {
+    first: 1,
+  });
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([own]);
   expect(page.pageInfo.hasNextPage).toBe(false);
@@ -84,7 +99,7 @@ test("applies the caller's scope before limiting the page and checking for anoth
 test("listing one job and one hundred jobs takes the same number of queries", async ({ orm }) => {
   await manyJobs(orm);
   const counter = queryCounter(orm);
-  const port = jobRecordType(counter.orm).port!;
+  const port = jobRecordType(counter.orm, employeesHandle(counter.orm)).port!;
   const reader = allReader(counter.orm);
 
   const one = await counter.count(() => port.list(reader, { first: 1 }));
@@ -101,7 +116,7 @@ test("reading one job and one hundred jobs by id takes the same number of querie
 }) => {
   const ids = await manyJobs(orm);
   const counter = queryCounter(orm);
-  const port = jobRecordType(counter.orm).port!;
+  const port = jobRecordType(counter.orm, employeesHandle(counter.orm)).port!;
   const reader = allReader(counter.orm);
 
   const one = await counter.count(() => port.read(reader, ids.slice(0, 1)));
@@ -111,6 +126,63 @@ test("reading one job and one hundred jobs by id takes the same number of querie
   expect(hundred.result.size).toBe(100);
   expect(one.queries).toBeGreaterThan(0);
   expect(hundred.queries).toBe(one.queries);
+});
+
+test("reading one job's history and one hundred jobs' histories takes the same two queries", async ({
+  orm,
+  seed,
+}) => {
+  const sam = await seed.employee();
+  const ids = (await manyJobs(orm)).slice(0, 100);
+  await appendJobHistory(orm, ids, { field: "status", oldValue: "planned", newValue: "driving" });
+  const counter = queryCounter(orm);
+  const reader = createRecordHistoryReaderService(counter.orm, {
+    "acme.fleet.Job": jobRecordType(counter.orm, employeesHandle(counter.orm)),
+  });
+  const ctx = selfReader(counter.orm, sam.id);
+
+  const one = await counter.count(() =>
+    reader.readHistories(ctx, "acme.fleet.Job", ids.slice(0, 1), { first: 1 }),
+  );
+  const hundred = await counter.count(() =>
+    reader.readHistories(ctx, "acme.fleet.Job", ids, { first: 1 }),
+  );
+
+  expect(one.result.size).toBe(1);
+  expect(hundred.result.size).toBe(100);
+  expect(one.queries).toBe(2);
+  expect(hundred.queries).toBe(one.queries);
+});
+
+test("returns each readable job's own history page newest first", async ({ orm, seed }) => {
+  const { sam, own, other, unassigned } = await driverJobs(orm, seed);
+  const first = await appendJobHistory(orm, [own, other, unassigned], {
+    field: "status",
+    oldValue: "planned",
+    newValue: "driving",
+  });
+  const next = await appendJobHistory(orm, [own, unassigned], {
+    field: "status",
+    oldValue: "driving",
+    newValue: "done",
+  });
+  const reader = createRecordHistoryReaderService(orm, {
+    "acme.fleet.Job": jobRecordType(orm, employeesHandle(orm)),
+  });
+
+  const pages = await reader.readHistories(
+    selfReader(orm, sam),
+    "acme.fleet.Job",
+    [own, other, unassigned],
+    { first: 2 },
+  );
+
+  expect(pages.has(other)).toBe(false);
+  expect(pages.get(own)?.edges.map(({ node }) => node.id)).toEqual([next[0]!.id, first[0]!.id]);
+  expect(pages.get(unassigned)?.edges.map(({ node }) => node.id)).toEqual([
+    next[1]!.id,
+    first[2]!.id,
+  ]);
 });
 
 const date = "2026-12-04";
@@ -143,4 +215,17 @@ async function manyJobs(orm: Orm) {
   const ids: string[] = [];
   for (let i = 0; i < 101; i++) ids.push(await seedJob(orm, { reference: `J-${i}`, date }));
   return ids;
+}
+
+function appendJobHistory(orm: Orm, ids: readonly string[], change: FieldChange) {
+  return testTransactor(orm)((tx) =>
+    recordsHandle(orm)
+      .trusted(tx)
+      .appendHistory(SYSTEM, {
+        recordType: "acme.fleet.Job",
+        operation: "UPDATED",
+        cause: { kind: "EDITED_DIRECTLY" },
+        records: ids.map((recordId) => ({ recordId, changes: [change] })),
+      }),
+  );
 }

@@ -24,6 +24,7 @@ export {
   changeReasonSchema,
   checkRecordPorts,
   parseChangeReason,
+  registrationOf,
   withPortReferences,
   withReasonGuard,
 } from "./domain";

@@ -1,6 +1,6 @@
-import { and, desc, eq, lt, not, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, lt, lte, not, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
-import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { anyOf, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 import type {
   AuthorKind,
   CauseKind,
@@ -20,6 +20,10 @@ export interface RecordHistoryRepository {
   insert(lines: readonly NewHistoryLine[]): Promise<HistoryLine[]>;
   /** Up to `limit` of one record's lines that pass its field filter, newest first, older than the line `after`. */
   findPage(query: HistoryPageQuery): Promise<KeysetRow<HistoryLine, HistorySortValues>[]>;
+  /** Up to `limit` lines of each of these records, newest first, older than the line `after`, by record id; one query. */
+  findPages(
+    query: HistoryPagesQuery,
+  ): Promise<Map<string, KeysetRow<HistoryLine, HistorySortValues>[]>>;
   /** Whether a line of the record type gives the field a value, old or new. */
   holdsValue(recordType: RecordType, field: string): Promise<boolean>;
   /** Deletes every line of one record type; returns how many. */
@@ -38,6 +42,13 @@ export const HISTORY_SORT_VALUES = z.tuple([
     .regex(/^\d{1,19}$/, { abort: true })
     .refine((id) => BigInt(id) <= MAX_HISTORY_ID),
 ]);
+
+export interface HistoryPagesQuery {
+  recordType: RecordType;
+  recordIds: readonly string[];
+  after: HistorySortValues | null;
+  limit: number;
+}
 
 export interface HistoryPageQuery extends HistoryFieldFilter {
   recordType: RecordType;
@@ -97,6 +108,37 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
         .orderBy(desc(recordHistory.id))
         .limit(limit);
       return rows.map((row) => ({ node: toHistoryLine(row), values: [String(row.id)] }));
+    },
+
+    findPages: async ({ recordType, recordIds, after, limit }) => {
+      const ranked = orm()
+        .select({
+          ...getTableColumns(recordHistory),
+          rank: sql<number>`row_number() over (partition by ${recordHistory.recordId} order by ${recordHistory.id} desc)`.as(
+            "rank",
+          ),
+        })
+        .from(recordHistory)
+        .where(
+          and(
+            eq(recordHistory.recordType, recordType),
+            anyOf(recordHistory.recordId, recordIds),
+            after ? lt(recordHistory.id, BigInt(after[0])) : undefined,
+          ),
+        )
+        .as("ranked");
+      const rows = await orm()
+        .select()
+        .from(ranked)
+        .where(lte(ranked.rank, limit))
+        .orderBy(desc(ranked.id));
+      const pages = new Map<string, KeysetRow<HistoryLine, HistorySortValues>[]>();
+      for (const row of rows) {
+        const page = pages.get(row.recordId) ?? [];
+        page.push({ node: toHistoryLine(row), values: [String(row.id)] });
+        pages.set(row.recordId, page);
+      }
+      return pages;
     },
 
     holdsValue: async (recordType, field) => {

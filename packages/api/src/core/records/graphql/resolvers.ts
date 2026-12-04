@@ -1,6 +1,7 @@
 import DataLoader from "dataloader";
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
+import type { Connection } from "@broccoli/sdk/db";
 import {
   type HistoryLine,
   parseRecordType,
@@ -54,6 +55,7 @@ export function createResolvers(
       ),
   );
   const access = accessLoader(reader);
+  const histories = historyLoader(reader);
   return {
     ...accessResolvers(registry, access),
     Query: {
@@ -104,12 +106,8 @@ export function createResolvers(
     RecordRow: {
       recordType: ({ recordType }) => publicRecordType(recordType),
       valuesJson: ({ values }) => values,
-      // shortcut: one query per record, as Employee.history; batch it when a list selects history.
       history: (row, { first, after }, context) =>
-        reader.readHistory(context.getActor(), row.recordType, row.id, {
-          first: first ?? undefined,
-          after,
-        }),
+        histories(context).load({ recordType: row.recordType, recordId: row.id, first, after }),
       access: (row, _args, context) =>
         access(context).load({ recordType: row.recordType, recordId: row.id }),
     },
@@ -142,6 +140,48 @@ function accessLoader(reader: RecordHistoryReaderService) {
         { cacheKeyFn: keyOf },
       ),
   );
+}
+
+/** `RecordRow.history`: one read per record type and page arguments, however many rows a page holds. */
+function historyLoader(reader: RecordHistoryReaderService) {
+  return perRequest(
+    (context) =>
+      new DataLoader<HistoryKey, Connection<HistoryLine>, string>(
+        async (keys) => {
+          const found = new Map<string, Connection<HistoryLine>>();
+          for (const ofPage of Map.groupBy(keys, (key) =>
+            historyKeyOf({ ...key, recordId: "" }),
+          ).values()) {
+            const { recordType, first, after } = ofPage[0]!;
+            const ids = ofPage.map(({ recordId }) => recordId);
+            const pages = await reader.readHistories(context.getActor(), recordType, ids, {
+              first: first ?? undefined,
+              after,
+            });
+            for (const [recordId, page] of pages) {
+              found.set(historyKeyOf({ recordType, recordId, first, after }), page);
+            }
+          }
+          // A row the caller may not read the history of is refused, as `recordHistory` refuses it.
+          return keys.map(
+            (key) =>
+              found.get(historyKeyOf(key)) ??
+              new ApplicationError("FORBIDDEN", "You cannot read this history."),
+          );
+        },
+        { cacheKeyFn: historyKeyOf },
+      ),
+  );
+}
+
+/** One record's history page, as `RecordRow.history` asks for it. */
+type HistoryKey = RecordKey & {
+  first: number | null | undefined;
+  after: string | null | undefined;
+};
+
+function historyKeyOf({ recordType, recordId, first, after }: HistoryKey): string {
+  return JSON.stringify([recordType, first ?? null, after ?? null, recordId]);
 }
 
 /**

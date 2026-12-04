@@ -1,6 +1,6 @@
 import { ApplicationError } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
-import type { Connection } from "@broccoli/sdk/db";
+import type { Connection, PageArgs } from "@broccoli/sdk/db";
 
 import { isInRecordScope, type SecurityContext, type Subject } from "@broccoli/sdk/security";
 import type {
@@ -23,6 +23,17 @@ export interface RecordHistoryReaderService {
     recordId: string,
     args: HistoryPageArgs,
   ) => Promise<Connection<HistoryLine>>;
+  /**
+   * The history of each of these records the caller may read, one page each, by id; one read for
+   * their subjects and one for their lines however many ids. Refuses as `readHistory` does a
+   * record type nobody registered.
+   */
+  readHistories: (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+    args: PageArgs,
+  ) => Promise<Map<string, Connection<HistoryLine>>>;
   /** The records still there among these ids, each marked with its GraphQL type, by id. */
   readRecords: (
     ctx: SecurityContext,
@@ -112,6 +123,10 @@ export function createRecordHistoryReaderService(
             canonicalId,
             await withHiddenIgnored(ctx, registration, canonicalId, args, subject || undefined),
           );
+    },
+    readHistories: async (ctx, recordType, recordIds, args) => {
+      const isReadable = await readableAmong(ctx, requireRegistration(recordType), recordIds);
+      return history.readPages(orm, recordType, recordIds.filter(isReadable), args);
     },
     readRecords: async (ctx, recordType, ids) => {
       const registration = requireRegistration(recordType);

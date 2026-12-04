@@ -11,7 +11,12 @@ import {
 } from "@broccoli/sdk/records";
 
 import { paginate } from "@broccoli/sdk/db";
-import { HISTORY_SORT_VALUES, type HistoryFieldFilter, recordHistoryRepository } from "../db";
+import {
+  HISTORY_SORT_VALUES,
+  type HistoryFieldFilter,
+  type RecordHistoryRepository,
+  recordHistoryRepository,
+} from "../db";
 
 /** Writes and raw reads of record history, in the caller's `db` or `tx`; the caller authorizes them. */
 export interface RecordHistoryService {
@@ -27,6 +32,13 @@ export interface RecordHistoryService {
     recordId: string,
     args: HistoryPageArgs,
   ) => Promise<Connection<HistoryLine>>;
+  /** Each of these records' history, newest first, one page each with the same arguments, by id; one query. */
+  readPages: (
+    db: Orm | Tx,
+    recordType: RecordType,
+    recordIds: readonly string[],
+    args: PageArgs,
+  ) => Promise<Map<string, Connection<HistoryLine>>>;
   /** Whether a line of the record type gives the field a value, old or new, or has a reason it guards, in `db` or `tx`. */
   holdsValue: (db: Orm | Tx, recordType: RecordType, field: string) => Promise<boolean>;
   /**
@@ -35,6 +47,11 @@ export interface RecordHistoryService {
    */
   purge: (tx: Tx, recordType: RecordType) => Promise<number>;
 }
+
+const NEWEST_FIRST = {
+  order: { field: "NEWEST", direction: "DESC" },
+  keysetValues: { NEWEST: HISTORY_SORT_VALUES },
+} as const;
 
 /** A history page's arguments: the page, and which lines by the fields they change. */
 export type HistoryPageArgs = PageArgs & HistoryFieldFilter;
@@ -86,8 +103,7 @@ export function createRecordHistoryService(): RecordHistoryService {
     },
     read: async (db, recordType, recordId, { changingAnyOf, changingNoneOf, ignoring, ...page }) =>
       paginate(page, {
-        order: { field: "NEWEST", direction: "DESC" },
-        keysetValues: { NEWEST: HISTORY_SORT_VALUES },
+        ...NEWEST_FIRST,
         fetch: ({ after, limit }) =>
           recordHistoryRepository(db).findPage({
             recordType,
@@ -99,6 +115,28 @@ export function createRecordHistoryService(): RecordHistoryService {
             ignoring,
           }),
       }),
+    readPages: async (db, recordType, recordIds, page) => {
+      // Every page asks for the same rows, so the first fetch reads them for all.
+      let rows: ReturnType<RecordHistoryRepository["findPages"]> | undefined;
+      const pages = await Promise.all(
+        recordIds.map(async (recordId) => {
+          const connection = await paginate(page, {
+            ...NEWEST_FIRST,
+            fetch: async ({ after, limit }) => {
+              rows ??= recordHistoryRepository(db).findPages({
+                recordType,
+                recordIds,
+                after,
+                limit,
+              });
+              return (await rows).get(recordId) ?? [];
+            },
+          });
+          return [recordId, connection] as const;
+        }),
+      );
+      return new Map(pages);
+    },
     holdsValue: (db, recordType, field) =>
       recordHistoryRepository(db).holdsValue(recordType, field),
     purge: (tx, recordType) => recordHistoryRepository(tx).deleteRecordType(recordType),
