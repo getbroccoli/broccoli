@@ -4,7 +4,11 @@ import type { HistoryLine } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { CustomFields, CustomFieldValueInput } from "../../customFields";
+import { createRecordHistoryService, parseChangeReason } from "../../records";
+import { taskRepository } from "../db";
 import type { Task } from "../domain";
+import { DIRECT_EDIT } from "./createTasks";
+import { lockVisible } from "./taskService";
 
 /** A task's custom field values, which its assignee and the person who asked change while it is to do. */
 export interface TaskFieldsService {
@@ -20,12 +24,52 @@ export interface TaskFieldsService {
   ): Promise<{ task: Task; historyLine: HistoryLine | null }>;
 }
 
-export function createTaskFieldsService(_dependencies: {
+export function createTaskFieldsService({
+  transact,
+  logger,
+  customFields,
+}: {
   transact: Transact;
   logger: Logger;
   customFields: CustomFields;
 }): TaskFieldsService {
   return {
-    updateFields: () => Promise.reject(new Error("Not implemented")),
+    async updateFields(ctx, { id, fields, changeReason }) {
+      const reason = parseChangeReason(changeReason);
+      const updated = await transact(async (tx) => {
+        // Locked before the status is checked, so a task done meanwhile refuses the change.
+        const { task } = await lockVisible(ctx, tx, id);
+        task.refuseClosed();
+        const tasks = taskRepository(tx);
+        const current = (await tasks.findFieldValues([task.id])).get(task.id)!;
+        const { values, changes } = await customFields.change(ctx, tx, {
+          recordType: "task",
+          current,
+          sent: fields,
+        });
+        if (changes.length === 0) return { task, historyLine: null };
+        const [line] = await history.append(ctx, tx, {
+          recordType: "task",
+          operation: "UPDATED",
+          cause: DIRECT_EDIT,
+          reason,
+          records: [{ recordId: task.id, changes }],
+        });
+        return { task: await tasks.saveFieldValues(task.id, values), historyLine: line! };
+      });
+      if (updated.historyLine) {
+        logger.info(
+          {
+            taskId: updated.task.id,
+            fieldIds: updated.historyLine.changes.map(({ field }) => field),
+            historyLineId: updated.historyLine.id,
+          },
+          "Task custom fields updated",
+        );
+      }
+      return updated;
+    },
   };
 }
+
+const history = createRecordHistoryService();

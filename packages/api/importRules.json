@@ -141,6 +141,7 @@
     ],
     "src/core/tasks": [
       "src/integrations/mail",
+      "src/core/customFields",
       "src/core/graphql",
       "src/core/moduleManifest",
       "src/core/pagination",

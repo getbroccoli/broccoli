@@ -227,7 +227,7 @@ export function createTaskService({
 }
 
 /** The task, locked in `tx` so the first change wins, if the caller holds or asked for it. */
-async function lockVisible(
+export async function lockVisible(
   ctx: SecurityContext,
   tx: Tx,
   taskId: string,

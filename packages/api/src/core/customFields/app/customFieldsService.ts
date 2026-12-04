@@ -23,6 +23,7 @@ import {
   parseDeclarations,
   parseSent,
   personIds,
+  refusal,
   withSent,
 } from "../domain";
 
@@ -91,6 +92,7 @@ export function createCustomFields({
   modules: readonly DeclaringModule[];
 }): CustomFields {
   const declared = parseDeclarations(modules, hostsOf(recordTypes));
+  refuseUngrantableSensitive(declared, recordTypes);
   const records = createRecordHistoryReaderService(orm, recordTypes);
   // Served only once a load succeeded, so a refused start exposes none.
   let active: readonly CustomField[] = [];
@@ -174,6 +176,23 @@ function hostsOf(recordTypes: RecordTypeRegistry): CustomFieldHosts {
   );
 }
 
+/** Refuses a sensitive field on a record type with no permissions that could grant it, such as Task. */
+function refuseUngrantableSensitive(
+  fields: readonly CustomField[],
+  recordTypes: RecordTypeRegistry,
+): void {
+  const field = fields.find(
+    ({ sensitive, recordType }) => sensitive && !("permissions" in recordTypes[recordType]!),
+  );
+  if (field) {
+    throw refusal(
+      field.module,
+      field.id,
+      `is sensitive on ${field.on}, which grants no permissions`,
+    );
+  }
+}
+
 /** The stored sensitive fields declared ordinary now whose values some record or its history holds. */
 async function sensitiveFieldsWithValues(
   tx: Tx,
@@ -196,7 +215,8 @@ async function sensitiveFieldsWithValues(
 
 /**
  * The registration with its custom fields added when read, so they show only once a load
- * succeeded: each active ordinary field among the editable fields, and every stored one in its
+ * succeeded: each active ordinary field among the editable fields of a type whose records some
+ * callers change, and every stored one in its
  * history, a person among the references and a sensitive one hidden; history waits for the load.
  */
 function withCustomFields(
@@ -221,15 +241,19 @@ function withCustomFields(
       return new Set(known.flatMap(({ id, sensitive }) => (sensitive ? [historyField(id)] : [])));
     },
   };
-  if (!("permissions" in registration)) return merged;
+  const customIds = () => readableFields(activeFields()).map(({ id }) => id);
+  if (!("permissions" in registration)) {
+    if (!registration.editableIds) return merged;
+    return Object.defineProperty(merged, "editableFields", {
+      enumerable: true,
+      get: () => [...(registration.editableFields ?? []), ...customIds()],
+    });
+  }
   return Object.defineProperty(merged, "permissions", {
     enumerable: true,
     get: () => ({
       ...registration.permissions,
-      editableFields: [
-        ...registration.permissions.editableFields,
-        ...readableFields(activeFields()).map(({ id }) => id),
-      ],
+      editableFields: [...registration.permissions.editableFields, ...customIds()],
     }),
   });
 }

@@ -279,7 +279,7 @@ export function createModules(
       toolParts: moduleParts.map(({ agentTools }) => agentTools),
     }),
     ...optionalModules,
-    tasksModule({ orm: core.orm, tasks }),
+    tasksModule({ ...core, tasks, customFields }),
     processesModule({ logger: core.logger, processes }),
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),

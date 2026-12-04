@@ -51,6 +51,11 @@ export class Task implements Readonly<TaskFields> {
     return this.assigneeEmployeeId === employeeId || this.askedByEmployeeId === employeeId;
   }
 
+  /** Its assignee and the person who asked change its custom fields while it is to do. */
+  isEditableBy(employeeId: string): boolean {
+    return this.isVisibleTo(employeeId) && this.status === "to_do";
+  }
+
   /** Its assignee finishes it, whatever created it, with a result its form lists when it has one. */
   markDone(byEmployeeId: string, now: Date, result: TaskResult | null = null): Task {
     if (this.assigneeEmployeeId !== byEmployeeId) {
@@ -104,7 +109,7 @@ export class Task implements Readonly<TaskFields> {
   }
 
   /** Done and cancelled are final: nothing changes such a task again. */
-  private refuseClosed(): void {
+  refuseClosed(): void {
     if (this.status === "done") {
       throw new ApplicationError("CONFLICT", "This task is already done.");
     }

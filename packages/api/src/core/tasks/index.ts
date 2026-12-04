@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 
-import { taskRecordType, type TaskService } from "./app";
+import type { CustomFields } from "../customFields";
+import { createTaskFieldsService, taskRecordType, type TaskService } from "./app";
 import { createResolvers } from "./graphql";
 import type { BuiltInModuleManifest } from "../moduleManifest";
 
@@ -23,12 +24,19 @@ export type { Task } from "./domain";
 /** Work asked of people, and each person's My tasks. */
 export function tasksModule({
   orm,
+  transact,
+  logger,
   tasks,
-}: Pick<ModuleDependencies, "orm"> & { tasks: TaskService }): BuiltInModuleManifest {
+  customFields,
+}: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+  tasks: TaskService;
+  customFields: CustomFields;
+}): BuiltInModuleManifest {
+  const fields = createTaskFieldsService({ transact, logger, customFields });
   return {
     name: "tasks",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(tasks),
+    resolvers: createResolvers(tasks, fields, customFields),
     recordTypes: { task: taskRecordType(orm) },
   };
 }
