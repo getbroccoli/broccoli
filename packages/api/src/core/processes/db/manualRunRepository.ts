@@ -11,8 +11,8 @@ import { processRuns, runVisits } from "./processRunsTable";
 export interface ManualRunRepository {
   /**
    * The ids of the manual process keyed `<moduleId>/<key>` and of its published version holding
-   * this definition, each created the first time it is needed; the process stays locked until the
-   * transaction ends. Such a process has no active version, so the processes people turn on never list it.
+   * this definition, each created the first time it is needed; creating one locks the process until
+   * the transaction ends. Such a process has no active version, so the processes people turn on never list it.
    */
   retainDefinition(process: {
     key: string;
@@ -97,6 +97,14 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
   const orm = ormOf(db);
   return {
     async retainDefinition({ key, name, definition }) {
+      const matches = eq(processVersions.definition, sql`${JSON.stringify(definition)}::jsonb`);
+      // Without the process lock, so first saves of a stored definition do not wait on each other.
+      const [stored] = await orm
+        .select({ processId: processes.id, versionId: processVersions.id })
+        .from(processes)
+        .innerJoin(processVersions, eq(processVersions.processId, processes.id))
+        .where(and(eq(processes.key, key), matches));
+      if (stored) return stored;
       await orm
         .insert(processes)
         .values({ key, name, description: "" })
@@ -110,12 +118,7 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
       const [same] = await orm
         .select({ id: processVersions.id })
         .from(processVersions)
-        .where(
-          and(
-            eq(processVersions.processId, processId),
-            eq(processVersions.definition, sql`${JSON.stringify(definition)}::jsonb`),
-          ),
-        );
+        .where(and(eq(processVersions.processId, processId), matches));
       if (same) return { processId, versionId: same.id };
       const [latest] = await orm
         .select({ version: max(processVersions.version) })
