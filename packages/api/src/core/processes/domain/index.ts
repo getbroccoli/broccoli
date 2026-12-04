@@ -77,7 +77,6 @@ export {
   type CommittedOutcome,
   type OpenVisit,
   type PlannedChange,
-  type PlannedResult,
   type ResultOutcome,
   type ScreenRun,
   type ScreenRunStarter,
