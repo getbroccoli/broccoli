@@ -42,6 +42,19 @@ test("the driver sets the job status with their history attribution and a commit
   expect(fleet.events).toEqual([{ payload: { jobId, fields: ["status"] }, status: "done" }]);
 });
 
+test("a dispatcher can set the status of another driver's job", async ({ orm, seed }) => {
+  const fleet = await jobStatusAction(orm, seed);
+  const dispatcher = signedIn(orm, {
+    employeeId: (await seed.employee()).id,
+    grants: fleet.dispatcherGrants,
+  });
+  const jobId = await seedJob(orm, { reference: "J-1", driverId: fleet.driverId });
+
+  await fleet.setStatus(jobId, "driving", dispatcher);
+
+  expect(await jobRepository(orm).findByIds([jobId])).toMatchObject([{ status: "driving" }]);
+});
+
 test("an employee cannot set the status of a job they cannot read", async ({ orm, seed }) => {
   const fleet = await jobStatusAction(orm, seed);
   const jobId = await seedJob(orm, { reference: "J-1", driverId: (await seed.employee()).id });
@@ -91,10 +104,13 @@ async function jobStatusAction(orm: Orm, seed: TestSeed) {
   return {
     driverId,
     author,
+    dispatcherGrants: module.permissions.profiles!.find(
+      ({ key }) => key === "acme.fleet.DISPATCHER",
+    )!.grants,
     events,
     history: async (jobId: string) =>
       (await records.readHistory(SYSTEM, "acme.fleet.Job", jobId, {})).edges,
-    setStatus: async (jobId: string, status: "planned" | "driving" | "done") => {
+    setStatus: async (jobId: string, status: "planned" | "driving" | "done", caller = author) => {
       const action = module.processActions?.["acme.fleet.setJobStatus"];
       assert.isDefined(action, "Fleet must register acme.fleet.setJobStatus");
       const run = {
@@ -108,7 +124,7 @@ async function jobStatusAction(orm: Orm, seed: TestSeed) {
         action.run(SYSTEM, tx, {
           run,
           step: { key: "finish" },
-          author,
+          author: caller,
           cause,
           params: action.params.parse({ jobId, status }),
         }),
