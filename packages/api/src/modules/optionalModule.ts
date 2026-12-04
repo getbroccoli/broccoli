@@ -6,7 +6,11 @@ import type { Tx } from "@broccoli/sdk/db";
 import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
 import type { PerRequest } from "@broccoli/sdk/graphql";
 import type { ModuleDefinition, ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
-import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
+import type {
+  ManualProcessDeclaration,
+  PageDeclaration,
+  ProcessActionRegistrations,
+} from "@broccoli/sdk/processes";
 import type { RecordTypeRegistry, Records } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Tasks } from "@broccoli/sdk/tasks";
@@ -46,6 +50,8 @@ export interface OptionalModuleContribution extends ModuleManifest {
   processes?: readonly ManualProcessDeclaration[];
   /** The pages its processes' page steps show. */
   pages?: readonly PageDeclaration[];
+  /** The actions its process steps may run, by name. */
+  processActions?: ProcessActionRegistrations;
 }
 
 export interface ModuleParts {

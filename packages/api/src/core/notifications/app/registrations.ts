@@ -8,7 +8,7 @@ export interface NotifyParams {
   emailTemplateKey: string;
 }
 
-declare module "../../processes" {
+declare module "@broccoli/sdk/processes" {
   interface ProcessActions {
     "notifications.notify": NotifyParams;
   }

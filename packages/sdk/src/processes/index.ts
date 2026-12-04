@@ -8,3 +8,10 @@ export type {
   PageStepAfter,
   PageStepDeclaration,
 } from "./manualProcess";
+export type {
+  ProcessActionContext,
+  ProcessActionRegistration,
+  ProcessActionRegistrations,
+  ProcessActionRun,
+  ProcessActions,
+} from "./processActions";

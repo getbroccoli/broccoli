@@ -211,6 +211,9 @@ export function createModules(
     // The actions process steps may run, registered by the modules that own them.
     actions: collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
       notifications.actions,
+      ...optionalModules.flatMap((module) =>
+        module.processActions ? [module.processActions] : [],
+      ),
     ]),
   });
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.

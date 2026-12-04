@@ -4,6 +4,8 @@
 
 ```ts
 
+import { z } from 'zod';
+
 // @public
 export type ManualLayout = "with_navigation" | "full_screen";
 
@@ -62,6 +64,46 @@ export interface PageStepDeclaration {
     results?: readonly string[];
     values?: Readonly<Record<string, string>>;
 }
+
+// @public
+export interface ProcessActionContext<Params> {
+    // (undocumented)
+    params: Params;
+    run: ProcessActionRun;
+    // (undocumented)
+    step: {
+        key: string;
+    };
+}
+
+// @public
+export interface ProcessActionRegistration<Params> {
+    employeeFieldsOf?(params: unknown): string[];
+    // (undocumented)
+    params: z.ZodType<Params>;
+    run(ctx: SecurityContext, tx: Tx, context: ProcessActionContext<Params>): Promise<void>;
+}
+
+// @public
+export type ProcessActionRegistrations = { [Name in keyof ProcessActions]?: ProcessActionRegistration<ProcessActions[Name]>; };
+
+// @public
+export interface ProcessActionRun {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    recordId: string;
+    recordType: string;
+    subjectEmployeeId: string | null;
+    triggerEvent: {
+        id: string;
+        type: string;
+        payload: unknown;
+    } | null;
+}
+
+// @public
+export interface ProcessActions {}
 
 // (No @packageDocumentation comment for this package)
 
