@@ -50,7 +50,7 @@ test("the unlinked starter resumes the returned page from storage and finishes i
   const { needsYou } = await taskService(orm).listMyTasks(run.holder);
   const createdId = needsYou[0]!.id;
   const rebuilt = screenRunProcess(orm, run.starter, { processes: [returnProcess] });
-  expect(await rebuilt.service.resumeScreenRun(run.starter, run.id)).toMatchObject({
+  expect(await rebuilt.service.resumeScreenRun(run.starter, dispatchRun(run.id))).toMatchObject({
     screenRun: {
       id: run.id,
       process: { id: "example/dispatch" },
@@ -64,7 +64,7 @@ test("the unlinked starter resumes the returned page from storage and finishes i
           me: null,
           steps: {
             start: { values: {} },
-            pick: { values: { person: run.holder.user!.employeeId } },
+            pick: { values: { person: null } },
             create: { values: { recordId: createdId } },
           },
         },
@@ -103,7 +103,7 @@ test("the unlinked starter resumes the returned page from storage and finishes i
 
 test("the starter waits while another person holds the page task", async ({ orm, seed }) => {
   const run = await noEmployeeHandOff(orm, seed);
-  expect(await run.service.resumeScreenRun(run.starter, run.id)).toEqual({
+  expect(await run.service.resumeScreenRun(run.starter, dispatchRun(run.id))).toEqual({
     screenRun: null,
     waiting: true,
     nextTaskId: null,
@@ -114,7 +114,7 @@ test("the starter waits while another person holds the page task", async ({ orm,
 test("a starter waiting on their own task receives its id", async ({ orm, seed }) => {
   const run = await assignedPageProcess(orm, seed, { assignee: { kind: "subject" } });
   const { id, taskId } = await run.handOff();
-  expect(await run.service.resumeScreenRun(run.starter, id)).toEqual({
+  expect(await run.service.resumeScreenRun(run.starter, dispatchRun(id))).toEqual({
     screenRun: null,
     waiting: true,
     nextTaskId: taskId,
@@ -128,8 +128,10 @@ test("the previous task holder cannot resume or answer the starter's returned pa
 }) => {
   const run = await noEmployeeHandOff(orm, seed);
   await run.returnPage();
-  await expect(run.service.resumeScreenRun(run.holder, run.id)).rejects.toMatchObject(notFound);
-  await run.service.resumeScreenRun(run.starter, run.id);
+  await expect(run.service.resumeScreenRun(run.holder, dispatchRun(run.id))).rejects.toMatchObject(
+    notFound,
+  );
+  await run.service.resumeScreenRun(run.starter, dispatchRun(run.id));
   await expect(
     run.service.submitScreenRunResult(run.holder, {
       screenRunId: run.id,
@@ -150,8 +152,14 @@ test("resuming a live run returns its current page and selections", async ({ orm
   const subject = starter.user!.employeeId;
   const { id } = await run.start(subject);
   const { screenRun } = await run.answer(id, 1, "open", { picked: subject });
-  expect(screenRun).toMatchObject({ page: { visit: 2, stepKey: "review" } });
-  expect(await run.service.resumeScreenRun(starter, id)).toEqual({
+  expect(screenRun).toMatchObject({
+    page: {
+      visit: 2,
+      stepKey: "review",
+      stateJson: { steps: { pick: { values: { person: subject } } } },
+    },
+  });
+  expect(await run.service.resumeScreenRun(starter, dispatchRun(id))).toEqual({
     screenRun,
     waiting: false,
     nextTaskId: null,
@@ -170,7 +178,7 @@ test.for(["finished", "cancelled"] as const)(
     if (status === "finished") await run.answer(id, 4, "finish");
     else await run.service.closeScreenRun(starter, id);
     expect(await run.read(id)).toMatchObject({ status });
-    expect(await run.service.resumeScreenRun(starter, id)).toEqual({
+    expect(await run.service.resumeScreenRun(starter, dispatchRun(id))).toEqual({
       screenRun: null,
       waiting: false,
       nextTaskId: null,
@@ -184,9 +192,57 @@ test.for(["00000000-0000-4000-8000-000000000001", "malformed"])(
   async (id, { orm, seed }) => {
     const starter = await screenRunPerson(orm, seed);
     const { service } = screenRunProcess(orm, starter);
-    await expect(service.resumeScreenRun(starter, id)).rejects.toMatchObject(notFound);
+    await expect(service.resumeScreenRun(starter, dispatchRun(id))).rejects.toMatchObject(notFound);
   },
 );
+
+test("resuming a run during its pending save asks the starter to retry", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const starter = await screenRunPerson(orm, seed);
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const run = screenRunProcess(orm, starter, {
+    transact: async (work) => {
+      entered.resolve();
+      await release.promise;
+      return transact(work);
+    },
+  });
+  const id = await run.openReview();
+  const save = run.answer(id, 2, "save");
+  try {
+    await Promise.race([entered.promise, save]);
+    await expect(run.service.resumeScreenRun(starter, dispatchRun(id))).rejects.toMatchObject({
+      code: "UNAVAILABLE",
+      message: "This page is still being saved: try again shortly.",
+    });
+  } finally {
+    release.resolve();
+    await save;
+  }
+});
+
+test("resuming a run under another declared process is refused", async ({ orm, seed }) => {
+  const starter = await screenRunPerson(orm, seed);
+  const process = {
+    ...dispatch,
+    subject: { recordType: "example" },
+    steps: [{ kind: "page", key: "review", page: "review", results: ["finish"] } as const],
+  };
+  const run = screenRunProcess(orm, starter, {
+    processes: [process, { ...process, key: "other" }],
+  });
+  const { id } = await run.start();
+  expect(await run.service.resumeScreenRun(starter, dispatchRun(id))).toMatchObject({
+    screenRun: { id },
+  });
+  await expect(
+    run.service.resumeScreenRun(starter, { moduleId: "example", processKey: "other", id }),
+  ).rejects.toMatchObject(notFound);
+});
 
 const notFound = {
   name: "ApplicationError",
@@ -251,4 +307,8 @@ async function noEmployeeHandOff(orm: Orm, seed: TestSeed) {
       state: { picked: employee.id },
     });
   return { ...run, id, starter, holder, taskId: task.id, returnPage };
+}
+
+function dispatchRun(id: string) {
+  return { moduleId: "example", processKey: dispatch.key, id };
 }

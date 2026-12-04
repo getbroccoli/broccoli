@@ -70,7 +70,9 @@ test("another employee cannot resume or read the run or answer the manager's fir
   assert(typeof id === "string", "Starting the assigned page returns the stored run id");
   const { needsYou } = await run.tasks.listMyTasks(run.manager);
   expect(needsYou).toHaveLength(1);
-  await expect(run.service.resumeScreenRun(other, id)).rejects.toMatchObject({
+  await expect(
+    run.service.resumeScreenRun(other, { moduleId: "example", processKey: "dispatch", id }),
+  ).rejects.toMatchObject({
     code: "NOT_FOUND",
     message: "There is no such screen run.",
   });
@@ -96,7 +98,13 @@ test("the starter waits when resuming the first visit held by their manager", as
   const run = await firstPageProcess(orm, seed);
   const { endedScreenRunId: id } = await run.start();
   assert(typeof id === "string", "Starting the assigned page returns the stored run id");
-  expect(await run.service.resumeScreenRun(run.starter, id)).toEqual({
+  expect(
+    await run.service.resumeScreenRun(run.starter, {
+      moduleId: "example",
+      processKey: "dispatch",
+      id,
+    }),
+  ).toEqual({
     screenRun: null,
     waiting: true,
     nextTaskId: null,

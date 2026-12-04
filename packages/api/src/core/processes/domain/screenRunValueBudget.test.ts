@@ -1,7 +1,7 @@
 import { assert, expect, it } from "vitest";
 
 import type { CheckedPageStep } from "./checkManualProcesses";
-import { createScreenRuns } from "./index";
+import { createScreenRuns, newScreenRun } from "./index";
 
 it("counts a kept value's name even when its value is null", () => {
   const runs = createScreenRuns(clock);
@@ -38,6 +38,27 @@ it("counts an action-created id a continuing run keeps toward its value budget",
     state: { picked: "y".repeat(256) },
   });
   expect(next.outcome).toBe("value_limit_reached");
+});
+
+it("accepts an empty answer after resume when exactly two bytes remain", () => {
+  const runs = createScreenRuns(clock);
+  const empty = { ...board, key: "empty", values: {}, next: { finish: null } };
+  const jobId = "x".repeat(128 * 1024 - JSON.stringify({ jobId: "" }).length - 2);
+  const visitedAt = clock.now();
+  const stored = newScreenRun(
+    ana,
+    [board, empty],
+    null,
+    [
+      { number: 1, step: board, result: "open", values: { jobId }, visitedAt },
+      { number: 2, step: empty, result: null, values: {}, visitedAt },
+    ],
+    true,
+  );
+  runs.resume("run", stored);
+  expect(runs.giveResult("ana", "run", { visit: 2, result: "finish", state: {} }).outcome).toBe(
+    "change_planned",
+  );
 });
 
 const ana = { userId: "ana", employeeId: null };

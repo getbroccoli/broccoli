@@ -1,16 +1,15 @@
-import { sql, type Orm } from "@broccoli/sdk/db";
-import type { PublishedEvent } from "@broccoli/sdk/events";
-import { z } from "zod";
+import { sql } from "@broccoli/sdk/db";
 
 import {
   expect,
   screenRunPerson,
-  screenRunProcess,
+  ADMIN,
+  employeeServices,
+  assignedPageProcess,
+  eventPageProcess,
+  lockWait,
   SYSTEM,
-  taskService,
   test,
-  testTransactor,
-  type TestSeed,
 } from "#test/support";
 import { processRepository } from "../db";
 
@@ -133,56 +132,72 @@ test("starting event runs requires the system caller", async ({ orm, seed, trans
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
-async function eventPageProcess(orm: Orm, seed: TestSeed) {
-  const subject = (await seed.employee()).id;
-  const manager = await screenRunPerson(orm, seed);
-  const { service } = screenRunProcess(orm, manager, {
-    processes: [
-      {
-        key: "review",
-        trigger: { kind: "on_event", event: "example.happened" },
-        subject: { recordType: "example" },
-        steps: [
-          {
-            kind: "page",
-            key: "review",
-            page: "review",
-            assignee: { kind: "record_employee", field: "manager" },
-            results: ["done"],
-          },
-        ],
-      },
-    ],
-    triggeringEvents: {
-      "example.happened": {
-        recordType: "example",
-        recordIds: (payload: unknown) => [z.object({ id: z.string() }).parse(payload).id],
-        payloadFor: (payload: unknown) => payload,
-      },
-    },
+test("concurrent first events commit one run and one task for the record", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const run = await eventPageProcess(orm, seed);
+  await run.publish(); // Retain the definition before either event finds an assignee.
+  await seed.manager(run.subject, run.manager.user!.employeeId);
+  const wait = lockWait(orm);
+  const first = transact(async (tx) => {
+    await run.service.startRunsOnEvents(SYSTEM, tx, [run.event()]);
+    await wait.hold(tx);
   });
-  let sequence = 0;
-  const event = (): PublishedEvent => ({
-    id: `event-${++sequence}`,
-    type: "example.happened",
-    payload: { id: subject },
+  const results = await wait.during(first, run.publish);
+  const runs = await orm.execute(sql`select status, record_id from process_runs`);
+  const tasks = await orm.execute(sql`select status, assignee_employee_id from tasks`);
+  expect(runs.rows).toEqual([{ status: "in_progress", record_id: run.subject }]);
+  expect(tasks.rows).toEqual([
+    { status: "to_do", assignee_employee_id: run.manager.user!.employeeId },
+  ]);
+  for (const result of results) if (result.status === "rejected") throw result.reason;
+});
+
+test("a later event replaces a deleted holder's task on the same visit", async ({ orm, seed }) => {
+  const run = await eventPageProcess(orm, seed);
+  await seed.manager(run.subject, run.manager.user!.employeeId);
+  await run.publish();
+  const [visit] = await run.openVisits();
+  await employeeServices(orm).deleteEmployee(ADMIN, { id: run.manager.user!.employeeId! });
+  expect((await orm.execute(sql`select id from tasks`)).rows).toEqual([]);
+  const next = await screenRunPerson(orm, seed, "next@example.com");
+  await seed.manager(run.subject, next.user!.employeeId);
+  await run.publish();
+  const { needsYou } = await run.tasks.listMyTasks(next);
+  expect(needsYou).toMatchObject([{ status: "to_do" }]);
+  expect(await run.openVisits()).toEqual([{ ...visit, task_id: needsYou[0]!.id }]);
+  expect(await processRepository(orm).findRun(visit!.id)).toMatchObject({ status: "in_progress" });
+});
+
+test("the idle check cancels a manual run after its task holder is deleted", async ({
+  orm,
+  seed,
+}) => {
+  let now = new Date("2026-12-01T10:00:00Z");
+  const run = await assignedPageProcess(orm, seed, { now: () => now });
+  const { id } = await run.handOff();
+  await employeeServices(orm).deleteEmployee(ADMIN, { id: run.manager.user!.employeeId! });
+  expect((await orm.execute(sql`select id from tasks`)).rows).toEqual([]);
+  now = new Date("2026-12-03T10:00:00Z");
+  await run.service.cancelIdleRuns(SYSTEM);
+  expect(await run.read(id)).toMatchObject({ status: "cancelled" });
+});
+
+test("an action after a task answer receives the event that started the run", async ({
+  orm,
+  seed,
+}) => {
+  const run = await eventPageProcess(orm, seed);
+  await seed.manager(run.subject, run.manager.user!.employeeId);
+  const event = await run.publish();
+  const [visit] = await run.openVisits();
+  await run.service.submitTaskPageResult(run.manager, {
+    taskId: visit!.task_id,
+    visit: 1,
+    result: "done",
+    state: {},
   });
-  return {
-    subject,
-    manager,
-    service,
-    tasks: taskService(orm),
-    event,
-    publish: async () => {
-      const published = event();
-      await testTransactor(orm)((tx) => service.startRunsOnEvents(SYSTEM, tx, [published]));
-      return published;
-    },
-    openVisits: async () =>
-      (
-        await orm.execute<{ id: string; visit: number; task_id: string }>(sql`
-      select run_id as id, visit, task_id from process_run_visits where result is null order by visit
-    `)
-      ).rows,
-  };
-}
+  expect(run.actionEvents).toEqual([event]);
+});

@@ -72,6 +72,7 @@ function assignedSteps(assignee: AssigneeRule) {
       kind: "page",
       page: "review",
       assignee: { kind: "workspace_owner" },
+      results: ["finish"],
       after: [{ step: "approve", when: { result: "delegate" } }],
     },
   ] as const;

@@ -14,6 +14,7 @@ import {
   expect,
   expectBlockedBy,
   fleetModule,
+  lockWait,
   recordsHandle,
   seedJob,
   signedIn,
@@ -82,6 +83,56 @@ test("reassigning a job commits when its driver finishes the journey at the same
   `);
   expect(open.rows.length).toBeLessThanOrEqual(1);
   for (const task of open.rows) expect(task.assignee_employee_id).toBe(next.id);
+});
+
+test("reassignment after a driver's pending problem answer gives the new driver one Journey task", async ({
+  orm,
+  seed,
+}) => {
+  const fleet = await openReassignment(orm, seed);
+  const next = await seed.employee();
+  const wait = lockWait(orm);
+  fleet.beforeCommit.subscribe(async (tx, events) => {
+    if (
+      events.some(
+        (event) => event.type === "tasks.task_status_changed" && event.payload.to === "done",
+      )
+    ) {
+      await wait.hold(tx);
+    }
+    await fleet.service.refuseDonePageTasks(tx, events);
+    await fleet.service.startRunsOnEvents(SYSTEM, tx, events);
+  });
+  const results = await wait.during(
+    fleet.service.submitTaskPageResult(fleet.driver, {
+      taskId: fleet.taskId,
+      visit: 1,
+      result: "problem",
+      state: {},
+    }),
+    () => fleet.giveResult(3, "save", { form: { driver: next.id } }),
+  );
+  const runs = await orm.execute(
+    sql`select status from process_runs where record_id = ${fleet.jobId} and start_cause = 'started_on_event' order by status`,
+  );
+  const tasks = await orm.execute(
+    sql`select assignee_employee_id from tasks where record_id = ${fleet.jobId} and type = 'process_page_to_do' and status = 'to_do'`,
+  );
+  for (const result of results) if (result.status === "rejected") throw result.reason;
+  expect.soft(tasks.rows).toEqual([{ assignee_employee_id: next.id }]);
+  expect(runs.rows).toEqual([{ status: "finished" }, { status: "in_progress" }]);
+});
+
+test("reassignment updates the open Journey run's subject employee", async ({ orm, seed }) => {
+  const fleet = await openReassignment(orm, seed);
+  const next = await seed.employee();
+  fleet.beforeCommit.subscribe((tx, events) => fleet.service.startRunsOnEvents(SYSTEM, tx, events));
+  await fleet.giveResult(3, "save", { form: { driver: next.id } });
+  const runs =
+    await orm.execute(sql`select r.subject_employee_id, t.assignee_employee_id from process_runs r
+    join process_run_visits v on v.run_id = r.id join tasks t on t.id = v.task_id
+    where r.record_id = ${fleet.jobId} and r.status = 'in_progress' and t.status = 'to_do'`);
+  expect(runs.rows).toEqual([{ subject_employee_id: next.id, assignee_employee_id: next.id }]);
 });
 
 async function openReassignment(orm: Orm, seed: TestSeed) {

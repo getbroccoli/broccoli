@@ -87,7 +87,7 @@ export function screenRunProcess(
   const employees = employeesHandle(orm);
   const people = createPeopleAdapter({ employees });
   const employee = employeeRecordType(orm);
-  const recordTypes: RecordTypeRegistry = {
+  const types = {
     task: taskRecordType(orm),
     example: {
       ...employee,
@@ -123,6 +123,10 @@ export function screenRunProcess(
         },
       },
     },
+  } satisfies RecordTypeRegistry;
+  const recordTypes: RecordTypeRegistry = {
+    ...types,
+    employee: { ...employee, port: types.example.port },
   };
   const last = changes.at(-1);
   const steps = [

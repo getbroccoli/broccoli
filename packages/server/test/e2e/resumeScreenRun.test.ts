@@ -11,7 +11,7 @@ fleetTest("the starter can resume an open Dispatch page through GraphQL", async 
       error { __typename ... on NotFoundError { message } }
     } }
   }`,
-    { input: { id } },
+    { input: { moduleId: "acme.fleet", processKey: "dispatch", id } },
   );
   expect(await response.json()).toEqual({
     data: {
@@ -24,6 +24,27 @@ fleetTest("the starter can resume an open Dispatch page through GraphQL", async 
           error: null,
         },
       },
+    },
+  });
+});
+
+fleetTest("resuming an unknown run returns a NotFoundError and null waiting", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const response = await browser.graphql(
+    `mutation($input: ScreenRunResumeInput!) {
+      processes { resumeScreenRun(input: $input) { waiting error { __typename } } }
+    }`,
+    {
+      input: {
+        moduleId: "acme.fleet",
+        processKey: "dispatch",
+        id: "00000000-0000-4000-8000-000000000001",
+      },
+    },
+  );
+  expect(await response.json()).toEqual({
+    data: {
+      processes: { resumeScreenRun: { waiting: null, error: { __typename: "NotFoundError" } } },
     },
   });
 });

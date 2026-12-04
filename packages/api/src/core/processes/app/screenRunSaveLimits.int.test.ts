@@ -72,36 +72,86 @@ test.for(["terminal", "continuing"] as const)(
   },
 );
 
-test("asks the person to retry when twenty saves are pending", async ({ orm, seed, transact }) => {
-  const person = await screenRunPerson(orm, seed);
-  const release = Promise.withResolvers<void>();
-  let entered: (() => void) | undefined;
-  const run = screenRunProcess(orm, person, {
-    transact: async (work) => {
-      if (!entered) return transact(work);
-      entered();
-      entered = undefined;
-      await release.promise;
-      throw new Error("Pending test transaction released");
-    },
-  });
-  const saves: Promise<unknown>[] = [];
-  try {
-    for (let i = 0; i < 20; i++) {
-      const id = await run.openReview(null, null);
-      const waiting = Promise.withResolvers<void>();
-      entered = waiting.resolve;
-      const save = run.answer(id, 2, "save");
-      saves.push(save);
-      await Promise.race([waiting.promise, save]);
-    }
-    const id = await run.openReview(null, null);
-    await expect(run.answer(id, 2, "save")).rejects.toMatchObject({
-      code: "UNAVAILABLE",
-      message: "Too many saves are still going: try again shortly.",
+test.for(["a screen answer", "a task answer", "an assigned start"] as const)(
+  "asks the person to retry %s when twenty saves are pending",
+  async (operation, { orm, seed, transact }) => {
+    const person = await screenRunPerson(orm, seed);
+    const subject = person.user!.employeeId!;
+    await seed.manager(subject, (await seed.employee()).id);
+    const release = Promise.withResolvers<void>();
+    let entered: (() => void) | undefined;
+    const review = { kind: "page", key: "review", page: "review", results: ["finish"] } as const;
+    const process = { ...dispatch, subject: { recordType: "example" } };
+    const run = screenRunProcess(orm, person, {
+      processes: [
+        {
+          ...process,
+          steps: [
+            { ...review, key: "start", results: ["save", "send"] },
+            {
+              ...review,
+              after: [{ step: "start", when: { result: "send" } }],
+              assignee: { kind: "subject" },
+            },
+            {
+              kind: "action",
+              key: "save",
+              after: [{ step: "start", when: { result: "save" } }],
+              action: { name: "test.note", params: { note: "Saved" } },
+            },
+          ],
+        },
+        { ...process, key: "give", steps: [{ ...review, assignee: { kind: "subjects_manager" } }] },
+      ],
+      transact: async (work) => {
+        if (!entered) return transact(work);
+        entered();
+        entered = undefined;
+        await release.promise;
+        throw new Error("Pending test transaction released");
+      },
     });
-  } finally {
-    release.resolve();
-    await Promise.allSettled(saves);
-  }
-});
+    const initial = await run.start(subject);
+    const { nextTaskId } = await run.answer(initial.id, 1, "send");
+    assert.exists(nextTaskId);
+    const saves: Promise<unknown>[] = [];
+    try {
+      for (let i = 0; i < 20; i++) {
+        const { id } = await run.start();
+        const waiting = Promise.withResolvers<void>();
+        entered = waiting.resolve;
+        const save = run.answer(id, 1, "save");
+        saves.push(save);
+        await Promise.race([waiting.promise, save]);
+      }
+      const refusal = {
+        code: "UNAVAILABLE",
+        message: "Too many saves are still going: try again shortly.",
+      };
+      if (operation === "an assigned start") {
+        await expect(
+          run.service.startScreenRun(person, {
+            moduleId: "example",
+            processKey: "give",
+            recordId: subject,
+          }),
+        ).rejects.toMatchObject(refusal);
+      } else if (operation === "a task answer") {
+        await expect(
+          run.service.submitTaskPageResult(person, {
+            taskId: nextTaskId,
+            visit: 2,
+            result: "finish",
+            state: {},
+          }),
+        ).rejects.toMatchObject(refusal);
+      } else {
+        const { id } = await run.start();
+        await expect(run.answer(id, 1, "save")).rejects.toMatchObject(refusal);
+      }
+    } finally {
+      release.resolve();
+      await Promise.allSettled(saves);
+    }
+  },
+);

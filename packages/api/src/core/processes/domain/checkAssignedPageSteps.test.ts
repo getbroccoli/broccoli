@@ -5,7 +5,7 @@ import type {
   ProcessDeclaration,
 } from "@broccoli/sdk/processes";
 
-import { boardStep, dispatch, fleet, jobStep } from "#test/support";
+import { board, boardStep, dispatch, fleet, jobStep } from "#test/support";
 import { checkManualProcesses } from "./index";
 
 it("allows Dispatch to hand the job to its driver and return to the unassigned board", () => {
@@ -70,6 +70,28 @@ it("requires a manual process assigning a record field to name its subject", () 
   );
 });
 
+it("refuses an assigned page without a result to finish its task", () => {
+  expect(() => check({ ...journey, steps: [{ ...page, page: "quiet", results: [] }] })).toThrow(
+    refusal("step journey has no result, which its task needs to be done"),
+  );
+});
+
+it("refuses a resultless page reached after an assigned page", () => {
+  const steps = [
+    { ...page, key: "assigned" },
+    { ...page, page: "quiet", assignee: undefined, after: ["assigned"], results: [] },
+  ];
+  expect(() => check({ ...dispatch, key: journey.key, steps })).toThrow(
+    refusal("step journey has no result, which its task needs to be done"),
+  );
+});
+
+it("allows a menu page without results", () => {
+  expect(
+    check({ ...dispatch, steps: [{ ...page, page: "quiet", assignee: undefined, results: [] }] }),
+  ).toHaveLength(1);
+});
+
 const driver = { kind: "record_employee", field: "driver" } as const;
 const page = {
   kind: "page",
@@ -87,7 +109,15 @@ const journey: EventProcessDeclaration = {
 
 function check(process: ProcessDeclaration) {
   return checkManualProcesses(
-    [fleet({ processes: [process] })],
+    [
+      {
+        ...fleet({ processes: [process] }),
+        pages: [
+          ...fleet().pages!,
+          { ...board({ type: "Button", props: { label: "Close" } }), id: "quiet" },
+        ],
+      },
+    ],
     {},
     {
       "acme.fleet.job_updated": {

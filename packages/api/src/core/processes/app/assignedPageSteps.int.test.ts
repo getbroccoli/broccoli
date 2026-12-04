@@ -2,6 +2,9 @@ import { sql } from "@broccoli/sdk/db";
 
 import {
   assignedPageProcess,
+  dispatch,
+  screenRunPerson,
+  screenRunProcess,
   EXAMPLE_RECORD,
   expect,
   recordHistory,
@@ -129,4 +132,46 @@ test("the idle check leaves a two-day-old run with an open task in progress", as
   expect(await run.service.cancelIdleRuns(SYSTEM)).toBe(0);
   expect(await run.read(id)).toMatchObject({ status: "in_progress" });
   expect(await run.tasks.readTask(run.starter, taskId)).toMatchObject({ status: "to_do" });
+});
+
+test("a hand-off refuses a selection the starter cannot read even when no action uses it", async ({
+  orm,
+  seed,
+}) => {
+  const starter = await screenRunPerson(orm, seed);
+  const holder = await seed.employee();
+  const subject = starter.user!.employeeId!;
+  await seed.manager(subject, holder.id);
+  const run = screenRunProcess(orm, starter, {
+    processes: [
+      {
+        ...dispatch,
+        subject: { recordType: "example" },
+        steps: [
+          {
+            kind: "page",
+            key: "pick",
+            page: "board",
+            values: { person: "/picked" },
+            results: ["send"],
+          },
+          {
+            kind: "page",
+            key: "review",
+            page: "review",
+            after: ["pick"],
+            assignee: { kind: "subjects_manager" },
+            results: ["finish"],
+          },
+        ],
+      },
+    ],
+  });
+  const { id } = await run.start(subject);
+  await expect.soft(run.answer(id, 1, "send", { picked: holder.id })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "A value is not an id of its record type.",
+  });
+  expect(await run.read(id)).toBeNull();
+  expect((await orm.execute(sql`select id from tasks`)).rows).toEqual([]);
 });

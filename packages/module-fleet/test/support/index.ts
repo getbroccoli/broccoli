@@ -13,6 +13,7 @@ export {
   employeeServices,
   expect,
   expectBlockedBy,
+  lockWait,
   processService,
   recordsHandle,
   seedProcess,

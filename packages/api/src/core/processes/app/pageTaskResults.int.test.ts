@@ -1,5 +1,7 @@
 import {
   assignedPageProcess,
+  dispatch,
+  taskService,
   createEventBus,
   createLogger,
   EXAMPLE_RECORD,
@@ -14,7 +16,7 @@ import {
 
 const alreadyAnswered = { code: "CONFLICT", message: "This page has already been answered." };
 
-test("the holder sees the assigned page with the subject and prior steps' values", async ({
+test("the holder sees the assigned page with unreadable earlier selections cleared", async ({
   orm,
   seed,
 }) => {
@@ -31,7 +33,7 @@ test("the holder sees the assigned page with the subject and prior steps' values
       stateJson: {
         run: { subject: run.subject },
         me: run.manager.user!.employeeId,
-        steps: { pick: { values: { person: run.subject } }, review: { values: {} } },
+        steps: { pick: { values: { person: null } }, review: { values: {} } },
       },
     },
   });
@@ -234,6 +236,49 @@ test("an ordinary to-do has no task page to open or answer", async ({ orm, seed 
     service.submitTaskPageResult(person, { taskId: task.id, ...finish }),
   ).rejects.toMatchObject(notFound);
 });
+
+test("the holder keeps a readable earlier selection", async ({ orm, seed }) => {
+  const run = await assignedPageProcess(orm, seed, { assignee: { kind: "subject" } });
+  const { taskId } = await run.handOff();
+  expect(await run.service.readTaskPage(run.starter, taskId)).toMatchObject({
+    page: { stateJson: { steps: { pick: { values: { person: run.subject } } } } },
+  });
+});
+
+test.for(["menu", "employee link"] as const)(
+  "an employee process task preserves its subject when opened from the %s",
+  async (source, { orm, seed }) => {
+    const starter = await screenRunPerson(orm, seed);
+    const holder = await screenRunPerson(orm, seed, "manager@example.com");
+    await seed.manager(starter.user!.employeeId!, holder.user!.employeeId);
+    const run = screenRunProcess(orm, starter, {
+      processes: [
+        {
+          ...dispatch,
+          subject: { recordType: "employee" },
+          steps: [
+            { kind: "page", key: "pick", page: "review", results: ["send"] },
+            {
+              kind: "page",
+              key: "review",
+              page: "review",
+              after: ["pick"],
+              assignee: { kind: "subjects_manager" },
+              results: ["finish"],
+            },
+          ],
+        },
+      ],
+    });
+    const recordId = source === "menu" ? null : starter.user!.employeeId;
+    const { id } = await run.start(recordId);
+    await run.answer(id, 1, "send");
+    const [task] = (await taskService(orm).listMyTasks(holder)).needsYou;
+    expect(await run.service.readTaskPage(holder, task!.id)).toMatchObject({
+      page: { stateJson: { run: { subject: recordId } } },
+    });
+  },
+);
 
 const finish = { visit: 3, result: "finish", state: { picked: null } };
 const notFound = { code: "NOT_FOUND", message: "No task has this id." };
