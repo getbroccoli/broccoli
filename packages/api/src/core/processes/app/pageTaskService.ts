@@ -72,6 +72,7 @@ export interface PageTaskServiceDependencies {
     step: CheckedPageStep,
     visit: number,
     state: PageState,
+    subjectRecordType: string | null,
   ) => Promise<OpenedScreenRun["page"]>;
   /** The open screen runs, which count a person's saves on their way. */
   screenRuns: ScreenRuns;
@@ -91,7 +92,13 @@ export function createPageTaskService(dependencies: PageTaskServiceDependencies)
       return {
         taskId,
         process: manualProcessOf(found.process),
-        page: await pageOf(ctx, open.step, open.number, currentPageState(found.run)),
+        page: await pageOf(
+          ctx,
+          open.step,
+          open.number,
+          currentPageState(found.run),
+          found.stored.recordType,
+        ),
       };
     },
     submitTaskPageResult: async (ctx, given) => {

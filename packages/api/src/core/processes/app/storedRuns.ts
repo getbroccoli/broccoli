@@ -30,7 +30,8 @@ export async function subjectOf(
 /**
  * Processes first, as a workspace reset takes them before tasks and employments: an answered task's
  * own; and, when actions run, the event-started ones, whose runs the actions' events move in this
- * transaction after the employments it holds. Actions' saves take turns on those; others share.
+ * transaction after the employments it holds, with its own on a first save, which may lock it to
+ * keep a new version. Actions' saves take turns on those; others share.
  */
 export async function holdProcesses(
   processes: readonly CheckedManualProcess[],
@@ -38,11 +39,12 @@ export async function holdProcesses(
   process: CheckedManualProcess,
   change: PlannedChange,
 ): Promise<void> {
-  const own = change.answeredTaskId ? [`${process.moduleId}/${process.key}`] : [];
+  const key = `${process.moduleId}/${process.key}`;
   if (change.actions.length === 0) {
-    await manualRunRepository(tx).holdProcesses(own, "share");
+    await manualRunRepository(tx).holdProcesses(change.answeredTaskId ? [key] : [], "share");
     return;
   }
+  const own = change.answeredTaskId || !change.stored ? [key] : [];
   const started = processes.filter(({ eventTrigger }) => eventTrigger);
   const keys = [...own, ...started.map(({ moduleId, key }) => `${moduleId}/${key}`)];
   await manualRunRepository(tx).holdProcesses(keys, "no key update");

@@ -44,6 +44,7 @@ export function createPageViews(
     step: CheckedPageStep,
     visit: number,
     state: PageState,
+    subjectRecordType: string | null,
   ): Promise<OpenedScreenRun["page"]> => ({
     visit,
     stepKey: step.key,
@@ -54,12 +55,13 @@ export function createPageViews(
       recordTypes(),
       bindingsOf(processOf.get(step)!.steps),
       state,
+      subjectRecordType,
     ),
   });
   const opened = async (ctx: SecurityContext, visit: OpenVisit): Promise<OpenedScreenRun> => ({
     id: visit.screenRunId,
     process: manualProcessOf(processOf.get(visit.step)!),
-    page: await pageOf(ctx, visit.step, visit.number, visit.state),
+    page: await pageOf(ctx, visit.step, visit.number, visit.state, visit.subjectRecordType),
   });
   return { pageOf, opened };
 }
@@ -120,8 +122,8 @@ export function rebuiltRun(
   const open = visits.at(-1);
   if (!open || open.result !== null || !("page" in open.step)) return null;
   // A run about no record is about its starter, which its pages do not show as the subject.
-  const subjectId = stored.subjectIsStarter ? null : stored.recordId;
-  return newScreenRun(starter, steps, subjectId, visits, true);
+  const subject = stored.subjectIsStarter ? null : stored;
+  return newScreenRun(starter, steps, subject, visits, true);
 }
 
 export type MoveOutcome = Exclude<ResultOutcome, { outcome: "change_planned" }> | CommittedOutcome;

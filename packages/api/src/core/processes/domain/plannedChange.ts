@@ -1,6 +1,6 @@
 import type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./checkManualProcesses";
 import { missingFormValue } from "./actionParams";
-import { actionVisitBytesOf, bytesOf, valuesOf } from "./pageValues";
+import { actionVisitBytesOf, bytesOf, type StepValues, valuesOf } from "./pageValues";
 import { isActionStep } from "./pageSteps";
 import type {
   GivenResult,
@@ -9,7 +9,6 @@ import type {
   ScreenRun,
   ScreenRunsDependencies,
   ScreenRunStarter,
-  StepValues,
   StoredVisit,
   Visit,
 } from "./screenRuns";
@@ -160,6 +159,7 @@ export function applyCommittedChange(
   run: ScreenRun,
   change: PlannedChange,
   created: ReadonlyMap<number, string>,
+  subjectRecordType: string,
   at: Date,
 ): void {
   run.planned = false;
@@ -169,7 +169,9 @@ export function applyCommittedChange(
   run.retainedBytes += bytesOf(answered!.values) + actionVisitBytesOf(change.actions, created);
   for (const { visit, step } of change.actions) {
     const recordId = created.get(visit);
-    if (recordId && run.subjectId === null) run.subjectId = recordId;
+    if (recordId && run.subjectId === null) {
+      Object.assign(run, { subjectId: recordId, subjectRecordType });
+    }
     // An action step shows no page; its visit only carries what it created to later steps.
     run.visits.push({
       number: visit,

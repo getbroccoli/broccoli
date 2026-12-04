@@ -1,7 +1,17 @@
 import { stateValueAt } from "@broccoli/web-sdk/pages";
 
 import type { CheckedPageStep } from "./pageSteps";
-import type { ScreenRunsDependencies, StepValues } from "./screenRuns";
+import type { ScreenRunsDependencies } from "./screenRuns";
+
+/** The page's state at a visit: the run's subject record id, the viewer's employee id, and each visited step's latest values. */
+export interface PageState {
+  run: { subject: string | null };
+  me: string | null;
+  steps: Record<string, { values: StepValues }>;
+}
+
+/** A step's values by name: record ids, null when empty. */
+export type StepValues = Record<string, string | null>;
 
 /**
  * The step's values read from the page state, each a record id in its stored form or null when

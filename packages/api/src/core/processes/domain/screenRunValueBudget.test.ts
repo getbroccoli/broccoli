@@ -27,7 +27,7 @@ it("counts an action-created id a continuing run keeps toward its value budget",
   assert(plan.outcome === "change_planned");
   // Leave room for the JSON keys and null on the first save.
   const longId = "x".repeat(128 * 1024 - 128);
-  expect(runs.commit(plan.change, new Map([[2, longId]]))).toMatchObject({
+  expect(runs.commit(plan.change, new Map([[2, longId]]), "example")).toMatchObject({
     outcome: "visit_opened",
     visit: { number: 3 },
   });

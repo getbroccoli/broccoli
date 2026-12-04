@@ -174,7 +174,7 @@ export function createManualProcessService(
         );
         return { screenRun: null, endedScreenRunId: id, nextTaskId: ownTaskId(ctx, nextTask) };
       }
-      const visit = screenRuns.start(starter, process.steps, subjectId);
+      const visit = screenRuns.start(starter, process.steps, subject);
       await changes.cancelCrowdedOut(evicted.splice(0));
       logger.info(
         { ...logged, screenRunId: visit.screenRunId, stepKey: visit.step.key },

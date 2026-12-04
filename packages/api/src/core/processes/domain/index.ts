@@ -77,15 +77,13 @@ export {
   newScreenRun,
   type CommittedOutcome,
   type OpenVisit,
-  type PageState,
   type PlannedChange,
   type ResultOutcome,
   type ScreenRun,
   type ScreenRunStarter,
   type ScreenRuns,
-  type StepValues,
   type Visit,
 } from "./screenRuns";
 export { resolvedParam, selectedRecordTypeOf } from "./actionParams";
-export { actionVisitBytesOf } from "./pageValues";
+export { actionVisitBytesOf, type PageState, type StepValues } from "./pageValues";
 export { withToday } from "./withToday";

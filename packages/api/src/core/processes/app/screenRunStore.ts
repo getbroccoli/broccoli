@@ -60,9 +60,13 @@ export interface ScreenRunStore extends EventRunStore {
   readRunOfTask(taskId: string): Promise<StoredManualRun | null>;
 }
 
-/** What a stored change made: the records its actions created, by visit, and the next page's task. */
+/**
+ * What a stored change made: the records its actions created, by visit, the record type of the
+ * run's subject after them, and the next page's task.
+ */
 export interface StoredChange {
   created: Map<number, string>;
+  subjectRecordType: string;
   nextTask: { id: string; assigneeEmployeeId: string } | null;
 }
 
@@ -206,13 +210,13 @@ async function storeChangeIn(
   }
   if (!change.next) {
     await runs.finishRun(change.screenRunId, now());
-    return { created, nextTask: null };
+    return { created, subjectRecordType: run.recordType, nextTask: null };
   }
   const nextTask = await openNextPage(dependencies, tx, process, change, {
     run,
     starterEmployeeId,
   });
-  return { created, nextTask };
+  return { created, subjectRecordType: run.recordType, nextTask };
 }
 
 /**

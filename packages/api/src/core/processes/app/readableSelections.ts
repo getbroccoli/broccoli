@@ -15,6 +15,9 @@ export async function readableIds(
   ids: readonly string[],
 ): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
+  const registration = registry[recordType as RecordType];
+  // A type that reads its own records, as tasks do, answers for them itself.
+  if (registration && "readableIds" in registration) return registration.readableIds(ctx, ids);
   try {
     const port = createRecordPortService(registry);
     const rows = await port.readRecordsByIds(ctx, recordType as RecordType, ids, []);
@@ -27,19 +30,26 @@ export async function readableIds(
 }
 
 /**
- * The page's state with each selection the viewer cannot read now cleared: earlier pages may be
- * someone else's, or their access may have changed since.
+ * The page's state with each selection, and the run's subject of `subjectRecordType`, the viewer
+ * cannot read now cleared: earlier pages may be someone else's, or their access may have changed.
  */
 export async function readableState(
   ctx: SecurityContext,
   registry: RecordTypeRegistry,
   bindings: ValueBindings,
   state: PageState,
+  subjectRecordType: string | null,
 ): Promise<PageState> {
+  const { subject } = state.run;
+  const subjectShown =
+    subject !== null &&
+    subjectRecordType !== null &&
+    (await readableIds(ctx, registry, subjectRecordType, [subject])).has(subject);
   const entries = Object.entries(state.steps).map(([stepKey, { values }]) => ({ stepKey, values }));
   const readable = await readableValues(ctx, registry, bindings, entries);
   return {
     ...state,
+    run: { ...state.run, subject: subjectShown ? subject : null },
     steps: Object.fromEntries(readable.map(({ stepKey, values }) => [stepKey, { values }])),
   };
 }

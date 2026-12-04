@@ -93,7 +93,7 @@ export function createScreenRunChanges({
         },
         "Screen run change stored",
       );
-      const committed = screenRuns.commit(change, stored.created);
+      const committed = screenRuns.commit(change, stored.created, stored.subjectRecordType);
       // Closed or dropped while saving: its cancel ran before the stored run was visible.
       if (committed.outcome === "screen_run_ended" && change.next && !stored.nextTask) {
         // The change is stored; a failed cancel leaves the run to the daily idle check.

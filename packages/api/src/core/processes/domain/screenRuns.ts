@@ -1,5 +1,5 @@
 import type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./checkManualProcesses";
-import { bytesOf } from "./pageValues";
+import { bytesOf, type PageState, type StepValues } from "./pageValues";
 import { createPendingSaves } from "./pendingSaves";
 import { applyCommittedChange, openVisitOf, planResult } from "./plannedChange";
 
@@ -16,7 +16,7 @@ export interface ScreenRuns {
   start(
     starter: ScreenRunStarter,
     steps: readonly CheckedStep[],
-    subjectId: string | null,
+    subject: RunSubject | null,
   ): OpenVisit;
   /**
    * Gives the open visit of the user's run a result with the values the page state holds. A result
@@ -36,10 +36,14 @@ export interface ScreenRuns {
   resume(id: string, run: ScreenRun): OpenVisit;
   /**
    * Applies a planned change once its transaction committed: the visits it stored, the subject an
-   * action created, and the next page's visit, or the end of the run. A next page with an assignee
-   * went to them as a task, which ends the screen run.
+   * action created, of the record type its store gave it, and the next page's visit, or the end of
+   * the run. A next page with an assignee went to them as a task, which ends the screen run.
    */
-  commit(change: PlannedChange, created: ReadonlyMap<number, string>): CommittedOutcome;
+  commit(
+    change: PlannedChange,
+    created: ReadonlyMap<number, string>,
+    subjectRecordType: string,
+  ): CommittedOutcome;
   /** Lets the run take results again after its planned change was not stored. */
   release(change: PlannedChange): void;
   /** Counts a save no screen run plans, as a task's answer, among the user's; false when they have too many. */
@@ -71,17 +75,15 @@ export interface OpenVisit {
   number: number;
   step: CheckedPageStep;
   state: PageState;
+  /** The record type of the state's subject, which the page does not show; null without one. */
+  subjectRecordType: string | null;
 }
 
-/** The page's state at a visit: the run's subject record id, the viewer's employee id, and each visited step's latest values. */
-export interface PageState {
-  run: { subject: string | null };
-  me: string | null;
-  steps: Record<string, { values: StepValues }>;
+/** A run's subject: the record it is about. */
+export interface RunSubject {
+  recordType: string;
+  recordId: string;
 }
-
-/** A step's values by name: record ids, null when empty. */
-export type StepValues = Record<string, string | null>;
 
 /** A result for a visit, with the page's state when it was given. */
 export interface GivenResult {
@@ -221,10 +223,10 @@ export function createScreenRuns({
     }
   };
   return {
-    start(starter, steps, subjectId) {
+    start(starter, steps, subject) {
       const id = newId();
       admit(starter, id);
-      const run = newScreenRun(starter, steps, subjectId, [], false);
+      const run = newScreenRun(starter, steps, subject, [], false);
       use(id, run);
       return openVisit(id, run, steps[0] as CheckedPageStep, now());
     },
@@ -250,6 +252,7 @@ export function createScreenRuns({
         number: visit.number,
         step: visit.step,
         state: currentPageState(run),
+        subjectRecordType: run.subjectRecordType,
       };
     },
     giveResult(userId, id, given) {
@@ -277,7 +280,7 @@ export function createScreenRuns({
     },
     holdSave: (userId) => pending.hold(userId),
     releaseSave: (userId) => pending.settle(userId),
-    commit(change, created) {
+    commit(change, created, subjectRecordType) {
       pending.settle(change.starter.userId);
       const run = open.get(change.screenRunId);
       // A run dropped meanwhile, as idle or crowded out, keeps what was stored all the same.
@@ -285,7 +288,7 @@ export function createScreenRuns({
         drop(change.screenRunId);
         return { outcome: "screen_run_ended", screenRunId: change.screenRunId };
       }
-      applyCommittedChange(run, change, created, now());
+      applyCommittedChange(run, change, created, subjectRecordType, now());
       use(change.screenRunId, run);
       return {
         outcome: "visit_opened",
@@ -323,6 +326,8 @@ export interface ScreenRun {
   starter: ScreenRunStarter;
   /** The link's record, or the first an action created; null for neither. */
   subjectId: string | null;
+  /** The subject's record type; null without one. */
+  subjectRecordType: string | null;
   steps: ReadonlyMap<string, CheckedStep>;
   /** In order; the last is open. */
   visits: Visit[];
@@ -352,13 +357,14 @@ export interface Visit {
 export function newScreenRun(
   starter: ScreenRunStarter,
   steps: readonly CheckedStep[] | ReadonlyMap<string, CheckedStep>,
-  subjectId: string | null,
+  subject: RunSubject | null,
   visits: Visit[],
   stored: boolean,
 ): ScreenRun {
   return {
     starter,
-    subjectId,
+    subjectId: subject?.recordId ?? null,
+    subjectRecordType: subject?.recordType ?? null,
     steps:
       steps instanceof Map
         ? steps
@@ -390,5 +396,5 @@ function openVisit(id: string, run: ScreenRun, step: CheckedPageStep, at: Date):
   const state = stateOf(run);
   const number = run.visits.length + 1;
   run.visits.push({ number, step, result: null, values: {}, visitedAt: at });
-  return { screenRunId: id, number, step, state };
+  return { screenRunId: id, number, step, state, subjectRecordType: run.subjectRecordType };
 }
