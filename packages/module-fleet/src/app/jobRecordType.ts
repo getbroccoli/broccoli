@@ -27,7 +27,7 @@ export function jobRecordType(orm: Orm, employees: Employees): RecordTypeRegistr
       new Map((await jobs.findByIds(ids)).map((job) => [job.id, jobRecord(job)])),
     subjectsOf: async (ids) =>
       new Map((await jobs.findByIds(ids)).map(({ id, driverId }) => [id, driverId ?? "public"])),
-    permissions: { object: JOB, editableFields: [] },
+    permissions: { object: JOB, editableFields: ["driver"] },
     port: {
       label: "Job",
       labelPlural: "Jobs",

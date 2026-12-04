@@ -51,6 +51,25 @@ it("drops the oldest of a user's runs when they open a 21st", () => {
   expect(runs.close("ana", second)).toBe(true);
 });
 
+it("counts pending saves after their runs close until a save is released", () => {
+  const runs = runsWithSequentialIds();
+  const save = { key: "save", action: { name: "test.save", params: {} }, next: null };
+  const savingSteps = [{ ...board, next: { save: "save" } }, save];
+  const answer = { visit: 1, result: "save", state: {} };
+  const pending = Array.from({ length: 20 }, () => {
+    const { screenRunId } = runs.start(ana, savingSteps, null);
+    const plan = runs.giveResult("ana", screenRunId, answer);
+    assert(plan.outcome === "change_planned");
+    return plan.change;
+  });
+  for (const change of pending) expect(runs.close("ana", change.screenRunId)).toBe(true);
+  const { screenRunId } = runs.start(ana, savingSteps, null);
+
+  expect(runs.giveResult("ana", screenRunId, answer).outcome).toBe("save_limit_reached");
+  runs.release(pending[0]!);
+  expect(runs.giveResult("ana", screenRunId, answer).outcome).toBe("change_planned");
+});
+
 it("keeps another user's run when one user opens 21 runs", () => {
   const runs = runsWithSequentialIds();
   const samsRun = runs.start({ userId: "sam", employeeId: null }, steps, null).screenRunId;
@@ -241,6 +260,17 @@ it("refuses values beyond the run's retained size and keeps the visit open", () 
   });
 });
 
+it("refuses page values over the budget when the last step is an action", () => {
+  const runs = createScreenRuns({ ...clock, canonicalId: (_type, id) => id });
+  const save = { key: "save", action: { name: "test.save", params: {} }, next: null };
+  const first = { ...board, next: { save: "save" } };
+  const { screenRunId } = runs.start(ana, [first, save], null);
+  const state = { selected: { jobId: "x".repeat(128 * 1024 + 1) } };
+
+  const result = runs.giveResult("ana", screenRunId, { visit: 1, result: "save", state });
+  expect(result.outcome).toBe("value_limit_reached");
+});
+
 it("keeps a run open for a day after its latest result", () => {
   let now = 0;
   const runs = createScreenRuns({ ...clock, now: () => new Date(now) });
@@ -276,7 +306,7 @@ const board: CheckedPageStep = {
     },
   },
   next: { open: "job", done: null },
-  values: { jobId: { path: "/selected/jobId", recordType: "acme.fleet.Job" } },
+  values: { jobId: { path: "/selected/jobId", recordType: "acme.fleet.Job", selected: true } },
 };
 const job: CheckedPageStep = {
   key: "job",

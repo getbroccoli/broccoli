@@ -106,7 +106,17 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
   const runCannotGoOn =
     submitted.payloadError?.__typename === "NotFoundError" ||
     submitted.payloadError?.__typename === "ConflictError";
-  const failure = runCannotGoOn ? t("processes.page.startAgain") : t("processes.page.resultFailed");
+  // Refused values fail again as they are: the person changes them, not just presses again.
+  const refused = submitted.payloadError?.__typename === "InvalidInputError";
+  // Too many of the person's saves still going: the same press works once they finish.
+  const busy = submitted.payloadError?.__typename === "UnavailableError";
+  const failure = runCannotGoOn
+    ? t("processes.page.startAgain")
+    : refused
+      ? t("processes.page.resultRefused")
+      : busy
+        ? t("processes.page.busy")
+        : t("processes.page.resultFailed");
   return (
     // Disabled while a result is on its way, so a second press cannot answer the same visit.
     <fieldset disabled={submitted.loading} className="flex min-w-0 flex-col gap-4">

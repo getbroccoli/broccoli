@@ -7,6 +7,8 @@ import type { ListField } from "./FieldValue";
 /** What a list shows for the ids it holds: people's names, and the ids each link column holds. */
 export interface LinkedLabels {
   people: ReadonlyMap<string, RecordListPeopleQuery["employeesByIds"][number]>;
+  /** Whether the people's names are still on their way. */
+  peopleLoading: boolean;
   /** By link field: the ids its column holds on this page, which its cells read titles for together. */
   linkIds: ReadonlyMap<string, string[]>;
 }
@@ -27,6 +29,7 @@ export function useLinkedLabels(
   const links = fields.filter((field) => field.kind === "LINK");
   return {
     people: new Map(people.data?.employeesByIds.map((person) => [person.id, person])),
+    peopleLoading: people.loading,
     linkIds: new Map(links.map((field) => [field.name, idsOf(field)])),
   };
 }

@@ -4,7 +4,7 @@
     "test/support": ["src", "src/db"]
   },
   "allowedPackages": {
-    "src": ["@broccoli/sdk", "@broccoli/sdk/*"]
+    "src": ["@broccoli/sdk", "@broccoli/sdk/*", "zod"]
   },
   "allowedTestPackages": {
     "src": ["vitest"]

@@ -39,7 +39,9 @@ export function createRunReader({
     async requireRun(db, runId) {
       const id = parseUuid(runId);
       const run = id ? await processRepository(db).findRun(id) : null;
-      if (!run) throw new ApplicationError("NOT_FOUND", "No process run has this id.");
+      // A manual process's run is read through its visits, by the manual processes service.
+      if (!run || run.startCause === "started_by_person")
+        throw new ApplicationError("NOT_FOUND", "No process run has this id.");
       return run;
     },
 

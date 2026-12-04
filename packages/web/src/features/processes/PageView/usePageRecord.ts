@@ -13,20 +13,23 @@ export type PageRecord =
 
 /**
  * Reads the named fields of one record through the record port, as the viewer: refused without a
- * read grant on its type, missing when there is no id or the viewer cannot read the record.
+ * read grant on its type, missing when the viewer cannot read the record, and without an id
+ * missing too, or ready with no values when `blankWithoutId`, as a form for a new record starts.
  */
 export function usePageRecord(
   recordType: string,
   recordId: string | null,
   fieldNames: readonly string[],
+  { blankWithoutId = false } = {},
 ): PageRecord {
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
   const records = useQuery(PageRecordDocument, {
     variables: { recordType, ids: recordId ? [recordId] : [] },
     skip: !type || !recordId,
-    // Kept out of the cache, as a list's rows are: a record there would hold only some fields.
-    fetchPolicy: "no-cache",
+    // Asked again on each page, and through the cache, which lists keep their partial rows out of,
+    // so the page's other parts reading this record, such as a guarded button, see the same result.
+    fetchPolicy: "network-only",
   });
   const record = records.data?.recordsByIds[0];
   const fields = fieldNames.flatMap((name) => type?.fields.find((f) => f.name === name) ?? []);
@@ -36,7 +39,8 @@ export function usePageRecord(
   if (types.error && !types.data) return { status: "failed", retry: () => void types.refetch() };
   if (!types.data) return { status: "loading" };
   if (!type) return { status: "refused" };
-  if (!recordId) return { status: "missing" };
+  if (!recordId)
+    return blankWithoutId ? { status: "ready", fields, values: {}, labels } : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
   }

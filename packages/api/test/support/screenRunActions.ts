@@ -1,0 +1,183 @@
+import { z } from "zod";
+import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { ManualProcessDeclaration, ProcessActionRegistration } from "@broccoli/sdk/processes";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+
+import { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
+import { board, boardStep, dispatch } from "./manualProcessFixtures";
+import { employeeDirectory, employeeRecordType } from "../../src/modules/employees";
+import { employeeRepository } from "../../src/modules/employees/db";
+import { createLogger } from "../../src/core/logger";
+import { EXAMPLE_RECORD } from "./exampleRecord";
+import { recordsHandle } from "./recordsHandle";
+import { taskService } from "./services";
+import { taskRecordType } from "../../src/core/tasks";
+import { employeesHandle } from "./employeesHandle";
+import type { TestSeed } from "./testSeed";
+import { testTransactor } from "./testTransactor";
+
+export const saveStep = {
+  key: "save",
+  kind: "action",
+  after: [{ step: "review", when: { result: "save" } }],
+  action: { name: "test.note", params: { note: { $step: "pick.values.person" } } },
+} as const;
+const pick = {
+  ...boardStep,
+  key: "pick",
+  results: ["open", "finish", "change"],
+  values: { person: "/picked" },
+};
+const review = {
+  key: "review",
+  kind: "page",
+  page: "review",
+  after: [{ step: "pick", when: { result: "open" } }],
+  results: ["save", "back"],
+} as const;
+export const createStep = { ...saveStep, action: { name: "test.create", params: {} } };
+
+export async function screenRunPerson(orm: Orm, seed: TestSeed) {
+  const user = await seed.user({ email: "person@example.com" });
+  const employee = await seed.employee({ userId: user.id });
+  return PrincipalSecurityContext.user(
+    {
+      userId: user.id,
+      email: user.email,
+      employeeId: employee.id,
+      isOwner: false,
+      permissionProfiles: ["EMPLOYEE"],
+    },
+    employeeDirectory(orm),
+  );
+}
+
+/** A person picks a record, reviews it, then saves or goes back to pick another. */
+export function screenRunProcess(
+  orm: Orm,
+  ctx: SecurityContext,
+  {
+    changes = [saveStep],
+    actions = {},
+    now,
+    transact = testTransactor(orm),
+  }: {
+    changes?: ManualProcessDeclaration["steps"];
+    actions?: Readonly<Record<string, ProcessActionRegistration<unknown>>>;
+    now?: () => Date;
+    transact?: Transact;
+  } = {},
+) {
+  const recordTypes: RecordTypeRegistry = {
+    task: taskRecordType(orm),
+    example: {
+      ...employeeRecordType(orm),
+      port: {
+        object: "employee",
+        label: "Example",
+        labelPlural: "Examples",
+        title: "title",
+        fields: [{ name: "title", label: "Title", kind: "text" }],
+        list: () => {
+          throw new Error("The screen run reads a selection by id");
+        },
+        read: async (viewer, ids) => {
+          const visible = ids.filter((id) => viewer.isSystem || id === viewer.user?.employeeId);
+          const people = await employeeRepository(orm).findByIds(visible);
+          return new Map(
+            people.map(({ id, firstName }) => [
+              id,
+              { id, title: firstName, values: { title: firstName } },
+            ]),
+          );
+        },
+      },
+    },
+  };
+  const last = changes.at(-1);
+  const steps = [
+    { ...pick, after: [{ step: "review", when: { result: "back" } }, ...(last ? [last.key] : [])] },
+    review,
+    ...changes,
+  ];
+  const note: ProcessActionRegistration<{ note: string | null }> = {
+    params: z.object({ note: z.string().nullable() }),
+    run: async (system, tx, { author, cause, params }) => {
+      system.requireSystem();
+      await recordsHandle(orm)
+        .trusted(tx)
+        .appendHistory(author, {
+          recordType: "example",
+          operation: "UPDATED",
+          cause,
+          records: [
+            {
+              recordId: EXAMPLE_RECORD.recordId,
+              changes: [{ field: "title", oldValue: "", newValue: params.note }],
+            },
+          ],
+        });
+    },
+  };
+  const create: ProcessActionRegistration<Record<string, never>> = {
+    creates: "task",
+    params: z.object({}),
+    run: async (system, tx, { author }) => {
+      const task = await taskService(orm).createTask(system, tx, {
+        type: "test_to_do",
+        title: "Follow up",
+        assigneeEmployeeId: author.user!.employeeId!,
+      });
+      return { createdRecord: { recordType: "task", recordId: task.id } };
+    },
+  };
+  const registrations = { "test.note": note, "test.create": create, ...actions };
+  const module = {
+    id: "example",
+    dependsOn: [],
+    recordTypes,
+    processes: [{ ...dispatch, subject: { recordType: "example" }, steps }],
+    pages: [
+      board({
+        type: "RecordList",
+        props: { recordType: "example", columns: ["title"], selection: { $bindState: "/picked" } },
+      }),
+      {
+        id: "review",
+        title: "Review",
+        catalog: board().catalog,
+        spec: { root: "back", elements: { back: { type: "Button", props: { label: "Back" } } } },
+      },
+    ],
+  };
+  const service = createManualProcessService({
+    orm,
+    transact,
+    actions: registrations,
+    employees: employeesHandle(orm),
+    processes: checkManualProcesses([module], registrations),
+    recordTypes: () => recordTypes,
+    logger: createLogger("silent"),
+    now,
+  });
+  const start = (recordId: string | null = null) =>
+    service.startScreenRun(ctx, { moduleId: "example", processKey: "dispatch", recordId });
+  const answer = (screenRunId: string, visit: number, result: string, state: unknown = {}) =>
+    service.submitScreenRunResult(ctx, { screenRunId, visit, result, state });
+  const openReview = async (
+    recordId: string | null = null,
+    picked: string | null = ctx.user!.employeeId,
+  ) => {
+    const { id } = await start(recordId);
+    await answer(id, 1, "open", { picked });
+    return id;
+  };
+  return {
+    service,
+    start,
+    answer,
+    openReview,
+    read: (id: string) => service.readManualProcessRun(ctx, id),
+  };
+}

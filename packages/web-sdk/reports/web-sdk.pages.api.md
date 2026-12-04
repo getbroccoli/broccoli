@@ -132,6 +132,25 @@ export const PAGE_CATALOG: {
         readonly events: readonly [];
         readonly description: "A record's choice field as a status badge.";
     };
+    readonly RecordForm: {
+        readonly props: z.ZodObject<{
+            recordType: z.ZodString;
+            recordId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>>;
+            fields: z.ZodArray<z.ZodString>;
+            state: z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.";
+    };
     readonly Button: {
         readonly props: z.ZodObject<{
             label: z.ZodString;
@@ -139,10 +158,21 @@ export const PAGE_CATALOG: {
                 primary: "primary";
                 secondary: "secondary";
             }>>;
+            requires: z.ZodOptional<z.ZodObject<{
+                access: z.ZodLiteral<"update">;
+                recordType: z.ZodString;
+                recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                    $state: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $item: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    $index: z.ZodLiteral<true>;
+                }, z.core.$strict>]>;
+            }, z.core.$strict>>;
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["press"];
-        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result; without one it does nothing.";
+        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result; without one it does nothing. With `requires`, it shows only to a viewer who may update that record.";
     };
 };
 
@@ -226,6 +256,9 @@ export interface PortFilter {
 
 // @public
 export function portFilterOf(input: RecordListFilter): PortFilter;
+
+// @public
+export type RecordFormProps = z.infer<(typeof PAGE_CATALOG)["RecordForm"]["props"]>;
 
 // @public
 export type RecordListFilter = z.infer<typeof recordListFilterSchema>;

@@ -54,7 +54,7 @@ export function notificationFlow(
   const actions = notifications.actions;
   const transact = transactWithProcesses(orm, { today, jobs, actions, recordTypes });
   const processes = processService(orm, { today, transact, jobs, actions, recordTypes });
-  const startJob = processesManifest(processes).jobs!["processes.startRunsAfterCommit"]!;
+  const startJob = processesManifest(processes, orm).jobs!["processes.startRunsAfterCommit"]!;
   const sendJob = notifications.jobs["notifications.send"]!;
   return {
     notifications,

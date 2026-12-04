@@ -1,6 +1,6 @@
 # QA: manual processes
 
-A manual check that a person opens a module's manual process from the app menu or its link and sees its first page in the frame its layout asks for, and that opening and leaving it stores nothing, using the example fleet module's Dispatch, which opens full screen, against a development stack.
+A manual check that a person opens a module's manual process from the app menu or its link and sees its first page in the frame its layout asks for, that opening and leaving it stores nothing, and that saving a reassigned job stores the run and changes the job with the person as author, using the example fleet module's Dispatch, which opens full screen, against a development stack.
 
 ## Setup
 
@@ -30,7 +30,7 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## Moving between pages, as Ben
 
-- [ ] On the board, clicking J-1's row shows the "Job" page: its Reference (J-1), a Planned status badge, then Truck ACME 1, Driver Samuel with his photo or initials, and today's Date; the heading has focus.
+- [ ] On the board, clicking J-1's row shows the "Job" page: its Reference (J-1), a Planned status badge, then Truck ACME 1, Driver Samuel with his photo or initials, and today's Date, then Reassign and Back; the heading has focus.
 - [ ] Back returns to "Jobs today" with focus on the heading; picking J-2 now shows J-2's page, never J-1's.
 - [ ] With the keyboard only: Tab reaches the first cell of each row as a button ("Choose J-1" to a screen reader); Enter opens its page; Tab reaches Back; Enter returns to the board.
 - [ ] At 390 px, the job's fields stack label over value, Back spans the page's width, and nothing overflows.
@@ -42,8 +42,20 @@ A manual check that a person opens a module's manual process from the app menu o
 
 - [ ] Dispatch is in his menu; the board lists only J-1, his, with an empty Truck cell (drivers cannot read trucks); never Ben's J-2 or J-4.
 - [ ] `/apps/acme.fleet/dispatch/<J-1 id>` opens the board; the same with J-2's id, a made-up uuid or `x` shows Page not found.
-- [ ] Picking J-1 shows its page with an empty Truck (drivers cannot read trucks).
+- [ ] Picking J-1 shows its page with an empty Truck (drivers cannot read trucks), and no Reassign.
 - [ ] `/apps/acme.fleet/nope` and `/apps/acme.garage/dispatch` show Page not found.
+
+## Reassigning a job, as Ben
+
+- [ ] Open Dispatch afresh (a new run, from the menu) and pick J-1. On its page, Reassign shows "Reassign job": J-1's reference and a Driver input showing Samuel, and Back; Save appears only once a driver is picked, any pick, None included.
+- [ ] Without picking, Back returns to J-1's page with Samuel still its driver; the counts noted in setup are unchanged.
+- [ ] Reassign again, pick Ben in the Driver input (search "Ben"), and Save: "Jobs today" shows again with Ben as J-1's driver. Note the run id: `screenRun.id` in the Save response (network panel).
+- [ ] J-1's history (GraphiQL: `recordHistory(recordType: "acme.fleet.Job", recordId: "<J-1 id>")`) has one new line: author Ben, cause `PROCESS_RUN_STEP` with ref `<run id>/6`, Driver from Samuel to Ben with their names.
+- [ ] `manualProcessRun(id: "<run id>")` shows status IN_PROGRESS and visits board (open), job (reassign), reassign (back), job (reassign), reassign (save, driver Ben's id), save, board, in that order; as Samuel it is null.
+- [ ] The counts show one more run and one more history line, and no task or step progress.
+- [ ] Leaving the board then makes that run CANCELLED, its visits kept.
+- [ ] With the record's read slowed (devtools › Network › Slow 3G) on the reassign page, the input shows a loading placeholder and no Save until it loads. On Slow 3G, block `/api/graphql` (devtools › Network › Block request URL) once Reassign has opened the page but before its record loads, so only the `PageRecord` request fails: the page shows "The record could not load." and Try again, and no Save. Unblock: Try again loads the job, and Back still works.
+- [ ] At 390 px, the Driver input, Save and Back span the page's width, and the search list fits the screen.
 
 ## With navigation
 
@@ -65,5 +77,5 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## Afterwards
 
-- [ ] The counts from setup are unchanged.
-- [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, and "Screen run refused" with `outcome` and, for a known process, its module and process ids, never the text of the link.
+- [ ] The counts from setup changed only by the reassignment: one run and one history line.
+- [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, and "Screen run refused" with `outcome` and, for a known process, its module and process ids, never the text of the link or a person's name.

@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, or } from "drizzle-orm";
+import { and, eq, exists, inArray, ne, or } from "drizzle-orm";
 import { anyOf, ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
 import { processes, processVersions } from "./processesTable";
@@ -44,6 +44,8 @@ export function processVersionRepository(db: Orm | Tx): ProcessVersionRepository
           and(
             eq(processRuns.processVersionId, processVersions.id),
             eq(processRuns.status, "in_progress"),
+            // A manual process's version holds page and action steps, which name no record fields.
+            ne(processRuns.startCause, "started_by_person"),
           ),
         );
       return await orm

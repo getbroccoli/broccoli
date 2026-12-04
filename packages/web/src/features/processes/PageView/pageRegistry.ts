@@ -4,6 +4,7 @@ import { ButtonPart } from "./ButtonPart";
 import { FieldPart } from "./FieldPart";
 import { PagePart } from "./PagePart";
 import { RecordDetailPart } from "./RecordDetailPart";
+import { RecordFormPart } from "./RecordFormPart";
 import { RecordListPart } from "./RecordListPart";
 import { SectionPart } from "./SectionPart";
 import { StatusPart } from "./StatusPart";
@@ -18,5 +19,6 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   RecordDetail: RecordDetailPart,
   Field: FieldPart,
   Status: StatusPart,
+  RecordForm: RecordFormPart,
   Button: ButtonPart,
 };

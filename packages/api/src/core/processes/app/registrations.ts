@@ -9,12 +9,15 @@ declare module "@broccoli/sdk/records" {
   interface CauseKinds {
     /** A process run made the change on its own, such as creating or cancelling a step's task; the ref is the run. */
     PROCESS_RUN: true;
+    /** A manual process's action step made the change after a person's page result; the ref is `<runId>/<visit>`. */
+    PROCESS_RUN_STEP: true;
   }
 }
 
 declare module "@broccoli/sdk/jobs" {
   interface Jobs {
     "processes.startDueRuns": Record<never, never>;
+    "processes.cancelIdleManualRuns": Record<never, never>;
     /** Starts a process version's runs for an event after the change that published it commits. */
     "processes.startRunsAfterCommit": {
       processId: string;

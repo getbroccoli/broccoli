@@ -4,6 +4,7 @@ import type {
   ManualLayout,
   ManualProcessDeclaration,
   PageDeclaration,
+  ProcessActionRegistration,
 } from "@broccoli/sdk/processes";
 import type { RecordPort, RecordTypeRegistry } from "@broccoli/sdk/records";
 import {
@@ -17,10 +18,16 @@ import {
 } from "@broccoli/web-sdk/pages";
 
 import { parseRecordListArgs } from "../../records";
-import { type CheckedPageStep, checkedPageSteps, stepGraphProblem } from "./pageSteps";
+import {
+  type CheckedPageStep,
+  type CheckedStep,
+  checkedSteps,
+  stepGraphProblem,
+} from "./pageSteps";
+import { actionProblem } from "./actionParams";
 import { conditionWithToday, usesToday } from "./withToday";
 
-export type { CheckedPageStep } from "./pageSteps";
+export type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./pageSteps";
 
 /** A module as the check reads it: its id, the modules it depends on, its record types, processes and pages. */
 export interface ManualProcessModule {
@@ -39,9 +46,14 @@ export interface CheckedManualProcess {
   layout: ManualLayout;
   /** The record type a link may name as its subject; null when a link may name none. */
   subjectRecordType: string | null;
-  /** The first shows when the process opens. */
-  steps: CheckedPageStep[];
+  /** The first, a page step, shows when the process opens. */
+  steps: CheckedStep[];
+  /** The declaration as the module wrote it, which a run stores as its definition. */
+  declaration: ManualProcessDeclaration;
 }
+
+/** The actions modules registered, by name, which action steps may run. */
+export type RegisteredActions = Readonly<Record<string, ProcessActionRegistration<unknown>>>;
 
 /**
  * Refuses, naming the module and its process, page or element, a manual process or page that could
@@ -51,6 +63,7 @@ export interface CheckedManualProcess {
  */
 export function checkManualProcesses(
   modules: readonly ManualProcessModule[],
+  actions: RegisteredActions = {},
 ): CheckedManualProcess[] {
   const ports = portsByType(modules);
   const canonicalId = canonicalIdOf(modules);
@@ -70,7 +83,7 @@ export function checkManualProcesses(
           `process key ${process.key} is not lowercase letters, digits and hyphens starting with a letter`,
         );
       }
-      const reason = processProblem(process, pageIds, portOf);
+      const reason = processProblem(process, pageIds, portOf, actions);
       if (reason) throw refuse(`process ${process.key} ${reason}`);
     }
     const pages = new Map<string, CheckedPageStep["page"]>();
@@ -79,16 +92,18 @@ export function checkManualProcesses(
       if (typeof spec === "string") throw refuse(`page ${page.id} ${spec}`);
       pages.set(page.id, { title: page.title, spec });
     }
-    return (module.processes ?? []).map(({ key, trigger, subject, steps }) => {
-      const checkedSteps = checkedPageSteps(steps, pages);
-      if (typeof checkedSteps === "string") throw refuse(`process ${key} ${checkedSteps}`);
+    return (module.processes ?? []).map((declaration) => {
+      const { key, trigger, subject, steps } = declaration;
+      const checked = checkedSteps(steps, pages);
+      if (typeof checked === "string") throw refuse(`process ${key} ${checked}`);
       return {
         moduleId: module.id,
         key,
         menu: trigger.menu ?? null,
         layout: trigger.layout ?? "with_navigation",
         subjectRecordType: subject?.recordType ?? null,
-        steps: checkedSteps,
+        steps: checked,
+        declaration,
       };
     });
   });
@@ -144,11 +159,14 @@ function processProblem(
   { trigger, subject, steps }: ManualProcessDeclaration,
   pageIds: ReadonlySet<string>,
   portOf: PortOf,
+  actions: RegisteredActions,
 ): string | null {
   if (!trigger.visibility.includes("in_app")) return "must be visible in_app";
   if (trigger.layout !== undefined && !Object.hasOwn(LAYOUTS, trigger.layout)) {
     return `has layout ${trigger.layout}, which is not ${Object.keys(LAYOUTS).join(" or ")}`;
   }
+  // Its menu label is the stored process's name, which a run's first save needs.
+  if (trigger.menu && trigger.menu.label.trim() === "") return "has a blank menu label";
   const position = trigger.menu?.position;
   if (position !== undefined && !isMenuPosition(position)) {
     return `has menu position ${position}, which is not a whole number from ${MIN_POSITION} to ${MAX_POSITION}`;
@@ -156,9 +174,12 @@ function processProblem(
   if (steps.length === 0) return "has no steps";
   const graphProblem = stepGraphProblem(steps);
   if (graphProblem) return graphProblem;
-  const unknownPage = steps.find(({ page }) => !pageIds.has(page));
-  if (unknownPage) {
-    return `step ${unknownPage.key} shows page ${unknownPage.page}, which the module does not declare`;
+  for (const step of steps) {
+    if (step.kind === "page" && !pageIds.has(step.page)) {
+      return `step ${step.key} shows page ${step.page}, which the module does not declare`;
+    }
+    const reason = step.kind === "action" ? actionProblem(step, steps, actions) : null;
+    if (reason) return `step ${step.key} ${reason}`;
   }
   if (subject && !portOf(subject.recordType)) {
     return `names subject record type ${subject.recordType}, ${UNREACHED}`;
@@ -204,6 +225,22 @@ function recordReadProblem(
       return recordFieldsProblem(element.props.recordType, element.props.fields, portOf);
     case "Field":
       return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
+    case "RecordForm": {
+      const { recordType, fields } = element.props;
+      const problem = recordFieldsProblem(recordType, fields, portOf);
+      if (problem) return problem;
+      const described = portOf(recordType)!.fields;
+      const other = fields.find(
+        (name) => described.find((f) => f.name === name)!.kind !== "person",
+      );
+      return other ? `shows field ${other} in a form, which is not a person field` : null;
+    }
+    case "Button": {
+      const recordType = element.props.requires?.recordType;
+      return recordType && !portOf(recordType)
+        ? `requires update of record type ${recordType}, ${UNREACHED}`
+        : null;
+    }
     case "Status": {
       const { recordType, field } = element.props;
       const problem = recordFieldsProblem(recordType, [field], portOf);

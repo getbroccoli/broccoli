@@ -10,7 +10,7 @@ import type {
 import { taskService } from "./services";
 
 /** Actions registered only by process tests. */
-declare module "../../src/core/processes" {
+declare module "@broccoli/sdk/processes" {
   interface ProcessActions {
     "test.record_call": { note: string };
     "test.fail": Record<string, never>;

@@ -70,6 +70,13 @@ it.for([10.5, -2147483649, 2147483648])("refuses the invalid menu position %s", 
   );
 });
 
+it("refuses a blank menu label", () => {
+  const trigger = { ...dispatch.trigger, menu: { label: "   ", position: 10 } };
+  expect(() => checkManualProcesses([fleet({ processes: [{ ...dispatch, trigger }] })])).toThrow(
+    new Error("Module acme.fleet: process dispatch has a blank menu label."),
+  );
+});
+
 it("refuses duplicate page ids", () => {
   expect(() => checkManualProcesses([fleet({ pages: [board(), board()] })])).toThrow(
     new Error("Module acme.fleet: two pages have the id board."),

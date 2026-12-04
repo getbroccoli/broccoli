@@ -23,7 +23,7 @@ import {
 } from "../domain";
 import type { PeoplePort, RunSubject, WorkingCalendarsPort } from "../ports";
 import { readAssigneeCandidates } from "./readAssigneeCandidates";
-import type { RegisteredActions } from "./processActions";
+import type { RegisteredActions } from "../domain";
 import { askerOf, filled } from "./stepTaskText";
 import type { DefinitionReader, ProcessRecordTypes } from "./runStarter";
 
@@ -215,10 +215,13 @@ async function runActions(
 ): Promise<void> {
   for (const { key, action } of steps) {
     try {
-      await actions[action.name]!.run(PrincipalSecurityContext.system(), tx, {
+      const system = PrincipalSecurityContext.system();
+      await actions[action.name]!.run(system, tx, {
         run,
         step: { key },
         params: action.params,
+        author: system,
+        cause: { kind: "PROCESS_RUN", ref: run.id },
       });
     } catch (error) {
       const kind = (error as Error | undefined)?.constructor?.name;

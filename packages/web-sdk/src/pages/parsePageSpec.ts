@@ -168,9 +168,14 @@ function parseBindings(
   return bindings;
 }
 
-/** The state paths an element writes: its list selection and its state actions' paths. */
+/** The state paths an element writes: its list selection, its form's state and its state actions' paths. */
 function writtenPaths(element: PageElement): string[] {
-  const selection = element.type === "RecordList" ? element.props.selection?.$bindState : undefined;
+  const selection =
+    element.type === "RecordList"
+      ? element.props.selection?.$bindState
+      : element.type === "RecordForm"
+        ? element.props.state.$bindState
+        : undefined;
   const actionPaths = Object.values(element.on ?? {}).flatMap(({ action, params }) =>
     action === "result" || !params
       ? []

@@ -21,6 +21,7 @@ export const START_CAUSES = [
   "started_on_record_date",
   "started_by_admin",
   "started_on_event",
+  "started_by_person",
 ] as const;
 export type StartCause = (typeof START_CAUSES)[number];
 
@@ -28,6 +29,7 @@ export const CANCEL_CAUSES = [
   "cancelled_because_step_assignee_was_removed",
   "cancelled_because_subject_was_removed",
   "cancelled_because_record_was_withdrawn",
+  "cancelled_because_person_left",
 ] as const;
 export type CancelCause = (typeof CANCEL_CAUSES)[number];
 

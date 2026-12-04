@@ -114,12 +114,15 @@ query RecordListPeople($ids: [ID!]!) {
   }
 }
 
-# Every field: the parts showing one record send one identical request, which Apollo sends once.
+# Every field and the viewer's access: the parts showing one record send one identical request, which Apollo sends once.
 query PageRecord($recordType: ID!, $ids: [ID!]!) {
   recordsByIds(recordType: $recordType, ids: $ids) {
     id
     recordType
     title
     valuesJson
+    access {
+      canUpdate
+    }
   }
 }

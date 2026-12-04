@@ -105,7 +105,7 @@ it("refuses a value whose path no list selects into", () => {
   const steps = [{ ...boardStep, values: { jobId: "/picked/jobId" } }, jobStep];
   expect(() => checkManualProcesses([fleet({ processes: [{ ...dispatch, steps }] })])).toThrow(
     new Error(
-      "Module acme.fleet: process dispatch step board returns value jobId from /picked/jobId, which no list on page board selects into.",
+      "Module acme.fleet: process dispatch step board returns value jobId from /picked/jobId, which no list or form on page board fills.",
     ),
   );
 });
@@ -119,7 +119,7 @@ it("refuses a step value selected only by a list unreachable from the page root"
 
   expect(() => checkManualProcesses([fleet({ pages: [page, job()] })])).toThrow(
     new Error(
-      "Module acme.fleet: process dispatch step board returns value jobId from /selected/jobId, which no list on page board selects into.",
+      "Module acme.fleet: process dispatch step board returns value jobId from /selected/jobId, which no list or form on page board fills.",
     ),
   );
 });
@@ -161,7 +161,7 @@ it("refuses a non-page step outside a loop", () => {
   ] as unknown as ManualProcessDeclaration["steps"];
   expect(() => checkManualProcesses([fleet({ processes: [{ ...dispatch, steps }] })])).toThrow(
     new Error(
-      "Module acme.fleet: process dispatch step a is a wait step, but a manual process has page steps only.",
+      "Module acme.fleet: process dispatch step a is a wait step, but a manual process has page and action steps only.",
     ),
   );
 });

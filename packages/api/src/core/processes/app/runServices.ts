@@ -4,7 +4,7 @@ import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import { parseProcessDefinition, type TriggeringEvents } from "../domain";
 import { createDueRunService } from "./dueRunService";
 import { createEventRunService } from "./eventRunService";
-import type { RegisteredActions } from "./processActions";
+import type { RegisteredActions } from "../domain";
 import type { ProcessServiceDependencies } from "./processService";
 import { createRunEndings } from "./runEndings";
 import { createRunLifecycleService } from "./runLifecycleService";

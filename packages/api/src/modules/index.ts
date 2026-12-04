@@ -151,12 +151,6 @@ export function createModules(
     dependsOn,
   }));
   checkRecordPorts(moduleDeclarations);
-  // After the ports, so a page's record list meets only well-formed ones.
-  const manualProcesses = createManualProcessService({
-    processes: checkManualProcesses(moduleDeclarations),
-    recordTypes: () => allRecordTypes,
-    logger: core.logger,
-  });
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
@@ -195,6 +189,11 @@ export function createModules(
     readMailer: () => mailSettings.readMailer(system),
     readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
   });
+  // The actions process steps may run, registered by the modules that own them.
+  const actions = collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
+    notifications.actions,
+    ...optionalModules.flatMap((module) => (module.processActions ? [module.processActions] : [])),
+  ]);
   const processes = createProcessService({
     ...core,
     tasks,
@@ -208,10 +207,15 @@ export function createModules(
     ]),
     findQueuedVersionIds: (tx) =>
       findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
-    // The actions process steps may run, registered by the modules that own them.
-    actions: collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
-      notifications.actions,
-    ]),
+    actions,
+  });
+  // After the ports, so a page's record list meets only well-formed ones.
+  const manualProcesses = createManualProcessService({
+    ...core,
+    processes: checkManualProcesses(moduleDeclarations, actions),
+    actions,
+    employees,
+    recordTypes: () => allRecordTypes,
   });
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
   const deleteAllEmployees: typeof employeeSetup.deleteAllEmployees = async (ctx, tx) => {

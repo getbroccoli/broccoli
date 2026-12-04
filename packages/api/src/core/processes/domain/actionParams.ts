@@ -1,0 +1,138 @@
+import type { ActionStepDeclaration, ManualProcessDeclaration } from "@broccoli/sdk/processes";
+import { z } from "zod";
+
+import type { RegisteredActions } from "./checkManualProcesses";
+import type { StepValues } from "./screenRuns";
+import { type CheckedActionStep, type CheckedStep, isActionStep } from "./pageSteps";
+
+/**
+ * Why an action step cannot run: an action no module registers, a `$step` reference to a value its
+ * step does not return, a literal param its action's params schema refuses or does not take, no
+ * param for a key the schema requires, or literal params only that the schema refuses together.
+ */
+export function actionProblem(
+  { action }: ActionStepDeclaration,
+  steps: ManualProcessDeclaration["steps"],
+  actions: RegisteredActions,
+): string | null {
+  const registration = Object.hasOwn(actions, action.name) ? actions[action.name] : undefined;
+  if (!registration) return `runs action ${action.name}, which no module registers`;
+  const shape: Record<string, z.ZodType> | null =
+    registration.params instanceof z.ZodObject ? registration.params.shape : null;
+  for (const [name, value] of Object.entries(action.params)) {
+    if (shape && !Object.hasOwn(shape, name)) {
+      return `gives action ${action.name} param ${name}, which the action does not take`;
+    }
+    const reference = stepReferenceOf(value);
+    if (reference !== undefined) {
+      const reason = referenceProblem(reference, steps, actions);
+      if (reason) return reason;
+    } else if (!isSubjectReference(value) && shape && !shape[name]!.safeParse(value).success) {
+      return `gives action ${action.name} param ${name} a value its schema refuses`;
+    }
+  }
+  const missing = Object.keys(shape ?? {}).find(
+    (name) => !Object.hasOwn(action.params, name) && !shape![name]!.safeParse(undefined).success,
+  );
+  if (missing) return `gives action ${action.name} no param ${missing}, which its schema requires`;
+  // Params all known now are checked whole too, as a schema may refuse a combination of them.
+  const literal = Object.values(action.params).every(
+    (value) => stepReferenceOf(value) === undefined && !isSubjectReference(value),
+  );
+  return literal && !registration.params.safeParse(action.params).success
+    ? `gives action ${action.name} params its schema refuses`
+    : null;
+}
+
+/** Why a `$step` reference names no value its step returns: a page step's own value, or an action's created `recordId`. */
+function referenceProblem(
+  reference: string,
+  steps: ManualProcessDeclaration["steps"],
+  actions: RegisteredActions,
+): string | null {
+  const match = STEP_REFERENCE.exec(reference);
+  if (!match) return `reads $step ${reference}, which is not <step>.values.<name>`;
+  const [, key, name] = match;
+  const step = steps.find((each) => each.key === key);
+  const returned =
+    step?.kind === "page"
+      ? Object.hasOwn(step.values ?? {}, name!)
+      : step?.kind === "action" &&
+        name === CREATED_RECORD_VALUE &&
+        actions[step.action.name]?.creates !== undefined;
+  return returned ? null : `reads ${reference}, which step ${key} does not return`;
+}
+
+/** The text of a `{ "$step": … }` param; undefined for any other value. */
+export function stepReferenceOf(value: unknown): string | undefined {
+  return isRecord(value) && Object.keys(value).length === 1 && typeof value.$step === "string"
+    ? value.$step
+    : undefined;
+}
+
+/** Whether a param is `{ "$run": "subject" }`. */
+export function isSubjectReference(value: unknown): boolean {
+  return isRecord(value) && Object.keys(value).length === 1 && value.$run === "subject";
+}
+
+/** The value an action step returns when its action created a record: that record's id. */
+export const CREATED_RECORD_VALUE = "recordId";
+
+/** `<step>.values.<name>`. */
+export const STEP_REFERENCE = /^([^.]+)\.values\.([^.]+)$/;
+
+/**
+ * The value an action reads from a param: a `$step` reference's latest value (null when that step
+ * was never visited), the run's subject for `$run`, or the literal itself.
+ */
+export function resolvedParam(
+  param: unknown,
+  latestValues: Readonly<Record<string, StepValues>>,
+  subjectId: string,
+): unknown {
+  if (isSubjectReference(param)) return subjectId;
+  const reference = stepReferenceOf(param);
+  if (reference === undefined) return param;
+  const [key, , name] = reference.split(".");
+  const values = Object.hasOwn(latestValues, key!) ? latestValues[key!]! : {};
+  return Object.hasOwn(values, name!) ? values[name!] : null;
+}
+
+/** The record type a param's `$step` reference reads a list selection of; null for any other param. */
+export function selectedRecordTypeOf(
+  param: unknown,
+  steps: ReadonlyMap<string, CheckedStep>,
+): string | null {
+  const reference = stepReferenceOf(param);
+  if (reference === undefined) return null;
+  const [key, , name] = reference.split(".");
+  const step = steps.get(key!);
+  if (!step || isActionStep(step) || !Object.hasOwn(step.values, name!)) return null;
+  const value = step.values[name!]!;
+  return value.selected ? value.recordType : null;
+}
+
+/**
+ * The first form value these actions read from a visited page step whose latest visit lacks it,
+ * as its form had not loaded; null when none. A step never visited reads as null instead.
+ */
+export function missingFormValue(
+  actions: readonly CheckedActionStep[],
+  latestValues: Readonly<Record<string, StepValues>>,
+  steps: ReadonlyMap<string, CheckedStep>,
+): string | null {
+  for (const param of actions.flatMap(({ action }) => Object.values(action.params))) {
+    const reference = stepReferenceOf(param);
+    if (reference === undefined) continue;
+    const [key, , name] = reference.split(".") as [string, string, string];
+    const step = steps.get(key);
+    if (!step || isActionStep(step) || !Object.hasOwn(latestValues, key)) continue;
+    const form = Object.hasOwn(step.values, name) && step.values[name]!.form;
+    if (form && !Object.hasOwn(latestValues[key]!, name)) return name;
+  }
+  return null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

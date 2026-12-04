@@ -1,7 +1,10 @@
 export {
   ADMIN,
   calendarDate,
+  createEventBus,
+  createLogger,
   createRecordHistoryReaderService,
+  employeeRecordType,
   employeesHandle,
   employeeServices,
   expect,
@@ -14,7 +17,8 @@ export {
   taskStep,
   test,
   testTransactor,
+  transactor,
   type TestSeed,
 } from "@broccoli/api/testing";
 export { seedJob, seedTruck } from "./seedFleet";
-export { jobRecordType, truckRecordType } from "../../src";
+export { fleetModule, jobRecordType, truckRecordType } from "../../src";
