@@ -36,18 +36,9 @@ fleetTest(
       screenRun: { id, page: { visit: 5, stepKey: "board" } },
       error: null,
     });
-    const result = await ana.browser.graphql(
-      `query($job: ID!) {
-    recordsByIds(recordType: "acme.fleet.Job", ids: [$job], fields: ["driver"]) { valuesJson }
-    recordHistory(recordType: "acme.fleet.Job", recordId: $job, first: 1) {
-      edges { node { operation author { kind email } cause { kind ref } changes { field oldValue newValue } } }
-    }
-  }`,
-      { job: jobId },
-    );
-    expect(await result.json()).toEqual({
+    expect(await readJob(ana.browser, jobId)).toEqual({
       data: {
-        recordsByIds: [{ valuesJson: { driver: sam.id } }],
+        recordsByIds: [{ access: { canUpdate: true }, valuesJson: { driver: sam.id } }],
         recordHistory: {
           edges: [
             {
@@ -85,6 +76,62 @@ fleetTest(
     });
   },
 );
+
+fleetTest("Ana can clear a driver only after the reassignment form has loaded", async ({ env }) => {
+  await env.seed.owner();
+  const ana = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
+  const orm = databaseFor(env);
+  const jobId = await seedJob(orm, { reference: "J-1", date: todayInLondon(), driverId: ana.id });
+  const screenRunId = await openReassignment(ana.browser, jobId);
+  const save = { screenRunId, visit: 3, result: "save" };
+  const before = await counts(orm);
+
+  const response = await ana.browser.graphql(
+    `mutation($input: ScreenRunResultInput!) {
+      processes { submitScreenRunResult(input: $input) {
+        screenRun { id }
+        error { __typename ... on InvalidInputError { message fields { field code } } }
+      } }
+    }`,
+    { input: { ...save, stateJson: {} } },
+  );
+  expect(await response.json()).toEqual({
+    data: {
+      processes: {
+        submitScreenRunResult: {
+          screenRun: null,
+          error: {
+            __typename: "InvalidInputError",
+            message: "The form has not loaded: try again once it shows.",
+            fields: [{ field: "stateJson", code: "missing_value" }],
+          },
+        },
+      },
+    },
+  });
+  expect(await counts(orm)).toEqual(before);
+  expect(await readJob(ana.browser, jobId)).toEqual({
+    data: {
+      recordsByIds: [{ access: { canUpdate: true }, valuesJson: { driver: ana.id } }],
+      recordHistory: { edges: [] },
+    },
+  });
+
+  expect(
+    await submitScreenRunResult(ana.browser, { ...save, stateJson: { form: { driver: null } } }),
+  ).toMatchObject({
+    screenRun: { id: screenRunId, page: { visit: 5, stepKey: "board" } },
+    error: null,
+  });
+  expect(await readJob(ana.browser, jobId)).toMatchObject({
+    data: {
+      recordsByIds: [{ valuesJson: { driver: null } }],
+      recordHistory: {
+        edges: [{ node: { changes: [{ field: "driver", oldValue: ana.id, newValue: null }] } }],
+      },
+    },
+  });
+});
 
 fleetTest("browsing the reassignment form and backing out stores nothing", async ({ env }) => {
   await env.seed.owner();
@@ -129,15 +176,27 @@ fleetTest(
       errors: [{ message: "You may not change this job.", extensions: { code: "FORBIDDEN" } }],
     });
     expect(await counts(orm)).toEqual(before);
-    const job = await sam.browser.graphql(
-      `query($id: ID!) { recordsByIds(recordType: "acme.fleet.Job", ids: [$id], fields: ["driver"]) { valuesJson } }`,
-      { id: jobId },
-    );
-    expect(await job.json()).toEqual({
-      data: { recordsByIds: [{ valuesJson: { driver: sam.id } }] },
+    expect(await readJob(sam.browser, jobId)).toEqual({
+      data: {
+        recordsByIds: [{ access: { canUpdate: false }, valuesJson: { driver: sam.id } }],
+        recordHistory: { edges: [] },
+      },
     });
   },
 );
+
+async function readJob(browser: Browser, jobId: string): Promise<unknown> {
+  const response = await browser.graphql(
+    `query($job: ID!) {
+    recordsByIds(recordType: "acme.fleet.Job", ids: [$job], fields: ["driver"]) { access { canUpdate } valuesJson }
+    recordHistory(recordType: "acme.fleet.Job", recordId: $job, first: 1) {
+      edges { node { operation author { kind email } cause { kind ref } changes { field oldValue newValue } } }
+    }
+  }`,
+    { job: jobId },
+  );
+  return response.json();
+}
 
 async function openReassignment(browser: Browser, jobId: string) {
   const id = await openDispatch(browser);

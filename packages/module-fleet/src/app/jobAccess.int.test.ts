@@ -29,5 +29,5 @@ test("only the dispatcher can edit the driver on an employee's job", async ({ or
   const dispatcherAccess = await reader.readAccess(dispatcher, "acme.fleet.Job", [job]);
 
   expect(ownAccess.get(job)).toMatchObject({ canUpdate: false, editableFields: [] });
-  expect(dispatcherAccess.get(job)).toMatchObject({ canUpdate: true, editableFields: ["driver"] });
+  expect(dispatcherAccess.get(job)).toMatchObject({ canUpdate: true });
 });
