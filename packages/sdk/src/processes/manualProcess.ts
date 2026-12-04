@@ -29,8 +29,8 @@ export interface ManualTrigger {
 export type ManualVisibility = "in_app";
 
 /**
- * `with_navigation` shows a manual process's pages in the app, beside its menu; `full_screen` shows
- * them alone, under the company's logo and name and a link back to the app.
+ * `with_navigation` shows a manual process's pages with the app menu; `full_screen` shows them
+ * without the app menu, in the full-screen frame: the company's logo and name and a link back to the app.
  */
 export type ManualLayout = "with_navigation" | "full_screen";
 

@@ -1,5 +1,6 @@
 import { UserSwitch } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { Button } from "@broccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
@@ -15,7 +16,12 @@ import { useReloadWhenActingChanges } from "./useReloadWhenActingChanges";
  */
 export function ActingAsBanner() {
   const { me } = useRouteContext({ from: "__root__" });
-  const { change: stop, pending, failed } = useActingAsChange(stopActing);
+  // A toast, since stopping opens Today first, which may draw another banner in another frame.
+  const { change: stop, pending } = useActingAsChange(async () => {
+    const stopped = await stopActing();
+    if (!stopped) toast.error(t("actingAs.stopFailed"));
+    return stopped;
+  });
   useReloadWhenActingChanges();
 
   if (!me?.actingAs) return null;
@@ -31,7 +37,6 @@ export function ActingAsBanner() {
       <Button size="sm" variant="secondary" disabled={pending} onClick={() => stop()}>
         {t("actingAs.stop")}
       </Button>
-      {failed && <p role="alert">{t("actingAs.stopFailed")}</p>}
     </div>
   );
 }

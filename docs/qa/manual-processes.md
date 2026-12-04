@@ -20,8 +20,10 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] The app menu shows Dispatch after the modules' items and before Your agent; it opens `/apps/acme.fleet/dispatch`.
 - [ ] The page's heading is "Jobs today", and the browser tab reads "Jobs today · Broccoli".
 - [ ] The table's columns are Truck, Driver and Status: J-1 shows ACME 1, Samuel with his photo or initials, and Planned; J-2 and J-4 show Ben with Driving and Done; J-3 (tomorrow) and J-5 (no date) are absent.
-- [ ] Dispatch opens full screen: the company's logo and name and "Back to Broccoli" above the page, and no app menu, neither on screen nor for Tab or a screen reader's landmarks.
-- [ ] The heading receives focus after opening Dispatch from the menu; Tab reaches "Back to Broccoli", then the table's pager when it has one.
+- [ ] Dispatch opens full screen: the company's logo and name and "Back to Broccoli" above the page, and no app menu on screen.
+- [ ] Opening Dispatch from the menu focuses the "Jobs today" heading.
+- [ ] From the top of the page, Tab reaches "Back to Broccoli", then the table's pager when it has one, and never a menu item.
+- [ ] A screen reader's landmarks list a banner and the main content, and no navigation.
 - [ ] "Back to Broccoli" opens Today with the menu; the browser's back and forward buttons move between Today and the board, each in its own frame, with no flash of the other.
 - [ ] At a phone width (390 px), the header fits on one line, the table scrolls sideways with Truck pinned, and nothing else overflows the page.
 - [ ] Opening another page and coming back shows the board again; the counts noted in setup are unchanged.
@@ -38,7 +40,8 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## Acting as
 
-- [ ] Acting as Samuel, the full-screen board shows the "Acting as Samuel Adeyemi" banner above the frame, and "Stop acting as" works there.
+- [ ] Acting as Samuel, the full-screen board shows the "Acting as Samuel Adeyemi" banner above the frame. "Stop acting as" opens your own Today, without the banner.
+- [ ] With the browser offline (devtools › Network), "Stop acting as" on the board opens Today, still acting as Samuel, with the toast "Couldn’t stop acting. Try again."
 
 ## Signed out
 

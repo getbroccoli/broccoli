@@ -63,9 +63,9 @@ type ManualProcess {
 
 "How a manual process's pages show to signed-in people."
 enum ManualProcessLayout {
-  "In the app, beside its menu."
+  "With the app menu."
   WITH_NAVIGATION
-  "Alone, under the company's logo and name and a link back to the app."
+  "Without the app menu, in the full-screen frame: the company's logo and name and a link back to the app."
   FULL_SCREEN
 }
 

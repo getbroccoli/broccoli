@@ -1,10 +1,11 @@
 import type { ApolloClient } from "@apollo/client";
+import { notFound } from "@tanstack/react-router";
 
 import { type ManualProcessLayout, ManualProcessLayoutsDocument } from "@/__generated__/graphql";
 
 /**
  * How a manual process's pages show, read before its page renders so the frame never changes
- * under it. A process the build does not run opens with navigation, where its page is not found.
+ * under it. Throws the router's not found for a process the build does not run.
  */
 export async function readManualProcessLayout(
   apolloClient: ApolloClient,
@@ -15,5 +16,7 @@ export async function readManualProcessLayout(
   const process = data?.manualProcesses.find(
     (candidate) => candidate.moduleId === moduleId && candidate.key === processKey,
   );
-  return process?.layout ?? "WITH_NAVIGATION";
+  // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
+  if (!process) throw notFound();
+  return process.layout;
 }

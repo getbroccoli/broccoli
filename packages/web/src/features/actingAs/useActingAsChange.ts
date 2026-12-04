@@ -10,7 +10,7 @@ let switches = 0;
  * Runs an action that changes whom the session acts as, then loads Today afresh in every tab, so
  * nothing a page holds for one person shows as the other; `pending` lasts until the page unloads.
  * It opens Today first, so an unsaved edit asks to be discarded before anything changes; keeping
- * the edit cancels the switch for good. One whose action returns false sets `failed`.
+ * the edit cancels the switch for good; one whose action returns false changes nothing.
  */
 export function useActingAsChange<Args extends unknown[]>(
   action: (...args: Args) => Promise<boolean>,
@@ -18,15 +18,10 @@ export function useActingAsChange<Args extends unknown[]>(
   const router = useRouter();
   const [running, startTransition] = useTransition();
   const [leaving, setLeaving] = useState(false);
-  const [failed, setFailed] = useState(false);
 
   const switchNow = (args: Args) =>
     startTransition(async () => {
-      setFailed(false);
-      if (!(await action(...args))) {
-        setFailed(true);
-        return;
-      }
+      if (!(await action(...args))) return;
       setLeaving(true);
       new BroadcastChannel(ACTING_AS_CHANNEL).postMessage("changed");
       window.location.replace("/");
@@ -40,5 +35,5 @@ export function useActingAsChange<Args extends unknown[]>(
     });
   };
 
-  return { change, pending: running || leaving, failed };
+  return { change, pending: running || leaving };
 }

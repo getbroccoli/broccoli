@@ -46,15 +46,6 @@ test("lists no manual processes without Fleet", async ({ env }) => {
   expect(await response.json()).toEqual({ data: { manualProcesses: [] } });
 });
 
-fleetTest("opens Dispatch with its full-screen layout", async ({ env }) => {
-  await env.seed.owner();
-  const { browser } = await signInEmployee(env, "Sam");
-
-  const result = await startScreenRun(browser);
-
-  expect(result).toMatchObject({ screenRun: { process: { layout: "FULL_SCREEN" } }, error: null });
-});
-
 test("cannot start Dispatch without Fleet", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Sam");
@@ -72,7 +63,7 @@ fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ e
   expect(error).toBeNull();
   expect(screenRun).toMatchObject({
     id: expect.any(String) as unknown,
-    process: { id: "acme.fleet/dispatch" },
+    process: { id: "acme.fleet/dispatch", layout: "FULL_SCREEN" },
     page: { stepKey: "board", title: "Jobs today" },
   });
   const spec = screenRun!.page.specJson;
