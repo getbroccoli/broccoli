@@ -148,8 +148,8 @@ test.for(["%", "_", "\\"])("matches %s literally in a reference", async (charact
 
 test("searches job titles by case-insensitive literal substring", async ({ orm }) => {
   const match = await seedJob(orm, { reference: "Depot A%_\\B", date });
-  await seedJob(orm, { reference: "Depot AxB", date });
-  await seedJob(orm, { reference: "Depot A%_B", date });
+  await seedJob(orm, { reference: "Depot Ax_\\B", date });
+  await seedJob(orm, { reference: "Depot A%x\\B", date });
 
   const page = await jobPort(orm).list(allReader(orm), { titleContains: "a%_\\b" });
 

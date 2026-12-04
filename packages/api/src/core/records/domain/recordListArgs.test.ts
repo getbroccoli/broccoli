@@ -78,6 +78,11 @@ it.for([
   { name: "a range bound in year zero", input: { field: "date", fromJson: "0000-01-01" } },
   { name: "text equality with NUL", input: { field: "reference", equalsJson: "a\u0000b" } },
   { name: "a substring with NUL", input: { field: "reference", contains: "a\u0000b" } },
+  { name: "text with a lone surrogate", input: { field: "reference", equalsJson: "A\uD800B" } },
+  {
+    name: "a substring with a lone surrogate",
+    input: { field: "reference", contains: "A\uD800B" },
+  },
   { name: "a string used as a number", input: { field: "distance", equalsJson: "17" } },
   { name: "an unknown choice option", input: { field: "status", inJson: ["planned", "late"] } },
   { name: "a malformed employee id", input: { field: "driver", equalsJson: "Sam" } },
@@ -91,8 +96,11 @@ it.for([
   expectRefusal({ filter: [input] }, { field: `filter.${input.field}`, code: "invalid" });
 });
 
-it("refuses NUL in a title search", () => {
-  expectRefusal({ titleContains: "a\u0000b" }, { field: "titleContains", code: "invalid" });
+it.for([
+  { name: "NUL", titleContains: "a\u0000b" },
+  { name: "a lone surrogate", titleContains: "A\uD800B" },
+])("refuses $name in a title search", ({ titleContains }) => {
+  expectRefusal({ titleContains }, { field: "titleContains", code: "invalid" });
 });
 
 it("refuses more than twenty filters before checking their fields", () => {
@@ -111,6 +119,24 @@ it("reports every refused filter together", () => {
     { field: "filter.missing", code: "not_filterable" },
     { field: "filter.status", code: "invalid" },
   );
+});
+
+it("reports a repeated unknown field once", () => {
+  const filter = [
+    { field: "missing", isEmpty: true },
+    { field: "missing", isEmpty: true },
+  ];
+
+  expectRefusal({ filter }, { field: "filter.missing", code: "not_filterable" });
+});
+
+it("reports two invalid filters on the same field once", () => {
+  const filter = [
+    { field: "status", equalsJson: "late" },
+    { field: "status", contains: "plan" },
+  ];
+
+  expectRefusal({ filter }, { field: "filter.status", code: "invalid" });
 });
 
 const fields: FieldDescription[] = [

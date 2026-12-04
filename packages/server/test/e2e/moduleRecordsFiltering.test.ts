@@ -94,6 +94,35 @@ test.for([
   });
 });
 
+test("allows twenty records selections and refuses the twenty-first", async ({ env }) => {
+  const { admin, unassigned } = await fleetJobs(env);
+  const aliases = Array.from({ length: 20 }, (_, i) => `jobs${i + 1}`);
+  const page = { edges: [{ node: { id: unassigned } }] };
+  const expected = Object.fromEntries(aliases.map((alias) => [alias, page]));
+
+  const allowed = await admin.browser.graphql(aliasedJobs(aliases));
+  expect(await allowed.json()).toEqual({ data: expected });
+
+  const overLimit = await admin.browser.graphql(aliasedJobs([...aliases, "jobs21"]));
+  const body = (await overLimit.json()) as { data: unknown; errors?: { extensions: unknown }[] };
+  expect(body.data).toBeNull();
+  expect(body.errors?.map((error) => error.extensions)).toContainEqual(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "records", code: "too_many" }],
+    }),
+  );
+});
+
+function aliasedJobs(aliases: string[]) {
+  return `{ ${aliases
+    .map(
+      (alias) =>
+        `${alias}: records(recordType: "acme.fleet.Job", first: 1) { edges { node { id } } }`,
+    )
+    .join("\n")} }`;
+}
+
 async function jobPage(browser: Browser, variables: Record<string, unknown>) {
   const response = await browser.graphql(
     `query($first: Int!, $after: String, $filter: [RecordFieldFilter!]) {
