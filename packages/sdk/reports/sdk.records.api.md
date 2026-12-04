@@ -6,6 +6,7 @@
 
 import { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { PgTable } from 'drizzle-orm/pg-core';
 
 // @public
 export type AuthorKind = "SIGNED_IN_USER" | "CONNECTED_AGENT" | "BROCCOLI_ITSELF" | "SETUP_HOLDER" | "EXTERNAL_AGENT";
@@ -33,6 +34,27 @@ export interface FieldChange {
     // (undocumented)
     oldValue: string | null;
 }
+
+// @public
+export interface FieldDescription {
+    // (undocumented)
+    filterable?: boolean;
+    // (undocumented)
+    kind: FieldKind;
+    // (undocumented)
+    label: string;
+    name: string;
+    options?: readonly {
+        id: string;
+        label: string;
+    }[];
+    // (undocumented)
+    sortable?: boolean;
+    to?: string;
+}
+
+// @public
+export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "link";
 
 // @public
 export interface HistoryAppend {
@@ -89,14 +111,65 @@ export interface HistoryLine {
 }
 
 // @public
+export function listRecords<Table extends PgTable>(ctx: SecurityContext, args: RecordListArgs, source: RecordListSource<Table>): Promise<Connection<PortRecord>>;
+
+// @public
+export function parseRecordType(publicId: string): RecordType | null;
+
+// @public
+export interface PortRecord {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    title: string;
+    // (undocumented)
+    values: Record<string, unknown>;
+}
+
+// @public
+export function publicRecordType(recordType: RecordType): string;
+
+// @public
 export interface RecordCustomFields {
     column: AnyPgColumn;
     read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
     readReadable?(ctx: SecurityContext, db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
 }
 
+// @public
+export type RecordListArgs = PageArgs;
+
+// @public
+export interface RecordListSource<Table extends PgTable> {
+    // (undocumented)
+    db: Orm;
+    // (undocumented)
+    id: AnyPgColumn;
+    scope: {
+        object: PermissionObject;
+        subject?: AnyPgColumn;
+    };
+    // (undocumented)
+    table: Table;
+    title: AnyPgColumn;
+    // (undocumented)
+    toRecord: (row: Table["$inferSelect"]) => PortRecord;
+}
+
 // @public (undocumented)
 export type RecordOperation = "CREATED" | "UPDATED" | "DELETED";
+
+// @public
+export interface RecordPort {
+    // (undocumented)
+    fields: readonly FieldDescription[];
+    label: string;
+    // (undocumented)
+    labelPlural: string;
+    list(ctx: SecurityContext, args: RecordListArgs): Promise<Connection<PortRecord>>;
+    read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
+    title: string;
+}
 
 // @public
 export interface RecordProcessCapabilities {
