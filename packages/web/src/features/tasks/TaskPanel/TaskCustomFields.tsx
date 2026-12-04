@@ -52,10 +52,13 @@ export function TaskCustomFields({ task }: Props) {
   const saved = customValues(task.fields);
   const editable = new Set(task.access.editableFields);
   // Only what the viewer may still change counts as a draft: a task done meanwhile drops it.
-  const draftOf = (key: string) => (editable.has(key) ? edits[key] : undefined);
-  const changed = fields.filter(
-    ({ key }) => draftOf(key) !== undefined && (draftOf(key)!.value || null) !== saved[key],
-  );
+  const draftOf = (key: string, draft = edits) => (editable.has(key) ? draft[key] : undefined);
+  const changedIn = (draft: Edits) =>
+    fields.filter(
+      ({ key }) =>
+        draftOf(key, draft) !== undefined && (draftOf(key, draft)!.value || null) !== saved[key],
+    );
+  const changed = changedIn(edits);
   // A task deleted or refused meanwhile has left the cache; its draft cannot be saved, so leaving asks nothing.
   const unsaved = () =>
     changed.length > 0 &&
@@ -69,12 +72,6 @@ export function TaskCustomFields({ task }: Props) {
     enableBeforeUnload: unsaved,
     withResolver: true,
   });
-  // A reason and a failed save belong to the edits they came with; with none left, both go.
-  useEffect(() => {
-    if (changed.length > 0) return;
-    setReason("");
-    reset();
-  }, [changed.length, reset]);
   // A save can finish while navigation is already waiting for the discard decision.
   useEffect(() => {
     if (blocker.status === "blocked" && changed.length === 0) blocker.proceed();
@@ -83,6 +80,14 @@ export function TaskCustomFields({ task }: Props) {
 
   const cancel = () => {
     setEdits({});
+    setReason("");
+    reset();
+  };
+
+  // A reason and a failed save belong to the edits they came with; with none left, both go.
+  const edit = (draft: Edits) => {
+    setEdits(draft);
+    if (changedIn(draft).length > 0) return;
     setReason("");
     reset();
   };
@@ -157,14 +162,12 @@ export function TaskCustomFields({ task }: Props) {
               error={draftOf(field.key)?.error}
               disabled={saving}
               readOnly={!editable.has(field.key)}
-              onEdit={(value) => setEdits((current) => ({ ...current, [field.key]: { value } }))}
-              onRevert={() =>
-                setEdits((current) => {
-                  const rest = { ...current };
-                  delete rest[field.key];
-                  return rest;
-                })
-              }
+              onEdit={(value) => edit({ ...edits, [field.key]: { value } })}
+              onRevert={() => {
+                const rest = { ...edits };
+                delete rest[field.key];
+                edit(rest);
+              }}
             />
           );
         })}
