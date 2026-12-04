@@ -49,9 +49,9 @@ export function createResolvers(
       locations: (_parent, _args, context) => services.listLocations(context.getActor()),
       employee: (_parent, { id }, context) => services.readEmployee(context.getActor(), id),
       employeesByIds: async (_parent, { ids }, context) => {
-        const asked = parseAskedEmployeeIds(ids);
-        const found = await services.readEmployees(context.getActor(), asked);
-        return asked.flatMap((id) => found.get(id) ?? []);
+        const { employee } = loaders(context);
+        const found = await Promise.all(parseAskedEmployeeIds(ids).map((id) => employee.load(id)));
+        return found.filter((person) => person !== null);
       },
       employees: (_parent, { first, after, orderBy, filter }, context) =>
         services.listEmployees(context.getActor(), {
