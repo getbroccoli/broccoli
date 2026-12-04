@@ -1,6 +1,11 @@
 import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
-import { listRecords, type PortRecord, type RecordTypeRegistration } from "@broccoli/sdk/records";
+import {
+  type FieldDescription,
+  listRecords,
+  type PortRecord,
+  type RecordTypeRegistration,
+} from "@broccoli/sdk/records";
 
 import { fleetTrucks, type Truck, truckRepository } from "../db";
 
@@ -22,7 +27,7 @@ export function truckRecordType(orm: Orm): RecordTypeRegistration {
       label: "Truck",
       labelPlural: "Trucks",
       title: "plate",
-      fields: [{ name: "plate", label: "Plate", kind: "text" }],
+      fields: TRUCK_FIELDS,
       list: (ctx, args) =>
         listRecords(ctx, args, {
           db: orm,
@@ -30,6 +35,8 @@ export function truckRecordType(orm: Orm): RecordTypeRegistration {
           id: fleetTrucks.id,
           title: fleetTrucks.plate,
           scope: { object: TRUCK },
+          fields: TRUCK_FIELDS,
+          columns: { plate: fleetTrucks.plate },
           toRecord: truckRecord,
         }),
       read: async (ctx, ids) => {
@@ -39,6 +46,10 @@ export function truckRecordType(orm: Orm): RecordTypeRegistration {
     },
   };
 }
+
+const TRUCK_FIELDS: FieldDescription[] = [
+  { name: "plate", label: "Plate", kind: "text", filterable: true },
+];
 
 function truckRecord(truck: Truck): PortRecord {
   return { id: truck.id, title: truck.plate, values: { plate: truck.plate } };

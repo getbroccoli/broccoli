@@ -70,6 +70,9 @@ export interface Connection<T> {
     };
 }
 
+// @public
+export function containsPattern(search: string): string;
+
 export { countDistinct }
 
 export { date }
@@ -159,6 +162,9 @@ export interface KeysetRow<T, Values> {
     // (undocumented)
     values: Values;
 }
+
+// @public
+export const keysetText: z.ZodString;
 
 // @public
 export interface ListArgs<Field extends string> extends PageArgs {

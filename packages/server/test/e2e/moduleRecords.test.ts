@@ -46,7 +46,7 @@ test("describes only the record types the caller may read", async ({ env }) => {
             },
             { ...fieldDefaults, name: "driver", label: "Driver", kind: "PERSON" },
             { ...fieldDefaults, name: "dispatcher", label: "Dispatcher", kind: "PERSON" },
-            { ...fieldDefaults, name: "date", label: "Date", kind: "DATE" },
+            { ...fieldDefaults, name: "date", label: "Date", kind: "DATE", sortable: true },
             {
               ...fieldDefaults,
               name: "status",
@@ -328,4 +328,4 @@ baseTest("a build without the fleet lists no record types for an admin", async (
 
 const listJobs = '{ records(recordType: "acme.fleet.Job") { edges { node { id } } } }';
 const missingId = "00000000-0000-4000-8000-000000000001";
-const fieldDefaults = { options: [], to: null, filterable: false, sortable: false };
+const fieldDefaults = { options: [], to: null, filterable: true, sortable: false };

@@ -1,0 +1,169 @@
+import { expect, it } from "vitest";
+import { parseUuid, type FieldError } from "@broccoli/sdk";
+import type { FieldDescription } from "@broccoli/sdk/records";
+
+import { parseRecordListArgs, type RecordListInput } from "./recordListArgs";
+
+it.for(["notes", "unknown"])("refuses a filter on %s, which is not filterable", (field) => {
+  expectRefusal(
+    { filter: [{ field, equalsJson: "fuel" }] },
+    { field: `filter.${field}`, code: "not_filterable" },
+  );
+});
+
+it("names the field when the requested order is not sortable", () => {
+  expectRefusal(
+    { order: { field: "reference", direction: "ASC" } },
+    { field: "order.reference", code: "not_sortable" },
+  );
+});
+
+it.for([
+  {
+    name: "boolean equality",
+    input: { field: "ready", equalsJson: false },
+    expected: { field: "ready", equals: false },
+  },
+  {
+    name: "link membership using canonical ids",
+    input: { field: "truck", inJson: ["ABC00000-0000-4000-8000-000000000001"] },
+    expected: { field: "truck", in: ["abc00000-0000-4000-8000-000000000001"] },
+  },
+  {
+    name: "nonempty values",
+    input: { field: "driver", isEmpty: false },
+    expected: { field: "driver", isEmpty: false },
+  },
+  {
+    name: "a closed date range",
+    input: { field: "date", fromJson: "2026-02-01", toJson: "2026-02-28" },
+    expected: { field: "date", from: "2026-02-01", to: "2026-02-28" },
+  },
+  {
+    name: "a lower number bound",
+    input: { field: "distance", fromJson: 0 },
+    expected: { field: "distance", from: 0, to: null },
+  },
+  {
+    name: "a reference substring",
+    input: { field: "reference", contains: "rm" },
+    expected: { field: "reference", contains: "rm" },
+  },
+])("parses $name", ({ input, expected }) => {
+  expect(parseRecordListArgs(fields, { filter: [input] }, parsing).filter).toEqual([expected]);
+});
+
+it("uses the caller's employee id for isMe", () => {
+  const filter = [{ field: "driver", isMe: true }];
+  expect(parseRecordListArgs(fields, { filter }, parsing).filter).toEqual([
+    { field: "driver", in: [parsing.employeeId] },
+  ]);
+});
+
+it("matches nobody for isMe when the caller has no employee", () => {
+  const filter = [{ field: "driver", isMe: true }];
+  expect(parseRecordListArgs(fields, { filter }, { ...parsing, employeeId: null }).filter).toEqual([
+    { field: "driver", in: [] },
+  ]);
+});
+
+it.for([
+  { name: "isMe false", input: { field: "driver", isMe: false } },
+  { name: "contains on a number", input: { field: "distance", contains: "1" } },
+  { name: "a range on text", input: { field: "reference", fromJson: "A" } },
+  { name: "a range on a choice", input: { field: "status", toJson: "planned" } },
+  { name: "a non-date string", input: { field: "date", equalsJson: "tomorrow" } },
+  { name: "a nonexistent calendar day", input: { field: "date", equalsJson: "2026-02-30" } },
+  { name: "a date in year zero", input: { field: "date", equalsJson: "0000-01-01" } },
+  { name: "a range bound in year zero", input: { field: "date", fromJson: "0000-01-01" } },
+  { name: "text equality with NUL", input: { field: "reference", equalsJson: "a\u0000b" } },
+  { name: "a substring with NUL", input: { field: "reference", contains: "a\u0000b" } },
+  { name: "text with a lone surrogate", input: { field: "reference", equalsJson: "A\uD800B" } },
+  {
+    name: "a substring with a lone surrogate",
+    input: { field: "reference", contains: "A\uD800B" },
+  },
+  { name: "a string used as a number", input: { field: "distance", equalsJson: "17" } },
+  { name: "an unknown choice option", input: { field: "status", inJson: ["planned", "late"] } },
+  { name: "a malformed employee id", input: { field: "driver", equalsJson: "Sam" } },
+  { name: "an id the link target rejects", input: { field: "truck", equalsJson: "truck-1" } },
+  { name: "a filter with no operator", input: { field: "reference", contains: null } },
+  {
+    name: "two operators in one filter",
+    input: { field: "reference", contains: "A", isEmpty: false },
+  },
+])("refuses $name", ({ input }) => {
+  expectRefusal({ filter: [input] }, { field: `filter.${input.field}`, code: "invalid" });
+});
+
+it.for([
+  { name: "NUL", titleContains: "a\u0000b" },
+  { name: "a lone surrogate", titleContains: "A\uD800B" },
+])("refuses $name in a title search", ({ titleContains }) => {
+  expectRefusal({ titleContains }, { field: "titleContains", code: "invalid" });
+});
+
+it("refuses more than twenty filters before checking their fields", () => {
+  const filter = Array.from({ length: 21 }, () => ({ field: "unknown", isEmpty: true }));
+  expectRefusal({ filter }, { field: "filter", code: "too_many" });
+});
+
+it("reports every refused filter together", () => {
+  const filter = [
+    { field: "missing", isEmpty: true },
+    { field: "reference", contains: "A" },
+    { field: "status", equalsJson: "late" },
+  ];
+  expectRefusal(
+    { filter },
+    { field: "filter.missing", code: "not_filterable" },
+    { field: "filter.status", code: "invalid" },
+  );
+});
+
+it("reports a repeated unknown field once", () => {
+  const filter = [
+    { field: "missing", isEmpty: true },
+    { field: "missing", isEmpty: true },
+  ];
+
+  expectRefusal({ filter }, { field: "filter.missing", code: "not_filterable" });
+});
+
+it("reports two invalid filters on the same field once", () => {
+  const filter = [
+    { field: "status", equalsJson: "late" },
+    { field: "status", contains: "plan" },
+  ];
+
+  expectRefusal({ filter }, { field: "filter.status", code: "invalid" });
+});
+
+const fields: FieldDescription[] = [
+  { name: "notes", label: "Notes", kind: "text" },
+  { name: "reference", label: "Reference", kind: "text", filterable: true },
+  { name: "ready", label: "Ready", kind: "boolean", filterable: true },
+  { name: "distance", label: "Distance", kind: "number", filterable: true },
+  { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
+  { name: "driver", label: "Driver", kind: "person", filterable: true },
+  { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck", filterable: true },
+  {
+    name: "status",
+    label: "Status",
+    kind: "choice",
+    options: [{ id: "planned", label: "Planned" }],
+    filterable: true,
+  },
+];
+
+const parsing = {
+  employeeId: "00000000-0000-4000-8000-000000000002",
+  canonicalId: (recordType: string, id: string) =>
+    recordType === "acme.fleet.Truck" ? parseUuid(id) : null,
+};
+
+function expectRefusal(input: RecordListInput, ...fieldErrors: FieldError[]) {
+  expect(() => parseRecordListArgs(fields, input, parsing)).toThrow(
+    expect.objectContaining({ name: "ApplicationError", code: "INVALID_INPUT", fieldErrors }),
+  );
+}

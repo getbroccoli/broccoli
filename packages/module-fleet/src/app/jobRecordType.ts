@@ -1,7 +1,12 @@
 import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 import type { Employees } from "@broccoli/sdk/employees";
-import { listRecords, type PortRecord, type RecordTypeRegistration } from "@broccoli/sdk/records";
+import {
+  type FieldDescription,
+  listRecords,
+  type PortRecord,
+  type RecordTypeRegistration,
+} from "@broccoli/sdk/records";
 
 import { fleetJobs, type Job, JOB_STATUSES, jobRepository } from "../db";
 
@@ -27,14 +32,7 @@ export function jobRecordType(orm: Orm, employees: Employees): RecordTypeRegistr
       label: "Job",
       labelPlural: "Jobs",
       title: "reference",
-      fields: [
-        { name: "reference", label: "Reference", kind: "text" },
-        { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck" },
-        { name: "driver", label: "Driver", kind: "person" },
-        { name: "dispatcher", label: "Dispatcher", kind: "person" },
-        { name: "date", label: "Date", kind: "date" },
-        { name: "status", label: "Status", kind: "choice", options: STATUS_OPTIONS },
-      ],
+      fields: JOB_FIELDS,
       list: (ctx, args) =>
         listRecords(ctx, args, {
           db: orm,
@@ -42,6 +40,15 @@ export function jobRecordType(orm: Orm, employees: Employees): RecordTypeRegistr
           id: fleetJobs.id,
           title: fleetJobs.reference,
           scope: { object: JOB, subject: fleetJobs.driverId },
+          fields: JOB_FIELDS,
+          columns: {
+            reference: fleetJobs.reference,
+            truck: fleetJobs.truckId,
+            driver: fleetJobs.driverId,
+            dispatcher: fleetJobs.dispatcherId,
+            date: fleetJobs.date,
+            status: fleetJobs.status,
+          },
           toRecord: jobRecord,
         }),
       read: async (ctx, ids) => {
@@ -79,6 +86,15 @@ const STATUS_LABELS: Record<(typeof JOB_STATUSES)[number], string> = {
 };
 
 const STATUS_OPTIONS = JOB_STATUSES.map((id) => ({ id, label: STATUS_LABELS[id] }));
+
+const JOB_FIELDS: FieldDescription[] = [
+  { name: "reference", label: "Reference", kind: "text", filterable: true },
+  { name: "truck", label: "Truck", kind: "link", to: "acme.fleet.Truck", filterable: true },
+  { name: "driver", label: "Driver", kind: "person", filterable: true },
+  { name: "dispatcher", label: "Dispatcher", kind: "person", filterable: true },
+  { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
+  { name: "status", label: "Status", kind: "choice", options: STATUS_OPTIONS, filterable: true },
+];
 
 function jobRecord(job: Job): PortRecord {
   return {

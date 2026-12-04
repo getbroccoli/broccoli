@@ -19,7 +19,8 @@ export const fleetJobs = pgTable(
     truckId: uuid("truck_id").references(() => fleetTrucks.id, { onDelete: "set null" }),
     driverId: uuid("driver_id"),
     dispatcherId: uuid("dispatcher_id"),
-    date: date("date").notNull(),
+    // Null until the job is planned for a day; such a job starts no date process.
+    date: date("date"),
     status: text("status", { enum: JOB_STATUSES }).notNull(),
   },
   (table) => [

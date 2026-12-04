@@ -143,7 +143,7 @@ export interface RecordPort {
   /** The text field that names a record, such as "reference". */
   title: string;
   fields: readonly FieldDescription[];
-  /** One keyset page of the records the caller may read, by title then id. */
+  /** One keyset page of the records the caller may read that meet `args`, in its order. */
   list(ctx: SecurityContext, args: RecordListArgs): Promise<Connection<PortRecord>>;
   /** The records among these canonical ids the caller may read, by id. */
   read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
@@ -166,8 +166,33 @@ export interface FieldDescription {
 /** How a field's value is stored and shown: a person holds an employee id, a link a record id. */
 export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "link";
 
-/** What `RecordPort.list` takes. */
-export type RecordListArgs = PageArgs;
+/** What `RecordPort.list` takes, checked by core against the port's fields before the call. */
+export interface RecordListArgs extends PageArgs {
+  /** Conditions every listed record meets, each on a field marked `filterable`. */
+  filter?: readonly RecordCondition[];
+  /** Only records whose title contains this text literally, ignoring case. */
+  titleContains?: string;
+  /** A field marked `sortable` to sort by, empty values last, then the title and the id ascending; title then id when absent. */
+  order?: RecordOrder;
+}
+
+/**
+ * A checked condition on one field, values in its kind's stored form: equal to `equals`; equal to
+ * one of `in`, none when empty; empty or not; a number or date between `from` and `to`, inclusive,
+ * either open when null; text containing `contains` literally (`%` and `_` are no wildcards), ignoring case.
+ */
+export type RecordCondition =
+  | { field: string; equals: unknown }
+  | { field: string; in: readonly unknown[] }
+  | { field: string; isEmpty: boolean }
+  | { field: string; from: number | string | null; to: number | string | null }
+  | { field: string; contains: string };
+
+/** How `RecordPort.list` sorts: by one field in `direction`, then the title and the id, always ascending. */
+export interface RecordOrder {
+  field: string;
+  direction: "ASC" | "DESC";
+}
 
 /**
  * A record as screens see it, each value in its kind's stored form: a string, a number, a

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { containsPattern } from ".";
+import { containsPattern } from "./likePattern";
 
 it("matches text containing an ordinary search anywhere", () => {
   expect(containsPattern("Ada Lovelace")).toBe("%Ada Lovelace%");

@@ -54,6 +54,13 @@ export function createResolvers(
         { cacheKeyFn: (line) => line.id },
       ),
   );
+  const recordPages = perRequest(() => ({ left: RECORD_PAGES_MAX }));
+  // Refuses a `records` selection beyond the request's allowance, before its filters or module.
+  const spendRecordPage = (context: GraphqlContext) => {
+    const allowance = recordPages(context);
+    if (allowance.left === 0) throw invalidInput([{ field: "records", code: "too_many" }]);
+    allowance.left -= 1;
+  };
   const access = accessLoader(reader);
   const histories = historyLoader(reader);
   return {
@@ -67,12 +74,13 @@ export function createResolvers(
           changingNoneOf: filter.changingNoneOf ?? undefined,
         }),
       recordTypes: (_parent, _args, context) => port.listRecordTypes(context.getActor()),
-      records: (_parent, { recordType, fields, first, after }, context) =>
-        port.listRecords(context.getActor(), readableType(recordType), {
-          fields,
+      records: (_parent, { recordType, first, ...args }, context) => {
+        spendRecordPage(context);
+        return port.listRecords(context.getActor(), readableType(recordType), {
+          ...args,
           first: first ?? undefined,
-          after,
-        }),
+        });
+      },
       recordsByIds: (_parent, { recordType, ids, fields }, context) =>
         port.readRecordsByIds(context.getActor(), readableType(recordType), ids, fields),
     },
@@ -147,6 +155,12 @@ function accessLoader(reader: RecordHistoryReaderService) {
       ),
   );
 }
+
+/**
+ * The most `records` pages one request may list, each bounded on its own, so aliases cannot
+ * multiply a page's filters and read; a screen shows a few lists at once.
+ */
+const RECORD_PAGES_MAX = 20;
 
 /** The most history lines one request's `RecordRow.history` selections may ask for, as one history page may. */
 const HISTORY_LINES_MAX = 10_000;

@@ -116,9 +116,15 @@ type Query {
   ): RecordChangeConnection!
   "The record types that offer a record port and whose records the caller has any read grant on, even when none is readable now."
   recordTypes: [RecordTypeDescription!]!
-  "One page of a type's records the caller may read, by title then id. Refused when the type offers no record port or the caller has no read grant on it."
+  "One page of a type's records the caller may read that meet every filter, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20 per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable or an order on one not marked sortable."
   records(
     recordType: ID!
+    "Conditions every record meets, at most 20."
+    filter: [RecordFieldFilter!]
+    "Only records whose title contains this text literally, ignoring case; at most 1000 characters."
+    titleContains: String
+    "A sortable field to sort by first; title then id when absent."
+    order: RecordOrder
     "Only these fields in valuesJson; all of them when absent."
     fields: [String!]
     "Page size, 1 to 100."
@@ -227,4 +233,33 @@ type RecordRowEdge {
 type RecordRowConnection {
   edges: [RecordRowEdge!]!
   pageInfo: PageInfo!
+}
+
+"""
+A condition on one field marked filterable, holding exactly one non-null operator, or one or both
+range bounds. Values are in the stored form of the field's kind; to match a field without a value,
+use isEmpty.
+"""
+input RecordFieldFilter {
+  field: String!
+  "Equal to this value."
+  equalsJson: JSON
+  "Equal to one of these values, at most 100."
+  inJson: [JSON!]
+  "Without a value (null) when true, with one when false."
+  isEmpty: Boolean
+  "A number or date at least this; with toJson, a range including both ends."
+  fromJson: JSON
+  "A number or date at most this."
+  toJson: JSON
+  "Text containing this literally, ignoring case; at most 1000 characters."
+  contains: String
+  "A person field holding the caller's employee, or the employee they act as; only true. Matches nothing for a caller without an employee."
+  isMe: Boolean
+}
+
+"Sorts a list of records by one sortable field, empty (null) values last in both directions, then by title and id ascending."
+input RecordOrder {
+  field: String!
+  direction: OrderDirection!
 }

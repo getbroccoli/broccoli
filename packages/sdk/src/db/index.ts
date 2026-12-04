@@ -33,7 +33,8 @@ export {
 } from "drizzle-orm/pg-core";
 export { anyOf } from "./anyOf";
 export { jsonb } from "./jsonb";
-export { afterKeyset, keysetOrder, nullsLast, orderByKeyset } from "./keyset";
+export { containsPattern } from "./likePattern";
+export { afterKeyset, keysetOrder, keysetText, nullsLast, orderByKeyset } from "./keyset";
 export { paginate } from "./paginate";
 export { ormOf, Transaction } from "./transaction";
 export { isForeignKeyViolation, isUniqueViolation } from "./uniqueViolation";

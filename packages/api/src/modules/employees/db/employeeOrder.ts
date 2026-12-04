@@ -1,7 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { type KeysetOrder, keysetOrder, nullsLast } from "@broccoli/sdk/db";
+import { type KeysetOrder, keysetOrder, keysetText, nullsLast } from "@broccoli/sdk/db";
 import type { RecordScope } from "@broccoli/sdk/security";
 
 import type { CustomField } from "../../../core/customFields";
@@ -11,9 +11,6 @@ import { employees } from "./employeesTable";
 import { firstEmploymentOf } from "./employmentRepository";
 import { employments } from "./employmentsTable";
 
-// Postgres text cannot hold NUL, so a cursor with one is no cursor this API issued.
-const sortText = z.string().refine((value) => !value.includes("\0"));
-
 /**
  * The sort values of an employee in each order, as `findPage` returns them; a `CUSTOM_FIELD`
  * order's start with the field's id, so a cursor sorted by another field is refused.
@@ -22,16 +19,16 @@ export function employeeSortValues(
   sortField: CustomField | null,
 ): Record<EmployeeOrderField, z.ZodType<unknown[]>> {
   return {
-    NAME: z.tuple([sortText, sortText, z.uuid()]),
-    EMAIL: z.tuple([sortText, z.uuid()]),
-    START_DATE: z.tuple([z.boolean(), sortText, z.uuid()]),
+    NAME: z.tuple([keysetText, keysetText, z.uuid()]),
+    EMAIL: z.tuple([keysetText, z.uuid()]),
+    START_DATE: z.tuple([z.boolean(), keysetText, z.uuid()]),
     CUSTOM_FIELD: sortField
       ? z.tuple([
           z.literal(sortField.id),
           z.boolean(),
           CUSTOM_SORT_VALUE[sortField.type],
-          sortText,
-          sortText,
+          keysetText,
+          keysetText,
           z.uuid(),
         ])
       : z.never(),
@@ -39,9 +36,9 @@ export function employeeSortValues(
 }
 
 const CUSTOM_SORT_VALUE: Record<CustomField["type"], z.ZodType> = {
-  text: sortText,
-  date: sortText,
-  person: sortText,
+  text: keysetText,
+  date: keysetText,
+  person: keysetText,
   number: z.number(),
   choice: z.number(),
   boolean: z.boolean(),
