@@ -143,7 +143,6 @@ export type RecordListArgs = PageArgs;
 export interface RecordListSource<Table extends PgTable> {
     // (undocumented)
     db: Orm;
-    // (undocumented)
     id: AnyPgColumn;
     scope: {
         object: PermissionObject;

@@ -1,8 +1,9 @@
 import type { RecordType } from "./recordHistory";
 
 /**
- * The stored record type a client names: a built-in's in capitals (`EMPLOYEE` for `employee`),
- * a module's namespaced one exactly as it is (`acme.fleet.Job`); null for anything else.
+ * The stored record type a client names: one without a dot in capitals (`EMPLOYEE` for
+ * `employee`), a namespaced one exactly as it is (`acme.fleet.Job`); null for anything else. It
+ * only spells the id: whether a module registers the type is the registry's to say.
  */
 export function parseRecordType(publicId: string): RecordType | null {
   if (isNamespaced(publicId)) return publicId as RecordType;

@@ -103,7 +103,7 @@ type RecordChangeConnection {
 type Query {
   "A record's history, newest first; still readable after the record is deleted. Readable by whoever the record's type allows."
   recordHistory(
-    "A built-in record type in capitals, such as EMPLOYEE, or a module's as it names it, such as acme.fleet.Job."
+    "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
     recordType: String!
     recordId: ID!
     "Page size, 1 to 10000."
@@ -114,9 +114,9 @@ type Query {
     "Only changes to none of these fields, matched as changingAnyOf matches."
     changingNoneOf: [String!]
   ): RecordChangeConnection!
-  "The record types screens can list and read whose records the caller has any read grant on."
+  "The record types that offer a record port and whose records the caller has any read grant on, even when none is readable now."
   recordTypes: [RecordTypeDescription!]!
-  "One page of a type's records the caller may read, by title then id. Refused when the caller has no read grant on the type."
+  "One page of a type's records the caller may read, by title then id. Refused when the type offers no record port or the caller has no read grant on it."
   records(
     recordType: ID!
     "Only these fields in valuesJson; all of them when absent."
@@ -125,7 +125,7 @@ type Query {
     first: Int = 100
     after: String
   ): RecordRowConnection!
-  "The records among these ids the caller may read, each once, in the order first asked; malformed, missing and unreadable ids left out. Refused when the caller has no read grant on the type."
+  "The records among these ids the caller may read, each once, in the order first asked; malformed, missing and unreadable ids left out. Refused when the type offers no record port or the caller has no read grant on it."
   recordsByIds(
     recordType: ID!
     ids: [ID!]!
@@ -150,6 +150,7 @@ type RecordsMutations {
 }
 
 input RecordCloneInput {
+  "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
   recordType: String!
   id: ID!
   "The new record's name, as the type's create input takes it."

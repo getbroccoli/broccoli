@@ -15,8 +15,8 @@ import { inRecordScope, type PermissionObject, type SecurityContext } from "../s
 import type { PortRecord, RecordListArgs } from "./recordTypeRegistration";
 
 /**
- * `RecordPort.list` for records kept in one table: one query per page, the caller's read scope
- * applied before the limit, ordered by title then id.
+ * `RecordPort.list` for records kept in one table: once the caller's read scope is known, one
+ * query per page, the scope applied before the limit, ordered by title then id.
  */
 export function listRecords<Table extends PgTable>(
   ctx: SecurityContext,

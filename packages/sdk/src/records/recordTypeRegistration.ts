@@ -157,7 +157,7 @@ export interface FieldDescription {
   kind: FieldKind;
   /** A choice field's options. */
   options?: readonly { id: string; label: string }[];
-  /** The record type a link field points at, which offers the port too. */
+  /** A link field's record type, exactly as registered: one with a port, of this module or a module it depends on. */
   to?: string;
   filterable?: boolean;
   sortable?: boolean;
