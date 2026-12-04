@@ -100,12 +100,14 @@ export function createRecordHistoryReaderService(
         if (!readable || !readable.has(canonicalId)) {
           throw new ApplicationError("FORBIDDEN", "You cannot read this history.");
         }
-        return history.read(
+        const page = await history.read(
           orm,
           recordType,
           canonicalId,
           await withHiddenIgnored(ctx, registration, canonicalId, args),
         );
+        await requireStillReadable(ctx, registration, canonicalId);
+        return page;
       }
       const { object } = registration.permissions;
       // A record that is gone has no subject: only a caller who reads every record reads its history.
@@ -116,18 +118,24 @@ export function createRecordHistoryReaderService(
       } else {
         ctx.requireEveryRecord(object, "read");
       }
-      return canonicalId === null
-        ? { edges: [], pageInfo: { hasNextPage: false, endCursor: null } }
-        : history.read(
-            orm,
-            recordType,
-            canonicalId,
-            await withHiddenIgnored(ctx, registration, canonicalId, args, subject || undefined),
-          );
+      if (canonicalId === null)
+        return { edges: [], pageInfo: { hasNextPage: false, endCursor: null } };
+      const page = await history.read(
+        orm,
+        recordType,
+        canonicalId,
+        await withHiddenIgnored(ctx, registration, canonicalId, args, subject || undefined),
+      );
+      await requireStillReadable(ctx, registration, canonicalId);
+      return page;
     },
     readHistories: async (ctx, recordType, recordIds, args) => {
-      const isReadable = await readableAmong(ctx, requireRegistration(recordType), recordIds);
-      return history.readPages(orm, recordType, recordIds.filter(isReadable), args);
+      const registration = requireRegistration(recordType);
+      const isReadable = await readableAmong(ctx, registration, recordIds);
+      const pages = await history.readPages(orm, recordType, recordIds.filter(isReadable), args);
+      // Checked again once read, as in `readHistory`.
+      const stillReadable = await readableAmong(ctx, registration, [...pages.keys()]);
+      return new Map([...pages].filter(([id]) => stillReadable(id)));
     },
     readRecords: async (ctx, recordType, ids) => {
       const registration = requireRegistration(recordType);
@@ -248,6 +256,20 @@ export function createRecordHistoryReaderService(
       );
     },
   };
+}
+
+/**
+ * Refuses a reader who lost access to the record while its history was read, such as a driver
+ * whose job was reassigned meanwhile, so no history shows a change made after their access ended.
+ */
+async function requireStillReadable(
+  ctx: SecurityContext,
+  registration: RecordTypeRegistration,
+  recordId: string,
+): Promise<void> {
+  if (!(await readableAmong(ctx, registration, [recordId]))(recordId)) {
+    throw new ApplicationError("FORBIDDEN", "You cannot read this history.");
+  }
 }
 
 /**
