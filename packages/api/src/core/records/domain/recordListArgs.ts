@@ -61,7 +61,7 @@ export function parseRecordListArgs(
     if (!condition) errors.push({ field: `filter.${input.field}`, code: "invalid" });
     return condition ? [condition] : [];
   });
-  if (titleContains && titleContains.length > MAX_TEXT_LENGTH) {
+  if (titleContains && !isSearchableText(titleContains)) {
     errors.push({ field: "titleContains", code: "invalid" });
   }
   if (order && !fields.some(({ name, sortable }) => name === order.field && sortable)) {
@@ -103,14 +103,14 @@ function conditionOf(
       return equals === undefined ? null : { field: name, equals };
     }
     case "inJson": {
+      if (operators.inJson!.length > MAX_IN_VALUES) return null;
       const values = operators.inJson!.map(parse);
-      if (values.length > MAX_IN_VALUES || values.includes(undefined)) return null;
-      return { field: name, in: values };
+      return values.includes(undefined) ? null : { field: name, in: values };
     }
     case "isEmpty":
       return { field: name, isEmpty: operators.isEmpty! };
     case "contains":
-      return field.kind === "text" && operators.contains!.length <= MAX_TEXT_LENGTH
+      return field.kind === "text" && isSearchableText(operators.contains!)
         ? { field: name, contains: operators.contains! }
         : null;
     case "isMe":
@@ -129,11 +129,14 @@ function storedValue(
 ): unknown {
   switch (field.kind) {
     case "text":
-      return typeof value === "string" && value.length <= MAX_TEXT_LENGTH ? value : undefined;
+      return typeof value === "string" && isSearchableText(value) ? value : undefined;
     case "number":
       return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-    case "date":
-      return typeof value === "string" ? parseCalendarDate(value) : undefined;
+    case "date": {
+      const date = typeof value === "string" ? parseCalendarDate(value) : undefined;
+      // Postgres has no year 0.
+      return date && date >= "0001" ? date : undefined;
+    }
     case "boolean":
       return typeof value === "boolean" ? value : undefined;
     case "choice":
@@ -143,4 +146,9 @@ function storedValue(
     case "link":
       return typeof value === "string" ? (canonicalId(field.to!, value) ?? undefined) : undefined;
   }
+}
+
+/** Text a filter may compare: at most 1000 characters, without the NUL Postgres text cannot hold. */
+function isSearchableText(text: string): boolean {
+  return text.length <= MAX_TEXT_LENGTH && !text.includes("\0");
 }

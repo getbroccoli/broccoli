@@ -111,7 +111,7 @@ export interface HistoryLine {
 }
 
 // @public
-export function listRecords<Table extends PgTable>(ctx: SecurityContext, args: RecordListArgs, source: RecordListSource<Table>): Promise<Connection<PortRecord>>;
+export function listRecords<Table extends PgTable>(ctx: SecurityContext, input: RecordListArgs, source: RecordListSource<Table>): Promise<Connection<PortRecord>>;
 
 // @public
 export function parseRecordType(publicId: string): RecordType | null;
@@ -130,6 +130,25 @@ export interface PortRecord {
 export function publicRecordType(recordType: RecordType): string;
 
 // @public
+export type RecordCondition = {
+    field: string;
+    equals: unknown;
+} | {
+    field: string;
+    in: readonly unknown[];
+} | {
+    field: string;
+    isEmpty: boolean;
+} | {
+    field: string;
+    from: number | string | null;
+    to: number | string | null;
+} | {
+    field: string;
+    contains: string;
+};
+
+// @public
 export interface RecordCustomFields {
     column: AnyPgColumn;
     read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
@@ -137,12 +156,18 @@ export interface RecordCustomFields {
 }
 
 // @public
-export type RecordListArgs = PageArgs;
+export interface RecordListArgs extends PageArgs {
+    filter?: readonly RecordCondition[];
+    order?: RecordOrder;
+    titleContains?: string;
+}
 
 // @public
 export interface RecordListSource<Table extends PgTable> {
+    columns: Readonly<Record<string, AnyPgColumn>>;
     // (undocumented)
     db: Orm;
+    fields: readonly FieldDescription[];
     id: AnyPgColumn;
     scope: {
         object: PermissionObject;
@@ -157,6 +182,14 @@ export interface RecordListSource<Table extends PgTable> {
 
 // @public (undocumented)
 export type RecordOperation = "CREATED" | "UPDATED" | "DELETED";
+
+// @public
+export interface RecordOrder {
+    // (undocumented)
+    direction: "ASC" | "DESC";
+    // (undocumented)
+    field: string;
+}
 
 // @public
 export interface RecordPort {

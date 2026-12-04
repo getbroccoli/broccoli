@@ -14,6 +14,7 @@ import {
   isNull,
   type KeysetColumn,
   keysetOrder,
+  keysetText,
   nullsLast,
   type Orm,
   orderByKeyset,
@@ -43,7 +44,11 @@ export function listRecords<Table extends PgTable>(
   const sortField = fieldOrder && sortFieldOf(source, fieldOrder.field);
   const descending = fieldOrder?.direction === "DESC";
   const sort: KeysetColumn[] = sortField
-    ? nullsLast(sortExpression(sortField), descending, sql`${EMPTY_VALUE[sortField.kind]}`)
+    ? nullsLast(
+        valueExpression(sortField.kind, sortField.column),
+        descending,
+        sql`${EMPTY_VALUE[sortField.kind]}`,
+      )
     : [];
   const order = keysetOrder(
     [...sort, { expression: sql`${title}`, descending: false }],
@@ -51,9 +56,9 @@ export function listRecords<Table extends PgTable>(
     false,
   );
   const keysetValues: Record<string, z.ZodType<readonly unknown[]>> = {
-    title: z.tuple([z.string(), z.uuid()]),
+    title: z.tuple([keysetText, z.uuid()]),
     ...(sortField && {
-      [sortField.name]: z.tuple([z.boolean(), CURSOR_VALUE[sortField.kind], z.string(), z.uuid()]),
+      [sortField.name]: z.tuple([z.boolean(), CURSOR_VALUE[sortField.kind], keysetText, z.uuid()]),
     }),
   };
   return paginate(
@@ -133,17 +138,13 @@ const EMPTY_VALUE: Record<SortableKind, unknown> = {
 
 /** A cursor's sort value by kind, checked before it reaches a comparison of that type. */
 const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
-  text: z.string(),
-  choice: z.string(),
+  text: keysetText,
+  choice: keysetText,
   number: z.number(),
-  date: z.string().refine((value) => parseCalendarDate(value) !== undefined),
+  // Postgres has no year 0.
+  date: z.string().refine((value) => parseCalendarDate(value) !== undefined && value >= "0001"),
   boolean: z.boolean(),
 };
-
-// A number sorts as numeric, so a cursor's number compares with an integer column too.
-function sortExpression({ kind, column }: SortField): SQL {
-  return kind === "number" ? sql`${column}::numeric` : sql`${column}`;
-}
 
 /** A record's sort values for the field's null flag and value, an empty one as its stand-in. */
 function cursorValues({ name, kind }: SortField, record: PortRecord): unknown[] {
@@ -163,18 +164,25 @@ function sortFieldOf<Table extends PgTable>(
 }
 
 function conditionSql<Table extends PgTable>(
-  { columns }: RecordListSource<Table>,
+  { fields, columns }: RecordListSource<Table>,
   condition: RecordCondition,
 ): SQL | undefined {
   const column = columnOf(columns, condition.field);
-  if ("equals" in condition) return eq(column, condition.equals);
-  if ("in" in condition) return inArray(column, condition.in);
-  if ("isEmpty" in condition) return condition.isEmpty ? isNull(column) : isNotNull(column);
   if ("contains" in condition) return ilike(column, containsPattern(condition.contains));
+  if ("isEmpty" in condition) return condition.isEmpty ? isNull(column) : isNotNull(column);
+  const kind = fields.find(({ name }) => name === condition.field)?.kind;
+  const value = kind ? valueExpression(kind, column) : sql`${column}`;
+  if ("equals" in condition) return eq(value, condition.equals);
+  if ("in" in condition) return inArray(value, [...condition.in]);
   return and(
-    condition.from === null ? undefined : gte(column, condition.from),
-    condition.to === null ? undefined : lte(column, condition.to),
+    condition.from === null ? undefined : gte(value, condition.from),
+    condition.to === null ? undefined : lte(value, condition.to),
   );
+}
+
+// A number compares as numeric, so a fractional filter or cursor value meets an integer column too.
+function valueExpression(kind: FieldKind, column: AnyPgColumn): SQL {
+  return kind === "number" ? sql`${column}::numeric` : sql`${column}`;
 }
 
 function columnOf(columns: Readonly<Record<string, AnyPgColumn>>, name: string): AnyPgColumn {

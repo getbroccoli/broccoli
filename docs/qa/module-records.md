@@ -33,10 +33,10 @@ A manual check that screens' generic record queries list and read a module's rec
 
 ## As the owner
 
-- [ ] `{ recordTypes { recordType module label labelPlural titleField fields { name kind options { id label } to } } }` lists `acme.fleet.Job` and `acme.fleet.Truck`, module `acme.fleet`; Job's `truck` field links to `acme.fleet.Truck`, `status` has the options Planned, Driving and Done.
+- [ ] `{ recordTypes { recordType module label labelPlural titleField fields { name kind options { id label } to filterable sortable } } }` lists `acme.fleet.Job` and `acme.fleet.Truck`, module `acme.fleet`; Job's `truck` field links to `acme.fleet.Truck`, `status` has the options Planned, Driving and Done.
 - [ ] `{ records(recordType: "acme.fleet.Job") { edges { node { id title valuesJson } } pageInfo { hasNextPage endCursor } } }` returns J-1 to J-5 in that order, each value in its stored form (`date` as `2026-12-04`, `driver` an employee id, `truck` the truck's id or null).
 - [ ] `first: 2` returns J-1 and J-2 with `hasNextPage: true`; passing its `endCursor` as `after` returns J-3 and J-4.
-- [ ] `recordTypes` marks every Job field `filterable`, only `date` `sortable`, and Truck's `plate` `filterable`.
+- [ ] It marks every Job field `filterable`, only `date` `sortable`, and Truck's `plate` `filterable`.
 - [ ] `filter: [{field: "status", inJson: ["planned", "driving"]}, {field: "date", fromJson: "2026-12-04", toJson: "2026-12-04"}], order: {field: "date", direction: ASC}, first: 1` returns J-1; following `endCursor` returns J-2, then nothing more. J-4 (done), J-3 (another day) and J-5 (no date) never appear.
 - [ ] `order: {field: "date", direction: ASC}, first: 2` pages J-1, J-2, J-4, J-3, J-5: J-5, without a date, comes last. With `direction: DESC`: J-3, then J-1, J-2, J-4, and J-5 still last.
 - [ ] `titleContains: "j-2"` returns J-2; `filter: [{field: "reference", contains: "%"}]` returns nothing; `filter: [{field: "date", isEmpty: true}]` returns J-5; `filter: [{field: "status", inJson: "done"}]` returns J-4.
