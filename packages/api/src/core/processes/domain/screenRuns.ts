@@ -73,6 +73,7 @@ export type ResultOutcome =
   | { outcome: "visit_not_open" }
   | { outcome: "result_not_offered" }
   | { outcome: "value_refused"; value: string }
+  | { outcome: "value_missing"; value: string }
   | { outcome: "visit_limit_reached" }
   | { outcome: "value_limit_reached" };
 
@@ -207,9 +208,11 @@ export function createScreenRuns({
       const visit = openVisitOf(run);
       if (run.planned || given.visit !== visit.number) return { outcome: "visit_not_open" };
       if (!Object.hasOwn(visit.step.next, given.result)) return { outcome: "result_not_offered" };
-      const values = valuesOf(visit.step, given.state, canonicalId);
-      if (typeof values === "string") return { outcome: "value_refused", value: values };
       const actions = actionsAfter(run, visit.step.next[given.result]!);
+      const saving = actions.steps.length > 0;
+      const read = valuesOf(visit.step, given.state, canonicalId, saving);
+      if ("refused" in read) return read.refused;
+      const { values } = read;
       if (!run.stored && actions.steps.length === 0 && actions.next === null) {
         drop(id);
         return { outcome: "screen_run_ended", screenRunId: id };

@@ -285,6 +285,12 @@ function refusedResult(
       return new ApplicationError("INVALID_INPUT", "The step does not offer this result.", [
         { field: "result", code: "not_offered" },
       ]);
+    case "value_missing":
+      return new ApplicationError(
+        "INVALID_INPUT",
+        "The form has not loaded: try again once it shows.",
+        [{ field: "stateJson", code: "missing_value" }],
+      );
     case "value_refused":
       return new ApplicationError("INVALID_INPUT", "A value is not an id of its record type.", [
         { field: "stateJson", code: "invalid_value" },
