@@ -1,3 +1,4 @@
+import { assert } from "vitest";
 import { z } from "zod";
 import {
   boardStep,
@@ -41,11 +42,14 @@ test.for(["terminal", "continuing"] as const)(
       logger: createLogger("silent"),
       recordTypes: () => module.recordTypes!,
     });
-    const { id } = await service.startScreenRun(person, {
+    const start = await service.startScreenRun(person, {
       moduleId: module.id,
       processKey: dispatch.key,
       recordId: null,
     });
+    expect(start).toMatchObject({ endedScreenRunId: null, nextTaskId: null });
+    assert.exists(start.screenRun);
+    const { id } = start.screenRun;
     const result = service.submitScreenRunResult(person, {
       screenRunId: id,
       visit: 1,

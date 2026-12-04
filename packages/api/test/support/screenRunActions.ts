@@ -1,3 +1,4 @@
+import { assert } from "vitest";
 import { z } from "zod";
 import { todayInUtc } from "@broccoli/sdk/dates";
 import type { Orm, Transact } from "@broccoli/sdk/db";
@@ -192,8 +193,13 @@ export function screenRunProcess(
     logger: createLogger("silent"),
     now,
   });
-  const start = (recordId: string | null = null) =>
+  const startMove = (recordId: string | null = null) =>
     service.startScreenRun(ctx, { moduleId: "example", processKey: "dispatch", recordId });
+  const start = async (recordId: string | null = null) => {
+    const { screenRun } = await startMove(recordId);
+    assert.exists(screenRun, "The first page opens for the starter");
+    return screenRun;
+  };
   const answer = (screenRunId: string, visit: number, result: string, state: unknown = {}) =>
     service.submitScreenRunResult(ctx, { screenRunId, visit, result, state });
   const openReview = async (
@@ -207,6 +213,7 @@ export function screenRunProcess(
   return {
     service,
     start,
+    startMove,
     answer,
     openReview,
     read: (id: string) => service.readManualProcessRun(ctx, id),
