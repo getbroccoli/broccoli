@@ -174,7 +174,9 @@ test("without module grants an admin sees ordinary fields and gets a field-speci
   });
 });
 
-const ordinaryFields = EXAMPLE_FIELDS.map(({ id }) => ({ field: { id } }));
+const ordinaryFields = EXAMPLE_FIELDS.filter(({ on }) => on === "Employee").map(({ id }) => ({
+  field: { id },
+}));
 const salaryInput = { fieldId: EXAMPLE_SALARY.id, valueJson: 60000 };
 const salaryFields = [
   ...ordinaryFields.map(({ field }) => ({ field, valueJson: null })),

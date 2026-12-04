@@ -218,7 +218,9 @@ test("a wildcard admin sees ordinary list fields and is refused salary sorting",
 
   const fields = await browser.graphql(`query { customFields(on: "Employee") { id } }`);
   expect(await fields.json()).toEqual({
-    data: { customFields: EXAMPLE_FIELDS.map(({ id }) => ({ id })) },
+    data: {
+      customFields: EXAMPLE_FIELDS.filter(({ on }) => on === "Employee").map(({ id }) => ({ id })),
+    },
   });
 
   const sorted = await browser.graphql(`query {
