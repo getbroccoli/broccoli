@@ -77,5 +77,5 @@ export {
   type StepValues,
 } from "./screenRuns";
 export { resolvedParam, selectedRecordTypeOf } from "./actionParams";
-export { bytesOf } from "./pageValues";
+export { createdBytesOf } from "./pageValues";
 export { withToday } from "./withToday";

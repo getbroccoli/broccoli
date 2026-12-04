@@ -37,7 +37,12 @@ export function valuesOf(
   return { values: Object.fromEntries(values) };
 }
 
-/** The UTF-8 bytes of the record ids among these values, as a run's retained budget counts them. */
+/** The UTF-8 bytes of these values as JSON, names and nulls included, as a run's retained budget counts them. */
 export function bytesOf(values: StepValues): number {
-  return Object.values(values).reduce((sum, id) => sum + (id ? Buffer.byteLength(id) : 0), 0);
+  return Buffer.byteLength(JSON.stringify(values));
+}
+
+/** The bytes the visits of actions that created these records keep, each `{ recordId }`. */
+export function createdBytesOf(created: ReadonlyMap<number, string>): number {
+  return [...created.values()].reduce((sum, recordId) => sum + bytesOf({ recordId }), 0);
 }
