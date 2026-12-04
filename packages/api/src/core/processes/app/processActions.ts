@@ -16,7 +16,11 @@ export interface ProcessActionContext<Params> {
   params: Params;
 }
 
-/** An action a module registers: the schema its step's params must match, and what it does. */
+/**
+ * An action a module registers: the schema its step's params must match, and what it does. A param
+ * naming one of the record's employee fields is a top-level `{ kind: "record_employee", field }`,
+ * so the field stays active while a process uses it.
+ */
 export interface ProcessActionRegistration<Params> {
   params: z.ZodType<Params>;
   /**

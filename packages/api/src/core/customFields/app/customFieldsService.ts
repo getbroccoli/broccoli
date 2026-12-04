@@ -12,10 +12,12 @@ import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import { customFieldDefinitionRepository } from "../db";
+import { withProcessFields } from "./processFields";
 import {
   type CustomField,
   type CustomFieldHosts,
   checkDefinitionChanges,
+  checkFieldsInUse,
   changesOf,
   type DeclaringModule,
   historyField,
@@ -38,7 +40,11 @@ export interface CustomFields {
    * `CustomFieldDefinitionsRefused`, storing nothing and serving none.
    */
   load: () => Promise<void>;
-  /** The registry with each host's active fields among its editable fields and its person fields among its references. */
+  /**
+   * The registry with each host's active fields among its editable fields, its person fields among
+   * its references and its process employee fields, and its date fields among its process date
+   * fields when it has date triggers.
+   */
   addTo: (registry: RecordTypeRegistry) => RecordTypeRegistry;
   /**
    * The active fields of a record type the caller may read on records with these subjects, such
@@ -90,6 +96,7 @@ export function createCustomFields({
   employees,
   recordTypes,
   modules,
+  processes,
 }: {
   orm: Orm;
   transact: Transact;
@@ -99,6 +106,8 @@ export function createCustomFields({
   recordTypes: RecordTypeRegistry;
   /** Every module of the build, with fields or not. */
   modules: readonly DeclaringModule[];
+  /** The record fields processes still read, which must stay active. */
+  processes: { fieldsInUse(tx: Tx): Promise<{ processKey: string; fields: string[] }[]> };
 }): CustomFields {
   const declared = parseDeclarations(modules, hostsOf(recordTypes));
   refuseUngrantableSensitive(declared, recordTypes);
@@ -135,6 +144,12 @@ export function createCustomFields({
           moduleIds: modules.map(({ id }) => id),
           fieldsWithValues: await sensitiveFieldsWithValues(tx, recordTypes, before, declared),
         });
+        // Process versions are read only when a known field would not be active after this load.
+        if (
+          [...before, ...declared].some(({ id }) => !declared.some((f) => f.id === id && f.active))
+        ) {
+          checkFieldsInUse({ declared, stored: before, uses: await processes.fieldsInUse(tx) });
+        }
         await definitions.save(declared);
         return before;
       });
@@ -150,10 +165,14 @@ export function createCustomFields({
         Object.entries(registry).map(([recordType, registration]) => [
           recordType,
           registration.customFields
-            ? withCustomFields(registration, {
-                known: () => known && on(known, recordType as RecordType),
-                active: () => activeOn(recordType as RecordType),
-              })
+            ? withCustomFields(
+                registration,
+                {
+                  known: () => known && on(known, recordType as RecordType),
+                  active: () => activeOn(recordType as RecordType),
+                },
+                employees,
+              )
             : registration,
         ]),
       ),
@@ -246,10 +265,19 @@ async function sensitiveFieldsWithValues(
 function withCustomFields(
   registration: RecordTypeRegistration,
   fields: { known: () => readonly CustomField[] | null; active: () => readonly CustomField[] },
+  employees: Employees,
 ): RecordTypeRegistration {
   const activeFields = fields.active;
   const merged = {
     ...registration,
+    processes:
+      registration.processes &&
+      withProcessFields(
+        registration.processes,
+        registration.customFields!,
+        activeFields,
+        employees,
+      ),
     get references(): Partial<Record<string, RecordType>> {
       const people = (fields.known() ?? []).filter(({ type }) => type === "person");
       return {

@@ -2,11 +2,11 @@ import { ApplicationError } from "@broccoli/sdk";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { TaskResult } from "@broccoli/sdk/tasks";
 
+import type { AssigneeNote, ResolvedAssignee } from "./assigneeRule";
 import type { TriggerEvent } from "./eventTrigger";
 import type {
   ActionStep,
   AfterEntry,
-  AssigneeRule,
   ProcessStep,
   StepBase,
   StepJoin,
@@ -40,9 +40,6 @@ export const STEP_STATUSES = [
   "step_cancelled",
 ] as const;
 export type StepStatus = (typeof STEP_STATUSES)[number];
-
-export const ASSIGNEE_NOTES = ["assignee_is_owner_because_subject_has_no_manager"] as const;
-export type AssigneeNote = (typeof ASSIGNEE_NOTES)[number];
 
 export const SKIP_REASONS = ["no_assignee_for_step"] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
@@ -93,31 +90,6 @@ export interface RunStep {
   finishedAt: Date | null;
   /** What the task's assignee gave, kept on the step as the task goes with its assignee. */
   result: TaskResult | null;
-}
-
-/** The person a step's task goes to, and why, when it is not the obvious one. */
-export interface ResolvedAssignee {
-  employeeId: string;
-  note: AssigneeNote | null;
-}
-
-/**
- * Follows a step's assignee rule and its fallbacks to the first kind with a person; null when none
- * has one, so the step is skipped.
- */
-export function resolveAssignee(
-  rule: AssigneeRule,
-  candidates: Readonly<Record<AssigneeRule["kind"], string | null>>,
-): ResolvedAssignee | null {
-  const employeeId = candidates[rule.kind];
-  if (employeeId !== null) {
-    return { employeeId, note: null };
-  }
-  const fallback = rule.otherwise ? resolveAssignee(rule.otherwise, candidates) : null;
-  if (fallback && rule.kind === "subjects_manager" && rule.otherwise?.kind === "workspace_owner") {
-    return { ...fallback, note: "assignee_is_owner_because_subject_has_no_manager" };
-  }
-  return fallback;
 }
 
 /**

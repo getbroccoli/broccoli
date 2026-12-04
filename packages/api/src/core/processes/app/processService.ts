@@ -9,7 +9,12 @@ import type { HistoryLine, RecordTypeRegistry } from "@broccoli/sdk/records";
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import type { TaskService } from "../../tasks";
 import { processRepository, type StoredProcess } from "../db";
-import { FROM_EVENT, type TriggeringEvents } from "../domain";
+import {
+  FROM_EVENT,
+  recordFieldsNamedBy,
+  type StoredProcessDefinition,
+  type TriggeringEvents,
+} from "../domain";
 import type { EventRunService } from "./eventRunService";
 import { processRecordType } from "./processRecordType";
 import type { PeoplePort, WorkingCalendarsPort } from "../ports";
@@ -77,6 +82,11 @@ export interface ProcessService {
   /** Trusted, before the commit: completes the steps of the tasks its events marked done. */
   completeStepsOfDoneTasks: RunLifecycleService["completeStepsOfDoneTasks"];
   cancelRunOfRecord: RunLifecycleService["cancelRunOfRecord"];
+  /**
+   * Trusted, for loading custom fields: the record fields each process may still read, named by its
+   * active version or by the version of a run in progress, by process key.
+   */
+  fieldsInUse(tx: Tx): Promise<{ processKey: string; fields: string[] }[]>;
 }
 
 /** What processes reads and writes through, and what the modules registered for them. */
@@ -200,6 +210,30 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
 
     completeStepsOfDoneTasks: (tx, events) => lifecycle.completeStepsOfDoneTasks(tx, events),
     cancelRunOfRecord: (tx, withdrawal) => lifecycle.cancelRunOfRecord(tx, withdrawal),
+
+    async fieldsInUse(tx) {
+      const repository = processRepository(tx);
+      const processes = await repository.listProcesses();
+      const runs = await repository.listRunsInProgress();
+      const versions = await repository.findVersions([
+        ...new Set(runs.map(({ processVersionId }) => processVersionId)),
+      ]);
+      const keyOf = new Map(processes.map(({ id, key }) => [id, key]));
+      const runVersions = versions.map((version) => ({
+        processKey: keyOf.get(runs.find((run) => run.processVersionId === version.id)!.processId)!,
+        definition: version.definition,
+      }));
+      return [
+        ...processes.map(({ key, activeVersion }) => ({
+          processKey: key,
+          definition: activeVersion.definition,
+        })),
+        ...runVersions,
+      ].map(({ processKey, definition }) => ({
+        processKey,
+        fields: recordFieldsNamedBy(definition as StoredProcessDefinition),
+      }));
+    },
 
     async resetProcesses(ctx, tx) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");

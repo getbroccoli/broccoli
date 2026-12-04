@@ -88,12 +88,19 @@ function notifyAction(
   { recordTypes, emailTemplates }: NotificationsDependencies,
   notifications: Notifications,
 ): ProcessActionRegistration<NotifyParams> {
-  const employeeFields = Object.values(recordTypes).flatMap(
-    (registration) => registration?.processes?.employeeFields ?? [],
-  );
+  // Read on each check: custom person fields join once they are loaded.
+  const employeeFields = () =>
+    Object.values(recordTypes).flatMap(
+      (registration) => registration?.processes?.employeeFields ?? [],
+    );
   return {
     params: z.object({
-      recipient: z.object({ kind: z.literal("record_employee"), field: oneOf(employeeFields) }),
+      recipient: z.object({
+        kind: z.literal("record_employee"),
+        field: z.string().refine((field) => employeeFields().includes(field), {
+          message: "Not registered",
+        }),
+      }),
       emailTemplateKey: oneOf(Object.keys(emailTemplates)),
     }),
     async run(_ctx, tx, { run, step, params }) {

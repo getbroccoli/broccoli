@@ -33,8 +33,13 @@ export type StoredProcessDefinition = z.input<typeof definitionSchema>;
 
 /** What the modules registered that a definition may name. */
 export interface ProcessCatalog {
-  /** Record types a run may be about, with the date fields an `on_record_date` trigger may name. */
-  recordTypes: Readonly<Record<string, { dateFields: readonly string[] }>>;
+  /**
+   * Record types a run may be about, with the date fields an `on_record_date` trigger may name and
+   * the employee fields a `record_employee` assignee may name.
+   */
+  recordTypes: Readonly<
+    Record<string, { dateFields: readonly string[]; employeeFields?: readonly string[] }>
+  >;
   /** Events that may start a run, with the record type each is about. */
   triggeringEvents: Readonly<Record<string, { recordType: string }>>;
   /** Actions an action step may name, with the schema of their params. */
@@ -132,11 +137,14 @@ export interface DayOffset {
   unit: keyof typeof OFFSET_LIMITS;
 }
 
-/** Who will be a step task's assignee, and who covers when there is no one. */
-export type AssigneeRule = {
-  kind: "subject" | "subjects_manager" | "workspace_owner";
-  otherwise?: AssigneeRule;
-};
+/**
+ * Who will be a step task's assignee, and who covers when there is no one: a person the run names,
+ * or the employee in one of its record's employee fields, such as a module's "Account owner".
+ */
+export type AssigneeRule = (
+  | { kind: "subject" | "subjects_manager" | "workspace_owner" }
+  | { kind: "record_employee"; field: string }
+) & { otherwise?: AssigneeRule };
 
 /** Reads a stored definition, refusing a shape, trigger, record type or step this code cannot run. */
 export function parseProcessDefinition(
@@ -151,6 +159,7 @@ export function parseProcessDefinition(
   refuseUnbuiltStepKinds(definition);
   const parsed: ProcessDefinition = definitionSchema.parse(definition);
   refuseUnregisteredRecord(parsed, catalog);
+  refuseUnlistedEmployeeFields(parsed, catalog);
   refuseSubjectOtherThanTrigger(parsed, catalog);
   refuseRepeatedStepKeys(parsed.steps);
   refuseUnrunnableWaits(parsed.steps);
@@ -164,6 +173,32 @@ export function parseProcessDefinition(
     refuseOffsetBeyondLimit(offset);
   }
   return { ...parsed, steps: parsed.steps.map((step) => withParsedParams(step, catalog)) };
+}
+
+/**
+ * The record fields a stored definition names: its trigger's date field, the employee fields of its
+ * task steps' assignees and their fallbacks, and those its action steps' params name directly as
+ * `{ "kind": "record_employee", "field": … }`, such as a notify step's recipient.
+ */
+export function recordFieldsNamedBy(definition: StoredProcessDefinition): string[] {
+  const { trigger, steps } = definition;
+  const fields = trigger.kind === "on_record_date" ? [trigger.dateField] : [];
+  for (const step of steps) {
+    const named: unknown[] =
+      step.kind === "task"
+        ? assigneeChain(step.task.assignee as AssigneeRule)
+        : Object.values((step.action.params ?? {}) as Record<string, unknown>);
+    for (const value of named) {
+      const { kind, field } = (value ?? {}) as { kind?: unknown; field?: unknown };
+      if (kind === "record_employee" && typeof field === "string") fields.push(field);
+    }
+  }
+  return [...new Set(fields)];
+}
+
+/** An assignee rule and its fallbacks, in order. */
+function assigneeChain(rule: AssigneeRule): AssigneeRule[] {
+  return [rule, ...(rule.otherwise ? assigneeChain(rule.otherwise) : [])];
 }
 
 /** The task steps among these, in their order. */
@@ -221,6 +256,24 @@ function refuseUnregisteredRecord(
     !recordTypes[trigger.recordType]?.dateFields.includes(trigger.dateField)
   ) {
     throw new Error(`Record type ${trigger.recordType} has no date field ${trigger.dateField}.`);
+  }
+}
+
+/** Refuses an assignee, fallbacks included, naming an employee field its record type does not list. */
+function refuseUnlistedEmployeeFields(
+  { subject, steps }: ProcessDefinition,
+  { recordTypes }: ProcessCatalog,
+): void {
+  // A run from an event is about whichever record type the event names.
+  const listed = Object.entries(recordTypes).flatMap(([type, { employeeFields = [] }]) =>
+    subject.recordType === FROM_EVENT || type === subject.recordType ? employeeFields : [],
+  );
+  for (const { task } of taskStepsOf(steps)) {
+    for (let rule: AssigneeRule | undefined = task.assignee; rule; rule = rule.otherwise) {
+      if (rule.kind === "record_employee" && !listed.includes(rule.field)) {
+        throw new Error(`Record type ${subject.recordType} has no employee field ${rule.field}.`);
+      }
+    }
   }
 }
 
