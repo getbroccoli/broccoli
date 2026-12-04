@@ -220,7 +220,7 @@ export function createManualProcessService(
         return {
           ...RESUMED,
           waiting: true,
-          nextTaskId: task?.assigneeEmployeeId === user.employeeId ? taskId : null,
+          nextTaskId: task ? taskId : null,
         };
       }
       const run = rebuiltRun(

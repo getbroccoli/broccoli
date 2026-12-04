@@ -68,12 +68,6 @@ export interface PageTaskServiceDependencies {
   newId: () => string;
 }
 
-/** A task's run: none for the caller, its page answered, or open with the run rebuilt for them. */
-type TaskRun =
-  | { found: "no_task" }
-  | { found: "answered" }
-  | { found: "open"; process: CheckedManualProcess; stored: StoredManualRun; run: ScreenRun };
-
 export function createPageTaskService(dependencies: PageTaskServiceDependencies): PageTaskService {
   const { store, byId, pageOf, logger } = dependencies;
   const taskRun = (ctx: SecurityContext, taskId: string) => readTaskRun(dependencies, ctx, taskId);
@@ -129,6 +123,12 @@ export function createPageTaskService(dependencies: PageTaskServiceDependencies)
     },
   };
 }
+
+/** A task's run: none for the caller, its page answered, or open with the run rebuilt for them. */
+type TaskRun =
+  | { found: "no_task" }
+  | { found: "answered" }
+  | { found: "open"; process: CheckedManualProcess; stored: StoredManualRun; run: ScreenRun };
 
 /** The task's run as its assignee sees it, or why there is none. */
 async function readTaskRun(

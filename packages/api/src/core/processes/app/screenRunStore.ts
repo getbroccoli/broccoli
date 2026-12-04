@@ -73,14 +73,6 @@ export interface ScreenRunStoreDependencies {
   now: () => Date;
 }
 
-/** Whether Postgres rolled the transaction back to break a deadlock. */
-function isDeadlock(error: unknown): boolean {
-  const cause = error instanceof DrizzleQueryError ? error.cause : error;
-  return cause instanceof DatabaseError && cause.code === DEADLOCK_DETECTED;
-}
-
-const DEADLOCK_DETECTED = "40P01";
-
 /** How long a stored run may go without a visit before the daily check cancels it. */
 const IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
 
@@ -150,6 +142,15 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
     },
   };
 }
+
+/** Whether Postgres rolled the transaction back to break a deadlock. */
+function isDeadlock(error: unknown): boolean {
+  const cause = error instanceof DrizzleQueryError ? error.cause : error;
+  return cause instanceof DatabaseError && cause.code === DEADLOCK_DETECTED;
+}
+
+/** Postgres's code for a transaction it rolled back to break a deadlock. */
+const DEADLOCK_DETECTED = "40P01";
 
 async function storeChangeIn(
   dependencies: ScreenRunStoreDependencies,
