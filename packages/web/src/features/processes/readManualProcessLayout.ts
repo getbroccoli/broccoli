@@ -5,14 +5,19 @@ import { type ManualProcessLayout, ManualProcessesDocument } from "@/__generated
 
 /**
  * How a manual process's pages show, read before its page renders so the frame never changes
- * under it. Throws the router's not found for a process the build does not run.
+ * under it. Read from the server each time, since a tab may outlive a deployment that changed it;
+ * the answer refreshes the menu's cached catalog too. Throws the router's not found for a process
+ * the build does not run.
  */
 export async function readManualProcessLayout(
   apolloClient: ApolloClient,
   moduleId: string,
   processKey: string,
 ): Promise<ManualProcessLayout> {
-  const { data } = await apolloClient.query({ query: ManualProcessesDocument });
+  const { data } = await apolloClient.query({
+    query: ManualProcessesDocument,
+    fetchPolicy: "network-only",
+  });
   const process = data?.manualProcesses.find(
     (candidate) => candidate.moduleId === moduleId && candidate.key === processKey,
   );
