@@ -17,6 +17,18 @@ export {
   taskStep,
   welcomeDefinition,
 } from "./processDefinitionFixtures";
+export {
+  backButton,
+  board,
+  boardStep,
+  dispatch,
+  fleet,
+  garage,
+  job,
+  jobList,
+  jobStep,
+  selectedJob,
+} from "./manualProcessFixtures";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
