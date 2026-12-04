@@ -1,3 +1,21 @@
+declare module "@broccoli/sdk/events" {
+  interface DomainEvents {
+    /** A job's fields changed, by name; published once the change commits. */
+    "acme.fleet.job_updated": { jobId: string; fields: string[] };
+    /** A job was added; published once it commits. */
+    "acme.fleet.job_created": { jobId: string };
+  }
+}
+
+declare module "@broccoli/sdk/processes" {
+  interface ProcessActions {
+    /** Gives a job another driver, or none. */
+    "acme.fleet.reassignJob": { jobId: string; driverId: string | null };
+    /** Adds a planned job; its record id goes to later steps. */
+    "acme.fleet.createJob": { reference: string; date?: string; driverId?: string };
+  }
+}
+
 declare module "@broccoli/sdk/records" {
   interface RecordTypes {
     /** A truck of the fleet; the record id is the truck's. */

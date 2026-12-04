@@ -7,6 +7,7 @@ import {
   boardPage,
   dispatchProcess,
   fleetReset,
+  jobActions,
   jobPage,
   jobRecordType,
   truckRecordType,
@@ -22,8 +23,8 @@ const FLEET = "acme.fleet";
 /**
  * The fleet: trucks and the jobs drivers drive, in the module's own tables, which screens list and
  * read through the record port. A driver reads their own jobs; a dispatcher reads every job and
- * truck, as an admin does through the grants admins get on every module object. Dispatch, in the
- * app menu, shows the day's jobs.
+ * truck and adds and reassigns jobs, as an admin does through the grants admins get on every module
+ * object. Dispatch, in the app menu, shows the day's jobs and reassigns a job's driver.
  */
 export const fleetModule = defineModule({
   id: FLEET,
@@ -43,6 +44,7 @@ export const fleetModule = defineModule({
     permissions: FLEET_PERMISSIONS,
     parts: { reset: fleetReset(records) },
     processes: [dispatchProcess],
+    processActions: jobActions(employees, records),
     pages: [boardPage, jobPage],
   }),
 });
@@ -68,6 +70,12 @@ const FLEET_PERMISSIONS: ModulePermissions = {
           key: "acme.fleet.job.read.all",
           object: "acme.fleet.job",
           actions: ["read"],
+          scope: "all",
+        },
+        {
+          key: "acme.fleet.job.write.all",
+          object: "acme.fleet.job",
+          actions: ["create", "update"],
           scope: "all",
         },
         {
