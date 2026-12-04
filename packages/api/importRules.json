@@ -18,6 +18,7 @@
     ],
     "src/modules": [
       "src/core/approvals",
+      "src/core/customFields",
       "src/core/db",
       "src/core/env",
       "src/core/graphql",
@@ -159,7 +160,8 @@
       "src/core/pagination",
       "src/core/records",
       "src/core/tasks"
-    ]
+    ],
+    "src/core/customFields": ["src/core/graphql", "src/core/records"]
   },
   "layers": {
     "domain": ["helpers"],

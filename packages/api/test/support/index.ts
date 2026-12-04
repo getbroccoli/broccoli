@@ -10,7 +10,8 @@ export {
   termsRepository,
   workingPatternRepository,
 } from "../../src/modules/employees/db";
-export { termsRecordType } from "../../src/modules/employees";
+export { customFieldsService } from "./customFieldsService";
+export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
 export { createRecordHistoryReaderService } from "../../src/core/records";
 export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";

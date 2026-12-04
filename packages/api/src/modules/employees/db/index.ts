@@ -4,6 +4,7 @@ export {
   type EmployeeRepository,
 } from "./employeeRepository";
 export { employmentRepository, type EmploymentRepository } from "./employmentRepository";
+export { employees } from "./employeesTable";
 export { employments } from "./employmentsTable";
 export { employeeTerms } from "./employeeTermsTable";
 export { terms } from "./termsTable";

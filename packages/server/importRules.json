@@ -10,7 +10,8 @@
     "test/instance": [],
     "test/mcpAgents": [],
     "test/system": [],
-    "test/tasks": []
+    "test/tasks": [],
+    "test/customFields": []
   },
   "testsMayImport": {
     "*": ["test/support"]

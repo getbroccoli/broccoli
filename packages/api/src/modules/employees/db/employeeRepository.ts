@@ -14,6 +14,7 @@ import {
 } from "@broccoli/sdk/db";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
+import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { Employee } from "@broccoli/sdk/employees";
 
 import { containsPattern } from "../../../core/db";
@@ -67,6 +68,8 @@ export interface EmployeeRepository {
   findByUserId(userId: string): Promise<Employee | null>;
   /** The employees among these ids that exist. */
   findByIds(ids: readonly string[]): Promise<Employee[]>;
+  /** The custom field values of the employees among these ids that exist, by id. */
+  findCustomFieldValues(ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
   /**
    * Deletes every employee, their avatars and the users who sign in as them, but `keptUserId`,
    * locking out other employee writes until the caller commits; a file another row still
@@ -228,6 +231,14 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
         .from(employees)
         .where(sql`${employees.id} = any(${sql.param([...ids])}::uuid[])`),
 
+    findCustomFieldValues: async (ids) => {
+      const rows = await orm()
+        .select({ id: employees.id, fields: employees.fields })
+        .from(employees)
+        .where(sql`${employees.id} = any(${sql.param([...ids])}::uuid[])`);
+      return new Map(rows.map(({ id, fields }) => [id, fields]));
+    },
+
     findTakenEmails: async (emails: readonly string[]): Promise<string[]> => {
       const rows = await orm()
         .select({ email: employees.email })
@@ -287,7 +298,8 @@ type EmployeeRow = NewEmployee &
   Partial<Pick<Employee, "avatarFileId" | "userId" | "locationId">> & { isDemo?: boolean };
 
 /** The fields an update changes on the employee's own row; the start date is on their employments. */
-type EmployeeFields = Omit<NewEmployee, "startDate"> & Pick<Employee, "locationId">;
+type EmployeeFields = Omit<NewEmployee, "startDate"> &
+  Pick<Employee, "locationId"> & { fields: CustomFieldValues };
 
 async function exists(orm: ReturnType<typeof ormOf>, condition: SQL | undefined): Promise<boolean> {
   const rows = await orm.select({ id: employees.id }).from(employees).where(condition).limit(1);

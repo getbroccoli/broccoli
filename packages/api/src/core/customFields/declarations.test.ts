@@ -1,0 +1,86 @@
+import { afterAll, expect, it } from "vitest";
+import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
+
+import { connectDatabase, createLogger, customFieldsService } from "#test/support";
+
+const database = connectDatabase("postgres://localhost/example", createLogger("silent"));
+afterAll(() => database.close());
+
+const territory: CustomFieldDeclaration = {
+  id: "example.territory",
+  on: "Employee",
+  type: "choice",
+  label: "Territory",
+  position: 10,
+  options: [{ id: "north", label: "North", position: 10 }],
+};
+
+it("accepts fields declared on Employee by their module", () => {
+  expect(() => declare([territory, { ...territory, id: "example.salesArea2" }])).not.toThrow();
+});
+
+it.each(["other.territory", "example.Territory", "example.sales-area", "example.region.zone"])(
+  "refuses a field named %s",
+  (id) => {
+    expect(() => declare([{ ...territory, id }])).toThrow(
+      new Error(
+        `Module example: custom field ${id} must be named example.<name>, the name a lowercase letter then letters or digits.`,
+      ),
+    );
+  },
+);
+
+it("refuses a repeated field id", () => {
+  expect(() => declare([territory, territory])).toThrow(
+    new Error("Module example: custom field example.territory is declared more than once."),
+  );
+});
+
+it("names the later module when two modules declare the same field id", () => {
+  expect(() =>
+    customFieldsService(database.orm, [
+      { id: "example", fields: [territory] },
+      { id: "sales", fields: [territory] },
+    ]),
+  ).toThrow(new Error("Module sales: custom field example.territory is declared more than once."));
+});
+
+it("refuses an unknown field type", () => {
+  expect(() => declare([{ ...territory, type: "money" }])).toThrow(
+    new Error("Module example: custom field example.territory has an invalid type."),
+  );
+});
+
+it.each([
+  ["a choice without options", { ...territory, options: [] }],
+  ["options on a text field", { ...territory, type: "text" }],
+  [
+    "repeated option ids",
+    { ...territory, options: [...territory.options!, ...territory.options!] },
+  ],
+])("refuses %s", (_, field) => {
+  expect(() => declare([field])).toThrow(
+    new Error("Module example: custom field example.territory has an invalid options."),
+  );
+});
+
+it("identifies a declaration without a string id by its position", () => {
+  expect(() => declare([territory, { ...territory, id: 2 }])).toThrow(
+    new Error("Module example: custom field #2 has an invalid id."),
+  );
+});
+
+it("refuses a field on a record type that takes no custom fields", () => {
+  expect(() => declare([{ ...territory, id: "example.dealValue", on: "Task" }])).toThrow(
+    new Error(
+      "Module example: custom field example.dealValue is on Task, which takes no custom fields.",
+    ),
+  );
+});
+
+function declare(fields: unknown[]) {
+  // A module can supply malformed declarations at run time.
+  return customFieldsService(database.orm, [
+    { id: "example", fields: fields as CustomFieldDeclaration[] },
+  ]);
+}

@@ -2,6 +2,7 @@ import { mutationPayload, toEnum } from "@broccoli/sdk/graphql";
 import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
+import type { CustomFields } from "../../../core/customFields";
 import type { ActingAsService } from "../../../core/instance";
 import type {
   EmployeeInviteService,
@@ -37,8 +38,9 @@ export function createResolvers(
     TermsPublishService,
   invites: EmployeeInviteService,
   actingAs: ActingAsService,
+  customFields: CustomFields,
 ): Resolvers {
-  const loaders = employeeLoaders(services, invites, actingAs);
+  const loaders = employeeLoaders(services, invites, actingAs, customFields);
   const terms = employmentTermsResolvers(services);
   const publishing = termsPublishResolvers(services);
   return {
@@ -239,6 +241,7 @@ export function createResolvers(
     Employee: {
       avatarUrl: ({ avatarFileId }) => avatarFileId && avatarUrl(avatarFileId),
       startDate: (employee, _args, context) => loaders(context).startDate.load(employee.id),
+      fields: (employee, _args, context) => loaders(context).fields.load(employee.id),
       managerId: async (employee, _args, context) =>
         (await loaders(context).manager.load(employee.id))?.id ?? null,
       manager: (employee, _args, context) => loaders(context).manager.load(employee.id),

@@ -12,7 +12,7 @@ const config: CodegenConfig = {
         useTypeImports: true,
         strictScalars: true,
         enumsAsTypes: true,
-        scalars: { Date: "string", DateTime: "Date" },
+        scalars: { Date: "string", DateTime: "Date", JSON: "unknown" },
         contextType: "@broccoli/sdk/graphql#GraphqlContext",
         mappers: codegenMappers,
       },

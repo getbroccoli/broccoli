@@ -7,6 +7,9 @@ scalar Date
 "An instant in ISO 8601 format with a time zone; returned in UTC."
 scalar DateTime
 
+"Any JSON value; the field holding it says what it means."
+scalar JSON
+
 # Shared by every module's connections (Relay uses one PageInfo type): a schema can
 # hold only one type of this name, and no module should depend on another's SDL.
 "Where a page of a connection ends."

@@ -8,6 +8,8 @@ type Employee implements AnyRecord {
   jobTitle: String
   "First working day."
   startDate: Date
+  "Every active custom field on employees the signed-in user may read, empty ones included, in position order."
+  fields: [CustomFieldValue!]!
   "The id of the person's direct manager today; null without one."
   managerId: ID
   "The person's direct manager today; null without one."
@@ -143,6 +145,8 @@ input EmployeeUpdateInput {
   locationId: ID
   "Why the change is made, kept on the history line as its reason; at most 500 characters."
   changeReason: String
+  "Custom field values to set; a field left out stays as it is."
+  fields: [CustomFieldValueInput!]
 }
 
 input EmployeeSetPermissionProfilesInput {

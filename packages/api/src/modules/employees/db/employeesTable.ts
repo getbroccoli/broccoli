@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { CustomFieldValues } from "@broccoli/sdk/customFields";
+import { jsonb } from "@broccoli/sdk/db";
 
 import { user } from "../../../core/auth";
 import { files } from "../../../core/files";
@@ -26,6 +28,8 @@ export const employees = pgTable(
     userId: text("user_id")
       .unique("employees_user_id_unique")
       .references(() => user.id, { onDelete: "set null" }),
+    /** Custom field values by field id, as core's custom fields check them. */
+    fields: jsonb("fields").$type<CustomFieldValues>().notNull().default({}),
   },
   (table) => [
     // Serves the list order, which is also the keyset of its cursor.

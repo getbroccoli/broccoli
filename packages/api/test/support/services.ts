@@ -12,6 +12,7 @@ import type { JobQueue, JobName, Jobs } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
 import type { Decisions } from "@broccoli/sdk/ai";
 
+import type { CustomFields } from "../../src/core/customFields";
 import type { Mode } from "../../src/core/env";
 import {
   type AiSettingsService,
@@ -41,6 +42,7 @@ import {
 import { createImportServices } from "../../src/modules/imports";
 import { createExternalAgentServices } from "../../src/modules/externalAgents";
 import { createSlackConnectionService } from "../../src/modules/slack";
+import { customFieldsService } from "./customFieldsService";
 import { fakeMail } from "./fakeMail";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import type { ModuleTestParts } from "./moduleTestParts";
@@ -74,11 +76,14 @@ export type EmployeeServices = EmployeeService &
 /** Every employee service on `orm`, with silent logs. */
 export function employeeServices(
   orm: Orm,
-  { transact = testTransactor(orm) }: { transact?: Transact } = {},
+  {
+    transact = testTransactor(orm),
+    customFields = customFieldsService(orm, []),
+  }: { transact?: Transact; customFields?: CustomFields } = {},
 ): EmployeeServices {
   const dependencies = { orm, transact, logger: createLogger("silent") };
   return {
-    ...createEmployeeService(dependencies),
+    ...createEmployeeService({ ...dependencies, customFields }),
     ...createEmployeeReadService(dependencies),
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService(dependencies),

@@ -136,3 +136,5 @@ export {
   submitRequest,
 } from "./timeOffRequestBrowser";
 export { optionalModules } from "../../src/modules";
+export { EXAMPLE_FIELDS, exampleFieldsModule } from "./exampleFieldsModule";
+export { loadedExampleFields } from "./loadedExampleFields";

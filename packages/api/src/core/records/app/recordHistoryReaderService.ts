@@ -29,14 +29,20 @@ export interface RecordHistoryReaderService {
     ids: readonly string[],
   ) => Promise<Map<string, LoadedRecord>>;
   /**
-   * The lines, in their order, with each value that names a record the caller may not read hidden:
-   * value and label null, its flag set. A record that is gone stays shown only to a caller who
+   * The lines, in their order, with each value of a field the caller may not read, or that names a
+   * record they may not read, hidden: value and label null, its flag set. A record that is gone stays shown only to a caller who
    * reads every record of its type. Never refuses.
    */
   hideOutOfScopeReferences: (
     ctx: SecurityContext,
     lines: readonly HistoryLine[],
   ) => Promise<VisibleHistoryLine[]>;
+  /** The ids among these whose records the caller may read; a record that is gone only with a read reaching every record. */
+  filterReadable: (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    ids: readonly string[],
+  ) => Promise<string[]>;
   /** The current email of each author among these users who still exists, by user id. */
   readAuthorEmails: (userIds: readonly string[]) => Promise<Map<string, string>>;
   /** What the caller may do to each of these records, by id, as `AnyRecord.access` shows it. */
@@ -122,11 +128,14 @@ export function createRecordHistoryReaderService(
       for (const [type, ids] of referencedIds) {
         readable.set(type, await readableAmong(ctx, registry[type], [...ids]));
       }
+      const hidden = hiddenFieldsOf(ctx, registry, lines);
       return lines.map((line) => ({
         ...line,
         changes: line.changes.map((change) => {
           const type = registry[line.recordType]?.references?.[change.field];
-          const shown = (id: string | null) => !type || id === null || readable.get(type)!(id);
+          const isHidden = hidden.get(line.recordType)!.has(change.field);
+          const shown = (id: string | null) =>
+            !isHidden && (id === null || !type || readable.get(type)!(id));
           const [oldShown, newShown] = [shown(change.oldValue), shown(change.newValue)];
           return {
             ...change,
@@ -137,6 +146,10 @@ export function createRecordHistoryReaderService(
           };
         }),
       }));
+    },
+    filterReadable: async (ctx, recordType, ids) => {
+      const isReadable = await readableAmong(ctx, registrationOf(recordType), ids);
+      return ids.filter(isReadable);
     },
     readAuthorEmails: (userIds) => findUserEmails(orm, userIds),
     readAccess: async (ctx, recordType, recordIds) => {
@@ -186,14 +199,26 @@ async function readableAmong(
     const readable = await registration.readableIds(ctx, canonical);
     return (id) => readable.has(id);
   }
-  const [scope, subjects] = await Promise.all([
-    ctx.recordScope(registration.permissions.object, "read"),
-    registration.subjectsOf(canonical),
-  ]);
+  const scope = await ctx.recordScope(registration.permissions.object, "read");
+  // Every record, gone ones too: no subject to read.
+  if (scope === "all") return () => true;
+  const subjects = await registration.subjectsOf(canonical);
   return (id) => {
     const subject = subjects.get(id);
-    return subject === undefined ? scope === "all" : isInRecordScope(scope, subject);
+    return subject !== undefined && isInRecordScope(scope, subject);
   };
+}
+
+/** The fields whose values the caller may not read, by each record type among the lines. */
+function hiddenFieldsOf(
+  ctx: SecurityContext,
+  registry: RecordTypeRegistry,
+  lines: readonly HistoryLine[],
+): Map<RecordType, ReadonlySet<string>> {
+  const types = new Set(lines.map(({ recordType }) => recordType));
+  return new Map(
+    [...types].map((type) => [type, registry[type]?.hiddenFields?.(ctx) ?? new Set<string>()]),
+  );
 }
 
 const NO_ACCESS = { canUpdate: false, canDelete: false, editableFields: [] };

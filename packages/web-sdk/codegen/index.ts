@@ -42,7 +42,7 @@ const TYPES_CONFIG = {
   enumsAsTypes: true,
   strictScalars: true,
   // Dates stay strings on the web; see docs/architecture.md §8.
-  scalars: { Date: "string", DateTime: "string" },
+  scalars: { Date: "string", DateTime: "string", JSON: "unknown" },
 };
 
 const TYPE_POLICIES_PLUGIN = fileURLToPath(new URL("typePolicies.ts", import.meta.url));
