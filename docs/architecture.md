@@ -95,7 +95,7 @@ Mutation payloads update cached objects. The app inserts into a list only when t
 
 Each optional module builds its screens against the web SDK and generates types from core plus its own schema. Core screens depend only on the core schema. The app checks web SDK compatibility before mounting a module’s pages, adding its parts to extension points such as Today, and merging its cache policies. Shared UI uses shadcn/ui, Base UI and Tailwind. Forms use TanStack Form and Zod.
 
-A manual process's pages are data, not code: json-render flat specs over the page catalog the web SDK owns (Zod props per component, no actions or computed values). The API checks them at startup with that catalog's pure entry point, which loads neither React nor a renderer, and the web app draws them with json-render's React renderer, pinned to an exact version, so no module code runs in the browser. A screen run lives in the API's memory until it changes something, as the instance runs one API process.
+A manual process's pages are data, not code: json-render flat specs over the page catalog the web SDK owns (Zod props per component, no actions or computed values). The API checks them at startup with that catalog's pure entry point, which loads neither React nor a renderer, and the web app draws them with json-render's React renderer, pinned to an exact version, so no module code runs in the browser. A screen run lives only in the API's memory, as the instance runs one API process, and ends when closed or after a day idle.
 
 ## 9. Testing
 

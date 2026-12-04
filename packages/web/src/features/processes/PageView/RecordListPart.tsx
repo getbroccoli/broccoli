@@ -29,6 +29,9 @@ export function RecordListPart({ element }: ComponentRenderProps<RecordListProps
   const records = useQuery(RecordListRowsDocument, {
     variables: { recordType, filter: filter.map(portFilterOf), fields: columns, after },
     skip: !type,
+    // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
+    // showing different fields never overwrite each other's values.
+    fetchPolicy: "no-cache",
   });
   const connection = records.data?.records;
   const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({

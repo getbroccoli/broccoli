@@ -144,10 +144,11 @@ export function createModules(
     created.set(definition.id, definition.create({ ...shared, ...Object.fromEntries(providers) }));
   }
   const optionalModules = [...created.values()];
+  // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
   const moduleDeclarations = ordered.map(({ definition: { id, dependsOn } }) => ({
+    ...created.get(id)!,
     id,
     dependsOn,
-    ...created.get(id)!,
   }));
   checkRecordPorts(moduleDeclarations);
   // After the ports, so a page's record list meets only well-formed ones.

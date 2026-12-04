@@ -1,5 +1,5 @@
 import { notFound } from "@tanstack/react-router";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { evictRecord, usePayloadMutation } from "@broccoli/web-sdk/data";
 import { useEffect } from "react";
 
 import { CloseScreenRunDocument, StartScreenRunDocument } from "@/__generated__/graphql";
@@ -19,7 +19,13 @@ type Props = {
  */
 export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
   const [start, { data, error, payloadError }] = usePayloadMutation(StartScreenRunDocument);
-  const [close] = usePayloadMutation(CloseScreenRunDocument);
+  const [close] = usePayloadMutation(CloseScreenRunDocument, {
+    // A closed run is gone: its page leaves the cache with it.
+    update: (cache, { data }) => {
+      const closedId = data?.processes.closeScreenRun.closedScreenRunId;
+      if (closedId) evictRecord(cache, "ScreenRun", closedId);
+    },
+  });
 
   // The screen run lives on the server while this page shows: started on opening, dropped on leaving.
   useEffect(() => {

@@ -98,7 +98,7 @@ type ScreenRunStartPayload {
 
 union ScreenRunStartError = NotFoundError
 
-"A run of a manual process that the server keeps in memory until it changes something."
+"A run of a manual process that the server keeps in memory and never stores; it ends when closed or after a day idle."
 type ScreenRun {
   id: ID!
   process: ManualProcess!

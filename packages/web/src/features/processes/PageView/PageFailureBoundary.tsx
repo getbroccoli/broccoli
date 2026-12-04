@@ -3,6 +3,8 @@ import { Component, type ReactNode } from "react";
 
 import { t } from "@/i18n";
 
+import { PageSpecRefusal } from "./pageSpecRefusal";
+
 /** Which page this is, for the log when it fails. */
 export interface PageIds {
   moduleId: string;
@@ -21,8 +23,9 @@ export class PageFailureBoundary extends Component<Props, { failed: boolean }> {
   }
 
   componentDidCatch(error: Error) {
-    // Identifiers and the problem only; a page's spec holds no record values.
-    console.error("Page failed to render", this.props.ids, error.message);
+    // A refused spec's problem names only its declaration's keys; another error's text may carry record values.
+    const problem = error instanceof PageSpecRefusal ? error.message : error.name;
+    console.error("Page failed to render", this.props.ids, problem);
   }
 
   render() {
