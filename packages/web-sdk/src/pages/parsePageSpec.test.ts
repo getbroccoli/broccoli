@@ -63,6 +63,37 @@ it("rejects a missing child", () => {
   );
 });
 
+it("requires the root to name an own element before checking children", () => {
+  const elements = { a: { ...section, children: ["missing"] } };
+  expect(parsePageSpec({ root: "constructor", elements })).toEqual({
+    spec: null,
+    problem: "root names element constructor, which the page does not have.",
+  });
+});
+
+it("requires every child to name an own element, including on an unreachable section", () => {
+  const elements = { board: section, a: { ...section, children: ["toString"] } };
+  expect(parsePageSpec({ root: "board", elements })).toEqual({
+    spec: null,
+    problem: "element a names child toString, which the page does not have.",
+  });
+});
+
+it("reports a structural problem on a repeated section without children", () => {
+  const elements = { a: { ...section, repeat: { statePath: "/items" } } };
+  const result = parsePageSpec({ root: "a", elements });
+  expect(result.spec).toBeNull();
+  expect(result.problem).toMatch(/^element a fails a structural check: /);
+});
+
+it("accepts a repeated section with a text child", () => {
+  const elements = {
+    a: { ...section, repeat: { statePath: "/items" }, children: ["item"] },
+    item: { type: "Text", props: { text: "Item" } },
+  };
+  expect(parsePageSpec({ root: "a", elements }).problem).toBeNull();
+});
+
 it("rejects a component outside the catalog", () => {
   expect(problemWith({ type: "Chart", props: {} })).toBe(
     "element a is a Chart, which the page catalog does not offer.",
