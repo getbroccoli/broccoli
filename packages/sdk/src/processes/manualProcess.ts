@@ -26,6 +26,7 @@ export interface ManualProcessDeclaration {
 export interface EventProcessDeclaration {
   /** Unique within its module, among its manual processes too. */
   key: string;
+  /** The event that starts each run. */
   trigger: EventProcessTrigger;
   /** The record type the event is about, which each run is about. */
   subject: { recordType: string };
@@ -40,7 +41,9 @@ export interface EventProcessDeclaration {
  */
 export interface EventProcessTrigger {
   kind: "on_event";
+  /** A triggering event a module registered. */
   event: string;
+  /** Only events whose payload field holds one of `in`, or none of `notIn`; a missing field is null. */
   when?: { field: string } & ({ in: (string | null)[] } | { notIn: (string | null)[] });
   /** How its pages show to their assignees; left out, `with_navigation`. */
   layout?: ManualLayout;
@@ -66,8 +69,11 @@ export type AssigneeRule = (
 export interface TriggeringEventRegistration {
   /** The record type of its records, or `from_event` when each payload names it in `recordTypeField`. */
   recordType: string;
+  /** The payload field naming each record's type, with `recordType` `from_event`. */
   recordTypeField?: string;
+  /** The ids of the records the event is about, one run each. */
   recordIds(payload: unknown): readonly string[];
+  /** The payload as it concerns one of its records, which that record's run keeps. */
   payloadFor(payload: unknown, recordId: string): unknown;
 }
 

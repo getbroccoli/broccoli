@@ -21,6 +21,41 @@ export interface ActionStepDeclaration {
 }
 
 // @public
+export type AssigneeRule = ({
+    kind: "subject" | "subjects_manager" | "workspace_owner";
+} | {
+    kind: "record_employee";
+    field: string;
+}) & {
+    otherwise?: AssigneeRule;
+};
+
+// @public
+export interface EventProcessDeclaration {
+    key: string;
+    steps: readonly (PageStepDeclaration | ActionStepDeclaration)[];
+    subject: {
+        recordType: string;
+    };
+    trigger: EventProcessTrigger;
+}
+
+// @public
+export interface EventProcessTrigger {
+    event: string;
+    // (undocumented)
+    kind: "on_event";
+    layout?: ManualLayout;
+    when?: {
+        field: string;
+    } & ({
+        in: (string | null)[];
+    } | {
+        notIn: (string | null)[];
+    });
+}
+
+// @public
 export type ManualLayout = "with_navigation" | "full_screen";
 
 // @public
@@ -70,6 +105,7 @@ export type PageStepAfter = string | {
 // @public
 export interface PageStepDeclaration {
     after?: readonly PageStepAfter[];
+    assignee?: AssigneeRule;
     // (undocumented)
     key: string;
     // (undocumented)
@@ -134,6 +170,17 @@ export interface ProcessActionRun {
 
 // @public
 export interface ProcessActions {}
+
+// @public
+export type ProcessDeclaration = ManualProcessDeclaration | EventProcessDeclaration;
+
+// @public
+export interface TriggeringEventRegistration {
+    payloadFor(payload: unknown, recordId: string): unknown;
+    recordIds(payload: unknown): readonly string[];
+    recordType: string;
+    recordTypeField?: string;
+}
 
 // (No @packageDocumentation comment for this package)
 

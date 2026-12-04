@@ -151,6 +151,12 @@ export const PAGE_CATALOG: {
         readonly events: readonly [];
         readonly description: "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.";
     };
+    readonly TaskList: {
+        readonly props: z.ZodObject<{}, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "The viewer's own open tasks, newest first, each opening its page or the task; it reads nothing else.";
+    };
     readonly Button: {
         readonly props: z.ZodObject<{
             label: z.ZodString;
