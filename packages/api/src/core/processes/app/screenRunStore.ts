@@ -139,21 +139,23 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
     );
   return {
     storeChange: async (ctx, process, change) => {
-      for (const { step } of change.actions)
-        dependencies.actions[step.action.name]!.authorize?.(ctx);
-      // Before the transaction: the record port reads on its own connection, which a held lock must not wait on.
-      await checkSelections(dependencies, ctx, change);
-      const store = () => transact((tx) => storeChangeIn(dependencies, tx, ctx, process, change));
+      const attempt = async () => {
+        for (const { step } of change.actions)
+          dependencies.actions[step.action.name]!.authorize?.(ctx);
+        // Before the transaction: the record port reads on its own connection, which a held lock must not wait on.
+        await checkSelections(dependencies, ctx, change);
+        return transact((tx) => storeChangeIn(dependencies, tx, ctx, process, change));
+      };
       try {
-        return await store().catch((error: unknown) => {
+        return await attempt().catch((error: unknown) => {
           // A task answer and an event moving that task lock its record and task in turn; a
-          // rolled-back attempt left nothing behind, so the change goes again, once.
+          // rolled-back attempt left nothing behind, so the change goes again, once, checks first.
           if (!isDeadlock(error)) throw error;
           dependencies.logger.info(
             { screenRunId: change.screenRunId, taskId: change.answeredTaskId, outcome: "deadlock" },
             "Screen run change tried again",
           );
-          return store();
+          return attempt();
         });
       } catch (error) {
         // Another instance stored the same run or visit first.
