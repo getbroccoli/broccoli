@@ -249,7 +249,7 @@ test("hides a sensitive field from an admin and refuses edits to it", async ({ o
   });
 
   const values = (await customFields.readValues(ADMIN, "employee", [id])).get(id)!;
-  expect(values.map(({ field }) => field.id)).toEqual(EXAMPLE_FIELDS.map((field) => field.id));
+  expect(values.map(({ field }) => field.id)).toEqual(employeeFields.map((field) => field.id));
   expect((await employees.readEmployeeHistory(ADMIN, id, {})).edges).toEqual([]);
 });
 
@@ -272,7 +272,7 @@ test("lists only active non-sensitive custom fields among an admin's editable fi
 
   expect(access.editableFields).toContain("jobTitle");
   expect(access.editableFields.filter((field) => field.startsWith("example.")).sort()).toEqual(
-    EXAMPLE_FIELDS.map((field) => field.id).sort(),
+    employeeFields.map((field) => field.id).sort(),
   );
 });
 
@@ -288,7 +288,7 @@ test("reads custom fields in one query for one employee or a hundred", async ({ 
 
   expect(one.queries).toBe(1);
   expect(hundred.queries).toBe(one.queries);
-  expect(one.result.get(ids[0]!)).toHaveLength(EXAMPLE_FIELDS.length);
+  expect(one.result.get(ids[0]!)).toHaveLength(employeeFields.length);
   expect(hundred.result).toEqual(new Map(ids.map((id) => [id, one.result.get(ids[0]!)])));
 });
 
@@ -303,7 +303,7 @@ test("returns custom values only for employees the caller can read", async ({ or
 
   const values = await customFields.readValues(ctx, "employee", [caller.id, other.id]);
 
-  expect(values.get(caller.id)).toHaveLength(EXAMPLE_FIELDS.length);
+  expect(values.get(caller.id)).toHaveLength(employeeFields.length);
   expect(values.get(other.id) ?? []).toEqual([]);
 });
 
@@ -332,3 +332,5 @@ test.for([
     expect(values.find(({ field }) => field.id === "example.quota")?.value).toBe(35);
   },
 );
+
+const employeeFields = EXAMPLE_FIELDS.filter((field) => field.on === "Employee");

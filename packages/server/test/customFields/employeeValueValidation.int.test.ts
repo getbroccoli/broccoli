@@ -88,7 +88,9 @@ test.for([
 
     expect(await employees.readEmployee(ADMIN, id)).toMatchObject({ jobTitle: "Engineer" });
     const values = (await customFields.readValues(ADMIN, "employee", [id])).get(id)!;
-    expect(values.map(({ value }) => value)).toEqual(EXAMPLE_FIELDS.map(() => null));
+    expect(values.map(({ value }) => value)).toEqual(
+      EXAMPLE_FIELDS.filter((field) => field.on === "Employee").map(() => null),
+    );
     expect((await employees.readEmployeeHistory(ADMIN, id, {})).edges).toEqual([]);
   },
 );

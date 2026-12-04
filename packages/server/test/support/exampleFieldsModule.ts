@@ -26,6 +26,7 @@ export const EXAMPLE_FIELDS: CustomFieldDeclaration[] = [
     position: 50,
   },
   { id: "example.badgeName", on: "Employee", type: "text", label: "Badge name", position: 60 },
+  { id: "example.dealValue", on: "Task", type: "number", label: "Deal value", position: 10 },
 ];
 
 export function exampleFieldsModule(fields = EXAMPLE_FIELDS): OptionalModule {
