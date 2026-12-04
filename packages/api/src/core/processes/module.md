@@ -296,7 +296,54 @@ Ana picks J-1, chooses Reassign, picks Sam and saves. That result is the run's f
 
 The job's history line reads `{ "author": { "kind": "SIGNED_IN_USER", "id": "ana" }, "cause": { "kind": "PROCESS_RUN_STEP", "ref": "sr1/4" } }`, and `manualProcessRun(id: "sr1")` gives Ana, and those who read every run, its visits in order.
 
-## Rules
+### A page for someone else: a task
+
+A page step may name an `assignee`, with the same rules as a task step's. Its page then reaches that person as a task (`process_page_to_do`, titled with the page's title, about the run's record), and they give it a result from that page. A module may also declare a process that an event starts (`trigger.kind` `on_event`); every page step of such a process needs an assignee, as nobody runs it. Fleet gives a job's driver its journey:
+
+```json
+{
+  "key": "job-journey",
+  "trigger": {
+    "kind": "on_event",
+    "event": "acme.fleet.job_updated",
+    "when": { "field": "fields", "in": ["driver"] },
+    "layout": "full_screen"
+  },
+  "subject": { "recordType": "acme.fleet.Job" },
+  "steps": [
+    {
+      "key": "journey",
+      "kind": "page",
+      "page": "journey",
+      "assignee": { "kind": "record_employee", "field": "driver" },
+      "results": ["finished", "problem"]
+    },
+    {
+      "key": "finish",
+      "kind": "action",
+      "after": [{ "step": "journey", "when": { "result": "finished" } }],
+      "action": {
+        "name": "acme.fleet.setJobStatus",
+        "params": { "jobId": { "$run": "subject" }, "status": "done" }
+      }
+    }
+  ]
+}
+```
+
+Ana reassigns J-1 to Sam in Dispatch. Fleet's action publishes `acme.fleet.job_updated` with `{ "jobId": "j1", "fields": ["driver"] }`; a declared process's `when` on a list field matches when any of its items is listed. Before the change commits, processes stores the run (`start_cause` `started_on_event`) with its first visit open and Sam's task on it:
+
+```json
+{ "visit": 1, "step_key": "journey", "result": null, "values": {}, "task_id": "t1" }
+```
+
+Sam opens the task's page (`taskPage(taskId: "t1")`, with `stateJson` `{ "run": { "subject": "j1" }, "me": "sam", "steps": {} }`) and presses Finished (`processes.submitTaskPageResult`, `{ "taskId": "t1", "visit": 1, "result": "finished", "stateJson": {} }`). In one transaction the task is marked done, the visit answered, and `setJobStatus` runs as Broccoli with Sam as the history's author and cause `PROCESS_RUN_STEP` `<run>/2`; no step follows, so the run finishes:
+
+```json
+{ "task": { "id": "t1", "status": "DONE" }, "nextTaskId": null }
+```
+
+Reassigning J-1 to Ben while Sam's task is open cancels Sam's task and gives Ben a new one on the same visit; taking the driver away cancels the task and the run (`cancelled_because_step_assignee_was_removed`).
 
 - An automatic process is off until an admin turns it on (`MANAGE_WORKSPACE`); turning it on or off appends a history line for record type `process`, which only those who manage the workspace read. Turning it on starts today's due runs at once, and never anyone whose date was before that day.
 - What a process does lives in its published version's definition (JSON, read by `parseProcessDefinition` for the `definition_schema_version` it was written in). A published version never changes; a new release ships a new version. The trigger fires on a record's date plus an offset (`on_record_date`, a date field its record type registered, such as an employee's `startDate` or a custom date field), or on a domain event (`on_event`); schedule triggers are refused. A definition naming a record type, date field or event nobody registered is refused.
@@ -316,6 +363,9 @@ The job's history line reads `{ "author": { "kind": "SIGNED_IN_USER", "id": "ana
 - A page step's `after` entries name the steps whose results show it, any one entry sufficing; an entry may name a later step, looping back, and the first step shows when the run opens anyway. Startup also refuses two steps with one key, a step neither a page nor an action step (a loop of action steps first, as "loop without a page step"), an entry naming a step the process does not have or a result its step does not offer, a result two steps follow, a page giving a result its step does not offer, and a value whose state path no list or form the step's page shows fills, or lists of two record types do. A result no step follows ends the run. Pages may run only `result` and json-render's state actions (`setState`, `pushState`, `removeState`, `validateForm`), on the events their components give (a `Button`'s `press`, a `RecordList`'s `select`), and may not write `/run`, `/me` or `/steps`, which the server fills; `visible` and `repeat` read the page's state. A `RecordDetail`, `Field` or `Status` names a record type and fields its port describes, a `Status` a choice field.
 - A page step's result may lead through action steps, each naming a registered action and its params: literals, `{ "$step": "<step>.values.<name>" }` (a page step's value, or `recordId` of an action whose registration `creates` a record) or `{ "$run": "subject" }`. Startup refuses an unregistered action, a param it does not take, a literal its schema refuses, a reference to a value its step does not return, a loop of action steps, an action step followed by two steps, and a process that opens on an action step. A `RecordForm` names a record type and its person fields, writing `<state>/<field>`; a `Button` may require update access to a record, showing only to those who have it.
 - The first result that leads through an action step stores the run, its definition kept as a published version of a process keyed `<moduleId>/<key>` with no active version, which legacy lists and readers leave out. That result and every later one are stored in one transaction with the actions they run: each action runs as Broccoli with the person as author and cause `PROCESS_RUN_STEP` `<run>/<visit>`, after its list selections are re-read as the person and its params checked against its schema. An action's refusal, a selection the person cannot read, values its schema refuses, a form value a saving result's state omits, or that an action reads from an earlier visit whose form had not loaded (other results leave such a value out, never null), or created ids that would make the run keep more than 128 KiB store nothing and leave the visit open. The run's subject is its link's record, else the first record an action created, else the person. A result no step follows finishes it; closing it, or its eviction, cancels it as left (`cancelled_because_person_left`) with its visits kept, and the daily `processes.cancelIdleManualRuns` (06:30 London) cancels those whose latest visit is a day old, re-checking each under its lock. A stored run is read from its stored definition, also after its module is turned off.
+- A page step with an `assignee` reaches that person as a task (`process_page_to_do`) instead of showing in the screen run. A result leading to it, or a process whose first page has one, stores the run (with every visit so far) and the open visit with its task in one transaction; the screen run ends there, and `nextTaskId` names the task when it is the person's own. Nobody to take it is a conflict ("Nobody can take the next step."), and nothing is stored. Only the task's assignee reads its page (`taskPage`) and answers it (`submitTaskPageResult`), while it is to do: the answer marks the task done first, then stores the result as a screen run's result is stored, with the assignee as the actions' author. After a task's answer, a page without an assignee goes back to the person who started the run, as a task for their employee, or, for a person without one, as an open visit they resume from the run's link (`resumeScreenRun`, theirs only); a run waiting for someone else's task resumes as `waiting`. The ordinary Mark done refuses a page task ("Open this task's page to finish it."). A run waiting for a task is never cancelled as left or idle.
+- A module's event process starts on an event its module registered as triggering (`triggeringEvents` beside its processes), about the record the registration names, in the event's transaction: one run per record, its first page a task for its assignee; nobody, no run. A record whose run of that process is in progress gets no second run: its open page goes to whoever the step's rule names now, cancelling the task of the one it named before, and cancelling the run when it names nobody. Startup refuses an event process whose event is not registered, whose subject differs from the event's record type, or with a page step without an assignee; and any assignee rule of an unknown shape, or naming an employee field its subject's record type does not list, or a record's field in a process naming no subject.
+- A task answer locks its task, then the employees, then the run, then what its actions lock; an event moving a page locks the task before the run. A change through a screen run's transaction that Postgres rolls back to break a deadlock goes again once, its checks first.
 - Only the person who opened a screen run gives its results, only to its open visit: another person's run, or a closed or dropped one, is not found; a visit already answered, a result that would open a 1,001st visit, or values that would make the run keep more than 128 KiB of record ids, is a conflict; a result the step does not offer, or a value that is not an id of its record type, is invalid input. A refused result changes nothing. Each visit keeps its result and values; a step's values on later pages are those of its latest visit. A result keeps the run from going idle.
 
 ## Data model
@@ -323,5 +373,5 @@ The job's history line reads `{ "author": { "kind": "SIGNED_IN_USER", "id": "ana
 - **`processes`:** `key`, `name`, `description`, `active_version_id` (one of its own published versions), `turned_on_at` (null while off).
 - **`process_versions`:** `version`, `status` (`draft` or `published`, one draft per process), `definition_schema_version`, `definition`.
 - **`process_runs`:** the version it started with, the record it is about (`record_type`, `record_id`: a record type with process capabilities, today an employee or a task) and its subject (`subject_employee_id`, no foreign key so a removal is noticed; a task's subject, which may be null), how it started, `trigger_date` or `trigger_event` and `start_key` (unique per process, so a trigger starts once), `start_day`, `status` (`in_progress`, `finished`, `cancelled`) with its columns. One run in progress per process and record, except runs a person started (`started_by_person`, with `started_by_user_id`), any number of which may be about one record.
-- **`process_run_visits`:** a stored manual run's visits, keyed by run and `visit` number: `step_key`, `result` (null for an action step or the open page), `values` (record ids by value name; `recordId` for an action that created a record), `visited_at`.
+- **`process_run_visits`:** a module process's run's visits, keyed by run and `visit` number: `step_key`, `result` (null for an action step or the open page), `values` (record ids by value name; `recordId` for an action that created a record), `visited_at`, `task_id` (unique, no foreign key: the task giving an open page to its assignee). A run keeps visits or step progress, never both: readers of step progress leave out runs with visits.
 - **`process_run_step_progress`:** a run's progress on each step of its version's definition (the steps themselves live in `process_versions.definition`): one row per step from the run's start: `status`, `task_id` (null while the step waits, set null when the task goes with its assignee), `assignee_note`, `skip_reason`, `finished_at`, `result_code` and `result_comment` (the task's result, once completed).

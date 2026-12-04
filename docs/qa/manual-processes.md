@@ -52,10 +52,26 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] Reassign again, pick Ben in the Driver input (search "Ben"), and Save: "Jobs today" shows again with Ben as J-1's driver. Note the run id: `screenRun.id` in the Save response (network panel).
 - [ ] J-1's history (GraphiQL: `recordHistory(recordType: "acme.fleet.Job", recordId: "<J-1 id>")`) has one new line: author Ben, cause `PROCESS_RUN_STEP` with ref `<run id>/6`, Driver from Samuel to Ben with their names.
 - [ ] `manualProcessRun(id: "<run id>")` shows status IN_PROGRESS and visits board (open), job (reassign), reassign (back), job (reassign), reassign (save, driver Ben's id), save, board, in that order; as Samuel it is null.
-- [ ] The counts show one more run and one more history line, and no task or step progress.
-- [ ] Leaving the board then makes that run CANCELLED, its visits kept.
+- [ ] The counts show two more runs (the board's, and J-1's journey for its new driver), one more history line and one more task (Ben's journey), and no step progress.
+- [ ] Leaving the board then makes the board's run CANCELLED, its visits kept; the journey's run stays IN_PROGRESS.
 - [ ] With the record's read slowed (devtools › Network › Slow 3G) on the reassign page, the input shows a loading placeholder and no Save until it loads. On Slow 3G, block `/api/graphql` (devtools › Network › Block request URL) once Reassign has opened the page but before its record loads, so only the `PageRecord` request fails: the page shows "The record could not load." and Try again, and no Save. Unblock: Try again loads the job, and Back still works.
 - [ ] At 390 px, the Driver input, Save and Back span the page's width, and the search list fits the screen.
+
+## A journey task
+
+Changing a job's driver gives the new driver a Journey task, whose page they answer.
+
+- [ ] As Ben, after the reassignment above, Tasks lists "Journey" of type Page about J-1. Its panel shows "Open page" and no "Mark done".
+- [ ] Reassign J-1 back to Samuel: Ben's Journey task is CANCELLED and Samuel has a new one; `manualProcessRun` of the journey's run (`process_runs` where `start_cause` is `started_on_event`) still shows one open visit, journey.
+- [ ] As Ben, `/tasks/<Samuel's task id>/page` shows Page not found.
+- [ ] As Samuel, "Open page" opens `/tasks/<task id>/page` beside the app menu: "Journey" with J-1's reference, its status and date, and Finished and Problem.
+- [ ] `markTaskDone` on that task in GraphiQL is refused with "Open this task's page to finish it."; the task stays to do.
+- [ ] Finished opens Today. The task is DONE, J-1's status is done, its history has a line by Samuel with cause `PROCESS_RUN_STEP` and ref `<journey run id>/2`, and the run is FINISHED.
+- [ ] Reopening the task's page shows Page not found.
+- [ ] As Ben, reassign J-4 to Samuel, then, as Samuel, press Problem on its Journey: the task is DONE, J-4's status is unchanged and its run FINISHED.
+- [ ] As Ben, reassign J-2 to Samuel, then to None: Samuel's J-2 Journey task is CANCELLED and its run CANCELLED with `cancelled_because_step_assignee_was_removed`.
+- [ ] With two windows, Samuel on J-2's Journey page (reassign it to him again) and Ben on the Reassign page: Ben saves Ben as driver, then Samuel presses Finished: Samuel sees "This page is no longer yours to answer. It may have been answered or given to someone else.", and J-2's status is unchanged.
+- [ ] At 390 px, the Journey page fits the screen, its buttons span the page's width, and the app menu sits above it.
 
 ## With navigation
 
@@ -77,5 +93,5 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## Afterwards
 
-- [ ] The counts from setup changed only by the reassignment: one run and one history line.
-- [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, and "Screen run refused" with `outcome` and, for a known process, its module and process ids, never the text of the link or a person's name.
+- [ ] The counts from setup changed only by the reassignments and journeys above: their runs, tasks and history lines, and no step progress.
+- [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, "Screen run refused" with `outcome` and, for a known process, its module and process ids, "Event process run checked" with the event, record and its `outcome`, and "Task page result given" and "Task page result refused" with task, run and visit ids, never the text of the link or a person's name.
