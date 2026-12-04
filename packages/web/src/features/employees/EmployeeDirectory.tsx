@@ -4,13 +4,18 @@ import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router"
 import { useCallback, useState } from "react";
 import { BulkBar, Button, DataTable, TableSearchField, TableState } from "@broccoli/web-sdk/ui";
 
-import { EmployeesDocument } from "@/__generated__/graphql";
+import { EmployeesDocument, PeopleCustomFieldsDocument } from "@/__generated__/graphql";
 import { InviteDialog } from "@/features/invites";
 import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
 
-import { toEmployeeListVariables, type EmployeeListSearch } from "./employeeListSearch";
 import {
+  isCustomSort,
+  toEmployeeListVariables,
+  type EmployeeListSearch,
+} from "./employeeListSearch";
+import {
+  customFieldColumn,
   EMPLOYEE_COLUMNS,
   SIGN_IN_COLUMN,
   useCachedEmployeeRows,
@@ -47,13 +52,22 @@ export function EmployeeDirectory() {
       }),
     [navigate],
   );
+  const customFields = useQuery(PeopleCustomFieldsDocument, { fetchPolicy: "cache-and-network" });
+  const listed = customFields.data?.customFields.filter(({ inList }) => inList);
+  // A sort by a field People no longer shows, such as an old link's, falls back to name.
+  const shownSort =
+    listed && isCustomSort(search.sort) && !listed.some(({ id }) => id === search.sort)
+      ? { ...search, sort: "name" }
+      : search;
   // Opening People shows the cached page at once and the server's current one when it is back.
   const { data, previousData, error, loading, refetch } = useQuery(EmployeesDocument, {
-    variables: toEmployeeListVariables(search),
+    variables: toEmployeeListVariables(shownSort),
     fetchPolicy: "cache-and-network",
+    // A custom sort waits for the fields, to know the field is still shown.
+    skip: !listed && isCustomSort(search.sort),
   });
   const list = useListPage({
-    search,
+    search: shownSort,
     writeSearch,
     current: data?.employees,
     previous: previousData?.employees,
@@ -63,7 +77,11 @@ export function EmployeeDirectory() {
   return (
     <>
       <DataTable
-        columns={canInvite ? [...EMPLOYEE_COLUMNS, SIGN_IN_COLUMN] : EMPLOYEE_COLUMNS}
+        columns={[
+          ...EMPLOYEE_COLUMNS,
+          ...(canInvite ? [SIGN_IN_COLUMN] : []),
+          ...(listed ?? []).map(customFieldColumn),
+        ]}
         selection={
           isAdmin
             ? {

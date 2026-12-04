@@ -12,3 +12,18 @@ query Employees($first: Int, $after: String, $orderBy: EmployeeOrder, $filter: E
     }
   }
 }
+
+# The custom fields People may show as columns.
+query PeopleCustomFields {
+  customFields(on: "Employee") {
+    id
+    label
+    type
+    inList
+    options {
+      id
+      label
+      active
+    }
+  }
+}

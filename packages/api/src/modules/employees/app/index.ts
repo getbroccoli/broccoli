@@ -6,7 +6,11 @@ export {
   createEmployeePermissionService,
   type EmployeePermissionService,
 } from "./employeePermissionService";
-export { createEmployeeReadService, type EmployeeReadService } from "./employeeReadService";
+export {
+  createEmployeeReadService,
+  type EmployeeListArgs,
+  type EmployeeReadService,
+} from "./employeeReadService";
 export { createEmployeesHandle } from "./employeesHandle";
 export { createEmployeeService, type EmployeeService } from "./employeeService";
 export {

@@ -63,6 +63,7 @@ export type {
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
+  EmployeeListArgs,
   EmployeeReadService,
   EmployeeService,
   EmployeeSetupService,
@@ -97,7 +98,7 @@ export function employeesModule({
 }): BuiltInModuleManifest {
   const services = {
     ...createEmployeeService({ ...dependencies, customFields }),
-    ...createEmployeeReadService(dependencies),
+    ...createEmployeeReadService({ ...dependencies, customFields }),
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService(dependencies),
     ...createLocationService(dependencies),

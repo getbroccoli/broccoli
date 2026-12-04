@@ -84,7 +84,7 @@ export function employeeServices(
   const dependencies = { orm, transact, logger: createLogger("silent") };
   return {
     ...createEmployeeService({ ...dependencies, customFields }),
-    ...createEmployeeReadService(dependencies),
+    ...createEmployeeReadService({ ...dependencies, customFields }),
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService(dependencies),
     ...createLocationService(dependencies),

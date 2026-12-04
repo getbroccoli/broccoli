@@ -7,17 +7,37 @@ import type { Connection, PageArgs } from "@broccoli/sdk/db";
 import type { Employee } from "@broccoli/sdk/employees";
 import type { HistoryLine } from "@broccoli/sdk/records";
 
+import {
+  type CustomField,
+  type CustomFieldFilterInput,
+  type CustomFields,
+  parseFilters,
+  parseOrderField,
+} from "../../../core/customFields";
 import { createFileStorageService, type StoredFile } from "../../../core/files";
 import { type ListArgs, paginate, parseSearch } from "../../../core/pagination";
 import { createRecordHistoryReaderService } from "../../../core/records";
-import { EMPLOYEE_SORT_VALUES, employeeRepository, employmentRepository } from "../db";
+import {
+  type EmployeeCustomQuery,
+  employeeRepository,
+  employeeSortValues,
+  employmentRepository,
+} from "../db";
 import type { EmployeeOrder, EmployeeOrderField } from "../domain";
 import { employeeRecordType } from "./employeeRecordType";
 
 const fileStorage = createFileStorageService();
 
 export interface EmployeeListArgs extends ListArgs<EmployeeOrderField> {
-  filter?: { search?: string | null } | null;
+  /** `customFieldId` names the field a `CUSTOM_FIELD` order sorts by. */
+  orderBy?:
+    | (NonNullable<ListArgs<EmployeeOrderField>["orderBy"]> & { customFieldId?: string | null })
+    | null;
+  /** `fields`: custom field filters, every one of which must match. */
+  filter?: {
+    search?: string | null;
+    fields?: readonly CustomFieldFilterInput[] | null;
+  } | null;
 }
 
 /** Reads employees, their start dates, history and avatars, as far as the caller may read them. */
@@ -50,7 +70,11 @@ export interface EmployeeReadService {
 
 export function createEmployeeReadService({
   orm,
-}: Pick<ModuleDependencies, "orm">): EmployeeReadService {
+  customFields,
+}: Pick<ModuleDependencies, "orm"> & {
+  /** The custom fields the list filters and sorts by; without them, it refuses every one. */
+  customFields?: CustomFields;
+}): EmployeeReadService {
   const employees = employeeRepository(orm);
   const history = createRecordHistoryReaderService(orm, { employee: employeeRecordType(orm) });
   return {
@@ -70,10 +94,15 @@ export function createEmployeeReadService({
     async listEmployees(ctx, { filter, ...listArgs }) {
       const scope = await ctx.recordScope("employee", "read");
       const search = parseSearch(filter?.search);
+      const custom = await customQuery(filter?.fields ?? [], listArgs.orderBy?.customFieldId, {
+        sorted: listArgs.orderBy?.field === "CUSTOM_FIELD",
+        readable: async () =>
+          (await customFields?.readableCustomFields(ctx, "employee", scope)) ?? [],
+      });
       return paginate(listArgs, {
         order: DEFAULT_ORDER,
-        keysetValues: EMPLOYEE_SORT_VALUES,
-        fetch: (query) => employees.findPage({ ...query, search, scope }),
+        keysetValues: employeeSortValues(custom.sortField),
+        fetch: (query) => employees.findPage({ ...query, search, scope, ...custom }),
       });
     },
     async readEmployees(ctx, employeeIds) {
@@ -118,3 +147,17 @@ export function createEmployeeReadService({
 }
 
 const DEFAULT_ORDER: EmployeeOrder = { field: "NAME", direction: "ASC" };
+
+/** The custom field filters and sort checked against the fields the caller may read, read only when asked for. */
+async function customQuery(
+  filters: readonly CustomFieldFilterInput[],
+  customFieldId: string | null | undefined,
+  { sorted, readable }: { sorted: boolean; readable: () => Promise<CustomField[]> },
+): Promise<EmployeeCustomQuery> {
+  if (filters.length === 0 && !sorted) return { conditions: [], sortField: null };
+  const fields = await readable();
+  return {
+    conditions: parseFilters(fields, filters),
+    sortField: sorted ? parseOrderField(fields, customFieldId) : null,
+  };
+}

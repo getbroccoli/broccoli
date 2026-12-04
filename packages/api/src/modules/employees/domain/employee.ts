@@ -14,7 +14,7 @@ const EMAIL_MAX_LENGTH = 254;
 const JOB_TITLE_MAX_LENGTH = 100;
 
 /** What a list of employees can be sorted by. */
-export type EmployeeOrderField = "NAME" | "EMAIL" | "START_DATE";
+export type EmployeeOrderField = "NAME" | "EMAIL" | "START_DATE" | "CUSTOM_FIELD";
 
 /** How a list of employees, or of people about to become employees, is sorted. */
 export type EmployeeOrder = ListOrder<EmployeeOrderField>;

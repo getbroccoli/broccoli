@@ -1,12 +1,8 @@
 import { and, eq, ilike, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
-import { z } from "zod";
 
 import {
   afterKeyset,
   isUniqueViolation,
-  type KeysetOrder,
-  keysetOrder,
-  nullsLast,
   type Orm,
   ormOf,
   orderByKeyset,
@@ -22,15 +18,11 @@ import { user } from "../../../core/auth";
 import { createFileStorageService } from "../../../core/files";
 import type { KeysetQuery, KeysetRow } from "../../../core/pagination";
 import type { RasterImage } from "../../../utils";
-import {
-  EmailTakenError,
-  type EmployeeOrder,
-  type EmployeeOrderField,
-  type NewEmployee,
-} from "../domain";
+import { EmailTakenError, type EmployeeOrderField, type NewEmployee } from "../domain";
 import { EMPLOYEE_COLUMNS, employees } from "./employeesTable";
-import { employmentRepository, firstEmploymentOf } from "./employmentRepository";
-import { employments } from "./employmentsTable";
+import { employmentRepository } from "./employmentRepository";
+import { customFieldCondition, type EmployeeCustomQuery } from "./employeeCustomFieldQuery";
+import { keysetColumns } from "./employeeOrder";
 import { termsRepository } from "./termsRepository";
 
 const fileStorage = createFileStorageService();
@@ -88,17 +80,8 @@ export interface EmployeeRepository {
 
 const EMAIL_UNIQUE_CONSTRAINT = "employees_email_unique";
 
-// Postgres text cannot hold NUL, so a cursor with one is no cursor this API issued.
-const sortText = z.string().refine((value) => !value.includes("\0"));
-
-/** The sort values of an employee in each order, as `findPage` returns them. */
-export const EMPLOYEE_SORT_VALUES: Record<EmployeeOrderField, z.ZodType<unknown[]>> = {
-  NAME: z.tuple([sortText, sortText, z.uuid()]),
-  EMAIL: z.tuple([sortText, z.uuid()]),
-  START_DATE: z.tuple([z.boolean(), sortText, z.uuid()]),
-};
-
-export interface EmployeePageQuery extends KeysetQuery<EmployeeOrderField, unknown[]> {
+export interface EmployeePageQuery
+  extends KeysetQuery<EmployeeOrderField, unknown[]>, Partial<EmployeeCustomQuery> {
   /** Trimmed and non-blank, or null for no filter. */
   search: string | null;
   /** The employees the caller may read; `inRecordScope` refuses "none". */
@@ -270,8 +253,18 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       return rows.map(({ id }) => id);
     },
 
-    findPage: async ({ order, after, limit, search, scope }: EmployeePageQuery) => {
-      const columns = keysetColumns(order);
+    findPage: async ({
+      order,
+      after,
+      limit,
+      search,
+      scope,
+      conditions = [],
+      sortField = null,
+    }: EmployeePageQuery) => {
+      const columns = keysetColumns(order, sortField, scope);
+      // A custom sort's cursor starts with the field's id, which no column holds.
+      const prefix = sortField ? [sortField.id] : [];
       const keys = Object.fromEntries(
         columns.map(({ expression }, index) => [`key${index}`, expression]),
       );
@@ -283,7 +276,8 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
             [
               inRecordScope(scope, employees.id),
               ...(search ? [matches(search)] : []),
-              ...(after ? [afterKeyset(columns, after)] : []),
+              ...conditions.map(customFieldCondition),
+              ...(after ? [afterKeyset(columns, after.slice(prefix.length))] : []),
             ],
             sql` and `,
           ),
@@ -292,7 +286,10 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
         .limit(limit);
       return rows.map((row) => ({
         node: row.employee,
-        values: columns.map((_, index) => (row as Record<string, unknown>)[`key${index}`]),
+        values: [
+          ...prefix,
+          ...columns.map((_, index) => (row as Record<string, unknown>)[`key${index}`]),
+        ],
       }));
     },
   };
@@ -312,33 +309,6 @@ type EmployeeFields = Omit<NewEmployee, "startDate"> &
 async function exists(orm: ReturnType<typeof ormOf>, condition: SQL | undefined): Promise<boolean> {
   const rows = await orm.select({ id: employees.id }).from(employees).where(condition).limit(1);
   return rows.length > 0;
-}
-
-function keysetColumns({ field, direction }: EmployeeOrder): KeysetOrder {
-  const descending = direction === "DESC";
-  const by = (expression: SQL) => ({ expression, descending });
-  const id = sql`${employees.id}`;
-  switch (field) {
-    case "NAME":
-      return keysetOrder(
-        [by(sql`lower(${employees.firstName})`), by(sql`lower(${employees.lastName})`)],
-        id,
-        descending,
-      );
-    case "EMAIL":
-      return keysetOrder([by(sql`${employees.email}`)], id, descending);
-    case "START_DATE":
-      // As ISO text, whatever the DateStyle: it sorts like the date, and node-postgres
-      // would turn a date into a JS Date.
-      return keysetOrder(
-        nullsLast(
-          sql`to_char(${firstEmploymentOf(employees.id, employments.startDate)}, 'YYYY-MM-DD')`,
-          descending,
-        ),
-        id,
-        descending,
-      );
-  }
 }
 
 function matches(search: string): SQL {

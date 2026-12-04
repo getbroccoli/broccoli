@@ -9,4 +9,10 @@ fragment EmployeeColumns_employee on Employee {
   signInStatus {
     ...SignInStatus @unmask
   }
+  fields {
+    field {
+      id
+    }
+    valueJson
+  }
 }

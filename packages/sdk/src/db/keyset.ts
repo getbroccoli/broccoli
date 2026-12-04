@@ -15,14 +15,14 @@ export function keysetOrder(sort: KeysetColumn[], id: SQL, descending: boolean):
 }
 
 /**
- * A nullable text sort column whose empty values come last in both directions: a
- * null flag sorted ascending, then the value with nulls replaced, because a cursor
- * comparison with NULL is never true.
+ * A nullable sort column whose empty values come last in both directions: a null
+ * flag sorted ascending, then the value with nulls replaced by `empty`, a value of
+ * the column's type (text by default), because a cursor comparison with NULL is never true.
  */
-export function nullsLast(text: SQL, descending: boolean): KeysetColumn[] {
+export function nullsLast(value: SQL, descending: boolean, empty: SQL = sql`''`): KeysetColumn[] {
   return [
-    { expression: sql`${text} is null`, descending: false },
-    { expression: sql`coalesce(${text}, '')`, descending },
+    { expression: sql`${value} is null`, descending: false },
+    { expression: sql`coalesce(${value}, ${empty})`, descending },
   ];
 }
 
