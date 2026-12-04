@@ -10,8 +10,10 @@ import { t } from "@/i18n";
 
 import { FullScreenFrame } from "./FullScreenFrame";
 
+type Props = { children: ReactNode };
+
 /** The full-screen frame for a signed-in person: their company, and the way back to the app. */
-export function FullScreenShell({ children }: { children: ReactNode }) {
+export function FullScreenShell({ children }: Props) {
   const company = useQuery(WorkspaceMenuDocument).data?.company;
   return (
     <FullScreenFrame

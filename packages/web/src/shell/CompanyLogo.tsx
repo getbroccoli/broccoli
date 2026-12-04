@@ -1,7 +1,9 @@
 import { Plant } from "@phosphor-icons/react";
 
+type Props = { url: string | null | undefined };
+
 /** The company's logo, or Broccoli's sprout while it has none; its name always shows beside it. */
-export function CompanyLogo({ url }: { url: string | null | undefined }) {
+export function CompanyLogo({ url }: Props) {
   return url ? (
     <img src={url} alt="" className="size-7 shrink-0 rounded-md bg-card object-contain" />
   ) : (
