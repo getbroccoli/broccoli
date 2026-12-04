@@ -1,6 +1,11 @@
-import type { DocumentNode } from "graphql";
 import { toast } from "sonner";
-import { PayloadFailure, useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
+import {
+  PayloadFailure,
+  type RefetchQuery,
+  useCache,
+  usePayloadMutation,
+} from "@broccoli/web-sdk/data";
+import type { MarkDoneOutcome } from "@broccoli/web-sdk/tasks";
 
 import {
   DeleteTaskDocument,
@@ -18,7 +23,7 @@ import { addTaskHistoryLine, forgetStaleTask } from "./cache";
  * made first, shows its reason and loads the task again as it now stands. `refetch` lists the
  * active queries a done task changes outside Tasks, such as the record it decided.
  */
-export function useTaskActions({ refetch }: { refetch?: DocumentNode[] } = {}) {
+export function useTaskActions({ refetch }: { refetch?: RefetchQuery[] } = {}) {
   const cache = useCache();
   const [markDone, markDoneState] = usePayloadMutation(MarkTaskDoneDocument, {
     update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.markDone),
@@ -65,6 +70,3 @@ export function useTaskActions({ refetch }: { refetch?: DocumentNode[] } = {}) {
       ),
   };
 }
-
-/** How marking a task done ended. */
-export type MarkDoneOutcome = "DONE" | "REFUSED" | "FAILED";

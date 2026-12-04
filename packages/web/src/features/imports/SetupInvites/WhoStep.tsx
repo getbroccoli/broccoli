@@ -1,4 +1,5 @@
 import { useQuery } from "@apollo/client/react";
+import { BackToReview, SetupStepForm } from "@broccoli/web-sdk/setup";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,10 +19,9 @@ import {
   SetupAudiencesDocument,
 } from "@/__generated__/graphql";
 import { personName } from "@/features/employees";
-import { SetupLayout, SetupStepForm, useSetupPages } from "@/features/setup";
+import { SetupLayout, useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 
-import { BackToReview } from "../BackToReview";
 import { ImportPersonSearch } from "../ImportReview/ImportPersonSearch";
 import { AudienceOption } from "./AudienceOption";
 import { PeopleNames } from "./PeopleNames";

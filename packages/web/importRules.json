@@ -1,7 +1,8 @@
 {
+  "refusedPackages": ["@broccoli/module-*", "@broccoli/module-*/**"],
   "elements": {
-    "src/main": ["src/apollo", "src/modules", "src/styles.css"],
-    "src/modules": ["src/addWebModules", "src/features/timeOff", "src/mountModulePages"],
+    "src/main": ["src/apollo", "src/features/tasks", "src/modules", "src/styles.css"],
+    "src/modules": ["src/addWebModules", "src/mountModulePages"],
     "src/mountModulePages": [
       "src/features/setup",
       "src/lib/modules",
@@ -58,8 +59,7 @@
       "src/apollo",
       "src/features/demo",
       "src/features/setup",
-      "src/i18n",
-      "src/lib/useRouteAction"
+      "src/i18n"
     ],
     "src/features/company": [],
     "src/features/tasks": [
@@ -69,21 +69,6 @@
       "src/features/records",
       "src/features/termsDisplay",
       "src/i18n"
-    ],
-    "src/features/timeOff": [
-      "src/__generated__",
-      "src/apollo",
-      "src/features/employees",
-      "src/features/imports",
-      "src/features/mcpAgents",
-      "src/features/records",
-      "src/features/settings",
-      "src/features/setup",
-      "src/features/tasks",
-      "src/features/termsDisplay",
-      "src/features/today",
-      "src/i18n",
-      "src/shell"
     ],
     "src/features/demo": [
       "src/__generated__",
@@ -134,8 +119,7 @@
       "src/features/invites",
       "src/features/setup",
       "src/i18n",
-      "src/lib/listPage",
-      "src/lib/useRouteAction"
+      "src/lib/listPage"
     ],
     "src/features/invites": [
       "src/__generated__",
@@ -184,8 +168,7 @@
     "src/i18n": [],
     "src/__generated__": [],
     "src/styles.css": [],
-    "src/lib/useRouteAction": [],
-    "src/lib/useSessionChange": ["src/lib/useRouteAction"],
+    "src/lib/useSessionChange": [],
     "src/lib/sentenceCase": [],
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
@@ -194,5 +177,8 @@
   "deepImports": ["src/__generated__", "src/routes"],
   "testsMayImport": {
     "src/mountModulePages": ["src/addWebModules", "src/__generated__"]
+  },
+  "allowedPackages": {
+    "src/modules": ["@broccoli/module-*"]
   }
 }

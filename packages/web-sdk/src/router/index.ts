@@ -13,3 +13,4 @@ export {
 } from "@tanstack/react-router";
 
 export { personPath } from "./personPath";
+export { useRouteAction } from "./useRouteAction";

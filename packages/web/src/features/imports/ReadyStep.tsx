@@ -1,13 +1,14 @@
+import { useRouteAction } from "@broccoli/web-sdk/router";
 import { useQuery } from "@apollo/client/react";
+import { SetupStepForm } from "@broccoli/web-sdk/setup";
 import { ArrowRight } from "@phosphor-icons/react";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
 import { Button } from "@broccoli/web-sdk/ui";
 
 import { CompleteSetupDocument, ReadyStepDocument } from "@/__generated__/graphql";
-import { SetupLayout, SetupStepForm } from "@/features/setup";
+import { SetupLayout } from "@/features/setup";
 import { t } from "@/i18n";
-import { useRouteAction } from "@/lib/useRouteAction";
 
 import { ApprovedPeopleSummary } from "./ApprovedPeopleSummary";
 import { BackToWho } from "./SetupInvites/BackToWho";

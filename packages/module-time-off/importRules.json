@@ -1,13 +1,24 @@
 {
   "elements": {
     "src": [],
-    "test/support": ["src", "src/db", "src/domain"]
+    "test/support": ["src", "src/db", "src/domain"],
+    "web": []
   },
   "allowedPackages": {
-    "src": ["@broccoli/sdk", "@broccoli/sdk/*", "big.js", "dataloader", "zod"]
+    "src": ["@broccoli/sdk", "@broccoli/sdk/*", "big.js", "dataloader", "zod"],
+    "web": [
+      "@broccoli/web-sdk",
+      "@broccoli/web-sdk/*",
+      "@phosphor-icons/react",
+      "react",
+      "react-day-picker",
+      "react-dom",
+      "sonner"
+    ]
   },
   "allowedTestPackages": {
-    "src": ["fast-check", "vitest"]
+    "src": ["fast-check", "vitest"],
+    "web": ["vitest"]
   },
   "layers": {
     "domain": [],
@@ -17,6 +28,6 @@
     "graphql": ["app", "domain"]
   },
   "testsMayImport": {
-    "*": ["test/support"]
+    "src": ["test/support"]
   }
 }

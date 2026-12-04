@@ -102,6 +102,7 @@ it("opens the core People route alongside module pages", async () => {
 it("refuses a module that declares a setup page without a setup step", () => {
   const expenses = defineWebModule({
     id: "expenses",
+    webSdkRange: "^0.1.0",
     parts: {},
     pages: [{ frame: "setup", path: "/expenses", component: () => null }],
   });
@@ -119,6 +120,7 @@ it.each([
   (id, path) => {
     const expenses = defineWebModule({
       id: "expenses",
+      webSdkRange: "^0.1.0",
       parts: {
         setup: {
           page: { id, title: "Expenses", path },
@@ -141,6 +143,7 @@ it("refuses to mount module pages a second time", () => {
 
 const reports = defineWebModule({
   id: "reports",
+  webSdkRange: "^0.1.0",
   parts: {
     setup: {
       // The app's registered router has only production paths. This router also mounts Reports.

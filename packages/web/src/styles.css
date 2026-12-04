@@ -5,6 +5,9 @@
 
 @import "@broccoli/web-sdk/styles.css";
 
+/* Modules' screens live outside this package, so Tailwind scans them for their classes. */
+@source "../../module-time-off/web";
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

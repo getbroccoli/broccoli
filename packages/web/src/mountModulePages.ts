@@ -6,7 +6,7 @@ import type {
 } from "@broccoli/web-sdk/module";
 import { type AnyRoute, createRoute } from "@tanstack/react-router";
 
-import { requireSetupPage } from "@/features/setup";
+import { moduleSetupPage, requireSetupPage } from "@/features/setup";
 import { requireModule } from "@/lib/modules";
 
 import { routeTree, type FileRouteTypes } from "./routeTree.gen";
@@ -76,7 +76,7 @@ function pageRoute<TParent extends AnyRoute, TPage extends WebModulePage>(
       requireModule(rootGate.context.enabledModules, moduleId);
       if (setup) requireSetupPage(moduleId, rootGate);
     },
-    component: page.component,
+    component: setup ? moduleSetupPage(moduleId, page.component) : page.component,
   });
 }
 

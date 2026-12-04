@@ -1,4 +1,5 @@
 import { useQuery } from "@apollo/client/react";
+import { SetupStepForm } from "@broccoli/web-sdk/setup";
 import { ArrowRight } from "@phosphor-icons/react";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
@@ -15,7 +16,6 @@ import {
 import { t } from "@/i18n";
 
 import { LogoField } from "./LogoField";
-import { SetupStepForm } from "./SetupStepForm";
 import { useSetupPages } from "./useSetupPages";
 
 // The API's rule, so a name it refuses is caught here with the field's own message.

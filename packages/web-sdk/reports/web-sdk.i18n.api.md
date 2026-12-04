@@ -31,6 +31,8 @@ export const sharedEn: {
     readonly "changeTerms.appliesFrom": "Applies from";
     readonly "ownWeek.edit": "Edit";
     readonly "settings.email.retry": "Try again";
+    readonly "setup.back": "Back";
+    readonly "setup.reopenFailed": "Couldn’t go back to the review. Try again.";
     readonly "table.loading": "Loading…";
     readonly "table.firstPage": "First page";
     readonly "table.nextPage": "Next page";
@@ -38,6 +40,10 @@ export const sharedEn: {
     readonly "table.clearSelection": "Clear";
     readonly "table.selectRow": "Select {name}";
     readonly "table.selectPage": "Select this page";
+    readonly "tasks.result.choose": "Your answer";
+    readonly "tasks.result.comment": "Add a comment";
+    readonly "tasks.result.commentPlaceholder": "What should others know?";
+    readonly "tasks.result.send": "Send";
     readonly "terms.retry": "Try again";
     readonly "terms.draft": "Draft";
     readonly "terms.day.mon": "Mon";

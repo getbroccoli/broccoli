@@ -1,4 +1,5 @@
 import { useQuery } from "@apollo/client/react";
+import { SetupStepForm } from "@broccoli/web-sdk/setup";
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -11,7 +12,7 @@ import {
   ExternalAgentPill,
   ExternalAgentPrompt,
 } from "@/features/externalAgents";
-import { SetupStepForm, useSetupPages } from "@/features/setup";
+import { useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { uploadFile, uploadFileForExternalAgent } from "./fileApi";

@@ -1,10 +1,10 @@
+import { SECTION_LABEL } from "@broccoli/web-sdk/tasks";
 import { cn } from "@broccoli/web-sdk/ui";
 
 import type { ProcessRunStatus } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { processRunDetail, type TaskRow } from "../taskText";
-import { SECTION_LABEL } from "../sectionLabel";
 
 const TONE_DOT: Record<ProcessRunStatus, string> = {
   IN_PROGRESS: "bg-amber-500",

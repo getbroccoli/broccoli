@@ -1,4 +1,4 @@
-import { defineWebModule } from "@broccoli/web-sdk/module";
+import { defineWebModule, WEB_SDK_VERSION } from "@broccoli/web-sdk/module";
 import { expect, it } from "vitest";
 
 import { agentParts } from "@/features/mcpAgents";
@@ -10,6 +10,7 @@ import { addWebModules } from "./addWebModules";
 it("adds a module's parts to their extension points", () => {
   const definition = defineWebModule({
     id: "leave",
+    webSdkRange: "^0.1.0",
     parts: {
       appMenu: [{ to: "/time-off", label: "Time off" }],
       historyCauses: { LEAVE_REQUESTED: "Requested leave" },
@@ -59,7 +60,7 @@ it("preserves the settings menu when a module only adds an app menu part", () =>
 
 it("ignores a part no extension point takes", () => {
   const parts = { appMenu: [{ to: "/time-off" as const, label: "Reviews" }], preview: true };
-  const reviews = defineWebModule({ id: "reviews", parts });
+  const reviews = defineWebModule({ id: "reviews", webSdkRange: "^0.1.0", parts });
 
   addWebModules([reviews]);
 
@@ -77,6 +78,19 @@ it("refuses duplicate module ids before adding either menu part", () => {
   expect(appMenuItems.allParts()).toEqual(before);
 });
 
-function menuModule(id: string, label: string) {
-  return defineWebModule({ id, parts: { appMenu: [{ to: "/time-off", label }] } });
+it("refuses an incompatible web SDK range before adding either menu part", () => {
+  const first = menuModule("training", "Training");
+  const incompatible = menuModule("travel", "Travel", "^9.0.0");
+  const before = appMenuItems.allParts();
+
+  expect(() => addWebModules([first, incompatible])).toThrow(
+    new Error(
+      `The web module travel was built for web SDK ^9.0.0, but this app has web SDK ${WEB_SDK_VERSION}.`,
+    ),
+  );
+  expect(appMenuItems.allParts()).toEqual(before);
+});
+
+function menuModule(id: string, label: string, webSdkRange = "^0.1.0") {
+  return defineWebModule({ id, webSdkRange, parts: { appMenu: [{ to: "/time-off", label }] } });
 }

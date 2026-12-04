@@ -1,8 +1,8 @@
 import { useQuery } from "@apollo/client/react";
+import { SetupStepForm } from "@broccoli/web-sdk/setup";
 import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 
 import { AiStepDocument } from "@/__generated__/graphql";
-import { SetupStepForm } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { AiFooter } from "./AiFooter";

@@ -7,6 +7,9 @@
 // @public
 export type HistoryCausesPart = Record<string, string>;
 
+// @public
+export const RECORD_HISTORY_QUERY = "RecordHistory";
+
 // (No @packageDocumentation comment for this package)
 
 ```

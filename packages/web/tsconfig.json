@@ -4,13 +4,16 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
     "jsx": "react-jsx",
     // Workspace packages resolve to their source, as in development and tests.
     "customConditions": ["development"],
+    // The app emits no types; its router's type names module pages' search validators by their files.
+    "declaration": false,
     "types": ["vite/client"],
     "paths": {
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "codegen", "*.ts"]
+  "include": ["src", "*.ts"]
 }

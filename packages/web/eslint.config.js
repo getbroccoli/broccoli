@@ -1,25 +1,36 @@
 import {
+  apolloHooksConfig,
+  cacheWritesConfig,
   eslintConfig,
   maxLinesPerFunctionConfig,
   optionalModuleConfig,
+  restrictedSyntax,
+  webDocumentsConfig,
 } from "@broccoli/config/eslint";
-import graphql from "@graphql-eslint/eslint-plugin";
-import checkFile from "eslint-plugin-check-file";
 import reactHooks from "eslint-plugin-react-hooks";
 import { reactRefresh } from "eslint-plugin-react-refresh";
 import { defineConfig, globalIgnores } from "eslint/config";
+
+// The core schema: the app's documents never select what a module adds.
+const CORE_SCHEMA = "../api/src/**/*.graphql";
+
+// importRules.json allows module packages by name, so the registry names the browser entry here.
+const MODULE_SERVER_ENTRY = {
+  selector:
+    ":matches(ImportDeclaration, ImportExpression) > Literal.source[value=/^@broccoli\\x2Fmodule-[^\\x2F]+(?!\\x2Fweb$)(\\x2F|$)/]",
+  message: 'Import a module\'s screens from its "/web" entry, never its server code.',
+};
 
 export default defineConfig(
   eslintConfig(import.meta.dirname),
   globalIgnores(["src/__generated__/"]),
   // A component's markup is one level of abstraction, so it may run longer (RULE73).
   maxLinesPerFunctionConfig(50, 170),
-  // A build may leave time off out: only its own code and the module list name it.
+  // A build may leave time off out: only the module list names it.
   optionalModuleConfig({
     id: "timeOff",
     schema: "../{api,module-*}/src/**/*.graphql",
     moduleSdl: "../module-time-off/**",
-    folder: "src/features/timeOff/**",
     entryPoints: ["src/modules.ts"],
   }),
   {
@@ -49,74 +60,10 @@ export default defineConfig(
     },
   },
   {
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: [
-            // RULE51 in docs/code-quality.md: a payload error must never pass as success.
-            {
-              name: "@apollo/client/react",
-              importNames: ["useMutation"],
-              message: 'Run mutations with usePayloadMutation from "@broccoli/web-sdk/data".',
-            },
-            {
-              name: "@apollo/client/react",
-              importNames: ["useApolloClient"],
-              message: 'Access the cache with useCache from "@broccoli/web-sdk/data".',
-            },
-          ],
-        },
-      ],
-    },
+    files: ["src/modules.ts"],
+    rules: { "no-restricted-syntax": restrictedSyntax(MODULE_SERVER_ENTRY) },
   },
-  {
-    // RULE63 in docs/code-quality.md: a feature writes the Apollo cache only in its cache.ts.
-    files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/**/cache.ts", "src/apollo/**"],
-    rules: {
-      "no-restricted-properties": [
-        "error",
-        ...[
-          "evict",
-          "gc",
-          "modify",
-          "updateQuery",
-          "updateFragment",
-          "writeQuery",
-          "writeFragment",
-        ].map((property) => ({
-          property,
-          message: "Write the Apollo cache in the feature's cache.ts.",
-        })),
-      ],
-    },
-  },
-  {
-    files: ["src/**/*.graphql"],
-    languageOptions: {
-      parser: graphql.parser,
-      parserOptions: {
-        graphQLConfig: {
-          schema: "../{api,module-*}/src/**/*.graphql",
-          documents: "src/**/*.graphql",
-        },
-      },
-    },
-    plugins: { "@graphql-eslint": graphql, "check-file": checkFile },
-    rules: {
-      "check-file/filename-naming-convention": ["error", { "**/*.graphql": "CAMEL_CASE" }],
-      // Every query selects `id`, so the normalised cache can identify each object, and every
-      // mutation selects its payload's `error` (RULE34 in docs/code-quality.md). No type has both.
-      "@graphql-eslint/require-selections": ["error", { fieldName: ["id", "error"] }],
-      "@graphql-eslint/executable-definitions": "error",
-      "@graphql-eslint/fields-on-correct-type": "error",
-      "@graphql-eslint/known-argument-names": "error",
-      "@graphql-eslint/known-type-names": "error",
-      "@graphql-eslint/no-undefined-variables": "error",
-      "@graphql-eslint/no-unused-fragments": "error",
-      "@graphql-eslint/no-unused-variables": "error",
-      "@graphql-eslint/unique-operation-name": "error",
-    },
-  },
+  apolloHooksConfig({ folder: "src" }),
+  cacheWritesConfig({ folder: "src", ignores: ["src/apollo/**"] }),
+  webDocumentsConfig({ folder: "src", schema: CORE_SCHEMA }),
 );

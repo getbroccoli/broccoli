@@ -1,4 +1,4 @@
-// eslint-disable-next-line no-restricted-imports -- A permission change needs resetStore(), not just the cache.
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- A permission change needs resetStore(), not just the cache.
 import { useApolloClient } from "@apollo/client/react";
 import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";

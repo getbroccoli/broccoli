@@ -1,4 +1,6 @@
+import { useRouteAction } from "@broccoli/web-sdk/router";
 import { ShieldCheck } from "@phosphor-icons/react";
+import { SetupStepForm } from "@broccoli/web-sdk/setup";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
@@ -11,9 +13,8 @@ import {
   type AiStepQuery,
 } from "@/__generated__/graphql";
 import { useStartDemo } from "@/features/demo";
-import { SetupStepForm, useSetupPages } from "@/features/setup";
+import { useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
-import { useRouteAction } from "@/lib/useRouteAction";
 
 import { AiFooter } from "./AiFooter";
 import { DemoDataCard } from "./DemoDataCard";

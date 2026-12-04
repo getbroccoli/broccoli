@@ -1,5 +1,5 @@
 import { addWebModules } from "@/addWebModules";
-import { timeOffWebModule } from "@/features/timeOff";
+import { timeOffWebModule } from "@broccoli/module-time-off/web";
 import { mountModulePages } from "@/mountModulePages";
 
 const webModules = [timeOffWebModule];
@@ -8,3 +8,5 @@ const webModules = [timeOffWebModule];
 addWebModules(webModules);
 
 export const routeTree = mountModulePages(webModules);
+
+export const moduleCaches = webModules.flatMap(({ cache }) => cache ?? []);

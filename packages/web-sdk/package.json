@@ -13,6 +13,7 @@
       "types": "./dist/agents/index.d.ts",
       "default": "./dist/agents/index.js"
     },
+    "./codegen": "./codegen/index.ts",
     "./data": {
       "development": "./src/data/index.ts",
       "types": "./dist/data/index.d.ts",
@@ -58,6 +59,11 @@
       "types": "./dist/setup/index.d.ts",
       "default": "./dist/setup/index.js"
     },
+    "./tasks": {
+      "development": "./src/tasks/index.ts",
+      "types": "./dist/tasks/index.d.ts",
+      "default": "./dist/tasks/index.js"
+    },
     "./terms": {
       "development": "./src/terms/index.ts",
       "types": "./dist/terms/index.d.ts",
@@ -91,6 +97,7 @@
   "peerDependencies": {
     "@apollo/client": "^4.3.3",
     "@base-ui/react": "^1.8.0",
+    "@graphql-typed-document-node/core": "^3.2.0",
     "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-router": "^1.170.41",
     "class-variance-authority": "^0.7.1",
@@ -110,7 +117,10 @@
     "@broccoli/api": "workspace:*",
     "@broccoli/config": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
+    "@graphql-codegen/client-preset": "6.2.2",
+    "@graphql-codegen/plugin-helpers": "7.4.2",
     "@graphql-codegen/typescript": "6.1.0",
+    "@graphql-typed-document-node/core": "3.2.0",
     "@phosphor-icons/react": "2.1.10",
     "@tanstack/react-router": "1.170.41",
     "@types/react": "19.3.0",

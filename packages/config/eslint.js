@@ -8,6 +8,7 @@ import { importRulesConfig } from "./importRules.js";
 export { maxLinesPerFunctionConfig } from "./maxLinesPerFunction.js";
 export { moduleIdConfig, optionalModuleConfig } from "./moduleDocuments.js";
 export { mutationPayloadsConfig } from "./mutationPayloads.js";
+export { apolloHooksConfig, cacheWritesConfig, webDocumentsConfig } from "./webDocuments.js";
 
 const MAX_LINES_PER_FILE = 300;
 
@@ -40,6 +41,14 @@ const TRUSTED_CALL = {
 };
 
 /**
+ * The shared `no-restricted-syntax` setting with `extra` selectors, for files that refuse more.
+ * @param {...{ selector: string; message: string }} extra The added selectors.
+ */
+export function restrictedSyntax(...extra) {
+  return ["error", ...RESTRICTED_SYNTAX, EMAIL_TEMPLATE_OUTSIDE_EMAIL_FILE, ...extra];
+}
+
+/**
  * Builds the shared ESLint flat config for one package.
  * @param {string} packageDir Absolute path of the package, used to find its tsconfig.json.
  */
@@ -58,7 +67,7 @@ export function eslintConfig(packageDir) {
           "error",
           { max: MAX_LINES_PER_FILE, skipBlankLines: true, skipComments: true },
         ],
-        "no-restricted-syntax": ["error", ...RESTRICTED_SYNTAX, EMAIL_TEMPLATE_OUTSIDE_EMAIL_FILE],
+        "no-restricted-syntax": restrictedSyntax(),
       },
     },
     {
@@ -69,12 +78,7 @@ export function eslintConfig(packageDir) {
       // GraphQL resolvers and MCP tools, where a person's or their agent's request arrives.
       files: ["src/**/graphql/**/*.ts", "src/**/mcp/**/*.ts", "src/**/agent/**/*.ts"],
       rules: {
-        "no-restricted-syntax": [
-          "error",
-          ...RESTRICTED_SYNTAX,
-          EMAIL_TEMPLATE_OUTSIDE_EMAIL_FILE,
-          TRUSTED_CALL,
-        ],
+        "no-restricted-syntax": restrictedSyntax(TRUSTED_CALL),
       },
     },
     {
@@ -83,7 +87,7 @@ export function eslintConfig(packageDir) {
     },
     {
       // File and folder names: see RULE4 in docs/code-quality.md.
-      files: ["src/**/*.{ts,tsx}", "test/**/*.ts"],
+      files: ["{src,web}/**/*.{ts,tsx}", "test/**/*.ts"],
       plugins: { "check-file": checkFile },
       rules: {
         "check-file/filename-naming-convention": [
@@ -94,7 +98,11 @@ export function eslintConfig(packageDir) {
         ],
         "check-file/folder-naming-convention": [
           "error",
-          { "src/**/": CAMEL_OR_PASCAL_CASE, "test/**/": CAMEL_OR_PASCAL_CASE },
+          {
+            "src/**/": CAMEL_OR_PASCAL_CASE,
+            "test/**/": CAMEL_OR_PASCAL_CASE,
+            "web/**/": CAMEL_OR_PASCAL_CASE,
+          },
         ],
       },
     },

@@ -20,9 +20,9 @@ const packageRefused = (element) =>
 /**
  * Builds the ESLint config that enforces a package's `importRules.json`: what each element
  * (a folder or a single file) may import, through which entry point, and without cycles, and
- * which packages (`refusedPackages`, patterns of import sources) no file may import. An element in
- * `allowedPackages` imports only the packages listed there, its tests also those in
- * `allowedTestPackages`.
+ * which packages (`refusedPackages`, patterns of import sources) no file may import unless its
+ * element's `allowedPackages` names them. An element in `allowedPackages` imports only the packages
+ * listed there, its tests also those in `allowedTestPackages`.
  * @param {string} packageDir Absolute path of the package that holds `importRules.json`.
  */
 export function importRulesConfig(packageDir) {
@@ -34,7 +34,7 @@ export function importRulesConfig(packageDir) {
   const files = [...elements].filter(([, { isFile }]) => isFile).map(([path]) => path);
   return [
     {
-      files: ["{src,test}/**/*.{js,ts,tsx}"],
+      files: ["{codegen,src,test,web}/**/*.{js,ts,tsx}"],
       plugins: { boundaries },
       settings: {
         "boundaries/root-path": packageDir,
@@ -191,23 +191,29 @@ function dependencyPolicies(
 
   const packages = (source) => ({ to: { module: { origin: ["external", "core"], source } } });
   // An element with an allow list, its layers and its tests refuse every other package.
-  const packagePolicies = [...elements]
-    .filter(([, { owner }]) => Object.hasOwn(allowedPackages, owner))
-    .flatMap(([path, { owner }]) => [
-      { from: source(path), disallow: packages("**"), message: packageRefused(owner) },
-      { from: source(path), allow: packages(allowedPackages[owner]) },
-      {
-        from: testSource(path),
-        allow: packages([...allowedPackages[owner], ...(allowedTestPackages[owner] ?? [])]),
-      },
-    ]);
+  const listingElements = [...elements].filter(([, { owner }]) =>
+    Object.hasOwn(allowedPackages, owner),
+  );
+  const unlistedPackages = listingElements.map(([path, { owner }]) => ({
+    from: source(path),
+    disallow: packages("**"),
+    message: packageRefused(owner),
+  }));
+  const listedPackages = listingElements.flatMap(([path, { owner }]) => [
+    { from: source(path), allow: packages(allowedPackages[owner]) },
+    {
+      from: testSource(path),
+      allow: packages([...allowedPackages[owner], ...(allowedTestPackages[owner] ?? [])]),
+    },
+  ]);
 
+  // Later policies win: a refused package keeps the package's refusal unless an allow list names it.
   return [
     { allow: { dependency: { relationship: { to: "internal" } } } },
     { allow: { to: { module: { origin: ["external", "core"] } } } },
     ...elementPolicies,
     { disallow: { to: { file: { categories: TEST } } } },
-    ...packagePolicies,
+    ...unlistedPackages,
     ...(refusedPackages.length > 0
       ? [
           {
@@ -216,6 +222,7 @@ function dependencyPolicies(
           },
         ]
       : []),
+    ...listedPackages,
   ];
 }
 

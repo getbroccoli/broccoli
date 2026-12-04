@@ -28,7 +28,7 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(
   options?: {
     update?: MutationUpdaterFunction<Data, Variables, ApolloCache>;
     /** Active queries to refetch after a success; the run and `loading` end once they are back. */
-    refetch?: DocumentNode[];
+    refetch?: RefetchQuery[];
   },
 ) {
   const client = useApolloClient();
@@ -78,6 +78,9 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(
 
   return [run, { ...state, loading: state.loading || refetching, payloadError, reset }] as const;
 }
+
+/** An active query to refetch, by its document or its operation name. */
+export type RefetchQuery = DocumentNode | string;
 
 /** The variables; required when the mutation has a required one, which `Record<string, never>` lacks. */
 type RunOptions<Variables> =
