@@ -249,7 +249,10 @@ export function createManualProcessService({
         },
         "Screen run change stored",
       );
-      return moved(screenRuns.commit(change, created), screenRunId, visit, result);
+      const committed = screenRuns.commit(change, created);
+      // Closed or dropped while saving: its cancel ran before the stored run was visible.
+      if (committed.outcome === "screen_run_ended" && change.next) await cancelLeft([screenRunId]);
+      return moved(committed, screenRunId, visit, result);
     },
     closeScreenRun: async (ctx, id) => {
       if (!screenRuns.close(signedInUserId(ctx), id)) {
@@ -263,11 +266,18 @@ export function createManualProcessService({
     readManualProcessRun: async (ctx, id) => {
       const runId = parseUuid(id);
       const run = runId && (await store.readRun(ctx, runId));
-      const process = run && byId.get(run.processKey);
-      if (!run || !process) return null;
+      if (!run) return null;
+      // From the stored definition, so a run stays readable after its module is turned off.
+      const { menu, layout } = run.definition.trigger;
+      const [moduleId, key] = splitProcessKey(run.processKey);
       return {
         id: run.id,
-        process: manualProcessOf(process),
+        process: manualProcessOf({
+          moduleId,
+          key,
+          menu: menu ?? null,
+          layout: layout ?? "with_navigation",
+        }),
         status: run.status,
         visits: run.visits,
       };
@@ -321,11 +331,19 @@ function byMenuPosition(a: CheckedManualProcess, b: CheckedManualProcess): numbe
   return position(a) - position(b) || idOf(a).localeCompare(idOf(b));
 }
 
-function idOf({ moduleId, key }: CheckedManualProcess): string {
+type ProcessShown = Pick<CheckedManualProcess, "moduleId" | "key" | "menu" | "layout">;
+
+function idOf({ moduleId, key }: ProcessShown): string {
   return `${moduleId}/${key}`;
 }
 
-function manualProcessOf(process: CheckedManualProcess): ManualProcess {
+/** `<moduleId>/<key>` split at its last slash, as a module id may hold dots but a key no slash. */
+function splitProcessKey(processKey: string): [string, string] {
+  const slash = processKey.lastIndexOf("/");
+  return [processKey.slice(0, slash), processKey.slice(slash + 1)];
+}
+
+function manualProcessOf(process: ProcessShown): ManualProcess {
   const { moduleId, key, menu, layout } = process;
   return { id: idOf(process), moduleId, key, menu, layout };
 }

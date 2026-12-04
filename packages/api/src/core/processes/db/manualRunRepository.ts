@@ -1,6 +1,8 @@
 import { and, asc, eq, lt, max, sql } from "drizzle-orm";
 import { anyOf, ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
+import type { ManualProcessDeclaration } from "@broccoli/sdk/processes";
+
 import type { CancelCause, RunStatus } from "../domain";
 import { processes, processVersions } from "./processesTable";
 import { processRuns, runVisits } from "./processRunsTable";
@@ -35,9 +37,12 @@ export interface ManualRunRepository {
     cause: CancelCause,
     reason: string,
   ): Promise<string[]>;
-  /** The ids of runs in progress whose latest visit is older than `before`. */
-  findIdleRuns(before: Date): Promise<string[]>;
-  /** The run with its process key, who started it, and its visits in order; null when not stored. */
+  /**
+   * The ids of runs in progress whose latest visit is older than `before`, locked until the
+   * transaction ends, so a save that held one and added a visit keeps it out.
+   */
+  lockIdleRuns(before: Date): Promise<string[]>;
+  /** The run with its process key and stored definition, who started it, and its visits in order; null when not stored. */
   readRun(id: string): Promise<StoredManualRun | null>;
 }
 
@@ -71,6 +76,8 @@ export interface NewVisit {
 export interface StoredManualRun {
   id: string;
   processKey: string;
+  /** The definition the run was stored with, which outlives its module. */
+  definition: ManualProcessDeclaration;
   status: RunStatus;
   startedByUserId: string;
   visits: {
@@ -198,21 +205,32 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
       return cancelled.map(({ id }) => id);
     },
 
-    async findIdleRuns(before) {
-      const latest = max(runVisits.visitedAt);
-      const rows = await orm
+    async lockIdleRuns(before) {
+      const idle = async (among?: readonly string[]) => {
+        const rows = await orm
+          .select({ id: processRuns.id })
+          .from(processRuns)
+          .innerJoin(runVisits, eq(runVisits.runId, processRuns.id))
+          .where(
+            and(
+              eq(processRuns.startCause, "started_by_person"),
+              eq(processRuns.status, "in_progress"),
+              among && anyOf(processRuns.id, among),
+            ),
+          )
+          .groupBy(processRuns.id)
+          .having(lt(max(runVisits.visitedAt), before));
+        return rows.map(({ id }) => id);
+      };
+      const candidates = await idle();
+      if (candidates.length === 0) return [];
+      await orm
         .select({ id: processRuns.id })
         .from(processRuns)
-        .innerJoin(runVisits, eq(runVisits.runId, processRuns.id))
-        .where(
-          and(
-            eq(processRuns.startCause, "started_by_person"),
-            eq(processRuns.status, "in_progress"),
-          ),
-        )
-        .groupBy(processRuns.id)
-        .having(lt(latest, before));
-      return rows.map(({ id }) => id);
+        .where(anyOf(processRuns.id, candidates))
+        .for("update");
+      // Read again once locked: a save holding a lock may have added a visit meanwhile.
+      return idle(candidates);
     },
 
     async readRun(id) {
@@ -220,11 +238,13 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
         .select({
           id: processRuns.id,
           processKey: processes.key,
+          definition: processVersions.definition,
           status: processRuns.status,
           startedByUserId: processRuns.startedByUserId,
         })
         .from(processRuns)
         .innerJoin(processes, eq(processes.id, processRuns.processId))
+        .innerJoin(processVersions, eq(processVersions.id, processRuns.processVersionId))
         .where(and(eq(processRuns.id, id), eq(processRuns.startCause, "started_by_person")));
       if (!run) return null;
       const visits = await orm
@@ -237,7 +257,12 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
         .from(runVisits)
         .where(eq(runVisits.runId, id))
         .orderBy(asc(runVisits.visit));
-      return { ...run, startedByUserId: run.startedByUserId!, visits };
+      return {
+        ...run,
+        definition: run.definition as ManualProcessDeclaration,
+        startedByUserId: run.startedByUserId!,
+        visits,
+      };
     },
   };
 }

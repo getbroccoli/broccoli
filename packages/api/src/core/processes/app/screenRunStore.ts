@@ -84,7 +84,7 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
     cancelLeftRuns: (ids) => transact((tx) => cancel(tx, ids)),
     cancelIdleRuns: () =>
       transact(async (tx) => {
-        const idle = await manualRunRepository(tx).findIdleRuns(
+        const idle = await manualRunRepository(tx).lockIdleRuns(
           new Date(now().getTime() - IDLE_LIMIT_MS),
         );
         return (await cancel(tx, idle)).length;
