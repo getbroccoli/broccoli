@@ -27,6 +27,8 @@ export function useTaskActions({ refetch }: { refetch?: RefetchQuery[] } = {}) {
   const [markDone, markDoneState] = usePayloadMutation(MarkTaskDoneDocument, {
     update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.markDone),
     refetch: [MyTasksDocument, ...(refetch ?? [])],
+    // Today loses the completed button: its focus handoff must not wait for the next tasks.
+    awaitRefetch: Boolean(refetch?.length),
   });
   const [deleteTask, deleteState] = usePayloadMutation(DeleteTaskDocument);
 

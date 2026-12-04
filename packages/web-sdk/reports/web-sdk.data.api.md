@@ -55,6 +55,7 @@ export function useCache(): ApolloCache;
 export function usePayloadMutation<Data, Variables extends OperationVariables>(document: TypedDocumentNode<Data, Variables>, options?: {
     update?: MutationUpdaterFunction<Data, Variables, ApolloCache>;
     refetch?: RefetchQuery[];
+    awaitRefetch?: boolean;
     fetchPolicy?: MutationFetchPolicy;
 }): readonly [(...input: RunOptions<Variables>) => Promise<PayloadOf<Data>>, {
     readonly loading: boolean;
