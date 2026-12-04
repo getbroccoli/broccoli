@@ -24,7 +24,7 @@ export interface RecordListInput {
 /** The caller's own employee, for `isMe`, and how a link field's target type reads a record id. */
 export interface RecordListParsing {
   employeeId: string | null;
-  canonicalId(recordType: string, id: string): string | null;
+  canonicalId: (recordType: string, id: string) => string | null;
 }
 
 /** The most filters one list takes. */
@@ -81,7 +81,9 @@ function conditionOf(
   { field: name, ...operators }: RecordFieldFilterInput,
   parsing: RecordListParsing,
 ): RecordCondition | null {
-  const present = Object.entries(operators).filter(([, value]) => value !== null && value !== undefined);
+  const present = Object.entries(operators).filter(
+    ([, value]) => value !== null && value !== undefined,
+  );
   const keys = present.map(([key]) => key).sort();
   const isRange = keys.every((key) => key === "fromJson" || key === "toJson");
   if (keys.length === 0 || (keys.length > 1 && !isRange)) return null;

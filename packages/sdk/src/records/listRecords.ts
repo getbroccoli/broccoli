@@ -43,7 +43,7 @@ export function listRecords<Table extends PgTable>(
   const sortField = fieldOrder && sortFieldOf(source, fieldOrder.field);
   const descending = fieldOrder?.direction === "DESC";
   const sort: KeysetColumn[] = sortField
-    ? nullsLast(sortExpression(sortField), descending, EMPTY_SORT_VALUE[sortField.kind])
+    ? nullsLast(sortExpression(sortField), descending, sql`${EMPTY_VALUE[sortField.kind]}`)
     : [];
   const order = keysetOrder(
     [...sort, { expression: sql`${title}`, descending: false }],
@@ -119,16 +119,11 @@ interface SortField {
 
 type SortableKind = Exclude<FieldKind, "person" | "link">;
 
-// An empty value sorts under its null flag, so any value of the column's type stands in for it.
-const EMPTY_SORT_VALUE: Record<SortableKind, SQL> = {
-  text: sql`''`,
-  choice: sql`''`,
-  number: sql`0`,
-  date: sql`'0001-01-01'::date`,
-  boolean: sql`false`,
-};
-
-const EMPTY_CURSOR_VALUE: Record<SortableKind, unknown> = {
+/**
+ * What an empty value sorts and pages as, under its null flag: any value of the field's kind, since
+ * a cursor comparison with NULL is never true.
+ */
+const EMPTY_VALUE: Record<SortableKind, unknown> = {
   text: "",
   choice: "",
   number: 0,
@@ -136,6 +131,7 @@ const EMPTY_CURSOR_VALUE: Record<SortableKind, unknown> = {
   boolean: false,
 };
 
+/** A cursor's sort value by kind, checked before it reaches a comparison of that type. */
 const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
   text: z.string(),
   choice: z.string(),
@@ -152,7 +148,7 @@ function sortExpression({ kind, column }: SortField): SQL {
 /** A record's sort values for the field's null flag and value, an empty one as its stand-in. */
 function cursorValues({ name, kind }: SortField, record: PortRecord): unknown[] {
   const value = record.values[name] ?? null;
-  return [value === null, value ?? EMPTY_CURSOR_VALUE[kind]];
+  return [value === null, value ?? EMPTY_VALUE[kind]];
 }
 
 function sortFieldOf<Table extends PgTable>(
@@ -172,7 +168,7 @@ function conditionSql<Table extends PgTable>(
 ): SQL | undefined {
   const column = columnOf(columns, condition.field);
   if ("equals" in condition) return eq(column, condition.equals);
-  if ("in" in condition) return condition.in.length > 0 ? inArray(column, condition.in) : sql`false`;
+  if ("in" in condition) return inArray(column, condition.in);
   if ("isEmpty" in condition) return condition.isEmpty ? isNull(column) : isNotNull(column);
   if ("contains" in condition) return ilike(column, containsPattern(condition.contains));
   return and(
