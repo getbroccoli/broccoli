@@ -241,6 +241,17 @@ it("refuses values beyond the run's retained size and keeps the visit open", () 
   });
 });
 
+it("refuses page values over the budget when the last step is an action", () => {
+  const runs = createScreenRuns({ ...clock, canonicalId: (_type, id) => id });
+  const save = { key: "save", action: { name: "test.save", params: {} }, next: null };
+  const first = { ...board, next: { save: "save" } };
+  const { screenRunId } = runs.start(ana, [first, save], null);
+  const state = { selected: { jobId: "x".repeat(128 * 1024 + 1) } };
+
+  const result = runs.giveResult("ana", screenRunId, { visit: 1, result: "save", state });
+  expect(result.outcome).toBe("value_limit_reached");
+});
+
 it("counts an action-created id a continuing run keeps toward its value budget", () => {
   const runs = createScreenRuns({ ...clock, canonicalId: (_type, id) => id });
   const create = { key: "create", action: { name: "test.createJob", params: {} }, next: "board" };

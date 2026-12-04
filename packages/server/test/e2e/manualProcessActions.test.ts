@@ -173,7 +173,7 @@ fleetTest(
       },
     );
     expect(await response.json()).toMatchObject({
-      errors: [{ message: "You may not change this job.", extensions: { code: "FORBIDDEN" } }],
+      errors: [{ message: "You are not allowed to do this.", extensions: { code: "FORBIDDEN" } }],
     });
     expect(await counts(orm)).toEqual(before);
     expect(await readJob(sam.browser, jobId)).toEqual({

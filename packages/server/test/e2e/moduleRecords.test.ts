@@ -138,7 +138,7 @@ test("lists every driver's jobs for an admin", async ({ env }) => {
   });
 });
 
-test("an admin may delete but not update jobs and trucks, read in the same query", async ({
+test("an admin may delete jobs and trucks and update only the job's driver, read in the same query", async ({
   env,
 }) => {
   const { admin, own, truck } = await fleetJobs(env);
@@ -152,11 +152,12 @@ test("an admin may delete but not update jobs and trucks, read in the same query
     { job: own, truck },
   );
 
-  const access = { canUpdate: false, canDelete: true, editableFields: [] };
+  const jobAccess = { canUpdate: true, canDelete: true, editableFields: ["driver"] };
+  const truckAccess = { canUpdate: false, canDelete: true, editableFields: [] };
   expect(await response.json()).toEqual({
     data: {
-      jobs: [{ id: own, recordType: "acme.fleet.Job", access }],
-      trucks: [{ id: truck, recordType: "acme.fleet.Truck", access }],
+      jobs: [{ id: own, recordType: "acme.fleet.Job", access: jobAccess }],
+      trucks: [{ id: truck, recordType: "acme.fleet.Truck", access: truckAccess }],
     },
   });
 });

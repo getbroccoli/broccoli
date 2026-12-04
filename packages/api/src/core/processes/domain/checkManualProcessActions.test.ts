@@ -193,6 +193,20 @@ it("refuses a literal the action's schema rejects", () => {
   );
 });
 
+it("refuses an action that omits its required note", () => {
+  expect(() => check([pick, saveWithoutParams])).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step save gives action test.record_call no param note, which its schema requires.",
+    ),
+  );
+});
+
+it("accepts an action that omits its optional note", () => {
+  const module = fleet({ processes: [{ ...dispatch, steps: [pick, saveWithoutParams] }] });
+  const registration = { ...actions[name], params: z.object({ note: z.string().optional() }) };
+  expect(checkManualProcesses([module], { [name]: registration })).toHaveLength(1);
+});
+
 it("refuses a param the action does not take", () => {
   expect(() =>
     check([
@@ -239,6 +253,7 @@ const readCreatedId = {
   after: ["create"],
   action: { name, params: { note: { $step: "create.values.recordId" } } },
 };
+const saveWithoutParams = { ...saveStep, after: ["board"], action: { name, params: {} } };
 const actions = {
   [name]: { params: z.object({ note: z.string() }), run: () => Promise.resolve() },
   "test.create": { creates: "acme.fleet.Job", params: z.object({}), run: () => Promise.resolve() },
