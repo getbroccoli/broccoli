@@ -12,6 +12,7 @@ export interface JobRepository {
   lockByIds(ids: readonly string[]): Promise<Job[]>;
   insertJob(job: Omit<NewJob, "id">): Promise<Job>;
   setDriver(id: string, driverId: string | null): Promise<void>;
+  setStatus(id: string, status: Job["status"]): Promise<void>;
   deleteAll(): Promise<void>;
   /** Each job among `ids`, or every job, whose date falls between these days, inclusive: id → date; held until `tx` ends when `ids` are given. */
   findDatesBetween(
@@ -39,6 +40,9 @@ export function jobRepository(db: Orm | Tx): JobRepository {
     },
     setDriver: async (id, driverId) => {
       await ormOf(db).update(fleetJobs).set({ driverId }).where(eq(fleetJobs.id, id));
+    },
+    setStatus: async (id, status) => {
+      await ormOf(db).update(fleetJobs).set({ status }).where(eq(fleetJobs.id, id));
     },
     findDatesBetween: async (from, until, ids) => {
       const query = ormOf(db)
