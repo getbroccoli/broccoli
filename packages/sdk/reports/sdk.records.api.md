@@ -92,6 +92,7 @@ export interface HistoryLine {
 export interface RecordCustomFields {
     column: AnyPgColumn;
     read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
+    readReadable?(ctx: SecurityContext, db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
 }
 
 // @public (undocumented)
