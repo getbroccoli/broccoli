@@ -61,8 +61,11 @@ export type VisibleFieldChange = FieldChange & { oldHidden: boolean; newHidden: 
 /** A history line as a reader sees it. */
 export type VisibleHistoryLine = Omit<HistoryLine, "changes"> & { changes: VisibleFieldChange[] };
 
-/** A record as `RecordChange.record` returns it, marked with its GraphQL type and record type. */
-export type LoadedRecord = { __typename: string; id: string; recordType: RecordType };
+/**
+ * A record as `RecordChange.record` returns it, marked with its GraphQL type; a `RecordRow`, which
+ * several record types share, also with its record type.
+ */
+export type LoadedRecord = { __typename: string; id: string; recordType?: RecordType };
 
 export function createRecordHistoryReaderService(
   orm: Orm,
@@ -121,7 +124,11 @@ export function createRecordHistoryReaderService(
           .filter(([id]) => isReadable(id))
           .map(([id, record]) => [
             id,
-            { ...(record as { id: string }), __typename: registration.graphqlType, recordType },
+            {
+              ...(record as { id: string }),
+              __typename: registration.graphqlType,
+              ...(registration.graphqlType === "RecordRow" && { recordType }),
+            },
           ]),
       );
     },

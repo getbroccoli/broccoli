@@ -80,8 +80,8 @@ test("reads records through their subjects, including two records of the same su
 
   expect(records).toEqual(
     new Map([
-      ["example-1", { title: "First", recordType: "example", __typename: "Example" }],
-      ["example-3", { title: "Third", recordType: "example", __typename: "Example" }],
+      ["example-1", { title: "First", __typename: "Example" }],
+      ["example-3", { title: "Third", __typename: "Example" }],
     ]),
   );
 });
@@ -103,12 +103,7 @@ test("reads only records allowed by the record type's own rule", async ({ orm })
   const records = await reader.readRecords(OWNER, "example", ["example-1", "example-2"]);
 
   expect(records).toEqual(
-    new Map([
-      [
-        "example-1",
-        { id: "example-1", title: "Allowed", recordType: "example", __typename: "Example" },
-      ],
-    ]),
+    new Map([["example-1", { id: "example-1", title: "Allowed", __typename: "Example" }]]),
   );
 });
 
@@ -142,9 +137,7 @@ test.for(["self", "all"] as const)(
     const records = await reader.readRecords(ctx, "example", ["example-1"]);
     const access = await reader.readAccess(ctx, "example", ["example-1"]);
 
-    expect(records).toEqual(
-      new Map([["example-1", { title: "Public", recordType: "example", __typename: "Example" }]]),
-    );
+    expect(records).toEqual(new Map([["example-1", { title: "Public", __typename: "Example" }]]));
     expect(access.get("example-1")).toEqual({
       canUpdate: scope === "all",
       canDelete: false,
