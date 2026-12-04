@@ -214,7 +214,7 @@ test("refuses a field edit that started while another transaction was marking th
   ]);
 });
 
-test("reads three tasks' deal values in as many queries as one", async ({ orm, seed }) => {
+test("reads three tasks' deal values in one query, as for one", async ({ orm, seed }) => {
   const assignee = await seed.employee();
   const ctx = signedIn(orm, { employeeId: assignee.id, profiles: ["EMPLOYEE"] });
   const counter = queryCounter(orm);
@@ -230,6 +230,7 @@ test("reads three tasks' deal values in as many queries as one", async ({ orm, s
   const one = await counter.count(() => customFields.readValues(ctx, "task", ids.slice(0, 1)));
   const three = await counter.count(() => customFields.readValues(ctx, "task", ids));
 
+  expect(one.queries).toBe(1);
   expect(three.queries).toBe(one.queries);
   expect(one.result.get(ids[0]!)).toMatchObject([{ value: 10 }]);
   expect(ids.map((id) => three.result.get(id)?.[0]?.value)).toEqual([10, 20, 30]);
