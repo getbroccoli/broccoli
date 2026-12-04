@@ -1,15 +1,24 @@
+import { z } from "zod";
+import { ormOf, sql } from "@broccoli/sdk/db";
+
 import {
   ADMIN,
+  EXAMPLE_RECORD,
   SYSTEM,
   calendarDate,
+  createLogger,
   expect,
+  expectBlockedBy,
   processService,
+  recordHistory,
+  saveStep,
   screenRunPerson,
   screenRunProcess,
   test,
 } from "#test/support";
 import { processRepository } from "../db";
 import { WELCOME_NEW_STARTER } from "../domain";
+import { createManualProcessService } from "./manualProcessService";
 
 test("finishes a stored run on a terminal page result", async ({ orm, seed }) => {
   const run = screenRunProcess(orm, await screenRunPerson(orm, seed));
@@ -34,6 +43,86 @@ test("cancels a stored run with its visits intact when the person closes it", as
   expect(await run.read(id)).toMatchObject({ status: "cancelled", visits: before!.visits });
   expect(await processRepository(orm).findRun(id)).toMatchObject({
     cancelCause: "cancelled_because_person_left",
+  });
+});
+
+test("ends a run the person closed while its first save was in progress", async ({ orm, seed }) => {
+  const person = await screenRunPerson(orm, seed);
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const run = screenRunProcess(orm, person, {
+    changes: [
+      saveStep,
+      { key: "wait", kind: "action", after: ["save"], action: { name: "test.wait", params: {} } },
+    ],
+    actions: {
+      "test.wait": {
+        params: z.object({}),
+        run: () => {
+          entered.resolve();
+          return release.promise;
+        },
+      },
+    },
+  });
+  const id = await run.openReview();
+  const save = run.answer(id, 2, "save");
+  try {
+    await Promise.race([entered.promise, save]);
+    expect(await run.service.closeScreenRun(person, id)).toEqual({ closedScreenRunId: id });
+  } finally {
+    release.resolve();
+    await save;
+  }
+
+  const stored = await run.read(id);
+  expect(stored?.visits).toMatchObject([
+    { visit: 1, stepKey: "pick", result: "open", values: { person: person.user!.employeeId } },
+    { visit: 2, stepKey: "review", result: "save" },
+    { visit: 3, stepKey: "save", result: null },
+    { visit: 4, stepKey: "wait", result: null },
+    { visit: 5, stepKey: "pick", result: null },
+  ]);
+  expect(
+    (await recordHistory.read(orm, "example", EXAMPLE_RECORD.recordId, {})).edges,
+  ).toMatchObject([
+    {
+      node: {
+        author: { id: person.user!.userId },
+        cause: { kind: "PROCESS_RUN_STEP", ref: `${id}/3` },
+      },
+    },
+  ]);
+  expect(await processRepository(orm).findRun(id)).toMatchObject({
+    status: "cancelled",
+    cancelCause: "cancelled_because_person_left",
+  });
+});
+
+test("reads a stored run after its module is no longer built", async ({ orm, seed, transact }) => {
+  const person = await screenRunPerson(orm, seed);
+  const run = screenRunProcess(orm, person);
+  const id = await run.openReview();
+  await run.answer(id, 2, "save");
+  const rebuilt = createManualProcessService({
+    orm,
+    transact,
+    processes: [],
+    actions: {},
+    recordTypes: () => ({}),
+    logger: createLogger("silent"),
+  });
+
+  expect(await rebuilt.readManualProcessRun(person, id)).toMatchObject({
+    id,
+    process: { id: "example/dispatch", moduleId: "example", key: "dispatch" },
+    status: "in_progress",
+    visits: [
+      { visit: 1, stepKey: "pick", result: "open", values: { person: person.user!.employeeId } },
+      { visit: 2, stepKey: "review", result: "save", values: {} },
+      { visit: 3, stepKey: "save", result: null, values: {} },
+      { visit: 4, stepKey: "pick", result: null, values: {} },
+    ],
   });
 });
 
@@ -72,6 +161,62 @@ test("cancels only stored runs whose latest visit is over a day old", async ({ o
   });
   expect((await run.read(idle))!.visits).toHaveLength(4);
   expect((await run.read(recent))?.status).toBe("in_progress");
+});
+
+test("keeps a run whose save lands just before the idle check", async ({ orm, seed }) => {
+  const person = await screenRunPerson(orm, seed);
+  let now = new Date("2026-12-01T10:00:00Z");
+  const locked = Promise.withResolvers<number>();
+  const release = Promise.withResolvers<void>();
+  const run = screenRunProcess(orm, person, {
+    now: () => now,
+    changes: [
+      {
+        key: "wait",
+        kind: "action",
+        after: [{ step: "pick", when: { result: "change" } }],
+        action: { name: "test.wait", params: {} },
+      },
+      { ...saveStep, after: [...saveStep.after, "wait"] },
+    ],
+    actions: {
+      "test.wait": {
+        params: z.object({}),
+        run: async (_, tx) => {
+          const { rows } = await ormOf(tx).execute<{ pid: number }>(
+            sql`select pg_backend_pid() as pid`,
+          );
+          locked.resolve(rows[0]!.pid);
+          await release.promise;
+        },
+      },
+    },
+  });
+  const id = await run.openReview();
+  await run.answer(id, 2, "save");
+  now = new Date("2026-12-02T09:59:59Z");
+  const save = run.answer(id, 4, "change");
+  await Promise.race([locked.promise, save]);
+  now = new Date("2026-12-02T10:00:01Z");
+  const sweep = run.service.cancelIdleRuns(SYSTEM);
+  try {
+    await Promise.race([expectBlockedBy(orm, await locked.promise), sweep]);
+  } finally {
+    release.resolve();
+    await Promise.all([save, sweep]);
+  }
+
+  const stored = await run.read(id);
+  expect(stored?.visits.slice(3)).toMatchObject([
+    { visit: 4, stepKey: "pick", result: "change" },
+    { visit: 5, stepKey: "wait", result: null },
+    { visit: 6, stepKey: "save", result: null },
+    { visit: 7, stepKey: "pick", result: null },
+  ]);
+  expect({ cancelled: await sweep, status: stored?.status }).toEqual({
+    cancelled: 0,
+    status: "in_progress",
+  });
 });
 
 test("keeps two manual runs in progress on the same linked record", async ({ orm, seed }) => {
