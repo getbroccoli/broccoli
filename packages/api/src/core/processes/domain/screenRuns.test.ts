@@ -241,6 +241,23 @@ it("refuses values beyond the run's retained size and keeps the visit open", () 
   });
 });
 
+it("counts an action-created id a continuing run keeps toward its value budget", () => {
+  const runs = createScreenRuns({ ...clock, canonicalId: (_type, id) => id });
+  const create = { key: "create", action: { name: "test.createJob", params: {} }, next: "board" };
+  const first = { ...board, next: { ...board.next, create: "create" } };
+  const { screenRunId } = runs.start(ana, [first, create, job], null);
+  const plan = runs.giveResult("ana", screenRunId, { visit: 1, result: "create", state: {} });
+  assert(plan.outcome === "change_planned");
+  const longId = "x".repeat(128 * 1024);
+  expect(runs.commit(plan.change, new Map([[2, longId]]))).toMatchObject({
+    outcome: "visit_opened",
+    visit: { number: 3 },
+  });
+
+  const next = runs.giveResult("ana", screenRunId, { ...openJob, visit: 3 });
+  expect(next.outcome).toBe("value_limit_reached");
+});
+
 it("keeps a run open for a day after its latest result", () => {
   let now = 0;
   const runs = createScreenRuns({ ...clock, now: () => new Date(now) });

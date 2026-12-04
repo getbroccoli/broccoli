@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ormOf, sql } from "@broccoli/sdk/db";
+import { type Orm, ormOf, sql, type Transact } from "@broccoli/sdk/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
 import {
   ADMIN,
@@ -46,36 +47,20 @@ test("cancels a stored run with its visits intact when the person closes it", as
   });
 });
 
-test("ends a run the person closed while its first save was in progress", async ({ orm, seed }) => {
+test("ends a run the person closed while its first save was in progress", async ({
+  orm,
+  seed,
+  transact,
+}) => {
   const person = await screenRunPerson(orm, seed);
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const run = screenRunProcess(orm, person, {
-    changes: [
-      saveStep,
-      { key: "wait", kind: "action", after: ["save"], action: { name: "test.wait", params: {} } },
-    ],
-    actions: {
-      "test.wait": {
-        params: z.object({}),
-        run: () => {
-          entered.resolve();
-          return release.promise;
-        },
-      },
-    },
-  });
-  const id = await run.openReview();
-  const save = run.answer(id, 2, "save");
+  const { service, id, save, release } = await firstSaveInProgress(orm, person, transact);
   try {
-    await Promise.race([entered.promise, save]);
-    expect(await run.service.closeScreenRun(person, id)).toEqual({ closedScreenRunId: id });
+    expect(await service.closeScreenRun(person, id)).toEqual({ closedScreenRunId: id });
   } finally {
-    release.resolve();
+    release();
     await save;
   }
-
-  const stored = await run.read(id);
+  const stored = await service.readManualProcessRun(person, id);
   expect(stored?.visits).toMatchObject([
     { visit: 1, stepKey: "pick", result: "open", values: { person: person.user!.employeeId } },
     { visit: 2, stepKey: "review", result: "save" },
@@ -97,6 +82,30 @@ test("ends a run the person closed while its first save was in progress", async 
     status: "cancelled",
     cancelCause: "cancelled_because_person_left",
   });
+});
+
+test("answers a save whose cancel after commit fails, keeping its change", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const person = await screenRunPerson(orm, seed);
+  let failCancel = false;
+  const { service, id, save, release } = await firstSaveInProgress(orm, person, (work) => {
+    if (failCancel) throw new Error("Cannot start the cancellation transaction");
+    return transact(work);
+  });
+  try {
+    expect(await service.closeScreenRun(person, id)).toEqual({ closedScreenRunId: id });
+    failCancel = true;
+  } finally {
+    release();
+  }
+  const [answer] = await Promise.allSettled([save]);
+  const { edges } = await recordHistory.read(orm, "example", EXAMPLE_RECORD.recordId, {});
+  expect(edges).toMatchObject([{ node: { cause: { kind: "PROCESS_RUN_STEP", ref: `${id}/3` } } }]);
+  expect(await processRepository(orm).findRun(id)).toMatchObject({ status: "in_progress" });
+  expect(answer).toEqual({ status: "fulfilled", value: { screenRun: null, endedScreenRunId: id } });
 });
 
 test("reads a stored run after its module is no longer built", async ({ orm, seed, transact }) => {
@@ -275,3 +284,28 @@ test("keeps manual definitions out of the legacy process list and field reads", 
   expect(await processes.listProcesses(ADMIN)).toEqual(before);
   expect(await transact((tx) => processes.fieldsInUse(tx))).toEqual(fields);
 });
+
+async function firstSaveInProgress(orm: Orm, person: SecurityContext, transact: Transact) {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const run = screenRunProcess(orm, person, {
+    transact,
+    changes: [
+      saveStep,
+      { key: "wait", kind: "action", after: ["save"], action: { name: "test.wait", params: {} } },
+    ],
+    actions: {
+      "test.wait": {
+        params: z.object({}),
+        run: () => {
+          entered.resolve();
+          return release.promise;
+        },
+      },
+    },
+  });
+  const id = await run.openReview();
+  const save = run.answer(id, 2, "save");
+  await Promise.race([entered.promise, save]);
+  return { service: run.service, id, save, release: release.resolve };
+}
