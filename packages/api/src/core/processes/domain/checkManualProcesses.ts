@@ -154,7 +154,7 @@ function checked(
 
 /** The page's spec as parsed, or why it was refused. */
 function parsePage(
-  { catalog, spec }: PageDeclaration,
+  { title, catalog, spec }: PageDeclaration,
   portOf: PortOf,
   canonicalId: CanonicalId,
 ): PageSpec | string {
@@ -164,6 +164,12 @@ function parsePage(
   const parsed = parsePageSpec(spec);
   // The parser's problems end with a full stop, which the module's diagnostic adds again.
   if (!parsed.spec) return parsed.problem.replace(/\.$/, "");
+  // The declaration's title names the page in the app; its heading may not say otherwise.
+  for (const [key, element] of Object.entries(parsed.spec.elements)) {
+    if (element.type === "Page" && element.props.title !== title) {
+      return `element ${key} has title ${element.props.title}, which differs from the page's title ${title}`;
+    }
+  }
   for (const [key, props] of recordLists(parsed.spec)) {
     const reason = recordListProblem(props, portOf, canonicalId);
     if (reason) return `element ${key} ${reason}`;
