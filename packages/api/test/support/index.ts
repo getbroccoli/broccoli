@@ -161,6 +161,7 @@ export {
 export { actionProcess, testActions } from "./testActions";
 export { assignedPageProcess } from "./assignedPageProcess";
 export { createStep, saveStep, screenRunPerson, screenRunProcess } from "./screenRunActions";
+export { publicProcessFixture, requestValues } from "./publicProcessFixture";
 export { EXAMPLE_PROFILES } from "./exampleProfiles";
 export { EXAMPLE_PAYLOAD } from "./exampleEvent";
 export {

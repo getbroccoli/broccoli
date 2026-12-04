@@ -86,7 +86,7 @@ it("refuses duplicate page ids", () => {
 it("requires in-app visibility", () => {
   const process = { ...dispatch, trigger: { ...dispatch.trigger, visibility: [] } };
   expect(() => checkManualProcesses([fleet({ processes: [process] })])).toThrow(
-    new Error("Module acme.fleet: process dispatch must be visible in_app."),
+    new Error("Module acme.fleet: process dispatch must be visible in_app, public or both."),
   );
 });
 

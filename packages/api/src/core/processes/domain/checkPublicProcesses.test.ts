@@ -1,0 +1,140 @@
+import { expect, it } from "vitest";
+import type { ManualProcessDeclaration, ManualTrigger } from "@broccoli/sdk/processes";
+
+import { board, dispatch, fleet, jobList, selectedJob } from "#test/support";
+import { checkManualProcesses } from "./index";
+
+it("accepts public-only visibility and resolves the default public limits", () => {
+  expect(check({ visibility: ["public"] })).toMatchObject([
+    {
+      visibility: ["public"],
+      embedFrom: [],
+      publicLimits: {
+        requestsPerAddressPerMinute: 30,
+        requestsPerProcessPerMinute: 300,
+      },
+    },
+  ]);
+});
+
+it("accepts a public page of copy, named inputs and a Send button", () => {
+  const page = {
+    ...board(),
+    spec: {
+      root: "page",
+      elements: {
+        page: { type: "Page", props: { title: "Jobs today" }, children: ["section"] },
+        section: { type: "Section", props: {}, children: ["intro", "copy", "form", "send"] },
+        intro: { type: "Text", props: { text: "Send a request" } },
+        copy: { type: "Text", props: { text: { $state: "/request/name" } } },
+        form: {
+          type: "RecordForm",
+          props: {
+            inputs: [{ name: "name", label: "Name", kind: "text" }],
+            state: { $bindState: "/request" },
+          },
+        },
+        send: {
+          type: "Button",
+          props: { label: "Send" },
+          on: { press: { action: "result", params: { code: "send" } } },
+        },
+      },
+    },
+  };
+  const process = {
+    ...dispatch,
+    trigger: { kind: "manual", visibility: ["public"] },
+    steps: [{ ...step, results: ["send"], values: { name: "/request/name" } }],
+  } satisfies ManualProcessDeclaration;
+  expect(checkManualProcesses([fleet({ processes: [process], pages: [page] })])).toMatchObject([
+    { key: "dispatch" },
+  ]);
+});
+
+it("keeps a record list available to an in-app process", () => {
+  expect(check({ visibility: ["in_app"] }, jobList)).toMatchObject([{ key: "dispatch" }]);
+});
+
+it("refuses an unknown visibility even alongside in_app", () => {
+  expect(() => check({ visibility: ["in_app", "other" as never] })).toThrow(
+    refusal("must be visible in_app, public or both"),
+  );
+});
+
+it.for([["public"], ["in_app", "public"]] as const)(
+  "refuses an assigned page with visibility %j",
+  (visibility) => {
+    const assigned = { ...step, assignee: { kind: "workspace_owner" } } as const;
+    expect(() => check({ visibility }, undefined, assigned)).toThrow(
+      refusal("step board has an assignee, but a public process's pages are for its visitor"),
+    );
+  },
+);
+
+it.for([
+  jobList,
+  { type: "RecordDetail", props: { ...selectedJob, fields: ["driver"] } },
+  { type: "Field", props: { ...selectedJob, field: "reference" } },
+  { type: "Status", props: { ...selectedJob, field: "status" } },
+  {
+    type: "RecordForm",
+    props: { ...selectedJob, fields: ["driver"], state: { $bindState: "/form" } },
+  },
+  { type: "Button", props: { label: "Edit", requires: { ...selectedJob, access: "update" } } },
+  { type: "TaskList", props: {} },
+])("refuses a public page that reads records through $type", (element) => {
+  expect(() => check({ visibility: ["in_app", "public"] }, element)).toThrow(
+    refusal(
+      "step board shows page board, whose element list reads records, which a public page may not",
+    ),
+  );
+});
+
+it.for(["http://acme.example", "https://acme.example/form", "https://*.acme.example"])(
+  "refuses to embed from %s",
+  (origin) => {
+    expect(() => check({ visibility: ["public"], embedFrom: [origin] })).toThrow(
+      refusal(`embeds from ${origin}, which is not an HTTPS origin such as https://acme.example`),
+    );
+  },
+);
+
+it.for([
+  { embedFrom: ["https://acme.example"] },
+  { publicLimits: { requestsPerAddressPerMinute: 2 } },
+])("refuses public link settings %j on an in-app-only process", (settings) => {
+  expect(() => check({ visibility: ["in_app"], ...settings })).toThrow(
+    refusal("has public link settings, but is not public"),
+  );
+});
+
+it.for([
+  { limit: "requestsPerAddressPerMinute", value: 31, max: 30 },
+  { limit: "requestsPerAddressPerMinute", value: 0, max: 30 },
+  { limit: "requestsPerProcessPerMinute", value: 301, max: 300 },
+  { limit: "requestsPerProcessPerMinute", value: 1.5, max: 300 },
+])("refuses $limit set to $value", ({ limit, value, max }) => {
+  expect(() => check({ visibility: ["public"], publicLimits: { [limit]: value } })).toThrow(
+    refusal(`has public limit ${limit} ${value}, which is not a whole number from 1 to ${max}`),
+  );
+});
+
+const step = { key: "board", kind: "page", page: "board" } as const;
+
+function check(
+  settings: Omit<ManualTrigger, "kind">,
+  element: unknown = { type: "Text", props: { text: "Hello" } },
+  pageStep: ManualProcessDeclaration["steps"][number] = step,
+) {
+  const process = {
+    ...dispatch,
+    trigger: { kind: "manual", ...settings },
+    steps: [pageStep],
+  } satisfies ManualProcessDeclaration;
+  return checkManualProcesses([fleet({ processes: [process], pages: [board(element)] })]);
+}
+
+function refusal(reason: string) {
+  return new Error(`Module acme.fleet: process dispatch ${reason}.`);
+}
