@@ -1,4 +1,4 @@
-import { gte, ilike, lte, type SQL } from "drizzle-orm";
+import { getTableColumns, gte, ilike, lte, type SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
@@ -73,7 +73,7 @@ export function listRecords<Table extends PgTable>(
         // Drizzle cannot select from a generic table type, only from a table.
         const anyTable: PgTable = table;
         const rows = await db
-          .select()
+          .select({ ...getTableColumns(anyTable), ...(sortField && exactNumberKey(sortField)) })
           .from(anyTable)
           .where(
             and(
@@ -87,7 +87,7 @@ export function listRecords<Table extends PgTable>(
           .limit(limit);
         return rows.map((row) => {
           const record = toRecord(row);
-          const sortValues = sortField ? cursorValues(sortField, record) : [];
+          const sortValues = sortField ? cursorValues(sortField, record, row) : [];
           return { node: record, values: [...sortValues, record.title, record.id] };
         });
       },
@@ -131,7 +131,7 @@ type SortableKind = Exclude<FieldKind, "person" | "link">;
 const EMPTY_VALUE: Record<SortableKind, unknown> = {
   text: "",
   choice: "",
-  number: 0,
+  number: "0",
   date: "0001-01-01",
   boolean: false,
 };
@@ -140,15 +140,27 @@ const EMPTY_VALUE: Record<SortableKind, unknown> = {
 const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
   text: keysetText,
   choice: keysetText,
-  number: z.number(),
+  number: z.string().regex(/^(-?\d+(\.\d+)?|NaN|-?Infinity)$/),
   // Postgres has no year 0.
   date: z.string().refine((value) => parseCalendarDate(value) !== undefined && value >= "0001"),
   boolean: z.boolean(),
 };
 
+/** The column holding a number sort field's value as Postgres' exact decimal text. */
+const EXACT_NUMBER = "__exactNumber";
+
+/** A number field's exact value as decimal text, which a JavaScript number may round, for its cursor. */
+function exactNumberKey({ kind, column }: SortField): Record<string, SQL> {
+  return kind === "number" ? { [EXACT_NUMBER]: sql`(${column})::numeric::text` } : {};
+}
+
 /** A record's sort values for the field's null flag and value, an empty one as its stand-in. */
-function cursorValues({ name, kind }: SortField, record: PortRecord): unknown[] {
-  const value = record.values[name] ?? null;
+function cursorValues(
+  { name, kind }: SortField,
+  record: PortRecord,
+  row: Record<string, unknown>,
+): unknown[] {
+  const value = (kind === "number" ? row[EXACT_NUMBER] : record.values[name]) ?? null;
   return [value === null, value ?? EMPTY_VALUE[kind]];
 }
 

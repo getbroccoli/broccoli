@@ -116,12 +116,12 @@ type Query {
   ): RecordChangeConnection!
   "The record types that offer a record port and whose records the caller has any read grant on, even when none is readable now."
   recordTypes: [RecordTypeDescription!]!
-  "One page of a type's records the caller may read that meet every filter, by the order's field with empty (null) values last in both directions, then title and id ascending. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable or an order on one not marked sortable."
+  "One page of a type's records the caller may read that meet every filter, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20 per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable or an order on one not marked sortable."
   records(
     recordType: ID!
     "Conditions every record meets, at most 20."
     filter: [RecordFieldFilter!]
-    "Only records whose title contains this text, ignoring case; at most 1000 characters."
+    "Only records whose title contains this text literally, ignoring case; at most 1000 characters."
     titleContains: String
     "A sortable field to sort by first; title then id when absent."
     order: RecordOrder
@@ -252,7 +252,7 @@ input RecordFieldFilter {
   fromJson: JSON
   "A number or date at most this."
   toJson: JSON
-  "Text containing this, ignoring case; at most 1000 characters."
+  "Text containing this literally, ignoring case; at most 1000 characters."
   contains: String
   "A person field holding the caller's employee, or the employee they act as; only true. Matches nothing for a caller without an employee."
   isMe: Boolean

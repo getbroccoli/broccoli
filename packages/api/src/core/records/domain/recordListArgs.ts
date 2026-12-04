@@ -1,4 +1,4 @@
-import { type FieldError, invalidInput, parseUuid } from "@broccoli/sdk";
+import { invalidInput, parseUuid } from "@broccoli/sdk";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
 import type { FieldDescription, RecordCondition, RecordListArgs } from "@broccoli/sdk/records";
 
@@ -50,24 +50,25 @@ export function parseRecordListArgs(
   if (filter && filter.length > MAX_FILTERS) {
     throw invalidInput([{ field: "filter", code: "too_many" }]);
   }
-  const errors: FieldError[] = [];
+  // One error per refused field, however many filters name it.
+  const errors = new Map<string, string>();
   const conditions = (filter ?? []).flatMap((input) => {
     const field = fields.find(({ name }) => name === input.field);
     if (!field?.filterable) {
-      errors.push({ field: `filter.${input.field}`, code: "not_filterable" });
+      errors.set(`filter.${input.field}`, "not_filterable");
       return [];
     }
     const condition = conditionOf(field, input, parsing);
-    if (!condition) errors.push({ field: `filter.${input.field}`, code: "invalid" });
+    if (!condition) errors.set(`filter.${input.field}`, "invalid");
     return condition ? [condition] : [];
   });
   if (titleContains && !isSearchableText(titleContains)) {
-    errors.push({ field: "titleContains", code: "invalid" });
+    errors.set("titleContains", "invalid");
   }
   if (order && !fields.some(({ name, sortable }) => name === order.field && sortable)) {
-    errors.push({ field: `order.${order.field}`, code: "not_sortable" });
+    errors.set(`order.${order.field}`, "not_sortable");
   }
-  if (errors.length > 0) throw invalidInput(errors);
+  if (errors.size > 0) throw invalidInput([...errors].map(([field, code]) => ({ field, code })));
   return {
     filter: conditions,
     titleContains: titleContains ?? undefined,
@@ -148,7 +149,10 @@ function storedValue(
   }
 }
 
-/** Text a filter may compare: at most 1000 characters, without the NUL Postgres text cannot hold. */
+/**
+ * Text a filter may compare: at most 1000 characters, well-formed, as the database driver would
+ * replace a lone surrogate, and without the NUL Postgres text cannot hold.
+ */
 function isSearchableText(text: string): boolean {
-  return text.length <= MAX_TEXT_LENGTH && !text.includes("\0");
+  return text.length <= MAX_TEXT_LENGTH && text.isWellFormed() && !text.includes("\0");
 }

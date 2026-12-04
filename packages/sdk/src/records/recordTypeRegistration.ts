@@ -170,16 +170,16 @@ export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "per
 export interface RecordListArgs extends PageArgs {
   /** Conditions every listed record meets, each on a field marked `filterable`. */
   filter?: readonly RecordCondition[];
-  /** Only records whose title contains this text, ignoring case. */
+  /** Only records whose title contains this text literally, ignoring case. */
   titleContains?: string;
-  /** A field marked `sortable` to sort by, empty values last, then the title and the id; title then id when absent. */
+  /** A field marked `sortable` to sort by, empty values last, then the title and the id ascending; title then id when absent. */
   order?: RecordOrder;
 }
 
 /**
  * A checked condition on one field, values in its kind's stored form: equal to `equals`; equal to
  * one of `in`, none when empty; empty or not; a number or date between `from` and `to`, inclusive,
- * either open when null; text containing `contains`, ignoring case.
+ * either open when null; text containing `contains` literally (`%` and `_` are no wildcards), ignoring case.
  */
 export type RecordCondition =
   | { field: string; equals: unknown }
@@ -188,7 +188,7 @@ export type RecordCondition =
   | { field: string; from: number | string | null; to: number | string | null }
   | { field: string; contains: string };
 
-/** How `RecordPort.list` sorts: by one field, then the title and the id. */
+/** How `RecordPort.list` sorts: by one field in `direction`, then the title and the id, always ascending. */
 export interface RecordOrder {
   field: string;
   direction: "ASC" | "DESC";
