@@ -1,0 +1,77 @@
+import type { FieldDescription, RecordPort, RecordTypeRegistry } from "@broccoli/sdk/records";
+import { isNamespacedBy } from "../../../utils";
+
+/** A module as the port check reads it: its id, the modules it depends on and its record types. */
+export interface PortModule {
+  id: string;
+  dependsOn: readonly string[];
+  recordTypes?: RecordTypeRegistry;
+}
+
+/**
+ * Refuses, naming the module and the record type, a malformed port among the modules' record
+ * types, so a screen never meets a title, field or link it cannot draw.
+ */
+export function checkRecordPorts(modules: readonly PortModule[]): void {
+  const owners = new Map<string, { moduleId: string; ported: boolean }>();
+  for (const { id, recordTypes = {} } of modules) {
+    for (const [recordType, registration] of Object.entries(recordTypes)) {
+      owners.set(recordType, { moduleId: id, ported: registration?.port !== undefined });
+    }
+  }
+  for (const module of modules) {
+    for (const [recordType, registration] of Object.entries(module.recordTypes ?? {})) {
+      if (!registration?.port) continue;
+      const refuse = (reason: string) =>
+        new Error(`Module ${module.id}: record type ${recordType} ${reason}.`);
+      if (!isNamespacedBy(module.id, recordType)) {
+        throw refuse(`must be named ${module.id}.<Name> to offer the record port`);
+      }
+      if ("readableIds" in registration && !registration.port.object) {
+        throw refuse("reads its own records, so its port must name its permission object");
+      }
+      const reaches = (to: string | undefined) => {
+        const owner = to === undefined ? undefined : owners.get(to);
+        return (
+          owner?.ported === true &&
+          (owner.moduleId === module.id || module.dependsOn.includes(owner.moduleId))
+        );
+      };
+      checkPort(registration.port, refuse, reaches);
+    }
+  }
+}
+
+function checkPort(
+  port: RecordPort,
+  refuse: (reason: string) => Error,
+  reaches: (to: string | undefined) => boolean,
+): void {
+  const names = new Set<string>();
+  for (const field of port.fields) {
+    if (names.has(field.name)) throw refuse(`has two fields named ${field.name}`);
+    names.add(field.name);
+    const fieldReason = invalidField(field, reaches);
+    if (fieldReason) throw refuse(`field ${field.name} ${fieldReason}`);
+  }
+  if (!port.fields.some((field) => field.name === port.title && field.kind === "text")) {
+    throw refuse(`names title ${port.title}, which is not one of its text fields`);
+  }
+}
+
+/** Why a field cannot be drawn or ordered, or null when it can. */
+function invalidField(
+  field: FieldDescription,
+  reaches: (to: string | undefined) => boolean,
+): string | null {
+  if (field.options && field.kind !== "choice") {
+    return "has options, which only a choice field has";
+  }
+  if (field.sortable && (field.kind === "person" || field.kind === "link")) {
+    return "is sortable, which a person or link field cannot be";
+  }
+  if (field.kind === "link" && !reaches(field.to)) {
+    return "must link to a record type with a port of this module or one it depends on";
+  }
+  return null;
+}

@@ -54,7 +54,7 @@ query WhosOut($from: Date!, $until: Date!) {
         firstName
         lastName
         avatarUrl
-        canCreate(recordType: TIME_OFF)
+        canCreate(recordType: "TIME_OFF")
         whosOut(from: $from, until: $until) {
           days {
             date
@@ -80,7 +80,7 @@ query BookingPeople {
         lastName
         jobTitle
         avatarUrl
-        canCreate(recordType: TIME_OFF)
+        canCreate(recordType: "TIME_OFF")
       }
     }
   }

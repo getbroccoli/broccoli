@@ -139,7 +139,7 @@ test("a time off history line returns the booking's note, cost and booking time 
 
   const result = await browser.graphql(
     `query History($id: ID!) {
-    recordHistory(recordType: TIME_OFF, recordId: $id) { edges { node {
+    recordHistory(recordType: "TIME_OFF", recordId: $id) { edges { node {
       record { ... on TimeOff { id note cost bookedAt } }
     } } }
   }`,

@@ -11,7 +11,7 @@ import type {
   RecordTypeRegistry,
 } from "@broccoli/sdk/records";
 import { findUserEmails } from "../db";
-import { type GuardedFieldChange, withoutReasonGuard } from "../domain";
+import { type GuardedFieldChange, registrationOf, withoutReasonGuard } from "../domain";
 import { createRecordHistoryService, type HistoryPageArgs } from "./recordHistoryService";
 
 /** Reads the history of a record of any type, its records and their access, for whoever its type allows. */
@@ -61,16 +61,16 @@ export type VisibleFieldChange = FieldChange & { oldHidden: boolean; newHidden: 
 /** A history line as a reader sees it. */
 export type VisibleHistoryLine = Omit<HistoryLine, "changes"> & { changes: VisibleFieldChange[] };
 
-/** A record as `RecordChange.record` returns it, marked with its GraphQL type. */
-export type LoadedRecord = { __typename: string; id: string };
+/** A record as `RecordChange.record` returns it, marked with its GraphQL type and record type. */
+export type LoadedRecord = { __typename: string; id: string; recordType: RecordType };
 
 export function createRecordHistoryReaderService(
   orm: Orm,
   registry: RecordTypeRegistry,
 ): RecordHistoryReaderService {
   const history = createRecordHistoryService();
-  const registrationOf = (recordType: RecordType) => {
-    const registration = registry[recordType];
+  const requireRegistration = (recordType: RecordType) => {
+    const registration = registrationOf(registry, recordType);
     if (!registration) {
       throw new ApplicationError("FORBIDDEN", "You cannot read this history.");
     }
@@ -78,7 +78,7 @@ export function createRecordHistoryReaderService(
   };
   return {
     readHistory: async (ctx, recordType, recordId, args) => {
-      const registration = registrationOf(recordType);
+      const registration = requireRegistration(recordType);
       const canonicalId = registration.canonicalId(recordId);
       if ("readableIds" in registration) {
         const readable = canonicalId && (await registration.readableIds(ctx, [canonicalId]));
@@ -111,7 +111,7 @@ export function createRecordHistoryReaderService(
           );
     },
     readRecords: async (ctx, recordType, ids) => {
-      const registration = registrationOf(recordType);
+      const registration = requireRegistration(recordType);
       const [isReadable, records] = await Promise.all([
         readableAmong(ctx, registration, ids),
         registration.loadRecords(ids),
@@ -121,7 +121,7 @@ export function createRecordHistoryReaderService(
           .filter(([id]) => isReadable(id))
           .map(([id, record]) => [
             id,
-            { ...(record as { id: string }), __typename: registration.graphqlType },
+            { ...(record as { id: string }), __typename: registration.graphqlType, recordType },
           ]),
       );
     },
@@ -129,7 +129,7 @@ export function createRecordHistoryReaderService(
       const referencedIds = new Map<RecordType, Set<string>>();
       for (const line of lines) {
         for (const { field, oldValue, newValue } of line.changes) {
-          const type = registry[line.recordType]?.references?.[field];
+          const type = registrationOf(registry, line.recordType)?.references?.[field];
           if (!type) continue;
           const ids = referencedIds.get(type) ?? new Set<string>();
           for (const id of [oldValue, newValue]) if (id !== null) ids.add(id);
@@ -138,7 +138,7 @@ export function createRecordHistoryReaderService(
       }
       const readable = new Map<RecordType, (id: string) => boolean>();
       for (const [type, ids] of referencedIds) {
-        readable.set(type, await readableAmong(ctx, registry[type], [...ids]));
+        readable.set(type, await readableAmong(ctx, registrationOf(registry, type), [...ids]));
       }
       const hidden = await hiddenFieldsOf(ctx, registry, lines);
       return lines.map((line) => {
@@ -154,7 +154,7 @@ export function createRecordHistoryReaderService(
             : line.reason,
           changes: line.changes.map((stored: GuardedFieldChange & Partial<VisibleFieldChange>) => {
             const change = withoutReasonGuard(stored);
-            const type = registry[line.recordType]?.references?.[change.field];
+            const type = registrationOf(registry, line.recordType)?.references?.[change.field];
             const shown = (id: string | null) =>
               !hides(change.field) && (id === null || !type || readable.get(type)!(id));
             // A line hidden once, as the records handle returns it, stays hidden.
@@ -172,12 +172,12 @@ export function createRecordHistoryReaderService(
       });
     },
     filterReadable: async (ctx, recordType, ids) => {
-      const isReadable = await readableAmong(ctx, registrationOf(recordType), ids);
+      const isReadable = await readableAmong(ctx, requireRegistration(recordType), ids);
       return ids.filter(isReadable);
     },
     readAuthorEmails: (userIds) => findUserEmails(orm, userIds),
     readAccess: async (ctx, recordType, recordIds) => {
-      const registration = registrationOf(recordType);
+      const registration = requireRegistration(recordType);
       if ("readableIds" in registration) {
         const editableFields = [...(registration.editableFields ?? [])];
         // Without a field to change, its records are read-only, with no read to learn it.
@@ -275,7 +275,7 @@ async function hiddenFieldsOf(
     const recordIds = [
       ...new Set(lines.flatMap((line) => (line.recordType === type ? [line.recordId] : []))),
     ];
-    const read = await registry[type]?.hiddenFields?.(ctx, recordIds);
+    const read = await registrationOf(registry, type)?.hiddenFields?.(ctx, recordIds);
     if (read) hidden.set(type, read);
   }
   return (line) => hidden.get(line.recordType)?.get(line.recordId) ?? NOTHING_HIDDEN;

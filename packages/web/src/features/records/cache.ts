@@ -1,6 +1,6 @@
 import type { ApolloCache } from "@apollo/client";
 
-import { RecordHistoryDocument, type RecordType } from "@/__generated__/graphql";
+import { RecordHistoryDocument } from "@/__generated__/graphql";
 
 import { HISTORY_PAGE_SIZE, type HistoryLine } from "./RecordHistory";
 
@@ -11,7 +11,7 @@ import { HISTORY_PAGE_SIZE, type HistoryLine } from "./RecordHistory";
  */
 export function addHistoryLine(
   cache: ApolloCache,
-  { recordType, recordId, line }: { recordType: RecordType; recordId: string; line: HistoryLine },
+  { recordType, recordId, line }: { recordType: string; recordId: string; line: HistoryLine },
 ): boolean {
   const cached = cache.updateQuery(
     {
@@ -43,7 +43,7 @@ export function addHistoryLine(
  */
 export function addHistoryLineOnLoad(
   cache: ApolloCache,
-  added: { recordType: RecordType; recordId: string; line: HistoryLine },
+  added: { recordType: string; recordId: string; line: HistoryLine },
 ): () => void {
   if (addHistoryLine(cache, added)) return () => undefined;
   const stop = cache.watch({

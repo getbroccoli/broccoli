@@ -819,9 +819,6 @@ type PersonTimeOffRules {
 }
 
 # Time off is a record type.
-enum RecordType {
-  TIME_OFF
-}
 
 extend input SetupCompleteInput {
   "How to turn time off on as setup finishes; none leaves it off."

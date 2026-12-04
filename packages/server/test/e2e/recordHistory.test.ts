@@ -23,7 +23,7 @@ test("returns visible manager references and their hidden flags through record h
 
   const response = await browser.graphql(
     `query RecordHistory($id: ID!) {
-      recordHistory(recordType: EMPLOYEE, recordId: $id) {
+      recordHistory(recordType: "EMPLOYEE", recordId: $id) {
         edges { node { changes { field oldValue newValue oldLabel newLabel oldHidden newHidden } } }
       }
     }`,

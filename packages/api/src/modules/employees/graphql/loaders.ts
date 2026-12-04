@@ -3,7 +3,7 @@ import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { GraphqlContext } from "@broccoli/sdk/graphql";
 import type { PermissionObject, PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
 import type { Employee } from "@broccoli/sdk/employees";
-import type { WriteMode } from "@broccoli/sdk/records";
+import { parseRecordType, type WriteMode } from "@broccoli/sdk/records";
 
 import type { CustomFieldReading, CustomFields } from "../../../core/customFields";
 import { perRequest } from "../../../core/graphql";
@@ -144,12 +144,14 @@ function createModeLoader(ctx: SecurityContext): DataLoader<CreateKey, WriteMode
       const modes = new Map<string, WriteMode>();
       for (const [recordType, group] of Map.groupBy(keys, (key) => key.recordType)) {
         const employeeIds = group.map((key) => key.employeeId);
-        // A record type's permission object has its name; one without has no grants, so is refused.
-        const object = recordType.toLowerCase() as PermissionObject;
+        // A built-in record type's permission object has its stored name; one without has no grants, so is refused.
+        const object = parseRecordType(recordType) as PermissionObject | null;
+        if (!object) continue;
         const found = await writeModes.writeModes(ctx, object, "create", employeeIds);
         for (const [employeeId, mode] of found) modes.set(keyOf({ recordType, employeeId }), mode);
       }
-      return keys.map((key) => modes.get(keyOf(key))!);
+      // A record type no id names has nothing to create.
+      return keys.map((key) => modes.get(keyOf(key)) ?? "refused");
     },
     { cacheKeyFn: keyOf },
   );

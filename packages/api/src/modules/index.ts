@@ -28,7 +28,12 @@ import {
 } from "../core/approvals";
 import { createNotifications, notificationsModule } from "../core/notifications";
 import { perRequest } from "../core/graphql";
-import { createRecordsHandle, recordsManifest } from "../core/records";
+import {
+  checkRecordPorts,
+  createRecordsHandle,
+  recordsManifest,
+  withPortReferences,
+} from "../core/records";
 import { assembleProfiles } from "../core/security";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
@@ -172,6 +177,13 @@ export function createModules(
     created.set(definition.id, definition.create({ ...shared, ...Object.fromEntries(providers) }));
   }
   const optionalModules = [...created.values()];
+  checkRecordPorts(
+    ordered.map(({ definition: { id, dependsOn } }) => ({
+      id,
+      dependsOn,
+      recordTypes: created.get(id)!.recordTypes,
+    })),
+  );
   // What the optional modules the build runs add to the modules they extend.
   const moduleParts = optionalModules.flatMap(({ parts }) => (parts ? [parts] : []));
   // The record types a process may run on, registered by the modules that own them.
@@ -302,9 +314,11 @@ export function createModules(
   ];
   // Every record type the modules register, for history, cloning and the records handle.
   const allRecordTypes = customFields.addTo(
-    collectRegistrations(
-      "record type",
-      manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
+    withPortReferences(
+      collectRegistrations(
+        "record type",
+        manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
+      ),
     ),
   );
   return {

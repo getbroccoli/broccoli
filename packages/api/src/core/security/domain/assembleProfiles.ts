@@ -8,6 +8,8 @@ import {
   type Scope,
 } from "@broccoli/sdk/security";
 
+import { isNamespacedBy } from "../../../utils";
+
 /** A module of the build and the grants its manifest adds, unchecked. */
 export interface GrantingModule {
   id: string;
@@ -126,6 +128,8 @@ function checkGrant(
   ) {
     throw refuse("updates sensitive fields without reading them");
   }
+  // A module owns its objects, so no built-in grant bounds what it gives on them.
+  if (isNamespacedBy(moduleId, grant.object)) return;
   const beyond = grant.actions.find(
     (action) =>
       !builtIn.some(

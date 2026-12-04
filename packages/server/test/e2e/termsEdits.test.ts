@@ -9,7 +9,7 @@ test("an admin can clone terms and gets an input error for a taken clone name", 
   const id = await env.seed.defaultTermsId();
   const mutation = `mutation Clone($id: ID!) {
     records {
-      clone(input: { recordType: TERMS, id: $id, name: "Copy of England and Wales" }) {
+      clone(input: { recordType: "TERMS", id: $id, name: "Copy of England and Wales" }) {
         clone { ... on Terms { id name } }
         error { __typename }
       }

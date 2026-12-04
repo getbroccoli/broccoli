@@ -24,7 +24,7 @@ fragment PersonTimeOff_employee on Employee {
     used
     waiting
   }
-  canCreateTimeOff: canCreate(recordType: TIME_OFF)
+  canCreateTimeOff: canCreate(recordType: "TIME_OFF")
   # The days, not the cost: Who's out costs a booking under today's working weeks.
   timeOffRequests {
     id

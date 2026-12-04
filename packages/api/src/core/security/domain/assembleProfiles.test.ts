@@ -187,6 +187,37 @@ it("refuses the first action beyond EMPLOYEE's built-in scope", () => {
   );
 });
 
+it("adds a self read grant on the module's own jobs to EMPLOYEE", () => {
+  const read = {
+    key: "acme.fleet.job.read.self",
+    object: "acme.fleet.job",
+    actions: ["read"],
+    scope: "self",
+  };
+  const profiles = assembleProfiles(
+    [{ id: "acme.fleet", grants: [{ profile: "EMPLOYEE", ...read }] }],
+    [],
+  );
+
+  expect(profiles.EMPLOYEE.grants).toContainEqual(read);
+});
+
+it("refuses a module grant beyond what EMPLOYEE holds on another module's jobs", () => {
+  const read = {
+    profile: "EMPLOYEE",
+    key: "acme.fleet.x",
+    object: "other.fleet.job",
+    actions: ["read"],
+    scope: "all",
+  };
+
+  expect(() => assembleProfiles([{ id: "acme.fleet", grants: [read] }], [])).toThrow(
+    new Error(
+      "Module acme.fleet: grant acme.fleet.x gives read on other.fleet.job with scope all, beyond what EMPLOYEE holds.",
+    ),
+  );
+});
+
 const grant: ModuleGrant = {
   profile: "EMPLOYEE",
   key: "example.x",

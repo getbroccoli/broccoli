@@ -280,7 +280,7 @@ test("refuses the direct record history query for a colleague's request", async 
 
   const result = await ben.browser.graphql(
     `query History($id: ID!) {
-    recordHistory(recordType: TIME_OFF, recordId: $id) { edges { node { operation } } }
+    recordHistory(recordType: "TIME_OFF", recordId: $id) { edges { node { operation } } }
   }`,
     { id },
   );

@@ -4,6 +4,7 @@ import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 
+import { registrationOf } from "../domain";
 import { createRecordHistoryReaderService, type LoadedRecord } from "./recordHistoryReaderService";
 
 /** Starts a new record from an existing one, for the record types whose module can clone them. */
@@ -29,7 +30,7 @@ export function createRecordCloneService({
   const reader = createRecordHistoryReaderService(orm, registry);
   return {
     async cloneRecord(ctx, { recordType, id, name }) {
-      const clone = registry[recordType]?.clone;
+      const clone = registrationOf(registry, recordType)?.clone;
       if (!clone) {
         throw invalidInput([{ field: "recordType", code: "not_cloneable" }]);
       }

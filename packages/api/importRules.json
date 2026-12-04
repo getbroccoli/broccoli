@@ -81,7 +81,7 @@
     ],
     "src/core/graphql": ["src/core/logger", "src/core/security", "src/resolvers.gen"],
     "src/resolvers.gen": [],
-    "src/core/security": ["src/core/auth"],
+    "src/core/security": ["src/core/auth", "src/utils"],
     "src/core/agentAccess": [
       "src/core/sendApplicationError",
       "src/core/auth",

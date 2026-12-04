@@ -179,7 +179,7 @@ const readTaskFields = `query TaskFields($id: ID!) {
 }`;
 
 const taskRecordHistory = `query TaskRecordHistory($id: ID!) {
-  recordHistory(recordType: TASK, recordId: $id) {
+  recordHistory(recordType: "TASK", recordId: $id) {
     edges { node { reason changes { field oldValue newValue } } }
   }
 }`;

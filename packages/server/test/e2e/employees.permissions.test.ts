@@ -210,8 +210,8 @@ test.for([
     query Employees {
       employees { edges { node {
         id
-        timeOff: canCreate(recordType: TIME_OFF)
-        task: canCreate(recordType: TASK)
+        timeOff: canCreate(recordType: "TIME_OFF")
+        task: canCreate(recordType: "TASK")
       } } }
     }
   `);
