@@ -73,7 +73,7 @@ export function listRecords<Table extends PgTable>(
         // Drizzle cannot select from a generic table type, only from a table.
         const anyTable: PgTable = table;
         const rows = await db
-          .select({ ...getTableColumns(anyTable), ...(sortField && exactNumberKey(sortField)) })
+          .select({ row: getTableColumns(anyTable), exactNumber: exactNumberOf(sortField) })
           .from(anyTable)
           .where(
             and(
@@ -85,9 +85,9 @@ export function listRecords<Table extends PgTable>(
           )
           .orderBy(...orderByKeyset(order))
           .limit(limit);
-        return rows.map((row) => {
+        return rows.map(({ row, exactNumber }) => {
           const record = toRecord(row);
-          const sortValues = sortField ? cursorValues(sortField, record, row) : [];
+          const sortValues = sortField ? cursorValues(sortField, record, exactNumber) : [];
           return { node: record, values: [...sortValues, record.title, record.id] };
         });
       },
@@ -140,27 +140,27 @@ const EMPTY_VALUE: Record<SortableKind, unknown> = {
 const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
   text: keysetText,
   choice: keysetText,
-  number: z.string().regex(/^(-?\d+(\.\d+)?|NaN|-?Infinity)$/),
+  // Postgres numeric holds up to 131072 digits before the point and 16383 after it.
+  number: z.string().regex(/^(-?\d{1,131072}(\.\d{1,16383})?|NaN|-?Infinity)$/),
   // Postgres has no year 0.
   date: z.string().refine((value) => parseCalendarDate(value) !== undefined && value >= "0001"),
   boolean: z.boolean(),
 };
 
-/** The column holding a number sort field's value as Postgres' exact decimal text. */
-const EXACT_NUMBER = "__exactNumber";
-
-/** A number field's exact value as decimal text, which a JavaScript number may round, for its cursor. */
-function exactNumberKey({ kind, column }: SortField): Record<string, SQL> {
-  return kind === "number" ? { [EXACT_NUMBER]: sql`(${column})::numeric::text` } : {};
+/** A number sort field's exact value as decimal text, which a JavaScript number may round, for its cursor; null otherwise. */
+function exactNumberOf(sortField: SortField | undefined): SQL<string | null> {
+  return sortField?.kind === "number"
+    ? sql<string | null>`(${sortField.column})::numeric::text`
+    : sql<null>`null`;
 }
 
 /** A record's sort values for the field's null flag and value, an empty one as its stand-in. */
 function cursorValues(
   { name, kind }: SortField,
   record: PortRecord,
-  row: Record<string, unknown>,
+  exactNumber: string | null,
 ): unknown[] {
-  const value = (kind === "number" ? row[EXACT_NUMBER] : record.values[name]) ?? null;
+  const value = (kind === "number" ? exactNumber : record.values[name]) ?? null;
   return [value === null, value ?? EMPTY_VALUE[kind]];
 }
 
