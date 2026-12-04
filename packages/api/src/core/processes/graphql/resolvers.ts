@@ -40,7 +40,7 @@ export function createResolvers(
               processKey: input.processKey,
               recordId: input.recordId ?? null,
             }),
-          ["NOT_FOUND", "CONFLICT"],
+          ["NOT_FOUND", "CONFLICT", "UNAVAILABLE"],
         ),
       submitScreenRunResult: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ScreenRunResultPayload"]>(
@@ -68,7 +68,7 @@ export function createResolvers(
             state: input.stateJson,
           });
           return { task: await tasks.readTask(actor, taskId), nextTaskId };
-        }, ["NOT_FOUND", "CONFLICT", "INVALID_INPUT"]),
+        }, ["NOT_FOUND", "CONFLICT", "INVALID_INPUT", "UNAVAILABLE"]),
       closeScreenRun: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ScreenRunClosePayload"]>(
           () => manualProcesses.closeScreenRun(context.getActor(), input.id),

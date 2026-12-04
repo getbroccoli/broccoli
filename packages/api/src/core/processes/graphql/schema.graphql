@@ -85,7 +85,7 @@ type ManualProcessRunVisit {
   valuesJson: JSON!
 }
 
-"A process a person starts themselves inside the app, declared by its module."
+"A module-declared process with page steps, started by a person or by an event."
 type ManualProcess {
   "Its module's id and its key, as `<moduleId>/<key>`."
   id: ID!
@@ -123,7 +123,8 @@ type ProcessesMutations {
   A first page with an assignee is stored at once as their task instead: no page shows, and the
   payload has the run's id as `endedScreenRunId`, with `nextTaskId` when the task is the person's.
   Not found for a process the build does not run, a record the person cannot read, or a record for a
-  process without a subject record type; a conflict when nobody can take the first page.
+  process without a subject record type; a conflict when nobody can take the first page;
+  unavailable while too many of the person's saves are still going.
   """
   startScreenRun(input: ScreenRunStartInput!): ScreenRunStartPayload!
   """
@@ -156,8 +157,9 @@ type ProcessesMutations {
   leads to run with the assignee as the history's author, and the next page goes as a task to its
   step's assignee, or back to the person who started the run when the step names none; all in one
   transaction. `nextTaskId` is that task when it is the person's own. Not found for a task they do
-  not hold or that gives no page; a conflict for a page answered already or a next page nobody can
-  take; invalid input as for a screen run's result.
+  not hold or that gives no page; a conflict for a page answered already, a process changed since
+  the page was given, or a next page nobody can take; invalid input as for a screen run's result;
+  unavailable while too many of the person's saves are still going.
   """
   submitTaskPageResult(input: TaskPageResultInput!): TaskPageResultPayload!
   "Drops the signed-in person's screen run, cancelling it if stored; not found when it is gone, idle for a day, dropped for a newer one, or someone else's."
@@ -181,7 +183,7 @@ type ScreenRunStartPayload {
   error: ScreenRunStartError
 }
 
-union ScreenRunStartError = NotFoundError | ConflictError
+union ScreenRunStartError = NotFoundError | ConflictError | UnavailableError
 
 "A run of a manual process that the server keeps in memory, where it goes on; a result that leads through an action step also stores it as a readable stored run. It ends on a result no step follows, when closed, after a day idle, when dropped for the person's newer runs, or when the server restarts."
 type ScreenRun {
@@ -229,7 +231,7 @@ input ScreenRunResumeInput {
   processKey: String!
 }
 
-"The run's page, or that it waits for a task, or the id of the run that ended; or why it was not found."
+"The run's page, or that it waits for a task, or the id of the run that ended; or why it was refused."
 type ScreenRunResumePayload {
   screenRun: ScreenRun
   "Whether a task holds the run's open page; null with an error."
@@ -258,7 +260,7 @@ type TaskPageResultPayload {
   error: TaskPageResultError
 }
 
-union TaskPageResultError = NotFoundError | ConflictError | InvalidInputError
+union TaskPageResultError = NotFoundError | ConflictError | InvalidInputError | UnavailableError
 
 union ScreenRunResultError = NotFoundError | ConflictError | InvalidInputError | UnavailableError
 
