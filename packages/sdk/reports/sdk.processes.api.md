@@ -7,12 +7,26 @@
 import { z } from 'zod';
 
 // @public
+export interface ActionStepDeclaration {
+    // (undocumented)
+    action: {
+        name: string;
+        params: Readonly<Record<string, unknown>>;
+    };
+    after?: readonly PageStepAfter[];
+    // (undocumented)
+    key: string;
+    // (undocumented)
+    kind: "action";
+}
+
+// @public
 export type ManualLayout = "with_navigation" | "full_screen";
 
 // @public
 export interface ManualProcessDeclaration {
     key: string;
-    steps: readonly PageStepDeclaration[];
+    steps: readonly (PageStepDeclaration | ActionStepDeclaration)[];
     subject?: {
         recordType: string;
     };
@@ -67,6 +81,11 @@ export interface PageStepDeclaration {
 
 // @public
 export interface ProcessActionContext<Params> {
+    author: SecurityContext;
+    cause: {
+        kind: CauseKind;
+        ref: string;
+    };
     // (undocumented)
     params: Params;
     run: ProcessActionRun;
@@ -78,14 +97,25 @@ export interface ProcessActionContext<Params> {
 
 // @public
 export interface ProcessActionRegistration<Params> {
+    authorize?(author: SecurityContext): void;
+    creates?: string;
     employeeFieldsOf?(params: unknown): string[];
     // (undocumented)
     params: z.ZodType<Params>;
-    run(ctx: SecurityContext, tx: Tx, context: ProcessActionContext<Params>): Promise<void>;
+    run(ctx: SecurityContext, tx: Tx, context: ProcessActionContext<Params>): Promise<void | ProcessActionResult>;
 }
 
 // @public
 export type ProcessActionRegistrations = { [Name in keyof ProcessActions]?: ProcessActionRegistration<ProcessActions[Name]>; };
+
+// @public
+export interface ProcessActionResult {
+    // (undocumented)
+    createdRecord: {
+        recordType: string;
+        recordId: string;
+    };
+}
 
 // @public
 export interface ProcessActionRun {
