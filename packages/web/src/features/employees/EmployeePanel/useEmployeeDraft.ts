@@ -19,7 +19,7 @@ import { t, type MessageKey } from "@/i18n";
 import { type CustomField, customValues } from "./customFieldDescription";
 import { changedFields, type EmployeeValues, INPUT_KEYS, toUpdateInput } from "./employeeDraft";
 import { useLocationSavedToast } from "./useLocationSavedToast";
-import { forgetModuleParts } from "../cache";
+import { forgetEmployeeLists, forgetModuleParts } from "../cache";
 
 /** Why the last save failed, for the edit bar: a removed employee or any other failure. */
 export type SaveFailure = "removed" | "failed";
@@ -92,13 +92,14 @@ function useSaveEmployee(employeeId: string) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const [updateEmployee] = usePayloadMutation(UpdateEmployeeDocument, {
     // The saved employee updates in the cache by itself; its new line joins its history, and
-    // what modules show of them, such as allowances after a new start date, is read again. A
-    // refused or unchanged save writes no line and changes nothing.
+    // what modules show of them, such as allowances after a new start date, and employee lists
+    // are read again. A refused or unchanged save writes no line and changes nothing.
     update: (cache, { data }) => {
       const line = data?.employees.update.historyLine;
       if (!line) return;
       addHistoryLine(cache, { recordType: "EMPLOYEE", recordId: employeeId, line });
       forgetModuleParts(cache, employeeId);
+      forgetEmployeeLists(cache);
     },
   });
   const [setPermissionProfiles] = usePayloadMutation(SetPermissionProfilesDocument, {

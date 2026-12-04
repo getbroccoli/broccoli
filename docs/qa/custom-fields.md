@@ -32,13 +32,13 @@ The example module adds Territory (a choice of North, South and an inactive West
 
 ## People list
 
-Territory is marked for the list. Give a few people a territory, one of them West as in "A held inactive option" below, and leave the rest empty.
+Territory is marked for the list. People shows 50 people a page and the demo has 40, so first add at least 15 people as [QA setup](setup.md) describes. Give a few people a territory, one of them West as in "A held inactive option" below, and leave the rest empty, so the empty ones reach the second page.
 
 - [ ] People shows a Territory column after the built-in columns, each value by its label and an empty one as a dash; no other custom field shows as a column.
 - [ ] Sorting by Territory ascending lists North, then South, then West, then the empty ones; descending lists West, South, North, then the empty ones. People with the same territory follow by name.
 - [ ] With more than one page, the order continues across pages and the empty ones stay last in both directions.
-- [ ] Change a person's Territory on their panel and close it: the list shows the new value, and History shows the change.
-- [ ] Reloading keeps the sort, which the address holds as `sort=example.territory`. An address sorting by a field People doesn't show, such as `sort=example.quota`, shows the list by name.
+- [ ] Sorted by Territory, change a person's Territory on their panel, Save and close it: the list shows the new value in its new place, and History shows the change.
+- [ ] Reloading keeps the sort, which the address holds as `sort=example.territory`. An address sorting by a field People doesn't show, such as `sort=example.quota` with a cursor, becomes `sort=name` on the first page.
 - [ ] At phone width the list scrolls sideways to Territory and the sort control works.
 
 ## Wrong values refused

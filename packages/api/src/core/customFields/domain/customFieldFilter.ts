@@ -4,6 +4,9 @@ import type { CustomFieldValue } from "@broccoli/sdk/customFields";
 import type { CustomField } from "./customField";
 import { parseCustomFieldValue } from "./customFieldValue";
 
+/** The most custom field filters one list query takes. */
+const MAX_FILTERS = 20;
+
 /** A list filter on one custom field as a client sends it: exactly one of `equalsJson` and `isEmpty`. */
 export interface CustomFieldFilterInput {
   fieldId: string;
@@ -19,12 +22,15 @@ export type CustomFieldCondition =
  * The filters checked against the fields the caller may filter by, `equalsJson` parsed into the
  * stored form; a choice may name an inactive option, which records still hold. Refuses, naming
  * each filter by its index in `filter.fields`, a field it can't use, no or two conditions and a
- * value the field's type refuses.
+ * value the field's type refuses, and more than 20 filters before checking any.
  */
 export function parseFilters(
   readable: readonly CustomField[],
   filters: readonly CustomFieldFilterInput[],
 ): CustomFieldCondition[] {
+  if (filters.length > MAX_FILTERS) {
+    throw invalidInput([{ field: "filter.fields", code: "out_of_range" }]);
+  }
   const errors: FieldError[] = [];
   const conditions = filters.flatMap((filter, index): CustomFieldCondition[] => {
     const path = `filter.fields.${index}`;

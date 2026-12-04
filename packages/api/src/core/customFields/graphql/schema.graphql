@@ -49,7 +49,7 @@ input CustomFieldValueInput {
   valueJson: JSON
 }
 
-"A list filter on one custom field: exactly one of `equalsJson` and `isEmpty`."
+"A list filter on one custom field: exactly one of `equalsJson` and `isEmpty` is set, not null; to match records without a value, use `isEmpty: true`."
 input CustomFieldFilter {
   fieldId: ID!
   "In the stored form of the field's type; matches records holding exactly this value, an inactive option included."

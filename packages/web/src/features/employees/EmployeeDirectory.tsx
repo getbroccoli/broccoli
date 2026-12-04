@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BulkBar, Button, DataTable, TableSearchField, TableState } from "@broccoli/web-sdk/ui";
 
 import { EmployeesDocument, PeopleCustomFieldsDocument } from "@/__generated__/graphql";
@@ -53,28 +53,27 @@ export function EmployeeDirectory() {
     [navigate],
   );
   const customFields = useQuery(PeopleCustomFieldsDocument, { fetchPolicy: "cache-and-network" });
-  // Without them, such as after an error, People shows only the built-in columns.
-  const listed = customFields.error
-    ? []
-    : customFields.data?.customFields.filter(({ inList }) => inList);
-  // A sort by a field People no longer shows, such as an old link's, falls back to name.
-  const shownSort =
-    listed && isCustomSort(search.sort) && !listed.some(({ id }) => id === search.sort)
-      ? { ...search, sort: "name" }
-      : search;
+  const listed = customFields.data?.customFields.filter(({ inList }) => inList);
+  const customSort = isCustomSort(search.sort);
+  // A sort by a field People no longer shows, such as an old link's, becomes name order, from the first page.
+  const sortGone = customSort && !!listed && !listed.some(({ id }) => id === search.sort);
+  useEffect(() => {
+    if (sortGone) writeSearch({ sort: "name", after: undefined }, true);
+  }, [sortGone, writeSearch]);
   // Opening People shows the cached page at once and the server's current one when it is back.
   const { data, previousData, error, loading, refetch } = useQuery(EmployeesDocument, {
-    variables: toEmployeeListVariables(shownSort),
+    variables: toEmployeeListVariables(search),
     fetchPolicy: "cache-and-network",
-    // A custom sort waits for the fields, to know the field is still shown.
-    skip: !listed && isCustomSort(search.sort),
+    // A custom sort waits until the fields say People still shows it.
+    skip: customSort && (!listed || sortGone),
   });
   const list = useListPage({
-    search: shownSort,
+    search,
     writeSearch,
     current: data?.employees,
     previous: previousData?.employees,
-    error,
+    // Without the fields a custom sort can't be shown, so the list offers to try again.
+    error: error ?? (customSort ? customFields.error : undefined),
   });
   const rows = useEmployeeRows(list.rows);
   return (
@@ -177,7 +176,14 @@ export function EmployeeDirectory() {
         title={t("people.error.title")}
         detail={t("people.error.detail")}
         action={
-          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void customFields.refetch();
+              void refetch();
+            }}
+          >
             {t("people.error.retry")}
           </Button>
         }
