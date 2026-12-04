@@ -59,7 +59,7 @@ fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ e
 
   expect(error).toBeNull();
   expect(screenRun).toMatchObject({
-    id: expect.any(String),
+    id: expect.any(String) as unknown,
     process: { id: "acme.fleet/dispatch" },
     page: { stepKey: "board", title: "Jobs today" },
   });
@@ -73,7 +73,7 @@ fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ e
         recordType: "acme.fleet.Job",
         columns: ["truck", "driver", "status"],
         filter: [{ field: "date", from: today, to: today }],
-      }),
+      }) as unknown,
     }),
   );
 });
@@ -127,7 +127,7 @@ fleetTest.for([
         : []),
     ];
     const body = (await response.json()) as { data: { records: { edges: unknown[] } } };
-    expect(body).toEqual({ data: { records: { edges: expect.arrayContaining(rows) } } });
+    expect(body).toEqual({ data: { records: { edges: expect.arrayContaining(rows) as unknown } } });
     expect(body.data.records.edges).toHaveLength(rows.length);
   },
 );
@@ -138,7 +138,7 @@ fleetTest("starts Dispatch about a job the employee drives", async ({ env }) => 
   const recordId = await seedJob(databaseFor(env), { reference: "J-1", driverId: sam.id });
 
   expect(await startScreenRun(sam.browser, { recordId })).toMatchObject({
-    screenRun: { process: { id: "acme.fleet/dispatch" }, id: expect.any(String) },
+    screenRun: { process: { id: "acme.fleet/dispatch" }, id: expect.any(String) as unknown },
     error: null,
   });
 });
@@ -206,7 +206,7 @@ fleetTest("keeps a screen run for its starter when someone else closes it", asyn
 const menuQuery = "{ manualProcesses { id moduleId key menu { label position } } }";
 
 function notFound() {
-  return { __typename: "NotFoundError", message: expect.any(String) };
+  return { __typename: "NotFoundError", message: expect.any(String) as unknown };
 }
 
 async function startScreenRun(
@@ -242,7 +242,7 @@ async function startScreenRun(
 async function openDispatch(browser: Browser) {
   const { screenRun, error } = await startScreenRun(browser);
   expect(error).toBeNull();
-  expect(screenRun).toMatchObject({ id: expect.any(String) });
+  expect(screenRun).toMatchObject({ id: expect.any(String) as unknown });
   return screenRun!.id;
 }
 

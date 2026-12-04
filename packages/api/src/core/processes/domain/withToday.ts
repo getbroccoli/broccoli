@@ -15,15 +15,13 @@ export function withToday(spec: PageSpec, today: CalendarDate): PageSpec {
             ...element,
             props: {
               ...element.props,
-              filter: element.props.filter.map(
-                (condition): RecordListFilter => ({
-                  ...condition,
-                  ...("equals" in condition && { equals: fill(condition.equals) }),
-                  ...("from" in condition && { from: fill(condition.from) }),
-                  ...("to" in condition && { to: fill(condition.to) }),
-                  ...(condition.in && { in: condition.in.map(fill) }),
-                }),
-              ),
+              filter: element.props.filter.map((condition): RecordListFilter => ({
+                ...condition,
+                ...("equals" in condition && { equals: fill(condition.equals) }),
+                ...("from" in condition && { from: fill(condition.from) }),
+                ...("to" in condition && { to: fill(condition.to) }),
+                ...(condition.in && { in: condition.in.map(fill) }),
+              })),
             },
           }
         : element,

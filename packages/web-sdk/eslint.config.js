@@ -35,5 +35,5 @@ export default defineConfig(
   apolloHooksConfig({ folder: "src", ignores: ["src/data/**"] }),
   cacheWritesConfig({ folder: "src", ignores: ["src/data/**"] }),
   // The core schema, as the SDK's codegen reads it.
-  webDocumentsConfig({ folder: "src", schema: "node_modules/@broccoli/api/schema.gen.graphql" }),
+  webDocumentsConfig({ folder: "src", schema: "../api/src/**/*.graphql" }),
 );

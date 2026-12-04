@@ -6,12 +6,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
 
 import { createRecordPortService } from "../../records";
-import {
-  type CheckedManualProcess,
-  createScreenRuns,
-  type ScreenRun,
-  withToday,
-} from "../domain";
+import { type CheckedManualProcess, createScreenRuns, type ScreenRun, withToday } from "../domain";
 
 /** Opens the manual processes modules declare as screen runs, which store nothing. */
 export interface ManualProcessService {
@@ -160,5 +155,12 @@ async function readableSubject(
 }
 
 function screenRunLog({ id, moduleId, processKey, stepKey, userId, subject }: ScreenRun) {
-  return { screenRunId: id, moduleId, processKey, stepKey, userId, recordType: subject?.recordType };
+  return {
+    screenRunId: id,
+    moduleId,
+    processKey,
+    stepKey,
+    userId,
+    recordType: subject?.recordType,
+  };
 }
