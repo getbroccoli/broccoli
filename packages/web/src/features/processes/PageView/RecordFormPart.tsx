@@ -16,23 +16,24 @@ type FormValues = Record<string, string | null>;
 type Props = { recordType: string; recordId?: unknown; fields: string[]; state?: FormValues };
 
 /**
- * Inputs for a record's person fields, starting from its values: each pick writes `<state>/<field>`
- * and saves nothing, as a step's action does.
+ * Inputs for a record's person fields, showing its values: the first pick writes every field to
+ * `<state>`, the record's values with the pick, and saves nothing, as a step's action does. Until
+ * then `<state>` stays empty, so a page shows Save only after a deliberate pick for this record.
  */
 export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props>) {
   const { recordType, recordId, fields, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
-  const record = usePageRecord(recordType, idOf(recordId), fields, { blankWithoutId: true });
+  const id = idOf(recordId);
+  const record = usePageRecord(recordType, id, fields, { blankWithoutId: true });
   // Names of the people picked here, which the record's own labels do not hold.
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
-  const ready = record.status === "ready";
   useEffect(() => {
-    // The form starts from the record's values once, so a step reading it gets them unchanged.
-    if (ready && form === undefined) {
-      setForm(Object.fromEntries(fields.map((name) => [name, idOf(record.values[name])])));
-    }
-  }, [ready, form, fields, record, setForm]);
+    // Picks belong to the record they were made for: another record starts with none.
+    return () => setForm(undefined);
+  }, [id, setForm]);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
+  const values: FormValues =
+    form ?? Object.fromEntries(fields.map((name) => [name, idOf(record.values[name])]));
   const nameOf = (id: string) => {
     const person = picked.get(id) ?? record.labels.people.get(id);
     return person ? personName({ ...person, avatarUrl: null, detail: null }) : id;
@@ -45,11 +46,11 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
           <PersonInput
             key={field.name}
             field={field}
-            value={form?.[field.name] ?? null}
+            value={values[field.name] ?? null}
             shown={nameOf}
             onPick={(person) => {
               if (person) setPicked((names) => new Map(names).set(person.id, person));
-              setForm({ ...form, [field.name]: person?.id ?? null });
+              setForm({ ...values, [field.name]: person?.id ?? null });
             }}
           />
         ))}
