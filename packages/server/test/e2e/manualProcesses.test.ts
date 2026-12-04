@@ -63,7 +63,7 @@ fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ e
   expect(screenRun).toMatchObject({
     id: expect.any(String) as unknown,
     process: { id: "acme.fleet/dispatch" },
-    page: { stepKey: "board" },
+    page: { stepKey: "board", title: "Jobs today" },
   });
   const spec = screenRun!.page.specJson;
   const page = spec.elements[spec.root]!;
@@ -250,7 +250,7 @@ async function startScreenRun(
   const response = await browser.graphql(
     `mutation($input: ScreenRunStartInput!) {
     processes { startScreenRun(input: $input) {
-      screenRun { id process { id } page { stepKey specJson } }
+      screenRun { id process { id } page { stepKey title specJson } }
       error { __typename ... on Error { message } }
     } }
   }`,

@@ -107,6 +107,18 @@ it("identifies the module, page and element of an invalid spec", () => {
   );
 });
 
+it("refuses a Page heading that differs from its declared title", () => {
+  const page = {
+    ...board(),
+    spec: { root: "page", elements: { page: { type: "Page", props: { title: "Today's jobs" } } } },
+  };
+  expect(() => checkManualProcesses([fleet({ pages: [page] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page board element page has title Today's jobs, which differs from the page's title Jobs today.",
+    ),
+  );
+});
+
 it("refuses a record list from an undeclared dependency", () => {
   const page = board({
     type: "RecordList",
@@ -199,6 +211,7 @@ const jobList = {
 function board(list: unknown = jobList): PageDeclaration {
   return {
     id: "board",
+    title: "Jobs today",
     catalog: PAGE_CATALOG_VERSION,
     spec: {
       root: "page",
