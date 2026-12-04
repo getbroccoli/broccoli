@@ -1,4 +1,8 @@
 import { and, asc, desc, eq, gt, lt, or, type SQL, sql } from "drizzle-orm";
+import { z } from "zod";
+
+/** A cursor's text sort value: Postgres text cannot hold NUL, so a cursor with one is no cursor this API issued. */
+export const keysetText = z.string().refine((value) => !value.includes("\0"));
 
 /** One sort column of a keyset order. */
 export interface KeysetColumn {

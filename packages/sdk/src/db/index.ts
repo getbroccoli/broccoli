@@ -34,7 +34,7 @@ export {
 export { anyOf } from "./anyOf";
 export { jsonb } from "./jsonb";
 export { containsPattern } from "./likePattern";
-export { afterKeyset, keysetOrder, nullsLast, orderByKeyset } from "./keyset";
+export { afterKeyset, keysetOrder, keysetText, nullsLast, orderByKeyset } from "./keyset";
 export { paginate } from "./paginate";
 export { ormOf, Transaction } from "./transaction";
 export { isForeignKeyViolation, isUniqueViolation } from "./uniqueViolation";
