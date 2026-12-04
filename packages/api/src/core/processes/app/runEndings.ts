@@ -1,9 +1,14 @@
 import type { Tx } from "@broccoli/sdk/db";
 
 import type { TaskService } from "../../tasks";
-import { processRepository } from "../db";
-import { type OutcomeRule, outcomeOf, type ProcessRunFields, type RunStep } from "../domain";
-import type { DefinitionReader } from "./runStarter";
+import { processRepository, processVersionRepository } from "../db";
+import {
+  type OutcomeRule,
+  outcomeOf,
+  type ProcessRunFields,
+  readStoredDefinition,
+  type RunStep,
+} from "../domain";
 
 /** Tells other modules, before the commit, that runs finished or were cancelled, with their outcome. */
 export interface RunEndings {
@@ -19,16 +24,16 @@ export interface RunEndings {
 /** A run as it is about to be saved, with its steps. */
 export type EndingRun = ProcessRunFields & { steps: readonly RunStep[] };
 
-export function createRunEndings({
-  definitionOf,
-  tasks,
-}: {
-  definitionOf: DefinitionReader;
-  tasks: TaskService;
-}): RunEndings {
+export function createRunEndings({ tasks }: { tasks: TaskService }): RunEndings {
   const readOutcomeRules: RunEndings["readOutcomeRules"] = async (tx, versionIds) => {
-    const versions = await processRepository(tx).findVersions([...new Set(versionIds)]);
-    return new Map(versions.map((version) => [version.id, definitionOf(version).outcome]));
+    const versions = await processVersionRepository(tx).findVersions([...new Set(versionIds)]);
+    // Read for runs that may have ended long ago, so by the version's shape alone.
+    return new Map(
+      versions.map(({ id, schemaVersion, definition }) => [
+        id,
+        readStoredDefinition(schemaVersion, definition).outcome,
+      ]),
+    );
   };
 
   return {

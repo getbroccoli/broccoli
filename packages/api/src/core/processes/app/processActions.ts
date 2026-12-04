@@ -25,10 +25,11 @@ export interface ProcessActionRegistration<Params> {
    */
   run(ctx: SecurityContext, tx: Tx, context: ProcessActionContext<Params>): Promise<void>;
   /**
-   * The record fields these stored params read, such as a recipient's employee field, so a custom
-   * field stays active while a process uses it; none when absent. Params arrive unparsed.
+   * The record's employee fields these stored params name, such as a recipient's: checked against
+   * the process's record type and kept active while a process uses them; none when absent. Reads
+   * the params as stored, unparsed, before custom fields load.
    */
-  recordFieldsOf?(params: unknown): string[];
+  employeeFieldsOf?(params: unknown): string[];
 }
 
 /** Registrations by action name, as a module or the composition root hands them to processes. */

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { welcomeDefinition } from "#test/support";
+import { eventDefinition, processCatalog as catalog, welcomeDefinition } from "#test/support";
 
 import { parseProcessDefinition, PROCESS_DEFINITION_SCHEMA_VERSION } from "./processDefinition";
 
@@ -38,6 +38,28 @@ test.for([
 
   expect(() => parseProcessDefinition(1, stored, catalog)).toThrow(
     new Error("Record type employee has no employee field example.unknown."),
+  );
+});
+
+test("refuses an action recipient whose employee field is missing from the subject record type", () => {
+  const definition = eventDefinition("tasks.task_created", "task");
+  const recipient = { kind: "record_employee", field: "example.accountOwner" };
+  const action = { name: "example.notify", params: { recipient } };
+  const stored = { ...definition, steps: [{ key: "notify", kind: "action", action }] };
+
+  expect(() => parseProcessDefinition(1, stored, catalog)).toThrow(
+    new Error("Record type task has no employee field example.accountOwner."),
+  );
+});
+
+test("refuses a task assignee field when the event supplies the subject record type", () => {
+  const definition = eventDefinition("approvals.approval_requested", "from_event");
+  const step = definition.steps[0]!;
+  const assignee = { kind: "record_employee", field: "example.accountOwner" };
+  const stored = { ...definition, steps: [{ ...step, task: { ...step.task, assignee } }] };
+
+  expect(() => parseProcessDefinition(1, stored, catalog)).toThrow(
+    new Error("A process on its event's record cannot name employee field example.accountOwner."),
   );
 });
 
@@ -330,29 +352,3 @@ test("refuses an outcome naming a missing step", () => {
   const parse = () => parseProcessDefinition(1, definition, catalog);
   expect(parse).toThrow("The outcome names decide, which is not a step.");
 });
-
-function eventDefinition(event: string, recordType = "employee") {
-  return {
-    ...welcomeDefinition(),
-    subject: { recordType },
-    trigger: {
-      kind: "on_event",
-      event,
-      run: "in_same_transaction",
-      faultMode: "rollback_transaction",
-    },
-  };
-}
-
-const catalog = {
-  actions: {},
-  recordTypes: {
-    employee: { dateFields: ["startDate"], employeeFields: ["example.accountOwner"] },
-    task: { dateFields: [], employeeFields: ["assignee"] },
-  },
-  triggeringEvents: {
-    "employees.added": { recordType: "employee" },
-    "tasks.task_created": { recordType: "task" },
-    "tasks.task_status_changed": { recordType: "task" },
-  },
-};

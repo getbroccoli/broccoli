@@ -62,26 +62,29 @@ function checkChange(
 }
 
 /**
- * Throws `CustomFieldDefinitionsRefused` for the first custom field a process uses that would not be
- * active after this load, since its runs read it; names it uses that are not custom are left alone.
+ * Throws `CustomFieldDefinitionsRefused` for the first field a process uses that is neither a
+ * host's own nor an active custom field after this load, since its runs read it.
  */
 export function checkFieldsInUse(input: {
   declared: readonly CustomField[];
   stored: readonly CustomField[];
+  /** The fields hosts give processes themselves, such as `startDate`. */
+  builtIn: ReadonlySet<string>;
   uses: readonly { processKey: string; fields: readonly string[] }[];
 }): void {
   const declaredById = new Map(input.declared.map((field) => [field.id, field]));
   const storedById = new Map(input.stored.map((field) => [field.id, field]));
   for (const { processKey, fields } of input.uses) {
     for (const id of fields) {
+      if (input.builtIn.has(id) || declaredById.get(id)?.active) continue;
       const field = declaredById.get(id) ?? storedById.get(id);
-      if (field && !declaredById.get(id)?.active) {
-        refuse(field, `must stay active while process ${processKey} uses it`);
-      }
+      if (field) refuse(field, `must stay active while process ${processKey} uses it`);
+      const module = id.split(".")[0]!;
+      refuse({ module, id }, `is used by process ${processKey} but no module declares it`);
     }
   }
 }
 
-function refuse({ module, id }: CustomField, reason: string): never {
+function refuse({ module, id }: Pick<CustomField, "module" | "id">, reason: string): never {
   throw new CustomFieldDefinitionsRefused(module, id, refusal(module, id, reason).message);
 }

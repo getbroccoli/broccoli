@@ -23,6 +23,7 @@
       "src/core/env",
       "src/core/graphql",
       "src/core/instance",
+      "src/core/jobs",
       "src/core/moduleManifest",
       "src/core/notifications",
       "src/core/records",

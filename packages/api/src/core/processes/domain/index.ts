@@ -28,6 +28,7 @@ export {
   type ProcessDefinition,
   type ProcessStep,
   type RecordDateTrigger,
+  readStoredDefinition,
   recordFieldsNamedBy,
   type TaskStep,
   taskStepsOf,

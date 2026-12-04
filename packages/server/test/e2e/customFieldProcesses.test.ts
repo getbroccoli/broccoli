@@ -1,22 +1,20 @@
 import { onTestFinished } from "vitest";
 import { seedProcess } from "@broccoli/api/testing";
+import { addDays, todayInLondon } from "@broccoli/sdk/dates";
 
 import {
-  ADMIN,
-  SYSTEM,
   accountOwner,
   accountOwnerProcess,
-  calendarDate,
   connectDatabase,
+  createJobRunner,
   createLogger,
   exampleFieldsModule,
-  exampleProcessFields,
   expect,
-  notificationFlow,
   renewalTrigger,
   signInEmployee,
   test,
   TestEnv,
+  testTransactor,
 } from "#test/support";
 
 test("only the Account owner sees the renewal task after an admin sets the employee's fields", async () => {
@@ -26,18 +24,17 @@ test("only the Account owner sees the renewal task after an admin sets the emplo
   const admin = await signInEmployee(env, "Avery", ["ADMIN"]);
   const owner = await signInEmployee(env, "Robin");
   const subject = await signInEmployee(env, "Morgan");
-  const database = connectDatabase(env.db.url, createLogger("silent"));
+  const logger = createLogger("silent");
+  const database = connectDatabase(env.db.url, logger);
   onTestFinished(() => database.close());
   const { orm } = database;
-  const { recordTypes } = await exampleProcessFields(orm);
-  const today = calendarDate("2026-12-03");
-  const { processes } = notificationFlow(orm, { today: () => today, recordTypes });
-  const { key } = await seedProcess(orm, {
+  await seedProcess(orm, {
     key: "renewal",
-    turnedOn: false,
     definition: { ...accountOwnerProcess(), trigger: renewalTrigger },
   });
-  await processes.turnOn(ADMIN, key);
+  const jobs = createJobRunner(env.db.url, logger);
+  onTestFinished(() => jobs.stop());
+  await jobs.start([]);
 
   const saved = await admin.browser.graphql(
     `mutation Update($input: EmployeeUpdateInput!) {
@@ -47,7 +44,7 @@ test("only the Account owner sees the renewal task after an admin sets the emplo
       input: {
         id: subject.id,
         fields: [
-          { fieldId: renewalTrigger.dateField, valueJson: "2027-01-02" },
+          { fieldId: renewalTrigger.dateField, valueJson: addDays(todayInLondon(), 30) },
           { fieldId: accountOwner.field, valueJson: owner.id },
         ],
       },
@@ -56,12 +53,14 @@ test("only the Account owner sees the renewal task after an admin sets the emplo
   expect(await saved.json()).toEqual({
     data: { employees: { update: { employee: { id: subject.id }, error: null } } },
   });
-  await processes.startDueRuns(SYSTEM, today);
+  await testTransactor(orm)((tx) => jobs.queue.send(tx, "processes.startDueRuns", {}));
 
   const myTasks = "{ myTasks { needsYou { title } } }";
-  expect(await (await owner.browser.graphql(myTasks)).json()).toEqual({
-    data: { myTasks: { needsYou: [{ title: "Follow up" }] } },
-  });
+  await expect
+    .poll(async () => (await owner.browser.graphql(myTasks)).json(), { timeout: 20_000 })
+    .toEqual({
+      data: { myTasks: { needsYou: [{ title: "Follow up" }] } },
+    });
   expect(await (await subject.browser.graphql(myTasks)).json()).toEqual({
     data: { myTasks: { needsYou: [] } },
   });

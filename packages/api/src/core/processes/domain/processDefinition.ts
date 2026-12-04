@@ -40,11 +40,19 @@ export interface ProcessCatalog {
   recordTypes: Readonly<
     Record<string, { dateFields: readonly string[]; employeeFields?: readonly string[] }>
   >;
-  /** Events that may start a run, with the record type each is about. */
-  triggeringEvents: Readonly<Record<string, { recordType: string }>>;
-  /** Actions an action step may name, with the schema of their params. */
-  actions: Readonly<Record<string, { params: z.ZodType }>>;
+  /**
+   * Events that may start a run, with the record type each is about, or the payload field naming it
+   * when that is `from_event`.
+   */
+  triggeringEvents: Readonly<Record<string, { recordType: string; recordTypeField?: string }>>;
+  /** Actions an action step may name, with the schema of their params and the employee fields they read. */
+  actions: ActionCatalog;
 }
+
+/** Actions by name, with the schema of their params and the record's employee fields those name. */
+export type ActionCatalog = Readonly<
+  Record<string, { params: z.ZodType; employeeFieldsOf?(params: unknown): string[] }>
+>;
 
 /** The step that gives a run its outcome, and how people read each result as an outcome. */
 export interface OutcomeRule {
@@ -152,14 +160,11 @@ export function parseProcessDefinition(
   definition: unknown,
   catalog: ProcessCatalog,
 ): ProcessDefinition {
-  if (schemaVersion !== PROCESS_DEFINITION_SCHEMA_VERSION) {
-    throw new Error(`Process definition schema version ${schemaVersion} is not known.`);
-  }
+  refuseUnknownSchemaVersion(schemaVersion);
   refuseUnbuiltTrigger(definition, catalog);
   refuseUnbuiltStepKinds(definition);
   const parsed: ProcessDefinition = definitionSchema.parse(definition);
   refuseUnregisteredRecord(parsed, catalog);
-  refuseUnlistedEmployeeFields(parsed, catalog);
   refuseSubjectOtherThanTrigger(parsed, catalog);
   refuseRepeatedStepKeys(parsed.steps);
   refuseUnrunnableWaits(parsed.steps);
@@ -172,29 +177,33 @@ export function parseProcessDefinition(
   ]) {
     refuseOffsetBeyondLimit(offset);
   }
-  return { ...parsed, steps: parsed.steps.map((step) => withParsedParams(step, catalog)) };
+  const steps = parsed.steps.map((step) => withParsedParams(step, catalog));
+  refuseUnlistedEmployeeFields({ ...parsed, steps }, catalog);
+  return { ...parsed, steps };
 }
 
 /**
- * The record fields a stored definition names: its trigger's date field, the employee fields of its
- * task steps' assignees and their fallbacks, and those each action step's action reads from its
- * params, such as a notify step's recipient.
+ * A stored definition's shape alone, for showing a run: its version may name a field or action that
+ * is no longer registered, which only running it needs.
+ */
+export function readStoredDefinition(
+  schemaVersion: number,
+  definition: unknown,
+): ProcessDefinition {
+  refuseUnknownSchemaVersion(schemaVersion);
+  return definitionSchema.parse(definition);
+}
+
+/**
+ * The record fields a stored definition names: its trigger's date field, and the employee fields of
+ * its task steps' assignees, fallbacks included, and of its actions' params, such as a recipient.
  */
 export function recordFieldsNamedBy(
   { trigger, steps }: StoredProcessDefinition,
-  actionFields: (action: { name: string; params?: unknown }) => readonly string[],
+  actions: ActionCatalog,
 ): string[] {
-  const fields = trigger.kind === "on_record_date" ? [trigger.dateField] : [];
-  for (const step of steps) {
-    if (step.kind === "action") {
-      fields.push(...actionFields(step.action));
-      continue;
-    }
-    for (const rule of assigneeChain(step.task.assignee as AssigneeRule)) {
-      if (rule.kind === "record_employee") fields.push(rule.field);
-    }
-  }
-  return [...new Set(fields)];
+  const dates = trigger.kind === "on_record_date" ? [trigger.dateField] : [];
+  return [...new Set([...dates, ...steps.flatMap((step) => employeeFieldsOf(step, actions))])];
 }
 
 /** The task steps among these, in their order. */
@@ -255,22 +264,36 @@ function refuseUnregisteredRecord(
   }
 }
 
-/** Refuses an assignee, fallbacks included, naming an employee field its record type does not list. */
+/**
+ * Refuses an assignee, fallbacks included, or action naming an employee field one of its record
+ * types does not list; a process from an event knows its record types only when its `when` lists them.
+ */
 function refuseUnlistedEmployeeFields(
-  { subject, steps }: ProcessDefinition,
-  { recordTypes }: ProcessCatalog,
+  { subject, trigger, steps }: ProcessDefinition,
+  catalog: ProcessCatalog,
 ): void {
-  // A run from an event is about whichever record type the event names.
-  const listed = Object.entries(recordTypes).flatMap(([type, { employeeFields = [] }]) =>
-    subject.recordType === FROM_EVENT || type === subject.recordType ? employeeFields : [],
-  );
-  for (const { task } of taskStepsOf(steps)) {
-    for (let rule: AssigneeRule | undefined = task.assignee; rule; rule = rule.otherwise) {
-      if (rule.kind === "record_employee" && !listed.includes(rule.field)) {
-        throw new Error(`Record type ${subject.recordType} has no employee field ${rule.field}.`);
-      }
+  const types =
+    subject.recordType === FROM_EVENT ? eventRecordTypes(trigger, catalog) : [subject.recordType];
+  for (const field of steps.flatMap((step) => employeeFieldsOf(step, catalog.actions))) {
+    if (!types) {
+      throw new Error(`A process on its event's record cannot name employee field ${field}.`);
     }
+    const unlisted = types.find(
+      (type) => !catalog.recordTypes[type]?.employeeFields?.includes(field),
+    );
+    if (unlisted) throw new Error(`Record type ${unlisted} has no employee field ${field}.`);
   }
+}
+
+/** The record types an event trigger's `when` limits its records to; null when it does not. */
+function eventRecordTypes(
+  trigger: ProcessDefinition["trigger"],
+  { triggeringEvents }: ProcessCatalog,
+): string[] | null {
+  if (trigger.kind !== "on_event" || !trigger.when || !("in" in trigger.when)) return null;
+  const { field, in: values } = trigger.when;
+  if (field !== triggeringEvents[trigger.event]?.recordTypeField) return null;
+  return values.flatMap((value) => value ?? []);
 }
 
 function refuseSubjectOtherThanTrigger(
@@ -371,7 +394,23 @@ function refuseOffsetBeyondLimit({ amount, unit }: DayOffset): void {
 
 const OFFSET_LIMITS = { calendar_days: 366, business_days: 260 } as const;
 
-/** An assignee rule and its fallbacks, in order. */
-function assigneeChain(rule: AssigneeRule): AssigneeRule[] {
-  return [rule, ...(rule.otherwise ? assigneeChain(rule.otherwise) : [])];
+function refuseUnknownSchemaVersion(schemaVersion: number): void {
+  if (schemaVersion !== PROCESS_DEFINITION_SCHEMA_VERSION) {
+    throw new Error(`Process definition schema version ${schemaVersion} is not known.`);
+  }
+}
+
+/** The record's employee fields a step names: its assignee's and fallbacks', or its action's. */
+function employeeFieldsOf(
+  step: StoredProcessDefinition["steps"][number],
+  actions: ActionCatalog,
+): string[] {
+  if (step.kind === "action") {
+    return actions[step.action.name]?.employeeFieldsOf?.(step.action.params) ?? [];
+  }
+  const fields: string[] = [];
+  for (let rule = step.task.assignee as AssigneeRule | undefined; rule; rule = rule.otherwise) {
+    if (rule.kind === "record_employee") fields.push(rule.field);
+  }
+  return fields;
 }

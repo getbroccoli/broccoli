@@ -5,7 +5,7 @@ import type { PublishedEvent } from "@broccoli/sdk/events";
 import type { JobQueue, Jobs } from "@broccoli/sdk/jobs";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import { processRepository, type StoredProcess } from "../db";
+import { processRepository, processVersionRepository, type StoredProcess } from "../db";
 import {
   eventAboutRecord,
   type EventStart,
@@ -160,7 +160,7 @@ async function startRunsOfJob(
     );
     return;
   }
-  const [version] = await runs.findVersions([versionId]);
+  const [version] = await processVersionRepository(tx).findVersions([versionId]);
   const process = { ...current, activeVersion: version! };
   const definition = dependencies.definitionOf(process.activeVersion);
   const starts = matchEventStarts(

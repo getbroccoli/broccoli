@@ -1,5 +1,9 @@
 import type { Employees } from "@broccoli/sdk/employees";
-import type { RecordCustomFields, RecordProcessCapabilities } from "@broccoli/sdk/records";
+import type {
+  RecordCustomFields,
+  RecordProcessCapabilities,
+  RecordTypeRegistry,
+} from "@broccoli/sdk/records";
 
 import type { CustomField } from "../domain";
 
@@ -44,4 +48,14 @@ export function withProcessFields(
       return { ...builtIn, ...Object.fromEntries(current) };
     },
   };
+}
+
+/** The date and employee fields hosts give processes themselves, before any custom field. */
+export function processFieldsOf(recordTypes: RecordTypeRegistry): Set<string> {
+  return new Set(
+    Object.values(recordTypes).flatMap((registration) => [
+      ...(registration?.processes?.dateFields ?? []),
+      ...(registration?.processes?.employeeFields ?? []),
+    ]),
+  );
 }

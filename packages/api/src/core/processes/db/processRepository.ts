@@ -5,6 +5,7 @@ import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
 
 import { PROCESS_DEFINITION_SCHEMA_VERSION, ProcessRun, type ProcessRunFields } from "../domain";
 import { processes, processVersions } from "./processesTable";
+import { type StoredVersion, VERSION_COLUMNS } from "./processVersionRepository";
 import {
   processRuns,
   resultColumnsOf,
@@ -23,7 +24,7 @@ export interface StoredProcess {
   name: string;
   description: string;
   turnedOnAt: Date | null;
-  activeVersion: { id: string; version: number; schemaVersion: number; definition: unknown };
+  activeVersion: StoredVersion;
 }
 
 /** A process to insert, with the definition of its first version. */
@@ -43,8 +44,6 @@ export interface ProcessRepository {
   listProcesses(): Promise<StoredProcess[]>;
   findProcessByKey(key: string): Promise<StoredProcess | null>;
   findProcessesByIds(ids: readonly string[]): Promise<StoredProcess[]>;
-  /** The versions among these ids, not yet parsed. */
-  findVersions(ids: readonly string[]): Promise<StoredProcess["activeVersion"][]>;
   /**
    * The process, locked until the transaction ends, so the daily job, an admin's start, step
    * commands and resets take turns. The lock leaves new runs' foreign keys free, so a change that
@@ -124,14 +123,6 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
 
     async findProcessesByIds(ids) {
       return (await selectProcesses().where(inArray(processes.id, [...ids]))).map(toStoredProcess);
-    },
-
-    async findVersions(ids) {
-      if (ids.length === 0) return [];
-      return orm
-        .select(VERSION_COLUMNS)
-        .from(processVersions)
-        .where(inArray(processVersions.id, [...ids]));
     },
 
     async lockProcess(id) {
@@ -314,14 +305,6 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
     },
   };
 }
-
-/** A version as `StoredProcess` keeps it. */
-const VERSION_COLUMNS = {
-  id: processVersions.id,
-  version: processVersions.version,
-  schemaVersion: processVersions.definitionSchemaVersion,
-  definition: processVersions.definition,
-};
 
 /** The records among these with a run of the process that also meets `condition`. */
 async function findRecordsWithRunsWhere(

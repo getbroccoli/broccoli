@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { TaskStep } from "../../src/core/processes/domain";
 
 export function welcomeDefinition(resultForm: unknown = null) {
@@ -59,3 +61,39 @@ export function taskStep(key: string, after: TaskStep["after"] = []): TaskStep {
     },
   };
 }
+
+export function eventDefinition(event: string, recordType = "employee") {
+  return {
+    ...welcomeDefinition(),
+    subject: { recordType },
+    trigger: {
+      kind: "on_event",
+      event,
+      run: "in_same_transaction",
+      faultMode: "rollback_transaction",
+    },
+  };
+}
+
+const recipientParams = z.object({
+  recipient: z.object({ kind: z.literal("record_employee"), field: z.string() }),
+});
+
+export const processCatalog = {
+  actions: {
+    "example.notify": {
+      params: recipientParams,
+      employeeFieldsOf: (params: unknown) => [recipientParams.parse(params).recipient.field],
+    },
+  },
+  recordTypes: {
+    employee: { dateFields: ["startDate"], employeeFields: ["example.accountOwner"] },
+    task: { dateFields: [], employeeFields: ["assignee"] },
+  },
+  triggeringEvents: {
+    "approvals.approval_requested": { recordType: "from_event" },
+    "employees.added": { recordType: "employee" },
+    "tasks.task_created": { recordType: "task" },
+    "tasks.task_status_changed": { recordType: "task" },
+  },
+};

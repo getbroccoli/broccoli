@@ -4,7 +4,7 @@ import type { Tx } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import type { NewTask, TaskService } from "../../tasks";
-import { runStepRepository, processRepository } from "../db";
+import { processRepository, processVersionRepository, runStepRepository } from "../db";
 import {
   type ActionStep,
   addDayOffset,
@@ -14,6 +14,7 @@ import {
   type ProcessRun,
   type ProcessRunFields,
   decideWaitingSteps,
+  readStoredDefinition,
   resolveAssignee,
   type RunStep,
   startReadySteps,
@@ -88,7 +89,7 @@ export interface StepStarterDependencies {
 }
 
 export function createStepStarter(dependencies: StepStarterDependencies): StepStarter {
-  const { tasks, people, workingCalendars, definitionOf, recordTypes, logger } = dependencies;
+  const { tasks, people, workingCalendars, recordTypes, logger } = dependencies;
   const taskMaker = { tasks, workingCalendars };
   return {
     async planFirstSteps(tx, runs) {
@@ -139,8 +140,9 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
     },
 
     async stepTitles(tx, run) {
-      const [version] = await processRepository(tx).findVersions([run.processVersionId]);
-      const { steps } = definitionOf(version!);
+      const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
+      // Titles show runs that may have ended long ago, so they read the version's shape alone.
+      const { steps } = readStoredDefinition(version!.schemaVersion, version!.definition);
       const subject = await readSubject(people, tx, run);
       return new Map(
         steps.map((step) => [
@@ -168,7 +170,7 @@ async function startReadyStepsOf(
   const { tasks, people, workingCalendars, definitionOf, recordTypes } = dependencies;
   if (!run.steps.some(({ status }) => status === "step_waiting_to_start")) return run;
   const processes = processRepository(tx);
-  const [version] = await processes.findVersions([run.processVersionId]);
+  const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
   const definition = definitionOf(version!);
   const { ready, notReached } = decideWaitingSteps(definition.steps, run.steps);
   if (ready.length + notReached.length === 0) return run;

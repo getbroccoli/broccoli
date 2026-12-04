@@ -4,11 +4,12 @@ import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import type { Jobs } from "@broccoli/sdk/jobs";
 import type { HistoryLine, RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import type { TaskService } from "../../tasks";
-import { processRepository, type StoredProcess } from "../db";
+import { processRepository, processVersionRepository, type StoredProcess } from "../db";
 import {
   FROM_EVENT,
   recordFieldsNamedBy,
@@ -102,6 +103,8 @@ export interface ProcessServiceDependencies extends Pick<
   triggeringEvents: TriggeringEvents;
   /** The actions modules registered, which action steps name. */
   actions: RegisteredActions;
+  /** The after-commit starts queued and not yet done, read in `tx`, from the job runner. */
+  findQueuedStarts(tx: Tx): Promise<Jobs["processes.startRunsAfterCommit"][]>;
   /** The clock: when a process is turned on, and from it today in London. */
   now?: () => Date;
 }
@@ -212,29 +215,14 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
     cancelRunOfRecord: (tx, withdrawal) => lifecycle.cancelRunOfRecord(tx, withdrawal),
 
     async fieldsInUse(tx) {
-      const repository = processRepository(tx);
-      const processes = await repository.listProcesses();
-      const runs = await repository.listRunsInProgress();
-      const versions = await repository.findVersions([
-        ...new Set(runs.map(({ processVersionId }) => processVersionId)),
-      ]);
-      const keyOf = new Map(processes.map(({ id, key }) => [id, key]));
-      const runVersions = versions.map((version) => ({
-        processKey: keyOf.get(runs.find((run) => run.processVersionId === version.id)!.processId)!,
-        definition: version.definition,
-      }));
-      return [
-        ...processes.map(({ key, activeVersion }) => ({
-          processKey: key,
-          definition: activeVersion.definition,
-        })),
-        ...runVersions,
-      ].map(({ processKey, definition }) => ({
+      // A queued start runs the version it carries, which may no longer be active.
+      const queued = await dependencies.findQueuedStarts(tx);
+      const versions = await processVersionRepository(tx).findVersionsInUse(
+        queued.map(({ versionId }) => versionId),
+      );
+      return versions.map(({ processKey, definition }) => ({
         processKey,
-        fields: recordFieldsNamedBy(
-          definition as StoredProcessDefinition,
-          ({ name, params }) => dependencies.actions[name]?.recordFieldsOf?.(params) ?? [],
-        ),
+        fields: recordFieldsNamedBy(definition as StoredProcessDefinition, dependencies.actions),
       }));
     },
 

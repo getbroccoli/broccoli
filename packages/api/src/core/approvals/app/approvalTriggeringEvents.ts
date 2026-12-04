@@ -6,8 +6,7 @@ import { FROM_EVENT } from "../../processes";
 export const APPROVAL_TRIGGERING_EVENTS = {
   "approvals.approval_requested": {
     recordType: FROM_EVENT,
-    recordTypeOf: (payload: unknown) =>
-      (payload as DomainEvents["approvals.approval_requested"]).recordType,
+    recordTypeField: "recordType",
     recordIds: ({ recordId }: DomainEvents["approvals.approval_requested"]) => [recordId],
     payloadFor: (payload: DomainEvents["approvals.approval_requested"]) => payload,
   },

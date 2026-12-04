@@ -12,7 +12,7 @@ import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import { customFieldDefinitionRepository } from "../db";
-import { withProcessFields } from "./withProcessFields";
+import { processFieldsOf, withProcessFields } from "./withProcessFields";
 import {
   type CustomField,
   type CustomFieldHosts,
@@ -144,12 +144,12 @@ export function createCustomFields({
           moduleIds: modules.map(({ id }) => id),
           fieldsWithValues: await sensitiveFieldsWithValues(tx, recordTypes, before, declared),
         });
-        // Process versions are read only when a known field would not be active after this load.
-        if (
-          [...before, ...declared].some(({ id }) => !declared.some((f) => f.id === id && f.active))
-        ) {
-          checkFieldsInUse({ declared, stored: before, uses: await processes.fieldsInUse(tx) });
-        }
+        checkFieldsInUse({
+          declared,
+          stored: before,
+          builtIn: processFieldsOf(recordTypes),
+          uses: await processes.fieldsInUse(tx),
+        });
         await definitions.save(declared);
         return before;
       });

@@ -1,22 +1,27 @@
 import { sql } from "drizzle-orm";
 import {
+  employeeRecordType,
   employeeServices,
   eventProcess,
   processService,
   seedProcess,
   seedSecondProcessVersion,
+  transactWithProcesses,
 } from "@broccoli/api/testing";
 import type { Orm } from "@broccoli/sdk/db";
 
 import {
   ADMIN,
   accountOwner,
+  calendarDate,
   exampleProcessFields,
   EXAMPLE_FIELDS,
   expect,
   loadedExampleFields,
   notifyAccountOwner,
   renewalTrigger,
+  signedIn,
+  taskService,
   test,
 } from "#test/support";
 
@@ -85,6 +90,41 @@ test("keeps a field active when only the version of a run in progress uses it", 
     moduleId: "example",
     fieldId: accountOwner.field,
     message: `Module example: custom field ${accountOwner.field} must stay active while process ${process.key} uses it.`,
+  });
+});
+
+test("reads a finished run and its step title after its assignee field is retired", async ({
+  orm,
+  seed,
+}) => {
+  const { recordTypes } = await exampleProcessFields(orm);
+  const employee = await seed.employee();
+  const definition = withOwnerFallback();
+  definition.steps[0]!.task.title = "Review the account";
+  const process = await seedProcess(orm, { key: "review", definition });
+  const today = () => calendarDate("2026-12-03");
+  const transact = transactWithProcesses(orm, { today, recordTypes });
+  const processes = processService(orm, { today, recordTypes, transact });
+  const started = await processes.startRun(ADMIN, {
+    processKey: process.key,
+    recordId: employee.id,
+  });
+  const assignee = signedIn(orm, { employeeId: employee.id, profiles: ["EMPLOYEE"] });
+  await taskService(orm, { transact }).markDone(assignee, started.steps[0]!.task!.id);
+  const nextVersion = eventProcess("employees.added");
+  nextVersion.steps[0]!.key = "follow_up_after_review";
+  await seedSecondProcessVersion(orm, { processId: process.id, definition: nextVersion });
+  const fields = await loadedExampleFields(orm, deactivate(accountOwner.field));
+  const restarted = processService(orm, {
+    today,
+    recordTypes: fields.addTo({ employee: employeeRecordType(orm) }),
+  });
+
+  const history = await restarted.readRun(ADMIN, started.run.id);
+
+  expect(history).toMatchObject({
+    run: { id: started.run.id, status: "finished" },
+    steps: [{ title: "Review the account" }],
   });
 });
 

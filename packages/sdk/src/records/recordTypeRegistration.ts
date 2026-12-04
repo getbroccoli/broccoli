@@ -57,10 +57,18 @@ export interface RecordProcessCapabilities {
   readSubjects(tx: Tx, ids: readonly string[]): Promise<Map<string, string | null>>;
   /** The date fields an `on_record_date` trigger may name; none when absent. */
   dateFields?: readonly string[];
-  /** The records whose `field`, one of `dateFields`, falls between these days, inclusive: id → date. */
+  /**
+   * The records whose `field`, one of `dateFields`, falls between these days, inclusive: id → date.
+   * Given `recordIds`, only those, held so their custom fields cannot change before `tx` ends.
+   */
   findByDateBetween?(
     tx: Tx,
-    input: { field: string; from: CalendarDate; until: CalendarDate },
+    input: {
+      field: string;
+      from: CalendarDate;
+      until: CalendarDate;
+      recordIds?: readonly string[];
+    },
   ): Promise<Map<string, CalendarDate>>;
   /** The employee fields a step may name, such as a task's "assignee"; none when absent. */
   employeeFields?: readonly string[];

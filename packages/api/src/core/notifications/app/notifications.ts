@@ -103,9 +103,12 @@ function notifyAction(
       }),
       emailTemplateKey: oneOf(Object.keys(emailTemplates)),
     }),
-    recordFieldsOf: (params) => {
-      const field = (params as { recipient?: { field?: unknown } } | null)?.recipient?.field;
-      return typeof field === "string" ? [field] : [];
+    employeeFieldsOf: (params) => {
+      const recipient = (params as { recipient?: { kind?: unknown; field?: unknown } } | null)
+        ?.recipient;
+      return recipient?.kind === "record_employee" && typeof recipient.field === "string"
+        ? [recipient.field]
+        : [];
     },
     async run(_ctx, tx, { run, step, params }) {
       const capabilities = recordTypes[run.recordType as keyof RecordTypeRegistry]?.processes;

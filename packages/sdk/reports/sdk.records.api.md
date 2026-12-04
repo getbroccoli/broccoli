@@ -106,6 +106,7 @@ export interface RecordProcessCapabilities {
         field: string;
         from: CalendarDate;
         until: CalendarDate;
+        recordIds?: readonly string[];
     }): Promise<Map<string, CalendarDate>>;
     readEmployees?(tx: Tx, id: string): Promise<Record<string, string | null> | null>;
     readSubjects(tx: Tx, ids: readonly string[]): Promise<Map<string, string | null>>;

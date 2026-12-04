@@ -6,9 +6,9 @@ import { type EventTrigger, FROM_EVENT, type ProcessDefinition } from "./process
  * record), and the payload a run keeps for its own record.
  */
 export interface TriggeringEventRegistration {
-  /** The record type of its records, or `from_event` when `recordTypeOf` reads it from each payload. */
+  /** The record type of its records, or `from_event` when each payload names it in `recordTypeField`. */
   recordType: string;
-  recordTypeOf?(payload: unknown): string;
+  recordTypeField?: string;
   recordIds(payload: unknown): readonly string[];
   payloadFor(payload: unknown, recordId: string): unknown;
 }
@@ -76,7 +76,7 @@ function startsOf<Event extends TriggerEvent>(
   if (!registration) return [];
   const recordType =
     registration.recordType === FROM_EVENT
-      ? registration.recordTypeOf!(event.payload)
+      ? ((event.payload as Record<string, string>)[registration.recordTypeField!] as string)
       : registration.recordType;
   return registration
     .recordIds(event.payload)

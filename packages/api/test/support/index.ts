@@ -11,7 +11,12 @@ export {
   workingPatternRepository,
 } from "../../src/modules/employees/db";
 export { customFieldsService } from "./customFieldsService";
-export { taskStep, welcomeDefinition } from "./processDefinitionFixtures";
+export {
+  eventDefinition,
+  processCatalog,
+  taskStep,
+  welcomeDefinition,
+} from "./processDefinitionFixtures";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
