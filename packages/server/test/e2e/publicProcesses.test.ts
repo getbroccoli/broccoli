@@ -53,8 +53,8 @@ fleetTest("refuses a second answer to the same visit and leaves one request", as
   const opened = await openForm(env.url);
   expect((await sendForm(env.url, opened)).status).toBe(200);
   const again = await sendForm(env.url, opened);
-  expect(again.status).toBe(409);
-  expect(await again.json()).toMatchObject({ error: { code: "CONFLICT" } });
+  expect(again.status).toBe(404);
+  expect(await again.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
   const requests = await databaseFor(env).execute(
     sql`select count(*)::int as count from fleet_service_requests`,
   );
