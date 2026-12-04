@@ -560,10 +560,6 @@ importers:
         version: 5.0.3(@types/node@24.19.1)(vite@8.3.4(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/web-sdk:
-    dependencies:
-      '@json-render/core':
-        specifier: 0.23.0
-        version: 0.23.0(zod@4.6.5)
     devDependencies:
       '@apollo/client':
         specifier: 4.3.3

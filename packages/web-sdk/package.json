@@ -99,9 +99,6 @@
     "api:check": "node node_modules/@broccoli/config/apiReports.js",
     "api:update": "node node_modules/@broccoli/config/apiReports.js --local"
   },
-  "dependencies": {
-    "@json-render/core": "0.23.0"
-  },
   "peerDependencies": {
     "@apollo/client": "^4.3.3",
     "@base-ui/react": "^1.8.0",
