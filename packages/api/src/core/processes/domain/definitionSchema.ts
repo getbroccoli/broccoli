@@ -12,10 +12,17 @@ const offsetSchema = z.object({
 });
 
 const assigneeRuleSchema: z.ZodType<AssigneeRule> = z.lazy(() =>
-  z.object({
-    kind: z.enum(["subject", "subjects_manager", "workspace_owner"]),
-    otherwise: assigneeRuleSchema.optional(),
-  }),
+  z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.enum(["subject", "subjects_manager", "workspace_owner"]),
+      otherwise: assigneeRuleSchema.optional(),
+    }),
+    z.object({
+      kind: z.literal("record_employee"),
+      field: z.string().min(1),
+      otherwise: assigneeRuleSchema.optional(),
+    }),
+  ]),
 );
 
 const whenFieldSchema = z.string().trim().min(1);

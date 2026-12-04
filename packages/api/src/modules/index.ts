@@ -17,6 +17,7 @@ import {
   createPasswordResetEmailService,
 } from "../core/instance";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
+import { findPendingJobValues } from "../core/jobs";
 import type { MigrationJournal } from "../core/db";
 import type { Deployment } from "../core/env";
 import { type BuiltInModuleManifest, type Modules, startOrder } from "../core/moduleManifest";
@@ -183,12 +184,16 @@ export function createModules(
     employees,
     recordTypes,
     modules: [...created].map(([id, { fields }]) => ({ id, fields })),
+    // Built below, as processes read the record types with their custom fields.
+    processes: { fieldsInUse: (tx) => processes.fieldsInUse(tx) },
   });
+  // Processes and notifications read the custom date and person fields through these.
+  const recordTypesWithFields = customFields.addTo(recordTypes);
   const notificationPeople = createNotificationPeopleAdapter(core);
   const system = PrincipalSecurityContext.system();
   const notifications = createNotifications({
     ...core,
-    recordTypes,
+    recordTypes: recordTypesWithFields,
     // The emails notify steps may name, registered by the modules that own their records.
     emailTemplates: collectRegistrations("notification email template", [
       taskEmailTemplates({
@@ -205,12 +210,14 @@ export function createModules(
     tasks,
     people: createPeopleAdapter({ employees }),
     workingCalendars: createWorkingCalendarsAdapter({ employees, bankHolidays }),
-    recordTypes,
+    recordTypes: recordTypesWithFields,
     triggeringEvents: collectRegistrations<TriggeringEventRegistration>("triggering event", [
       EMPLOYEE_TRIGGERING_EVENTS,
       TASK_TRIGGERING_EVENTS,
       APPROVAL_TRIGGERING_EVENTS,
     ]),
+    findQueuedVersionIds: (tx) =>
+      findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     // The actions process steps may run, registered by the modules that own them.
     actions: collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
       notifications.actions,

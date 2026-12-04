@@ -177,6 +177,8 @@ async function stillDueOn(
     field: trigger.dateField,
     from: addDays(days.today, -amount - trigger.maxDaysLate),
     until: addDays(days.today, -amount),
+    // Held, so the assignees its run reads match the date that started it.
+    recordIds: [recordId],
   });
   const date = dates.get(recordId);
   return date ? dueTriggerDate(trigger, date, days) : null;

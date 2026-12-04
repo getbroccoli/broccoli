@@ -1,8 +1,31 @@
 import { expect, test } from "vitest";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
 
-import type { TaskStep } from "./processDefinition";
+import { taskStep } from "#test/support";
+
+import { resolveAssignee } from "./assigneeRule";
 import { ProcessRun, startReadySteps, type RunStatus, type RunStep } from "./processRun";
+
+test.for([
+  { field: "is set", owner: "account-owner", expected: "account-owner" },
+  { field: "is empty", owner: null, expected: "manager" },
+])("resolves the task assignee when Account owner $field", ({ owner, expected }) => {
+  const assignee = resolveAssignee(
+    {
+      kind: "record_employee",
+      field: "example.accountOwner",
+      otherwise: { kind: "subjects_manager" },
+    },
+    {
+      subject: "subject",
+      subjects_manager: "manager",
+      workspace_owner: null,
+      record_employee: { "example.accountOwner": owner },
+    },
+  );
+
+  expect(assignee).toEqual({ employeeId: expected, note: null });
+});
 
 test("finishes after the last task completes and its remaining branch is not reached", () => {
   const run = runIn("in_progress", [step("answer"), step("follow_up", "step_waiting_to_start")]);
@@ -318,20 +341,4 @@ function step(
 
 function doneWithoutResults(...taskIds: string[]) {
   return new Map(taskIds.map((taskId) => [taskId, null]));
-}
-
-function taskStep(key: string, after: TaskStep["after"] = []): TaskStep {
-  return {
-    key,
-    kind: "task",
-    after,
-    join: "all",
-    task: {
-      assignee: { kind: "subject" },
-      title: key,
-      description: null,
-      due: { amount: 0, unit: "calendar_days" },
-      resultForm: null,
-    },
-  };
 }

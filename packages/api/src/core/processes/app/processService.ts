@@ -8,8 +8,14 @@ import type { HistoryLine, RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import type { TaskService } from "../../tasks";
-import { processRepository, type StoredProcess } from "../db";
-import { FROM_EVENT, type TriggeringEvents } from "../domain";
+import { processRepository, processVersionRepository, type StoredProcess } from "../db";
+import {
+  FROM_EVENT,
+  recordFieldsNamedBy,
+  type RecordFieldUses,
+  type StoredProcessDefinition,
+  type TriggeringEvents,
+} from "../domain";
 import type { EventRunService } from "./eventRunService";
 import { processRecordType } from "./processRecordType";
 import type { PeoplePort, WorkingCalendarsPort } from "../ports";
@@ -77,6 +83,11 @@ export interface ProcessService {
   /** Trusted, before the commit: completes the steps of the tasks its events marked done. */
   completeStepsOfDoneTasks: RunLifecycleService["completeStepsOfDoneTasks"];
   cancelRunOfRecord: RunLifecycleService["cancelRunOfRecord"];
+  /**
+   * Trusted, for loading custom fields: the record fields each process may still read, named by its
+   * active version or by the version of a run in progress or a queued start, by process key.
+   */
+  fieldsInUse(tx: Tx): Promise<({ processKey: string } & RecordFieldUses)[]>;
 }
 
 /** What processes reads and writes through, and what the modules registered for them. */
@@ -92,6 +103,8 @@ export interface ProcessServiceDependencies extends Pick<
   triggeringEvents: TriggeringEvents;
   /** The actions modules registered, which action steps name. */
   actions: RegisteredActions;
+  /** The versions after-commit starts still queued will run, read in `tx`, from the job runner. */
+  findQueuedVersionIds(tx: Tx): Promise<string[]>;
   /** The clock: when a process is turned on, and from it today in London. */
   now?: () => Date;
 }
@@ -200,6 +213,17 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
 
     completeStepsOfDoneTasks: (tx, events) => lifecycle.completeStepsOfDoneTasks(tx, events),
     cancelRunOfRecord: (tx, withdrawal) => lifecycle.cancelRunOfRecord(tx, withdrawal),
+
+    async fieldsInUse(tx) {
+      // A queued start runs the version it carries, which may no longer be active.
+      const versions = await processVersionRepository(tx).findVersionsInUse(
+        await dependencies.findQueuedVersionIds(tx),
+      );
+      return versions.map(({ processKey, definition }) => ({
+        processKey,
+        ...recordFieldsNamedBy(definition as StoredProcessDefinition, dependencies),
+      }));
+    },
 
     async resetProcesses(ctx, tx) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");

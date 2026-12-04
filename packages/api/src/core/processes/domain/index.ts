@@ -1,3 +1,10 @@
+export {
+  ASSIGNEE_NOTES,
+  type AssigneeCandidates,
+  recordEmployeeFields,
+  resolveAssignee,
+  type ResolvedAssignee,
+} from "./assigneeRule";
 export { addDayOffset, type IsWorkingDay, MAX_SEARCH_DAYS, workingDaysOf } from "./dayOffset";
 export { dueTriggerDate } from "./recordDateTrigger";
 export {
@@ -21,13 +28,15 @@ export {
   type ProcessDefinition,
   type ProcessStep,
   type RecordDateTrigger,
+  readStoredDefinition,
   type TaskStep,
+  taskStepsOf,
   ONBOARDING_EXAMPLE,
   type StoredProcessDefinition,
   WELCOME_NEW_STARTER,
 } from "./processDefinition";
+export { recordFieldsNamedBy, type RecordFieldUses } from "./recordFields";
 export {
-  ASSIGNEE_NOTES,
   CANCEL_CAUSES,
   type CancelCause,
   decideWaitingSteps,
@@ -36,8 +45,6 @@ export {
   openTaskIdsOf,
   ProcessRun,
   type ProcessRunFields,
-  resolveAssignee,
-  type ResolvedAssignee,
   RUN_STATUSES,
   type RunStatus,
   type RunStep,

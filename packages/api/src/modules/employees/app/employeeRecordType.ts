@@ -25,7 +25,7 @@ const EDITABLE_FIELDS = [
  * The employee as a record type that keeps history: the id history keeps, and how core finds
  * employees and their subjects, each employee being their own. `recordHistory` and
  * `Employee.history` both read through it, so one rule covers both. A process may run on an
- * employee, starting on their first employment's `startDate`.
+ * employee, starting on their first employment's `startDate` or a custom date field.
  */
 export function employeeRecordType(orm: Orm): RecordTypeRegistration {
   return {
@@ -53,9 +53,17 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
         );
         return new Map(employees.map(({ id }) => [id, id]));
       },
+      // Custom fields add their date fields to these; core merges them in.
       dateFields: ["startDate"],
-      findByDateBetween: (tx, { from, until }) =>
-        employmentRepository(tx).findStartingBetween(from, until),
+      findByDateBetween: async (tx, { field, from, until, recordIds }) => {
+        const ids = recordIds?.flatMap((id) => parseUuid(id) ?? []);
+        // Holds back employee writes, which lock employments first, so a targeted read and what
+        // the run reads next agree; a process lock taken before it orders like a reset's.
+        if (ids) await employmentRepository(tx).lockForReads();
+        return field === "startDate"
+          ? employmentRepository(tx).findStartingBetween(from, until, ids)
+          : employeeFieldValuesRepository(tx).findDatesBetween(field, { from, until, ids });
+      },
     },
   };
 }

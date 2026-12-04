@@ -4,16 +4,17 @@ import type { Tx } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import type { NewTask, TaskService } from "../../tasks";
-import { runStepRepository, processRepository } from "../db";
+import { processRepository, processVersionRepository, runStepRepository } from "../db";
 import {
   type ActionStep,
   addDayOffset,
-  type AssigneeRule,
+  type AssigneeCandidates,
   type IsWorkingDay,
   type ProcessDefinition,
   type ProcessRun,
   type ProcessRunFields,
   decideWaitingSteps,
+  readStoredDefinition,
   resolveAssignee,
   type RunStep,
   startReadySteps,
@@ -21,9 +22,10 @@ import {
   type TaskStep,
 } from "../domain";
 import type { PeoplePort, RunSubject, WorkingCalendarsPort } from "../ports";
+import { readAssigneeCandidates } from "./readAssigneeCandidates";
 import type { RegisteredActions } from "./processActions";
 import { askerOf, filled } from "./stepTaskText";
-import type { DefinitionReader } from "./runStarter";
+import type { DefinitionReader, ProcessRecordTypes } from "./runStarter";
 
 /** A process's own task type: a step's to-do, whose done step processes follows. */
 export const PROCESS_STEP_TO_DO = "process_step_to_do";
@@ -53,6 +55,8 @@ export interface StepStarter {
 /** What a new run's first steps need, before the run is stored. */
 export interface FirstStepsInput {
   definition: ProcessDefinition;
+  /** The record the run is about, whose employee fields an assignee rule may name. */
+  record: { recordType: string; recordId: string };
   subject: RunSubject | null;
   /** The day its first steps' assignees are found on, and its due dates count from. */
   startDay: CalendarDate;
@@ -79,19 +83,25 @@ export interface StepStarterDependencies {
   people: PeoplePort;
   workingCalendars: WorkingCalendarsPort;
   definitionOf: DefinitionReader;
+  recordTypes: ProcessRecordTypes;
   actions: RegisteredActions;
   logger: Logger;
 }
 
 export function createStepStarter(dependencies: StepStarterDependencies): StepStarter {
-  const { tasks, people, workingCalendars, definitionOf, logger } = dependencies;
+  const { tasks, people, workingCalendars, recordTypes, logger } = dependencies;
   const taskMaker = { tasks, workingCalendars };
   return {
     async planFirstSteps(tx, runs) {
-      const candidates = await readCandidates(
-        people,
+      const candidates = await readAssigneeCandidates(
+        { people, recordTypes },
         tx,
-        runs.map(({ subject, startDay }) => ({ subject, day: startDay })),
+        runs.map(({ subject, startDay, definition, record }) => ({
+          subject,
+          day: startDay,
+          definition,
+          record,
+        })),
       );
       const now = new Date();
       return runs.map(({ definition }, index) =>
@@ -130,8 +140,9 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
     },
 
     async stepTitles(tx, run) {
-      const [version] = await processRepository(tx).findVersions([run.processVersionId]);
-      const { steps } = definitionOf(version!);
+      const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
+      // Titles show runs that may have ended long ago, so they read the version's shape alone.
+      const { steps } = readStoredDefinition(version!.schemaVersion, version!.definition);
       const subject = await readSubject(people, tx, run);
       return new Map(
         steps.map((step) => [
@@ -156,20 +167,24 @@ async function startReadyStepsOf(
   run: ProcessRun,
   day: CalendarDate,
 ): Promise<ProcessRun> {
-  const { tasks, people, workingCalendars, definitionOf } = dependencies;
+  const { tasks, people, workingCalendars, definitionOf, recordTypes } = dependencies;
   if (!run.steps.some(({ status }) => status === "step_waiting_to_start")) return run;
   const processes = processRepository(tx);
-  const [version] = await processes.findVersions([run.processVersionId]);
+  const [version] = await processVersionRepository(tx).findVersions([run.processVersionId]);
   const definition = definitionOf(version!);
   const { ready, notReached } = decideWaitingSteps(definition.steps, run.steps);
   if (ready.length + notReached.length === 0) return run;
   const subject = await readSubject(people, tx, run);
-  const [candidates] = await readCandidates(people, tx, [{ subject, day }]);
+  const record = { recordType: run.recordType, recordId: run.recordId };
+  const [candidates] = await readAssigneeCandidates({ people, recordTypes }, tx, [
+    { subject, day, definition, record },
+  ]);
   const now = new Date();
   const next = startReadySteps(definition.steps, run.steps, assigneeFrom(candidates!), now);
   const [process] = await processes.findProcessesByIds([run.processId]);
   const plan = {
     run,
+    record,
     processKey: process!.key,
     subject,
     startDay: run.startDay,
@@ -221,30 +236,6 @@ interface StepsPlan extends FirstStepsInput {
   run: ProcessRunFields;
   processKey: string;
   starts: StepStart[];
-}
-
-/** The person each assignee kind names for one run, on the day its steps start. */
-type AssigneeCandidates = Readonly<Record<AssigneeRule["kind"], string | null>>;
-
-/** For each run, its subject, its subject's manager on `day` and the owner. */
-async function readCandidates(
-  people: PeoplePort,
-  tx: Tx,
-  runs: readonly { subject: RunSubject | null; day: CalendarDate }[],
-): Promise<AssigneeCandidates[]> {
-  const owner = await people.readOwner(tx);
-  const managersByDay = new Map<CalendarDate, Map<string, string>>();
-  for (const day of new Set(runs.map((run) => run.day))) {
-    const employeeIds = runs.flatMap((run) =>
-      run.day === day && run.subject ? [run.subject.id] : [],
-    );
-    managersByDay.set(day, await people.readManagersOn(tx, { employeeIds, date: day }));
-  }
-  return runs.map(({ subject, day }) => ({
-    subject: subject?.id ?? null,
-    subjects_manager: subject ? (managersByDay.get(day)!.get(subject.id) ?? null) : null,
-    workspace_owner: owner,
-  }));
 }
 
 function assigneeFrom(candidates: AssigneeCandidates) {

@@ -88,14 +88,28 @@ function notifyAction(
   { recordTypes, emailTemplates }: NotificationsDependencies,
   notifications: Notifications,
 ): ProcessActionRegistration<NotifyParams> {
-  const employeeFields = Object.values(recordTypes).flatMap(
-    (registration) => registration?.processes?.employeeFields ?? [],
-  );
+  // Read on each check: custom person fields join once they are loaded.
+  const employeeFields = () =>
+    Object.values(recordTypes).flatMap(
+      (registration) => registration?.processes?.employeeFields ?? [],
+    );
   return {
     params: z.object({
-      recipient: z.object({ kind: z.literal("record_employee"), field: oneOf(employeeFields) }),
+      recipient: z.object({
+        kind: z.literal("record_employee"),
+        field: z.string().refine((field) => employeeFields().includes(field), {
+          message: "Not registered",
+        }),
+      }),
       emailTemplateKey: oneOf(Object.keys(emailTemplates)),
     }),
+    employeeFieldsOf: (params) => {
+      const recipient = (params as { recipient?: { kind?: unknown; field?: unknown } } | null)
+        ?.recipient;
+      return recipient?.kind === "record_employee" && typeof recipient.field === "string"
+        ? [recipient.field]
+        : [];
+    },
     async run(_ctx, tx, { run, step, params }) {
       const capabilities = recordTypes[run.recordType as keyof RecordTypeRegistry]?.processes;
       if (
@@ -104,7 +118,9 @@ function notifyAction(
       ) {
         throw new Error(`A ${run.recordType} has no employee field ${params.recipient.field}`);
       }
-      const employees = await capabilities.readEmployees(tx, run.recordId);
+      const employees = await capabilities.readEmployees(tx, run.recordId, [
+        params.recipient.field,
+      ]);
       const byEmployeeId = (
         run.triggerEvent?.payload as { byEmployeeId?: string | null } | undefined
       )?.byEmployeeId;

@@ -24,6 +24,12 @@ export interface ProcessActionRegistration<Params> {
    * in it only, never another transaction or outside I/O. Throwing rolls the transaction back.
    */
   run(ctx: SecurityContext, tx: Tx, context: ProcessActionContext<Params>): Promise<void>;
+  /**
+   * The record's employee fields these stored params name, such as a recipient's: checked against
+   * the process's record type and kept active while a process uses them; none when absent. Reads
+   * the params as stored, unparsed, before custom fields load.
+   */
+  employeeFieldsOf?(params: unknown): string[];
 }
 
 /** Registrations by action name, as a module or the composition root hands them to processes. */

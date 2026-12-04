@@ -72,6 +72,37 @@ Open Tasks and a task you hold that is to do, such as "Sign James Whitfield's ne
 - [ ] Fields work by keyboard as on a person; at phone width the panel is full screen and the section stays readable.
 - [ ] Back on "Sign James Whitfield's new contract", set and save Deal value again, then Mark done: the section stays, read-only, with its value.
 
+## Processes on custom fields
+
+No screen builds a process, so this adds one in the development database (`docker exec <dev postgres container> psql -U broccoli -d broccoli`) and starts the daily job by hand. Use people from the demo.
+
+1. On a person's panel set Renewal date to 30 days from today and Account owner to someone who can sign in, such as the owner's employee; on a second person set only Renewal date.
+2. Add a process that, 30 days before a renewal date, gives the Account owner a task, else the person's manager, else the owner:
+
+   ```sql
+   insert into processes (key, name, description, turned_on_at) values ('qa_renewal', 'QA: renewal', 'QA only', now());
+   insert into process_versions (process_id, version, status, definition_schema_version, definition)
+     select id, 1, 'published', 1, '{"subject": {"recordType": "employee"},
+       "trigger": {"kind": "on_record_date", "recordType": "employee", "dateField": "example.renewalDate",
+         "offset": {"amount": -30, "unit": "calendar_days"}, "maxDaysLate": 0},
+       "steps": [{"key": "prepare_renewal", "kind": "task", "task": {
+         "assignee": {"kind": "record_employee", "field": "example.accountOwner",
+           "otherwise": {"kind": "subjects_manager", "otherwise": {"kind": "workspace_owner"}}},
+         "title": "Prepare the renewal for {firstName}", "description": null,
+         "due": {"amount": 3, "unit": "business_days"}}}]}'::jsonb
+     from processes where key = 'qa_renewal';
+   update processes set active_version_id = v.id from process_versions v
+     where v.process_id = processes.id and processes.key = 'qa_renewal';
+   ```
+
+3. Run the daily job now: `insert into pgboss.job (name, data) values ('processes.startDueRuns', '{}');`
+
+- [ ] Within seconds the Account owner's Tasks shows "Prepare the renewal for …"; the person themself does not see it.
+- [ ] The second person's task goes to their manager, or to the owner when they have none.
+- [ ] Running the job again adds no task.
+- [ ] Marking Renewal date inactive (`active: false` in `exampleFieldsModule.ts`) and restarting keeps `/readyz` unavailable, and the log names `qa_renewal` and the field. Put it back, restart, and the values are still there.
+- [ ] Finally, remove the process with its tasks and runs: `delete from tasks where id in (select task_id from process_run_step_progress where run_id in (select id from process_runs where process_id = (select id from processes where key = 'qa_renewal')));`, then `delete from process_runs where process_id = (select id from processes where key = 'qa_renewal');` and `delete from processes where key = 'qa_renewal';`.
+
 ## Example off
 
 Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database.

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { TaskResultForm } from "@broccoli/sdk/tasks";
 
+import { refuseUnlistedEmployeeFields } from "./recordFields";
 import { definitionSchema, STEP_JOINS } from "./definitionSchema";
 
 /** The shape of `process_versions.definition` this code reads; a migration moves older shapes on. */
@@ -33,13 +34,26 @@ export type StoredProcessDefinition = z.input<typeof definitionSchema>;
 
 /** What the modules registered that a definition may name. */
 export interface ProcessCatalog {
-  /** Record types a run may be about, with the date fields an `on_record_date` trigger may name. */
-  recordTypes: Readonly<Record<string, { dateFields: readonly string[] }>>;
-  /** Events that may start a run, with the record type each is about. */
-  triggeringEvents: Readonly<Record<string, { recordType: string }>>;
-  /** Actions an action step may name, with the schema of their params. */
-  actions: Readonly<Record<string, { params: z.ZodType }>>;
+  /**
+   * Record types a run may be about, with the date fields an `on_record_date` trigger may name and
+   * the employee fields a `record_employee` assignee may name.
+   */
+  recordTypes: Readonly<
+    Record<string, { dateFields: readonly string[]; employeeFields?: readonly string[] }>
+  >;
+  /**
+   * Events that may start a run, with the record type each is about, or the payload field naming it
+   * when that is `from_event`.
+   */
+  triggeringEvents: Readonly<Record<string, { recordType: string; recordTypeField?: string }>>;
+  /** Actions an action step may name, with the schema of their params and the employee fields they read. */
+  actions: ActionCatalog;
 }
+
+/** Actions by name, with the schema of their params and the record's employee fields those name. */
+export type ActionCatalog = Readonly<
+  Record<string, { params: z.ZodType; employeeFieldsOf?(params: unknown): string[] }>
+>;
 
 /** The step that gives a run its outcome, and how people read each result as an outcome. */
 export interface OutcomeRule {
@@ -132,11 +146,14 @@ export interface DayOffset {
   unit: keyof typeof OFFSET_LIMITS;
 }
 
-/** Who will be a step task's assignee, and who covers when there is no one. */
-export type AssigneeRule = {
-  kind: "subject" | "subjects_manager" | "workspace_owner";
-  otherwise?: AssigneeRule;
-};
+/**
+ * Who will be a step task's assignee, and who covers when there is no one: a person the run names,
+ * or the employee in one of its record's employee fields, such as a module's "Account owner".
+ */
+export type AssigneeRule = (
+  | { kind: "subject" | "subjects_manager" | "workspace_owner" }
+  | { kind: "record_employee"; field: string }
+) & { otherwise?: AssigneeRule };
 
 /** Reads a stored definition, refusing a shape, trigger, record type or step this code cannot run. */
 export function parseProcessDefinition(
@@ -144,9 +161,7 @@ export function parseProcessDefinition(
   definition: unknown,
   catalog: ProcessCatalog,
 ): ProcessDefinition {
-  if (schemaVersion !== PROCESS_DEFINITION_SCHEMA_VERSION) {
-    throw new Error(`Process definition schema version ${schemaVersion} is not known.`);
-  }
+  refuseUnknownSchemaVersion(schemaVersion);
   refuseUnbuiltTrigger(definition, catalog);
   refuseUnbuiltStepKinds(definition);
   const parsed: ProcessDefinition = definitionSchema.parse(definition);
@@ -163,7 +178,22 @@ export function parseProcessDefinition(
   ]) {
     refuseOffsetBeyondLimit(offset);
   }
-  return { ...parsed, steps: parsed.steps.map((step) => withParsedParams(step, catalog)) };
+  const steps = parsed.steps.map((step) => withParsedParams(step, catalog));
+  // Actions read their fields from params as stored, the way the field-retirement check does.
+  refuseUnlistedEmployeeFields(parsed, catalog);
+  return { ...parsed, steps };
+}
+
+/**
+ * A stored definition's shape alone, for showing a run: its version may name a field or action that
+ * is no longer registered, which only running it needs.
+ */
+export function readStoredDefinition(
+  schemaVersion: number,
+  definition: unknown,
+): ProcessDefinition {
+  refuseUnknownSchemaVersion(schemaVersion);
+  return definitionSchema.parse(definition);
 }
 
 /** The task steps among these, in their order. */
@@ -321,3 +351,9 @@ function refuseOffsetBeyondLimit({ amount, unit }: DayOffset): void {
 }
 
 const OFFSET_LIMITS = { calendar_days: 366, business_days: 260 } as const;
+
+function refuseUnknownSchemaVersion(schemaVersion: number): void {
+  if (schemaVersion !== PROCESS_DEFINITION_SCHEMA_VERSION) {
+    throw new Error(`Process definition schema version ${schemaVersion} is not known.`);
+  }
+}

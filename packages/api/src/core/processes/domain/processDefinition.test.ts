@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 
+import { eventDefinition, processCatalog as catalog, welcomeDefinition } from "#test/support";
+
 import { parseProcessDefinition, PROCESS_DEFINITION_SCHEMA_VERSION } from "./processDefinition";
 
 test("reads a welcome definition with its trigger, fallback and parallel steps", () => {
@@ -9,6 +11,71 @@ test("reads a welcome definition with its trigger, fallback and parallel steps",
 
   expect(parsed).toEqual(definition);
 });
+
+test("parses a task assigned to a listed employee field with a nested fallback", () => {
+  const definition = welcomeDefinition();
+  const step = definition.steps[0]!;
+  const assignee = {
+    kind: "record_employee",
+    field: "example.accountOwner",
+    otherwise: { kind: "subjects_manager", otherwise: { kind: "workspace_owner" } },
+  };
+  const stored = { ...definition, steps: [{ ...step, task: { ...step.task, assignee } }] };
+
+  expect(parseProcessDefinition(1, stored, catalog)).toEqual(stored);
+});
+
+test.for([
+  { position: "as the assignee", assignee: { kind: "record_employee", field: "example.unknown" } },
+  {
+    position: "in otherwise",
+    assignee: { kind: "subject", otherwise: { kind: "record_employee", field: "example.unknown" } },
+  },
+])("refuses an unlisted employee field $position", ({ assignee }) => {
+  const definition = welcomeDefinition();
+  const step = definition.steps[0]!;
+  const stored = { ...definition, steps: [{ ...step, task: { ...step.task, assignee } }] };
+
+  expect(() => parseProcessDefinition(1, stored, catalog)).toThrow(
+    new Error("Record type employee has no employee field example.unknown."),
+  );
+});
+
+test("refuses an action recipient whose employee field is missing from the subject record type", () => {
+  const definition = eventDefinition("tasks.task_created", "task");
+  const recipient = { kind: "record_employee", field: "example.accountOwner" };
+  const action = { name: "example.notify", params: { recipient } };
+  const stored = { ...definition, steps: [{ key: "notify", kind: "action", action }] };
+
+  expect(() => parseProcessDefinition(1, stored, catalog)).toThrow(
+    new Error("Record type task has no employee field example.accountOwner."),
+  );
+});
+
+test("accepts a task assignee field when the approval event is limited to tasks", () => {
+  const definition = approvalAssignedTo("assignee", ["task"]);
+
+  expect(parseProcessDefinition(1, definition, catalog)).toEqual(definition);
+});
+
+test.for([
+  { types: ["task", "employee"], missing: "employee" },
+  { types: ["", "employee"], missing: "" },
+])("refuses the first type missing assignee in $types", ({ types, missing }) => {
+  const definition = approvalAssignedTo("assignee", types);
+  const parse = () => parseProcessDefinition(1, definition, catalog);
+
+  expect(parse).toThrow(new Error(`Record type ${missing} has no employee field assignee.`));
+});
+
+test.for(["example.accountOwner", "assignee"])(
+  "refuses %s as the assignee field when the event supplies an unrestricted record type",
+  (field) => {
+    expect(() => parseProcessDefinition(1, approvalAssignedTo(field), catalog)).toThrow(
+      new Error(`A process on its event's record cannot name employee field ${field}.`),
+    );
+  },
+);
 
 test("a step without after waits for no steps", () => {
   const definition = welcomeDefinition();
@@ -300,69 +367,12 @@ test("refuses an outcome naming a missing step", () => {
   expect(parse).toThrow("The outcome names decide, which is not a step.");
 });
 
-function eventDefinition(event: string, recordType = "employee") {
-  return {
-    ...welcomeDefinition(),
-    subject: { recordType },
-    trigger: {
-      kind: "on_event",
-      event,
-      run: "in_same_transaction",
-      faultMode: "rollback_transaction",
-    },
-  };
+function approvalAssignedTo(field: string, recordTypes?: string[]) {
+  const definition = eventDefinition("approvals.approval_requested", "from_event");
+  const step = definition.steps[0]!;
+  const assignee = { kind: "record_employee", field };
+  const trigger = recordTypes
+    ? { ...definition.trigger, when: { field: "recordType", in: recordTypes } }
+    : definition.trigger;
+  return { ...definition, trigger, steps: [{ ...step, task: { ...step.task, assignee } }] };
 }
-
-function welcomeDefinition(resultForm: unknown = null) {
-  return {
-    outcome: null,
-    subject: { recordType: "employee" },
-    trigger: {
-      kind: "on_record_date",
-      recordType: "employee",
-      dateField: "startDate",
-      offset: { amount: 0, unit: "calendar_days" },
-      maxDaysLate: 7,
-    },
-    steps: [
-      {
-        key: "welcome_one_to_one",
-        kind: "task",
-        after: [] as string[],
-        join: "all",
-        task: {
-          askedBy: null,
-          assignee: { kind: "subjects_manager", otherwise: { kind: "workspace_owner" } },
-          title: "Have a welcome 1:1 with {firstName}",
-          description: "Welcome the new person.",
-          resultForm,
-          due: { amount: 0, unit: "calendar_days" },
-        },
-      },
-      {
-        key: "coffee_calls",
-        kind: "task",
-        after: [] as string[],
-        join: "all",
-        task: {
-          askedBy: null,
-          assignee: { kind: "subject" },
-          title: "Have coffee calls with 3 colleagues",
-          description: "Meet the team.",
-          resultForm: null,
-          due: { amount: 5, unit: "business_days" },
-        },
-      },
-    ],
-  };
-}
-
-const catalog = {
-  actions: {},
-  recordTypes: { employee: { dateFields: ["startDate"] }, task: { dateFields: [] } },
-  triggeringEvents: {
-    "employees.added": { recordType: "employee" },
-    "tasks.task_created": { recordType: "task" },
-    "tasks.task_status_changed": { recordType: "task" },
-  },
-};

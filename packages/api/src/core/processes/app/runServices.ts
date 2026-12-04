@@ -50,13 +50,17 @@ function definitionReader({
   triggeringEvents: TriggeringEvents;
   actions: RegisteredActions;
 }): DefinitionReader {
-  const catalog = {
+  // Read on each parse: custom fields join the record types' fields once they are loaded.
+  const catalogOf = () => ({
     recordTypes: Object.fromEntries(
-      Object.entries(recordTypes).map(([type, { dateFields = [] }]) => [type, { dateFields }]),
+      Object.entries(recordTypes).map(([type, { dateFields = [], employeeFields = [] }]) => [
+        type,
+        { dateFields, employeeFields },
+      ]),
     ),
     triggeringEvents,
     actions,
-  };
+  });
   return ({ schemaVersion, definition }) =>
-    parseProcessDefinition(schemaVersion, definition, catalog);
+    parseProcessDefinition(schemaVersion, definition, catalogOf());
 }
