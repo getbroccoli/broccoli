@@ -1,7 +1,8 @@
 import { useQuery } from "@apollo/client/react";
 import { AppWindow, CaretLeft, CheckSquare, House, Robot, Users } from "@phosphor-icons/react";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { type ReactNode } from "react";
+import { useViewer } from "@broccoli/web-sdk/people";
 import { cn } from "@broccoli/web-sdk/ui";
 
 import {
@@ -37,7 +38,7 @@ type Props = {
  * sit side by side in one strip that slides between them.
  */
 export function LeftNav({ agentActivity }: Props) {
-  const { me } = useRouteContext({ from: "/_authenticated" });
+  const me = useViewer();
   const demoPresent = useDemoPresent();
   const inSettings = useInSettings();
   const tasksNeedingYou = useTasksNeedingYou() ?? 0;

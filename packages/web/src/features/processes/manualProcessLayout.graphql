@@ -1,0 +1,8 @@
+query ManualProcessLayouts {
+  manualProcesses {
+    id
+    moduleId
+    key
+    layout
+  }
+}

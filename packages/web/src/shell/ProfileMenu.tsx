@@ -22,7 +22,8 @@ import { useMenuFinalFocus } from "./useMenuFinalFocus";
 
 /** The signed-in user's button and menu at the bottom of the left menu: their profile and signing out. */
 export function ProfileMenu() {
-  const { me, demoExpiresAt } = useRouteContext({ from: "/_authenticated" });
+  const { me, demoExpiresAt } = useRouteContext({ from: "__root__" });
+  if (!me) throw new Error("The profile menu shows only to a signed-in user");
   const { onOpenChange, finalFocus } = useMenuFinalFocus();
   const [signOutFailed, setSignOutFailed] = useState(false);
   // The gate then sends the signed-out user to the login page.

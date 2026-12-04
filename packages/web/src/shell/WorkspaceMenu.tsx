@@ -1,8 +1,9 @@
 import { useQuery } from "@apollo/client/react";
-import { ArrowCounterClockwise, CaretDown, GearSix, Plant } from "@phosphor-icons/react";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { ArrowCounterClockwise, CaretDown, GearSix } from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { WorkspaceMenuDocument } from "@broccoli/web-sdk/graphql";
+import { useViewer } from "@broccoli/web-sdk/people";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,28 +17,19 @@ import {
 import { ExitDemoDialog, useDemoPresent } from "@/features/demo";
 import { t } from "@/i18n";
 
+import { CompanyLogo } from "./CompanyLogo";
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
 
 /** The workspace menu: the company's name and logo, and the actions on the whole workspace. */
 export function WorkspaceMenu() {
-  const { me } = useRouteContext({ from: "/_authenticated" });
+  const me = useViewer();
   const demoPresent = useDemoPresent();
   const company = useQuery(WorkspaceMenuDocument).data?.company;
   const { onOpenChange, finalFocus } = useMenuFinalFocus();
   // Outside the menu, which closes when an item is chosen.
   const [exitingDemo, setExitingDemo] = useState(false);
   const name = company?.name ?? t("workspace.name");
-  const logo = company?.logoUrl ? (
-    <img
-      src={company.logoUrl}
-      alt=""
-      className="size-7 shrink-0 rounded-md bg-card object-contain"
-    />
-  ) : (
-    <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-brand text-brand-foreground">
-      <Plant size={16} weight="fill" aria-hidden />
-    </span>
-  );
+  const logo = <CompanyLogo url={company?.logoUrl} />;
   const canManage = me.operations.includes("MANAGE_WORKSPACE");
   const canReset = me.operations.includes("RESET_WORKSPACE");
 

@@ -14,11 +14,11 @@ import { useReloadWhenActingChanges } from "./useReloadWhenActingChanges";
  * reloads when another tab starts or stops acting.
  */
 export function ActingAsBanner() {
-  const { me } = useRouteContext({ from: "/_authenticated" });
+  const { me } = useRouteContext({ from: "__root__" });
   const { change: stop, pending, failed } = useActingAsChange(stopActing);
   useReloadWhenActingChanges();
 
-  if (!me.actingAs) return null;
+  if (!me?.actingAs) return null;
   const name = `${me.actingAs.firstName} ${me.actingAs.lastName}`;
 
   return (
