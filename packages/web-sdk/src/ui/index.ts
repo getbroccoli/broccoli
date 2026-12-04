@@ -61,3 +61,4 @@ export { Skeleton } from "./skeleton";
 export { Toaster } from "./sonner";
 export { Switch } from "./switch";
 export { Tabs, TabsList, TabsPanel, TabsTab } from "./tabs";
+export { Textarea } from "./textarea";

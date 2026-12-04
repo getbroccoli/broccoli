@@ -1,5 +1,6 @@
 export { AppShell } from "./AppShell";
 export { AuthCard } from "./AuthCard";
+export { FullScreenFrame } from "./FullScreenFrame";
 export { FullScreenShell } from "./FullScreenShell";
 export { NotFoundPage } from "./NotFoundPage";
 export { PageHeader } from "./PageHeader";

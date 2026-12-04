@@ -12,6 +12,7 @@ import { navEn } from "./en/nav";
 import { notFoundEn } from "./en/notFound";
 import { peopleEn } from "./en/people";
 import { processesEn } from "./en/processes";
+import { publicProcessesEn } from "./en/publicProcesses";
 import { recordsEn } from "./en/records";
 import { settingsEn } from "./en/settings";
 import { setupEn } from "./en/setup";
@@ -41,6 +42,7 @@ export const en = {
   ...tasksEn,
   ...notFoundEn,
   ...processesEn,
+  ...publicProcessesEn,
   ...settingsEn,
   ...termsEn,
   ...todayEn,

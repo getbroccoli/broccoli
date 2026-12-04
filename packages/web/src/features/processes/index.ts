@@ -2,3 +2,4 @@ export { ManualProcessPage } from "./ManualProcessPage";
 export { readManualProcessLayout } from "./readManualProcessLayout";
 export { readTaskPage } from "./readTaskPage";
 export { TaskPageView } from "./TaskPageView";
+export { PublicProcessPage } from "./PublicProcessPage";
