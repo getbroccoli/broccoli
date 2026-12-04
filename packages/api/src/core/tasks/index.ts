@@ -8,6 +8,7 @@ import type { BuiltInModuleManifest } from "../moduleManifest";
 
 // Public values.
 export {
+  createTaskFieldsService,
   createTaskService,
   TASK_TRIGGERING_EVENTS,
   taskEmailTemplates,
@@ -15,7 +16,7 @@ export {
 } from "./app";
 
 // Public types.
-export type { NewTask, ReadEmployeeNames, TaskService } from "./app";
+export type { NewTask, ReadEmployeeNames, TaskFieldsService, TaskService } from "./app";
 export { MANUAL_TO_DO, resultLabel, TASK_RESULT_FORM_SCHEMA } from "./domain";
 export type { Task } from "./domain";
 

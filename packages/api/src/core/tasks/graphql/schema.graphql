@@ -31,7 +31,9 @@ type Task implements AnyRecord {
   createdAt: DateTime!
   "Changes to this task, newest first."
   history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
-  "Always read-only: a task changes through its own actions."
+  "Every active custom field on tasks, empty ones included, in position order; empty for anyone but its assignee and the person who asked."
+  fields: [CustomFieldValue!]!
+  "Its assignee and the person who asked may change its custom fields while it is to do; anything else changes through its own actions."
   access: RecordAccess!
 }
 
@@ -103,6 +105,14 @@ input TaskResultInput {
   comment: String
 }
 
+input TaskUpdateFieldsInput {
+  id: ID!
+  "The custom field values to set; left out keeps a field's value."
+  fields: [CustomFieldValueInput!]!
+  "Why the change is made, kept on its history line."
+  changeReason: String
+}
+
 input TaskDeleteInput {
   id: ID!
 }
@@ -126,6 +136,8 @@ union TaskError = InvalidInputError | NotFoundError | ConflictError
 type TasksMutations {
   "The assignee finishes a task to do, whatever created it, with a result when it has a form."
   markDone(input: TaskMarkDoneInput!): TaskPayload!
+  "Its assignee or the person who asked sets custom field values on a task to do."
+  updateFields(input: TaskUpdateFieldsInput!): TaskPayload!
   "The person who asked deletes an open task, with its place in everyone's tasks."
   delete(input: TaskDeleteInput!): TaskDeletePayload!
 }

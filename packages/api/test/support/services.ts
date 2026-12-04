@@ -64,7 +64,7 @@ export function companyService(
   return createCompanyService({ orm, transact: testTransactor(orm), logger, brandLookup });
 }
 
-export { taskService } from "./taskService";
+export { taskFieldsService, taskService } from "./taskService";
 
 /** Every employee service a person's actions reach, together. */
 export type EmployeeServices = EmployeeService &

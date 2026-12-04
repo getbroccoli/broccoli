@@ -72,9 +72,16 @@ interface ScopedReading {
 interface OwnReading {
   /**
    * The canonical ids among these whose records still exist and the caller may read, such as a
-   * task's holder and the person who asked. Such records are read-only through `access`.
+   * task's holder and the person who asked.
    */
   readableIds(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
+  /**
+   * The ids among these whose records the caller may change now, such as an open task's for its
+   * holder and the person who asked; without it, its records are read-only through `access`.
+   */
+  editableIds?(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
+  /** The fields an editable record's update may change, by their input names; custom fields add theirs. */
+  editableFields?: readonly string[];
 }
 
 /** The record types that keep history, each registered by the module that owns it. */

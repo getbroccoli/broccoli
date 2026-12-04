@@ -91,6 +91,7 @@ export {
   externalAgentServices,
   importServices,
   slackServices,
+  taskFieldsService,
   taskService,
   aiSettings,
   mailSettings,

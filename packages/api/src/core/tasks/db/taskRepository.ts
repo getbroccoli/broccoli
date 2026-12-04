@@ -1,9 +1,10 @@
 import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { Task as TaskFields } from "@broccoli/sdk/tasks";
 
 import { Task } from "../domain";
-import { tasks } from "./tasksTable";
+import { TASK_COLUMNS, tasks } from "./tasksTable";
 
 /** A task as it is stored before it has an id and timestamps. */
 export type NewTaskRow = Omit<TaskFields, "id" | "createdAt" | "updatedAt">;
@@ -22,6 +23,10 @@ export interface TaskRepository {
   lockAll(): Promise<void>;
   /** Deletes the task. */
   delete(id: string): Promise<void>;
+  /** The custom field values of the tasks among these ids, by id. */
+  findFieldValues(ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
+  /** Writes the task's custom field values. */
+  saveFieldValues(id: string, fields: CustomFieldValues): Promise<Task>;
   /** Writes the task's status and the columns that follow it, its result among them. */
   saveStatus(task: Task): Promise<Task>;
   /**
@@ -44,20 +49,20 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
       const inserted: Task[] = [];
       for (let start = 0; start < newTasks.length; start += INSERT_BATCH_SIZE) {
         const batch = newTasks.slice(start, start + INSERT_BATCH_SIZE);
-        const rows = await orm.insert(tasks).values(batch.map(toRow)).returning();
+        const rows = await orm.insert(tasks).values(batch.map(toRow)).returning(TASK_COLUMNS);
         inserted.push(...rows.map(toTask));
       }
       return inserted;
     },
 
     async findById(id) {
-      const [row] = await orm.select().from(tasks).where(eq(tasks.id, id));
+      const [row] = await orm.select(TASK_COLUMNS).from(tasks).where(eq(tasks.id, id));
       return row ? toTask(row) : null;
     },
 
     async findByIds(ids) {
       const rows = await orm
-        .select()
+        .select(TASK_COLUMNS)
         .from(tasks)
         .where(inArray(tasks.id, [...ids]));
       return rows.map(toTask);
@@ -70,7 +75,7 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
     async lockByIds(ids) {
       if (ids.length === 0) return [];
       const rows = await orm
-        .select()
+        .select(TASK_COLUMNS)
         .from(tasks)
         .where(inArray(tasks.id, [...ids]))
         .orderBy(tasks.id)
@@ -79,12 +84,33 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
     },
 
     async lockById(id) {
-      const [row] = await orm.select().from(tasks).where(eq(tasks.id, id)).for("update");
+      const [row] = await orm
+        .select(TASK_COLUMNS)
+        .from(tasks)
+        .where(eq(tasks.id, id))
+        .for("update");
       return row ? toTask(row) : null;
     },
 
     async delete(id) {
       await orm.delete(tasks).where(eq(tasks.id, id));
+    },
+
+    async findFieldValues(ids) {
+      const rows = await orm
+        .select({ id: tasks.id, fields: tasks.fields })
+        .from(tasks)
+        .where(inArray(tasks.id, [...ids]));
+      return new Map(rows.map(({ id, fields }) => [id, fields]));
+    },
+
+    async saveFieldValues(id, fields) {
+      const [row] = await orm
+        .update(tasks)
+        .set({ fields, updatedAt: new Date() })
+        .where(eq(tasks.id, id))
+        .returning(TASK_COLUMNS);
+      return toTask(row!);
     },
 
     async saveStatus({ id, status, doneAt, doneByEmployeeId, cancelledAt, cancelReason, result }) {
@@ -101,13 +127,13 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
           updatedAt: new Date(),
         })
         .where(eq(tasks.id, id))
-        .returning();
+        .returning(TASK_COLUMNS);
       return toTask(row!);
     },
 
     async listForEmployee(employeeId, closedSince) {
       const rows = await orm
-        .select()
+        .select(TASK_COLUMNS)
         .from(tasks)
         .where(
           and(
@@ -125,7 +151,7 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
     async listOpenAssignedOnRecords(employeeId, recordType, recordIds) {
       if (recordIds.length === 0) return [];
       const rows = await orm
-        .select()
+        .select(TASK_COLUMNS)
         .from(tasks)
         .where(
           and(
@@ -141,7 +167,7 @@ export function taskRepository(db: Orm | Tx): TaskRepository {
   };
 }
 
-type TaskRow = typeof tasks.$inferSelect;
+type TaskRow = Omit<typeof tasks.$inferSelect, "fields">;
 
 /** Rows per insert, well below Postgres's limit of 65,535 parameters. */
 const INSERT_BATCH_SIZE = 1_000;
