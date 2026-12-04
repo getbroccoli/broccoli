@@ -24,6 +24,7 @@ import {
 import { ChangeTermsDialog } from "./ChangeTermsDialog";
 import { NoMatchingEmployees } from "./NoMatchingEmployees";
 import { SetManagersButton } from "./SetManagersButton";
+import { useCustomFieldPeople } from "./useCustomFieldPeople";
 
 /**
  * The People directory: employees one page at a time, with sort, search and paging in the URL.
@@ -76,6 +77,15 @@ export function EmployeeDirectory() {
     error: error ?? (customSort ? customFields.error : undefined),
   });
   const rows = useEmployeeRows(list.rows);
+  const listedPeople = new Set(listed?.flatMap(({ id, type }) => (type === "PERSON" ? [id] : [])));
+  // The names of the people the page's person columns hold, in one read.
+  useCustomFieldPeople(
+    (rows ?? []).flatMap(({ fields }) =>
+      fields.flatMap(({ field, valueJson }) =>
+        listedPeople.has(field.id) ? [valueJson as string | null] : [],
+      ),
+    ),
+  );
   return (
     <>
       <DataTable
