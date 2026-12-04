@@ -20,6 +20,7 @@ import type { OpenedScreenRun, TaskPage, TaskPageMove, TaskPageResult } from "./
 import { readOwnTask } from "./pageTasks";
 import type { ScreenRunStore, StoredChange } from "./screenRunStore";
 import {
+  declaredAsStored,
   idOf,
   manualProcessOf,
   ownTaskId,
@@ -128,6 +129,7 @@ export function createPageTaskService(dependencies: PageTaskServiceDependencies)
 type TaskRun =
   | { found: "no_task" }
   | { found: "answered" }
+  | { found: "changed"; stored: StoredManualRun }
   | { found: "open"; process: CheckedManualProcess; stored: StoredManualRun; run: ScreenRun };
 
 /** The task's run as its assignee sees it, or why there is none. */
@@ -146,6 +148,7 @@ async function readTaskRun(
   if (task.status !== "to_do" || stored.status !== "in_progress" || open.taskId !== id) {
     return { found: "answered" };
   }
+  if (!declaredAsStored(process, stored)) return { found: "changed", stored };
   const starter = { userId: ctx.user!.userId, employeeId: employeeId! };
   const run = rebuiltRun(process, stored, starter, now);
   return run ? { found: "open", process, stored, run } : { found: "no_task" };
@@ -161,6 +164,14 @@ async function answerTaskPage(
   if (found.found === "no_task") {
     logger.info({ outcome: "task_not_found" }, "Task page result refused");
     throw new ApplicationError("NOT_FOUND", "No task has this id.");
+  }
+  if (found.found === "changed") {
+    const screenRunId = found.stored.id;
+    logger.info(
+      { taskId, screenRunId, visit, outcome: "process_changed" },
+      "Task page result refused",
+    );
+    throw new ApplicationError("CONFLICT", "This process has changed since this page was given.");
   }
   if (found.found === "answered" || openVisitOf(found.run).number !== visit) {
     const screenRunId = found.found === "open" ? found.stored.id : null;

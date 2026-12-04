@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
@@ -27,9 +28,15 @@ export function ownTaskId(ctx: SecurityContext, task: StoredChange["nextTask"]):
   return task && task.assigneeEmployeeId === ctx.user?.employeeId ? task.id : null;
 }
 
+/** Whether the build declares the process as the run stored it, so its pages and answers still fit. */
+export function declaredAsStored(process: CheckedManualProcess, stored: StoredManualRun): boolean {
+  // As stored: JSON, which drops what the declaration leaves undefined.
+  return isDeepStrictEqual(JSON.parse(JSON.stringify(process.declaration)), stored.definition);
+}
+
 /**
  * The stored run as a screen run of the build's process, for `starter`, at its open visit; null
- * when the build's steps no longer hold a visited step or the open one is not a page.
+ * when the build declares the process otherwise than the run stored it, or its open visit is no page.
  */
 export function rebuiltRun(
   process: CheckedManualProcess,
@@ -37,6 +44,7 @@ export function rebuiltRun(
   starter: ScreenRunStarter,
   now: () => Date,
 ): ScreenRun | null {
+  if (!declaredAsStored(process, stored)) return null;
   const steps = new Map(process.steps.map((step) => [step.key, step]));
   const visits: Visit[] = [];
   for (const { visit, stepKey, result, values } of stored.visits) {
