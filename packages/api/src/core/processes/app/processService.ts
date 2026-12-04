@@ -231,7 +231,10 @@ export function createProcessService(dependencies: ProcessServiceDependencies): 
         ...runVersions,
       ].map(({ processKey, definition }) => ({
         processKey,
-        fields: recordFieldsNamedBy(definition as StoredProcessDefinition),
+        fields: recordFieldsNamedBy(
+          definition as StoredProcessDefinition,
+          ({ name, params }) => dependencies.actions[name]?.recordFieldsOf?.(params) ?? [],
+        ),
       }));
     },
 

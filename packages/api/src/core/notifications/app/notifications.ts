@@ -103,6 +103,10 @@ function notifyAction(
       }),
       emailTemplateKey: oneOf(Object.keys(emailTemplates)),
     }),
+    recordFieldsOf: (params) => {
+      const field = (params as { recipient?: { field?: unknown } } | null)?.recipient?.field;
+      return typeof field === "string" ? [field] : [];
+    },
     async run(_ctx, tx, { run, step, params }) {
       const capabilities = recordTypes[run.recordType as keyof RecordTypeRegistry]?.processes;
       if (

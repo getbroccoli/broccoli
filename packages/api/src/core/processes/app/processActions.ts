@@ -16,11 +16,7 @@ export interface ProcessActionContext<Params> {
   params: Params;
 }
 
-/**
- * An action a module registers: the schema its step's params must match, and what it does. A param
- * naming one of the record's employee fields is a top-level `{ kind: "record_employee", field }`,
- * so the field stays active while a process uses it.
- */
+/** An action a module registers: the schema its step's params must match, and what it does. */
 export interface ProcessActionRegistration<Params> {
   params: z.ZodType<Params>;
   /**
@@ -28,6 +24,11 @@ export interface ProcessActionRegistration<Params> {
    * in it only, never another transaction or outside I/O. Throwing rolls the transaction back.
    */
   run(ctx: SecurityContext, tx: Tx, context: ProcessActionContext<Params>): Promise<void>;
+  /**
+   * The record fields these stored params read, such as a recipient's employee field, so a custom
+   * field stays active while a process uses it; none when absent. Params arrive unparsed.
+   */
+  recordFieldsOf?(params: unknown): string[];
 }
 
 /** Registrations by action name, as a module or the composition root hands them to processes. */

@@ -101,6 +101,29 @@ test("deactivates an unused field while a process uses another field", async ({ 
   expect(ids).toContain(accountOwner.field);
 });
 
+test("deactivates a field that only another action's params mention", async ({ orm, seed }) => {
+  const { id } = await seed.employee();
+  await loadedExampleFields(orm);
+  await seedProcess(orm, {
+    key: "follow_up",
+    definition: {
+      ...eventProcess("employees.added"),
+      steps: [
+        {
+          key: "review",
+          kind: "action",
+          action: { name: "example.review", params: { owner: accountOwner } },
+        },
+      ],
+    },
+  });
+
+  const loaded = await loadedExampleFields(orm, deactivate(accountOwner.field));
+
+  const values = (await loaded.readValues(ADMIN, "employee", [id])).get(id)!;
+  expect(values.map(({ field }) => field.id)).not.toContain(accountOwner.field);
+});
+
 function deactivate(id: string) {
   return EXAMPLE_FIELDS.map((field) => (field.id === id ? { ...field, active: false } : field));
 }

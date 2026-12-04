@@ -177,20 +177,21 @@ export function parseProcessDefinition(
 
 /**
  * The record fields a stored definition names: its trigger's date field, the employee fields of its
- * task steps' assignees and their fallbacks, and those its action steps' params name directly as
- * `{ "kind": "record_employee", "field": … }`, such as a notify step's recipient.
+ * task steps' assignees and their fallbacks, and those each action step's action reads from its
+ * params, such as a notify step's recipient.
  */
-export function recordFieldsNamedBy(definition: StoredProcessDefinition): string[] {
-  const { trigger, steps } = definition;
+export function recordFieldsNamedBy(
+  { trigger, steps }: StoredProcessDefinition,
+  actionFields: (action: { name: string; params?: unknown }) => readonly string[],
+): string[] {
   const fields = trigger.kind === "on_record_date" ? [trigger.dateField] : [];
   for (const step of steps) {
-    const named: unknown[] =
-      step.kind === "task"
-        ? assigneeChain(step.task.assignee as AssigneeRule)
-        : Object.values((step.action.params ?? {}) as Record<string, unknown>);
-    for (const value of named) {
-      const { kind, field } = (value ?? {}) as { kind?: unknown; field?: unknown };
-      if (kind === "record_employee" && typeof field === "string") fields.push(field);
+    if (step.kind === "action") {
+      fields.push(...actionFields(step.action));
+      continue;
+    }
+    for (const rule of assigneeChain(step.task.assignee as AssigneeRule)) {
+      if (rule.kind === "record_employee") fields.push(rule.field);
     }
   }
   return [...new Set(fields)];
