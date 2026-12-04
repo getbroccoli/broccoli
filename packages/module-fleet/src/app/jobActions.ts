@@ -27,10 +27,13 @@ export function jobActions(employees: Employees, records: Records): ProcessActio
         const jobId = parseUuid(params.jobId);
         const [job] = jobId ? await jobRepository(tx).lockByIds([jobId]) : [];
         if (!job) throw new ApplicationError("NOT_FOUND", "There is no such job.");
-        const driverId = params.driverId && (await existingDriver(employees, tx, params.driverId));
-        await requireDirect(records, author, "update", [job.driverId, driverId ?? null], {
+        // The write first, so a person who may not make it learns nothing of the driver.
+        await requireDirect(records, author, "update", [job.driverId, params.driverId], {
           message: "You may not change this job.",
         });
+        const driverId = params.driverId
+          ? await existingDriver(employees, tx, params.driverId)
+          : null;
         if (job.driverId === driverId) return;
         await jobRepository(tx).setDriver(job.id, driverId);
         await records.trusted(tx).appendHistory(author, {
@@ -56,12 +59,12 @@ export function jobActions(employees: Employees, records: Records): ProcessActio
       creates: JOB_RECORD,
       run: async (_, tx, { params, author, cause }) => {
         await employees.trusted(tx).holdWrites();
+        await requireDirect(records, author, "create", [params.driverId ?? null], {
+          message: "You may not add this job.",
+        });
         const driverId = params.driverId
           ? await existingDriver(employees, tx, params.driverId)
           : null;
-        await requireDirect(records, author, "create", [driverId], {
-          message: "You may not add this job.",
-        });
         const job = await jobRepository(tx).insertJob({
           reference: params.reference,
           date: params.date ?? null,
@@ -100,7 +103,10 @@ async function existingDriver(employees: Employees, tx: Tx, id: string): Promise
   ]);
 }
 
-/** Refuses with FORBIDDEN unless the author may write jobs about each of these drivers straight away. */
+/**
+ * Refuses with FORBIDDEN unless the author may write jobs about each of these drivers straight
+ * away; a driver id that is no id names no one, so only the existence check refuses it.
+ */
 async function requireDirect(
   records: Records,
   author: SecurityContext,
@@ -109,7 +115,9 @@ async function requireDirect(
   { message }: { message: string },
 ): Promise<void> {
   // A job without a driver is about nobody.
-  const subjects: Subject[] = [...new Set(driverIds.map((id) => id ?? "public"))];
+  const subjects: Subject[] = [
+    ...new Set(driverIds.flatMap((id) => (id === null ? "public" : (parseUuid(id) ?? [])))),
+  ];
   const modes = await records.writeModes(author, JOB, action, subjects);
   // The fleet asks for no approval, so a write that would need one is refused too.
   if (subjects.some((subject) => modes.get(subject) !== "direct")) {
