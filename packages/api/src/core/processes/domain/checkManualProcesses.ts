@@ -12,7 +12,7 @@ import {
 } from "@broccoli/web-sdk/pages";
 
 import { parseRecordListArgs } from "../../records";
-import { withToday } from "./withToday";
+import { conditionWithToday, usesToday } from "./withToday";
 
 /** A module as the check reads it: its id, the modules it depends on, its record types, processes and pages. */
 export interface ManualProcessModule {
@@ -42,6 +42,7 @@ export function checkManualProcesses(
   modules: readonly ManualProcessModule[],
 ): CheckedManualProcess[] {
   const ports = portsByType(modules);
+  const canonicalId = canonicalIdOf(modules);
   return modules.flatMap((module) => {
     const refuse = (reason: string) => new Error(`Module ${module.id}: ${reason}.`);
     const portOf = (recordType: string) => {
@@ -63,7 +64,7 @@ export function checkManualProcesses(
     }
     const specs = new Map<string, PageSpec>();
     for (const page of module.pages ?? []) {
-      const parsed = parsePage(page, portOf);
+      const parsed = parsePage(page, portOf, canonicalId);
       if (typeof parsed === "string") throw refuse(`page ${page.id} ${parsed}`);
       specs.set(page.id, parsed);
     }
@@ -73,6 +74,9 @@ export function checkManualProcesses(
 
 /** Reads a record type's port, if the declaring module reaches it. */
 type PortOf = (recordType: string) => RecordPort | undefined;
+
+/** A record id in its type's stored form, as a link filter's value; null when the type refuses it. */
+type CanonicalId = (recordType: string, id: string) => string | null;
 
 const UNREACHED = "which has no record port in the module or a module it depends on";
 
@@ -149,15 +153,19 @@ function checked(
 }
 
 /** The page's spec as parsed, or why it was refused. */
-function parsePage({ catalog, spec }: PageDeclaration, portOf: PortOf): PageSpec | string {
+function parsePage(
+  { catalog, spec }: PageDeclaration,
+  portOf: PortOf,
+  canonicalId: CanonicalId,
+): PageSpec | string {
   if (!satisfies(PAGE_CATALOG_VERSION, catalog)) {
     return `needs page catalog ${catalog}, but this build has ${PAGE_CATALOG_VERSION}`;
   }
   const parsed = parsePageSpec(spec);
   // The parser's problems end with a full stop, which the module's diagnostic adds again.
   if (!parsed.spec) return parsed.problem.replace(/\.$/, "");
-  for (const [key, props] of recordLists(withToday(parsed.spec, SAMPLE_TODAY))) {
-    const reason = recordListProblem(props, portOf);
+  for (const [key, props] of recordLists(parsed.spec)) {
+    const reason = recordListProblem(props, portOf, canonicalId);
     if (reason) return `element ${key} ${reason}`;
   }
   return parsed.spec;
@@ -172,6 +180,7 @@ function recordLists(spec: PageSpec): [string, RecordListProps][] {
 function recordListProblem(
   { recordType, columns, filter = [] }: RecordListProps,
   portOf: PortOf,
+  canonicalId: CanonicalId,
 ): string | null {
   const port = portOf(recordType);
   if (!port) return `names record type ${recordType}, ${UNREACHED}`;
@@ -182,7 +191,11 @@ function recordListProblem(
   if (unfiltered) {
     return `filters on field ${unfiltered.field}, which ${recordType} does not mark filterable`;
   }
-  const refused = filter.find((condition) => !portTakes(port, condition));
+  const undated = filter.find(
+    (condition) => usesToday(condition) && fields.get(condition.field)!.kind !== "date",
+  );
+  if (undated) return `uses $today on field ${undated.field}, which is not a date`;
+  const refused = filter.find((condition) => !portTakes(port, condition, canonicalId));
   if (refused) {
     return `filters on field ${refused.field} with an operator or value its kind does not take`;
   }
@@ -190,18 +203,36 @@ function recordListProblem(
 }
 
 /** Whether the port's own list parsing takes the condition, as it will on each run. */
-function portTakes(port: RecordPort, condition: RecordListFilter): boolean {
+function portTakes(
+  port: RecordPort,
+  condition: RecordListFilter,
+  canonicalId: CanonicalId,
+): boolean {
   try {
-    // A page names no stored record, so any link id passes here; `isMe` needs no one in particular.
+    // `isMe` needs no one in particular.
     parseRecordListArgs(
       port.fields,
-      { filter: [portFilterOf(condition)] },
-      { employeeId: null, canonicalId: (_, id) => id },
+      { filter: [portFilterOf(conditionWithToday(condition, SAMPLE_TODAY))] },
+      { employeeId: null, canonicalId },
     );
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * Reads ids as the modules' record types do. shortcut: a link to a core record type, which no
+ * module declares, passes any id; check it when a page may filter on one.
+ */
+function canonicalIdOf(modules: readonly ManualProcessModule[]): CanonicalId {
+  const registrations = new Map(
+    modules.flatMap(({ recordTypes = {} }) => Object.entries(recordTypes)),
+  );
+  return (recordType, id) => {
+    const registration = registrations.get(recordType);
+    return registration ? registration.canonicalId(id) : id;
+  };
 }
 
 function isMenuPosition(position: number): boolean {

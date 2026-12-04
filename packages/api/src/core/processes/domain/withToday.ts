@@ -1,12 +1,8 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { PageSpec, RecordListFilter } from "@broccoli/web-sdk/pages";
 
-/** The token a page's list condition holds for the day it opens, filled in by the server. */
-const TODAY = "$today";
-
 /** The page with every `$today` in its record lists' conditions replaced by `today`. */
 export function withToday(spec: PageSpec, today: CalendarDate): PageSpec {
-  const fill = (value: unknown) => (value === TODAY ? today : value);
   const elements = Object.fromEntries(
     Object.entries(spec.elements).map(([key, element]) => [
       key,
@@ -15,13 +11,7 @@ export function withToday(spec: PageSpec, today: CalendarDate): PageSpec {
             ...element,
             props: {
               ...element.props,
-              filter: element.props.filter.map((condition): RecordListFilter => ({
-                ...condition,
-                ...("equals" in condition && { equals: fill(condition.equals) }),
-                ...("from" in condition && { from: fill(condition.from) }),
-                ...("to" in condition && { to: fill(condition.to) }),
-                ...(condition.in && { in: condition.in.map(fill) }),
-              })),
+              filter: element.props.filter.map((condition) => conditionWithToday(condition, today)),
             },
           }
         : element,
@@ -29,3 +19,26 @@ export function withToday(spec: PageSpec, today: CalendarDate): PageSpec {
   );
   return { ...spec, elements };
 }
+
+/** The list condition with each `$today` among its values replaced by `today`. */
+export function conditionWithToday(
+  condition: RecordListFilter,
+  today: CalendarDate,
+): RecordListFilter {
+  const fill = (value: unknown) => (value === TODAY ? today : value);
+  return {
+    ...condition,
+    ...("equals" in condition && { equals: fill(condition.equals) }),
+    ...("from" in condition && { from: fill(condition.from) }),
+    ...("to" in condition && { to: fill(condition.to) }),
+    ...(condition.in && { in: condition.in.map(fill) }),
+  };
+}
+
+/** Whether the list condition names `$today` among its values. */
+export function usesToday({ equals, from, to, in: inValues }: RecordListFilter): boolean {
+  return [equals, from, to, ...(inValues ?? [])].includes(TODAY);
+}
+
+/** The token a page's list condition holds for the day it opens, filled in by the server. */
+const TODAY = "$today";

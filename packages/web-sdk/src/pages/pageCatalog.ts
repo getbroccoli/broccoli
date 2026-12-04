@@ -9,6 +9,9 @@ export const PAGE_CATALOG_VERSION: string = packageJson.version;
 /** Most conditions a `RecordList` may filter on, as the record port takes at most. */
 const MAX_LIST_FILTERS = 20;
 
+/** Most fields a `RecordList` may show, as the record port reads at most. */
+const MAX_LIST_COLUMNS = 100;
+
 /** A condition on one filterable field, as the record port takes it; a date bound may be `$today`. */
 const recordListFilterSchema = z
   .object({
@@ -47,7 +50,11 @@ export const PAGE_CATALOG = {
     props: z
       .object({
         recordType: z.string().min(1),
-        columns: z.array(z.string().min(1)).min(1),
+        columns: z
+          .array(z.string().min(1))
+          .min(1)
+          .max(MAX_LIST_COLUMNS)
+          .refine((columns) => new Set(columns).size === columns.length, "Columns repeat."),
         filter: z.array(recordListFilterSchema).max(MAX_LIST_FILTERS).optional(),
       })
       .strict(),
