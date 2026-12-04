@@ -5,7 +5,7 @@ import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import type { TaskService } from "../../tasks";
-import { manualRunRepository, pageTaskVisitRepository } from "../db";
+import { manualRunRepository, pageTaskVisitRepository, processRepository } from "../db";
 import type { CheckedManualProcess, CheckedPageStep, TriggerEvent } from "../domain";
 import type { PeoplePort } from "../ports";
 import { createPageTask, pageAssignee, type PageTaskRun } from "./pageTasks";
@@ -74,36 +74,33 @@ async function startEventRunIn(
   const { tasks } = dependencies;
   const runs = manualRunRepository(tx);
   const visits = pageTaskVisitRepository(tx);
-  // Processes first, then tasks, employees and the run, in the order a reset and a task's answer take them.
+  // The process, then employments, its task and the run, in the order a reset and a task's answer
+  // take them, so neither answers nor other events change the run until this one commits; a
+  // reused definition comes without the lock.
   const definition = await retainDefinition(tx, process);
+  await processRepository(tx).lockProcess(definition.processId);
+  await dependencies.employees.trusted(tx).holdWrites();
   const current = await visits.findRunInProgress(
     definition.processId,
     start.recordType,
     start.recordId,
   );
-  if (current?.taskId) await tasks.lockInTransaction(tx, [current.taskId]);
-  await dependencies.employees.trusted(tx).holdWrites();
-  if (current) {
-    const locked = await runs.lockRun(current.id);
-    // Answered or ended while its task was being locked: the answer decided where it goes.
-    const open = await visits.findRunInProgress(
-      definition.processId,
-      start.recordType,
-      start.recordId,
-    );
-    const taskId = open?.id === current.id ? open.taskId : null;
-    if (!locked || !taskId || taskId !== current.taskId) {
-      return { outcome: "assignee_kept", runId: current.id };
-    }
-    return reassignOpenPage(
-      dependencies,
-      tx,
-      process,
-      { id: current.id, ...locked },
-      { ...open!, taskId },
-    );
+  if (!current) return insertEventRun(dependencies, tx, process, definition, start);
+  if (current.taskId) await tasks.lockInTransaction(tx, [current.taskId]);
+  const locked = await runs.lockRun(current.id);
+  if (!locked || !current.taskId) return { outcome: "assignee_kept", runId: current.id };
+  // The employee the record is about may have changed with the event, as a job's driver does.
+  const subject = await subjectOf(dependencies, tx, locked);
+  if (subject.subjectEmployeeId !== locked.subjectEmployeeId) {
+    await runs.setSubject(current.id, subject);
   }
-  return insertEventRun(dependencies, tx, process, definition, start);
+  return reassignOpenPage(
+    dependencies,
+    tx,
+    process,
+    { id: current.id, ...locked, ...subject },
+    { ...current, taskId: current.taskId },
+  );
 }
 
 /** Starts the run about the record, its first page a task for its assignee; none for nobody. */

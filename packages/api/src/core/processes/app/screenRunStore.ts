@@ -9,7 +9,12 @@ import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { TaskService } from "../../tasks";
-import { manualRunRepository, pageTaskVisitRepository, type StoredManualRun } from "../db";
+import {
+  manualRunRepository,
+  pageTaskVisitRepository,
+  type RunToEnd,
+  type StoredManualRun,
+} from "../db";
 import {
   actionVisitBytesOf,
   type CheckedManualProcess,
@@ -86,13 +91,19 @@ const PERSON_LEFT_REASON = "The person left the process before its end.";
 export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): ScreenRunStore {
   const { transact, now } = dependencies;
   const actions = createScreenRunActions(dependencies);
-  const cancel = (tx: Tx, ids: readonly string[]) =>
-    manualRunRepository(tx).cancelRuns(
+  const cancel = async (tx: Tx, toEnd: readonly RunToEnd[]) => {
+    const taskIds = toEnd.flatMap(({ taskId }) => (taskId ? [taskId] : []));
+    const tasks = await dependencies.tasks.readTasksInTransaction(tx, taskIds);
+    const waiting = new Set(tasks.filter(({ status }) => status === "to_do").map(({ id }) => id));
+    // A run whose task is still to do waits for its assignee; one whose task is gone, with its assignee, ends.
+    const ids = toEnd.filter(({ taskId }) => !taskId || !waiting.has(taskId)).map(({ id }) => id);
+    return manualRunRepository(tx).cancelRuns(
       ids,
       now(),
       "cancelled_because_person_left",
       PERSON_LEFT_REASON,
     );
+  };
   return {
     ...createEventRunStore(dependencies),
     storeChange: async (ctx, process, change) => {
@@ -121,7 +132,10 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
         throw error;
       }
     },
-    cancelLeftRuns: async (ids) => (ids.length === 0 ? [] : transact((tx) => cancel(tx, ids))),
+    cancelLeftRuns: async (ids) =>
+      ids.length === 0
+        ? []
+        : transact(async (tx) => cancel(tx, await manualRunRepository(tx).lockLeftRuns(ids))),
     cancelIdleRuns: () =>
       transact(async (tx) => {
         const idle = await manualRunRepository(tx).lockIdleRuns(
@@ -161,15 +175,20 @@ async function storeChangeIn(
   change: PlannedChange,
 ): Promise<StoredChange> {
   const { now } = dependencies;
-  // The task first, as its other changes lock it before its run.
-  if (change.answeredTaskId) await markAnswered(dependencies, tx, ctx, change.answeredTaskId);
+  const employees = dependencies.employees.trusted(tx);
+  if (change.answeredTaskId) {
+    // Its process, as a workspace reset takes processes before tasks and employments; then
+    // employments, as a deletion takes them before its employees' tasks; then the task, then the run.
+    await manualRunRepository(tx).holdProcess(`${process.moduleId}/${process.key}`);
+    await employees.holdWrites();
+    await markAnswered(dependencies, tx, ctx, change.answeredTaskId);
+  }
   // Before employee writes, in the order a workspace reset takes processes, then employments.
   const definition = change.stored ? null : await retainDefinition(tx, process);
-  const givesTask =
-    change.next !== null && (change.next.step.assignee !== null || change.answeredTaskId !== null);
+  const givesTask = change.next !== null && change.next.step.assignee !== null;
   // A first save names employees, as actions and tasks may, whose deletion takes this lock before their rows.
-  if (!change.stored || change.actions.length > 0 || givesTask) {
-    await dependencies.employees.trusted(tx).holdWrites();
+  if (!change.answeredTaskId && (!change.stored || change.actions.length > 0 || givesTask)) {
+    await employees.holdWrites();
   }
   const runs = manualRunRepository(tx);
   const { run, starterEmployeeId } = definition

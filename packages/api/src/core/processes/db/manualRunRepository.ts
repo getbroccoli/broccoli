@@ -1,4 +1,4 @@
-import { and, eq, lt, max, not, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, max, sql } from "drizzle-orm";
 import { anyOf, ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
 import type { ProcessDeclaration } from "@broccoli/sdk/processes";
@@ -19,6 +19,11 @@ export interface ManualRunRepository {
     name: string;
     definition: unknown;
   }): Promise<{ processId: string; versionId: string }>;
+  /**
+   * Holds the manual process keyed `<moduleId>/<key>` until the transaction ends, so a workspace
+   * reset and an event moving its tasks wait; others that hold it go on together.
+   */
+  holdProcess(key: string): Promise<void>;
   insertRun(run: NewManualRun): Promise<void>;
   insertVisits(runId: string, visits: readonly NewVisit[]): Promise<void>;
   /** The run, locked until the transaction ends, so its results take turns; null when it is not stored. */
@@ -30,7 +35,12 @@ export interface ManualRunRepository {
     subject: { recordType: string; recordId: string; subjectEmployeeId: string | null },
   ): Promise<void>;
   finishRun(id: string, at: Date): Promise<void>;
-  /** Cancels the runs among these a person started that are in progress and wait for nobody's task; returns their ids. */
+  /**
+   * The runs among these a person started that are in progress, locked until the transaction ends,
+   * each with its open visit's task read after any save that held the run.
+   */
+  lockLeftRuns(ids: readonly string[]): Promise<RunToEnd[]>;
+  /** Cancels the runs among these a person started that are in progress; returns their ids. */
   cancelRuns(
     ids: readonly string[],
     at: Date,
@@ -40,16 +50,21 @@ export interface ManualRunRepository {
   /** Cancels the run if in progress, whatever its open visit waits for. */
   cancelRun(id: string, at: Date, cause: CancelCause, reason: string): Promise<void>;
   /**
-   * The ids of runs a person started, in progress and waiting for nobody's task, whose latest visit is older than `before`, locked until the
-   * transaction ends, so a save that held one and added a visit keeps it out; a run another
-   * transaction holds is skipped.
+   * As `lockLeftRuns`, the runs a person started whose latest visit is older than `before`, so a
+   * save that held one and added a visit keeps it out; a run another transaction holds is skipped.
    */
-  lockIdleRuns(before: Date): Promise<string[]>;
+  lockIdleRuns(before: Date): Promise<RunToEnd[]>;
   /**
    * The run with its process key and stored definition and its visits in order, in one snapshot;
    * null when not stored, or not started by `startedByUserId` when that is given.
    */
   readRun(id: string, startedByUserId: string | null): Promise<StoredManualRun | null>;
+}
+
+/** A run that may end, with the task its open visit waits for, if any. */
+export interface RunToEnd {
+  id: string;
+  taskId: string | null;
 }
 
 /** A run a person started, or one an event started about its record, which has no person. */
@@ -102,9 +117,6 @@ export interface StoredManualRun {
     taskId: string | null;
   }[];
 }
-
-/** The run's open visit holds a task, so it waits for that task's assignee, not its starter. */
-const waitsForTask = sql`exists (select 1 from ${runVisits} where ${runVisits.runId} = ${processRuns.id} and ${runVisits.result} is null and ${runVisits.taskId} is not null)`;
 
 /** Schema version of a manual process's stored definition, which only manual processes read. */
 const MANUAL_DEFINITION_SCHEMA_VERSION = 1;
@@ -167,6 +179,14 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
       await orm.insert(runVisits).values(visits.map((visit) => ({ runId, ...visit })));
     },
 
+    async holdProcess(key) {
+      await orm
+        .select({ id: processes.id })
+        .from(processes)
+        .where(eq(processes.key, key))
+        .for("share");
+    },
+
     async lockRun(id) {
       const [run] = await orm
         .select({
@@ -221,7 +241,6 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
             anyOf(processRuns.id, ids),
             eq(processRuns.startCause, "started_by_person"),
             eq(processRuns.status, "in_progress"),
-            not(waitsForTask),
           ),
         )
         .returning({ id: processRuns.id });
@@ -245,7 +264,6 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
             and(
               eq(processRuns.startCause, "started_by_person"),
               eq(processRuns.status, "in_progress"),
-              not(waitsForTask),
               among && anyOf(processRuns.id, among),
             ),
           )
@@ -263,7 +281,27 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
         .for("update", { skipLocked: true });
       if (locked.length === 0) return [];
       // Read again once locked: a save that held a lock may have added a visit meanwhile.
-      return idle(locked.map(({ id }) => id));
+      return openTasksOf(orm, await idle(locked.map(({ id }) => id)));
+    },
+
+    async lockLeftRuns(ids) {
+      if (ids.length === 0) return [];
+      const locked = await orm
+        .select({ id: processRuns.id })
+        .from(processRuns)
+        .where(
+          and(
+            anyOf(processRuns.id, ids),
+            eq(processRuns.startCause, "started_by_person"),
+            eq(processRuns.status, "in_progress"),
+          ),
+        )
+        .for("update");
+      // A fresh statement, which sees the visit a save that held the run added.
+      return openTasksOf(
+        orm,
+        locked.map(({ id }) => id),
+      );
     },
 
     async readRun(id, startedByUserId) {
@@ -300,4 +338,16 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
       return run ? { ...run, definition: run.definition as ProcessDeclaration } : null;
     },
   };
+}
+
+/** Each run's open visit's task, or null when its open page goes to its starter. */
+async function openTasksOf(orm: Orm, ids: readonly string[]): Promise<RunToEnd[]> {
+  if (ids.length === 0) return [];
+  const open = await orm
+    .select({ id: runVisits.runId, taskId: runVisits.taskId })
+    .from(runVisits)
+    // Action visits keep no result either, but only a page's visit holds a task.
+    .where(and(anyOf(runVisits.runId, ids), isNull(runVisits.result), isNotNull(runVisits.taskId)));
+  const tasks = new Map(open.map(({ id, taskId }) => [id, taskId]));
+  return ids.map((id) => ({ id, taskId: tasks.get(id) ?? null }));
 }
