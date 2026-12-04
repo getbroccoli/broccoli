@@ -1,3 +1,5 @@
+import { todayInLondon } from "@broccoli/sdk/dates";
+import { seedJob } from "@broccoli/module-fleet/testing";
 import {
   closeScreenRun,
   counts,
@@ -17,8 +19,9 @@ fleetTest(
     await env.seed.owner();
     const ana = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
     const orm = databaseFor(env);
-    const jobA = "00000000-0000-4000-8000-00000000000a";
-    const jobB = "00000000-0000-4000-8000-00000000000b";
+    const date = todayInLondon();
+    const jobA = await seedJob(orm, { reference: "J-1", date });
+    const jobB = await seedJob(orm, { reference: "J-2", date });
     const before = await counts(orm);
 
     const { screenRun, error } = await startScreenRun(ana.browser);

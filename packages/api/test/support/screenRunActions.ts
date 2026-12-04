@@ -172,23 +172,12 @@ export function screenRunProcess(
     },
   };
   const registrations = { "test.note": note, "test.create": create, ...actions };
+  const declarations = processes ?? [{ ...dispatch, subject: { recordType: "example" }, steps }];
   const module = {
     id: "example",
     dependsOn: [],
     recordTypes,
-    processes: processes ?? [{ ...dispatch, subject: { recordType: "example" }, steps }],
-    pages: pages ?? [
-      board({
-        type: "RecordList",
-        props: { recordType: "example", columns: ["title"], selection: { $bindState: "/picked" } },
-      }),
-      {
-        id: "review",
-        title: "Review",
-        catalog: board().catalog,
-        spec: { root: "back", elements: { back: { type: "Button", props: { label: "Back" } } } },
-      },
-    ],
+    ...(pages ? { processes: declarations, pages } : examplePages(declarations)),
   };
   const service = createManualProcessService({
     orm,
@@ -227,5 +216,48 @@ export function screenRunProcess(
     answer,
     openReview,
     read: (id: string) => service.readManualProcessRun(ctx, id),
+  };
+}
+
+/** The shared fixture pages, with a separate result control for each step in a hand-off. */
+function examplePages(processes: readonly ProcessDeclaration[]) {
+  const pages = [examplePage("board", "board"), examplePage("review", "review")];
+  const declarations = processes.map((process) => {
+    if (!process.steps.some((step) => step.kind === "page" && step.assignee)) return process;
+    const steps = process.steps.map((step) => {
+      if (step.kind !== "page" || (step.page !== "board" && step.page !== "review")) return step;
+      const code = step.results?.[0];
+      if (!code) return step;
+      const id = `${process.key}-${step.key}`;
+      pages.push(examplePage(step.page, id, code));
+      return { ...step, page: id };
+    });
+    return { ...process, steps };
+  });
+  return { processes: declarations, pages };
+}
+
+function examplePage(template: "board" | "review", id: string, code?: string): PageDeclaration {
+  const result = code && { action: "result", params: { code } };
+  if (template === "board") {
+    return {
+      ...board({
+        type: "RecordList",
+        props: { recordType: "example", columns: ["title"], selection: { $bindState: "/picked" } },
+        ...(result && { on: { select: result } }),
+      }),
+      id,
+    };
+  }
+  const button = {
+    type: "Button",
+    props: { label: code ?? "Back" },
+    ...(result && { on: { press: result } }),
+  };
+  return {
+    id,
+    title: "Review",
+    catalog: board().catalog,
+    spec: { root: "back", elements: { back: button } },
   };
 }

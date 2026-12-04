@@ -35,4 +35,9 @@ test("retains a new version of the same process when its definition changes", as
   expect(next.versionId).not.toBe(first.versionId);
 });
 
-const process = { key: "example/dispatch", name: "Dispatch", definition: dispatch };
+const process = {
+  key: "example/dispatch",
+  name: "Dispatch",
+  definition: dispatch,
+  valueBindings: {},
+};

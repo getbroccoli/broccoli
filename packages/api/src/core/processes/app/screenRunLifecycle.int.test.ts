@@ -126,7 +126,7 @@ test("reads a stored run after its module is no longer built", async ({ orm, see
     process: { id: "example/dispatch", moduleId: "example", key: "dispatch" },
     status: "in_progress",
     visits: [
-      { visit: 1, stepKey: "pick", result: "open", values: { person: person.user!.employeeId } },
+      { visit: 1, stepKey: "pick", result: "open", values: { person: null } },
       { visit: 2, stepKey: "review", result: "save", values: {} },
       { visit: 3, stepKey: "save", result: null, values: {} },
       { visit: 4, stepKey: "pick", result: null, values: {} },

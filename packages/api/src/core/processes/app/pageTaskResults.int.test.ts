@@ -105,9 +105,9 @@ test("answering finishes the task and run, recording the action as the assignee"
   expect(await run.read(id)).toMatchObject({
     status: "finished",
     visits: [
-      { stepKey: "pick" },
+      { stepKey: "pick", values: { person: run.subject } },
       { stepKey: "review" },
-      { visit: 3, result: "finish", values: { person: holder.employeeId } },
+      { visit: 3, result: "finish", values: { person: null } },
       { visit: 4, stepKey: "save" },
     ],
   });
