@@ -29,6 +29,7 @@ import {
 } from "./pageSteps";
 import { actionProblem } from "./actionParams";
 import { fieldsOfRule } from "./assigneeRule";
+import { assigneeRuleSchema } from "./definitionSchema";
 import type { TriggeringEvents } from "./eventTrigger";
 import { conditionWithToday, usesToday } from "./withToday";
 
@@ -262,6 +263,9 @@ function assigneeProblem(
     return triggerKind === "on_event"
       ? "needs an assignee, as a process started on an event has nobody running it"
       : null;
+  }
+  if (!assigneeRuleSchema.safeParse(assignee).success) {
+    return "has an assignee rule the engine does not know";
   }
   const fields = fieldsOfRule(assignee);
   if (fields.length === 0) return null;

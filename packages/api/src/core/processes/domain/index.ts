@@ -10,6 +10,7 @@ export { dueTriggerDate } from "./recordDateTrigger";
 export {
   eventAboutRecord,
   type EventStart,
+  matchDeclaredEventStarts,
   matchEventStarts,
   type TriggerEvent,
   type TriggeringEventRegistration,

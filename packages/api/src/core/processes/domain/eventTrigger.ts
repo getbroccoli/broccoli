@@ -31,9 +31,30 @@ export function matchEventStarts<Event extends TriggerEvent>(
   events: readonly Event[],
   triggeringEvents: TriggeringEvents,
 ): EventStart<Event>[] {
+  return matchStarts(processes, events, triggeringEvents, false);
+}
+
+/**
+ * As `matchEventStarts`, for processes modules declare: a filter on a list field, such as an
+ * update's changed fields, matches when any of its items is listed.
+ */
+export function matchDeclaredEventStarts<Event extends TriggerEvent>(
+  processes: readonly { processId: string; trigger: ProcessDefinition["trigger"] }[],
+  events: readonly Event[],
+  triggeringEvents: TriggeringEvents,
+): EventStart<Event>[] {
+  return matchStarts(processes, events, triggeringEvents, true);
+}
+
+function matchStarts<Event extends TriggerEvent>(
+  processes: readonly { processId: string; trigger: ProcessDefinition["trigger"] }[],
+  events: readonly Event[],
+  triggeringEvents: TriggeringEvents,
+  listsMatchAnyItem: boolean,
+): EventStart<Event>[] {
   return events.flatMap((event) =>
     processes.flatMap(({ processId, trigger }) =>
-      trigger.kind === "on_event" && isTriggeredBy(trigger, event)
+      trigger.kind === "on_event" && isTriggeredBy(trigger, event, listsMatchAnyItem)
         ? startsOf(processId, event, triggeringEvents[event.type])
         : [],
     ),
@@ -49,19 +70,19 @@ export function eventAboutRecord(
   return { id, type, payload: triggeringEvents[type]!.payloadFor(payload, recordId) };
 }
 
-/** Whether the event starts the trigger; a list field matches on any of its values. */
-export function isTriggeredBy(
-  trigger: Pick<EventTrigger, "event" | "when">,
+function isTriggeredBy(
+  trigger: EventTrigger,
   { type, payload }: TriggerEvent,
+  listsMatchAnyItem: boolean,
 ): boolean {
   if (type !== trigger.event) return false;
   if (!trigger.when) return true;
   const { when } = trigger;
   const value = (payload as Record<string, unknown>)[when.field] ?? null;
-  const values = (Array.isArray(value) ? value : [value]) as (string | null)[];
+  const values = (listsMatchAnyItem && Array.isArray(value) ? value : [value]) as (string | null)[];
   return "in" in when
-    ? values.some((each) => when.in.includes(each))
-    : !values.some((each) => when.notIn.includes(each));
+    ? values.some((item) => when.in.includes(item))
+    : !values.some((item) => when.notIn.includes(item));
 }
 
 function startsOf<Event extends TriggerEvent>(
