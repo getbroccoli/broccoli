@@ -49,7 +49,7 @@ export function parsePageSpec(input: unknown): PageSpecParse {
   const spec = { root, elements: parsed };
   const problem =
     missingChild(parsed) ??
-    sharedChild(parsed) ??
+    repeatedChild(parsed) ??
     nestingProblem(root, parsed) ??
     structuralProblem(spec);
   return problem ? refused(problem) : { spec, problem: null };
@@ -105,26 +105,25 @@ function missingChild(elements: Record<string, PageElement>): string | null {
   return null;
 }
 
-/**
- * The first element named as a child more than once: a shared child would multiply what startup
- * walks and the browser draws past the element limit.
- */
-function sharedChild(elements: Record<string, PageElement>): string | null {
-  const named = new Set<string>();
-  for (const { children } of Object.values(elements)) {
-    for (const child of children) {
-      if (named.has(child)) return `element ${child} is a child of more than one element.`;
-      named.add(child);
-    }
+/** The first parent naming one child twice: json-render keys a parent's rendered children by element key. */
+function repeatedChild(elements: Record<string, PageElement>): string | null {
+  for (const [key, { children }] of Object.entries(elements)) {
+    const repeated = children.find((child, index) => children.indexOf(child) !== index);
+    if (repeated !== undefined) return `element ${key} names child ${repeated} more than once.`;
   }
   return null;
 }
 
-/** Why the elements under the root nest too deep or in a cycle, or null. */
+/**
+ * Why the elements under the root nest too deep, in a cycle, or show more than the element limit,
+ * a child shared by two parents showing twice; null when none. The count stops the walk early.
+ */
 function nestingProblem(root: string, elements: Record<string, PageElement>): string | null {
+  let shown = 0;
   const walk = (key: string, path: readonly string[]): string | null => {
     if (path.includes(key)) return `element ${key} contains itself.`;
     if (path.length === MAX_DEPTH) return `nests elements more than ${MAX_DEPTH} deep.`;
+    if (++shown > MAX_ELEMENTS) return `shows more than ${MAX_ELEMENTS} elements.`;
     for (const child of elements[key]!.children) {
       const problem = walk(child, [...path, key]);
       if (problem) return problem;
