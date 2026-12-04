@@ -29,6 +29,7 @@ fleetTest("lists Dispatch in the signed-in employee's menu", async ({ env }) => 
           id: "acme.fleet/dispatch",
           moduleId: "acme.fleet",
           key: "dispatch",
+          layout: "FULL_SCREEN",
           menu: { label: "Dispatch", position: 10 },
         },
       ],
@@ -43,6 +44,15 @@ test("lists no manual processes without Fleet", async ({ env }) => {
   const response = await browser.graphql(menuQuery);
 
   expect(await response.json()).toEqual({ data: { manualProcesses: [] } });
+});
+
+fleetTest("opens Dispatch with its full-screen layout", async ({ env }) => {
+  await env.seed.owner();
+  const { browser } = await signInEmployee(env, "Sam");
+
+  const result = await startScreenRun(browser);
+
+  expect(result).toMatchObject({ screenRun: { process: { layout: "FULL_SCREEN" } }, error: null });
 });
 
 test("cannot start Dispatch without Fleet", async ({ env }) => {
@@ -225,7 +235,7 @@ fleetTest("keeps a screen run for its starter when someone else closes it", asyn
   expect(await closeScreenRun(sam.browser, id)).toEqual({ closedScreenRunId: id, error: null });
 });
 
-const menuQuery = "{ manualProcesses { id moduleId key menu { label position } } }";
+const menuQuery = "{ manualProcesses { id moduleId key layout menu { label position } } }";
 
 type BoardElement = { children: string[] } & (
   | { type: "Page" }
@@ -250,7 +260,7 @@ async function startScreenRun(
   const response = await browser.graphql(
     `mutation($input: ScreenRunStartInput!) {
     processes { startScreenRun(input: $input) {
-      screenRun { id process { id } page { stepKey title specJson } }
+      screenRun { id process { id layout } page { stepKey title specJson } }
       error { __typename ... on Error { message } }
     } }
   }`,
