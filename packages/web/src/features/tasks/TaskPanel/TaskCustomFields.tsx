@@ -69,6 +69,12 @@ export function TaskCustomFields({ task }: Props) {
     enableBeforeUnload: unsaved,
     withResolver: true,
   });
+  // A reason and a failed save belong to the edits they came with; with none left, both go.
+  useEffect(() => {
+    if (changed.length > 0) return;
+    setReason("");
+    reset();
+  }, [changed.length, reset]);
   // A save can finish while navigation is already waiting for the discard decision.
   useEffect(() => {
     if (blocker.status === "blocked" && changed.length === 0) blocker.proceed();
