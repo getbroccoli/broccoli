@@ -110,6 +110,20 @@ it("refuses a value whose path no list selects into", () => {
   );
 });
 
+it("refuses a step value selected only by a list unreachable from the page root", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Jobs today" }, children: [] },
+    jobs: { ...jobList, props: { ...jobList.props, selection: { $bindState: "/selected/jobId" } } },
+  };
+  const page = { ...board(), spec: { root: "page", elements } };
+
+  expect(() => checkManualProcesses([fleet({ pages: [page, job()] })])).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step board returns value jobId from /selected/jobId, which no list on page board selects into.",
+    ),
+  );
+});
+
 it("refuses a step value selected by lists of different record types", () => {
   const selection = { $bindState: "/selected/jobId" };
   const elements = {

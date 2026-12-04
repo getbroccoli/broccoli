@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
 
 import type { CheckedPageStep } from "./checkManualProcesses";
 import { createScreenRuns } from "./index";
@@ -51,6 +51,18 @@ it("drops the oldest of a user's runs when they open a 21st", () => {
   expect(runs.close("ana", second)).toBe(true);
 });
 
+it("drops the least recently used run when a 1001st user opens one", () => {
+  const runs = runsWithSequentialIds();
+  const first = runs.start(ana, steps, null).screenRunId;
+  const second = runs.start({ userId: "sam", employeeId: null }, steps, null).screenRunId;
+  for (let i = 3; i <= 1001; i++) {
+    runs.start({ userId: String(i), employeeId: null }, steps, null);
+  }
+
+  expect(runs.close("ana", first)).toBe(false);
+  expect(runs.close("sam", second)).toBe(true);
+});
+
 it("keeps another user's run when one user opens 21 runs", () => {
   const runs = runsWithSequentialIds();
   const samsRun = runs.start({ userId: "sam", employeeId: null }, steps, null).screenRunId;
@@ -76,6 +88,19 @@ it("opens the second visit with the selected job id in canonical form", () => {
       },
     },
   });
+});
+
+it("keeps a value named __proto__ as an own property of the visit's state", () => {
+  const runs = createScreenRuns(clock);
+  const name = "__proto__";
+  const values = { [name]: { path: "/selected/jobId", recordType: "acme.fleet.Job" } };
+  const { screenRunId } = runs.start(ana, [{ ...board, values }, job], null);
+  const result = runs.giveResult("ana", screenRunId, openJob);
+
+  assert(result.outcome === "visit_opened");
+  const boardValues = result.visit.state.steps.board!.values;
+  expect(Object.hasOwn(boardValues, name)).toBe(true);
+  expect(boardValues[name]).toBe("job-a");
 });
 
 it("opens the board again at visit three when the job gives Back", () => {
@@ -185,6 +210,17 @@ it("ends the run on a terminal result", () => {
     screenRunId,
   });
   expect(runs.close("ana", screenRunId)).toBe(false);
+});
+
+it("ends the run when a terminal result exceeds the retained size limit", () => {
+  const runs = createScreenRuns(clock);
+  const { screenRunId } = runs.start(ana, steps, null);
+  const state = { selected: { jobId: "JOB-" + "x".repeat(128 * 1024) } };
+
+  expect(runs.giveResult("ana", screenRunId, { visit: 1, result: "done", state })).toEqual({
+    outcome: "screen_run_ended",
+    screenRunId,
+  });
 });
 
 it("refuses to open visit 1001", () => {
