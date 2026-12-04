@@ -149,7 +149,7 @@ async function runActions(
 ): Promise<Map<number, string>> {
   const { now } = dependencies;
   const runs = manualRunRepository(tx);
-  const latestValues: Record<string, StepValues> = { ...change.latestValues };
+  let latestValues: Record<string, StepValues> = { ...change.latestValues };
   let subjectId = change.subjectId;
   const created = new Map<number, string>();
   for (const { visit, step } of change.actions) {
@@ -178,7 +178,8 @@ async function runActions(
       cause: { kind: "PROCESS_RUN_STEP", ref: `${change.screenRunId}/${visit}` },
     });
     const recordId = outcome?.createdRecord.recordId ?? null;
-    latestValues[step.key] = recordId ? { recordId } : {};
+    // A computed key, not an assignment, so a step keyed `__proto__` stays an own entry.
+    latestValues = { ...latestValues, [step.key]: recordId ? { recordId } : {} };
     if (recordId) created.set(visit, recordId);
     if (outcome && subjectId === null) {
       subjectId = recordId;
