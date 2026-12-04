@@ -86,7 +86,7 @@ interface OwnReading {
   readableIds(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
   /**
    * The ids among these whose records the caller may change now, such as an open task's for its
-   * holder and the person who asked; without it, its records are read-only through `access`.
+   * assignee and asker; without it, its records are read-only through `access`.
    */
   editableIds?(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
   /** The fields an editable record's update may change, by their input names; custom fields add theirs. */
