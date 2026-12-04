@@ -1,7 +1,7 @@
 import { and, eq, gte, isNull, or, type SQL, sql, type SQLWrapper } from "drizzle-orm";
 import { alias, type PgColumn, QueryBuilder } from "drizzle-orm/pg-core";
 import type { CalendarDate } from "@broccoli/sdk/dates";
-import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { anyOf, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 
 import { employments } from "./employmentsTable";
 
@@ -14,7 +14,11 @@ export interface EmploymentRepository {
   /** Each employee's start date: the start of their first employment, an unknown one counting first. */
   findStartDates(employeeIds: readonly string[]): Promise<Map<string, CalendarDate | null>>;
   /** The employees whose first employment starts from `from` to `until`, both included, with that date. */
-  findStartingBetween(from: CalendarDate, until: CalendarDate): Promise<Map<string, CalendarDate>>;
+  findStartingBetween(
+    from: CalendarDate,
+    until: CalendarDate,
+    employeeIds?: readonly string[],
+  ): Promise<Map<string, CalendarDate>>;
   /** Each employee's employments, oldest first, by employee id. */
   findPeriods(
     employeeIds: readonly string[],
@@ -77,11 +81,12 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
       return new Map(rows.map(({ employeeId, startDate }) => [employeeId, startDate]));
     },
 
-    findStartingBetween: async (from, until) => {
+    findStartingBetween: async (from, until, employeeIds) => {
       const firstStart = sql<CalendarDate>`min(${employments.startDate})`;
       const rows = await orm()
         .select({ employeeId: employments.employeeId, startDate: firstStart })
         .from(employments)
+        .where(employeeIds && anyOf(employments.employeeId, employeeIds))
         .groupBy(employments.employeeId)
         .having(sql`${firstStart} between ${from} and ${until}`);
       return new Map(rows.map(({ employeeId, startDate }) => [employeeId, startDate]));

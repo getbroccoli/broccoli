@@ -138,17 +138,18 @@ export function createCustomFields({
         const definitions = customFieldDefinitionRepository(tx);
         await definitions.lock();
         const before = await definitions.findAll();
-        checkDefinitionChanges({
-          declared,
-          stored: before,
-          moduleIds: modules.map(({ id }) => id),
-          fieldsWithValues: await sensitiveFieldsWithValues(tx, recordTypes, before, declared),
-        });
+        // First, so a field a process uses is not refused with advice to make it inactive.
         checkFieldsInUse({
           declared,
           stored: before,
           builtIn: processFieldsOf(recordTypes),
           uses: await processes.fieldsInUse(tx),
+        });
+        checkDefinitionChanges({
+          declared,
+          stored: before,
+          moduleIds: modules.map(({ id }) => id),
+          fieldsWithValues: await sensitiveFieldsWithValues(tx, recordTypes, before, declared),
         });
         await definitions.save(declared);
         return before;

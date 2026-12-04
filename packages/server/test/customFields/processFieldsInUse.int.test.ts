@@ -15,6 +15,7 @@ import type { Orm } from "@broccoli/sdk/db";
 import {
   ADMIN,
   accountOwner,
+  accountOwnerProcess,
   calendarDate,
   createJobRunner,
   createLogger,
@@ -71,6 +72,21 @@ test.for([
     expect(values.find(({ field }) => field.id === fieldId)?.value).toBe(value);
   },
 );
+
+test("names the published process when its assignee field declaration is removed", async ({
+  orm,
+}) => {
+  await loadedExampleFields(orm);
+  const { key } = await seedProcess(orm, { key: "follow_up", definition: accountOwnerProcess() });
+  const declarations = EXAMPLE_FIELDS.filter((field) => field.id !== accountOwner.field);
+
+  await expect(loadedExampleFields(orm, declarations)).rejects.toMatchObject({
+    name: "CustomFieldDefinitionsRefused",
+    moduleId: "example",
+    fieldId: accountOwner.field,
+    message: `Module example: custom field ${accountOwner.field} must stay active while process ${key} uses it.`,
+  });
+});
 
 test("keeps a field active when only the version of a run in progress uses it", async ({
   orm,

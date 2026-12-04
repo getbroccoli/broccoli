@@ -1,5 +1,5 @@
 import { and, eq, exists, inArray, or } from "drizzle-orm";
-import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import { anyOf, ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
 import { processes, processVersions } from "./processesTable";
 import { processRuns } from "./processRunsTable";
@@ -54,7 +54,8 @@ export function processVersionRepository(db: Orm | Tx): ProcessVersionRepository
           or(
             eq(processes.activeVersionId, processVersions.id),
             exists(runInProgress),
-            inArray(processVersions.id, [...pinnedIds]),
+            // One array parameter, however many starts are queued.
+            anyOf(processVersions.id, pinnedIds),
           ),
         );
     },

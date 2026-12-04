@@ -55,13 +55,11 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
       },
       // Custom fields add their date fields to these; core merges them in.
       dateFields: ["startDate"],
-      findByDateBetween: async (tx, { field, from, until, recordIds }) => {
+      findByDateBetween: (tx, { field, from, until, recordIds }) => {
         const ids = recordIds?.flatMap((id) => parseUuid(id) ?? []);
-        if (field !== "startDate") {
-          return employeeFieldValuesRepository(tx).findDatesBetween(field, { from, until, ids });
-        }
-        const dates = await employmentRepository(tx).findStartingBetween(from, until);
-        return ids ? new Map([...dates].filter(([id]) => ids.includes(id))) : dates;
+        return field === "startDate"
+          ? employmentRepository(tx).findStartingBetween(from, until, ids)
+          : employeeFieldValuesRepository(tx).findDatesBetween(field, { from, until, ids });
       },
     },
   };

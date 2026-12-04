@@ -101,7 +101,7 @@ No screen builds a process, so this adds one in the development database (`docke
 - [ ] The second person's task goes to their manager, or to the owner when they have none.
 - [ ] Running the job again adds no task.
 - [ ] Marking Renewal date inactive (`active: false` in `exampleFieldsModule.ts`) and restarting keeps `/readyz` unavailable, and the log names `qa_renewal` and the field. Put it back, restart, and the values are still there.
-- [ ] Finally, remove the process: `delete from processes where key = 'qa_renewal';`, after deleting its runs (`delete from process_runs where process_id = (select id from processes where key = 'qa_renewal');`).
+- [ ] Finally, remove the process with its tasks and runs: `delete from tasks where id in (select task_id from process_run_step_progress where run_id in (select id from process_runs where process_id = (select id from processes where key = 'qa_renewal')));`, then `delete from process_runs where process_id = (select id from processes where key = 'qa_renewal');` and `delete from processes where key = 'qa_renewal';`.
 
 ## Example off
 

@@ -58,12 +58,14 @@ test("accepts a task assignee field when the approval event is limited to tasks"
   expect(parseProcessDefinition(1, definition, catalog)).toEqual(definition);
 });
 
-test("refuses a task assignee field missing from one of the approval event's record types", () => {
-  const definition = approvalAssignedTo("assignee", ["task", "employee"]);
+test.for([
+  { types: ["task", "employee"], missing: "employee" },
+  { types: ["", "employee"], missing: "" },
+])("refuses the first type missing assignee in $types", ({ types, missing }) => {
+  const definition = approvalAssignedTo("assignee", types);
+  const parse = () => parseProcessDefinition(1, definition, catalog);
 
-  expect(() => parseProcessDefinition(1, definition, catalog)).toThrow(
-    new Error("Record type employee has no employee field assignee."),
-  );
+  expect(parse).toThrow(new Error(`Record type ${missing} has no employee field assignee.`));
 });
 
 test.for(["example.accountOwner", "assignee"])(

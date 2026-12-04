@@ -178,7 +178,8 @@ export function parseProcessDefinition(
     refuseOffsetBeyondLimit(offset);
   }
   const steps = parsed.steps.map((step) => withParsedParams(step, catalog));
-  refuseUnlistedEmployeeFields({ ...parsed, steps }, catalog);
+  // Actions read their fields from params as stored, the way the field-retirement check does.
+  refuseUnlistedEmployeeFields(parsed, catalog);
   return { ...parsed, steps };
 }
 
@@ -281,7 +282,8 @@ function refuseUnlistedEmployeeFields(
     const unlisted = types.find(
       (type) => !catalog.recordTypes[type]?.employeeFields?.includes(field),
     );
-    if (unlisted) throw new Error(`Record type ${unlisted} has no employee field ${field}.`);
+    if (unlisted !== undefined)
+      throw new Error(`Record type ${unlisted} has no employee field ${field}.`);
   }
 }
 
