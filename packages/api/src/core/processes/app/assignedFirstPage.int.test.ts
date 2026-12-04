@@ -67,7 +67,7 @@ test("another employee cannot resume or read the run or answer the manager's fir
   const run = await firstPageProcess(orm, seed);
   const other = await screenRunPerson(orm, seed, "other@example.com");
   const { endedScreenRunId: id } = await run.start();
-  assert.isString(id, "Starting the assigned page returns the stored run id");
+  assert(typeof id === "string", "Starting the assigned page returns the stored run id");
   const { needsYou } = await run.tasks.listMyTasks(run.manager);
   expect(needsYou).toHaveLength(1);
   await expect(run.service.resumeScreenRun(other, id)).rejects.toMatchObject({
@@ -95,7 +95,7 @@ test("the starter waits when resuming the first visit held by their manager", as
 }) => {
   const run = await firstPageProcess(orm, seed);
   const { endedScreenRunId: id } = await run.start();
-  assert.isString(id, "Starting the assigned page returns the stored run id");
+  assert(typeof id === "string", "Starting the assigned page returns the stored run id");
   expect(await run.service.resumeScreenRun(run.starter, id)).toEqual({
     screenRun: null,
     waiting: true,

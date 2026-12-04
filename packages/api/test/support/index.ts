@@ -1,5 +1,9 @@
 export { expect } from "vitest";
-export { createEmployeeSetupService, employeeDirectory } from "../../src/modules/employees";
+export {
+  createEmployeeSetupService,
+  createPeopleAdapter,
+  employeeDirectory,
+} from "../../src/modules/employees";
 // Raw employee writes, for tests that order them against another module's locks.
 export {
   employeeRepository,

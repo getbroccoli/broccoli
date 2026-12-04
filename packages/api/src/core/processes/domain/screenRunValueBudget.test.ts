@@ -44,6 +44,7 @@ const ana = { userId: "ana", employeeId: null };
 const selection = { path: "/picked", recordType: "acme.fleet.Job", selected: true } as const;
 const board: CheckedPageStep = {
   key: "board",
+  assignee: null,
   page: {
     title: "Jobs",
     spec: {

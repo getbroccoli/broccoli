@@ -8,6 +8,7 @@ import {
   SYSTEM,
   calendarDate,
   createLogger,
+  createPeopleAdapter,
   employeesHandle,
   expect,
   expectBlockedBy,
@@ -16,6 +17,7 @@ import {
   saveStep,
   screenRunPerson,
   screenRunProcess,
+  taskService,
   test,
 } from "#test/support";
 import { processRepository } from "../db";
@@ -26,7 +28,11 @@ test("finishes a stored run on a terminal page result", async ({ orm, seed }) =>
   const run = screenRunProcess(orm, await screenRunPerson(orm, seed));
   const id = await run.openReview();
   await run.answer(id, 2, "save");
-  expect(await run.answer(id, 4, "finish")).toEqual({ endedScreenRunId: id, screenRun: null });
+  expect(await run.answer(id, 4, "finish")).toEqual({
+    endedScreenRunId: id,
+    screenRun: null,
+    nextTaskId: null,
+  });
   const stored = await run.read(id);
   expect(stored?.status).toBe("finished");
   expect(stored?.visits.at(-1)).toMatchObject({ visit: 4, result: "finish" });
@@ -106,7 +112,10 @@ test("answers a save whose cancel after commit fails, keeping its change", async
   const { edges } = await recordHistory.read(orm, "example", EXAMPLE_RECORD.recordId, {});
   expect(edges).toMatchObject([{ node: { cause: { kind: "PROCESS_RUN_STEP", ref: `${id}/3` } } }]);
   expect(await processRepository(orm).findRun(id)).toMatchObject({ status: "in_progress" });
-  expect(answer).toEqual({ status: "fulfilled", value: { screenRun: null, endedScreenRunId: id } });
+  expect(answer).toEqual({
+    status: "fulfilled",
+    value: { screenRun: null, endedScreenRunId: id, nextTaskId: null },
+  });
 });
 
 test("reads a stored run after its module is no longer built", async ({ orm, seed, transact }) => {
@@ -114,12 +123,16 @@ test("reads a stored run after its module is no longer built", async ({ orm, see
   const run = screenRunProcess(orm, person);
   const id = await run.openReview();
   await run.answer(id, 2, "save");
+  const employees = employeesHandle(orm);
   const rebuilt = createManualProcessService({
     orm,
     transact,
     processes: [],
     actions: {},
-    employees: employeesHandle(orm),
+    employees,
+    people: createPeopleAdapter({ employees }),
+    tasks: taskService(orm, { transact }),
+    triggeringEvents: {},
     recordTypes: () => ({}),
     logger: createLogger("silent"),
   });

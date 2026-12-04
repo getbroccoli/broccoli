@@ -298,6 +298,7 @@ const openJob = { visit: 1, result: "open", state: { selected: { jobId: "JOB-A" 
 const back = { visit: 2, result: "back", state: {} };
 const board: CheckedPageStep = {
   key: "board",
+  assignee: null,
   page: {
     title: "Jobs",
     spec: {
@@ -310,6 +311,7 @@ const board: CheckedPageStep = {
 };
 const job: CheckedPageStep = {
   key: "job",
+  assignee: null,
   page: {
     title: "Job",
     spec: {

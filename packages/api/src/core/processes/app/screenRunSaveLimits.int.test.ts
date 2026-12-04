@@ -3,12 +3,14 @@ import { z } from "zod";
 import {
   boardStep,
   createLogger,
+  createPeopleAdapter,
   dispatch,
   employeesHandle,
   expect,
   fleet,
   screenRunPerson,
   screenRunProcess,
+  taskService,
   test,
 } from "#test/support";
 import { processRepository } from "../db";
@@ -33,12 +35,16 @@ test.for(["terminal", "continuing"] as const)(
     };
     const module = fleet({ processes: [{ ...dispatch, steps: [board, save] }] });
     const actions = { "test.save": { params: z.object({}), run: () => Promise.resolve() } };
+    const employees = employeesHandle(orm);
     const service = createManualProcessService({
       orm,
       transact,
       actions,
       processes: checkManualProcesses([module], actions),
-      employees: employeesHandle(orm),
+      employees,
+      people: createPeopleAdapter({ employees }),
+      tasks: taskService(orm, { transact }),
+      triggeringEvents: {},
       logger: createLogger("silent"),
       recordTypes: () => module.recordTypes!,
     });

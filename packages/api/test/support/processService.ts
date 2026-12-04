@@ -156,14 +156,20 @@ export function afterCommitProcesses(
 /** The processes module's manifest over `processes`, with no manual processes, for its jobs and events. */
 export function processesManifest(processes: ProcessService, orm: Orm) {
   const logger = createLogger("silent");
+  const employees = employeesHandle(orm);
+  const transact = testTransactor(orm);
+  const tasks = taskService(orm, { transact });
   const manualProcesses = createManualProcessService({
     orm,
-    transact: testTransactor(orm),
+    transact,
     actions: {},
-    employees: employeesHandle(orm),
+    employees,
+    people: createPeopleAdapter({ employees }),
+    tasks,
+    triggeringEvents: {},
     processes: [],
     recordTypes: () => ({}),
     logger,
   });
-  return processesModule({ logger, processes, manualProcesses });
+  return processesModule({ logger, processes, manualProcesses, tasks });
 }
