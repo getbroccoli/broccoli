@@ -4,8 +4,6 @@
 
 ```ts
 
-import { UIElement } from '@json-render/core';
-import { VisibilityCondition } from '@json-render/core';
 import { z } from 'zod';
 
 // @public
@@ -60,8 +58,6 @@ export type PageComponent = keyof typeof PAGE_CATALOG;
 // @public
 export type PageElement = {
     children: string[];
-    visible?: VisibilityCondition;
-    repeat?: UIElement["repeat"];
 } & ({
     type: "Page";
     props: {
@@ -101,6 +97,29 @@ export type PageSpecParse = {
 
 // @public
 export function parsePageSpec(input: unknown): PageSpecParse;
+
+// @public
+export interface PortFilter {
+    // (undocumented)
+    contains?: string;
+    // (undocumented)
+    equalsJson?: unknown;
+    // (undocumented)
+    field: string;
+    // (undocumented)
+    fromJson?: unknown;
+    // (undocumented)
+    inJson?: unknown[];
+    // (undocumented)
+    isEmpty?: boolean;
+    // (undocumented)
+    isMe?: boolean;
+    // (undocumented)
+    toJson?: unknown;
+}
+
+// @public
+export function portFilterOf(input: RecordListFilter): PortFilter;
 
 // @public
 export type RecordListFilter = z.infer<typeof recordListFilterSchema>;

@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { ListDashes, LockSimple, WarningCircle } from "@phosphor-icons/react";
 import type { ComponentRenderProps } from "@json-render/react";
-import type { RecordListProps } from "@broccoli/web-sdk/pages";
+import { portFilterOf, type RecordListProps } from "@broccoli/web-sdk/pages";
 import { Button, DataTable, type DataTableColumn, TableState } from "@broccoli/web-sdk/ui";
 import { useState } from "react";
 
@@ -9,7 +9,6 @@ import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/
 import { t } from "@/i18n";
 
 import { FieldValue, type ListField } from "./FieldValue";
-import { portFilterOf } from "./portFilterOf";
 import { useLinkedLabels } from "./useLinkedLabels";
 
 type Row = { id: string; values: Record<string, unknown> };

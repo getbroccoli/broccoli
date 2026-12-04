@@ -63,5 +63,5 @@ export {
   type CheckedManualProcess,
   type ManualProcessModule,
 } from "./checkManualProcesses";
-export { createScreenRuns, type ScreenRun, type ScreenRuns } from "./screenRuns";
+export { createScreenRuns, type ScreenRuns } from "./screenRuns";
 export { withToday } from "./withToday";

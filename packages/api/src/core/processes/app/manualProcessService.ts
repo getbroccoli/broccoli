@@ -6,7 +6,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
 
 import { createRecordPortService } from "../../records";
-import { type CheckedManualProcess, createScreenRuns, type ScreenRun, withToday } from "../domain";
+import { type CheckedManualProcess, createScreenRuns, withToday } from "../domain";
 
 /** Opens the manual processes modules declare as screen runs, which store nothing. */
 export interface ManualProcessService {
@@ -85,17 +85,21 @@ export function createManualProcessService({
         throw new ApplicationError("NOT_FOUND", "There is no such process.");
       }
       const { firstStep } = process;
-      const run = screenRuns.start({
-        moduleId: process.moduleId,
-        processKey: process.key,
-        stepKey: firstStep.key,
-        userId,
-        subject,
-      });
-      logger.info(screenRunLog(run), "Screen run started");
+      const id = screenRuns.start(userId);
+      logger.info(
+        {
+          screenRunId: id,
+          moduleId: process.moduleId,
+          processKey: process.key,
+          stepKey: firstStep.key,
+          userId,
+          recordType: subject?.recordType,
+        },
+        "Screen run started",
+      );
       const specJson = withToday(firstStep.page.spec, dateInLondon(now()));
       return {
-        id: run.id,
+        id,
         process: manualProcessOf(process),
         page: { stepKey: firstStep.key, title: firstStep.page.title, specJson },
       };
@@ -139,7 +143,7 @@ async function readableSubject(
   process: CheckedManualProcess,
   recordId: string | null,
   recordTypes: () => RecordTypeRegistry,
-): Promise<ScreenRun["subject"] | undefined> {
+): Promise<{ recordType: string; recordId: string } | null | undefined> {
   if (recordId === null) return null;
   const recordType = process.subjectRecordType as RecordType | null;
   if (!recordType) return undefined;
@@ -152,15 +156,4 @@ async function readableSubject(
     if (error instanceof ApplicationError && error.code === "FORBIDDEN") return undefined;
     throw error;
   }
-}
-
-function screenRunLog({ id, moduleId, processKey, stepKey, userId, subject }: ScreenRun) {
-  return {
-    screenRunId: id,
-    moduleId,
-    processKey,
-    stepKey,
-    userId,
-    recordType: subject?.recordType,
-  };
 }

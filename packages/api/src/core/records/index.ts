@@ -25,6 +25,7 @@ export {
   changeReasonSchema,
   checkRecordPorts,
   parseChangeReason,
+  parseRecordListArgs,
   permissionObjectOf,
   registrationOf,
   withPortReferences,

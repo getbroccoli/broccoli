@@ -1,9 +1,4 @@
-import {
-  type UIElement,
-  validateSpec,
-  type VisibilityCondition,
-  VisibilityConditionSchema,
-} from "@json-render/core";
+import { validateSpec } from "@json-render/core";
 import { z } from "zod";
 
 import { PAGE_CATALOG, type PageComponent, type RecordListProps } from "./pageCatalog";
@@ -15,11 +10,7 @@ export interface PageSpec {
 }
 
 /** One element of a page: a catalog component with its props and the keys of its children. */
-export type PageElement = {
-  children: string[];
-  visible?: VisibilityCondition;
-  repeat?: UIElement["repeat"];
-} & (
+export type PageElement = { children: string[] } & (
   | { type: "Page"; props: { title: string } }
   | { type: "Section"; props: { title?: string } }
   | { type: "Text"; props: { text: string } }
@@ -56,7 +47,11 @@ export function parsePageSpec(input: unknown): PageSpecParse {
     parsed[key] = result;
   }
   const spec = { root, elements: parsed };
-  const problem = missingChild(parsed) ?? nestingProblem(root, parsed) ?? structuralProblem(spec);
+  const problem =
+    missingChild(parsed) ??
+    sharedChild(parsed) ??
+    nestingProblem(root, parsed) ??
+    structuralProblem(spec);
   return problem ? refused(problem) : { spec, problem: null };
 }
 
@@ -70,14 +65,6 @@ const elementShape = z
     type: z.string(),
     props: z.unknown(),
     children: z.array(z.string()).default([]),
-    visible: VisibilityConditionSchema.optional(),
-    repeat: z
-      .object({
-        statePath: z.union([z.string(), z.object({ $item: z.string() }).strict()]),
-        key: z.string().optional(),
-      })
-      .strict()
-      .optional(),
   })
   .strict();
 
@@ -85,6 +72,11 @@ const elementShape = z
 function parseElement(key: string, element: unknown): PageElement | string {
   if (isRecord(element) && ("on" in element || "watch" in element)) {
     return "has an action, which pages do not offer yet.";
+  }
+  // Pages hold no state, so a repeat or a condition would never show.
+  if (isRecord(element) && "repeat" in element) return "repeats, which pages do not offer yet.";
+  if (isRecord(element) && "visible" in element) {
+    return "shows on a condition, which pages do not offer yet.";
   }
   if (containsComputed(element)) return "computes a value, which pages do not allow.";
   const shape = elementShape.safeParse(element);
@@ -113,6 +105,21 @@ function missingChild(elements: Record<string, PageElement>): string | null {
   return null;
 }
 
+/**
+ * The first element named as a child more than once: a shared child would multiply what startup
+ * walks and the browser draws past the element limit.
+ */
+function sharedChild(elements: Record<string, PageElement>): string | null {
+  const named = new Set<string>();
+  for (const { children } of Object.values(elements)) {
+    for (const child of children) {
+      if (named.has(child)) return `element ${child} is a child of more than one element.`;
+      named.add(child);
+    }
+  }
+  return null;
+}
+
 /** Why the elements under the root nest too deep or in a cycle, or null. */
 function nestingProblem(root: string, elements: Record<string, PageElement>): string | null {
   const walk = (key: string, path: readonly string[]): string | null => {
@@ -127,7 +134,7 @@ function nestingProblem(root: string, elements: Record<string, PageElement>): st
   return walk(root, []);
 }
 
-/** json-render's own structural check, for what the checks above leave, such as a repeat without children. */
+/** json-render's own structural check, for any rule of its own the checks above do not repeat. */
 function structuralProblem(spec: PageSpec): string | null {
   const issue = validateSpec(spec).issues.find(({ severity }) => severity === "error");
   if (!issue) return null;

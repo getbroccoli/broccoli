@@ -1,20 +1,7 @@
-/** A run of a manual process that someone opened: kept in memory, never stored, until it changes something. */
-export interface ScreenRun {
-  id: string;
-  moduleId: string;
-  processKey: string;
-  /** The step whose page shows now. */
-  stepKey: string;
-  /** The signed-in user who opened it, the only one who may act on it. */
-  userId: string;
-  /** The record it is about; null for one about whoever opened it. */
-  subject: { recordType: string; recordId: string } | null;
-}
-
-/** The screen runs people have open, in this process's memory. */
+/** The screen runs people have open, in this process's memory and never stored. */
 export interface ScreenRuns {
-  /** Keeps a new screen run in memory. */
-  start(run: Omit<ScreenRun, "id">): ScreenRun;
+  /** Opens a screen run for the user and returns its id; beyond 20 open runs, the user's oldest is dropped. */
+  start(userId: string): string;
   /** Drops the user's screen run; false when it is gone, idle for a day, or someone else's. */
   close(userId: string, id: string): boolean;
 }
@@ -22,26 +9,43 @@ export interface ScreenRuns {
 /** How long a screen run may stay idle before it is dropped. */
 const SCREEN_RUN_IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
 
-/** Screen runs, each dropped once closed or idle for a day, so leaving a page never needs a close. */
+/** Most screen runs one user keeps open, as one per open tab; more go oldest first, bounding the memory. */
+const MAX_OPEN_SCREEN_RUNS_PER_USER = 20;
+
+/** Screen runs, each dropped once closed, idle for a day or crowded out, so leaving a page never needs a close. */
 export function createScreenRuns(clock: { now: () => Date; newId: () => string }): ScreenRuns {
-  const open = new Map<string, { run: ScreenRun; lastActiveAt: number }>();
+  // In opening order, as nothing touches a run after it opens: the idle ones come first.
+  const open = new Map<string, { userId: string; openedAt: number }>();
+  const openByUser = new Map<string, Set<string>>();
+  const drop = (id: string) => {
+    const run = open.get(id);
+    if (!run) return false;
+    open.delete(id);
+    const ids = openByUser.get(run.userId)!;
+    ids.delete(id);
+    if (ids.size === 0) openByUser.delete(run.userId);
+    return true;
+  };
   const dropIdle = () => {
     const now = clock.now().getTime();
-    for (const [id, { lastActiveAt }] of open) {
-      if (now - lastActiveAt >= SCREEN_RUN_IDLE_LIMIT_MS) open.delete(id);
+    for (const [id, { openedAt }] of open) {
+      if (now - openedAt < SCREEN_RUN_IDLE_LIMIT_MS) return;
+      drop(id);
     }
   };
   return {
-    start(fields) {
+    start(userId) {
       dropIdle();
-      const run = { ...fields, id: clock.newId() };
-      open.set(run.id, { run, lastActiveAt: clock.now().getTime() });
-      return run;
+      const ids = openByUser.get(userId) ?? new Set<string>();
+      if (ids.size >= MAX_OPEN_SCREEN_RUNS_PER_USER) drop(ids.values().next().value!);
+      const id = clock.newId();
+      open.set(id, { userId, openedAt: clock.now().getTime() });
+      openByUser.set(userId, ids.add(id));
+      return id;
     },
     close(userId, id) {
       dropIdle();
-      if (open.get(id)?.run.userId !== userId) return false;
-      return open.delete(id);
+      return open.get(id)?.userId === userId && drop(id);
     },
   };
 }
