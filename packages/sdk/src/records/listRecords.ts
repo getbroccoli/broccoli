@@ -52,6 +52,7 @@ export function listRecords<Table extends PgTable>(
 export interface RecordListSource<Table extends PgTable> {
   db: Orm;
   table: Table;
+  /** A uuid column: cursors carry the id as a uuid. */
   id: AnyPgColumn;
   /** The title field's column, never null; `toRecord` returns its value as the title, which cursors hold. */
   title: AnyPgColumn;

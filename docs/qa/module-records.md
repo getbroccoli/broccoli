@@ -6,7 +6,7 @@ A manual check that screens' generic record queries list and read a module's rec
 
 1. In `packages/server/src/modules.ts`, add the fleet to the list `optionalModules` returns: `{ definition: fleetModule, migrations: fleetMigrations }`, imported from `@broccoli/module-fleet`.
 2. Start the stack on a fresh database (`pnpm dev --drop-db`) and explore the demo as in [QA setup](setup.md), so you are the demo's owner with seeded people.
-3. Pick two seeded people, Sam and Ben, and note their employee ids (the People page's panel URL holds them). Add sample trucks and jobs in the stack's Postgres (`docker compose exec postgres psql -U broccoli broccoli`):
+3. Pick two seeded people, Sam and Ben, and note their employee ids (the People page's panel URL holds them). Add sample trucks and jobs in the development database (`docker exec <dev postgres container> psql -U broccoli -d broccoli`):
 
    ```sql
    insert into fleet_trucks (plate) values ('ACME 1') returning id;
@@ -34,7 +34,7 @@ A manual check that screens' generic record queries list and read a module's rec
 ## As the owner
 
 - [ ] `{ recordTypes { recordType module label labelPlural titleField fields { name kind options { id label } to } } }` lists `acme.fleet.Job` and `acme.fleet.Truck`, module `acme.fleet`; Job's `truck` field links to `acme.fleet.Truck`, `status` has the options Planned, Driving and Done.
-- [ ] `{ records(recordType: "acme.fleet.Job") { edges { node { id title valuesJson } } pageInfo { hasNextPage } } }` returns J-1, J-2 and J-3 in that order, each value in its stored form (`date` as `2026-12-04`, `driver` an employee id, `truck` the truck's id or null).
+- [ ] `{ records(recordType: "acme.fleet.Job") { edges { node { id title valuesJson } } pageInfo { hasNextPage endCursor } } }` returns J-1, J-2 and J-3 in that order, each value in its stored form (`date` as `2026-12-04`, `driver` an employee id, `truck` the truck's id or null).
 - [ ] `first: 2` returns J-1 and J-2 with `hasNextPage: true`; passing its `endCursor` as `after` returns J-3 only.
 - [ ] `fields: ["status"]` limits `valuesJson` to `status`; `fields: ["nope"]` and `first: 101` are refused as invalid input naming the argument.
 - [ ] `recordsByIds(recordType: "acme.fleet.Job", ids: [...])` with J-3's, J-1's, a made-up uuid and `"x"` returns J-3 then J-1.

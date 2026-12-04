@@ -116,7 +116,7 @@ type Query {
   ): RecordChangeConnection!
   "The record types screens can list and read whose records the caller has any read grant on."
   recordTypes: [RecordTypeDescription!]!
-  "One page of a type's records the caller may read, by title then id."
+  "One page of a type's records the caller may read, by title then id. Refused when the caller has no read grant on the type."
   records(
     recordType: ID!
     "Only these fields in valuesJson; all of them when absent."
@@ -125,7 +125,7 @@ type Query {
     first: Int = 100
     after: String
   ): RecordRowConnection!
-  "The records among these ids the caller may read, in the order asked; missing and unreadable ones left out."
+  "The records among these ids the caller may read, each once, in the order first asked; malformed, missing and unreadable ids left out. Refused when the caller has no read grant on the type."
   recordsByIds(
     recordType: ID!
     ids: [ID!]!

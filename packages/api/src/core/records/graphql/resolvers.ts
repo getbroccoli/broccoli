@@ -104,6 +104,7 @@ export function createResolvers(
     RecordRow: {
       recordType: ({ recordType }) => publicRecordType(recordType),
       valuesJson: ({ values }) => values,
+      // shortcut: one query per record, as Employee.history; batch it when a list selects history.
       history: (row, { first, after }, context) =>
         reader.readHistory(context.getActor(), row.recordType, row.id, {
           first: first ?? undefined,
