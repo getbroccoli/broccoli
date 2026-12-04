@@ -1,8 +1,8 @@
 import { migratedRun } from "@broccoli/api/testing/globalSetup";
 
-import { testModules } from "./testModules";
+import { optionalModules } from "../../src/modules";
 
-// Every test database of the run has the test server's migrations.
+// The suites test the build with time off. The withoutTimeOff suite covers the other build.
 export default migratedRun(
-  testModules.flatMap(({ migrations }) => (migrations ? [migrations] : [])),
+  optionalModules({ timeOff: true }).flatMap(({ migrations }) => (migrations ? [migrations] : [])),
 );

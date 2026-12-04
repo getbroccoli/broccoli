@@ -1,6 +1,6 @@
 import { startServersWith } from "@broccoli/api/testing";
 
-import { testModules } from "./testModules";
+import { optionalModules } from "../../src/modules";
 
-// The suites test the build with time off, plus the example fleet. The withoutTimeOff suite covers the other build.
-startServersWith(testModules);
+// The suites test the build with time off. The withoutTimeOff suite covers the other build.
+startServersWith(optionalModules({ timeOff: true }));

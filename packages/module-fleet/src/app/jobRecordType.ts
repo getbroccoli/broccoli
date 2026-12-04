@@ -1,5 +1,6 @@
 import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
+import type { Employees } from "@broccoli/sdk/employees";
 import { listRecords, type PortRecord, type RecordTypeRegistration } from "@broccoli/sdk/records";
 
 import { fleetJobs, type Job, JOB_STATUSES, jobRepository } from "../db";
@@ -12,7 +13,7 @@ const JOB = "acme.fleet.job";
  * record about nobody, the jobs without a driver; listed and read through the record port, and
  * dated and staffed for processes.
  */
-export function jobRecordType(orm: Orm): RecordTypeRegistration {
+export function jobRecordType(orm: Orm, employees: Employees): RecordTypeRegistration {
   const jobs = jobRepository(orm);
   return {
     graphqlType: "RecordRow",
@@ -57,8 +58,11 @@ export function jobRecordType(orm: Orm): RecordTypeRegistration {
           ]),
         ),
       dateFields: ["date"],
-      findByDateBetween: (tx, { from, until, recordIds }) =>
-        jobRepository(tx).findDatesBetween(from, until, recordIds && jobIds(recordIds)),
+      findByDateBetween: async (tx, { from, until, recordIds }) => {
+        // Before the jobs, as deleting an employee takes employee writes before it clears their jobs' driver.
+        if (recordIds) await employees.trusted(tx).holdWrites();
+        return jobRepository(tx).findDatesBetween(from, until, recordIds && jobIds(recordIds));
+      },
       employeeFields: ["driver", "dispatcher"],
       readEmployees: async (tx, id) => {
         const [job] = await jobRepository(tx).findByIds(jobIds([id]));

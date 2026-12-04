@@ -4,10 +4,11 @@ import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
 
 import { fleetJobs } from "./fleetJobsTable";
 
-/** Reads jobs; the fleet has no writes yet, so nothing else. */
+/** Reads jobs, and deletes them all when the workspace resets; the fleet has no other writes yet. */
 export interface JobRepository {
   /** The jobs among these ids, only those `scope` reaches when given. */
   findByIds(ids: readonly string[], scope?: RecordScope): Promise<Job[]>;
+  deleteAll(): Promise<void>;
   /** Each job among `ids`, or every job, whose date falls between these days, inclusive: id → date; held until `tx` ends when `ids` are given. */
   findDatesBetween(
     from: CalendarDate,
@@ -32,6 +33,9 @@ export function jobRepository(db: Orm | Tx): JobRepository {
         .where(and(between(fleetJobs.date, from, until), ids && anyOf(fleetJobs.id, ids)));
       const rows = await (ids ? query.for("share") : query);
       return new Map(rows.map(({ id, date }) => [id, date as CalendarDate]));
+    },
+    deleteAll: async () => {
+      await ormOf(db).delete(fleetJobs);
     },
   };
 }

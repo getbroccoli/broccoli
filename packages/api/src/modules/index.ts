@@ -95,13 +95,16 @@ export interface OptionalModuleContribution extends ModuleManifest {
   recordTypes?: RecordTypeRegistry;
   /** The handles it offers the modules that depend on it, which get them under its id. */
   exports?: object;
-  parts?: {
-    setup: SetupPart;
-    demo: DemoPart;
-    reset: ResetPart;
-    termsPart: TermsPartPort;
-    agentTools: AgentToolPart;
-  };
+  /** Each part it has; a module may offer only some, such as a reset for its own tables. */
+  parts?: Partial<ModuleParts>;
+}
+
+interface ModuleParts {
+  setup: SetupPart;
+  demo: DemoPart;
+  reset: ResetPart;
+  termsPart: TermsPartPort;
+  agentTools: AgentToolPart;
 }
 
 /** A module's part of a workspace reset: what it locks first, and how it clears its data once the people are gone. */
@@ -185,7 +188,9 @@ export function createModules(
     })),
   );
   // What the optional modules the build runs add to the modules they extend.
-  const moduleParts = optionalModules.flatMap(({ parts }) => (parts ? [parts] : []));
+  const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
+    optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
+  const resets = partsOf("reset");
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
@@ -244,14 +249,14 @@ export function createModules(
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
   const deleteAllEmployees: typeof employeeSetup.deleteAllEmployees = async (ctx, tx) => {
     // Modules' locks first: turning time off on holds its policies while its allowances wait on employee rows.
-    for (const { reset } of moduleParts) await reset.lock(ctx, tx);
+    for (const reset of resets) await reset.lock(ctx, tx);
     // Then the processes: a run's start locks its process before it creates tasks.
     await processes.lockProcesses(ctx, tx);
     // Then the tasks: a task change can create tasks for employees before it commits.
     await tasks.lockTasks(ctx, tx);
     // Employees next: their assignments, allowances and ledger lines point at the policies.
     await employeeSetup.deleteAllEmployees(ctx, tx);
-    for (const { reset } of moduleParts) await reset.reset(ctx, tx);
+    for (const reset of resets) await reset.reset(ctx, tx);
     await processes.resetProcesses(ctx, tx);
     await tasks.resetTasks(ctx, tx);
   };
@@ -269,11 +274,11 @@ export function createModules(
     decisions: aiSettings.decisions,
     originalFileReader: aiSettings.originalFileReader,
     prepareDemoFill: createDemoFillService({
-      demoParts: moduleParts.map(({ demo }) => demo),
+      demoParts: partsOf("demo"),
       tasks,
     }).prepareDemoFill,
     invites,
-    setupParts: moduleParts.map(({ setup }) => setup),
+    setupParts: partsOf("setup"),
     deleteAllEmployees,
   });
   const manifests: BuiltInModuleManifest[] = [
@@ -291,9 +296,10 @@ export function createModules(
       ...core,
       mode: deployment.mode,
       invites,
-      termsParts: moduleParts.map(({ termsPart }) => termsPart),
+      termsParts: partsOf("termsPart"),
       customFields,
       profiles,
+      recordTypes: () => allRecordTypes,
     }),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),
@@ -303,7 +309,7 @@ export function createModules(
     mcpAgentsModule({
       ...core,
       tasks,
-      toolParts: moduleParts.map(({ agentTools }) => agentTools),
+      toolParts: partsOf("agentTools"),
     }),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),

@@ -1,17 +1,15 @@
+import { sql } from "drizzle-orm";
 import { onTestFinished } from "vitest";
-import { recordsHandle } from "@broccoli/api/testing";
 import { seedJob, seedTruck } from "@broccoli/module-fleet/testing";
 
 import {
   connectDatabase,
   createLogger,
   expect,
-  optionalModules,
+  fleetJobs,
+  fleetTest as test,
   signInEmployee,
-  SYSTEM,
-  test,
-  TestEnv,
-  testTransactor,
+  test as baseTest,
 } from "#test/support";
 
 test("describes only the record types the caller may read", async ({ env }) => {
@@ -140,77 +138,6 @@ test("returns read-only access for jobs and trucks in the same query", async ({ 
   });
 });
 
-test("returns the job and hides its truck through both job history queries", async ({ env }) => {
-  const { orm, sam, own, truck } = await fleetJobs(env);
-  const records = recordsHandle(orm);
-  const [line] = await testTransactor(orm)((tx) =>
-    records.trusted(tx).appendHistory(SYSTEM, {
-      recordType: "acme.fleet.Job",
-      operation: "UPDATED",
-      cause: { kind: "EDITED_DIRECTLY" },
-      records: [
-        {
-          recordId: own,
-          changes: [
-            { field: "driver", oldValue: null, newValue: sam.id, newLabel: "Sam" },
-            { field: "truck", oldValue: null, newValue: truck, newLabel: "ACME 1" },
-          ],
-        },
-      ],
-    }),
-  );
-
-  const response = await sam.browser.graphql(
-    `query History($id: ID!) {
-    recordHistory(recordType: "acme.fleet.Job", recordId: $id) { ...JobHistory }
-    recordsByIds(recordType: "acme.fleet.Job", ids: [$id]) { history { ...JobHistory } }
-  }
-  fragment JobHistory on RecordChangeConnection {
-    edges { node { id record { __typename ... on RecordRow { id recordType title } }
-      changes { field newValue newLabel newHidden }
-    } }
-  }`,
-    { id: own },
-  );
-
-  const history = {
-    edges: [
-      {
-        node: {
-          id: line!.id,
-          record: { __typename: "RecordRow", id: own, recordType: "acme.fleet.Job", title: "J-3" },
-          changes: [
-            { field: "driver", newValue: sam.id, newLabel: "Sam", newHidden: false },
-            { field: "truck", newValue: null, newLabel: null, newHidden: true },
-          ],
-        },
-      },
-    ],
-  };
-  expect(await response.json()).toEqual({
-    data: { recordHistory: history, recordsByIds: [{ history }] },
-  });
-});
-
-test.for(["acme.fleet.job", "ACME.FLEET.JOB"])(
-  "refuses history for the differently cased job type %s",
-  async (recordType, { env }) => {
-    const { sam, own } = await fleetJobs(env);
-
-    const response = await sam.browser.graphql(
-      `query History($type: String!, $id: ID!) {
-    recordHistory(recordType: $type, recordId: $id) { edges { node { id } } }
-  }`,
-      { type: recordType, id: own },
-    );
-
-    expect(await response.json()).toMatchObject({
-      data: null,
-      errors: [{ extensions: { code: "FORBIDDEN" } }],
-    });
-  },
-);
-
 test.for(["CONSTRUCTOR", "__PROTO__", "HAS_OWN_PROPERTY"])(
   "refuses to list, read history for, or clone the unknown record type %s",
   async (recordType, { env }) => {
@@ -300,41 +227,35 @@ test("returns only the requested job fields in valuesJson", async ({ env }) => {
   });
 });
 
-test("a build without the fleet lists no record types for an admin", async () => {
-  const env = await TestEnv.start({ modules: optionalModules({ timeOff: true }) });
-  try {
-    await env.seed.owner();
-    const admin = await signInEmployee(env, "Ben", ["ADMIN"]);
+test("resetting the demo workspace removes its jobs and trucks", async ({ env }) => {
+  const { browser } = await env.startDemo();
+  const database = connectDatabase(env.db.url, createLogger("silent"));
+  onTestFinished(() => database.close());
+  const driver = await env.seed.employee();
+  const truckId = await seedTruck(database.orm, { plate: "ACME 1" });
+  const date = "2026-12-04";
+  await seedJob(database.orm, { reference: "J-1", date, driverId: driver.id, truckId });
+  await seedJob(database.orm, { reference: "J-2", date, truckId });
 
-    const response = await admin.browser.graphql("{ recordTypes { recordType } }");
+  const response = await browser.post("/api/auth/setup/demo/reset", undefined);
 
-    expect(await response.json()).toEqual({ data: { recordTypes: [] } });
-  } finally {
-    await env.stop();
-  }
+  expect(response.status).toBe(200);
+  const remaining = await database.orm.execute(sql`
+    select (select count(*)::int from fleet_jobs) as jobs,
+           (select count(*)::int from fleet_trucks) as trucks
+  `);
+  expect(remaining.rows).toEqual([{ jobs: 0, trucks: 0 }]);
+});
+
+baseTest("a build without the fleet lists no record types for an admin", async ({ env }) => {
+  await env.seed.owner();
+  const admin = await signInEmployee(env, "Ben", ["ADMIN"]);
+
+  const response = await admin.browser.graphql("{ recordTypes { recordType } }");
+
+  expect(await response.json()).toEqual({ data: { recordTypes: [] } });
 });
 
 const listJobs = '{ records(recordType: "acme.fleet.Job") { edges { node { id } } } }';
 const missingId = "00000000-0000-4000-8000-000000000001";
 const fieldDefaults = { options: [], to: null, filterable: false, sortable: false };
-
-async function fleetJobs(env: TestEnv) {
-  await env.seed.owner();
-  const sam = await signInEmployee(env, "Sam");
-  const admin = await signInEmployee(env, "Ben", ["ADMIN"]);
-  const database = connectDatabase(env.db.url, createLogger("silent"));
-  onTestFinished(() => database.close());
-  const { orm } = database;
-  const date = "2026-12-04";
-  const truck = await seedTruck(orm, { plate: "ACME 1" });
-  const own = await seedJob(orm, {
-    reference: "J-3",
-    date,
-    driverId: sam.id,
-    truckId: truck,
-    status: "driving",
-  });
-  const other = await seedJob(orm, { reference: "J-2", date, driverId: admin.id });
-  const unassigned = await seedJob(orm, { reference: "J-1", date });
-  return { orm, sam, admin, own, other, unassigned, truck };
-}

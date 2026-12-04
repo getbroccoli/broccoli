@@ -1,8 +1,13 @@
+import { ormOf, sql } from "@broccoli/sdk/db";
+
 import {
   jobRecordType,
   ADMIN,
   calendarDate,
+  employeesHandle,
+  employeeServices,
   expect,
+  expectBlockedBy,
   processService,
   seedJob,
   seedProcess,
@@ -31,11 +36,48 @@ test("assigns the process task to the job's driver", async ({ orm, seed }) => {
     },
   });
   const processes = processService(orm, {
-    recordTypes: { [recordType]: jobRecordType(orm) },
+    recordTypes: { [recordType]: jobRecordType(orm, employeesHandle(orm)) },
     today: () => calendarDate("2026-12-04"),
   });
 
   const run = await processes.startRun(ADMIN, { processKey: key, recordId: job });
 
   expect(run.steps).toMatchObject([{ task: { assigneeEmployeeId: driver.id } }]);
+});
+
+test("a scheduled job and deletion of its driver can both finish", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const date = calendarDate("2026-12-04");
+  const driver = await seed.employee();
+  const job = await seedJob(orm, { reference: "J-1", date, driverId: driver.id });
+  const processes = jobRecordType(orm, employeesHandle(orm)).processes!;
+  const readStarted = Promise.withResolvers<void>();
+
+  const run = transact(async (tx) => {
+    const db = ormOf(tx);
+    const dates = await processes.findByDateBetween!(tx, {
+      field: "date",
+      from: date,
+      until: date,
+      recordIds: [job],
+    });
+    expect(dates.get(job)).toBe(date);
+    const { rows } = await db.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+    readStarted.resolve();
+    await expectBlockedBy(orm, rows[0]!.pid);
+    await db.execute(sql`select 1 from employees where id = ${driver.id} for key share`);
+  });
+  const deletion = Promise.race([readStarted.promise, run]).then(() =>
+    employeeServices(orm).deleteEmployee(ADMIN, { id: driver.id }),
+  );
+  const results = await Promise.allSettled([run, deletion]);
+  for (const result of results) {
+    if (result.status === "rejected") throw result.reason;
+  }
+
+  const remaining = await orm.execute(sql`select driver_id from fleet_jobs where id = ${job}`);
+  expect(remaining.rows).toEqual([{ driver_id: null }]);
 });
