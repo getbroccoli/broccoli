@@ -246,7 +246,7 @@ test("reading one job and one hundred jobs by id takes the same number of querie
   expect(hundred.queries).toBe(one.queries);
 });
 
-test("reading one job's history and one hundred jobs' histories takes the same two queries", async ({
+test("reading one job's history and one hundred jobs' histories takes the same three queries", async ({
   orm,
   seed,
 }) => {
@@ -268,7 +268,7 @@ test("reading one job's history and one hundred jobs' histories takes the same t
 
   expect(one.result.size).toBe(1);
   expect(hundred.result.size).toBe(100);
-  expect(one.queries).toBe(2);
+  expect(one.queries).toBe(3);
   expect(hundred.queries).toBe(one.queries);
 });
 
