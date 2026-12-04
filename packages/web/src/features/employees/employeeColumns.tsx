@@ -1,11 +1,9 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
-import { useCache, useQuery } from "@broccoli/web-sdk/data";
 import { formatCalendarDate } from "@broccoli/web-sdk/format";
 import type { DataTableColumn } from "@broccoli/web-sdk/ui";
 
 import {
-  CustomFieldPersonDocument,
   EmployeeColumns_EmployeeFragmentDoc,
   type EmployeeColumns_EmployeeFragment,
   type PeopleCustomFieldsQuery,
@@ -13,7 +11,7 @@ import {
 import { SignInCell } from "@/features/invites";
 import { t } from "@/i18n";
 
-import { cachedEmployeeName } from "./cache";
+import { CustomFieldPersonName } from "./CustomFieldPersonName";
 import { customRecordFields } from "./EmployeePanel/customFieldDescription";
 import type { PeopleSortKey } from "./employeeListSearch";
 import { EmployeeNameCell } from "./EmployeeNameCell";
@@ -85,23 +83,13 @@ export function customFieldColumn(
     cell: ({ fields }) => {
       const value = fields.find((reading) => reading.field.id === field.id)?.valueJson;
       if (value === null || value === undefined) return EMPTY_VALUE;
-      const text = String(value as string | number | boolean);
-      return field.type === "PERSON" ? <PersonName id={text} /> : format(text);
+      const text = `${value as string | number | boolean}`;
+      return field.type === "PERSON" ? <CustomFieldPersonName id={text} /> : format(text);
     },
   };
 }
 
 const EMPTY_VALUE = <span className="text-muted-foreground">—</span>;
-
-/** A person a custom field holds, by name once loaded, as the person's panel shows them. */
-function PersonName({ id }: { id: string }) {
-  const cachedName = cachedEmployeeName(useCache(), id);
-  // shortcut: one read per person the page names who isn't cached, such as someone on another
-  // page; read them in one query when lists show person columns widely.
-  const { data } = useQuery(CustomFieldPersonDocument, { variables: { id }, skip: !!cachedName });
-  const person = data?.employee;
-  return cachedName ?? (person ? `${person.firstName} ${person.lastName}` : id);
-}
 
 /**
  * Reads the table's fragment for the employees a query returned. Undefined while the
