@@ -16,6 +16,8 @@ import { createLogger } from "../../src/core/logger";
 import { employeesHandle } from "./employeesHandle";
 import { EXAMPLE_RECORD } from "./exampleRecord";
 import { recordsHandle } from "./recordsHandle";
+import { companyService } from "./services";
+import { SYSTEM } from "./testSecurityContext";
 import { testTransactor } from "./testTransactor";
 
 export const requestValues = { name: "Jo", email: "jo@example.com", details: "Service please" };
@@ -23,6 +25,7 @@ export const requestValues = { name: "Jo", email: "jo@example.com", details: "Se
 /** A public form whose Send result writes one history line in the action's transaction. */
 export function publicProcessFixture(orm: Orm) {
   const logger = createLogger("silent");
+  const company = companyService(orm);
   const actions = { "test.save": saveName(orm) };
   const publicLimits = { requestsPerAddressPerMinute: 2, requestsPerProcessPerMinute: 3 };
   const processes = checkManualProcesses(
@@ -56,8 +59,18 @@ export function publicProcessFixture(orm: Orm) {
   });
   return {
     manualProcesses,
+    company,
     router: (mode: "managed" | "self_hosted") =>
-      publicProcessRouter({ manualProcesses, processes, logger, mode }),
+      publicProcessRouter({
+        manualProcesses,
+        processes,
+        logger,
+        mode,
+        company: {
+          frame: () => company.readStoredCompany(SYSTEM),
+          readLogo: (fileId: string) => company.readLogo(SYSTEM, fileId),
+        },
+      }),
   };
 }
 

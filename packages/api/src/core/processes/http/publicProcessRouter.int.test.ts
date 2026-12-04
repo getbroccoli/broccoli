@@ -5,6 +5,8 @@ import { sql, type Orm } from "@broccoli/sdk/db";
 import {
   expect,
   EXAMPLE_RECORD,
+  fileStorage,
+  PNG,
   recordHistory,
   publicProcessFixture,
   requestValues,
@@ -29,6 +31,64 @@ test("issues a visitor token and returns the first public page", async ({ orm })
       },
     },
   });
+});
+
+test("returns only the company name and public logo URL when a visitor starts", async ({
+  orm,
+  seed,
+}) => {
+  const owner = await seed.owner();
+  const api = await serve(orm);
+  await api.company.update(owner, { name: "Acme Corp" });
+  const { logoFileId } = await api.company.saveLogo(owner, PNG);
+
+  const response = await api.start();
+
+  expect(response.status).toBe(201);
+  const body = (await response.json()) as { company: unknown };
+  expect(body.company).toEqual({
+    name: "Acme Corp",
+    logoUrl: `/api/public-processes/example/request/logo/${logoFileId}`,
+  });
+});
+
+test("returns null name and logo URL when the company has neither", async ({ orm }) => {
+  const api = await serve(orm);
+
+  const response = await api.start();
+
+  expect(response.status).toBe(201);
+  const body = (await response.json()) as { company: unknown };
+  expect(body.company).toEqual({ name: null, logoUrl: null });
+});
+
+test("serves the current logo's stored bytes and image type without a session", async ({
+  orm,
+  seed,
+}) => {
+  const owner = await seed.owner();
+  const api = await serve(orm);
+  const { logoFileId } = await api.company.saveLogo(owner, PNG);
+  const logo = await fileStorage.readFile(orm, logoFileId!);
+
+  const response = await fetch(
+    `${api.url}/api/public-processes/example/request/logo/${logoFileId}`,
+  );
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe(logo!.mimeType);
+  expect(Buffer.from(await response.arrayBuffer())).toEqual(logo!.content);
+});
+
+test("returns 404 for a stored file other than the current company logo", async ({ orm, seed }) => {
+  const owner = await seed.owner();
+  const api = await serve(orm);
+  await api.company.saveLogo(owner, PNG);
+  const otherId = await fileStorage.storeFile(orm, { mimeType: "image/png", content: PNG });
+
+  const response = await fetch(`${api.url}/api/public-processes/example/request/logo/${otherId}`);
+
+  expect(response.status).toBe(404);
 });
 
 test("limits the managed address after a start and a result, leaving another address through", async ({
@@ -150,8 +210,9 @@ const third = "192.0.2.3";
 const result = { visit: 1, result: "send", state: { request: requestValues }, website: "" };
 
 async function serve(orm: Orm, mode: "self_hosted" | "managed" = "managed") {
+  const { company, router } = publicProcessFixture(orm);
   const app = express()
-    .use(publicProcessFixture(orm).router(mode))
+    .use(router(mode))
     .use((_req, res) => res.sendStatus(204));
   const server = await startSimpleHttpServer(app);
   onTestFinished(server.stop);
@@ -167,6 +228,7 @@ async function serve(orm: Orm, mode: "self_hosted" | "managed" = "managed") {
     });
   return {
     url: server.url,
+    company,
     start: (address?: string, key = "request", forwarded?: string) =>
       post(`${key}/screen-runs`, {}, address, forwarded),
     send: (id: string, body: unknown, address?: string) =>
