@@ -100,6 +100,8 @@ export interface PlannedChange {
   latestValues: Record<string, StepValues>;
   /** Every step of the run, by key, so a reference finds what its value holds. */
   steps: ReadonlyMap<string, CheckedStep>;
+  /** The bytes of record ids the run may still keep once answered, for the ids its actions create. */
+  retainedBytesLeft: number;
 }
 
 /** A visit as stored: an answered page visit, an action visit, or the open page visit. */
@@ -226,7 +228,8 @@ export function createScreenRuns({
         return { outcome: "visit_opened", visit: openVisit(id, run, actions.next!) };
       }
       run.planned = true;
-      const change = plannedChange(id, run, given.result, values, now());
+      const left = MAX_RETAINED_VALUE_BYTES - retainedBytes;
+      const change = plannedChange(id, run, { result: given.result, values, left }, now());
       return { outcome: "change_planned", change };
     },
     commit(change, created) {
@@ -352,8 +355,7 @@ function actionsAfter(
 function plannedChange(
   id: string,
   run: ScreenRun,
-  result: string,
-  values: StepValues,
+  { result, values, left }: { result: string; values: StepValues; left: number },
   visitedAt: Date,
 ): PlannedChange {
   const open = openVisitOf(run);
@@ -387,6 +389,7 @@ function plannedChange(
     },
     latestValues: Object.fromEntries(answered.map(({ step, values }) => [step.key, values])),
     steps: run.steps,
+    retainedBytesLeft: left,
   };
 }
 
@@ -430,7 +433,8 @@ function valuesOf(
   return Object.fromEntries(values);
 }
 
-function bytesOf(values: StepValues): number {
+/** The UTF-8 bytes of the record ids among these values, as a run's retained budget counts them. */
+export function bytesOf(values: StepValues): number {
   return Object.values(values).reduce((sum, id) => sum + (id ? Buffer.byteLength(id) : 0), 0);
 }
 

@@ -8,6 +8,7 @@ import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/se
 import { createRecordPortService } from "../../records";
 import { manualRunRepository, type StoredManualRun } from "../db";
 import {
+  bytesOf,
   type CheckedManualProcess,
   type ManualProcessActions,
   type PlannedChange,
@@ -147,6 +148,10 @@ async function storeChangeIn(
     await runs.insertVisits(change.screenRunId, [
       { visit, stepKey: step.key, result: null, values: latestValues[step.key]!, visitedAt: now() },
     ]);
+  }
+  // A run that goes on keeps the created ids, which a record type may make of any length.
+  if (change.next && bytesOf(Object.fromEntries(created)) > change.retainedBytesLeft) {
+    throw new ApplicationError("CONFLICT", "This screen run is too long: open the process again.");
   }
   if (change.next) {
     await runs.insertVisits(change.screenRunId, [

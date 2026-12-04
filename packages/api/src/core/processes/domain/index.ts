@@ -68,6 +68,7 @@ export {
   type ManualProcessModule,
 } from "./checkManualProcesses";
 export {
+  bytesOf,
   createScreenRuns,
   type CommittedOutcome,
   type OpenVisit,
