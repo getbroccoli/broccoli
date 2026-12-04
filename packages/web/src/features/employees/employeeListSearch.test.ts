@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 
-import { employeeListSearch, toEmployeeListVariables } from "./employeeListSearch";
+import {
+  employeeListSearch,
+  peopleListSearch,
+  toEmployeeListVariables,
+} from "./employeeListSearch";
 
 it("parses an empty search to name order, ascending", () => {
   const search = employeeListSearch.parse({});
@@ -97,5 +101,28 @@ it("passes the search text as a filter and the cursor as after", () => {
     orderBy: { field: "NAME", direction: "ASC" },
     filter: { search: "Avery" },
     after: "cursor",
+  });
+});
+
+it("keeps a custom field sort on the People list", () => {
+  expect(peopleListSearch.parse({ sort: "example.territory" })).toEqual({
+    sort: "example.territory",
+    dir: "asc",
+  });
+});
+
+it("falls back to name order for a custom field sort on the import review", () => {
+  expect(employeeListSearch.parse({ sort: "example.territory" })).toEqual({
+    sort: "name",
+    dir: "asc",
+  });
+});
+
+it("sends a custom field sort with its field ID and direction", () => {
+  const variables = toEmployeeListVariables({ sort: "example.territory", dir: "desc" });
+
+  expect(variables).toEqual({
+    first: 50,
+    orderBy: { field: "CUSTOM_FIELD", customFieldId: "example.territory", direction: "DESC" },
   });
 });

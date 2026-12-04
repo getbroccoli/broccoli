@@ -56,7 +56,7 @@ test("an admin saves a territory and reads its field and history through GraphQL
       type: "CHOICE",
       label: "Territory",
       position: 10,
-      inList: false,
+      inList: true,
       sensitive: false,
       options: [
         { id: "north", label: "North", position: 10, active: true },
@@ -147,6 +147,67 @@ test("returns an empty Employee.fields list in a build without the declaring mod
   const response = await browser.graphql(read, { id });
 
   expect(await response.json()).toEqual({ data: { employee: { fields: [] } } });
+});
+
+test("an admin lists custom fields and the people holding a territory in option order", async () => {
+  const env = await startWithExampleFields();
+  await env.seed.owner();
+  const { browser } = await signInEmployee(env, "Avery", ["ADMIN"]);
+  const south = await env.seed.employee({ firstName: "Ada" });
+  const north = await env.seed.employee({ firstName: "Zoe" });
+  for (const [id, territory] of [
+    [south.id, "south"],
+    [north.id, "north"],
+  ]) {
+    const saved = await browser.graphql(update, {
+      input: { id, fields: [{ fieldId: "example.territory", valueJson: territory }] },
+    });
+    expect(await saved.json()).toMatchObject({
+      data: { employees: { update: { employee: { id }, error: null } } },
+    });
+  }
+
+  const response = await browser.graphql(`query {
+    customFields(on: "Employee") { id inList }
+    taskFields: customFields(on: "Task") { id }
+    employees(orderBy: { field: CUSTOM_FIELD, customFieldId: "example.territory" },
+              filter: { fields: [{ fieldId: "example.territory", isEmpty: false }] }) {
+      edges { node { id } }
+    }
+  }`);
+
+  expect(await response.json()).toEqual({
+    data: {
+      taskFields: [],
+      customFields: expect.arrayContaining([{ id: "example.territory", inList: true }]) as unknown,
+      employees: { edges: [{ node: { id: north.id } }, { node: { id: south.id } }] },
+    },
+  });
+});
+
+test("returns a list argument error for an unknown custom sort field", async () => {
+  const env = await startWithExampleFields();
+  const { browser } = await env.signInAsOwner();
+
+  const response = await browser.graphql(`query {
+    employees(orderBy: { field: CUSTOM_FIELD, customFieldId: "example.unknown" }) {
+      edges { node { id } }
+    }
+  }`);
+
+  expect(await response.json()).toMatchObject({
+    data: null,
+    errors: [
+      {
+        message: "The input is invalid.",
+        path: ["employees"],
+        extensions: {
+          code: "INVALID_INPUT",
+          fieldErrors: [{ field: "orderBy.customFieldId", code: "not_found" }],
+        },
+      },
+    ],
+  });
 });
 
 async function startWithExampleFields() {
