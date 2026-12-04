@@ -44,12 +44,23 @@ export interface PageDeclaration {
 }
 
 // @public
+export type PageStepAfter = string | {
+    step: string;
+    when?: {
+        result: string;
+    };
+};
+
+// @public
 export interface PageStepDeclaration {
+    after?: readonly PageStepAfter[];
     // (undocumented)
     key: string;
     // (undocumented)
     kind: "page";
     page: string;
+    results?: readonly string[];
+    values?: Readonly<Record<string, string>>;
 }
 
 // (No @packageDocumentation comment for this package)

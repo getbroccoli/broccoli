@@ -1,8 +1,12 @@
 import type { ComponentRegistry } from "@json-render/react";
 
+import { ButtonPart } from "./ButtonPart";
+import { FieldPart } from "./FieldPart";
 import { PagePart } from "./PagePart";
+import { RecordDetailPart } from "./RecordDetailPart";
 import { RecordListPart } from "./RecordListPart";
 import { SectionPart } from "./SectionPart";
+import { StatusPart } from "./StatusPart";
 import { TextPart } from "./TextPart";
 
 /** The page catalog's components, each drawn by its part. */
@@ -11,4 +15,8 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   Section: SectionPart,
   Text: TextPart,
   RecordList: RecordListPart,
+  RecordDetail: RecordDetailPart,
+  Field: FieldPart,
+  Status: StatusPart,
+  Button: ButtonPart,
 };

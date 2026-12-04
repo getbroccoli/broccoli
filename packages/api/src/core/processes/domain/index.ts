@@ -61,7 +61,13 @@ export { outcomeOf } from "./runOutcome";
 export {
   checkManualProcesses,
   type CheckedManualProcess,
+  type CheckedPageStep,
   type ManualProcessModule,
 } from "./checkManualProcesses";
-export { createScreenRuns, type ScreenRuns } from "./screenRuns";
+export {
+  createScreenRuns,
+  type OpenVisit,
+  type ResultOutcome,
+  type ScreenRuns,
+} from "./screenRuns";
 export { withToday } from "./withToday";

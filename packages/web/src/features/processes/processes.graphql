@@ -3,11 +3,7 @@ mutation StartScreenRun($input: ScreenRunStartInput!) {
     startScreenRun(input: $input) {
       screenRun {
         id
-        page {
-          stepKey
-          title
-          specJson
-        }
+        ...ManualProcessPage_ScreenRun
       }
       error {
         __typename
@@ -16,6 +12,35 @@ mutation StartScreenRun($input: ScreenRunStartInput!) {
         }
       }
     }
+  }
+}
+
+mutation SubmitScreenRunResult($input: ScreenRunResultInput!) {
+  processes {
+    submitScreenRunResult(input: $input) {
+      screenRun {
+        id
+        ...ManualProcessPage_ScreenRun
+      }
+      endedScreenRunId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+fragment ManualProcessPage_ScreenRun on ScreenRun {
+  id
+  page {
+    visit
+    stepKey
+    title
+    specJson
+    stateJson
   }
 }
 
@@ -86,5 +111,15 @@ query RecordListPeople($ids: [ID!]!) {
     firstName
     lastName
     avatarUrl
+  }
+}
+
+# Every field: the parts showing one record send one identical request, which Apollo sends once.
+query PageRecord($recordType: ID!, $ids: [ID!]!) {
+  recordsByIds(recordType: $recordType, ids: $ids) {
+    id
+    recordType
+    title
+    valuesJson
   }
 }

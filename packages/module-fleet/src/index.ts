@@ -3,7 +3,14 @@ import { defineModule, type ModuleDependencies, SDK_VERSION } from "@broccoli/sd
 import type { Records } from "@broccoli/sdk/records";
 import type { ModulePermissions } from "@broccoli/sdk/security";
 
-import { boardPage, dispatchProcess, fleetReset, jobRecordType, truckRecordType } from "./app";
+import {
+  boardPage,
+  dispatchProcess,
+  fleetReset,
+  jobPage,
+  jobRecordType,
+  truckRecordType,
+} from "./app";
 
 // Public values.
 export { jobRecordType, truckRecordType } from "./app";
@@ -36,7 +43,7 @@ export const fleetModule = defineModule({
     permissions: FLEET_PERMISSIONS,
     parts: { reset: fleetReset(records) },
     processes: [dispatchProcess],
-    pages: [boardPage],
+    pages: [boardPage, jobPage],
   }),
 });
 

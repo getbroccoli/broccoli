@@ -35,6 +35,19 @@ export function createResolvers(
           }),
           ["NOT_FOUND"],
         ),
+      submitScreenRunResult: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ScreenRunResultPayload"]>(
+          () =>
+            Promise.resolve(
+              manualProcesses.submitScreenRunResult(context.getActor(), {
+                screenRunId: input.screenRunId,
+                visit: input.visit,
+                result: input.result,
+                state: input.stateJson,
+              }),
+            ),
+          ["NOT_FOUND", "CONFLICT", "INVALID_INPUT"],
+        ),
       closeScreenRun: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ScreenRunClosePayload"]>(
           () => Promise.resolve(manualProcesses.closeScreenRun(context.getActor(), input.id)),

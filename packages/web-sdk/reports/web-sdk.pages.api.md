@@ -4,7 +4,31 @@
 
 ```ts
 
+import { VisibilityCondition } from '@json-render/core';
 import { z } from 'zod';
+
+// @public
+export const PAGE_ACTIONS: {
+    readonly result: z.ZodObject<{
+        code: z.ZodString;
+    }, z.core.$strict>;
+    readonly setState: z.ZodObject<{
+        statePath: z.ZodString;
+        value: z.ZodUnknown;
+    }, z.core.$strict>;
+    readonly pushState: z.ZodObject<{
+        statePath: z.ZodString;
+        value: z.ZodUnknown;
+        clearStatePath: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>;
+    readonly removeState: z.ZodObject<{
+        statePath: z.ZodString;
+        index: z.ZodNumber;
+    }, z.core.$strict>;
+    readonly validateForm: z.ZodOptional<z.ZodObject<{
+        statePath: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+};
 
 // @public
 export const PAGE_CATALOG: {
@@ -13,6 +37,7 @@ export const PAGE_CATALOG: {
             title: z.ZodString;
         }, z.core.$strict>;
         readonly takesChildren: true;
+        readonly events: readonly [];
         readonly description: "The page's frame: its title as the heading, then its children.";
     };
     readonly Section: {
@@ -20,14 +45,22 @@ export const PAGE_CATALOG: {
             title: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
         readonly takesChildren: true;
+        readonly events: readonly [];
         readonly description: "A group of children under an optional heading.";
     };
     readonly Text: {
         readonly props: z.ZodObject<{
-            text: z.ZodString;
+            text: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
         }, z.core.$strict>;
         readonly takesChildren: false;
-        readonly description: "A paragraph of plain text.";
+        readonly events: readonly [];
+        readonly description: "A paragraph of plain text, or of a value the page's state holds.";
     };
     readonly RecordList: {
         readonly props: z.ZodObject<{
@@ -43,9 +76,73 @@ export const PAGE_CATALOG: {
                 contains: z.ZodOptional<z.ZodString>;
                 isMe: z.ZodOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>>;
+            selection: z.ZodOptional<z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>>;
         }, z.core.$strict>;
         readonly takesChildren: false;
-        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows.";
+        readonly events: readonly ["select"];
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id to `selection` when it has one, then runs `on.select`'s action when bound.";
+    };
+    readonly RecordDetail: {
+        readonly props: z.ZodObject<{
+            fields: z.ZodArray<z.ZodString>;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "One record's `fields`, each under its label, as the viewer may read them.";
+    };
+    readonly Field: {
+        readonly props: z.ZodObject<{
+            field: z.ZodString;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "One field of one record under its label, as the viewer may read it.";
+    };
+    readonly Status: {
+        readonly props: z.ZodObject<{
+            field: z.ZodString;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "A record's choice field as a status badge.";
+    };
+    readonly Button: {
+        readonly props: z.ZodObject<{
+            label: z.ZodString;
+            variant: z.ZodOptional<z.ZodEnum<{
+                primary: "primary";
+                secondary: "secondary";
+            }>>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly ["press"];
+        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result; without one it does nothing.";
     };
 };
 
@@ -53,30 +150,39 @@ export const PAGE_CATALOG: {
 export const PAGE_CATALOG_VERSION: string;
 
 // @public
+export type PageActionBinding = { [Action in PageActionName]: undefined extends PageActionParams<Action> ? {
+        action: Action;
+        params?: PageActionParams<Action>;
+    } : {
+        action: Action;
+        params: PageActionParams<Action>;
+    }; }[PageActionName];
+
+// @public
+export type PageActionName = keyof typeof PAGE_ACTIONS;
+
+// @public (undocumented)
+type PageActionParams<Action extends PageActionName> = z.infer<(typeof PAGE_ACTIONS)[Action]>;
+
+// @public
 export type PageComponent = keyof typeof PAGE_CATALOG;
 
 // @public
 export type PageElement = {
     children: string[];
-} & ({
-    type: "Page";
-    props: {
-        title: string;
+    on?: Record<string, PageActionBinding>;
+    visible?: VisibilityCondition;
+    repeat?: {
+        statePath: string;
+        key?: string;
     };
-} | {
-    type: "Section";
-    props: {
-        title?: string;
-    };
-} | {
-    type: "Text";
-    props: {
-        text: string;
-    };
-} | {
-    type: "RecordList";
-    props: RecordListProps;
-});
+} & { [Component in PageComponent]: {
+        type: Component;
+        props: PagePropsOf<Component>;
+    }; }[PageComponent];
+
+// @public
+export type PagePropsOf<Component extends PageComponent> = z.infer<(typeof PAGE_CATALOG)[Component]["props"]>;
 
 // @public
 export interface PageSpec {
@@ -138,6 +244,9 @@ const recordListFilterSchema: z.ZodObject<{
 
 // @public
 export type RecordListProps = z.infer<(typeof PAGE_CATALOG)["RecordList"]["props"]>;
+
+// @public
+export function stateValueAt(state: unknown, path: string): unknown;
 
 // (No @packageDocumentation comment for this package)
 

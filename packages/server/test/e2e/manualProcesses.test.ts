@@ -1,19 +1,18 @@
-import { sql } from "drizzle-orm";
-import { onTestFinished } from "vitest";
 import { seedJob, seedTruck } from "@broccoli/module-fleet/testing";
 import { addDays, todayInLondon } from "@broccoli/sdk/dates";
-import type { Orm } from "@broccoli/sdk/db";
 
 import {
-  type Browser,
   calendarDate,
-  connectDatabase,
-  createLogger,
+  closeScreenRun,
+  counts,
+  databaseFor,
   expect,
   fleetTest,
+  notFound,
+  openDispatch,
   signInEmployee,
+  startScreenRun,
   test,
-  type TestEnv,
 } from "#test/support";
 
 fleetTest("lists Dispatch in the signed-in employee's menu", async ({ env }) => {
@@ -227,86 +226,3 @@ fleetTest("keeps a screen run for its starter when someone else closes it", asyn
 });
 
 const menuQuery = "{ manualProcesses { id moduleId key layout menu { label position } } }";
-
-type BoardElement = { children: string[] } & (
-  | { type: "Page" }
-  | {
-      type: "RecordList";
-      props: {
-        recordType: string;
-        columns: string[];
-        filter: { field: string; from?: string; to?: string; equals?: unknown; in?: unknown[] }[];
-      };
-    }
-);
-
-function notFound() {
-  return { __typename: "NotFoundError", message: expect.any(String) as unknown };
-}
-
-async function startScreenRun(
-  browser: Browser,
-  input: { moduleId?: string; processKey?: string; recordId?: string } = {},
-) {
-  const response = await browser.graphql(
-    `mutation($input: ScreenRunStartInput!) {
-    processes { startScreenRun(input: $input) {
-      screenRun { id process { id layout } page { stepKey title specJson } }
-      error { __typename ... on Error { message } }
-    } }
-  }`,
-    { input: { moduleId: "acme.fleet", processKey: "dispatch", ...input } },
-  );
-  const body = (await response.json()) as {
-    data: {
-      processes: {
-        startScreenRun: {
-          screenRun: {
-            id: string;
-            page: { specJson: { root: string; elements: Record<string, BoardElement> } };
-          } | null;
-          error: unknown;
-        };
-      };
-    };
-  };
-  expect(body).not.toHaveProperty("errors");
-  return body.data.processes.startScreenRun;
-}
-
-async function openDispatch(browser: Browser) {
-  const { screenRun, error } = await startScreenRun(browser);
-  expect(error).toBeNull();
-  expect(screenRun).toMatchObject({ id: expect.any(String) as unknown });
-  return screenRun!.id;
-}
-
-async function closeScreenRun(browser: Browser, id: string) {
-  const response = await browser.graphql(
-    `mutation($input: ScreenRunCloseInput!) {
-    processes { closeScreenRun(input: $input) {
-      closedScreenRunId error { __typename ... on Error { message } }
-    } }
-  }`,
-    { input: { id } },
-  );
-  const body = (await response.json()) as { data: { processes: { closeScreenRun: unknown } } };
-  expect(body).not.toHaveProperty("errors");
-  return body.data.processes.closeScreenRun;
-}
-
-function databaseFor(env: TestEnv) {
-  const database = connectDatabase(env.db.url, createLogger("silent"));
-  onTestFinished(() => database.close());
-  return database.orm;
-}
-
-async function counts(orm: Orm) {
-  const result = await orm.execute(sql`
-    select (select count(*) from process_runs) as runs,
-           (select count(*) from process_run_step_progress) as steps,
-           (select count(*) from tasks) as tasks,
-           (select count(*) from record_history) as history
-  `);
-  return result.rows;
-}

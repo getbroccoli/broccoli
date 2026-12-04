@@ -24,6 +24,13 @@ it.for([
   { type: "Section", props: {} },
   { type: "Text", props: { text: "No jobs" } },
   { type: "RecordList", props: { recordType: "acme.fleet.Job", columns: ["status"] } },
+  { type: "Button", props: { label: "Back" } },
+  {
+    type: "RecordDetail",
+    props: { recordType: "acme.fleet.Job", recordId: "A", fields: ["truck"] },
+  },
+  { type: "Field", props: { recordType: "acme.fleet.Job", recordId: "A", field: "reference" } },
+  { type: "Status", props: { recordType: "acme.fleet.Job", recordId: "A", field: "status" } },
 ])("accepts a $type element", (element) => {
   expect(parsePageSpec({ root: "a", elements: { a: element } }).problem).toBeNull();
 });
@@ -79,20 +86,67 @@ it("requires every child to name an own element, including on an unreachable sec
   });
 });
 
-it("rejects a repeated section", () => {
-  const elements = {
-    a: { ...section, repeat: { statePath: "/items" }, children: ["item"] },
-    item: { type: "Text", props: { text: "Item" } },
+it("keeps the selected job and the result a row gives on the board", () => {
+  const jobs = {
+    type: "RecordList",
+    props: { ...listProps, selection: { $bindState: "/selected/jobId" } },
+    on: { select: { action: "result", params: { code: "open" } } },
   };
-  expect(parsePageSpec({ root: "a", elements }).problem).toBe(
-    "element a repeats, which pages do not offer yet.",
+  expect(parsePageSpec({ root: "jobs", elements: { jobs } }).spec?.elements.jobs).toMatchObject(
+    jobs,
   );
 });
 
-it("rejects a visibility condition", () => {
-  const elements = { a: { ...section, visible: { $state: "/open" } } };
-  expect(parsePageSpec({ root: "a", elements }).problem).toBe(
-    "element a shows on a condition, which pages do not offer yet.",
+it("accepts the job page that shows the selected job and gives Back", () => {
+  const elements = {
+    job: {
+      type: "Page",
+      props: { title: "Job" },
+      children: ["reference", "status", "details", "back"],
+    },
+    reference: { type: "Field", props: { ...record, field: "reference" } },
+    status: { type: "Status", props: { ...record, field: "status" } },
+    details: { type: "RecordDetail", props: { ...record, fields: ["truck", "driver", "date"] } },
+    back: { ...button, on: { press: { action: "result", params: { code: "back" } } } },
+  };
+  expect(parsePageSpec({ root: "job", elements }).spec).toMatchObject({ root: "job", elements });
+});
+
+it.for([
+  { action: "setState", params: { statePath: "/choice", value: "A" } },
+  { action: "pushState", params: { statePath: "/choices", value: "A", clearStatePath: "/choice" } },
+  { action: "removeState", params: { statePath: "/choices", index: 0 } },
+  { action: "validateForm", params: { statePath: "/form" } },
+  { action: "validateForm" },
+])("keeps a Button press binding %j", (press) => {
+  const back = { ...button, on: { press } };
+  expect(parsePageSpec({ root: "back", elements: { back } }).spec?.elements.back).toMatchObject(
+    back,
+  );
+});
+
+it("accepts a repeated section whose text reads each item's name", () => {
+  const elements = {
+    a: { ...section, repeat: { statePath: "/items", key: "id" }, children: ["item"] },
+    item: { type: "Text", props: { text: { $item: "name" } } },
+  };
+  expect(parsePageSpec({ root: "a", elements }).spec).toMatchObject({ elements });
+});
+
+it("accepts a section visible when its state is true", () => {
+  const a = { ...section, visible: { $state: "/open" } };
+  expect(parsePageSpec({ root: "a", elements: { a } }).spec?.elements.a).toMatchObject(a);
+});
+
+it("rejects an unreadable visibility condition", () => {
+  expect(problemWith({ ...section, visible: { open: true } })).toBe(
+    "element a has a visibility condition pages cannot read.",
+  );
+});
+
+it("rejects a repeat without a state path", () => {
+  expect(problemWith({ ...section, repeat: { items: [] } })).toBe(
+    "element a repeats over something other than a state path.",
   );
 });
 
@@ -164,9 +218,74 @@ it.for([
   );
 });
 
-it.for(["on", "watch"])("rejects an action declared with %s", (key) => {
-  expect(problemWith({ ...section, [key]: {} })).toBe(
-    "element a has an action, which pages do not offer yet.",
+it("rejects a state watcher", () => {
+  expect(problemWith({ ...section, watch: {} })).toBe(
+    "element a watches state, which pages do not offer.",
+  );
+});
+
+it("rejects an event the button does not give", () => {
+  const back = { ...button, on: { select: { action: "result", params: { code: "back" } } } };
+  expect(parsePageSpec({ root: "back", elements: { back } }).problem).toBe(
+    "element back handles event select, which a Button does not give.",
+  );
+});
+
+it("rejects an action pages do not offer", () => {
+  const back = { ...button, on: { press: { action: "navigate", params: {} } } };
+  expect(parsePageSpec({ root: "back", elements: { back } }).problem).toBe(
+    "element back runs action navigate, which pages do not offer.",
+  );
+});
+
+it("names an empty result code in invalid action params", () => {
+  const back = { ...button, on: { press: { action: "result", params: { code: "" } } } };
+  expect(parsePageSpec({ root: "back", elements: { back } }).problem).toBe(
+    "element back has invalid action params at on.press.params.code.",
+  );
+});
+
+it("refuses more than one binding on a press", () => {
+  const press = [{ action: "result", params: { code: "back" } }];
+  const back = { ...button, on: { press } };
+  expect(parsePageSpec({ root: "back", elements: { back } }).problem).toBe(
+    "element back has invalid action params.",
+  );
+});
+
+it.for([{ $bindState: "/selection" }, { $cond: true }])("rejects %j as a record id", (recordId) => {
+  expect(problemWith({ type: "Field", props: { ...record, recordId, field: "reference" } })).toBe(
+    "element a has invalid props at recordId.",
+  );
+});
+
+it("refuses a list selection that writes the server's step values", () => {
+  const jobs = {
+    type: "RecordList",
+    props: { ...listProps, selection: { $bindState: "/steps/board/values/jobId" } },
+  };
+  expect(parsePageSpec({ root: "jobs", elements: { jobs } }).problem).toBe(
+    "element jobs writes /steps/board/values/jobId, which the server fills.",
+  );
+});
+
+it.for([
+  { press: { action: "setState", params: { statePath: "/me", value: null } }, path: "/me" },
+  { press: { action: "removeState", params: { statePath: "/steps", index: 0 } }, path: "/steps" },
+  {
+    press: { action: "pushState", params: { statePath: "/run/subject", value: "A" } },
+    path: "/run/subject",
+  },
+  {
+    press: {
+      action: "pushState",
+      params: { statePath: "/choices", value: "A", clearStatePath: "/run" },
+    },
+    path: "/run",
+  },
+])("refuses a state action writing $path", ({ press, path }) => {
+  expect(problemWith({ ...button, on: { press } })).toBe(
+    `element a writes ${path}, which the server fills.`,
   );
 });
 
@@ -199,6 +318,9 @@ it("rejects a cycle", () => {
   expect(parsePageSpec({ root: "a", elements }).problem).toBe("element a contains itself.");
 });
 
+const record = { recordType: "acme.fleet.Job", recordId: { $state: "/steps/board/values/jobId" } };
+const listProps = { recordType: "acme.fleet.Job", columns: ["truck", "driver", "status"] };
+const button = { type: "Button", props: { label: "Back", variant: "secondary" } };
 const section = { type: "Section", props: {} };
 
 function problemWith(element: unknown) {

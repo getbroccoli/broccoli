@@ -8,6 +8,7 @@ import type {
 import type { RecordPort, RecordTypeRegistry } from "@broccoli/sdk/records";
 import {
   PAGE_CATALOG_VERSION,
+  type PageElement,
   type PageSpec,
   parsePageSpec,
   portFilterOf,
@@ -16,7 +17,10 @@ import {
 } from "@broccoli/web-sdk/pages";
 
 import { parseRecordListArgs } from "../../records";
+import { type CheckedPageStep, checkedPageSteps, stepGraphProblem } from "./pageSteps";
 import { conditionWithToday, usesToday } from "./withToday";
+
+export type { CheckedPageStep } from "./pageSteps";
 
 /** A module as the check reads it: its id, the modules it depends on, its record types, processes and pages. */
 export interface ManualProcessModule {
@@ -27,7 +31,7 @@ export interface ManualProcessModule {
   pages?: readonly PageDeclaration[];
 }
 
-/** A manual process as checked at startup, with the page its first step shows parsed. */
+/** A manual process as checked at startup, with its steps' pages parsed. */
 export interface CheckedManualProcess {
   moduleId: string;
   key: string;
@@ -35,13 +39,15 @@ export interface CheckedManualProcess {
   layout: ManualLayout;
   /** The record type a link may name as its subject; null when a link may name none. */
   subjectRecordType: string | null;
-  firstStep: { key: string; page: { title: string; spec: PageSpec } };
+  /** The first shows when the process opens. */
+  steps: CheckedPageStep[];
 }
 
 /**
  * Refuses, naming the module and its process, page or element, a manual process or page that could
- * not open: a page it does not declare, a spec the catalog refuses, or records it cannot reach.
- * Returns the processes with their first pages parsed.
+ * not open or move between its pages: a page it does not declare, a step graph a screen run cannot
+ * follow, a spec the catalog refuses, a result or value its pages cannot give, or records it cannot
+ * reach. Returns the processes with their steps checked.
  */
 export function checkManualProcesses(
   modules: readonly ManualProcessModule[],
@@ -67,13 +73,24 @@ export function checkManualProcesses(
       const reason = processProblem(process, pageIds, portOf);
       if (reason) throw refuse(`process ${process.key} ${reason}`);
     }
-    const specs = new Map<string, PageSpec>();
+    const pages = new Map<string, CheckedPageStep["page"]>();
     for (const page of module.pages ?? []) {
-      const parsed = parsePage(page, portOf, canonicalId);
-      if (typeof parsed === "string") throw refuse(`page ${page.id} ${parsed}`);
-      specs.set(page.id, parsed);
+      const spec = parsePage(page, portOf, canonicalId);
+      if (typeof spec === "string") throw refuse(`page ${page.id} ${spec}`);
+      pages.set(page.id, { title: page.title, spec });
     }
-    return (module.processes ?? []).map((process) => checked(module, process, specs));
+    return (module.processes ?? []).map(({ key, trigger, subject, steps }) => {
+      const checkedSteps = checkedPageSteps(steps, pages);
+      if (typeof checkedSteps === "string") throw refuse(`process ${key} ${checkedSteps}`);
+      return {
+        moduleId: module.id,
+        key,
+        menu: trigger.menu ?? null,
+        layout: trigger.layout ?? "with_navigation",
+        subjectRecordType: subject?.recordType ?? null,
+        steps: checkedSteps,
+      };
+    });
   });
 }
 
@@ -137,6 +154,8 @@ function processProblem(
     return `has menu position ${position}, which is not a whole number from ${MIN_POSITION} to ${MAX_POSITION}`;
   }
   if (steps.length === 0) return "has no steps";
+  const graphProblem = stepGraphProblem(steps);
+  if (graphProblem) return graphProblem;
   const unknownPage = steps.find(({ page }) => !pageIds.has(page));
   if (unknownPage) {
     return `step ${unknownPage.key} shows page ${unknownPage.page}, which the module does not declare`;
@@ -145,23 +164,6 @@ function processProblem(
     return `names subject record type ${subject.recordType}, ${UNREACHED}`;
   }
   return null;
-}
-
-function checked(
-  module: ManualProcessModule,
-  { key, trigger, subject, steps }: ManualProcessDeclaration,
-  specs: ReadonlyMap<string, PageSpec>,
-): CheckedManualProcess {
-  const [first] = steps;
-  const page = module.pages!.find(({ id }) => id === first!.page)!;
-  return {
-    moduleId: module.id,
-    key,
-    menu: trigger.menu ?? null,
-    layout: trigger.layout ?? "with_navigation",
-    subjectRecordType: subject?.recordType ?? null,
-    firstStep: { key: first!.key, page: { title: page.title, spec: specs.get(page.id)! } },
-  };
 }
 
 /** The page's spec as parsed, or why it was refused. */
@@ -182,17 +184,50 @@ function parsePage(
       return `element ${key} has title ${element.props.title}, which differs from the page's title ${title}`;
     }
   }
-  for (const [key, props] of recordLists(parsed.spec)) {
-    const reason = recordListProblem(props, portOf, canonicalId);
+  for (const [key, element] of Object.entries(parsed.spec.elements)) {
+    const reason = recordReadProblem(element, portOf, canonicalId);
     if (reason) return `element ${key} ${reason}`;
   }
   return parsed.spec;
 }
 
-function recordLists(spec: PageSpec): [string, RecordListProps][] {
-  return Object.entries(spec.elements).flatMap(([key, element]) =>
-    element.type === "RecordList" ? [[key, element.props] as [string, RecordListProps]] : [],
-  );
+/** Why an element reading records cannot read them through a port the module reaches; null when none. */
+function recordReadProblem(
+  element: PageElement,
+  portOf: PortOf,
+  canonicalId: CanonicalId,
+): string | null {
+  switch (element.type) {
+    case "RecordList":
+      return recordListProblem(element.props, portOf, canonicalId);
+    case "RecordDetail":
+      return recordFieldsProblem(element.props.recordType, element.props.fields, portOf);
+    case "Field":
+      return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
+    case "Status": {
+      const { recordType, field } = element.props;
+      const problem = recordFieldsProblem(recordType, [field], portOf);
+      const kind = portOf(recordType)?.fields.find(({ name }) => name === field)?.kind;
+      return (
+        problem ??
+        (kind === "choice" ? null : `shows field ${field} as a status, which is not a choice`)
+      );
+    }
+    default:
+      return null;
+  }
+}
+
+/** Why the fields cannot be read from the record type: no port the module reaches, or a field it does not describe. */
+function recordFieldsProblem(
+  recordType: string,
+  fieldNames: readonly string[],
+  portOf: PortOf,
+): string | null {
+  const port = portOf(recordType);
+  if (!port) return `names record type ${recordType}, ${UNREACHED}`;
+  const unknown = fieldNames.find((name) => !port.fields.some((field) => field.name === name));
+  return unknown ? `shows field ${unknown}, which ${recordType} does not describe` : null;
 }
 
 function recordListProblem(
@@ -200,11 +235,10 @@ function recordListProblem(
   portOf: PortOf,
   canonicalId: CanonicalId,
 ): string | null {
-  const port = portOf(recordType);
-  if (!port) return `names record type ${recordType}, ${UNREACHED}`;
+  const columnsProblem = recordFieldsProblem(recordType, columns, portOf);
+  if (columnsProblem) return columnsProblem;
+  const port = portOf(recordType)!;
   const fields = new Map(port.fields.map((field) => [field.name, field]));
-  const unknown = columns.find((column) => !fields.has(column));
-  if (unknown) return `shows field ${unknown}, which ${recordType} does not describe`;
   const unfiltered = filter.find(({ field }) => !fields.get(field)?.filterable);
   if (unfiltered) {
     return `filters on field ${unfiltered.field}, which ${recordType} does not mark filterable`;

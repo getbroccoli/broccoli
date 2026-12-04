@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { ListDashes, LockSimple, WarningCircle } from "@phosphor-icons/react";
-import type { ComponentRenderProps } from "@json-render/react";
+import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { portFilterOf, type RecordListProps } from "@broccoli/web-sdk/pages";
 import { Button, DataTable, type DataTableColumn, TableState } from "@broccoli/web-sdk/ui";
 import { useState } from "react";
@@ -9,19 +9,30 @@ import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/
 import { t } from "@/i18n";
 
 import { FieldValue, type ListField } from "./FieldValue";
+import { PickButton } from "./PickButton";
 import { useLinkedLabels } from "./useLinkedLabels";
 
-type Row = { id: string; values: Record<string, unknown> };
+type Row = { id: string; title: string; values: Record<string, unknown> };
 
 // The list keeps the record port's order: by title, then id.
 const NO_SORT = { key: "title", direction: "asc" } as const;
 
 /**
  * A table of a record type's records as the viewer may read them, filtered on the server; a viewer
- * without any read grant on the type sees that the list is not theirs to see.
+ * without any read grant on the type sees that the list is not theirs to see. With a `selection`
+ * or a `select` event, a row pick writes the row's id to the selection, then gives `select`.
  */
-export function RecordListPart({ element }: ComponentRenderProps<RecordListProps>) {
+export function RecordListPart({ element, bindings, on }: ComponentRenderProps<RecordListProps>) {
   const { recordType, columns, filter = [] } = element.props;
+  const [, select] = useBoundProp<string>(undefined, bindings?.selection);
+  const selectEvent = on("select");
+  const pick =
+    bindings?.selection || selectEvent.bound
+      ? ({ id }: Row) => {
+          select(id);
+          selectEvent.emit();
+        }
+      : undefined;
   const [after, setAfter] = useState<string | null>(null);
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
@@ -35,6 +46,7 @@ export function RecordListPart({ element }: ComponentRenderProps<RecordListProps
   const connection = records.data?.records;
   const rows: Row[] | undefined = connection?.edges.map(({ node }) => ({
     id: node.id,
+    title: node.title,
     values: node.valuesJson as Record<string, unknown>,
   }));
   const fields = columns.flatMap((name) => type?.fields.find((field) => field.name === name) ?? []);
@@ -42,16 +54,26 @@ export function RecordListPart({ element }: ComponentRenderProps<RecordListProps
   const refused = types.data && !type;
   const failed = (types.error && !types.data) || (records.error && !records.data);
 
-  const tableColumns: DataTableColumn<Row>[] = fields.map((field: ListField) => ({
+  const tableColumns: DataTableColumn<Row>[] = fields.map((field: ListField, index) => ({
     id: field.name,
     header: field.label,
-    cell: ({ values }) => <FieldValue field={field} value={values[field.name]} labels={labels} />,
+    cell: (row) => {
+      const value = <FieldValue field={field} value={row.values[field.name]} labels={labels} />;
+      // Keyboard users pick a row through its first cell; a click anywhere in the row picks it too.
+      if (index > 0 || !pick) return value;
+      return (
+        <PickButton title={row.title} onPick={() => pick(row)}>
+          {value}
+        </PickButton>
+      );
+    },
   }));
   return (
     <DataTable
       columns={tableColumns}
       rows={refused || failed ? [] : rows}
       getRowId={({ id }) => id}
+      onRowClick={pick}
       sort={NO_SORT}
       onSortChange={() => {}}
       isLoading={records.loading && Boolean(records.data)}

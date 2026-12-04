@@ -324,7 +324,9 @@ function refuseOutcomeWithoutResult({ outcome, steps }: ProcessDefinition): void
 }
 
 /** The steps that wait, directly or through others, for themselves, in definition order. */
-function stepsOnCycle(steps: readonly StepBase[]): string[] {
+export function stepsOnCycle(
+  steps: readonly { key: string; after: readonly { step: string }[] }[],
+): string[] {
   const afterOf = new Map(steps.map(({ key, after }) => [key, after.map(({ step }) => step)]));
   return steps.flatMap(({ key }) => (waitedForBy(afterOf, key).has(key) ? [key] : []));
 }

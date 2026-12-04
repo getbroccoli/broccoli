@@ -84,11 +84,20 @@ type Mutation {
 type ProcessesMutations {
   """
   Opens a manual process for the signed-in person and shows its first page, keeping the screen run
-  in memory only: nothing is stored. Opening a 21st run drops the person's oldest open one. Not found
-  for a process the build does not run, a record the person cannot read, or a record for a process
-  without a subject record type.
+  in memory only: nothing is stored. Opening a 21st run drops the person's least recently used one.
+  Not found for a process the build does not run, a record the person cannot read, or a record for a
+  process without a subject record type.
   """
   startScreenRun(input: ScreenRunStartInput!): ScreenRunStartPayload!
+  """
+  Gives the open visit of the signed-in person's screen run one of its step's results, reading the
+  step's values from the page's state, and opens a visit of the step the result leads to, or ends
+  the run when no step follows it. Nothing is stored. Not found when the run is gone or someone
+  else's; a conflict when the visit is no longer open, the result would open a 1,001st visit, or
+  the run would keep more than 128 KiB of record ids; invalid input for a result the step does not
+  offer or a value that is not an id of its record type.
+  """
+  submitScreenRunResult(input: ScreenRunResultInput!): ScreenRunResultPayload!
   "Drops the signed-in person's screen run; not found when it is gone, idle for a day, dropped for a newer one, or someone else's."
   closeScreenRun(input: ScreenRunCloseInput!): ScreenRunClosePayload!
 }
@@ -108,7 +117,7 @@ type ScreenRunStartPayload {
 
 union ScreenRunStartError = NotFoundError
 
-"A run of a manual process that the server keeps in memory and never stores; it ends when closed or after a day idle."
+"A run of a manual process that the server keeps in memory and never stores; it ends on a result no step follows, when closed, after a day idle, or when dropped for the person's newer runs."
 type ScreenRun {
   id: ID!
   process: ManualProcess!
@@ -116,13 +125,36 @@ type ScreenRun {
   page: ScreenRunPage!
 }
 
-"The page a screen run's current step shows."
+"The page a screen run's open visit shows."
 type ScreenRunPage {
+  "The open visit's number in its run, from 1."
+  visit: Int!
   stepKey: String!
   title: String!
   "The page's spec over the page catalog, with `$today` replaced by today's date."
   specJson: JSON!
+  "The page's starting state: `run.subject`, `me`, and each visited step's latest `values` under `steps`."
+  stateJson: JSON!
 }
+
+input ScreenRunResultInput {
+  screenRunId: ID!
+  "The open visit's number, as its page came."
+  visit: Int!
+  "One of the results the visit's step offers."
+  result: String!
+  "The page's state when the result was given; the server reads the step's values from it."
+  stateJson: JSON!
+}
+
+"The run at the next step's page, the id of the run the result ended, or why the result was refused."
+type ScreenRunResultPayload {
+  screenRun: ScreenRun
+  endedScreenRunId: ID
+  error: ScreenRunResultError
+}
+
+union ScreenRunResultError = NotFoundError | ConflictError | InvalidInputError
 
 input ScreenRunCloseInput {
   id: ID!
