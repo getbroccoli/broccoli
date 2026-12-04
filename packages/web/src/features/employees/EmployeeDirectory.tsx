@@ -53,7 +53,10 @@ export function EmployeeDirectory() {
     [navigate],
   );
   const customFields = useQuery(PeopleCustomFieldsDocument, { fetchPolicy: "cache-and-network" });
-  const listed = customFields.data?.customFields.filter(({ inList }) => inList);
+  // Without them, such as after an error, People shows only the built-in columns.
+  const listed = customFields.error
+    ? []
+    : customFields.data?.customFields.filter(({ inList }) => inList);
   // A sort by a field People no longer shows, such as an old link's, falls back to name.
   const shownSort =
     listed && isCustomSort(search.sort) && !listed.some(({ id }) => id === search.sort)
