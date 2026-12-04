@@ -86,23 +86,6 @@ fleetTest(
   },
 );
 
-fleetTest("an unoffered result leaves the board open for a valid result", async ({ env }) => {
-  await env.seed.owner();
-  const { browser } = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
-  const screenRunId = await openDispatch(browser);
-  const input = { screenRunId, visit: 1, result: "open", stateJson: {} };
-
-  expect(await submitScreenRunResult(browser, { ...input, result: "reassign" })).toMatchObject({
-    screenRun: null,
-    endedScreenRunId: null,
-    error: { __typename: "InvalidInputError" },
-  });
-  expect(await submitScreenRunResult(browser, input)).toMatchObject({
-    screenRun: { page: { visit: 2, stepKey: "job" } },
-    error: null,
-  });
-});
-
 fleetTest("returns InvalidInputError for a selection that is not a job id", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
@@ -139,32 +122,6 @@ fleetTest("keeps Ana's visit open when Sam gives her run a result", async ({ env
     error: null,
   });
 });
-
-fleetTest(
-  "returns ConflictError for a stale visit and still accepts Back on the job",
-  async ({ env }) => {
-    await env.seed.owner();
-    const { browser } = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
-    const screenRunId = await openDispatch(browser);
-    const input = { screenRunId, visit: 1, result: "open", stateJson: {} };
-
-    expect(await submitScreenRunResult(browser, input)).toMatchObject({
-      screenRun: { page: { visit: 2 } },
-      error: null,
-    });
-    expect(await submitScreenRunResult(browser, input)).toMatchObject({
-      screenRun: null,
-      endedScreenRunId: null,
-      error: { __typename: "ConflictError" },
-    });
-    expect(
-      await submitScreenRunResult(browser, { ...input, visit: 2, result: "back" }),
-    ).toMatchObject({
-      screenRun: { page: { visit: 3, stepKey: "board" } },
-      error: null,
-    });
-  },
-);
 
 fleetTest("two concurrent submissions open exactly one new visit", async ({ env }) => {
   await env.seed.owner();

@@ -203,6 +203,20 @@ it("refuses to open visit 1001", () => {
   ).toEqual({ outcome: "visit_limit_reached" });
 });
 
+it("refuses values beyond the run's retained size and keeps the visit open", () => {
+  const runs = createScreenRuns(clock);
+  const { screenRunId } = runs.start(ana, steps, null);
+  const state = { selected: { jobId: "JOB-" + "x".repeat(128 * 1024) } };
+
+  expect(runs.giveResult("ana", screenRunId, { ...openJob, state })).toEqual({
+    outcome: "value_limit_reached",
+  });
+  expect(runs.giveResult("ana", screenRunId, openJob)).toMatchObject({
+    outcome: "visit_opened",
+    visit: { number: 2 },
+  });
+});
+
 it("keeps a run open for a day after its latest result", () => {
   let now = 0;
   const runs = createScreenRuns({ ...clock, now: () => new Date(now) });
