@@ -69,6 +69,10 @@ function eventTriggerProblem(
   if (when && "in" in when === "notIn" in when) {
     return `filters field ${when.field} with ${"in" in when ? "both in and notIn" : "neither in nor notIn"}; give one`;
   }
+  const operator = when && ("in" in when ? "in" : "notIn");
+  if (when && operator && !isListOfTextOrNull((when as Record<string, unknown>)[operator])) {
+    return `filters field ${when.field} with ${operator} that is not a list of strings or nulls; give one`;
+  }
   return null;
 }
 
@@ -102,4 +106,10 @@ export function assigneeProblem(
 
 function isMenuPosition(position: number): boolean {
   return Number.isInteger(position) && position >= MIN_POSITION && position <= MAX_POSITION;
+}
+
+function isListOfTextOrNull(operand: unknown): boolean {
+  return (
+    Array.isArray(operand) && operand.every((each) => each === null || typeof each === "string")
+  );
 }

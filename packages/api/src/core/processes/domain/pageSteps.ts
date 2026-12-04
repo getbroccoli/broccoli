@@ -81,6 +81,7 @@ export function checkedSteps(
   steps: readonly DeclaredStep[],
   pages: ReadonlyMap<string, CheckedPageStep["page"]>,
 ): CheckedStep[] | string {
+  const tasked = taskedKeys(steps);
   const checked: CheckedStep[] = [];
   for (const step of steps) {
     if (step.kind === "action") {
@@ -92,6 +93,9 @@ export function checkedSteps(
     const given = resultsGiven(page.spec).find(({ code }) => !results.includes(code));
     if (given) {
       return `step ${step.key} shows page ${step.page}, whose element ${given.element} gives result ${given.code}, which the step does not offer`;
+    }
+    if (tasked.has(step.key) && resultsGiven(page.spec).length === 0) {
+      return `step ${step.key}'s page gives none of its results, which its task needs to be done`;
     }
     const filled = pathsFilled(page.spec);
     // Entries, not assignments, so a value named `__proto__` stays an own property.
@@ -163,6 +167,15 @@ function ambiguousFollower(steps: readonly DeclaredStep[]): string | null {
 
 /** A page without results that becomes a task, its own assignee's or the starter's after one: nothing could mark it done. */
 function resultlessTaskPage(steps: readonly DeclaredStep[]): string | null {
+  const tasked = taskedKeys(steps);
+  const stuck = steps.find(
+    (step) => step.kind === "page" && tasked.has(step.key) && (step.results ?? []).length === 0,
+  );
+  return stuck ? `step ${stuck.key} has no result, which its task needs to be done` : null;
+}
+
+/** The pages that become tasks: assigned ones, and those after them, which go back to the starter as tasks. */
+function taskedKeys(steps: readonly DeclaredStep[]): Set<string> {
   const tasked = new Set(
     steps.filter((step) => step.kind === "page" && step.assignee).map(({ key }) => key),
   );
@@ -175,10 +188,7 @@ function resultlessTaskPage(steps: readonly DeclaredStep[]): string | null {
       }
     }
   }
-  const stuck = steps.find(
-    (step) => step.kind === "page" && tasked.has(step.key) && (step.results ?? []).length === 0,
-  );
-  return stuck ? `step ${stuck.key} has no result, which its task needs to be done` : null;
+  return tasked;
 }
 
 /** The steps that follow a step's result, or an action step when `result` is null, in declared order. */
