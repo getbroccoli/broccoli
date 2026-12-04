@@ -1,4 +1,5 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
+import { useId } from "react";
 import { Input, Label } from "@broccoli/web-sdk/ui";
 import { MAX_INPUT_LENGTHS, type RecordFormInputKind } from "@broccoli/web-sdk/pages";
 
@@ -18,10 +19,12 @@ type Props = {
 export function RecordFormInputsPart({ element, bindings }: ComponentRenderProps<Props>) {
   const { inputs, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
+  // Per form, so two forms on a page with an input of the same name keep their labels apart.
+  const formId = useId();
   return (
     <div className="grid gap-4">
       {inputs.map(({ name, label, kind, required }) => {
-        const id = `record-form-${name}`;
+        const id = `${formId}-${name}`;
         const common = {
           id,
           name,
