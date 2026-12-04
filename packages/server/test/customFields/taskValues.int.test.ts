@@ -1,9 +1,16 @@
 import { sql } from "drizzle-orm";
-import { customFieldsService, taskFieldsService, type TestSeed } from "@broccoli/api/testing";
+import {
+  customFieldsService,
+  employeeServices,
+  taskFieldsService,
+  type TestSeed,
+} from "@broccoli/api/testing";
 import { ormOf, type Orm } from "@broccoli/sdk/db";
 import { queryCounter } from "@broccoli/sdk/testing";
 
 import {
+  ADMIN,
+  EXAMPLE_FIELDS,
   expect,
   expectBlockedBy,
   loadedExampleFields,
@@ -257,6 +264,38 @@ test("reads three tasks' deal values in one query, as for one", async ({ orm, se
   expect(three.queries).toBe(one.queries);
   expect(one.result.get(ids[0]!)).toMatchObject([{ value: 10 }]);
   expect(ids.map((id) => three.result.get(id)?.[0]?.value)).toEqual([10, 20, 30]);
+});
+
+test("reads three tasks' person values with one values query and one people check, as for one", async ({
+  orm,
+  seed,
+}) => {
+  const assignee = await seed.employee();
+  const ctx = signedIn(orm, { employeeId: assignee.id, profiles: ["EMPLOYEE"] });
+  const counter = queryCounter(orm);
+  const fieldId = "example.reviewer";
+  const customFields = await loadedExampleFields(counter.orm, [
+    ...EXAMPLE_FIELDS,
+    { id: fieldId, on: "Task", type: "person", label: "Reviewer", position: 20 },
+  ]);
+  const service = taskFieldsService(orm, { customFields });
+  const reviewers = await seed.employees(3);
+  const ids: string[] = [];
+  for (const reviewer of reviewers) {
+    const { id } = await seed.task({ assigneeEmployeeId: assignee.id });
+    await service.updateFields(ctx, { id, fields: [{ fieldId, valueJson: reviewer.id }] });
+    ids.push(id);
+  }
+  await employeeServices(orm, { customFields }).deleteEmployee(ADMIN, { id: reviewers[2]!.id });
+
+  const one = await counter.count(() => customFields.readValues(ctx, "task", ids.slice(0, 1)));
+  const three = await counter.count(() => customFields.readValues(ctx, "task", ids));
+
+  expect(one.queries).toBe(2);
+  expect(three.queries).toBe(one.queries);
+  expect(
+    ids.map((id) => three.result.get(id)?.find(({ field }) => field.id === fieldId)?.value),
+  ).toEqual([reviewers[0]!.id, reviewers[1]!.id, null]);
 });
 
 test("refuses a sensitive Task declaration and names its field", async ({ orm }) => {
