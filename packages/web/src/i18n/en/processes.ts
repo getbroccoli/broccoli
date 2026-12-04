@@ -3,6 +3,7 @@ export const processesEn = {
   "processes.page.needsFixing": "This page needs fixing",
   "processes.page.needsFixingDetail": "Tell your admin which page you were opening.",
   "processes.page.resultFailed": "That did not go through. Try again.",
+  "processes.page.busy": "Other saves are still going. Wait a moment, then try again.",
   "processes.page.resultRefused": "That can't be saved as it is. Change your choice and try again.",
   "processes.page.startAgain":
     "This process can't go on from here. Reload the page to start it again.",
@@ -16,7 +17,7 @@ export const processesEn = {
   "processes.list.retry": "Try again",
   "processes.form.none": "None",
   "processes.form.nameLoading": "Loading…",
-  "processes.form.nameUnknown": "Someone you cannot see",
+  "processes.form.nameUnknown": "Name unavailable",
   "processes.list.yes": "Yes",
   "processes.list.no": "No",
 } as const;

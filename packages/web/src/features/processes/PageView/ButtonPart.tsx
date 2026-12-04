@@ -24,8 +24,8 @@ export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const access = useQuery(PageRecordDocument, {
     variables: { recordType: requires?.recordType ?? "", ids: recordId ? [recordId] : [] },
     skip: !requires || !recordId,
-    // A record's access changes with grants, so each page asks again.
-    fetchPolicy: "no-cache",
+    // As the record's other parts ask, so a retry from any of them shows here too.
+    fetchPolicy: "network-only",
   });
   if (requires && access.error && !access.data) {
     return (

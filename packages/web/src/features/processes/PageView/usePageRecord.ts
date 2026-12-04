@@ -27,8 +27,9 @@ export function usePageRecord(
   const records = useQuery(PageRecordDocument, {
     variables: { recordType, ids: recordId ? [recordId] : [] },
     skip: !type || !recordId,
-    // Kept out of the cache, as a list's rows are: a record there would hold only some fields.
-    fetchPolicy: "no-cache",
+    // Asked again on each page, and through the cache, which lists keep their partial rows out of,
+    // so the page's other parts reading this record, such as a guarded button, see the same result.
+    fetchPolicy: "network-only",
   });
   const record = records.data?.recordsByIds[0];
   const fields = fieldNames.flatMap((name) => type?.fields.find((f) => f.name === name) ?? []);
