@@ -2,7 +2,15 @@ import { sql } from "drizzle-orm";
 import { customFieldsService, employeeServices } from "@broccoli/api/testing";
 import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
 
-import { ADMIN, EXAMPLE_FIELDS, expect, loadedExampleFields, test } from "#test/support";
+import {
+  ADMIN,
+  EXAMPLE_FIELDS,
+  EXAMPLE_SALARY,
+  expect,
+  loadedExampleFields,
+  salaryServices,
+  test,
+} from "#test/support";
 
 const extra: CustomFieldDeclaration = {
   id: "example.grade",
@@ -144,6 +152,28 @@ test("refuses to make a sensitive field ordinary when only history holds its val
     name: "CustomFieldDefinitionsRefused",
     message:
       "Module example: custom field example.territory cannot stop being sensitive while records or their history hold values.",
+  });
+});
+
+test("refuses to make a sensitive field ordinary while a history reason it guards remains", async ({
+  orm,
+  seed,
+}) => {
+  const { id } = await seed.employee();
+  const { employees, writer } = await salaryServices(orm);
+  await employees.updateEmployee(writer, {
+    id,
+    jobTitle: "Director",
+    fields: [{ fieldId: EXAMPLE_SALARY.id, valueJson: null }],
+    reason: "Salary stays as agreed",
+  });
+
+  await expect(
+    loadedExampleFields(orm, [...EXAMPLE_FIELDS, { ...EXAMPLE_SALARY, sensitive: false }]),
+  ).rejects.toMatchObject({
+    name: "CustomFieldDefinitionsRefused",
+    message:
+      "Module example: custom field example.salary cannot stop being sensitive while records or their history hold values.",
   });
 });
 

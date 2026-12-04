@@ -146,6 +146,31 @@ test("a report's self grant shows salary in their own session and hides it while
   });
 });
 
+test("a manager acting as a report reads the report's own reports' salary through the module grant", async () => {
+  const env = await startWithSalary([EXAMPLE_GRANTS[0]!, EXAMPLE_GRANTS[1]!]);
+  const admin = await signInEmployee(env, "Avery", ["ADMIN"]);
+  const manager = await signInEmployee(env, "Robin");
+  const lead = await signInEmployee(env, "Kit");
+  const member = await signInEmployee(env, "Sam");
+  await env.seed.manager(lead.id, manager.id);
+  await env.seed.manager(member.id, lead.id);
+  await saveSalary(admin.browser, lead.id);
+  await saveSalary(admin.browser, member.id);
+
+  const acting = await manager.browser.post("/api/auth/act-as", { employeeId: lead.id });
+  expect(acting.status).toBe(200);
+  const fields = await manager.browser.graphql(
+    `query Fields($member: ID!) {
+      me { employee { fields { field { id } } } }
+      member: employee(id: $member) { fields { field { id } valueJson } }
+    }`,
+    { member: member.id },
+  );
+  expect(await fields.json()).toEqual({
+    data: { me: { employee: { fields: ordinaryFields } }, member: { fields: salaryFields } },
+  });
+});
+
 test("without module grants an admin sees ordinary fields and gets a field-specific FORBIDDEN for salary", async () => {
   const env = await startWithSalary([]);
   const { browser } = await signInEmployee(env, "Avery", ["ADMIN"]);

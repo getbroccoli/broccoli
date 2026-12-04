@@ -115,6 +115,15 @@ it.each(["other.x", "example."])("refuses the grant key %s outside example.<name
   );
 });
 
+it("names OWNER when an ADMIN grant repeats the key of an OWNER grant", () => {
+  const owner: ModuleGrant = { ...grant, profile: "OWNER" };
+  const admin: ModuleGrant = { ...grant, profile: "ADMIN" };
+
+  expect(() => assembleProfiles([{ id: "example", grants: [owner, admin] }], fields)).toThrow(
+    new Error("Module example: grant example.x is already a grant of OWNER."),
+  );
+});
+
 it("refuses a second grant with the same key on ADMIN", () => {
   const admin: ModuleGrant = { ...grant, profile: "ADMIN" };
 
