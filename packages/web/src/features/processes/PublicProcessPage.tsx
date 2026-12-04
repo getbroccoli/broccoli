@@ -1,5 +1,5 @@
 import { CheckCircle } from "@phosphor-icons/react";
-import { useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 
 import { t } from "@/i18n";
 
@@ -32,6 +32,14 @@ export function PublicProcessPage({ moduleId, processKey, start }: Props) {
   const [sending, setSending] = useState(false);
   // Bots fill every field they find; people never see this one.
   const honeypot = useRef<HTMLInputElement>(null);
+  const failureMessage = useRef<HTMLParagraphElement>(null);
+  const failed = session.state === "open" && session.failure !== null;
+  useEffect(() => {
+    // Send is disabled while sending, which drops focus to the page's start; a refusal moves it to why.
+    if (failed && !sending && document.activeElement === document.body) {
+      failureMessage.current?.focus();
+    }
+  }, [failed, sending]);
 
   if (session.state === "refused") return <Failure status={session.status} />;
   if (session.state === "sent") return <Sent />;
@@ -50,7 +58,7 @@ export function PublicProcessPage({ moduleId, processKey, start }: Props) {
   return (
     // Disabled while a result is on its way, so a second press cannot answer the same visit.
     <fieldset disabled={sending} className="flex min-w-0 flex-col gap-4">
-      {failure !== null && <Failure status={failure} />}
+      {failure !== null && <Failure status={failure} ref={failureMessage} />}
       <PageView
         key={page.visit}
         spec={page.spec}
@@ -100,10 +108,12 @@ function Sent() {
 }
 
 /** Why a request did not go through, by its HTTP status: the visitor's next step differs. */
-function Failure({ status }: { status: number }) {
+function Failure({ status, ref }: { status: number; ref?: Ref<HTMLParagraphElement> }) {
   return (
     <p
+      ref={ref}
       role="alert"
+      tabIndex={-1}
       className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
     >
       {t(FAILURES[status] ?? "publicProcesses.failed")}
