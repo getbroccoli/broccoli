@@ -1,3 +1,5 @@
+import { DrizzleQueryError } from "drizzle-orm";
+import { DatabaseError } from "pg";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import { dateInLondon } from "@broccoli/sdk/dates";
 import { isUniqueViolation, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
@@ -108,6 +110,14 @@ export interface ScreenRunStoreDependencies {
   now: () => Date;
 }
 
+/** Whether Postgres rolled the transaction back to break a deadlock. */
+function isDeadlock(error: unknown): boolean {
+  const cause = error instanceof DrizzleQueryError ? error.cause : error;
+  return cause instanceof DatabaseError && cause.code === DEADLOCK_DETECTED;
+}
+
+const DEADLOCK_DETECTED = "40P01";
+
 /** How long a stored run may go without a visit before the daily check cancels it. */
 const IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
 
@@ -133,8 +143,18 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
         dependencies.actions[step.action.name]!.authorize?.(ctx);
       // Before the transaction: the record port reads on its own connection, which a held lock must not wait on.
       await checkSelections(dependencies, ctx, change);
+      const store = () => transact((tx) => storeChangeIn(dependencies, tx, ctx, process, change));
       try {
-        return await transact((tx) => storeChangeIn(dependencies, tx, ctx, process, change));
+        return await store().catch((error: unknown) => {
+          // A task answer and an event moving that task lock its record and task in turn; a
+          // rolled-back attempt left nothing behind, so the change goes again, once.
+          if (!isDeadlock(error)) throw error;
+          dependencies.logger.info(
+            { screenRunId: change.screenRunId, taskId: change.answeredTaskId, outcome: "deadlock" },
+            "Screen run change tried again",
+          );
+          return store();
+        });
       } catch (error) {
         // Another instance stored the same run or visit first.
         if (isUniqueViolation(error, VISIT_KEY) || isUniqueViolation(error, RUN_KEY)) {
