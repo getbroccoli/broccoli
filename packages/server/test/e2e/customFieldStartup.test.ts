@@ -1,11 +1,16 @@
 import { expect, inject, it, onTestFinished } from "vitest";
 import pg from "pg";
+import { sql } from "drizzle-orm";
+import { eventProcess, seedProcess } from "@broccoli/api/testing";
 
 import {
+  connectDatabase,
   createBrowser,
+  createLogger,
   createEmptyTestDatabase,
   EXAMPLE_FIELDS,
   exampleFieldsModule,
+  renewalTrigger,
   startTestBroccoliServer,
   waitForStartup,
 } from "#test/support";
@@ -60,6 +65,39 @@ it("keeps health available and rejects GraphQL after a module drops a stored fie
   expect(await response.json()).toEqual({
     errors: [{ message: "The server is not ready.", extensions: { code: "UNAVAILABLE" } }],
   });
+});
+
+it("stays unavailable after restart when a published process uses a field marked inactive", async () => {
+  const { url } = await emptyDatabase();
+  const first = await startTestBroccoliServer(url, { modules: [exampleFieldsModule()] });
+  const database = connectDatabase(url, createLogger("silent"));
+  onTestFinished(() => database.close());
+  try {
+    expect(await waitForStartup(first)).toEqual({ httpStatus: 200, status: "ready" });
+    await seedProcess(database.orm, {
+      key: "renewal",
+      definition: { ...eventProcess("employees.added"), trigger: renewalTrigger },
+    });
+  } finally {
+    await first.stop();
+  }
+  const readDefinition = async () =>
+    (
+      await database.orm.execute(
+        sql`select definition from custom_field_definitions where field_id = ${renewalTrigger.dateField}`,
+      )
+    ).rows;
+  const before = await readDefinition();
+  expect(before).toMatchObject([{ definition: { active: true } }]);
+  const fields = EXAMPLE_FIELDS.map((field) =>
+    field.id === renewalTrigger.dateField ? { ...field, active: false } : field,
+  );
+
+  const restarted = await startTestBroccoliServer(url, { modules: [exampleFieldsModule(fields)] });
+  onTestFinished(() => restarted.stop());
+
+  expect(await waitForStartup(restarted)).toEqual({ httpStatus: 503, status: "unavailable" });
+  expect(await readDefinition()).toEqual(before);
 });
 
 it("stops while another connection holds the custom field definitions lock", async () => {

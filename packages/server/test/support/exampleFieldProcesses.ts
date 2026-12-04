@@ -1,0 +1,42 @@
+import { employeeRecordType, eventProcess, taskRecordType } from "@broccoli/api/testing";
+import type { Orm } from "@broccoli/sdk/db";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+
+import { loadedExampleFields } from "./loadedExampleFields";
+
+export async function exampleProcessFields(orm: Orm): Promise<{
+  customFields: Awaited<ReturnType<typeof loadedExampleFields>>;
+  recordTypes: RecordTypeRegistry;
+}> {
+  const customFields = await loadedExampleFields(orm);
+  const recordTypes = customFields.addTo({
+    employee: employeeRecordType(orm),
+    task: taskRecordType(orm),
+  });
+  return { customFields, recordTypes };
+}
+
+export const renewalTrigger = {
+  kind: "on_record_date",
+  recordType: "employee",
+  dateField: "example.renewalDate",
+  offset: { amount: -30, unit: "calendar_days" },
+  maxDaysLate: 0,
+} as const;
+
+export const accountOwner = { kind: "record_employee", field: "example.accountOwner" } as const;
+
+export function accountOwnerProcess() {
+  const definition = eventProcess("employees.added");
+  definition.steps[0]!.task.assignee = accountOwner;
+  return definition;
+}
+
+export const notifyAccountOwner = {
+  key: "notify_owner",
+  kind: "action",
+  action: {
+    name: "notifications.notify",
+    params: { recipient: accountOwner, emailTemplateKey: "tasks.task_assigned" },
+  },
+} as const;

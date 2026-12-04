@@ -5,6 +5,7 @@ import { createLogger } from "../../src/core/logger";
 import { taskRecordType } from "../../src/core/tasks";
 import { employeeRecordType } from "../../src/modules/employees";
 import { employeesHandle } from "./employeesHandle";
+import { processService } from "./processService";
 import { testTransactor } from "./testTransactor";
 
 /** Custom fields declared by these modules, hosted on Employee and Task. */
@@ -15,6 +16,7 @@ export function customFieldsService(
   return createCustomFields({
     orm,
     modules,
+    processes: { fieldsInUse: (tx) => processService(orm).fieldsInUse(tx) },
     employees: employeesHandle(orm),
     recordTypes: { employee: employeeRecordType(orm), task: taskRecordType(orm) },
     logger: createLogger("silent"),

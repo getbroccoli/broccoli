@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 
+import { welcomeDefinition } from "#test/support";
+
 import { parseProcessDefinition, PROCESS_DEFINITION_SCHEMA_VERSION } from "./processDefinition";
 
 test("reads a welcome definition with its trigger, fallback and parallel steps", () => {
@@ -8,6 +10,35 @@ test("reads a welcome definition with its trigger, fallback and parallel steps",
   const parsed = parseProcessDefinition(PROCESS_DEFINITION_SCHEMA_VERSION, definition, catalog);
 
   expect(parsed).toEqual(definition);
+});
+
+test("parses a task assigned to a listed employee field with a nested fallback", () => {
+  const definition = welcomeDefinition();
+  const step = definition.steps[0]!;
+  const assignee = {
+    kind: "record_employee",
+    field: "example.accountOwner",
+    otherwise: { kind: "subjects_manager", otherwise: { kind: "workspace_owner" } },
+  };
+  const stored = { ...definition, steps: [{ ...step, task: { ...step.task, assignee } }] };
+
+  expect(parseProcessDefinition(1, stored, catalog)).toEqual(stored);
+});
+
+test.for([
+  { position: "as the assignee", assignee: { kind: "record_employee", field: "example.unknown" } },
+  {
+    position: "in otherwise",
+    assignee: { kind: "subject", otherwise: { kind: "record_employee", field: "example.unknown" } },
+  },
+])("refuses an unlisted employee field $position", ({ assignee }) => {
+  const definition = welcomeDefinition();
+  const step = definition.steps[0]!;
+  const stored = { ...definition, steps: [{ ...step, task: { ...step.task, assignee } }] };
+
+  expect(() => parseProcessDefinition(1, stored, catalog)).toThrow(
+    new Error("Record type employee has no employee field example.unknown."),
+  );
 });
 
 test("a step without after waits for no steps", () => {
@@ -313,53 +344,12 @@ function eventDefinition(event: string, recordType = "employee") {
   };
 }
 
-function welcomeDefinition(resultForm: unknown = null) {
-  return {
-    outcome: null,
-    subject: { recordType: "employee" },
-    trigger: {
-      kind: "on_record_date",
-      recordType: "employee",
-      dateField: "startDate",
-      offset: { amount: 0, unit: "calendar_days" },
-      maxDaysLate: 7,
-    },
-    steps: [
-      {
-        key: "welcome_one_to_one",
-        kind: "task",
-        after: [] as string[],
-        join: "all",
-        task: {
-          askedBy: null,
-          assignee: { kind: "subjects_manager", otherwise: { kind: "workspace_owner" } },
-          title: "Have a welcome 1:1 with {firstName}",
-          description: "Welcome the new person.",
-          resultForm,
-          due: { amount: 0, unit: "calendar_days" },
-        },
-      },
-      {
-        key: "coffee_calls",
-        kind: "task",
-        after: [] as string[],
-        join: "all",
-        task: {
-          askedBy: null,
-          assignee: { kind: "subject" },
-          title: "Have coffee calls with 3 colleagues",
-          description: "Meet the team.",
-          resultForm: null,
-          due: { amount: 5, unit: "business_days" },
-        },
-      },
-    ],
-  };
-}
-
 const catalog = {
   actions: {},
-  recordTypes: { employee: { dateFields: ["startDate"] }, task: { dateFields: [] } },
+  recordTypes: {
+    employee: { dateFields: ["startDate"], employeeFields: ["example.accountOwner"] },
+    task: { dateFields: [], employeeFields: ["assignee"] },
+  },
   triggeringEvents: {
     "employees.added": { recordType: "employee" },
     "tasks.task_created": { recordType: "task" },

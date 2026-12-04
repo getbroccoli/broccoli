@@ -1,6 +1,7 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Orm } from "@broccoli/sdk/db";
 import type { JobQueue, Jobs } from "@broccoli/sdk/jobs";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import { createLogger } from "../../src/core/logger";
 import { createNotifications } from "../../src/core/notifications";
@@ -20,11 +21,13 @@ export function notificationFlow(
     mail = fakeMail(),
     mailSettings: settings = {},
     jobs: suppliedJobs,
+    recordTypes = { employee: employeeRecordType(orm), task: taskRecordType(orm) },
   }: {
     today: () => CalendarDate;
     mail?: FakeMail;
     mailSettings?: Omit<NonNullable<Parameters<typeof mailSettings>[1]>, "mail">;
     jobs?: JobQueue;
+    recordTypes?: RecordTypeRegistry;
   },
 ) {
   const queued: QueuedNotificationJob[] = [];
@@ -43,15 +46,15 @@ export function notificationFlow(
   const notifications = createNotifications({
     jobs,
     logger,
-    recordTypes: { employee: employeeRecordType(orm), task: taskRecordType(orm) },
+    recordTypes,
     emailTemplates: taskEmailTemplates({ orm, readEmployeeNames: people.readEmployeeNames }),
     people,
     readMailer: () => mailChoice.readMailer(SYSTEM),
     readCompanyName: async () => (await companyService(orm).readStoredCompany(SYSTEM)).name ?? "",
   });
   const actions = notifications.actions;
-  const transact = transactWithProcesses(orm, { today, jobs, actions });
-  const processes = processService(orm, { today, transact, jobs, actions });
+  const transact = transactWithProcesses(orm, { today, jobs, actions, recordTypes });
+  const processes = processService(orm, { today, transact, jobs, actions, recordTypes });
   const startJob = processesModule({ logger, processes }).jobs!["processes.startRunsAfterCommit"]!;
   const sendJob = notifications.jobs["notifications.send"]!;
   return {
