@@ -178,6 +178,55 @@ When it is ready, the step completes, without a task, in the transaction that ma
 { "run_id": "run4", "step_key": "tell_owner", "status": "step_completed", "task_id": null }
 ```
 
+### Opened by a person: a manual process
+
+A module declares a manual process and its pages in its code (`processes` and `pages` beside its record types); the fleet's Dispatch:
+
+```json
+{
+  "key": "dispatch",
+  "trigger": {
+    "kind": "manual",
+    "visibility": ["in_app"],
+    "menu": { "label": "Dispatch", "position": 10 }
+  },
+  "subject": { "recordType": "acme.fleet.Job" },
+  "steps": [{ "key": "board", "kind": "page", "page": "board" }]
+}
+```
+
+Ana opens Dispatch from the menu (`processes.startScreenRun`, `{ "moduleId": "acme.fleet", "processKey": "dispatch" }`). The server keeps a screen run in memory and returns its first page, `$today` filled in; nothing is stored:
+
+```json
+{
+  "screenRun": {
+    "id": "sr1",
+    "process": { "id": "acme.fleet/dispatch" },
+    "page": {
+      "stepKey": "board",
+      "title": "Jobs today",
+      "specJson": {
+        "root": "page",
+        "elements": {
+          "page": { "type": "Page", "props": { "title": "Jobs today" }, "children": ["jobs"] },
+          "jobs": {
+            "type": "RecordList",
+            "props": {
+              "recordType": "acme.fleet.Job",
+              "columns": ["truck", "driver", "status"],
+              "filter": [{ "field": "date", "from": "2026-12-04", "to": "2026-12-04" }]
+            },
+            "children": []
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+The page's list reads `records` as Ana. Leaving the page closes the run (`processes.closeScreenRun`); a run idle for a day is dropped.
+
 ## Rules
 
 - A process is off until an admin turns it on (`MANAGE_WORKSPACE`); turning it on or off appends a history line for record type `process`, which only those who manage the workspace read. Turning it on starts today's due runs at once, and never anyone whose date was before that day.
@@ -194,6 +243,7 @@ When it is ready, the step completes, without a task, in the transaction that ma
 - Runs are read through `process_run` permissions: admins and the owner read and change every run; others read none. A task's readers see its run's progress as counts, never the other steps, and the run's outcome only on the outcome step's own task.
 - A definition may name an outcome step (`"outcome": { "step": "decide", "labels": { "rejected": "Rejected" } }`), a task step asking for a result; its result is the run's outcome, read as its label. When a run finishes or is cancelled, processes publishes `processes.run_ended` before the commit, with the outcome and who gave it.
 - A task step may name who asked for its task from the trigger event (`"askedBy": { "kind": "event_employee", "field": "requesterEmployeeId" }`), and its title and description may name the event's fields (`{event.title}`). A process whose subject is `from_event` runs on the record each event names, for an event whose registration names the payload field holding the record type, such as `approvals.approval_requested`'s `recordType`; it starts only from its event. It may name employee fields only when its `when` lists record types (`in` on that field) that all list them.
+- A manual process starts when a signed-in person opens it; any signed-in person may. Startup refuses, naming the module and its process, page or element, a process that is not `in_app`, has no steps, or shows a page its module does not declare; a page whose catalog range excludes the web SDK's, or whose spec the page catalog refuses (unknown components, invalid props, missing children, actions, `$computed`, more than 100 elements or 8 levels); and a subject or `RecordList` naming a record type that offers no port the module reaches, a field the port does not describe, or a condition on a field it does not mark filterable. A link naming a record the person cannot read, a missing or malformed one, a process the build does not run, or a record for a process without a subject record type is not found. Opening, reading and leaving store no run, history line or task.
 
 ## Data model
 
