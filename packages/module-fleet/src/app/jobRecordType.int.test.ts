@@ -19,7 +19,7 @@ import {
 test("returns the caller's own jobs and jobs with no driver", async ({ orm, seed }) => {
   const { sam, own, unassigned } = await driverJobs(orm, seed);
 
-  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(selfReader(orm, sam), {});
+  const page = await jobPort(orm).list(selfReader(orm, sam), {});
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([own, unassigned]);
 });
@@ -27,18 +27,15 @@ test("returns the caller's own jobs and jobs with no driver", async ({ orm, seed
 test("returns every job to a caller with a read grant on all jobs", async ({ orm, seed }) => {
   const { own, other, unassigned } = await driverJobs(orm, seed);
 
-  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {});
+  const page = await jobPort(orm).list(allReader(orm), {});
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([own, other, unassigned]);
 });
 
-test("reads only visible jobs by id and returns their stored field values", async ({
-  orm,
-  seed,
-}) => {
+test("reads stored field values only for visible jobs", async ({ orm, seed }) => {
   const { sam, own, other, unassigned } = await driverJobs(orm, seed);
 
-  const rows = await jobRecordType(orm, employeesHandle(orm)).port!.read(selfReader(orm, sam), [
+  const rows = await jobPort(orm).read(selfReader(orm, sam), [
     other,
     own,
     unassigned,
@@ -65,7 +62,7 @@ test("continues by title then id when a page ends between identical titles", asy
   const a = await seedJob(orm, { reference: "A", date });
   const b = await seedJob(orm, { reference: "A", date });
   const [firstId, secondId] = [a, b].sort();
-  const port = jobRecordType(orm, employeesHandle(orm)).port!;
+  const port = jobPort(orm);
   const reader = allReader(orm);
 
   const first = await port.list(reader, { first: 1 });
@@ -77,10 +74,25 @@ test("continues by title then id when a page ends between identical titles", asy
   expect(second.pageInfo.hasNextPage).toBe(false);
 });
 
-test("applies the caller's scope before limiting the page and checking for another", async ({
-  orm,
-  seed,
-}) => {
+test.for([
+  ["year zero in date order", "date", [false, "0000-01-01", "A"]],
+  ["NUL in the title in date order", "date", [false, "2026-12-04", "A\u0000"]],
+  ["NUL in the title in default order", "title", ["A\u0000"]],
+] as const)("refuses a cursor with %s", async ([, field, values], { orm }) => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const after = Buffer.from(JSON.stringify([field, "ASC", ...values, id])).toString("base64url");
+  const order = field === "date" ? { field, direction: "ASC" as const } : undefined;
+
+  await expect(async () =>
+    jobPort(orm).list(allReader(orm), { after, order }),
+  ).rejects.toMatchObject({
+    name: "ApplicationError",
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "after", code: "invalid" }],
+  });
+});
+
+test("applies scope before the page limit and next-page check", async ({ orm, seed }) => {
   const sam = await seed.employee({ firstName: "Sam" });
   const ben = await seed.employee({ firstName: "Ben" });
   await seedJob(orm, { reference: "A", driverId: ben.id, date });
@@ -88,9 +100,7 @@ test("applies the caller's scope before limiting the page and checking for anoth
   const own = await seedJob(orm, { reference: "C", driverId: sam.id, date });
   await seedJob(orm, { reference: "D", driverId: ben.id, date });
 
-  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(selfReader(orm, sam.id), {
-    first: 1,
-  });
+  const page = await jobPort(orm).list(selfReader(orm, sam.id), { first: 1 });
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([own]);
   expect(page.pageInfo.hasNextPage).toBe(false);
@@ -108,9 +118,7 @@ test.for([
   await seedJob(orm, { reference: "West-2", date, status: "driving" });
   await seedJob(orm, { reference: "East-3", date: null, status: "done" });
 
-  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {
-    filter: [condition],
-  });
+  const page = await jobPort(orm).list(allReader(orm), { filter: [condition] });
 
   expect(page.edges.map(({ node }) => node.title)).toEqual(expected);
 });
@@ -119,7 +127,7 @@ test("includes both bounds when filtering jobs by date", async ({ orm }) => {
   for (const day of ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]) {
     await seedJob(orm, { reference: day, date: day });
   }
-  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {
+  const page = await jobPort(orm).list(allReader(orm), {
     filter: [{ field: "date", from: "2026-12-02", to: "2026-12-03" }],
   });
 
@@ -131,7 +139,7 @@ test.for(["%", "_", "\\"])("matches %s literally in a reference", async (charact
   await seedJob(orm, { reference: "AxB", date });
   await seedJob(orm, { reference: "AB", date });
 
-  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {
+  const page = await jobPort(orm).list(allReader(orm), {
     filter: [{ field: "reference", contains: character }],
   });
 
@@ -143,9 +151,7 @@ test("searches job titles by case-insensitive literal substring", async ({ orm }
   await seedJob(orm, { reference: "Depot AxB", date });
   await seedJob(orm, { reference: "Depot A%_B", date });
 
-  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(allReader(orm), {
-    titleContains: "a%_\\b",
-  });
+  const page = await jobPort(orm).list(allReader(orm), { titleContains: "a%_\\b" });
 
   expect(page.edges.map(({ node }) => node.id)).toEqual([match]);
 });
@@ -162,16 +168,13 @@ test.for(["ASC", "DESC"] as const)(
     const tied = [...[a1, a2].sort(), b];
     const dated = direction === "ASC" ? [...tied, later] : [later, ...tied];
     const expected = [...dated, undatedA, undatedB];
-    const port = jobRecordType(orm, employeesHandle(orm)).port!;
+    const port = jobPort(orm);
     const reader = allReader(orm);
+    const order = { field: "date", direction };
     let after: string | null = null;
 
     for (const id of expected) {
-      const page = await port.list(reader, {
-        order: { field: "date", direction },
-        first: 1,
-        after,
-      });
+      const page = await port.list(reader, { order, first: 1, after });
 
       expect(page.edges.map(({ node }) => node.id)).toEqual([id]);
       expect(page.pageInfo.hasNextPage).toBe(id !== undatedB);
@@ -188,7 +191,7 @@ test("fills the page with matching jobs in the driver's scope", async ({ orm, se
   const c = await seedJob(orm, { reference: "C", driverId: sam.id, date });
   const d = await seedJob(orm, { reference: "D", driverId: sam.id, date });
 
-  const page = await jobRecordType(orm, employeesHandle(orm)).port!.list(selfReader(orm, sam.id), {
+  const page = await jobPort(orm).list(selfReader(orm, sam.id), {
     filter: [{ field: "status", equals: "planned" }],
     first: 2,
   });
@@ -213,7 +216,7 @@ test.for([
     await manyJobs(orm);
     await seedJob(orm, { reference: "A", date, status: "done" });
     const counter = queryCounter(orm);
-    const port = jobRecordType(counter.orm, employeesHandle(counter.orm)).port!;
+    const port = jobPort(counter.orm);
     const reader = allReader(counter.orm);
 
     const one = await counter.count(() => port.list(reader, { ...args, first: 1 }));
@@ -231,7 +234,7 @@ test("reading one job and one hundred jobs by id takes the same number of querie
 }) => {
   const ids = await manyJobs(orm);
   const counter = queryCounter(orm);
-  const port = jobRecordType(counter.orm, employeesHandle(counter.orm)).port!;
+  const port = jobPort(counter.orm);
   const reader = allReader(counter.orm);
 
   const one = await counter.count(() => port.read(reader, ids.slice(0, 1)));
@@ -302,6 +305,10 @@ test("returns each readable job's own history page newest first", async ({ orm, 
 
 const date = "2026-12-04";
 const readJobs = { object: "acme.fleet.job", actions: ["read"] } as const;
+
+function jobPort(orm: Orm) {
+  return jobRecordType(orm, employeesHandle(orm)).port!;
+}
 
 function selfReader(orm: Orm, employeeId: string) {
   return signedIn(orm, {

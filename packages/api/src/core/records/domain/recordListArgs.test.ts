@@ -74,6 +74,10 @@ it.for([
   { name: "a range on a choice", input: { field: "status", toJson: "planned" } },
   { name: "a non-date string", input: { field: "date", equalsJson: "tomorrow" } },
   { name: "a nonexistent calendar day", input: { field: "date", equalsJson: "2026-02-30" } },
+  { name: "a date in year zero", input: { field: "date", equalsJson: "0000-01-01" } },
+  { name: "a range bound in year zero", input: { field: "date", fromJson: "0000-01-01" } },
+  { name: "text equality with NUL", input: { field: "reference", equalsJson: "a\u0000b" } },
+  { name: "a substring with NUL", input: { field: "reference", contains: "a\u0000b" } },
   { name: "a string used as a number", input: { field: "distance", equalsJson: "17" } },
   { name: "an unknown choice option", input: { field: "status", inJson: ["planned", "late"] } },
   { name: "a malformed employee id", input: { field: "driver", equalsJson: "Sam" } },
@@ -85,6 +89,10 @@ it.for([
   },
 ])("refuses $name", ({ input }) => {
   expectRefusal({ filter: [input] }, { field: `filter.${input.field}`, code: "invalid" });
+});
+
+it("refuses NUL in a title search", () => {
+  expectRefusal({ titleContains: "a\u0000b" }, { field: "titleContains", code: "invalid" });
 });
 
 it("refuses more than twenty filters before checking their fields", () => {
