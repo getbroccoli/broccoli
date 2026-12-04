@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { changedFields, toUpdateInput, type EmployeeValues } from "./employeeDraft";
+import { changedFields, toggleProfile, toUpdateInput, type EmployeeValues } from "./employeeDraft";
 
 it("leaves saved fields unchanged when they are absent from the draft", () => {
   const fields = changedFields(saved, {});
@@ -80,6 +80,18 @@ it("tracks changed permission profiles without sending them in the employee upda
 
   expect(fields).toEqual(["permissionProfiles"]);
   expect(input).toStrictEqual({ id: "employee-1" });
+});
+
+it("keeps the Dispatcher profile when adding Admin", () => {
+  expect(toggleProfile("EMPLOYEE,acme.fleet.DISPATCHER", "ADMIN", true)).toBe(
+    "EMPLOYEE,acme.fleet.DISPATCHER,ADMIN",
+  );
+});
+
+it("keeps the Dispatcher profile when removing Admin", () => {
+  expect(toggleProfile("EMPLOYEE,ADMIN,acme.fleet.DISPATCHER", "ADMIN", false)).toBe(
+    "EMPLOYEE,acme.fleet.DISPATCHER",
+  );
 });
 
 it("trims the change reason before sending it", () => {

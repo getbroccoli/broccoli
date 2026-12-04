@@ -44,6 +44,26 @@ test("accepting an invite keeps its stored profile even if the module is now off
   expect(profiles.get(employee.id)).toEqual(["EMPLOYEE", "example.DISPATCHER"]);
 });
 
+test("resending an invite keeps the profile of a module that is off", async ({ orm, seed }) => {
+  const owner = await seed.owner();
+  const employee = await seed.employee();
+  const employeeIds = [employee.id];
+  const origin = "https://copy.example.com";
+  await employeeInviteService(orm, { profiles: EXAMPLE_PROFILES }).send(
+    owner,
+    { employeeIds, profiles: ["example.DISPATCHER"] },
+    origin,
+  );
+
+  await employeeInviteService(orm).send(owner, { employeeIds, profiles: ["ADMIN"] }, origin);
+
+  const open = await orm.execute(sql`
+    select profiles from employee_invites
+    where accepted_at is null and cancelled_at is null and replaced_at is null
+  `);
+  expect(open.rows).toEqual([{ profiles: ["ADMIN", "example.DISPATCHER"] }]);
+});
+
 test("refuses sending an invite with an unknown profile", async ({ orm, seed }) => {
   const owner = await seed.owner();
   const employee = await seed.employee();

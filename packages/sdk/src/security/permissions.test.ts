@@ -8,6 +8,10 @@ it("lists held profiles in definition order and hides profiles of unloaded modul
   ).toEqual(["EMPLOYEE", "ADMIN", "OWNER", "example.DISPATCHER", "example.BOOKER"]);
 });
 
+it("ignores a stored OWNER profile for someone who is not the owner", () => {
+  expect(profilesOf(["OWNER"], false)).toEqual(["EMPLOYEE"]);
+});
+
 it("stores each assigned profile once and leaves out the default profile", () => {
   expect(
     parseGivenProfiles(["EMPLOYEE", "example.DISPATCHER", "example.DISPATCHER"], definitions),

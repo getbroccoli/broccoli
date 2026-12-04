@@ -7,11 +7,9 @@ import {
   createLogger,
   expect,
   fleetTest,
-  optionalModules,
   signInEmployee,
   test,
   TEST_OWNER,
-  TestEnv,
 } from "#test/support";
 
 fleetTest("a signed-in employee sees the profiles the loaded modules declare", async ({ env }) => {
@@ -96,9 +94,9 @@ fleetTest(
   },
 );
 
-test("without Fleet a signed-in Dispatcher sees only EMPLOYEE and no module profiles", async () => {
-  const env = await TestEnv.start({ modules: optionalModules({ timeOff: true }) });
-  onTestFinished(() => env.stop());
+test("without Fleet a signed-in Dispatcher sees only EMPLOYEE and no module profiles", async ({
+  env,
+}) => {
   await env.seed.owner();
   const ana = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
 

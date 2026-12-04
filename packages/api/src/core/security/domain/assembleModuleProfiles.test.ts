@@ -89,6 +89,16 @@ it("refuses a nested grant for an unknown built-in profile", () => {
   );
 });
 
+it("refuses an unknown built-in profile even when its grant list is empty", () => {
+  expect(() =>
+    assembleProfiles([{ id: "acme.fleet", permissions: { grants: { ADMN: [] } } }], []),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: permissions.grants names profile ADMN, which is not a built-in profile.",
+    ),
+  );
+});
+
 it("refuses a module whose permissions.profiles is not a list", () => {
   expect(() => assembleFleetProfiles(dispatcher)).toThrow(
     new Error("Module acme.fleet: permissions.profiles must be a list of profiles."),
