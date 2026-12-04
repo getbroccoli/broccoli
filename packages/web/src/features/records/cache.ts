@@ -5,9 +5,9 @@ import { RecordHistoryDocument, type RecordType } from "@/__generated__/graphql"
 import { HISTORY_PAGE_SIZE, type HistoryLine } from "./RecordHistory";
 
 /**
- * Puts a line a change just added at the top of a record's cached history, newest first, so a
- * save shows it without a refetch; a history not in the cache stays out of it. Says whether it was
- * in the cache.
+ * Puts a line a change just added into a record's cached history, newest first in the server's
+ * order whatever order answers arrive in, so a save shows it without a refetch; a history not in
+ * the cache stays out of it. Says whether it was in the cache.
  */
 export function addHistoryLine(
   cache: ApolloCache,
@@ -18,15 +18,20 @@ export function addHistoryLine(
       query: RecordHistoryDocument,
       variables: { recordType, recordId, first: HISTORY_PAGE_SIZE },
     },
-    (data) =>
-      data && !data.recordHistory.edges.some(({ node }) => node.id === line.id)
-        ? {
-            recordHistory: {
-              ...data.recordHistory,
-              edges: [{ __typename: "RecordChangeEdge", node: line }, ...data.recordHistory.edges],
-            },
-          }
-        : data,
+    (data) => {
+      if (!data || data.recordHistory.edges.some(({ node }) => node.id === line.id)) return data;
+      const { edges } = data.recordHistory;
+      // The server lists lines by id, newest first; its ids are increasing integers.
+      const after = edges.findIndex(({ node }) => BigInt(node.id) < BigInt(line.id));
+      const at = after === -1 ? edges.length : after;
+      const edge = { __typename: "RecordChangeEdge" as const, node: line };
+      return {
+        recordHistory: {
+          ...data.recordHistory,
+          edges: [...edges.slice(0, at), edge, ...edges.slice(at)],
+        },
+      };
+    },
   );
   return cached !== null;
 }
