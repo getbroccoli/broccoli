@@ -1,15 +1,8 @@
 import { readFileSync } from "node:fs";
-import type { AgentToolPart } from "@broccoli/sdk/agents";
-import type { Decisions } from "@broccoli/sdk/ai";
-import type { Approvals } from "@broccoli/sdk/approvals";
-import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
-import type { Tx } from "@broccoli/sdk/db";
-import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
-import { type PerRequest, readSdl } from "@broccoli/sdk/graphql";
-import type { ModuleDefinition, ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
-import type { RecordTypeRegistration, RecordTypeRegistry, Records } from "@broccoli/sdk/records";
-import type { Tasks } from "@broccoli/sdk/tasks";
+import { readSdl } from "@broccoli/sdk/graphql";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
 import {
   createAiSettingsService,
@@ -18,7 +11,6 @@ import {
 } from "../core/instance";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
 import { findPendingJobValues } from "../core/jobs";
-import type { MigrationJournal } from "../core/db";
 import type { Deployment } from "../core/env";
 import { type BuiltInModuleManifest, type Modules, startOrder } from "../core/moduleManifest";
 import {
@@ -37,7 +29,7 @@ import {
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { moduleProfiles } from "./moduleProfiles";
-import { createDemoFillService, type DemoPart, demoModule } from "./demo";
+import { createDemoFillService, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
   createEmployeeSetupService,
@@ -51,9 +43,11 @@ import {
   employeesModule,
 } from "./employees";
 import { externalAgentsModule } from "./externalAgents";
-import { createImportServices, importsModule, type SetupPart } from "./imports";
+import { createImportServices, importsModule } from "./imports";
 import { mcpAgentsModule } from "./mcpAgents";
 import {
+  checkManualProcesses,
+  createManualProcessService,
   createProcessService,
   type ProcessActionRegistration,
   processesModule,
@@ -61,6 +55,12 @@ import {
 } from "../core/processes";
 import { createSlack, slackModule, type SlackUrls } from "./slack";
 import { systemModule } from "./system";
+import type {
+  ModuleParts,
+  OptionalModule,
+  OptionalModuleContribution,
+  OptionalModuleDependencies,
+} from "./optionalModule";
 import {
   createTaskService,
   TASK_TRIGGERING_EVENTS,
@@ -70,48 +70,12 @@ import {
 } from "../core/tasks";
 import { collectRegistrations } from "../utils";
 
-/** A module a build may leave out, as the server lists it. */
-export interface OptionalModule {
-  definition: ModuleDefinition<OptionalModuleDependencies, OptionalModuleContribution>;
-  /** Its own migrations, applied after core's; a module without tables has none. */
-  migrations?: MigrationJournal;
-}
-
-/** What an optional module's `create` may take: the core's services and its hosts' handles. */
-export type OptionalModuleDependencies = ModuleDependencies & {
-  employees: Employees;
-  bankHolidays: BankHolidays;
-  approvals: Approvals;
-  tasks: Tasks;
-  records: Records;
-  decisions: Decisions;
-  perRequest: PerRequest;
-  /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
-  readSdl: (moduleUrl: string, path: string) => string;
-};
-
-/** What an optional module adds: its manifest, its record types and its parts of the modules it extends. */
-export interface OptionalModuleContribution extends ModuleManifest {
-  recordTypes?: RecordTypeRegistry;
-  /** The handles it offers the modules that depend on it, which get them under its id. */
-  exports?: object;
-  /** Each part it has; a module may offer only some, such as a reset for its own tables. */
-  parts?: Partial<ModuleParts>;
-}
-
-interface ModuleParts {
-  setup: SetupPart;
-  demo: DemoPart;
-  reset: ResetPart;
-  termsPart: TermsPartPort;
-  agentTools: AgentToolPart;
-}
-
-/** A module's part of a workspace reset: what it locks first, if anything, and how it clears its data once the people are gone. */
-export interface ResetPart {
-  lock?(ctx: SecurityContext, tx: Tx): Promise<void>;
-  reset(ctx: SecurityContext, tx: Tx): Promise<void>;
-}
+export type {
+  OptionalModule,
+  OptionalModuleContribution,
+  OptionalModuleDependencies,
+  ResetPart,
+} from "./optionalModule";
 
 const employeeSetup = createEmployeeSetupService();
 
@@ -180,13 +144,19 @@ export function createModules(
     created.set(definition.id, definition.create({ ...shared, ...Object.fromEntries(providers) }));
   }
   const optionalModules = [...created.values()];
-  checkRecordPorts(
-    ordered.map(({ definition: { id, dependsOn } }) => ({
-      id,
-      dependsOn,
-      recordTypes: created.get(id)!.recordTypes,
-    })),
-  );
+  // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
+  const moduleDeclarations = ordered.map(({ definition: { id, dependsOn } }) => ({
+    ...created.get(id)!,
+    id,
+    dependsOn,
+  }));
+  checkRecordPorts(moduleDeclarations);
+  // After the ports, so a page's record list meets only well-formed ones.
+  const manualProcesses = createManualProcessService({
+    processes: checkManualProcesses(moduleDeclarations),
+    recordTypes: () => allRecordTypes,
+    logger: core.logger,
+  });
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
@@ -310,7 +280,7 @@ export function createModules(
     }),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
-    processesModule({ logger: core.logger, processes }),
+    processesModule({ logger: core.logger, processes, manualProcesses }),
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
     customFieldsManifest(customFields),

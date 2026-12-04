@@ -81,6 +81,35 @@ it("leaves an evicted node's edge out of a module connection", () => {
   });
 });
 
+it("keeps records of two types with the same id apart", () => {
+  const cache = leaveCache();
+  const query = gql`
+    query LinkedTitles($recordType: ID!) {
+      recordsByIds(recordType: $recordType, ids: ["1"]) {
+        __typename
+        id
+        recordType
+        title
+      }
+    }
+  `;
+  const truck = {
+    __typename: "RecordRow",
+    id: "1",
+    recordType: "acme.fleet.Truck",
+    title: "ACME 1",
+  };
+  const van = { __typename: "RecordRow", id: "1", recordType: "acme.garage.Van", title: "Van 7" };
+  const truckQuery = { query, variables: { recordType: truck.recordType } };
+  const vanQuery = { query, variables: { recordType: van.recordType } };
+
+  cache.writeQuery({ ...truckQuery, data: { recordsByIds: [truck] } });
+  cache.writeQuery({ ...vanQuery, data: { recordsByIds: [van] } });
+
+  expect(cache.readQuery(truckQuery)).toEqual({ recordsByIds: [truck] });
+  expect(cache.readQuery(vanQuery)).toEqual({ recordsByIds: [van] });
+});
+
 function leaveCache() {
   const moduleCache: WebModuleCache = {
     possibleTypes: { Error: ["LeaveClash"] },

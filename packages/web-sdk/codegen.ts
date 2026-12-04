@@ -4,7 +4,7 @@ import { documentsOutput, schemaTypesOutput } from "./codegen/index";
 
 const config: CodegenConfig = {
   // The API's core schema, without optional modules.
-  schema: "node_modules/@broccoli/api/schema.gen.graphql",
+  schema: "../api/src/**/*.graphql",
   documents: "src/**/*.graphql",
   generates: {
     // The core schema's types, for modules and the SDK's own components.

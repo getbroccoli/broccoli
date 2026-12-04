@@ -17,6 +17,7 @@ export {
   createRecordCloneService,
   createRecordHistoryReaderService,
   createRecordHistoryService,
+  createRecordPortService,
   createRecordsHandle,
   createWriteModeService,
 } from "./app";
@@ -24,6 +25,7 @@ export {
   changeReasonSchema,
   checkRecordPorts,
   parseChangeReason,
+  parseRecordListArgs,
   permissionObjectOf,
   registrationOf,
   withPortReferences,

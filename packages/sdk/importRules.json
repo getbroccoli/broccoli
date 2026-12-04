@@ -41,6 +41,7 @@
     "src/tasks": ["src/dates", "src/security"],
     "src/records": ["src/dates", "src/db", "src/security", "src/customFields"],
     "src/notifications": ["src/db"],
+    "src/processes": [],
     "src/agents": ["src/security"],
     "src/ai": [],
     "src/customFields": []

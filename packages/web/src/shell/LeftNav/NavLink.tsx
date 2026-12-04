@@ -6,11 +6,12 @@ type Props = { item: NavItem };
 
 /** A menu link, filled while its page is open. */
 export function NavLink({
-  item: { to, label, icon: Icon, count, countLabel, dotLabel, besideDot },
+  item: { to, params, label, icon: Icon, count, countLabel, dotLabel, besideDot },
 }: Props) {
   return (
     <Link
       to={to}
+      params={params}
       // Every page sits under `/`, so Today is active only on itself.
       activeOptions={{ exact: to === "/" }}
       className="flex h-8 items-center gap-2 rounded-md px-2 text-sm whitespace-nowrap transition-colors"

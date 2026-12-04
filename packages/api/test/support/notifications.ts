@@ -5,11 +5,10 @@ import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import { createLogger } from "../../src/core/logger";
 import { createNotifications } from "../../src/core/notifications";
-import { processesModule } from "../../src/core/processes";
 import { taskEmailTemplates, taskRecordType } from "../../src/core/tasks";
 import { createNotificationPeopleAdapter, employeeRecordType } from "../../src/modules/employees";
 import { fakeMail, type FakeMail } from "./fakeMail";
-import { processService, transactWithProcesses } from "./processService";
+import { processesManifest, processService, transactWithProcesses } from "./processService";
 import { companyService, mailSettings } from "./services";
 import { SYSTEM } from "./testSecurityContext";
 
@@ -55,7 +54,7 @@ export function notificationFlow(
   const actions = notifications.actions;
   const transact = transactWithProcesses(orm, { today, jobs, actions, recordTypes });
   const processes = processService(orm, { today, transact, jobs, actions, recordTypes });
-  const startJob = processesModule({ logger, processes }).jobs!["processes.startRunsAfterCommit"]!;
+  const startJob = processesManifest(processes).jobs!["processes.startRunsAfterCommit"]!;
   const sendJob = notifications.jobs["notifications.send"]!;
   return {
     notifications,

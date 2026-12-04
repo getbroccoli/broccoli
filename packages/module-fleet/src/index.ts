@@ -3,7 +3,7 @@ import { defineModule, type ModuleDependencies, SDK_VERSION } from "@broccoli/sd
 import type { Records } from "@broccoli/sdk/records";
 import type { ModulePermissions } from "@broccoli/sdk/security";
 
-import { fleetReset, jobRecordType, truckRecordType } from "./app";
+import { boardPage, dispatchProcess, fleetReset, jobRecordType, truckRecordType } from "./app";
 
 // Public values.
 export { jobRecordType, truckRecordType } from "./app";
@@ -15,7 +15,8 @@ const FLEET = "acme.fleet";
 /**
  * The fleet: trucks and the jobs drivers drive, in the module's own tables, which screens list and
  * read through the record port. A driver reads their own jobs; a dispatcher reads every job and
- * truck, as an admin does through the grants admins get on every module object.
+ * truck, as an admin does through the grants admins get on every module object. Dispatch, in the
+ * app menu, shows the day's jobs.
  */
 export const fleetModule = defineModule({
   id: FLEET,
@@ -34,6 +35,8 @@ export const fleetModule = defineModule({
     },
     permissions: FLEET_PERMISSIONS,
     parts: { reset: fleetReset(records) },
+    processes: [dispatchProcess],
+    pages: [boardPage],
   }),
 });
 

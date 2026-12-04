@@ -9,14 +9,33 @@ import { useEffect, type RefObject } from "react";
 export function useFocusHeadingOnNavigation(container: RefObject<HTMLElement | null>): void {
   const router = useRouter();
 
-  useEffect(
-    () =>
-      router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
-        if (!fromLocation || !pathChanged) {
-          return;
-        }
-        container.current?.querySelector("h1")?.focus({ preventScroll: true });
-      }),
-    [router, container],
-  );
+  useEffect(() => {
+    let waiting: MutationObserver | undefined;
+    const unsubscribe = router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
+      waiting?.disconnect();
+      const main = container.current;
+      if (!fromLocation || !pathChanged || !main) {
+        return;
+      }
+      const focusHeading = () => {
+        const heading = main.querySelector("h1");
+        heading?.focus({ preventScroll: true });
+        return heading !== null;
+      };
+      if (focusHeading()) {
+        return;
+      }
+      // A page that reads its title first, such as a manual process's, shows its heading later,
+      // unless the person has moved focus on in the meantime.
+      const focusedAtNavigation = document.activeElement;
+      waiting = new MutationObserver(() => {
+        if (document.activeElement !== focusedAtNavigation || focusHeading()) waiting?.disconnect();
+      });
+      waiting.observe(main, { childList: true, subtree: true });
+    });
+    return () => {
+      unsubscribe();
+      waiting?.disconnect();
+    };
+  }, [router, container]);
 }

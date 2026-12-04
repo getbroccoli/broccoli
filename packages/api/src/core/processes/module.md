@@ -178,9 +178,58 @@ When it is ready, the step completes, without a task, in the transaction that ma
 { "run_id": "run4", "step_key": "tell_owner", "status": "step_completed", "task_id": null }
 ```
 
+### Opened by a person: a manual process
+
+A module declares a manual process and its pages in its code (`processes` and `pages` beside its record types); the fleet's Dispatch:
+
+```json
+{
+  "key": "dispatch",
+  "trigger": {
+    "kind": "manual",
+    "visibility": ["in_app"],
+    "menu": { "label": "Dispatch", "position": 10 }
+  },
+  "subject": { "recordType": "acme.fleet.Job" },
+  "steps": [{ "key": "board", "kind": "page", "page": "board" }]
+}
+```
+
+Ana opens Dispatch from the menu (`processes.startScreenRun`, `{ "moduleId": "acme.fleet", "processKey": "dispatch" }`). The server keeps a screen run in memory and returns its first page, `$today` filled in; nothing is stored:
+
+```json
+{
+  "screenRun": {
+    "id": "sr1",
+    "process": { "id": "acme.fleet/dispatch" },
+    "page": {
+      "stepKey": "board",
+      "title": "Jobs today",
+      "specJson": {
+        "root": "page",
+        "elements": {
+          "page": { "type": "Page", "props": { "title": "Jobs today" }, "children": ["jobs"] },
+          "jobs": {
+            "type": "RecordList",
+            "props": {
+              "recordType": "acme.fleet.Job",
+              "columns": ["truck", "driver", "status"],
+              "filter": [{ "field": "date", "from": "2026-12-04", "to": "2026-12-04" }]
+            },
+            "children": []
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+The page's list reads `records` as Ana. Leaving the page closes the run (`processes.closeScreenRun`); a run idle for a day is dropped.
+
 ## Rules
 
-- A process is off until an admin turns it on (`MANAGE_WORKSPACE`); turning it on or off appends a history line for record type `process`, which only those who manage the workspace read. Turning it on starts today's due runs at once, and never anyone whose date was before that day.
+- An automatic process is off until an admin turns it on (`MANAGE_WORKSPACE`); turning it on or off appends a history line for record type `process`, which only those who manage the workspace read. Turning it on starts today's due runs at once, and never anyone whose date was before that day.
 - What a process does lives in its published version's definition (JSON, read by `parseProcessDefinition` for the `definition_schema_version` it was written in). A published version never changes; a new release ships a new version. The trigger fires on a record's date plus an offset (`on_record_date`, a date field its record type registered, such as an employee's `startDate` or a custom date field), or on a domain event (`on_event`); schedule triggers are refused. A definition naming a record type, date field or event nobody registered is refused.
 - An `on_event` trigger names an event its publishing module registered as triggering (`employees.added`, and `tasks.task_created` and `tasks.task_status_changed`, which processes registers for tasks), with an optional `when` on one payload field (its value `in` a list, or `notIn` one; a missing field is null), and a `run` mode. `in_same_transaction` (with `faultMode` `rollback_transaction`): before the change commits, `startRunsOnEvents` starts one run per event and record the event is about, batched per process, skipping a record whose run is in progress or that is gone; a run that cannot start fails the change. `after_commit` (no `faultMode`): before the change commits, it queues one `processes.startRunsAfterCommit` job per process and matching event, carrying the process's version; after the commit, the job locks the process and starts those runs in its own transaction, with the version it carries, unless the process was turned off, the record is gone, has a run in progress or already has this event's run (`start_key`, so a retry or a second delivery starts nothing). A job is tried three times; a last failure is logged. Jobs run in no particular order. Each job counts its hop (`tx.hop`): one queued from a job's transaction is one hop further, and none is queued past 10 hops, so processes that trigger each other stop. Either way the run keeps the event (`trigger_event`).
 - The daily job (`processes.startDueRuns`, 06:00 London) starts a run for each record whose trigger date is today or up to the trigger's `maxDaysLate` days ago, if it never had a run of that process, one transaction each. It also cancels runs that can no longer run.
@@ -194,6 +243,7 @@ When it is ready, the step completes, without a task, in the transaction that ma
 - Runs are read through `process_run` permissions: admins and the owner read and change every run; others read none. A task's readers see its run's progress as counts, never the other steps, and the run's outcome only on the outcome step's own task.
 - A definition may name an outcome step (`"outcome": { "step": "decide", "labels": { "rejected": "Rejected" } }`), a task step asking for a result; its result is the run's outcome, read as its label. When a run finishes or is cancelled, processes publishes `processes.run_ended` before the commit, with the outcome and who gave it.
 - A task step may name who asked for its task from the trigger event (`"askedBy": { "kind": "event_employee", "field": "requesterEmployeeId" }`), and its title and description may name the event's fields (`{event.title}`). A process whose subject is `from_event` runs on the record each event names, for an event whose registration names the payload field holding the record type, such as `approvals.approval_requested`'s `recordType`; it starts only from its event. It may name employee fields only when its `when` lists record types (`in` on that field) that all list them.
+- A manual process starts when a signed-in person opens it; any signed-in person may. Startup refuses, naming the module and its process, page or element, a process whose key is not lowercase letters, digits and hyphens, that is not `in_app`, has a menu position GraphQL's `Int` cannot carry, has no steps, or shows a page its module does not declare; a page whose catalog range excludes the web SDK's, or whose spec the page catalog refuses (unknown components, invalid props, missing children or one named twice by a parent, actions, repeats, visibility conditions, `$computed`, more than 100 elements declared or shown, or more than 8 levels), or whose `Page` heading differs from its title; and a subject or `RecordList` naming a record type with no port in the module or a module it depends on, a field the port does not describe, a condition the port's list parsing refuses, or `$today` on a field that is not a date. A link naming a record the person cannot read, a missing or malformed one, a process the build does not run, or a record for a process without a subject record type is not found. Opening, reading and leaving store no run, history line or task.
 
 ## Data model
 

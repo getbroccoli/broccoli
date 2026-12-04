@@ -1,0 +1,32 @@
+import { useQuery } from "@apollo/client/react";
+
+import { RecordListPeopleDocument, type RecordListPeopleQuery } from "@/__generated__/graphql";
+
+import type { ListField } from "./FieldValue";
+
+/** What a list shows for the ids it holds: people's names, and the ids each link column holds. */
+export interface LinkedLabels {
+  people: ReadonlyMap<string, RecordListPeopleQuery["employeesByIds"][number]>;
+  /** By link field: the ids its column holds on this page, which its cells read titles for together. */
+  linkIds: ReadonlyMap<string, string[]>;
+}
+
+/** Reads, once per page of rows, the people its fields name, and gathers each link column's ids. */
+export function useLinkedLabels(
+  fields: readonly ListField[],
+  rows: readonly { values: Record<string, unknown> }[] | undefined,
+): LinkedLabels {
+  const idsOf = (field: ListField) => [
+    ...new Set(rows?.flatMap((row) => row.values[field.name] ?? []).map(String)),
+  ];
+  const personIds = [...new Set(fields.filter((field) => field.kind === "PERSON").flatMap(idsOf))];
+  const people = useQuery(RecordListPeopleDocument, {
+    variables: { ids: personIds },
+    skip: personIds.length === 0,
+  });
+  const links = fields.filter((field) => field.kind === "LINK");
+  return {
+    people: new Map(people.data?.employeesByIds.map((person) => [person.id, person])),
+    linkIds: new Map(links.map((field) => [field.name, idsOf(field)])),
+  };
+}

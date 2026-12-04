@@ -44,3 +44,85 @@ type ProcessRunOutcome {
   comment: String
   decidedAt: DateTime!
 }
+
+type Query {
+  "The manual processes a signed-in person may start inside the app, by menu position."
+  manualProcesses: [ManualProcess!]!
+}
+
+"A process a person starts themselves inside the app, declared by its module."
+type ManualProcess {
+  "Its module's id and its key, as `<moduleId>/<key>`."
+  id: ID!
+  moduleId: String!
+  key: String!
+  "Its entry in the app menu; null for a process only its link opens."
+  menu: ManualProcessMenuEntry
+}
+
+"A manual process's entry in the app menu."
+type ManualProcessMenuEntry {
+  label: String!
+  "Entries show in ascending position."
+  position: Int!
+}
+
+type Mutation {
+  processes: ProcessesMutations!
+}
+
+"Operations on processes."
+type ProcessesMutations {
+  """
+  Opens a manual process for the signed-in person and shows its first page, keeping the screen run
+  in memory only: nothing is stored. Opening a 21st run drops the person's oldest open one. Not found
+  for a process the build does not run, a record the person cannot read, or a record for a process
+  without a subject record type.
+  """
+  startScreenRun(input: ScreenRunStartInput!): ScreenRunStartPayload!
+  "Drops the signed-in person's screen run; not found when it is gone, idle for a day, dropped for a newer one, or someone else's."
+  closeScreenRun(input: ScreenRunCloseInput!): ScreenRunClosePayload!
+}
+
+input ScreenRunStartInput {
+  moduleId: String!
+  processKey: String!
+  "The record the run is about, of the process's subject record type; the person starting it when absent."
+  recordId: ID
+}
+
+"The opened screen run, or why it was not found."
+type ScreenRunStartPayload {
+  screenRun: ScreenRun
+  error: ScreenRunStartError
+}
+
+union ScreenRunStartError = NotFoundError
+
+"A run of a manual process that the server keeps in memory and never stores; it ends when closed or after a day idle."
+type ScreenRun {
+  id: ID!
+  process: ManualProcess!
+  "The page its current step shows."
+  page: ScreenRunPage!
+}
+
+"The page a screen run's current step shows."
+type ScreenRunPage {
+  stepKey: String!
+  title: String!
+  "The page's spec over the page catalog, with `$today` replaced by today's date."
+  specJson: JSON!
+}
+
+input ScreenRunCloseInput {
+  id: ID!
+}
+
+"The closed screen run's id, or why it was not found."
+type ScreenRunClosePayload {
+  closedScreenRunId: ID
+  error: ScreenRunCloseError
+}
+
+union ScreenRunCloseError = NotFoundError

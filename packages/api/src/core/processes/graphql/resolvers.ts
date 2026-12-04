@@ -1,10 +1,13 @@
 import DataLoader from "dataloader";
-import { toEnum } from "@broccoli/sdk/graphql";
+import { mutationPayload, toEnum } from "@broccoli/sdk/graphql";
 
-import { perRequest, type Resolvers } from "../../graphql";
-import type { ProcessService } from "../app";
+import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
+import type { ManualProcessService, ProcessService } from "../app";
 
-export function createResolvers(processes: ProcessService): Resolvers {
+export function createResolvers(
+  processes: ProcessService,
+  manualProcesses: ManualProcessService,
+): Resolvers {
   // The process runs behind a list of tasks, read together.
   const loaders = perRequest((context) => ({
     run: new DataLoader(async (taskIds: readonly string[]) => {
@@ -13,6 +16,31 @@ export function createResolvers(processes: ProcessService): Resolvers {
     }),
   }));
   return {
+    Query: {
+      manualProcesses: (_parent, _args, context) =>
+        manualProcesses.listManualProcesses(context.getActor()),
+    },
+    Mutation: {
+      processes: () => ({}),
+    },
+    ProcessesMutations: {
+      startScreenRun: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ScreenRunStartPayload"]>(
+          async () => ({
+            screenRun: await manualProcesses.startScreenRun(context.getActor(), {
+              moduleId: input.moduleId,
+              processKey: input.processKey,
+              recordId: input.recordId ?? null,
+            }),
+          }),
+          ["NOT_FOUND"],
+        ),
+      closeScreenRun: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["ScreenRunClosePayload"]>(
+          () => Promise.resolve(manualProcesses.closeScreenRun(context.getActor(), input.id)),
+          ["NOT_FOUND"],
+        ),
+    },
     Task: {
       processRun: ({ id }, _args, context) => loaders(context).run.load(id),
     },

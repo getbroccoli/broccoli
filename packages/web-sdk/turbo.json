@@ -3,8 +3,14 @@
   "extends": ["//"],
   "tasks": {
     "codegen": {
-      // Codegen reads only its config, its helpers and documents, and the API's generated schema, so a component edit keeps dependants' codegen cached.
-      "inputs": ["codegen.ts", "codegen/**", "!codegen/**/*.test.ts", "src/**/*.graphql"]
+      // Codegen reads only its config, its helpers and documents, and the API's SDL, so a component edit keeps dependants' codegen cached.
+      "inputs": [
+        "codegen.ts",
+        "codegen/**",
+        "!codegen/**/*.test.ts",
+        "src/**/*.graphql",
+        "$TURBO_ROOT$/packages/api/src/**/*.graphql"
+      ]
     },
     // These need the generated core types, not the API's own build or typecheck.
     "build": { "dependsOn": ["codegen"] },
