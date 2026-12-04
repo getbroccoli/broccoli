@@ -70,7 +70,7 @@ export function stepGraphProblem(steps: readonly DeclaredStep[]): string | null 
   if (first && first.kind !== "page") {
     return `step ${first.key} is an action step, but a manual process opens on a page step`;
   }
-  return followProblem(steps) ?? ambiguousFollower(steps);
+  return followProblem(steps) ?? ambiguousFollower(steps) ?? resultlessTaskPage(steps);
 }
 
 /**
@@ -159,6 +159,26 @@ function ambiguousFollower(steps: readonly DeclaredStep[]): string | null {
     }
   }
   return null;
+}
+
+/** A page without results that becomes a task, its own assignee's or the starter's after one: nothing could mark it done. */
+function resultlessTaskPage(steps: readonly DeclaredStep[]): string | null {
+  const tasked = new Set(
+    steps.filter((step) => step.kind === "page" && step.assignee).map(({ key }) => key),
+  );
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const { key, after } of steps) {
+      if (!tasked.has(key) && entriesOf(after).some(({ step }) => tasked.has(step))) {
+        tasked.add(key);
+        grew = true;
+      }
+    }
+  }
+  const stuck = steps.find(
+    (step) => step.kind === "page" && tasked.has(step.key) && (step.results ?? []).length === 0,
+  );
+  return stuck ? `step ${stuck.key} has no result, which its task needs to be done` : null;
 }
 
 /** The steps that follow a step's result, or an action step when `result` is null, in declared order. */

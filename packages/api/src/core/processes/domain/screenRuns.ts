@@ -352,7 +352,8 @@ export function newScreenRun(
         ? steps
         : new Map((steps as CheckedStep[]).map((step) => [step.key, step])),
     visits,
-    retainedBytes: visits.reduce((sum, { values }) => sum + bytesOf(values), 0),
+    // The open visit's values come with its answer, which counts them then.
+    retainedBytes: visits.slice(0, -1).reduce((sum, { values }) => sum + bytesOf(values), 0),
     usedAt: 0,
     stored,
     planned: false,

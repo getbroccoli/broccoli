@@ -64,6 +64,11 @@ function eventTriggerProblem(
   if (trigger.layout !== undefined && !Object.hasOwn(LAYOUTS, trigger.layout)) {
     return `has layout ${trigger.layout}, which is not ${Object.keys(LAYOUTS).join(" or ")}`;
   }
+  const { when } = trigger;
+  // A declaration from JavaScript can give both lists, or neither, which matching would misread.
+  if (when && "in" in when === "notIn" in when) {
+    return `filters field ${when.field} with ${"in" in when ? "both in and notIn" : "neither in nor notIn"}; give one`;
+  }
   return null;
 }
 
