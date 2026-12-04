@@ -1,4 +1,4 @@
-export { checkRecordPorts, type PortModule } from "./checkRecordPorts";
+export { checkRecordPorts } from "./checkRecordPorts";
 export { registrationOf } from "./registrationOf";
 export { withPortReferences } from "./withPortReferences";
 export {

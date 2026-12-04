@@ -66,7 +66,7 @@ export function createRecordPortService(registry: RecordTypeRegistry): RecordPor
       );
       return ported
         .filter((_, index) => readable[index])
-        .map(({ recordType, registration }) => describe(recordType, registration.port!));
+        .map(({ recordType, registration }) => descriptionOf(recordType, registration.port!));
     },
     listRecords: async (ctx, recordType, { fields, ...page }) => {
       const port = await readablePort(ctx, registrationOf(registry, recordType));
@@ -135,7 +135,7 @@ function rowOf(recordType: RecordType, record: PortRecord, fields: readonly stri
   return { id: record.id, recordType, title: record.title, values };
 }
 
-function describe(recordType: RecordType, port: RecordPort): RecordTypeDescription {
+function descriptionOf(recordType: RecordType, port: RecordPort): RecordTypeDescription {
   return {
     recordType,
     module: recordType.slice(0, recordType.lastIndexOf(".")),
