@@ -40,6 +40,7 @@ Territory is marked for the list. People shows 50 people a page and the demo has
 - [ ] Sorted by Territory, change a person's Territory on their panel, Save and close it: the list shows the new value in its new place, and History shows the change.
 - [ ] Reloading keeps the sort, which the address holds as `sort=example.territory`. An address sorting by a field People doesn't show, such as `sort=example.quota` with a cursor, becomes `sort=name` on the first page.
 - [ ] At phone width the list scrolls sideways to Territory and the sort control works.
+- [ ] With the browser's developer tools blocking the `PeopleCustomFields` request, People sorted by name shows the built-in columns and "Couldn’t load custom field columns."; unblock it and Try again brings Territory back.
 
 ## Wrong values refused
 

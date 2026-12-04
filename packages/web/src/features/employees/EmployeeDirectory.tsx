@@ -59,7 +59,8 @@ export function EmployeeDirectory() {
   const sortListed = !!listed?.some(({ id }) => id === search.sort);
   // A sort by a field People no longer shows, such as an old link's, becomes name order, from the
   // first page; only once the server says so, as cached fields may predate the field.
-  const sortGone = customSort && !!listed && !customFields.loading && !sortListed;
+  const sortGone =
+    customSort && !!listed && !customFields.loading && !customFields.error && !sortListed;
   useEffect(() => {
     if (sortGone) writeSearch({ sort: "name", after: undefined }, true);
   }, [sortGone, writeSearch]);
