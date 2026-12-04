@@ -233,7 +233,11 @@ export async function lockVisible(
   taskId: string,
 ): Promise<{ task: Task; employeeId: string }> {
   const id = parseUuid(taskId);
-  return requireVisible(ctx, id ? await taskRepository(tx).lockById(id) : null);
+  if (!id) throw notFound();
+  const tasks = taskRepository(tx);
+  // Only its participants take the lock, so others never wait on or hold up its changes.
+  requireVisible(ctx, await tasks.findById(id));
+  return requireVisible(ctx, await tasks.lockById(id));
 }
 
 /** Appends the status change to the task's history and publishes it. */
