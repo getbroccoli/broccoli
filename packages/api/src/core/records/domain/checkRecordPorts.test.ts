@@ -86,6 +86,42 @@ it("requires the title to name a text field", () => {
   );
 });
 
+it("refuses a link whose target declares a null port", () => {
+  const target = { ...truckRegistration, port: null } as unknown as RecordTypeRegistration;
+
+  expect(() => checkRecordPorts([fleet({ [job]: linkedJob(truck), [truck]: target })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field truck must link to a record type with a port of this module or one it depends on.",
+    ),
+  );
+});
+
+it("requires a port to describe its fields in an array", () => {
+  const registration = {
+    ...jobRegistration,
+    port: { ...jobPort, fields: undefined },
+  } as unknown as RecordTypeRegistration;
+
+  expect(() => checkRecordPorts([fleet({ [job]: registration })])).toThrow(
+    new Error("Module acme.fleet: record type acme.fleet.Job port must describe its fields."),
+  );
+});
+
+it("refuses a link target on a text field", () => {
+  const registration = {
+    ...jobRegistration,
+    port: { ...jobPort, fields: [{ ...jobPort.fields[0], to: truck }] },
+  };
+
+  expect(() =>
+    checkRecordPorts([fleet({ [job]: registration, [truck]: truckRegistration })]),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job field reference has to, which only a link field has.",
+    ),
+  );
+});
+
 it("refuses duplicate field names", () => {
   const driver = { name: "driver", label: "Driver", kind: "person" } as const;
 

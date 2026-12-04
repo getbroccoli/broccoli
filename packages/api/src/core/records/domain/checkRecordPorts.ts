@@ -17,7 +17,7 @@ export function checkRecordPorts(modules: readonly PortModule[]): void {
   const owners = new Map<string, { moduleId: string; ported: boolean }>();
   for (const { id, recordTypes = {} } of modules) {
     for (const [recordType, registration] of Object.entries(recordTypes)) {
-      owners.set(recordType, { moduleId: id, ported: registration?.port !== undefined });
+      owners.set(recordType, { moduleId: id, ported: Boolean(registration?.port) });
     }
   }
   for (const module of modules) {
@@ -34,6 +34,7 @@ export function checkRecordPorts(modules: readonly PortModule[]): void {
       ) {
         throw refuse("port must offer list and read");
       }
+      if (!Array.isArray(registration.port.fields)) throw refuse("port must describe its fields");
       if ("readableIds" in registration && !registration.port.object) {
         throw refuse("reads its own records, so its port must name its permission object");
       }
@@ -79,6 +80,9 @@ function invalidField(
 ): string | null {
   if (field.options && field.kind !== "choice") {
     return "has options, which only a choice field has";
+  }
+  if (field.to !== undefined && field.kind !== "link") {
+    return "has to, which only a link field has";
   }
   if (field.sortable && (field.kind === "person" || field.kind === "link")) {
     return "is sortable, which a person or link field cannot be";
