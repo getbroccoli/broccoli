@@ -2,7 +2,8 @@ import { useQuery } from "@apollo/client/react";
 import type { ComponentRenderProps } from "@json-render/react";
 import { Button } from "@broccoli/web-sdk/ui";
 
-import { PageRecordAccessDocument } from "@/__generated__/graphql";
+import { PageRecordDocument } from "@/__generated__/graphql";
+import { t } from "@/i18n";
 
 import { idOf } from "./idOf";
 
@@ -14,17 +15,25 @@ type Props = {
 
 /**
  * A button that gives its `press` event, such as the step's result; with `requires`, shown only
- * once the viewer is known to be allowed to update that record.
+ * once the viewer is known to be allowed to update that record, and a retry when that read fails.
  */
 export function ButtonPart({ element, emit }: ComponentRenderProps<Props>) {
   const { label, variant = "primary", requires } = element.props;
   const recordId = idOf(requires?.recordId);
-  const access = useQuery(PageRecordAccessDocument, {
+  // The same request as the record's other parts, so Apollo sends it once.
+  const access = useQuery(PageRecordDocument, {
     variables: { recordType: requires?.recordType ?? "", ids: recordId ? [recordId] : [] },
     skip: !requires || !recordId,
     // A record's access changes with grants, so each page asks again.
     fetchPolicy: "no-cache",
   });
+  if (requires && access.error && !access.data) {
+    return (
+      <Button type="button" variant="outline" size="sm" onClick={() => void access.refetch()}>
+        {t("processes.list.retry")}
+      </Button>
+    );
+  }
   if (requires && !access.data?.recordsByIds[0]?.access.canUpdate) return null;
   return (
     <Button

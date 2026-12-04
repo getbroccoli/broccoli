@@ -38,7 +38,10 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
     form ?? Object.fromEntries(fields.map((name) => [name, idOf(record.values[name])]));
   const nameOf = (id: string) => {
     const person = picked.get(id) ?? record.labels.people.get(id);
-    return person ? personName({ ...person, avatarUrl: null, detail: null }) : id;
+    if (person) return personName({ ...person, avatarUrl: null, detail: null });
+    return t(
+      record.labels.peopleLoading ? "processes.form.nameLoading" : "processes.form.nameUnknown",
+    );
   };
   return (
     <div className="grid gap-4">
