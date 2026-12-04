@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useBlocker } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { PayloadFailure, useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
 import { SECTION_LABEL } from "@broccoli/web-sdk/tasks";
 
@@ -11,6 +13,7 @@ import {
   customFieldMessage,
   customRecordFields,
   customValues,
+  DiscardChangesDialog,
   PersonField,
   valueJsonOf,
 } from "@/features/employees";
@@ -19,34 +22,38 @@ import { t } from "@/i18n";
 
 import { addTaskHistoryLine, forgetStaleTask } from "../cache";
 
-type Props = { task: TaskCustomFieldsFragment };
+type Props = { task: TaskCustomFieldsFragment & { title: string } };
 
 /**
  * A task's custom fields, edited in place with one Save while the viewer may change them; hidden
- * when it has none. A refused save keeps every edit and shows why.
+ * when it has none. A refused value keeps every edit and shows why; leaving with edits asks first.
  */
 export function TaskCustomFields({ task }: Props) {
   const cache = useCache();
   const [edits, setEdits] = useState<Edits>({});
   const [reason, setReason] = useState("");
-  const [update, { loading: saving, error, payloadError, reset }] = usePayloadMutation(
-    UpdateTaskFieldsDocument,
-    {
-      update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.updateFields),
-    },
-  );
-  if (task.fields.length === 0) return null;
-
+  const [update, { loading: saving, error, reset }] = usePayloadMutation(UpdateTaskFieldsDocument, {
+    update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.updateFields),
+  });
   const customFields = task.fields.map(({ field }) => field);
   const fields = customRecordFields(customFields);
   const saved = customValues(task.fields);
   const editable = new Set(task.access.editableFields);
-  // A refused value shows on its field; any other failure shows on the bar.
-  const failed =
-    Boolean(error) || (payloadError && payloadError.__typename !== "InvalidInputError");
+  // Only what the viewer may still change counts as a draft: a task done meanwhile drops it.
+  const draftOf = (key: string) => (editable.has(key) ? edits[key] : undefined);
   const changed = fields.filter(
-    ({ key }) => edits[key] !== undefined && (edits[key].value || null) !== saved[key],
+    ({ key }) => draftOf(key) !== undefined && (draftOf(key)!.value || null) !== saved[key],
   );
+  const blocker = useBlocker({
+    shouldBlockFn: () => changed.length > 0,
+    enableBeforeUnload: () => changed.length > 0,
+    withResolver: true,
+  });
+  // A save can finish while navigation is already waiting for the discard decision.
+  useEffect(() => {
+    if (blocker.status === "blocked" && changed.length === 0) blocker.proceed();
+  }, [blocker, changed.length]);
+  if (fields.length === 0) return null;
 
   const cancel = () => {
     setEdits({});
@@ -57,6 +64,8 @@ export function TaskCustomFields({ task }: Props) {
   const save = async () => {
     if (saving) return;
     const typeOf = (id: string) => customFields.find((field) => field.id === id)?.type;
+    // A new attempt starts without the last one's refusals.
+    setEdits((current) => mapEdits(current, ({ value }) => ({ value })));
     try {
       await update({
         variables: {
@@ -74,9 +83,11 @@ export function TaskCustomFields({ task }: Props) {
     } catch (failure) {
       const refused =
         failure instanceof PayloadFailure ? (failure.payloadError as SaveError) : null;
-      if (refused?.__typename !== "InvalidInputError") {
-        // Done or gone meanwhile: the panel loads the task again as it now stands.
-        if (refused) forgetStaleTask(cache, task.id);
+      if (!refused) return;
+      if (refused.__typename !== "InvalidInputError") {
+        // Done or gone meanwhile: say so, then load the task again as it now stands.
+        toast.error(refused.message);
+        forgetStaleTask(cache, task.id);
         return;
       }
       const messages = new Map(
@@ -86,12 +97,7 @@ export function TaskCustomFields({ task }: Props) {
         ]),
       );
       setEdits((current) =>
-        Object.fromEntries(
-          Object.entries(current).map(([key, edit]) => [
-            key,
-            { value: edit!.value, error: messages.get(key) },
-          ]),
-        ),
+        mapEdits(current, ({ value }, key) => ({ value, error: messages.get(key) })),
       );
     }
   };
@@ -112,8 +118,8 @@ export function TaskCustomFields({ task }: Props) {
               field={field}
               recordId={task.id}
               saved={saved[field.key] ?? null}
-              draft={edits[field.key]?.value}
-              error={edits[field.key]?.error}
+              draft={draftOf(field.key)?.value}
+              error={draftOf(field.key)?.error}
               disabled={saving}
               readOnly={!editable.has(field.key)}
               onEdit={(value) => setEdits((current) => ({ ...current, [field.key]: { value } }))}
@@ -134,16 +140,32 @@ export function TaskCustomFields({ task }: Props) {
           reason={reason}
           onReasonChange={setReason}
           saving={saving}
-          failureMessage={failed ? t("records.edit.failed") : null}
+          failureMessage={error ? t("records.edit.failed") : null}
           onCancel={cancel}
           onSave={() => void save()}
         />
       )}
+      <DiscardChangesDialog
+        open={blocker.status === "blocked"}
+        count={changed.length}
+        name={task.title}
+        onDiscard={cancel}
+        onKeepEditing={() => blocker.reset?.()}
+      />
     </section>
   );
 }
 
 /** The unsaved fields: each new value, and why the last save refused it until it changes. */
 type Edits = Partial<Record<string, { value: string; error?: string }>>;
+
+function mapEdits(
+  edits: Edits,
+  map: (edit: { value: string; error?: string }, key: string) => { value: string; error?: string },
+): Edits {
+  return Object.fromEntries(
+    Object.entries(edits).flatMap(([key, edit]) => (edit ? [[key, map(edit, key)]] : [])),
+  );
+}
 
 type SaveError = UpdateTaskFieldsMutation["tasks"]["updateFields"]["error"];

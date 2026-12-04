@@ -106,7 +106,9 @@ mutation MarkTaskDone($input: TaskMarkDoneInput!) {
       task {
         ...TaskFields @unmask
         # A done task's custom fields are no longer editable.
-        ...TaskCustomFields @unmask
+        access {
+          editableFields
+        }
       }
       historyLine {
         ...RecordHistory_line @unmask
@@ -133,7 +135,11 @@ mutation UpdateTaskFields($input: TaskUpdateFieldsInput!) {
   tasks {
     updateFields(input: $input) {
       task {
-        ...TaskCustomFields @unmask
+        id
+        # Only the values: edit access stays as the task's latest read or Mark done left it.
+        fields {
+          ...CustomFieldReading @unmask
+        }
       }
       historyLine {
         ...RecordHistory_line @unmask
