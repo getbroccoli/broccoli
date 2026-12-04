@@ -2,6 +2,7 @@ import { and, eq, ilike, inArray, isNotNull, ne, or, sql, type SQL } from "drizz
 
 import {
   afterKeyset,
+  containsPattern,
   isUniqueViolation,
   type Orm,
   ormOf,
@@ -13,7 +14,6 @@ import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
 import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { Employee } from "@broccoli/sdk/employees";
 
-import { containsPattern } from "../../../core/db";
 import { user } from "../../../core/auth";
 import { createFileStorageService } from "../../../core/files";
 import type { KeysetQuery, KeysetRow } from "@broccoli/sdk/db";
