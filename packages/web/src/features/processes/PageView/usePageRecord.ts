@@ -17,7 +17,7 @@ export type PageRecord =
  */
 export function usePageRecord(
   recordType: string,
-  recordId: string | null | undefined,
+  recordId: string | null,
   fieldNames: readonly string[],
 ): PageRecord {
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });

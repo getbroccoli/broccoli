@@ -3,12 +3,13 @@ import { ListDashes, LockSimple, WarningCircle } from "@phosphor-icons/react";
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { portFilterOf, type RecordListProps } from "@broccoli/web-sdk/pages";
 import { Button, DataTable, type DataTableColumn, TableState } from "@broccoli/web-sdk/ui";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { FieldValue, type ListField } from "./FieldValue";
+import { PickButton } from "./PickButton";
 import { useLinkedLabels } from "./useLinkedLabels";
 
 type Row = { id: string; title: string; values: Record<string, unknown> };
@@ -59,7 +60,12 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
     cell: (row) => {
       const value = <FieldValue field={field} value={row.values[field.name]} labels={labels} />;
       // Keyboard users pick a row through its first cell; a click anywhere in the row picks it too.
-      return index === 0 && pick ? <PickButton row={row} pick={pick} value={value} /> : value;
+      if (index > 0 || !pick) return value;
+      return (
+        <PickButton title={row.title} onPick={() => pick(row)}>
+          {value}
+        </PickButton>
+      );
     },
   }));
   return (
@@ -94,28 +100,6 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
         }
       }
     />
-  );
-}
-
-/** The first cell of a row people pick: a button named by the record's title, showing the cell's value. */
-function PickButton({
-  row,
-  pick,
-  value,
-}: {
-  row: Row;
-  pick: (row: Row) => void;
-  value: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => pick(row)}
-      className="-mx-1 flex min-h-6 w-full min-w-0 items-center rounded-md px-1 text-left outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      <span className="sr-only">{t("processes.list.pick", { title: row.title })}</span>
-      {value}
-    </button>
   );
 }
 
