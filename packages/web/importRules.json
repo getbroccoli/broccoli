@@ -174,7 +174,12 @@
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
     "src/lib/modules": [],
-    "src/features/processes": ["src/__generated__", "src/i18n", "src/shell"]
+    "src/features/processes": [
+      "src/__generated__",
+      "src/features/employees",
+      "src/i18n",
+      "src/shell"
+    ]
   },
   "deepImports": ["src/__generated__", "src/routes"],
   "testsMayImport": {

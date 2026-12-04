@@ -115,6 +115,15 @@ query RecordListPeople($ids: [ID!]!) {
 }
 
 # Every field: the parts showing one record send one identical request, which Apollo sends once.
+query PageRecordAccess($recordType: ID!, $ids: [ID!]!) {
+  recordsByIds(recordType: $recordType, ids: $ids) {
+    id
+    access {
+      canUpdate
+    }
+  }
+}
+
 query PageRecord($recordType: ID!, $ids: [ID!]!) {
   recordsByIds(recordType: $recordType, ids: $ids) {
     id

@@ -13,12 +13,14 @@ export type PageRecord =
 
 /**
  * Reads the named fields of one record through the record port, as the viewer: refused without a
- * read grant on its type, missing when there is no id or the viewer cannot read the record.
+ * read grant on its type, missing when the viewer cannot read the record, and without an id
+ * missing too, or ready with no values when `blankWithoutId`, as a form for a new record starts.
  */
 export function usePageRecord(
   recordType: string,
   recordId: string | null,
   fieldNames: readonly string[],
+  { blankWithoutId = false } = {},
 ): PageRecord {
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
@@ -36,7 +38,8 @@ export function usePageRecord(
   if (types.error && !types.data) return { status: "failed", retry: () => void types.refetch() };
   if (!types.data) return { status: "loading" };
   if (!type) return { status: "refused" };
-  if (!recordId) return { status: "missing" };
+  if (!recordId)
+    return blankWithoutId ? { status: "ready", fields, values: {}, labels } : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
   }

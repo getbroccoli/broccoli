@@ -13,6 +13,7 @@ export {
   toEmployeeListVariables,
   type SortKey,
 } from "./employeeListSearch";
+export { EmployeeSearch } from "./EmployeePicker";
 export { type PersonOption, personName, PersonSearch, usePersonSearch } from "./PersonSearch";
 export {
   employmentTermsParts,
