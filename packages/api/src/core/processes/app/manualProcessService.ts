@@ -251,7 +251,15 @@ export function createManualProcessService({
       );
       const committed = screenRuns.commit(change, created);
       // Closed or dropped while saving: its cancel ran before the stored run was visible.
-      if (committed.outcome === "screen_run_ended" && change.next) await cancelLeft([screenRunId]);
+      if (committed.outcome === "screen_run_ended" && change.next) {
+        // The change is stored; a failed cancel leaves the run to the daily idle check.
+        await cancelLeft([screenRunId]).catch((error: unknown) =>
+          logger.error(
+            { screenRunId, kind: error instanceof Error ? error.name : "unknown" },
+            "Stored screen run not ended",
+          ),
+        );
+      }
       return moved(committed, screenRunId, visit, result);
     },
     closeScreenRun: async (ctx, id) => {

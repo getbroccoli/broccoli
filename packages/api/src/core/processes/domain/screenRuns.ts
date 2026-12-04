@@ -237,7 +237,10 @@ export function createScreenRuns({
       run.stored = true;
       const [answered] = change.visits.slice(-1 - change.actions.length);
       Object.assign(run.visits.at(-1)!, { result: answered!.result, values: answered!.values });
-      run.retainedBytes += change.next ? bytesOf(answered!.values) : 0;
+      // A run that goes on keeps the values and the ids its actions created.
+      run.retainedBytes += change.next
+        ? bytesOf(answered!.values) + bytesOf(Object.fromEntries(created))
+        : 0;
       for (const { visit, step } of change.actions) {
         const recordId = created.get(visit);
         if (recordId && run.subjectId === null) run.subjectId = recordId;
