@@ -171,6 +171,26 @@ it("names the malformed grant and its first invalid property", () => {
   );
 });
 
+it.each([
+  { actions: ["drive"], scope: "self", property: "actions.0" },
+  { actions: ["read"], scope: "slef", property: "scope" },
+])(
+  "refuses an invalid $property in a grant on the module's own jobs",
+  ({ actions, scope, property }) => {
+    const invalid = {
+      key: "acme.fleet.job.read.self",
+      profile: "EMPLOYEE",
+      object: "acme.fleet.job",
+      actions,
+      scope,
+    };
+
+    expect(() => assembleProfiles([{ id: "acme.fleet", grants: [invalid] }], [])).toThrow(
+      new Error(`Module acme.fleet: grant acme.fleet.job.read.self has an invalid ${property}.`),
+    );
+  },
+);
+
 it("identifies a malformed entry without a key by its position", () => {
   expect(() => assembleProfiles([{ id: "example", grants: [grant, null] }], fields)).toThrow(
     new Error("Module example: grant #2 has an invalid grant."),
@@ -183,6 +203,37 @@ it("refuses the first action beyond EMPLOYEE's built-in scope", () => {
   expect(() => assembleProfiles([{ id: "example", grants: [invalid] }], fields)).toThrow(
     new Error(
       "Module example: grant example.x gives update on employee with scope all, beyond what EMPLOYEE holds.",
+    ),
+  );
+});
+
+it("adds a self read grant on the module's own jobs to EMPLOYEE", () => {
+  const read = {
+    key: "acme.fleet.job.read.self",
+    object: "acme.fleet.job",
+    actions: ["read"],
+    scope: "self",
+  };
+  const profiles = assembleProfiles(
+    [{ id: "acme.fleet", grants: [{ profile: "EMPLOYEE", ...read }] }],
+    [],
+  );
+
+  expect(profiles.EMPLOYEE.grants).toContainEqual(read);
+});
+
+it("refuses a module grant beyond what EMPLOYEE holds on another module's jobs", () => {
+  const read = {
+    profile: "EMPLOYEE",
+    key: "acme.fleet.x",
+    object: "other.fleet.job",
+    actions: ["read"],
+    scope: "all",
+  };
+
+  expect(() => assembleProfiles([{ id: "acme.fleet", grants: [read] }], [])).toThrow(
+    new Error(
+      "Module acme.fleet: grant acme.fleet.x gives read on other.fleet.job with scope all, beyond what EMPLOYEE holds.",
     ),
   );
 });

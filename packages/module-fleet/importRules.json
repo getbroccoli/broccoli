@@ -1,0 +1,20 @@
+{
+  "elements": {
+    "src": [],
+    "test/support": ["src", "src/db"]
+  },
+  "allowedPackages": {
+    "src": ["@broccoli/sdk", "@broccoli/sdk/*"]
+  },
+  "allowedTestPackages": {
+    "src": ["vitest"]
+  },
+  "layers": {
+    "domain": [],
+    "db": ["domain"],
+    "app": ["db", "domain"]
+  },
+  "testsMayImport": {
+    "src": ["test/support"]
+  }
+}

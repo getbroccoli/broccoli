@@ -1,6 +1,6 @@
 import type { z } from "zod";
-import { invalidInput } from "@broccoli/sdk";
-import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import { invalidInput } from "../applicationError";
+import type { Connection, PageArgs } from "./page";
 
 /** How a list is sorted: by one of its fields, then by id. */
 export interface ListOrder<Field extends string> {

@@ -263,5 +263,5 @@ const MARK_DONE_WITH_HISTORY = `mutation MarkDone($id: ID!) {
   } }
 }`;
 const TASK_HISTORY = `query TaskHistory($id: ID!) {
-  recordHistory(recordType: TASK, recordId: $id) { edges { node { operation } } }
+  recordHistory(recordType: "TASK", recordId: $id) { edges { node { operation } } }
 }`;

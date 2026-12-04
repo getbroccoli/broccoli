@@ -215,7 +215,7 @@ test("record history links each line to its employee", async ({ env }) => {
   const response = await browser.graphql(
     `
     query RecordHistory($id: ID!) {
-      recordHistory(recordType: EMPLOYEE, recordId: $id) {
+      recordHistory(recordType: "EMPLOYEE", recordId: $id) {
         edges { node { record { __typename ... on Employee { id firstName } } } }
       }
     }
@@ -256,7 +256,7 @@ test("deleting an employee keeps history with no linked record", async ({ env })
     `
     query DeletedEmployeeHistory($id: ID!) {
       employee(id: $id) { id }
-      recordHistory(recordType: EMPLOYEE, recordId: $id) {
+      recordHistory(recordType: "EMPLOYEE", recordId: $id) {
         edges { node { operation record { __typename ... on Employee { id firstName } } } }
       }
     }

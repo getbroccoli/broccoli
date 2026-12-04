@@ -1,19 +1,36 @@
 import DataLoader from "dataloader";
+import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
-import type { HistoryLine, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { Connection } from "@broccoli/sdk/db";
+import {
+  type HistoryLine,
+  parseRecordType,
+  publicRecordType,
+  type RecordType,
+  type RecordTypeRegistry,
+} from "@broccoli/sdk/records";
 
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import type {
   LoadedRecord,
   RecordCloneService,
   RecordHistoryReaderService,
+  RecordPortService,
   VisibleHistoryLine,
 } from "../app";
 
+// eslint-disable-next-line broccoli/max-lines-per-function -- a table of the records resolvers.
 export function createResolvers(
   registry: RecordTypeRegistry,
-  reader: RecordHistoryReaderService,
-  cloner: RecordCloneService,
+  {
+    reader,
+    cloner,
+    port,
+  }: {
+    reader: RecordHistoryReaderService;
+    cloner: RecordCloneService;
+    port: RecordPortService;
+  },
 ): Resolvers {
   const authorEmails = perRequest(
     () =>
@@ -37,36 +54,68 @@ export function createResolvers(
         { cacheKeyFn: (line) => line.id },
       ),
   );
+  const access = accessLoader(reader);
+  const histories = historyLoader(reader);
   return {
-    ...accessResolvers(registry, reader),
+    ...accessResolvers(registry, access),
     Query: {
       recordHistory: (_parent, { recordType, recordId, first, after, ...filter }, context) =>
-        reader.readHistory(context.getActor(), recordType.toLowerCase() as RecordType, recordId, {
+        reader.readHistory(context.getActor(), readableType(recordType), recordId, {
           first: first ?? undefined,
           after,
           changingAnyOf: filter.changingAnyOf ?? undefined,
           changingNoneOf: filter.changingNoneOf ?? undefined,
         }),
+      recordTypes: (_parent, _args, context) => port.listRecordTypes(context.getActor()),
+      records: (_parent, { recordType, fields, first, after }, context) =>
+        port.listRecords(context.getActor(), readableType(recordType), {
+          fields,
+          first: first ?? undefined,
+          after,
+        }),
+      recordsByIds: (_parent, { recordType, ids, fields }, context) =>
+        port.readRecordsByIds(context.getActor(), readableType(recordType), ids, fields),
     },
     Mutation: {
       records: () => ({}),
     },
     RecordsMutations: {
       clone: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["RecordClonePayload"]>(
-          async () => ({
-            clone: await cloner.cloneRecord(context.getActor(), {
-              ...input,
-              recordType: input.recordType.toLowerCase() as RecordType,
-            }),
-          }),
-          ["INVALID_INPUT", "NOT_FOUND"],
-        ),
+        mutationPayload<ResolversTypes["RecordClonePayload"]>(async () => {
+          const recordType = parseRecordType(input.recordType);
+          // An id no record type has names nothing to clone.
+          if (!recordType) throw invalidInput([{ field: "recordType", code: "not_cloneable" }]);
+          return { clone: await cloner.cloneRecord(context.getActor(), { ...input, recordType }) };
+        }, ["INVALID_INPUT", "NOT_FOUND"]),
     },
     RecordChange: {
       record: (line, _args, context) => records(context).load(line),
       changes: async (line, _args, context) => (await visibleLines(context).load(line)).changes,
       reason: async (line, _args, context) => (await visibleLines(context).load(line)).reason,
+    },
+    RecordTypeDescription: {
+      recordType: ({ recordType }) => publicRecordType(recordType),
+    },
+    FieldDescriptionInfo: {
+      kind: ({ kind }) => FIELD_KINDS[kind],
+      options: ({ options }) => [...(options ?? [])],
+      to: ({ to }) => to ?? null,
+      filterable: ({ filterable }) => filterable ?? false,
+      sortable: ({ sortable }) => sortable ?? false,
+    },
+    RecordRow: {
+      recordType: ({ recordType }) => publicRecordType(recordType),
+      valuesJson: ({ values }) => values,
+      history: (row, { first, after }, context) =>
+        // The field's default page size when a client sends null.
+        histories(context).load({
+          recordType: row.recordType,
+          recordId: row.id,
+          first: first ?? 50,
+          after,
+        }),
+      access: (row, _args, context) =>
+        access(context).load({ recordType: row.recordType, recordId: row.id }),
     },
     AnyRecord: {
       // A module names its GraphQL type in its registration; core cannot list them statically.
@@ -80,35 +129,110 @@ export function createResolvers(
   };
 }
 
+/** `AnyRecord.access`, one read per record type and request however many records a list holds. */
+function accessLoader(reader: RecordHistoryReaderService) {
+  return perRequest(
+    (context) =>
+      new DataLoader<RecordKey, RecordAccessView, string>(
+        async (keys) => {
+          const found = new Map<string, RecordAccessView>();
+          for (const [recordType, ofType] of Map.groupBy(keys, (key) => key.recordType)) {
+            const ids = ofType.map((key) => key.recordId);
+            const read = await reader.readAccess(context.getActor(), recordType, ids);
+            for (const [id, view] of read) found.set(keyOf({ recordType, recordId: id }), view);
+          }
+          return keys.map((key) => found.get(keyOf(key))!);
+        },
+        { cacheKeyFn: keyOf },
+      ),
+  );
+}
+
+/** The most history lines one request's `RecordRow.history` selections may ask for, as one history page may. */
+const HISTORY_LINES_MAX = 10_000;
+
 /**
- * `AnyRecord.access` on each registered type, one read per type and request however many
- * records a list holds; core cannot name the types statically.
+ * `RecordRow.history`: one read per record type and page arguments, however many rows a page
+ * holds. One allowance per request: each distinct page counts its `first` lines once, and asking
+ * for more than the allowance is refused before any history is read.
+ */
+function historyLoader(reader: RecordHistoryReaderService) {
+  return perRequest((context) => {
+    let allowance = HISTORY_LINES_MAX;
+    return new DataLoader<HistoryKey, Connection<HistoryLine>, string>(
+      async (keys) => {
+        const pages = [
+          ...Map.groupBy(keys, (key) => historyKeyOf({ ...key, recordId: "" })).values(),
+        ];
+        // A page size out of range is refused as its own error, so it spends nothing.
+        const asked = keys
+          .filter(({ first }) => first >= 1 && first <= HISTORY_LINES_MAX)
+          .reduce((sum, { first }) => sum + first, 0);
+        if (asked > allowance) {
+          return keys.map(() => invalidInput([{ field: "first", code: "out_of_range" }]));
+        }
+        allowance -= asked;
+        const found = new Map<string, Connection<HistoryLine> | Error>();
+        for (const page of pages) {
+          const { recordType, first, after } = page[0]!;
+          const ids = page.map(({ recordId }) => recordId);
+          try {
+            const read = await reader.readHistories(context.getActor(), recordType, ids, {
+              first,
+              after,
+            });
+            for (const [recordId, connection] of read) {
+              found.set(historyKeyOf({ recordType, recordId, first, after }), connection);
+            }
+          } catch (error) {
+            // An invalid page refuses only the selections that asked for it.
+            for (const key of page) found.set(historyKeyOf(key), error as Error);
+          }
+        }
+        // A row the caller may not read the history of is refused, as `recordHistory` refuses it.
+        return keys.map(
+          (key) =>
+            found.get(historyKeyOf(key)) ??
+            new ApplicationError("FORBIDDEN", "You cannot read this history."),
+        );
+      },
+      { cacheKeyFn: historyKeyOf },
+    );
+  });
+}
+
+/** One record's history page, as `RecordRow.history` asks for it. */
+type HistoryKey = RecordKey & { first: number; after: string | null | undefined };
+
+function historyKeyOf({ recordType, recordId, first, after }: HistoryKey): string {
+  return JSON.stringify([recordType, first, after ?? null, recordId]);
+}
+
+/**
+ * `access` on each registered GraphQL type but `RecordRow`, whose rows name their own record type;
+ * core cannot name the types statically.
  */
 function accessResolvers(
   registry: RecordTypeRegistry,
-  reader: RecordHistoryReaderService,
+  access: ReturnType<typeof accessLoader>,
 ): Resolvers {
   return Object.fromEntries(
-    Object.entries(registry).map(([recordType, registration]) => {
-      const access = perRequest(
-        (context) =>
-          new DataLoader(async (ids: readonly string[]) => {
-            const found = await reader.readAccess(
-              context.getActor(),
-              recordType as RecordType,
-              ids,
-            );
-            return ids.map((id) => found.get(id)!);
-          }),
-      );
-      return [
-        registration.graphqlType,
-        {
-          access: (record: { id: string }, _args: unknown, context: GraphqlContext) =>
-            access(context).load(record.id),
-        },
-      ];
-    }),
+    Object.entries(registry).flatMap(([recordType, registration]) =>
+      registration.graphqlType === "RecordRow"
+        ? []
+        : [
+            [
+              registration.graphqlType,
+              {
+                access: (record: { id: string }, _args: unknown, context: GraphqlContext) =>
+                  access(context).load({
+                    recordType: recordType as RecordType,
+                    recordId: record.id,
+                  }),
+              },
+            ],
+          ],
+    ),
   );
 }
 
@@ -131,9 +255,35 @@ async function loadRecords(
   return lines.map((line) => loaded.get(keyOf(line)) ?? null);
 }
 
-function keyOf({ recordType, recordId }: Pick<HistoryLine, "recordType" | "recordId">): string {
+/** One record of one type, as history lines and access reads name it. */
+type RecordKey = Pick<HistoryLine, "recordType" | "recordId">;
+
+function keyOf({ recordType, recordId }: RecordKey): string {
   return `${recordType}:${recordId}`;
 }
+
+/** What `AnyRecord.access` shows. */
+type RecordAccessView = { canUpdate: boolean; canDelete: boolean; editableFields: string[] };
+
+/**
+ * The stored record type a client names; one no type could have reads as a type nobody registered,
+ * which every read refuses.
+ */
+function readableType(publicId: string): RecordType {
+  const recordType = parseRecordType(publicId);
+  if (!recordType) throw new ApplicationError("FORBIDDEN", "You cannot read these records.");
+  return recordType;
+}
+
+const FIELD_KINDS = {
+  text: "TEXT",
+  number: "NUMBER",
+  date: "DATE",
+  boolean: "BOOLEAN",
+  choice: "CHOICE",
+  person: "PERSON",
+  link: "LINK",
+} as const;
 
 /** The GraphQL types that implement `AnyRecord`, as the generated resolver types list them. */
 type AnyRecordTypeName = Extract<

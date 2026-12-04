@@ -34,7 +34,7 @@ query TodayWhosOut($from: Date!, $until: Date!) {
 query TodayMyTimeOff($id: ID!, $from: Date!, $until: Date!) {
   employee(id: $id) {
     id
-    canCreateTimeOff: canCreate(recordType: TIME_OFF)
+    canCreateTimeOff: canCreate(recordType: "TIME_OFF")
     timeOffTypes {
       id
       timeOffType {

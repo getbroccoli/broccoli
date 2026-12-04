@@ -3,7 +3,7 @@ import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Connection, PageArgs } from "@broccoli/sdk/db";
 
-import { paginate } from "../../pagination";
+import { paginate } from "@broccoli/sdk/db";
 import {
   AGENT_ACTIVITY_SORT_VALUES,
   agentActivityRepository,

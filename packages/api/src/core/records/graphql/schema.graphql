@@ -100,12 +100,11 @@ type RecordChangeConnection {
   pageInfo: PageInfo!
 }
 
-# `RecordType` lists the record types: each module declares `enum RecordType` with its own value
-# (`EMPLOYEE`); the server merges them.
 type Query {
   "A record's history, newest first; still readable after the record is deleted. Readable by whoever the record's type allows."
   recordHistory(
-    recordType: RecordType!
+    "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
+    recordType: String!
     recordId: ID!
     "Page size, 1 to 10000."
     first: Int = 50
@@ -115,6 +114,24 @@ type Query {
     "Only changes to none of these fields, matched as changingAnyOf matches."
     changingNoneOf: [String!]
   ): RecordChangeConnection!
+  "The record types that offer a record port and whose records the caller has any read grant on, even when none is readable now."
+  recordTypes: [RecordTypeDescription!]!
+  "One page of a type's records the caller may read, by title then id. Refused when the type offers no record port or the caller has no read grant on it."
+  records(
+    recordType: ID!
+    "Only these fields in valuesJson; all of them when absent."
+    fields: [String!]
+    "Page size, 1 to 100."
+    first: Int = 100
+    after: String
+  ): RecordRowConnection!
+  "The records among these ids the caller may read, each once, in the order first asked; malformed, missing and unreadable ids left out. Refused when the type offers no record port or the caller has no read grant on it."
+  recordsByIds(
+    recordType: ID!
+    ids: [ID!]!
+    "Only these fields in valuesJson; all of them when absent."
+    fields: [String!]
+  ): [RecordRow!]!
 }
 
 type Mutation {
@@ -133,7 +150,8 @@ type RecordsMutations {
 }
 
 input RecordCloneInput {
-  recordType: RecordType!
+  "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
+  recordType: String!
   id: ID!
   "The new record's name, as the type's create input takes it."
   name: String!
@@ -146,3 +164,67 @@ type RecordClonePayload {
 }
 
 union RecordCloneError = InvalidInputError | NotFoundError
+
+"A record type whose records screens can list and read."
+type RecordTypeDescription {
+  "The id clients name it by, such as acme.fleet.Job."
+  recordType: ID!
+  "The id of the module that registers it."
+  module: String!
+  label: String!
+  labelPlural: String!
+  "The text field that names a record."
+  titleField: String!
+  fields: [FieldDescriptionInfo!]!
+}
+
+"A field of a record type as screens see it."
+type FieldDescriptionInfo {
+  name: String!
+  label: String!
+  kind: FieldKind!
+  "A choice field's options; empty for other kinds."
+  options: [FieldOption!]!
+  "The record type a link field points at; null for other kinds."
+  to: ID
+  filterable: Boolean!
+  sortable: Boolean!
+}
+
+"How a field's value is stored: a person holds an employee id, a link a record id."
+enum FieldKind {
+  TEXT
+  NUMBER
+  DATE
+  BOOLEAN
+  CHOICE
+  PERSON
+  LINK
+}
+
+type FieldOption {
+  id: ID!
+  label: String!
+}
+
+"A record as screens see it."
+type RecordRow implements AnyRecord {
+  id: ID!
+  recordType: ID!
+  title: String!
+  "The values of the fields asked for, by field name, each in its kind's stored form; null when empty."
+  valuesJson: JSON!
+  "Changes to this record, newest first."
+  history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
+  access: RecordAccess!
+}
+
+type RecordRowEdge {
+  cursor: String!
+  node: RecordRow!
+}
+
+type RecordRowConnection {
+  edges: [RecordRowEdge!]!
+  pageInfo: PageInfo!
+}

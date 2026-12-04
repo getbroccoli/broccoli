@@ -1,4 +1,6 @@
 // Public values.
+export { listRecords } from "./listRecords";
+export { parseRecordType, publicRecordType } from "./publicRecordType";
 export { authorOf } from "./recordHistory";
 
 // Public types.
@@ -16,8 +18,14 @@ export type {
   RecordTypes,
 } from "./recordHistory";
 export type { Records, TrustedRecords, WriteMode } from "./recordsHandle";
+export type { RecordListSource } from "./listRecords";
 export type {
+  FieldDescription,
+  FieldKind,
+  PortRecord,
   RecordCustomFields,
+  RecordListArgs,
+  RecordPort,
   RecordProcessCapabilities,
   RecordTypeRegistration,
   RecordTypeRegistry,

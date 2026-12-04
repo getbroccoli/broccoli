@@ -5,8 +5,11 @@ import {
   type PermissionObject,
   type PermissionProfile,
   type ProfileDefinitions,
+  type RecordAction,
   type Scope,
 } from "@broccoli/sdk/security";
+
+import { isNamespacedBy } from "../../../utils";
 
 /** A module of the build and the grants its manifest adds, unchecked. */
 export interface GrantingModule {
@@ -54,17 +57,6 @@ export function assembleProfiles(
   };
 }
 
-// Values are checked against the built-in profiles below, so the shape only needs their types.
-const moduleGrantSchema = z.object({
-  profile: z.string(),
-  key: z.string(),
-  object: z.string(),
-  actions: z.array(z.string()).min(1),
-  scope: z.string(),
-  fields: z.union([z.array(z.string()), z.literal("*")]).optional(),
-  sensitiveFields: z.array(z.string()).optional(),
-});
-
 /** The scopes each scope reaches all records of: a report scope its narrower one, `all` every one. */
 const COVERED: Record<Scope, readonly string[]> = {
   self: ["self"],
@@ -73,6 +65,26 @@ const COVERED: Record<Scope, readonly string[]> = {
   managers: ["managers"],
   all: ["self", "direct_reports", "all_reports", "managers", "all"],
 };
+
+/** Every action a grant may give; typed as a record, so a new action cannot be left out. */
+const ACTIONS: Record<RecordAction, true> = {
+  create: true,
+  read: true,
+  update: true,
+  delete: true,
+  act_as: true,
+};
+
+// Profiles and objects are checked below; actions and scopes here, as grants on a module's own objects skip the built-in check.
+const moduleGrantSchema = z.object({
+  profile: z.string(),
+  key: z.string(),
+  object: z.string(),
+  actions: z.array(z.enum(Object.keys(ACTIONS) as RecordAction[])).min(1),
+  scope: z.enum(Object.keys(COVERED) as Scope[]),
+  fields: z.union([z.array(z.string()), z.literal("*")]).optional(),
+  sensitiveFields: z.array(z.string()).optional(),
+});
 
 /** The module's grants in its manifest's shape; throws, naming the module and the grant, on any other. */
 function parseGrants(module: GrantingModule): (Grant & { profile: PermissionProfile })[] {
@@ -126,6 +138,8 @@ function checkGrant(
   ) {
     throw refuse("updates sensitive fields without reading them");
   }
+  // A module owns its objects, so no built-in grant bounds what it gives on them.
+  if (isNamespacedBy(moduleId, grant.object)) return;
   const beyond = grant.actions.find(
     (action) =>
       !builtIn.some(

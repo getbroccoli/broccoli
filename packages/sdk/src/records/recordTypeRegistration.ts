@@ -2,7 +2,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import type { CustomFieldValues } from "../customFields";
 import type { CalendarDate } from "../dates";
-import type { Orm, Tx } from "../db";
+import type { Connection, Orm, PageArgs, Tx } from "../db";
 import type { PermissionObject, SecurityContext, Subject } from "../security";
 import type { RecordType } from "./recordHistory";
 
@@ -108,6 +108,8 @@ interface ScopedReading {
     editableFields: readonly string[];
     sensitiveFields?: readonly string[];
   };
+  /** How screens list and read its records; absent when they may not. */
+  port?: RecordPort;
 }
 
 interface OwnReading {
@@ -123,6 +125,58 @@ interface OwnReading {
   editableIds?(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
   /** The fields an editable record's update may change, by their input names; custom fields add theirs. */
   editableFields?: readonly string[];
+  /**
+   * How screens list and read its records, with the permission object whose read grants make the
+   * type show to a caller; absent when they may not.
+   */
+  port?: RecordPort & { object: PermissionObject };
+}
+
+/**
+ * What a record type offers so Broccoli lists and reads its records generically: its fields, and a
+ * page and a bulk read, each returning only what the caller may read through the type's own rules.
+ */
+export interface RecordPort {
+  /** What one record is called, such as "Job". */
+  label: string;
+  labelPlural: string;
+  /** The text field that names a record, such as "reference". */
+  title: string;
+  fields: readonly FieldDescription[];
+  /** One keyset page of the records the caller may read, by title then id. */
+  list(ctx: SecurityContext, args: RecordListArgs): Promise<Connection<PortRecord>>;
+  /** The records among these canonical ids the caller may read, by id. */
+  read(ctx: SecurityContext, ids: readonly string[]): Promise<Map<string, PortRecord>>;
+}
+
+/** A field of a record type as screens see it. */
+export interface FieldDescription {
+  /** Its key in `PortRecord.values`, and the field its history changes name. */
+  name: string;
+  label: string;
+  kind: FieldKind;
+  /** A choice field's options. */
+  options?: readonly { id: string; label: string }[];
+  /** A link field's record type, exactly as registered: one with a port, of this module or a module it depends on. */
+  to?: string;
+  filterable?: boolean;
+  sortable?: boolean;
+}
+
+/** How a field's value is stored and shown: a person holds an employee id, a link a record id. */
+export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "link";
+
+/** What `RecordPort.list` takes. */
+export type RecordListArgs = PageArgs;
+
+/**
+ * A record as screens see it, each value in its kind's stored form: a string, a number, a
+ * `YYYY-MM-DD` date, a boolean, a choice's option id, an employee id or a record id; null when empty.
+ */
+export interface PortRecord {
+  id: string;
+  title: string;
+  values: Record<string, unknown>;
 }
 
 /** The record types that keep history, each registered by the module that owns it. */

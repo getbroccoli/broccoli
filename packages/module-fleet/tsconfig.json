@@ -1,0 +1,15 @@
+{
+  "extends": "@broccoli/config/tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    // Workspace packages resolve to their source, as in tests.
+    "customConditions": ["development"],
+    // Test helpers return the API harness's own types unnamed.
+    "declaration": false,
+    "types": ["node"]
+  },
+  // The API test harness its tests use reaches the API's registrations, which add to the SDK's types.
+  "include": ["src", "test", "*.ts", "../api/src/**/registrations.ts"]
+}

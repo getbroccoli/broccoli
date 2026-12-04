@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
 
-import { paginate, type KeysetQuery } from ".";
+import { type KeysetQuery, paginate } from "./paginate";
 
 it("asks for the first 100 rows plus one in the default order", () => {
   const list = nameList();

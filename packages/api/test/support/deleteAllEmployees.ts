@@ -14,7 +14,7 @@ export function deleteAllEmployees(
   const tasks = taskService(orm);
   const processes = processService(orm);
   return async (ctx: SecurityContext, tx: Tx) => {
-    for (const part of resetParts) await part.lock(ctx, tx);
+    for (const part of resetParts) await part.lock?.(ctx, tx);
     await processes.lockProcesses(ctx, tx);
     await tasks.lockTasks(ctx, tx);
     await employeeSetup.deleteAllEmployees(ctx, tx);

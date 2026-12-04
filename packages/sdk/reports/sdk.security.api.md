@@ -44,7 +44,7 @@ export interface Grant {
 }
 
 // @public
-export function inRecordScope(scope: RecordScope, subjectColumn: Column): SQL;
+export function inRecordScope(scope: RecordScope, subjectColumn: Column | SQL): SQL;
 
 // @public
 export function isInRecordScope(scope: RecordScope, subject: Subject): boolean;

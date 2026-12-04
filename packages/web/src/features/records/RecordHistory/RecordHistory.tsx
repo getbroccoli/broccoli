@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { Button } from "@broccoli/web-sdk/ui";
 
-import { RecordHistoryDocument, type RecordType } from "@/__generated__/graphql";
+import { RecordHistoryDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { groupByDay, HISTORY_PAGE_SIZE, type HistoryLine } from "./historyLines";
@@ -10,7 +10,7 @@ import { HistoryRow } from "./HistoryRow";
 import type { RecordDescription } from "../recordDescription";
 
 type Props = {
-  recordType: RecordType;
+  recordType: string;
   recordId: string;
   description: RecordDescription;
   /** Only the lines changing at least one, or none, of these fields; the server filters, as it pages. */

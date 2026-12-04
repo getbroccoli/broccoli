@@ -72,9 +72,6 @@ type TaskResult {
 }
 
 # Adds the task to the shared list of record types that keep history; the server merges them.
-enum RecordType {
-  TASK
-}
 
 "The signed-in person's tasks, by where the ball is."
 type MyTasks {

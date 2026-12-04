@@ -8,3 +8,9 @@ export { createRecordHistoryService, type RecordChanged } from "./recordHistoryS
 export { createRecordCloneService, type RecordCloneService } from "./recordCloneService";
 export { createRecordsHandle } from "./recordsHandle";
 export { createWriteModeService, type WriteModeService } from "./writeModeService";
+export {
+  createRecordPortService,
+  type RecordPortService,
+  type RecordRow,
+  type RecordTypeDescription,
+} from "./recordPortService";

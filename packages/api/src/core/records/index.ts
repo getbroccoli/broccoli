@@ -5,7 +5,11 @@ import { readSdl } from "@broccoli/sdk/graphql";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { Resolvers } from "../graphql";
-import { createRecordCloneService, createRecordHistoryReaderService } from "./app";
+import {
+  createRecordCloneService,
+  createRecordHistoryReaderService,
+  createRecordPortService,
+} from "./app";
 import { createResolvers } from "./graphql";
 
 // Public values.
@@ -16,10 +20,18 @@ export {
   createRecordsHandle,
   createWriteModeService,
 } from "./app";
-export { changeReasonSchema, parseChangeReason, withReasonGuard } from "./domain";
+export {
+  changeReasonSchema,
+  checkRecordPorts,
+  parseChangeReason,
+  permissionObjectOf,
+  registrationOf,
+  withPortReferences,
+  withReasonGuard,
+} from "./domain";
 
 // Public types.
-export type { LoadedRecord, RecordChanged } from "./app";
+export type { LoadedRecord, RecordChanged, RecordRow, RecordTypeDescription } from "./app";
 
 /**
  * The shared record capabilities in the API: the history types, the `recordHistory` query and
@@ -32,10 +44,10 @@ export function recordsManifest(
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(
-      registry,
-      createRecordHistoryReaderService(orm, registry),
-      createRecordCloneService({ orm, transact, logger, registry }),
-    ),
+    resolvers: createResolvers(registry, {
+      reader: createRecordHistoryReaderService(orm, registry),
+      cloner: createRecordCloneService({ orm, transact, logger, registry }),
+      port: createRecordPortService(registry),
+    }),
   };
 }

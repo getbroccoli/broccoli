@@ -11,7 +11,7 @@ import type {
   RecordType,
 } from "@broccoli/sdk/records";
 
-import type { KeysetRow } from "../../pagination";
+import type { KeysetRow } from "@broccoli/sdk/db";
 import { recordHistory } from "./recordHistoryTable";
 
 /** Record history stored in Postgres; lines are only ever appended or purged by record type. */
@@ -20,6 +20,10 @@ export interface RecordHistoryRepository {
   insert(lines: readonly NewHistoryLine[]): Promise<HistoryLine[]>;
   /** Up to `limit` of one record's lines that pass its field filter, newest first, older than the line `after`. */
   findPage(query: HistoryPageQuery): Promise<KeysetRow<HistoryLine, HistorySortValues>[]>;
+  /** Up to `limit` lines of each of these records, newest first, older than the line `after`, by record id; one query. */
+  findPages(
+    query: HistoryPagesQuery,
+  ): Promise<Map<string, KeysetRow<HistoryLine, HistorySortValues>[]>>;
   /** Whether a line of the record type gives the field a value, old or new. */
   holdsValue(recordType: RecordType, field: string): Promise<boolean>;
   /** Deletes every line of one record type; returns how many. */
@@ -38,6 +42,13 @@ export const HISTORY_SORT_VALUES = z.tuple([
     .regex(/^\d{1,19}$/, { abort: true })
     .refine((id) => BigInt(id) <= MAX_HISTORY_ID),
 ]);
+
+export interface HistoryPagesQuery {
+  recordType: RecordType;
+  recordIds: readonly string[];
+  after: HistorySortValues | null;
+  limit: number;
+}
 
 export interface HistoryPageQuery extends HistoryFieldFilter {
   recordType: RecordType;
@@ -97,6 +108,35 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
         .orderBy(desc(recordHistory.id))
         .limit(limit);
       return rows.map((row) => ({ node: toHistoryLine(row), values: [String(row.id)] }));
+    },
+
+    findPages: async ({ recordType, recordIds, after, limit }) => {
+      const asked = orm()
+        .select({ recordId: sql<string>`asked.record_id`.as("asked_record_id") })
+        .from(sql`unnest(${sql.param([...recordIds])}::text[]) as asked(record_id)`)
+        .as("asked");
+      // Each record's newest lines from the index, stopping at its page, in one statement.
+      const page = orm()
+        .select()
+        .from(recordHistory)
+        .where(
+          and(
+            eq(recordHistory.recordType, recordType),
+            eq(recordHistory.recordId, asked.recordId),
+            after ? lt(recordHistory.id, BigInt(after[0])) : undefined,
+          ),
+        )
+        .orderBy(desc(recordHistory.id))
+        .limit(limit)
+        .as("page");
+      const rows = await orm().select().from(asked).crossJoinLateral(page).orderBy(desc(page.id));
+      const pages = new Map<string, KeysetRow<HistoryLine, HistorySortValues>[]>();
+      for (const { page: line } of rows) {
+        const lines = pages.get(line.recordId) ?? [];
+        lines.push({ node: toHistoryLine(line), values: [String(line.id)] });
+        pages.set(line.recordId, lines);
+      }
+      return pages;
     },
 
     holdsValue: async (recordType, field) => {
