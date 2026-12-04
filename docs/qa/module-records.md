@@ -63,7 +63,7 @@ As the owner, on a joined person who isn't an admin (Ana; invite and join someon
 
 - [ ] `{ moduleProfiles { id label description } }` returns `acme.fleet.DISPATCHER`, Dispatcher, "Plans every truck's jobs."
 - [ ] Ana's Permissions in her panel offers Admin, then Dispatcher with its description; ticking Dispatcher and saving shows "Employee, Dispatcher" and adds a history line from "Employee" to "Employee, Dispatcher".
-- [ ] Signed in as Ana in a private window, `records(recordType: "acme.fleet.Job")` returns J-1, J-2 and J-3, and `records(recordType: "acme.fleet.Truck")` returns ACME 1; her own profile still changes her name and photo.
+- [ ] Signed in as Ana in a private window, `records(recordType: "acme.fleet.Job")` returns J-1 to J-5, and `records(recordType: "acme.fleet.Truck")` returns ACME 1; her own profile still changes her name and photo.
 - [ ] Inviting a person who hasn't joined with Dispatcher ticked in the invite dialog's Permissions, copying the link and joining through it in a private window gives them `EMPLOYEE` and `acme.fleet.DISPATCHER` in `me { permissionProfiles }`.
 - [ ] A manager without Dispatcher is not offered Act as on a direct report holding it; the owner is.
 
