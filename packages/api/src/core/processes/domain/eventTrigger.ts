@@ -1,17 +1,8 @@
+import type { TriggeringEventRegistration } from "@broccoli/sdk/processes";
+
 import { type EventTrigger, FROM_EVENT, type ProcessDefinition } from "./processDefinition";
 
-/**
- * What an event that may start a process means to processes, registered by the module that
- * publishes it: the record type it is about, the ids of those records in its payload (one run per
- * record), and the payload a run keeps for its own record.
- */
-export interface TriggeringEventRegistration {
-  /** The record type of its records, or `from_event` when each payload names it in `recordTypeField`. */
-  recordType: string;
-  recordTypeField?: string;
-  recordIds(payload: unknown): readonly string[];
-  payloadFor(payload: unknown, recordId: string): unknown;
-}
+export type { TriggeringEventRegistration };
 
 /** The events that may start a process, by type. */
 export type TriggeringEvents = Readonly<Record<string, TriggeringEventRegistration>>;
@@ -58,14 +49,19 @@ export function eventAboutRecord(
   return { id, type, payload: triggeringEvents[type]!.payloadFor(payload, recordId) };
 }
 
-function isTriggeredBy(trigger: EventTrigger, { type, payload }: TriggerEvent): boolean {
+/** Whether the event starts the trigger; a list field matches on any of its values. */
+export function isTriggeredBy(
+  trigger: Pick<EventTrigger, "event" | "when">,
+  { type, payload }: TriggerEvent,
+): boolean {
   if (type !== trigger.event) return false;
   if (!trigger.when) return true;
   const { when } = trigger;
   const value = (payload as Record<string, unknown>)[when.field] ?? null;
+  const values = (Array.isArray(value) ? value : [value]) as (string | null)[];
   return "in" in when
-    ? when.in.includes(value as string | null)
-    : !when.notIn.includes(value as string | null);
+    ? values.some((each) => when.in.includes(each))
+    : !values.some((each) => when.notIn.includes(each));
 }
 
 function startsOf<Event extends TriggerEvent>(

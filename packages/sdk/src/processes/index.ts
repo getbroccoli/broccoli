@@ -1,6 +1,9 @@
 // Public types.
 export type {
   ActionStepDeclaration,
+  AssigneeRule,
+  EventProcessDeclaration,
+  EventProcessTrigger,
   ManualLayout,
   ManualProcessDeclaration,
   ManualTrigger,
@@ -8,6 +11,8 @@ export type {
   PageDeclaration,
   PageStepAfter,
   PageStepDeclaration,
+  ProcessDeclaration,
+  TriggeringEventRegistration,
 } from "./manualProcess";
 export type {
   ProcessActionContext,

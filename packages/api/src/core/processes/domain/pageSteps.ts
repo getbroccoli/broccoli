@@ -1,7 +1,8 @@
 import type {
   ActionStepDeclaration,
-  ManualProcessDeclaration,
+  AssigneeRule,
   PageStepAfter,
+  ProcessDeclaration,
 } from "@broccoli/sdk/processes";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
 
@@ -22,6 +23,8 @@ export interface CheckedPageStep {
    * for a form's.
    */
   values: Readonly<Record<string, CheckedValue>>;
+  /** Who gets its page as a task; null for the person running the run. */
+  assignee: AssigneeRule | null;
 }
 
 export interface CheckedValue {
@@ -40,7 +43,7 @@ export interface CheckedActionStep {
   next: string | null;
 }
 
-type DeclaredStep = ManualProcessDeclaration["steps"][number];
+type DeclaredStep = ProcessDeclaration["steps"][number];
 
 /**
  * Why a manual process's steps could not run one page at a time, worded to follow "process <key> ":
@@ -106,7 +109,13 @@ export function checkedSteps(
     const next = Object.fromEntries(
       results.map((result) => [result, nextOf(steps, step.key, result)]),
     );
-    checked.push({ key: step.key, page, next, values: Object.fromEntries(values) });
+    checked.push({
+      key: step.key,
+      page,
+      next,
+      values: Object.fromEntries(values),
+      assignee: step.assignee ?? null,
+    });
   }
   return checked;
 }

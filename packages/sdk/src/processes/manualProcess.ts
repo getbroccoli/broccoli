@@ -18,6 +18,59 @@ export interface ManualProcessDeclaration {
   steps: readonly (PageStepDeclaration | ActionStepDeclaration)[];
 }
 
+/**
+ * A process its module declares that starts on an event, one run per record the event is about,
+ * stored from its start; nobody runs it, so each of its page steps names an assignee, who gets it
+ * as a task.
+ */
+export interface EventProcessDeclaration {
+  /** Unique within its module, among its manual processes too. */
+  key: string;
+  trigger: EventProcessTrigger;
+  /** The record type the event is about, which each run is about. */
+  subject: { recordType: string };
+  /** The first step, a page step, opens when the run starts. */
+  steps: readonly (PageStepDeclaration | ActionStepDeclaration)[];
+}
+
+/**
+ * Starts a run, in the transaction that published the event, for each record of a registered
+ * triggering event, only for a payload whose `field` holds a value of `in`, or none of `notIn`; for a
+ * list field, any of its values.
+ */
+export interface EventProcessTrigger {
+  kind: "on_event";
+  event: string;
+  when?: { field: string } & ({ in: (string | null)[] } | { notIn: (string | null)[] });
+  /** How its pages show to their assignees; left out, `with_navigation`. */
+  layout?: ManualLayout;
+}
+
+/** A process a module declares: one a person starts, or one an event starts. */
+export type ProcessDeclaration = ManualProcessDeclaration | EventProcessDeclaration;
+
+/**
+ * Who a page step's task goes to, and who covers when there is no one: the run's subject, their
+ * manager, the workspace owner, or the employee in one of the run's record's employee fields.
+ */
+export type AssigneeRule = (
+  | { kind: "subject" | "subjects_manager" | "workspace_owner" }
+  | { kind: "record_employee"; field: string }
+) & { otherwise?: AssigneeRule };
+
+/**
+ * What an event that may start a process means to processes, registered by the module that
+ * publishes it: the record type it is about, the ids of those records in its payload (one run per
+ * record), and the payload a run keeps for its own record.
+ */
+export interface TriggeringEventRegistration {
+  /** The record type of its records, or `from_event` when each payload names it in `recordTypeField`. */
+  recordType: string;
+  recordTypeField?: string;
+  recordIds(payload: unknown): readonly string[];
+  payloadFor(payload: unknown, recordId: string): unknown;
+}
+
 /** Who may start a manual process and where: signed-in people inside the app, from its menu entry or link. */
 export interface ManualTrigger {
   kind: "manual";
@@ -38,8 +91,9 @@ export type ManualVisibility = "in_app";
 export type ManualLayout = "with_navigation" | "full_screen";
 
 /**
- * A step that shows the person running the run one of its module's pages and completes with the
- * result they give it; the server then shows the step that result leads to.
+ * A step that shows one of its module's pages and completes with the result given on it; the
+ * server then shows the step that result leads to. Without an assignee, the page shows at once to
+ * the person running the run; with one, it goes to that person as a task.
  */
 export interface PageStepDeclaration {
   key: string;
@@ -55,6 +109,8 @@ export interface PageStepDeclaration {
   results?: readonly string[];
   /** The values its result returns: by name, the page state path a list's selection or a form's field writes, such as `{ jobId: "/selected/jobId" }`. */
   values?: Readonly<Record<string, string>>;
+  /** Who gets the page as a task, such as the driver in the job's `driver` field; left out, the person running the run. */
+  assignee?: AssigneeRule;
 }
 
 /**

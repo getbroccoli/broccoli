@@ -1,12 +1,15 @@
 import { satisfies } from "semver";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
 import type {
+  AssigneeRule,
+  EventProcessTrigger,
   ManualLayout,
-  ManualProcessDeclaration,
+  ManualTrigger,
   PageDeclaration,
   ProcessActionRegistration,
+  ProcessDeclaration,
 } from "@broccoli/sdk/processes";
-import type { RecordPort, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { RecordPort, RecordTypeRegistration, RecordTypeRegistry } from "@broccoli/sdk/records";
 import {
   PAGE_CATALOG_VERSION,
   type PageElement,
@@ -25,6 +28,8 @@ import {
   stepGraphProblem,
 } from "./pageSteps";
 import { actionProblem } from "./actionParams";
+import { fieldsOfRule } from "./assigneeRule";
+import type { TriggeringEvents } from "./eventTrigger";
 import { conditionWithToday, usesToday } from "./withToday";
 
 export type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./pageSteps";
@@ -34,14 +39,16 @@ export interface ManualProcessModule {
   id: string;
   dependsOn: readonly string[];
   recordTypes?: RecordTypeRegistry;
-  processes?: readonly ManualProcessDeclaration[];
+  processes?: readonly ProcessDeclaration[];
   pages?: readonly PageDeclaration[];
 }
 
-/** A manual process as checked at startup, with its steps' pages parsed. */
+/** A module's process as checked at startup, with its steps' pages parsed. */
 export interface CheckedManualProcess {
   moduleId: string;
   key: string;
+  /** The event that starts it, for a process started on an event; null for one a person starts. */
+  eventTrigger: EventProcessTrigger | null;
   menu: { label: string; position: number } | null;
   layout: ManualLayout;
   /** The record type a link may name as its subject; null when a link may name none. */
@@ -49,32 +56,37 @@ export interface CheckedManualProcess {
   /** The first, a page step, shows when the process opens. */
   steps: CheckedStep[];
   /** The declaration as the module wrote it, which a run stores as its definition. */
-  declaration: ManualProcessDeclaration;
+  declaration: ProcessDeclaration;
 }
 
 /** The actions modules registered, by name, which action steps may run. */
 export type RegisteredActions = Readonly<Record<string, ProcessActionRegistration<unknown>>>;
 
 /**
- * Refuses, naming the module and its process, page or element, a manual process or page that could
- * not open or move between its pages: a page it does not declare, a step graph a screen run cannot
- * follow, a spec the catalog refuses, a result or value its pages cannot give, or records it cannot
- * reach. Returns the processes with their steps checked.
+ * Refuses, naming the module and its process, page or element, a process or page that could not
+ * open or move between its pages: a page it does not declare, a step graph a run cannot follow, a
+ * spec the catalog refuses, a result or value its pages cannot give, records it cannot reach, an
+ * event that cannot start it, or a page step it cannot give anyone. Returns the processes with
+ * their steps checked.
  */
 export function checkManualProcesses(
   modules: readonly ManualProcessModule[],
   actions: RegisteredActions = {},
+  triggeringEvents: TriggeringEvents = {},
 ): CheckedManualProcess[] {
-  const ports = portsByType(modules);
+  const registrations = registrationsByType(modules);
   const canonicalId = canonicalIdOf(modules);
   return modules.flatMap((module) => {
     const refuse = (reason: string) => new Error(`Module ${module.id}: ${reason}.`);
-    const portOf = (recordType: string) => {
-      const owned = ports.get(recordType);
+    const reachedOf = (recordType: string) => {
+      const owned = registrations.get(recordType);
       const reached =
         owned && (owned.moduleId === module.id || module.dependsOn.includes(owned.moduleId));
-      return reached ? owned.port : undefined;
+      return reached ? owned.registration : undefined;
     };
+    const portOf = (recordType: string) => reachedOf(recordType)?.port;
+    const employeeFieldsOf = (recordType: string) =>
+      reachedOf(recordType)?.processes?.employeeFields ?? [];
     const pageIds = uniqueKeys(module.pages ?? [], ({ id }) => id, "two pages have the id", refuse);
     uniqueKeys(module.processes ?? [], ({ key }) => key, "two processes are keyed", refuse);
     for (const process of module.processes ?? []) {
@@ -83,7 +95,13 @@ export function checkManualProcesses(
           `process key ${process.key} is not lowercase letters, digits and hyphens starting with a letter`,
         );
       }
-      const reason = processProblem(process, pageIds, portOf, actions);
+      const reason = processProblem(process, {
+        pageIds,
+        portOf,
+        employeeFieldsOf,
+        actions,
+        triggeringEvents,
+      });
       if (reason) throw refuse(`process ${process.key} ${reason}`);
     }
     const pages = new Map<string, CheckedPageStep["page"]>();
@@ -96,10 +114,12 @@ export function checkManualProcesses(
       const { key, trigger, subject, steps } = declaration;
       const checked = checkedSteps(steps, pages);
       if (typeof checked === "string") throw refuse(`process ${key} ${checked}`);
+      const manual = trigger.kind === "manual";
       return {
         moduleId: module.id,
         key,
-        menu: trigger.menu ?? null,
+        eventTrigger: manual ? null : trigger,
+        menu: (manual && trigger.menu) || null,
         layout: trigger.layout ?? "with_navigation",
         subjectRecordType: subject?.recordType ?? null,
         steps: checked,
@@ -130,14 +150,18 @@ const MAX_POSITION = 2 ** 31 - 1;
 /** Any day stands in for `$today`, which each run fills; startup checks only that a date fits. */
 const SAMPLE_TODAY = parseCalendarDate("2000-01-01")!;
 
-function portsByType(modules: readonly ManualProcessModule[]) {
-  const ports = new Map<string, { moduleId: string; port: RecordPort }>();
+/** The record types modules register, by type, with the module registering each. */
+function registrationsByType(modules: readonly ManualProcessModule[]) {
+  const registrations = new Map<
+    string,
+    { moduleId: string; registration: RecordTypeRegistration }
+  >();
   for (const { id, recordTypes = {} } of modules) {
     for (const [recordType, registration] of Object.entries(recordTypes)) {
-      if (registration?.port) ports.set(recordType, { moduleId: id, port: registration.port });
+      if (registration) registrations.set(recordType, { moduleId: id, registration });
     }
   }
-  return ports;
+  return registrations;
 }
 
 function uniqueKeys<Item>(
@@ -155,12 +179,43 @@ function uniqueKeys<Item>(
   return keys;
 }
 
-function processProblem(
-  { trigger, subject, steps }: ManualProcessDeclaration,
-  pageIds: ReadonlySet<string>,
-  portOf: PortOf,
-  actions: RegisteredActions,
-): string | null {
+/** What a module's processes may name: its pages, the record types and actions it reaches, the events that start processes. */
+interface ProcessReach {
+  pageIds: ReadonlySet<string>;
+  portOf: PortOf;
+  /** The employee fields a record type lists for processes, which a `record_employee` assignee may name. */
+  employeeFieldsOf: (recordType: string) => readonly string[];
+  actions: RegisteredActions;
+  triggeringEvents: TriggeringEvents;
+}
+
+function processProblem(process: ProcessDeclaration, reach: ProcessReach): string | null {
+  const { trigger, subject, steps } = process;
+  const triggerProblem =
+    trigger.kind === "manual"
+      ? manualTriggerProblem(trigger)
+      : eventTriggerProblem(trigger, process.subject, reach.triggeringEvents);
+  if (triggerProblem) return triggerProblem;
+  if (steps.length === 0) return "has no steps";
+  const graphProblem = stepGraphProblem(steps);
+  if (graphProblem) return graphProblem;
+  for (const step of steps) {
+    if (step.kind === "page" && !reach.pageIds.has(step.page)) {
+      return `step ${step.key} shows page ${step.page}, which the module does not declare`;
+    }
+    const reason =
+      step.kind === "action"
+        ? actionProblem(step, steps, reach.actions)
+        : assigneeProblem(step.assignee, trigger.kind, subject, reach);
+    if (reason) return `step ${step.key} ${reason}`;
+  }
+  if (subject && !reach.portOf(subject.recordType)) {
+    return `names subject record type ${subject.recordType}, ${UNREACHED}`;
+  }
+  return null;
+}
+
+function manualTriggerProblem(trigger: ManualTrigger): string | null {
   if (!trigger.visibility.includes("in_app")) return "must be visible in_app";
   if (trigger.layout !== undefined && !Object.hasOwn(LAYOUTS, trigger.layout)) {
     return `has layout ${trigger.layout}, which is not ${Object.keys(LAYOUTS).join(" or ")}`;
@@ -171,20 +226,51 @@ function processProblem(
   if (position !== undefined && !isMenuPosition(position)) {
     return `has menu position ${position}, which is not a whole number from ${MIN_POSITION} to ${MAX_POSITION}`;
   }
-  if (steps.length === 0) return "has no steps";
-  const graphProblem = stepGraphProblem(steps);
-  if (graphProblem) return graphProblem;
-  for (const step of steps) {
-    if (step.kind === "page" && !pageIds.has(step.page)) {
-      return `step ${step.key} shows page ${step.page}, which the module does not declare`;
-    }
-    const reason = step.kind === "action" ? actionProblem(step, steps, actions) : null;
-    if (reason) return `step ${step.key} ${reason}`;
+  return null;
+}
+
+/** Why the event cannot start a run about the subject: not a triggering event, or about another record type. */
+function eventTriggerProblem(
+  trigger: EventProcessTrigger,
+  subject: { recordType: string },
+  triggeringEvents: TriggeringEvents,
+): string | null {
+  if (!Object.hasOwn(triggeringEvents, trigger.event)) {
+    return `starts on event ${trigger.event}, which cannot trigger a process`;
   }
-  if (subject && !portOf(subject.recordType)) {
-    return `names subject record type ${subject.recordType}, ${UNREACHED}`;
+  const { recordType } = triggeringEvents[trigger.event]!;
+  if (recordType !== subject.recordType) {
+    return `names subject record type ${subject.recordType}, but event ${trigger.event} is about ${recordType}`;
+  }
+  if (trigger.layout !== undefined && !Object.hasOwn(LAYOUTS, trigger.layout)) {
+    return `has layout ${trigger.layout}, which is not ${Object.keys(LAYOUTS).join(" or ")}`;
   }
   return null;
+}
+
+/**
+ * Why a page step's assignee cannot name anyone: none on a process started on an event, which
+ * nobody runs, or a record's employee field its subject's record type does not list.
+ */
+function assigneeProblem(
+  assignee: AssigneeRule | undefined,
+  triggerKind: ProcessDeclaration["trigger"]["kind"],
+  subject: { recordType: string } | undefined,
+  { employeeFieldsOf }: ProcessReach,
+): string | null {
+  if (!assignee) {
+    return triggerKind === "on_event"
+      ? "needs an assignee, as a process started on an event has nobody running it"
+      : null;
+  }
+  const fields = fieldsOfRule(assignee);
+  if (fields.length === 0) return null;
+  if (!subject) return "assigns to a record's field, but the process names no subject record type";
+  const listed = employeeFieldsOf(subject.recordType);
+  const unlisted = fields.find((field) => !listed.includes(field));
+  return unlisted === undefined
+    ? null
+    : `assigns to field ${unlisted}, which ${subject.recordType} does not list as an employee field`;
 }
 
 /** The page's spec as parsed, or why it was refused. */
