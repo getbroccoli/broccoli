@@ -95,9 +95,11 @@ export function checkFieldsInUse(input: {
           { module, id },
           !field
             ? `is used by process ${processKey} but no module declares it`
-            : declaredById.get(id)?.active
-              ? `is used by process ${processKey} on ${recordType}, which does not offer it`
-              : `must stay active while process ${processKey} uses it`,
+            : declaredById.get(id)?.sensitive
+              ? `is sensitive, so process ${processKey} cannot use it`
+              : declaredById.get(id)?.active
+                ? `is used by process ${processKey} on ${recordType}, which does not offer it`
+                : `must stay active while process ${processKey} uses it`,
         );
       }
     }
