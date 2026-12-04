@@ -51,6 +51,19 @@ it("refuses a malformed step reference", () => {
   );
 });
 
+it("refuses a process whose first step is an action", () => {
+  expect(() =>
+    check([
+      { ...saveStep, after: [] },
+      { ...pick, after: ["save"] },
+    ]),
+  ).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step save is an action step, but a manual process opens on a page step.",
+    ),
+  );
+});
+
 it("refuses a loop through action steps only", () => {
   expect(() =>
     check([
