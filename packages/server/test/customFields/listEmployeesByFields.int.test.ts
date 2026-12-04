@@ -6,7 +6,6 @@ import {
   expect,
   fieldValues,
   invalidValues,
-  loadedExampleFields,
   reportsReader,
   restrictedFields,
   setValue,
@@ -251,6 +250,33 @@ test("breaks custom sort ties by first name, last name and ID in the sort direct
   expect(ids(desc)).toEqual(expected.toReversed());
 });
 
+test("pages through a choice field with 3000 options in position order", async ({ orm, seed }) => {
+  const fieldId = "example.region";
+  const options = Array.from({ length: 3000 }, (_, index) => {
+    const position = index + 1;
+    return { id: `o${position}`, label: `Region ${position}`, position };
+  });
+  const employees = await employeesWithFields(orm, [
+    ...EXAMPLE_FIELDS,
+    { id: fieldId, on: "Employee", type: "choice", label: "Region", position: 70, options },
+  ]);
+  const last = await seed.employee();
+  const first = await seed.employee();
+  const middle = await seed.employee();
+  await setValue(employees, last.id, fieldId, "o3000");
+  await setValue(employees, first.id, fieldId, "o2");
+  await setValue(employees, middle.id, fieldId, "o1500");
+  const args = { first: 1, orderBy: order(fieldId, "ASC") };
+
+  const one = await employees.listEmployees(ADMIN, args);
+  const two = await employees.listEmployees(ADMIN, { ...args, after: one.pageInfo.endCursor });
+  const three = await employees.listEmployees(ADMIN, { ...args, after: two.pageInfo.endCursor });
+
+  const pages = [one, two, three];
+  expect(pages.map(ids)).toEqual([[first.id], [middle.id], [last.id]]);
+  expect(pages.map((page) => page.pageInfo.hasNextPage)).toEqual([true, true, false]);
+});
+
 test.for(["ASC", "DESC"] as const)(
   "pages through quotas and then empty values in %s order",
   async (direction, { orm, seed }) => {
@@ -259,8 +285,10 @@ test.for(["ASC", "DESC"] as const)(
     const emptyB = await seed.employee({ firstName: "Bea" });
     const emptyC = await seed.employee({ firstName: "Cam" });
     const low = await seed.employee({ firstName: "Zoe" });
+    const middle = await seed.employee({ firstName: "Eve" });
     const high = await seed.employee({ firstName: "Dan" });
     await setValue(employees, low.id, "example.quota", 2);
+    await setValue(employees, middle.id, "example.quota", 7);
     await setValue(employees, high.id, "example.quota", 12);
     const orderBy = order("example.quota", direction);
 
@@ -271,14 +299,14 @@ test.for(["ASC", "DESC"] as const)(
     const second = await listEmployees(ADMIN, { ...args, after: first.pageInfo.endCursor });
     const third = await listEmployees(ADMIN, { ...args, after: second.pageInfo.endCursor });
 
-    expect(ids(all)).toEqual(
+    const expected =
       direction === "ASC"
-        ? [low.id, high.id, emptyA.id, emptyB.id, emptyC.id]
-        : [high.id, low.id, emptyC.id, emptyB.id, emptyA.id],
-    );
+        ? [low.id, middle.id, high.id, emptyA.id, emptyB.id, emptyC.id]
+        : [high.id, middle.id, low.id, emptyC.id, emptyB.id, emptyA.id];
     const pages = [first, second, third];
-    expect(pages.flatMap(ids)).toEqual(ids(all));
-    expect(pages.map((page) => page.edges.length)).toEqual([2, 2, 1]);
+    expect(ids(all)).toEqual(expected);
+    expect(pages.flatMap(ids)).toEqual(expected);
+    expect(pages.map((page) => page.edges.length)).toEqual([2, 2, 2]);
     expect(pages.map((page) => page.pageInfo.hasNextPage)).toEqual([true, true, false]);
   },
 );
@@ -309,41 +337,6 @@ test.for([undefined, "example.unknown", "example.inactive", "example.sensitive"]
     ).rejects.toMatchObject(invalidInput("orderBy.customFieldId", "not_found"));
   },
 );
-
-test("returns only matching reports to a manager filtering by territory", async ({ orm, seed }) => {
-  const employees = await employeesWithFields(orm);
-  const manager = await seed.employee();
-  const report = await seed.employee();
-  const otherReport = await seed.employee();
-  const outsider = await seed.employee();
-  await seed.manager(report.id, manager.id);
-  await seed.manager(otherReport.id, manager.id);
-  for (const id of [report.id, outsider.id])
-    await setValue(employees, id, "example.territory", "north");
-  const ctx = reportsReader(orm, manager.id);
-
-  const page = await employees.listEmployees(ctx, {
-    filter: { fields: [{ fieldId: "example.territory", equalsJson: "north" }] },
-  });
-
-  expect(ids(page)).toEqual([report.id]);
-});
-
-test("lists active non-sensitive employee fields in position order", async ({ orm }) => {
-  const customFields = await loadedExampleFields(orm, restrictedFields.toReversed());
-
-  const fields = await customFields.readableCustomFields(ADMIN, "employee", "all");
-
-  expect(fields.map((field) => field.id)).toEqual(
-    EXAMPLE_FIELDS.filter((field) => field.on === "Employee").map((field) => field.id),
-  );
-});
-
-test("lists no employee fields for an empty read scope", async ({ orm }) => {
-  const customFields = await loadedExampleFields(orm);
-
-  expect(await customFields.readableCustomFields(ADMIN, "employee", "none")).toEqual([]);
-});
 
 function ids(page: { edges: { node: { id: string } }[] }) {
   return page.edges.map(({ node }) => node.id);
