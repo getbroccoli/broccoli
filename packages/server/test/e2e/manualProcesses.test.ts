@@ -6,6 +6,7 @@ import type { Orm } from "@broccoli/sdk/db";
 
 import {
   type Browser,
+  calendarDate,
   connectDatabase,
   createLogger,
   expect,
@@ -62,7 +63,7 @@ fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ e
   expect(screenRun).toMatchObject({
     id: expect.any(String) as unknown,
     process: { id: "acme.fleet/dispatch" },
-    page: { stepKey: "board", title: "Jobs today" },
+    page: { stepKey: "board" },
   });
   const spec = screenRun!.page.specJson;
   const page = spec.elements[spec.root]!;
@@ -91,7 +92,15 @@ fleetTest.for([
     const viewer = await signInEmployee(env, name, profiles);
     const other = await env.seed.employee();
     const orm = databaseFor(env);
-    const today = todayInLondon();
+    const { screenRun, error } = await startScreenRun(viewer.browser);
+    expect(error).toBeNull();
+    const { root, elements } = screenRun!.page.specJson;
+    const list = elements[root]!.children.map((id) => elements[id]).find(
+      (child) => child?.type === "RecordList",
+    );
+    expect(list).toBeDefined();
+    const { recordType, columns, filter } = list!.props;
+    const today = calendarDate(filter.find(({ field }) => field === "date")!.from!);
     const truck = await seedTruck(orm, { plate: "ACME 1" });
     const own = await seedJob(orm, {
       reference: "J-1",
@@ -110,12 +119,22 @@ fleetTest.for([
     await seedJob(orm, { reference: "J-4", date: addDays(today, 1) });
 
     const response = await viewer.browser.graphql(
-      `query($today: JSON!) {
-    records(recordType: "acme.fleet.Job", filter: [{field: "date", fromJson: $today, toJson: $today}], fields: ["truck","driver","status"]) {
+      `query($recordType: ID!, $filter: [RecordFieldFilter!]!, $fields: [String!]!) {
+    records(recordType: $recordType, filter: $filter, fields: $fields) {
       edges { node { id valuesJson } }
     }
   }`,
-      { today },
+      {
+        recordType,
+        fields: columns,
+        filter: filter.map(({ equals, in: inValues, from, to, ...condition }) => ({
+          ...condition,
+          equalsJson: equals,
+          inJson: inValues,
+          fromJson: from,
+          toJson: to,
+        })),
+      },
     );
 
     const rows = [
@@ -208,6 +227,18 @@ fleetTest("keeps a screen run for its starter when someone else closes it", asyn
 
 const menuQuery = "{ manualProcesses { id moduleId key menu { label position } } }";
 
+type BoardElement = { children: string[] } & (
+  | { type: "Page" }
+  | {
+      type: "RecordList";
+      props: {
+        recordType: string;
+        columns: string[];
+        filter: { field: string; from?: string; to?: string; equals?: unknown; in?: unknown[] }[];
+      };
+    }
+);
+
 function notFound() {
   return { __typename: "NotFoundError", message: expect.any(String) as unknown };
 }
@@ -219,7 +250,7 @@ async function startScreenRun(
   const response = await browser.graphql(
     `mutation($input: ScreenRunStartInput!) {
     processes { startScreenRun(input: $input) {
-      screenRun { id process { id } page { stepKey title specJson } }
+      screenRun { id process { id } page { stepKey specJson } }
       error { __typename ... on Error { message } }
     } }
   }`,
@@ -231,7 +262,7 @@ async function startScreenRun(
         startScreenRun: {
           screenRun: {
             id: string;
-            page: { specJson: { root: string; elements: Record<string, { children: string[] }> } };
+            page: { specJson: { root: string; elements: Record<string, BoardElement> } };
           } | null;
           error: unknown;
         };

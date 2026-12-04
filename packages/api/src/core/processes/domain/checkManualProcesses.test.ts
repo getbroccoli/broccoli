@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { parseUuid } from "@broccoli/sdk";
 import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
 import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 import type { PermissionObject } from "@broccoli/sdk/security";
@@ -151,6 +152,34 @@ it("refuses a contains filter on a choice field", () => {
   );
 });
 
+it("refuses a truck filter with an id the Truck record type rejects", () => {
+  const page = board({
+    type: "RecordList",
+    props: { ...jobList.props, filter: [{ field: "truck", equals: "not-a-uuid" }] },
+  });
+  expect(() => checkManualProcesses([fleet({ pages: [page] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page board element list filters on field truck with an operator or value its kind does not take.",
+    ),
+  );
+});
+
+it("accepts a truck filter with a UUID", () => {
+  const filter = [{ field: "truck", equals: "00000000-0000-4000-8000-000000000001" }];
+  const page = board({ type: "RecordList", props: { ...jobList.props, filter } });
+  expect(() => checkManualProcesses([fleet({ pages: [page] })])).not.toThrow();
+});
+
+it("refuses $today on a text field", () => {
+  const filter = [{ field: "reference", equals: "$today" }];
+  const page = board({ type: "RecordList", props: { ...jobList.props, filter } });
+  expect(() => checkManualProcesses([fleet({ pages: [page] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page board element list uses $today on field reference, which is not a date.",
+    ),
+  );
+});
+
 const dispatch: ManualProcessDeclaration = {
   key: "dispatch",
   trigger: { kind: "manual", visibility: ["in_app"], menu: { label: "Dispatch", position: 10 } },
@@ -170,7 +199,6 @@ const jobList = {
 function board(list: unknown = jobList): PageDeclaration {
   return {
     id: "board",
-    title: "Jobs today",
     catalog: PAGE_CATALOG_VERSION,
     spec: {
       root: "page",
@@ -228,6 +256,7 @@ const jobRegistration = {
 
 const truckRegistration = {
   ...jobRegistration,
+  canonicalId: parseUuid,
   permissions: { object: "acme.fleet.truck" as PermissionObject, editableFields: [] },
   port: {
     ...jobRegistration.port,

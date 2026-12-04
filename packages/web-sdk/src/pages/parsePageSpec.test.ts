@@ -139,6 +139,17 @@ it("names the first invalid prop", () => {
   ).toBe("element a has invalid props at columns.");
 });
 
+it.for([
+  { reason: "duplicate columns", columns: ["status", "status"] },
+  { reason: "more than 100 columns", columns: Array.from({ length: 101 }, (_, i) => `field${i}`) },
+])("rejects a record list with $reason", ({ columns }) => {
+  const a = { type: "RecordList", props: { recordType: "acme.fleet.Job", columns } };
+  expect(parsePageSpec({ root: "a", elements: { a } })).toEqual({
+    spec: null,
+    problem: "element a has invalid props at columns.",
+  });
+});
+
 it("reports invalid props when the issue has no path", () => {
   expect(problemWith({ type: "Text", props: "hello" })).toBe("element a has invalid props.");
 });
