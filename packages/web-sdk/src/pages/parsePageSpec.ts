@@ -1,3 +1,9 @@
+import {
+  type UIElement,
+  validateSpec,
+  type VisibilityCondition,
+  VisibilityConditionSchema,
+} from "@json-render/core";
 import { z } from "zod";
 
 import { PAGE_CATALOG, type PageComponent, type RecordListProps } from "./pageCatalog";
@@ -9,7 +15,11 @@ export interface PageSpec {
 }
 
 /** One element of a page: a catalog component with its props and the keys of its children. */
-export type PageElement = { children: string[]; visible?: unknown; repeat?: unknown } & (
+export type PageElement = {
+  children: string[];
+  visible?: VisibilityCondition;
+  repeat?: UIElement["repeat"];
+} & (
   | { type: "Page"; props: { title: string } }
   | { type: "Section"; props: { title?: string } }
   | { type: "Text"; props: { text: string } }
@@ -36,15 +46,18 @@ export function parsePageSpec(input: unknown): PageSpecParse {
   if (Object.keys(elements).length > MAX_ELEMENTS) {
     return refused(`has more than ${MAX_ELEMENTS} elements.`);
   }
-  if (!(root in elements)) return refused(`root names element ${root}, which the page does not have.`);
+  if (!Object.hasOwn(elements, root)) {
+    return refused(`root names element ${root}, which the page does not have.`);
+  }
   const parsed: Record<string, PageElement> = {};
   for (const [key, element] of Object.entries(elements)) {
     const result = parseElement(key, element);
     if (typeof result === "string") return refused(`element ${key} ${result}`);
     parsed[key] = result;
   }
-  const problem = missingChild(parsed) ?? nestingProblem(root, parsed);
-  return problem ? refused(problem) : { spec: { root, elements: parsed }, problem: null };
+  const spec = { root, elements: parsed };
+  const problem = missingChild(parsed) ?? nestingProblem(root, parsed) ?? structuralProblem(spec);
+  return problem ? refused(problem) : { spec, problem: null };
 }
 
 const specShape = z.object({
@@ -57,8 +70,14 @@ const elementShape = z
     type: z.string(),
     props: z.unknown(),
     children: z.array(z.string()).default([]),
-    visible: z.unknown().optional(),
-    repeat: z.unknown().optional(),
+    visible: VisibilityConditionSchema.optional(),
+    repeat: z
+      .object({
+        statePath: z.union([z.string(), z.object({ $item: z.string() }).strict()]),
+        key: z.string().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -86,7 +105,7 @@ function parseElement(key: string, element: unknown): PageElement | string {
 
 function missingChild(elements: Record<string, PageElement>): string | null {
   for (const [key, { children }] of Object.entries(elements)) {
-    const missing = children.find((child) => !(child in elements));
+    const missing = children.find((child) => !Object.hasOwn(elements, child));
     if (missing !== undefined) {
       return `element ${key} names child ${missing}, which the page does not have.`;
     }
@@ -106,6 +125,14 @@ function nestingProblem(root: string, elements: Record<string, PageElement>): st
     return null;
   };
   return walk(root, []);
+}
+
+/** json-render's own structural check, for what the checks above leave, such as a repeat without children. */
+function structuralProblem(spec: PageSpec): string | null {
+  const issue = validateSpec(spec).issues.find(({ severity }) => severity === "error");
+  if (!issue) return null;
+  const where = issue.elementKey === undefined ? "" : `element ${issue.elementKey} `;
+  return `${where}fails a structural check: ${issue.message}`;
 }
 
 function containsComputed(value: unknown): boolean {
