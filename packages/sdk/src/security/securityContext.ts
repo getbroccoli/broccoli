@@ -39,6 +39,9 @@ export interface SecurityContext {
   /** The person's connected agent this call comes through, with its token's scopes; null otherwise. */
   readonly agentConnection: Readonly<AgentConnectionOfCall> | null;
 
+  /** The visitor of one public process, who reads no records and holds no operation; null for anyone else. */
+  readonly publicVisitor: Readonly<PublicVisitor> | null;
+
   /** Whether the caller holds the operation; system always does. */
   can(operation: Operation): boolean;
 
@@ -119,6 +122,17 @@ export interface RecordAccess {
   canDelete: boolean;
   /** "*" for every ordinary editable field; empty unless `canUpdate`. */
   writableFields: "*" | readonly string[];
+}
+
+/**
+ * Someone who opened a public process's link without signing in: they may give results only to
+ * that process's runs they started.
+ */
+export interface PublicVisitor {
+  /** Derived from the secret the server gave the visitor's browser, so nobody else can claim it. */
+  visitorId: string;
+  /** The process whose link they opened: `<moduleId>/<processKey>`. */
+  processId: string;
 }
 
 /** A signed-in user as application code sees them. */

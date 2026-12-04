@@ -29,6 +29,7 @@ export type {
 export type { EmployeeDirectory } from "./employeeDirectory";
 export type {
   ProfileDefinitions,
+  PublicVisitor,
   RecordAccess,
   SecurityContext,
   SignedInUser,

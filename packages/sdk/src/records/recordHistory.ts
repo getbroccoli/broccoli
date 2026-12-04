@@ -20,7 +20,12 @@ export type RecordOperation = "CREATED" | "UPDATED" | "DELETED";
 
 /** Who made a change, as the security context names them. */
 export type AuthorKind =
-  "SIGNED_IN_USER" | "CONNECTED_AGENT" | "BROCCOLI_ITSELF" | "SETUP_HOLDER" | "EXTERNAL_AGENT";
+  | "SIGNED_IN_USER"
+  | "CONNECTED_AGENT"
+  | "BROCCOLI_ITSELF"
+  | "SETUP_HOLDER"
+  | "EXTERNAL_AGENT"
+  | "PUBLIC_VISITOR";
 
 /** One field's value before and after a change, in its API form; null when empty. */
 export interface FieldChange {
@@ -37,7 +42,7 @@ export interface HistoryAuthor {
   kind: AuthorKind;
   /**
    * The user's id, also when their connected agent made the change; the external agent's session id;
-   * null for Broccoli itself and the setup holder.
+   * the public visitor's id; null for Broccoli itself and the setup holder.
    */
   id: string | null;
 }
@@ -84,6 +89,9 @@ export function authorOf(ctx: SecurityContext): HistoryAuthor {
   }
   if (ctx.externalAgentSessionId !== null) {
     return { kind: "EXTERNAL_AGENT", id: ctx.externalAgentSessionId };
+  }
+  if (ctx.publicVisitor) {
+    return { kind: "PUBLIC_VISITOR", id: ctx.publicVisitor.visitorId };
   }
   return { kind: "BROCCOLI_ITSELF", id: null };
 }
