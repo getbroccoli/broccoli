@@ -96,22 +96,34 @@ it("rejects a visibility condition", () => {
   );
 });
 
-it("rejects a child shared by two elements", () => {
+it("accepts a child shared by two elements", () => {
   const elements = {
     a: { ...section, children: ["b", "c"] },
     b: { ...section, children: ["d"] },
     c: { ...section, children: ["d"] },
     d: { type: "Text", props: { text: "Item" } },
   };
-  expect(parsePageSpec({ root: "a", elements }).problem).toBe(
-    "element d is a child of more than one element.",
-  );
+  expect(parsePageSpec({ root: "a", elements }).problem).toBeNull();
+});
+
+it("rejects a page whose shared children show more than 100 elements", () => {
+  const sections = Array.from({ length: 10 }, (_, i) => `s${i}`);
+  const texts = Array.from({ length: 10 }, (_, i) => `t${i}`);
+  const elements = {
+    root: { ...section, children: sections },
+    ...Object.fromEntries(sections.map((key) => [key, { ...section, children: texts }])),
+    ...Object.fromEntries(texts.map((key) => [key, { type: "Text", props: { text: key } }])),
+  };
+  expect(parsePageSpec({ root: "root", elements })).toEqual({
+    spec: null,
+    problem: "shows more than 100 elements.",
+  });
 });
 
 it("rejects a child named twice by one element", () => {
   const elements = { a: { ...section, children: ["b", "b"] }, b: section };
   expect(parsePageSpec({ root: "a", elements }).problem).toBe(
-    "element b is a child of more than one element.",
+    "element a names child b more than once.",
   );
 });
 
