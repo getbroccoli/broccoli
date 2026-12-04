@@ -13,7 +13,9 @@ A manual check that screens' generic record queries list and read a module's rec
    insert into fleet_jobs (reference, truck_id, driver_id, date, status) values
      ('J-1', '<truck id>', '<Samuel>', '2026-12-04', 'planned'),
      ('J-2', null, '<Ben>', '2026-12-04', 'driving'),
-     ('J-3', null, null, '2026-12-05', 'planned');
+     ('J-3', null, null, '2026-12-05', 'planned'),
+     ('J-4', null, '<Ben>', '2026-12-04', 'done'),
+     ('J-5', null, null, null, 'planned');
    ```
 
 4. Run the queries below in the browser's devtools console on the app's tab, as in [QA setup](setup.md#name-the-company), with `query` set to each one:
@@ -32,8 +34,13 @@ A manual check that screens' generic record queries list and read a module's rec
 ## As the owner
 
 - [ ] `{ recordTypes { recordType module label labelPlural titleField fields { name kind options { id label } to } } }` lists `acme.fleet.Job` and `acme.fleet.Truck`, module `acme.fleet`; Job's `truck` field links to `acme.fleet.Truck`, `status` has the options Planned, Driving and Done.
-- [ ] `{ records(recordType: "acme.fleet.Job") { edges { node { id title valuesJson } } pageInfo { hasNextPage endCursor } } }` returns J-1, J-2 and J-3 in that order, each value in its stored form (`date` as `2026-12-04`, `driver` an employee id, `truck` the truck's id or null).
-- [ ] `first: 2` returns J-1 and J-2 with `hasNextPage: true`; passing its `endCursor` as `after` returns J-3 only.
+- [ ] `{ records(recordType: "acme.fleet.Job") { edges { node { id title valuesJson } } pageInfo { hasNextPage endCursor } } }` returns J-1 to J-5 in that order, each value in its stored form (`date` as `2026-12-04`, `driver` an employee id, `truck` the truck's id or null).
+- [ ] `first: 2` returns J-1 and J-2 with `hasNextPage: true`; passing its `endCursor` as `after` returns J-3 and J-4.
+- [ ] `recordTypes` marks every Job field `filterable`, only `date` `sortable`, and Truck's `plate` `filterable`.
+- [ ] `filter: [{field: "status", inJson: ["planned", "driving"]}, {field: "date", fromJson: "2026-12-04", toJson: "2026-12-04"}], order: {field: "date", direction: ASC}, first: 1` returns J-1; following `endCursor` returns J-2, then nothing more. J-4 (done), J-3 (another day) and J-5 (no date) never appear.
+- [ ] `order: {field: "date", direction: ASC}, first: 2` pages J-1, J-2, J-4, J-3, J-5: J-5, without a date, comes last. With `direction: DESC`: J-3, then J-1, J-2, J-4, and J-5 still last.
+- [ ] `titleContains: "j-2"` returns J-2; `filter: [{field: "reference", contains: "%"}]` returns nothing; `filter: [{field: "date", isEmpty: true}]` returns J-5; `filter: [{field: "status", inJson: "done"}]` returns J-4.
+- [ ] `filter: [{field: "nope", isEmpty: true}]` is refused as invalid input with the field error `filter.nope` `not_filterable`; `order: {field: "status", direction: ASC}` with `order.status` `not_sortable`; `filter: [{field: "date", equalsJson: "2026-02-30"}]` and `filter: [{field: "status", contains: "p"}]` with `filter.date` and `filter.status` `invalid`.
 - [ ] `fields: ["status"]` limits `valuesJson` to `status`; `fields: ["nope"]` and `first: 101` are refused as invalid input naming the argument.
 - [ ] `recordsByIds(recordType: "acme.fleet.Job", ids: [...])` with J-3's, J-1's, a made-up uuid and `"x"` returns J-3 then J-1.
 - [ ] `{ recordsByIds(recordType: "acme.fleet.Truck", ids: ["<truck id>"]) { title access { canUpdate canDelete editableFields } } }` returns ACME 1 with `canUpdate: false` and `canDelete: true`: the owner holds every action on the fleet's objects, though nothing offers a delete.
@@ -45,8 +52,9 @@ A manual check that screens' generic record queries list and read a module's rec
 Act as Samuel from the People page ([Acting as](act-as.md)), then:
 
 - [ ] `recordTypes` lists only `acme.fleet.Job`.
-- [ ] `records(recordType: "acme.fleet.Job")` returns J-1 (his) and J-3 (no driver), not J-2.
-- [ ] `recordsByIds` with all three job ids returns J-1 and J-3.
+- [ ] `records(recordType: "acme.fleet.Job")` returns J-1 (his), J-3 and J-5 (no driver), not J-2 or J-4.
+- [ ] `filter: [{field: "driver", isMe: true}]` returns J-1 only; `isMe: false` is refused as invalid input naming `filter.driver`.
+- [ ] `recordsByIds` with J-1, J-2 and J-3's ids returns J-1 and J-3.
 - [ ] `records(recordType: "acme.fleet.Truck")` is refused as forbidden.
 
 ## Module profiles
