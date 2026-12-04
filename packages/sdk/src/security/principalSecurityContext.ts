@@ -6,8 +6,6 @@ import {
   PERMISSION_PROFILES,
   profilesOf,
   type PermissionObject,
-  type PermissionProfile,
-  type ProfileDefinition,
   type RecordAction,
   type RecordScope,
   type Subject,
@@ -30,7 +28,7 @@ export class PrincipalSecurityContext implements SecurityContext {
     readonly isSetupHolder: boolean,
     readonly externalAgentSessionId: string | null = null,
     private readonly directory: EmployeeDirectory | null = null,
-    private readonly profiles: Record<PermissionProfile, ProfileDefinition> = PERMISSION_PROFILES,
+    private readonly profiles: ProfileDefinitions = PERMISSION_PROFILES,
     readonly agentConnection: Readonly<AgentConnectionOfCall> | null = null,
     readonly actor: Readonly<SignedInUser> | null = null,
   ) {
@@ -215,7 +213,7 @@ export class PrincipalSecurityContext implements SecurityContext {
   private async requireStillActing(directory: EmployeeDirectory): Promise<void> {
     const actor = this.actor!;
     const scopes = actor.permissionProfiles.flatMap((name) =>
-      this.profiles[name].grants.flatMap((grant) =>
+      (this.profiles[name]?.grants ?? []).flatMap((grant) =>
         grant.object === "employee" && grant.actions.includes("act_as") ? [grant.scope] : [],
       ),
     );
@@ -250,9 +248,9 @@ export class PrincipalSecurityContext implements SecurityContext {
   private profile(): EffectiveProfile | null {
     if (!this.user) return null;
     this.effective ??= {
-      grants: this.user.permissionProfiles.flatMap((name) => this.profiles[name].grants),
+      grants: this.user.permissionProfiles.flatMap((name) => this.profiles[name]?.grants ?? []),
       operations: new Set(
-        this.user.permissionProfiles.flatMap((name) => this.profiles[name].operations),
+        this.user.permissionProfiles.flatMap((name) => this.profiles[name]?.operations ?? []),
       ),
     };
     return this.effective;

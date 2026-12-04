@@ -1,5 +1,5 @@
 export { checkRecordPorts } from "./checkRecordPorts";
-export { permissionObjectOf, registrationOf } from "./registrationOf";
+export { permissionObjectOf, permissionObjectsOf, registrationOf } from "./registrationOf";
 export { withPortReferences } from "./withPortReferences";
 export {
   changeReasonSchema,

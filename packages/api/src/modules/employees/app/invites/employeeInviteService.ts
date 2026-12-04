@@ -15,6 +15,7 @@ import {
   type PermissionProfile,
   PrincipalSecurityContext,
   type ProfileDefinitions,
+  profilesOf,
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import type { HistoryLine } from "@broccoli/sdk/records";
@@ -140,7 +141,7 @@ export function createEmployeeInviteService({
     send: async (ctx, input, linkOrigin) => {
       ctx.requireOwnIdentity();
       ctx.require("MANAGE_WORKSPACE");
-      const { employeeIds, profiles, note } = parseInviteInput(input);
+      const { employeeIds, profiles: given, note } = parseInviteInput(input, profiles);
       // A demo's owner is provisional; an account they invited would outlive the demo.
       if ((await instances.readInstance(orm)).demoExpiresAt) {
         throw new ApplicationError("CONFLICT", "Invites start once the demo ends.");
@@ -149,7 +150,7 @@ export function createEmployeeInviteService({
       const sent = await transact((tx) =>
         createInvites(ctx, tx, newInvite, {
           employeeIds,
-          profiles,
+          profiles: given,
           note,
           invitedByUserId: ctx.user?.userId ?? null,
           delivery,
@@ -271,7 +272,11 @@ export function createEmployeeInviteService({
         name: `${employee.firstName} ${employee.lastName}`,
       });
       const userId = joined.user.id;
-      await permissionProfileRepository(tx).replaceProfiles(userId, invite.profiles);
+      await permissionProfileRepository(tx).replaceProfiles(
+        userId,
+        invite.profiles,
+        Object.keys(profiles),
+      );
       await employeeRepository(tx).linkUser(employee.id, userId);
       await inviteRepository(tx).markAccepted(invite.id, new Date());
       // The new user writes their own line.
@@ -280,7 +285,7 @@ export function createEmployeeInviteService({
           userId,
           email: invite.email,
           isOwner: false,
-          permissionProfiles: ["EMPLOYEE", ...invite.profiles],
+          permissionProfiles: profilesOf(invite.profiles, false, profiles),
           employeeId: employee.id,
         },
         employeeDirectory(orm),

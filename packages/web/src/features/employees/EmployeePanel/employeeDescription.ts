@@ -1,5 +1,6 @@
 import { formatCalendarDate } from "@broccoli/web-sdk/format";
 
+import type { ModuleProfile } from "@/features/invites";
 import type { RecordDescription } from "@/features/records";
 import { t } from "@/i18n";
 
@@ -66,12 +67,7 @@ export const EMPLOYEE_DESCRIPTION = {
       label: t("people.panel.field.permissionProfiles"),
       section: t("people.panel.section.access"),
       editor: PermissionProfilePicker,
-      // The panel holds "EMPLOYEE,ADMIN"; history holds "EMPLOYEE, ADMIN".
-      format: (value) =>
-        value
-          .split(",")
-          .map((name) => PROFILE_LABELS[name.trim()] ?? name.trim())
-          .join(", "),
+      format: (value) => formatProfiles(value, []),
     },
     {
       key: "signIn",
@@ -87,8 +83,9 @@ export const EMPLOYEE_DESCRIPTION = {
 /** The employee's description in history, their custom fields by the keys history gives them. */
 export function employeeHistoryDescription(
   customFields: readonly CustomField[],
+  moduleProfiles: readonly ModuleProfile[],
 ): RecordDescription {
-  const { fields } = employeeDescriptionWith(customFields);
+  const { fields } = employeeDescriptionWith(customFields, moduleProfiles);
   const custom = new Set(customFields.map(({ id }) => id));
   return {
     ...EMPLOYEE_DESCRIPTION,
@@ -98,12 +95,31 @@ export function employeeHistoryDescription(
   };
 }
 
-/** The employee's description with their custom fields after the built-in ones. */
-export function employeeDescriptionWith(customFields: readonly CustomField[]): RecordDescription {
-  return {
-    ...EMPLOYEE_DESCRIPTION,
-    fields: [...EMPLOYEE_DESCRIPTION.fields, ...customRecordFields(customFields)],
-  };
+/**
+ * The employee's description with their custom fields after the built-in ones, naming module
+ * profiles by their labels.
+ */
+export function employeeDescriptionWith(
+  customFields: readonly CustomField[],
+  moduleProfiles: readonly ModuleProfile[],
+): RecordDescription {
+  const fields = EMPLOYEE_DESCRIPTION.fields.map((field) =>
+    field.key === "permissionProfiles"
+      ? { ...field, format: (value: string) => formatProfiles(value, moduleProfiles) }
+      : field,
+  );
+  return { ...EMPLOYEE_DESCRIPTION, fields: [...fields, ...customRecordFields(customFields)] };
+}
+
+/** Profiles by their labels; the panel holds "EMPLOYEE,ADMIN", history "EMPLOYEE, ADMIN". */
+function formatProfiles(value: string, moduleProfiles: readonly ModuleProfile[]): string {
+  return value
+    .split(",")
+    .map((name) => {
+      const key = name.trim();
+      return PROFILE_LABELS[key] ?? moduleProfiles.find(({ id }) => id === key)?.label ?? key;
+    })
+    .join(", ");
 }
 
 function textField(

@@ -20,3 +20,10 @@ export function permissionObjectOf(
   if ("permissions" in registration) return registration.permissions.object;
   return registration.port?.object ?? (recordType as PermissionObject);
 }
+
+/** The permission objects of a registry's record types, such as the ones a module owns. */
+export function permissionObjectsOf(registry: RecordTypeRegistry = {}): PermissionObject[] {
+  return Object.entries(registry).flatMap(([recordType, registration]) =>
+    registration ? [permissionObjectOf(recordType as RecordType, registration)] : [],
+  );
+}

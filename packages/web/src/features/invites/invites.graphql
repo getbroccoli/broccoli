@@ -72,3 +72,11 @@ fragment SignInStatus on SignInStatus {
   emailHasAccount
   canBeInvited
 }
+
+query ModuleProfiles {
+  moduleProfiles {
+    id
+    label
+    description
+  }
+}

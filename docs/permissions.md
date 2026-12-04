@@ -4,7 +4,7 @@ Who may do what in Broccoli. Use cases ask their security context; nothing else 
 
 ## Primitives
 
-- **Permission profile** (`EMPLOYEE`, `ADMIN`, `OWNER`): a named list of grants and operations. Every signed-in user has `EMPLOYEE` and any number of others; their rights are the union.
+- **Permission profile** (`EMPLOYEE`, `ADMIN`, `OWNER`, and module profiles such as `acme.fleet.DISPATCHER`): a named list of grants and operations, named by a plain string key everywhere (GraphQL, database, history). Every signed-in user has `EMPLOYEE` and any number of others; their rights are the union.
 - **Object** (`employee`, `working_pattern`, `terms`, `process_run`): a kind of record permissions apply to. A working pattern's subject is the person who works it; terms are about nobody; a process run's subject is the person it is about.
 - **Action** (`create`, `read`, `update`, `delete`, `act_as`): what can be done to one record of an object; `act_as` uses Broccoli as that employee (see [Acting as](#acting-as)).
 - **Subject**: whom a record is about, which scopes are measured against. An employee is their own subject; a time off request's subject is the requester. A record about nobody is **public**: every read grant on its object reaches it, whatever its scope, and only grants on `all` write it. Subjects are employees today; a later kind, such as a legal entity, is fixed in core and resolved where scopes resolve, without changing a contract.
@@ -15,12 +15,12 @@ Who may do what in Broccoli. Use cases ask their security context; nothing else 
 ## Profiles
 
 - `EMPLOYEE`: employee read on `all`; employee update on `self` (first name, last name, photo); employee update on `all_reports` (first name, last name, photo, job title); employee act as on `direct_reports`; working pattern read on `self` and `all_reports`; time off read on `self` and `all_reports`, and create on `self`, which write modes classify as needing approval: employees preview their own time off, request it, and book it straight away only for a type nobody approves (such as Sickness); time off delete on `self`, which time off narrows to what the person asked for or booked themselves: a waiting request at any time, approved time off before its first day. So `RecordAccess.canDelete` is only the grant, and `TimeOff.canCancel` the answer. No operations.
-- `ADMIN`: create, read, update and delete on `all` for every object, every ordinary field, and act as on `all` employees; `MANAGE_WORKSPACE`, which also covers working patterns and the working pattern of each set of terms.
+- `ADMIN`: create, read, update and delete on `all` for every object, every ordinary field, and act as on `all` employees; `MANAGE_WORKSPACE`, which also covers working patterns and the working pattern of each set of terms. The start adds every action on `all` (`<object>.manage.all`, every ordinary field) for each object a loaded module owns, so a module never grants Admin its own objects.
 - `OWNER`: Admin's grants and operations, shared in code rather than linked, plus `RESET_WORKSPACE`. A release that changes Admin's definition changes both; an admin's stored edits to the Admin profile, once the profile editor exists, will not reach the owner.
 
 ## Module grants
 
-A module adds grants to the built-in profiles in its manifest (`grants`, each a grant with the `profile` it joins) and never edits core's. The start assembles the profiles once from the build's modules, so a module left out of the build adds none, and refuses, naming the module and grant:
+A module adds grants to the built-in profiles in its manifest, as `permissions.grants` (lists of grants by profile, `{ EMPLOYEE: [...] }`) or as root `grants` (each a grant with the `profile` it joins), and never edits core's. The start reads both as one list. The start assembles the profiles once from the build's modules, so a module left out of the build adds none, and refuses, naming the module and grant:
 
 - a profile that does not exist;
 - a key outside the module's `<module id>.` prefix, or one the profile, Admin or the owner already has;
@@ -30,15 +30,26 @@ A module adds grants to the built-in profiles in its manifest (`grants`, each a 
 
 `OWNER` holds the assembled Admin grants plus the grants modules add to `OWNER` itself.
 
+## Module profiles
+
+A module declares its own profiles in `permissions.profiles`: `{ key, label, description, grants }`, such as `acme.fleet.DISPATCHER`, "Dispatcher", "Plans every truck's jobs.", reading every job and truck. Admins give them where they give Admin, the person's Permissions and the invite, which list them after Admin with their description; they add up with every other profile held. The start refuses, naming the module and profile:
+
+- a key that is not `<module id>.<NAME>`, `NAME` in capitals, or a key declared twice;
+- an `operations` property: only built-in profiles hold operations;
+- a label, description or grant of the wrong shape;
+- a grant keyed outside the module or twice in the profile, or naming any object but one of the module's own record types' objects: never core's, never another module's.
+
+A module that is off adds no profile: a profile it declared stays stored for whoever holds it, counts for nothing, shows nowhere, can't be given and stays through edits to the person's other profiles; turning the module back on restores it. Acting as compares only loaded profiles.
+
 ## Sensitive custom fields
 
 A sensitive custom field is read only through read grants naming it whose scopes reach the person, or by the person themself; while someone acts as a person, neither that exception nor a `self` grant reaches the field. It is written only through update grants naming it that together reach every person written, each of them a read grant too, so a read grant never makes it editable and a writer never learns from a write what they could not read. Values and history decide per person. List queries ask `readableCustomFields(ctx, recordType, subjects)`: a field shows across many people only when it shows on each of them, and across everyone only through a grant on `all`; a list filter or sort by a hidden field is refused. Where it is hidden, history keeps the line with its values, labels and reason hidden, also a reason given while the field was sent unchanged, and a history filter ignores it.
 
-- The profiles given to a user are stored in `user_permission_profiles` (`ADMIN` today). `EMPLOYEE` is never stored: everyone has it. `OWNER` is never stored either: the instance's owner has it. Employees who never sign in have none.
+- The profiles given to a user are stored in `user_permission_profiles` by key (`ADMIN` and module profiles); the application checks a key against the loaded profiles. `EMPLOYEE` is never stored: everyone has it. `OWNER` is never stored either: the instance's owner has it. Employees who never sign in have none.
 - Several profiles let an admin combine roles instead of building one per combination; grants only add, so the union never conflicts.
 - A manager is not a profile. Having reports gives the report-scoped grants at once; losing them takes the rights away.
 - Apart from `OWNER`, which the start gives the assembled Admin grants, profiles do not extend each other: a person who needs two sets of rights holds two profiles. A module therefore adds a grant to `ADMIN` or `OWNER`, never both, as they share keys.
-- All three profiles are built in: defined in code and changed by releases.
+- `EMPLOYEE`, `ADMIN` and `OWNER` are built in: defined in code and changed by releases. Module profiles come with the build's modules.
 
 ## How a check resolves
 
@@ -78,7 +89,7 @@ Once the rule fails, such as after a reporting line change, the session stops ac
 ## Recipes
 
 - **Add an operation**: add it to `OPERATIONS` in `permissions.ts` and to the `Operation` enum in `core/graphql/schema.graphql`, give it to the profiles that hold it, and add its refusal message to `OPERATION_REFUSALS`. Use cases call `ctx.require("…")`.
-- **Add an object**: add it to `PermissionObjects`, give `ADMIN` a grant over every action on `all`, give `EMPLOYEE` only what it needs, and register the record type with `permissions: { object, editableFields }` so `AnyRecord.access` works.
+- **Add an object**: add it to `PermissionObjects`, give `ADMIN` a grant over every action on `all` (a module's own objects get it at the start), give `EMPLOYEE` only what it needs, and register the record type with `permissions: { object, editableFields }` so `AnyRecord.access` works.
 - **Add an action**, such as `approve`: add it to `RecordAction` and list it in the grants that allow it. No grant gets a new action by itself.
 - **Add a record type**: register it with `subjectsOf(ids)` (each existing record's subject, or `"public"`), `loadRecords(ids)` and, when a change field holds another record's id, `references` (`{ manager: "employee" }`); core then decides its history, `RecordChange.record` and `AnyRecord.access`. Its list query adds `inRecordScope(await ctx.recordScope(object, "read"), subjectColumn)`; its write results go through the read scope. Creating a record with a subject checks `requireInScope(object, "create", subject)`, or `requireCreate` when one's own record may be asked for with approval instead.
 - **Offer a record type to screens**: give its registration a `port` (field descriptions, `list` and `read`); an own-reading type names its permission object on the port. `list` adds `inRecordScope` before its limit, as `listRecords` in `@broccoli/sdk/records` does for one table, and `read` keeps the records in scope. `recordTypes` shows the type to a caller with any read grant on that object, and `records` and `recordsByIds` refuse anyone else. Its person and link fields are its history `references`; startup refuses a declared reference that disagrees.

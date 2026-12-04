@@ -3,7 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@broccoli/web-sdk/ui";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
-import { type CopiedLink, CopiedLinkDialog, InviteDialog } from "@/features/invites";
+import {
+  type CopiedLink,
+  CopiedLinkDialog,
+  InviteDialog,
+  useModuleProfiles,
+} from "@/features/invites";
 import { EditBar, FieldValue } from "@/features/records";
 import { t } from "@/i18n";
 
@@ -65,7 +70,8 @@ export function EmployeeRecord({ employee, onClose }: Props) {
         !me.actingAs
       : editable.has(INPUT_KEYS[key as keyof typeof INPUT_KEYS] ?? key);
   const customFields = employee.fields.map(({ field }) => field);
-  const description = employeeDescriptionWith(customFields);
+  const moduleProfiles = useModuleProfiles();
+  const description = employeeDescriptionWith(customFields, moduleProfiles);
   // In panel order, as the person reads the fields.
   const changedLabels = description.fields
     .filter((field) => draft.changed.includes(field.key))

@@ -11,8 +11,11 @@ export {
 
 // Public types.
 export type {
+  BuiltInProfile,
   Grant,
   ModuleGrant,
+  ModulePermissions,
+  ModuleProfile,
   Operation,
   PermissionObject,
   PermissionObjects,

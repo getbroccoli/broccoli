@@ -10,6 +10,7 @@ import {
   isInRecordScope,
   parseGivenProfiles,
   type PermissionProfile,
+  type ProfileDefinitions,
   profilesOf,
   type SecurityContext,
 } from "@broccoli/sdk/security";
@@ -24,9 +25,10 @@ const recordHistory = createRecordHistoryService();
 /** The permission profiles of the user each employee signs in as. */
 export interface EmployeePermissionService {
   /**
-   * Replaces the profiles given to the user an employee signs in as and records the change in the
-   * employee's history, in one transaction; the line is null when the set was unchanged. Refuses an
-   * unknown id with NOT_FOUND, an employee without a user, and the owner. The employee and line are
+   * Replaces the loaded profiles given to the user an employee signs in as, keeping an off module's,
+   * and records the change in the employee's history, in one transaction; the line is null when the
+   * set was unchanged. Refuses a profile that is not loaded or is `OWNER`, an unknown id with
+   * NOT_FOUND, an employee without a user, and the owner. The employee and line are
    * null when the caller may not read the employee.
    */
   setPermissionProfiles: (
@@ -34,25 +36,39 @@ export interface EmployeePermissionService {
     input: { id: string; profiles: readonly PermissionProfile[]; changeReason?: string | null },
   ) => Promise<{ employee: Employee | null; historyLine: HistoryLine | null }>;
   /**
-   * The profiles of the user each employee signs in as, by employee id, `EMPLOYEE` first and
+   * The loaded profiles of the user each employee signs in as, by employee id, `EMPLOYEE` first and
    * `OWNER` for the owner's. Employees without a user, or whom the caller may not read, are left out.
    */
   readPermissionProfiles: (
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, PermissionProfile[]>>;
+  /** The profiles the build's modules declare, which admins give beside `ADMIN`, in load order. */
+  readModuleProfiles: () => { id: PermissionProfile; label: string; description: string }[];
 }
 
 export function createEmployeePermissionService({
   orm,
   transact,
   logger,
-}: Pick<ModuleDependencies, "orm" | "transact" | "logger">): EmployeePermissionService {
+  profiles: definitions,
+}: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+  /** The build's permission profiles: the ones that may be given and shown. */
+  profiles: ProfileDefinitions;
+}): EmployeePermissionService {
+  const loaded = Object.keys(definitions);
   return {
+    readModuleProfiles: () =>
+      // Only module profiles carry a label and a description.
+      Object.entries(definitions).flatMap(([id, definition]) =>
+        definition?.label !== undefined && definition.description !== undefined
+          ? [{ id, label: definition.label, description: definition.description }]
+          : [],
+      ),
     async setPermissionProfiles(ctx, { id, profiles, changeReason }) {
       ctx.requireOwnIdentity();
       ctx.require("MANAGE_WORKSPACE");
-      const given = parseGivenProfiles(profiles);
+      const given = parseGivenProfiles(profiles, definitions);
       const reason = parseChangeReason(changeReason);
       const employeeId = parseUuid(id);
       if (!employeeId) {
@@ -61,9 +77,13 @@ export function createEmployeePermissionService({
       const { employee, historyLine } = await transact(async (tx) => {
         const { employee, userId } = await readChangeableEmployee(tx, employeeId);
         // The set it replaces, not one read before, so two saves at once record one change.
-        const replaced = await permissionProfileRepository(tx).replaceProfiles(userId, given);
-        const before = profilesOf(replaced, false).join(", ");
-        const after = profilesOf(given, false).join(", ");
+        const replaced = await permissionProfileRepository(tx).replaceProfiles(
+          userId,
+          given,
+          loaded,
+        );
+        const before = profilesOf(replaced, false, definitions).join(", ");
+        const after = profilesOf(given, false, definitions).join(", ");
         if (before === after) {
           return { employee, historyLine: null };
         }
@@ -106,7 +126,7 @@ export function createEmployeePermissionService({
       return new Map(
         linked.map(({ id, userId }) => [
           id,
-          profilesOf(stored.get(userId) ?? [], userId === ownerUserId),
+          profilesOf(stored.get(userId) ?? [], userId === ownerUserId, definitions),
         ]),
       );
     },

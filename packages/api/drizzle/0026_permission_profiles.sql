@@ -1,8 +1,7 @@
 CREATE TABLE "user_permission_profiles" (
 	"user_id" text NOT NULL,
 	"profile" text NOT NULL,
-	CONSTRAINT "user_permission_profiles_user_id_profile_pk" PRIMARY KEY("user_id","profile"),
-	CONSTRAINT "user_permission_profiles_assignable" CHECK ("user_permission_profiles"."profile" in ('ADMIN'))
+	CONSTRAINT "user_permission_profiles_user_id_profile_pk" PRIMARY KEY("user_id","profile")
 );
 --> statement-breakpoint
 ALTER TABLE "employees" ADD COLUMN "user_id" text;--> statement-breakpoint

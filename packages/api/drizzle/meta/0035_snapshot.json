@@ -382,12 +382,7 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "user_permission_profiles_assignable": {
-          "name": "user_permission_profiles_assignable",
-          "value": "\"user_permission_profiles\".\"profile\" in ('ADMIN')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.record_history": {

@@ -59,7 +59,7 @@ export function createActingAsService({
   logger: Logger;
 }): ActingAsService {
   const actableProfiles = (ctx: SecurityContext, employeeIds: readonly string[]) =>
-    readActableProfiles({ orm, directory }, ctx, employeeIds);
+    readActableProfiles({ orm, directory, profiles }, ctx, employeeIds);
   return {
     actableEmployees: async (ctx, employeeIds) =>
       new Set((await actableProfiles(ctx, employeeIds)).keys()),
@@ -109,9 +109,16 @@ export function createActingAsService({
   };
 }
 
-/** The live profiles of each employee among `employeeIds` the caller may act as, by employee. */
+/** What reading employees' live profiles needs: the database, the reporting line and the loaded profiles. */
+interface ProfileReading {
+  orm: Orm;
+  directory: EmployeeDirectory;
+  profiles: ProfileDefinitions;
+}
+
+/** The live, loaded profiles of each employee among `employeeIds` the caller may act as, by employee. */
 async function readActableProfiles(
-  { orm, directory }: { orm: Orm; directory: EmployeeDirectory },
+  reading: ProfileReading,
   ctx: SecurityContext,
   employeeIds: readonly string[],
 ): Promise<Map<string, PermissionProfile[]>> {
@@ -122,14 +129,14 @@ async function readActableProfiles(
     (id) => id !== caller.employeeId && isInRecordScope(scope, id),
   );
   if (reached.length === 0) return new Map();
-  const profiles = await readProfilesOfEmployees({ orm, directory }, reached);
+  const profiles = await readProfilesOfEmployees(reading, reached);
   const held = new Set(caller.permissionProfiles);
   return new Map([...profiles].filter(([, theirs]) => theirs.every((one) => held.has(one))));
 }
 
-/** Each existing employee's live profiles, by employee: `EMPLOYEE` alone for one who never joined. */
+/** Each existing employee's live, loaded profiles, by employee: `EMPLOYEE` alone for one who never joined. */
 async function readProfilesOfEmployees(
-  { orm, directory }: { orm: Orm; directory: EmployeeDirectory },
+  { orm, directory, profiles }: ProfileReading,
   employeeIds: readonly string[],
 ): Promise<Map<string, PermissionProfile[]>> {
   const users = await directory.usersOfEmployees(employeeIds);
@@ -139,7 +146,11 @@ async function readProfilesOfEmployees(
   return new Map(
     [...users].map(([employeeId, userId]) => [
       employeeId,
-      profilesOf((userId && stored.get(userId)) || [], userId !== null && userId === owner?.userId),
+      profilesOf(
+        (userId && stored.get(userId)) || [],
+        userId !== null && userId === owner?.userId,
+        profiles,
+      ),
     ]),
   );
 }

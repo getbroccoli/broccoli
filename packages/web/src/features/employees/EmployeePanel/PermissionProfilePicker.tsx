@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@broccoli/web-sdk/ui";
 
+import { useModuleProfiles } from "@/features/invites";
 import type { FieldEditorProps } from "@/features/records";
 import { t } from "@/i18n";
 
@@ -15,12 +16,10 @@ type Props = FieldEditorProps;
 /** Everyone has it; it shows checked and cannot be removed. */
 const DEFAULT_PROFILE = "EMPLOYEE";
 
-/** The profiles an admin may give beside the default one; the owner's comes from owning the instance. */
-const ASSIGNABLE = ["ADMIN"] as const;
-
 /**
  * An editor for a person's permissions: a menu with the default profile always on and a checkbox
- * per profile an admin may give. The value is the whole set, comma-separated.
+ * per profile an admin may give, Admin then the modules' profiles with what each is for; the
+ * owner's comes from owning the instance. The value is the whole set, comma-separated.
  */
 export function PermissionProfilePicker({
   field,
@@ -32,8 +31,9 @@ export function PermissionProfilePicker({
   onRevert,
 }: Props) {
   const held = new Set(value.split(","));
+  const assignable = [{ id: "ADMIN", description: null }, ...useModuleProfiles()];
   const toggle = (profile: string, checked: boolean) => {
-    const next = [DEFAULT_PROFILE, ...ASSIGNABLE].filter((name) =>
+    const next = [DEFAULT_PROFILE, ...assignable.map(({ id }) => id)].filter((name) =>
       name === profile ? checked : held.has(name) || name === DEFAULT_PROFILE,
     );
     onChange(next.join(","));
@@ -67,13 +67,16 @@ export function PermissionProfilePicker({
         <DropdownMenuCheckboxItem checked disabled title={t("people.panel.permissionProfile.base")}>
           {field.format(DEFAULT_PROFILE)}
         </DropdownMenuCheckboxItem>
-        {ASSIGNABLE.map((profile) => (
+        {assignable.map(({ id, description }) => (
           <DropdownMenuCheckboxItem
-            key={profile}
-            checked={held.has(profile)}
-            onCheckedChange={(checked: boolean) => toggle(profile, checked)}
+            key={id}
+            checked={held.has(id)}
+            onCheckedChange={(checked: boolean) => toggle(id, checked)}
           >
-            {field.format(profile)}
+            <span className="flex flex-col">
+              {field.format(id)}
+              {description && <span className="text-muted-foreground">{description}</span>}
+            </span>
           </DropdownMenuCheckboxItem>
         ))}
       </DropdownMenuContent>

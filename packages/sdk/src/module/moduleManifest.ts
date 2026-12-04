@@ -5,7 +5,7 @@ import type { BeforeCommitHandler, Orm, Transact } from "../db";
 import type { EventHandlers } from "../events";
 import type { Resolvers } from "../graphql";
 import type { JobHandlers, JobQueue } from "../jobs";
-import type { ModuleGrant } from "../security";
+import type { ModuleGrant, ModulePermissions } from "../security";
 
 /**
  * The core's services for the modules. Each module factory takes only the ones it
@@ -49,4 +49,6 @@ export interface ModuleManifest {
   fields?: readonly CustomFieldDeclaration[];
   /** The grants it adds to built-in permission profiles, each keyed `<module id>.<name>` and naming only its own fields. */
   grants?: readonly ModuleGrant[];
+  /** The grants it adds to built-in profiles and the profiles it declares, on its own objects. */
+  permissions?: ModulePermissions;
 }

@@ -108,6 +108,7 @@ export async function resolveUserSecurity(
     permissionProfiles: profilesOf(
       (await permissionProfileRepository(orm).findProfiles([userId])).get(userId) ?? [],
       isOwner,
+      profiles,
     ),
     employeeId: await directory.employeeIdOfUser(userId),
   };

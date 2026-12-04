@@ -2,7 +2,7 @@ import { invalidInput } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
 import { employeeNotFound } from "@broccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../../core/records";
@@ -39,7 +39,7 @@ export async function chooseDelivery(
 interface NewInvites {
   employeeIds: string[];
   /** None keeps an open invite's. */
-  profiles: "ADMIN"[] | null;
+  profiles: PermissionProfile[] | null;
   note: string | null;
   invitedByUserId: string | null;
   delivery: InviteDelivery;
