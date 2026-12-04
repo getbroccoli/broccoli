@@ -2,7 +2,11 @@ import { ApplicationError, type Logger } from "@broccoli/sdk";
 import { dateInLondon } from "@broccoli/sdk/dates";
 import { isUniqueViolation, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
 import type { Employees } from "@broccoli/sdk/employees";
-import type { ProcessActionRun } from "@broccoli/sdk/processes";
+import type {
+  ProcessActionRegistration,
+  ProcessActionResult,
+  ProcessActionRun,
+} from "@broccoli/sdk/processes";
 import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
@@ -11,6 +15,7 @@ import { manualRunRepository, type StoredManualRun } from "../db";
 import {
   createdBytesOf,
   type CheckedManualProcess,
+  type CheckedActionStep,
   type ManualProcessActions,
   type PlannedChange,
   resolvedParam,
@@ -156,30 +161,16 @@ async function runActions(
   let subjectId = change.subjectId;
   const created = new Map<number, string>();
   for (const { visit, step } of change.actions) {
-    // Entries, not assignments, so a param named `__proto__` stays an own property.
-    const params = Object.fromEntries(
-      Object.entries(step.action.params).map(([name, param]) => [
-        name,
-        resolvedParam(param, latestValues, run.recordId),
-      ]),
-    );
     const registration = dependencies.actions[step.action.name]!;
-    const parsed = registration.params.safeParse(params);
-    if (!parsed.success) {
-      throw new ApplicationError(
-        "INVALID_INPUT",
-        "The page's values do not fit the step's action.",
-        [{ field: "stateJson", code: "invalid_value" }],
-      );
-    }
     const system = PrincipalSecurityContext.system();
     const outcome = await registration.run(system, tx, {
       run,
       step: { key: step.key },
-      params: parsed.data,
+      params: parsedParams(registration, step, latestValues, run.recordId),
       author: ctx,
       cause: { kind: "PROCESS_RUN_STEP", ref: `${change.screenRunId}/${visit}` },
     });
+    requireDeclaredType(step.action.name, registration.creates, outcome);
     const recordId = outcome?.createdRecord.recordId ?? null;
     // A computed key, not an assignment, so a step keyed `__proto__` stays an own entry.
     latestValues = { ...latestValues, [step.key]: recordId ? { recordId } : {} };
@@ -194,6 +185,43 @@ async function runActions(
     ]);
   }
   return created;
+}
+
+/** The step's params with their references resolved, as its action's schema parses them. */
+function parsedParams(
+  registration: ProcessActionRegistration<unknown>,
+  step: CheckedActionStep,
+  latestValues: Readonly<Record<string, StepValues>>,
+  subjectId: string,
+): unknown {
+  // Entries, not assignments, so a param named `__proto__` stays an own property.
+  const params = Object.fromEntries(
+    Object.entries(step.action.params).map(([name, param]) => [
+      name,
+      resolvedParam(param, latestValues, subjectId),
+    ]),
+  );
+  const parsed = registration.params.safeParse(params);
+  if (!parsed.success) {
+    throw new ApplicationError("INVALID_INPUT", "The page's values do not fit the step's action.", [
+      { field: "stateJson", code: "invalid_value" },
+    ]);
+  }
+  return parsed.data;
+}
+
+/** Refuses a created record of another type than the action declares, which later steps would misread. */
+function requireDeclaredType(
+  action: string,
+  creates: string | undefined,
+  outcome: void | ProcessActionResult,
+): void {
+  const createdType = outcome?.createdRecord.recordType;
+  if (createdType !== undefined && createdType !== creates) {
+    throw new Error(
+      `Action ${action} returned a ${createdType} record, but declares that it creates ${creates ?? "none"}.`,
+    );
+  }
 }
 
 /** Locks the stored run and gives its open visit the result; refused when it ended or was answered meanwhile. */
