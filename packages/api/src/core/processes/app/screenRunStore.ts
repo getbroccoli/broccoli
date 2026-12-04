@@ -115,8 +115,8 @@ async function storeChangeIn(
     ? await answerStoredRun(tx, change)
     : await insertRun(dependencies, tx, process, change);
   const created = await runActions(dependencies, tx, ctx, change, run);
-  // A run that goes on keeps the created ids, which a record type may make of any length.
-  if (change.next && bytesOf(Object.fromEntries(created)) > change.retainedBytesLeft) {
+  // The run keeps the created ids, which a record type may make of any length.
+  if (bytesOf(Object.fromEntries(created)) > change.retainedBytesLeft) {
     throw new ApplicationError("CONFLICT", "This screen run is too long: open the process again.");
   }
   if (change.next) {

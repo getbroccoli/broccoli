@@ -221,8 +221,8 @@ export function createScreenRuns({
       const added = actions.steps.length + (actions.next ? 1 : 0);
       if (visit.number + added > MAX_VISITS_PER_SCREEN_RUN)
         return { outcome: "visit_limit_reached" };
-      // A run the result ends keeps nothing in memory, so only a run that goes on counts its values.
-      const retainedBytes = run.retainedBytes + (actions.next ? bytesOf(values) : 0);
+      // Counted whether the run goes on or ends: its stored visits keep the values either way.
+      const retainedBytes = run.retainedBytes + bytesOf(values);
       if (retainedBytes > MAX_RETAINED_VALUE_BYTES) return { outcome: "value_limit_reached" };
       if (!run.stored && actions.steps.length === 0) {
         run.retainedBytes = retainedBytes;
