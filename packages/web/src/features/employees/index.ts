@@ -27,3 +27,4 @@ export {
 export { valueJsonOf } from "./EmployeePanel/employeeDraft";
 export { PersonField } from "./EmployeePanel/PersonField";
 export { customFieldMessage } from "./EmployeePanel/useEmployeeDraft";
+export { useCustomFieldPeople } from "./useCustomFieldPeople";

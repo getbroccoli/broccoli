@@ -15,6 +15,7 @@ import {
   customValues,
   DiscardChangesDialog,
   PersonField,
+  useCustomFieldPeople,
   valueJsonOf,
 } from "@/features/employees";
 import { EditableField, EditBar } from "@/features/records";
@@ -36,6 +37,9 @@ export function TaskCustomFields({ task }: Props) {
     update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.updateFields),
   });
   const customFields = task.fields.map(({ field }) => field);
+  const people = task.fields.filter(({ field }) => field.type === "PERSON");
+  // The names of the people its fields hold, in one read.
+  useCustomFieldPeople(people.map(({ valueJson }) => valueJson as string | null));
   const fields = customRecordFields(customFields);
   const saved = customValues(task.fields);
   const editable = new Set(task.access.editableFields);
@@ -109,7 +113,7 @@ export function TaskCustomFields({ task }: Props) {
       </h3>
       <div className="overflow-hidden rounded-xl border border-border">
         {fields.map((field) => {
-          const Row = customFields.some(({ id, type }) => id === field.key && type === "PERSON")
+          const Row = people.some((person) => person.field.id === field.key)
             ? PersonField
             : EditableField;
           return (

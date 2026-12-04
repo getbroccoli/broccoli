@@ -7,6 +7,7 @@ import { EditableField } from "@/features/records";
 import { t } from "@/i18n";
 
 import { cachedEmployeeName, cachedLocationName } from "../cache";
+import { useCustomFieldPeople } from "../useCustomFieldPeople";
 import { PersonField } from "./PersonField";
 import { employeeDescriptionWith } from "./employeeDescription";
 import { termsPeriodsOn } from "./EmploymentTermsTab";
@@ -34,10 +35,10 @@ export function EmployeeDetails({ employee, draft, canEdit }: Props) {
           : field,
     );
   const sections = Map.groupBy(fields, (field) => field.section);
-  // A custom person field loads the name of the person it holds.
-  const personFields = new Set(
-    employee.fields.flatMap(({ field }) => (field.type === "PERSON" ? [field.id] : [])),
-  );
+  const people = employee.fields.filter(({ field }) => field.type === "PERSON");
+  const personFields = new Set(people.map(({ field }) => field.id));
+  // The names of the people custom fields hold, in one read.
+  useCustomFieldPeople(people.map(({ valueJson }) => valueJson as string | null));
   const navigate = useNavigate({ from: "/people/$employeeId" });
   const terms =
     employee.employmentTerms &&

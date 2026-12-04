@@ -23,6 +23,7 @@ import { employmentTermsResolvers } from "./employmentTermsResolvers";
 import { WEEK_FIELDS } from "./weekFields";
 import { DEFAULT_TERMS, employeeLoaders } from "./loaders";
 import { termsPublishResolvers } from "./termsPublishResolvers";
+import { parseAskedEmployeeIds } from "../domain";
 
 export function createResolvers(
   services: EmployeeService &
@@ -47,6 +48,11 @@ export function createResolvers(
     Query: {
       locations: (_parent, _args, context) => services.listLocations(context.getActor()),
       employee: (_parent, { id }, context) => services.readEmployee(context.getActor(), id),
+      employeesByIds: async (_parent, { ids }, context) => {
+        const asked = parseAskedEmployeeIds(ids);
+        const found = await services.readEmployees(context.getActor(), asked);
+        return asked.flatMap((id) => found.get(id) ?? []);
+      },
       employees: (_parent, { first, after, orderBy, filter }, context) =>
         services.listEmployees(context.getActor(), {
           first: first ?? undefined,
