@@ -13,12 +13,10 @@ export function taskService(
 }
 
 /** Task custom field writes on `orm`, checked by these custom fields, with silent logs. */
-export function taskFieldsService(
-  orm: Orm,
-  {
+export function taskFieldsService(orm: Orm, { customFields }: { customFields: CustomFields }) {
+  return createTaskFieldsService({
+    transact: testTransactor(orm),
+    logger: createLogger("silent"),
     customFields,
-    transact = testTransactor(orm),
-  }: { customFields: CustomFields; transact?: Transact },
-) {
-  return createTaskFieldsService({ transact, logger: createLogger("silent"), customFields });
+  });
 }
