@@ -18,12 +18,16 @@ import { checkManualProcesses } from "./index";
 it("accepts a form's driver as the input to the action after Save", () => {
   const reassign = { ...jobStep, results: ["back", "save"], values: { driver: "/form/driver" } };
   const save = { ...saveStep, action: { name, params: { note: { $step: "job.values.driver" } } } };
-  expect(
-    check(
-      [{ ...boardStep, after: [...boardStep.after, "save"] }, reassign, save],
-      [board(), job({ details: form("driver") })],
-    ),
-  ).toHaveLength(1);
+  const [process] = check(
+    [{ ...boardStep, after: [...boardStep.after, "save"] }, reassign, save],
+    [board(), job({ details: form("driver") })],
+  );
+  const step = process!.steps[1]!;
+  expect("values" in step && step.values.driver).toEqual({
+    path: "/form/driver",
+    recordType: "employee",
+    form: true,
+  });
 });
 
 it("keeps the selection check when a person form and an employee list fill the same path", () => {
@@ -49,6 +53,7 @@ it("keeps the selection check when a person form and an employee list fill the s
     path,
     recordType: "employee",
     selected: true,
+    form: true,
   });
 });
 

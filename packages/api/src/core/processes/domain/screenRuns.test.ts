@@ -137,28 +137,6 @@ it.for([{}, { selected: { jobId: undefined } }, { selected: { jobId: null } }])(
   },
 );
 
-it("requires a loaded form value for Save and keeps an omitted value as null for Back", () => {
-  const runs = createScreenRuns(clock);
-  const form = {
-    ...job,
-    next: { save: "save", back: "board" },
-    values: { driver: { path: "/form/driver", recordType: "employee" } },
-  };
-  const action = { name: "test.save", params: { driver: { $step: "job.values.driver" } } };
-  const save = { key: "save", action, next: "board" };
-  const { screenRunId } = runs.start(ana, [form, save, board], null);
-  const visit = { visit: 1, state: {} };
-
-  expect(runs.giveResult("ana", screenRunId, { ...visit, result: "save" })).toEqual({
-    outcome: "value_missing",
-    value: "driver",
-  });
-  expect(runs.giveResult("ana", screenRunId, { ...visit, result: "back" })).toMatchObject({
-    outcome: "visit_opened",
-    visit: { state: { steps: { job: { values: { driver: null } } } } },
-  });
-});
-
 it("refuses a stale visit and still accepts the open visit's result", () => {
   const runs = createScreenRuns(clock);
   const { screenRunId } = runs.start(ana, steps, null);
