@@ -283,7 +283,7 @@ export function createModules(
     processesModule({ logger: core.logger, processes }),
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
-    customFieldsManifest(),
+    customFieldsManifest(customFields),
   ];
   // Every record type the modules register, for history, cloning and the records handle.
   const allRecordTypes = customFields.addTo(

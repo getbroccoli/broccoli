@@ -30,6 +30,18 @@ The example module adds Territory (a choice of North, South and an inactive West
 - [ ] Fields work by keyboard: Tab reaches each and Enter opens it. In a text field, Escape reverts that field; in an open menu, arrows and Enter pick an option and Escape closes the menu, reverting the field. Once a menu is closed, Escape is the panel's and asks to discard unsaved changes.
 - [ ] At phone width the section stacks under the others and its values stay readable.
 
+## People list
+
+Territory is marked for the list. People shows 50 people a page and the demo has 40, so first add at least 15 people as [QA setup](setup.md) describes. Give a few people a territory, one of them West as in "A held inactive option" below, and leave the rest empty, so the empty ones reach the second page.
+
+- [ ] People shows a Territory column after the built-in columns, each value by its label and an empty one as a dash; no other custom field shows as a column.
+- [ ] Sorting by Territory ascending lists North, then South, then West, then the empty ones; descending lists West, South, North, then the empty ones. People with the same territory follow by name.
+- [ ] With more than one page, the order continues across pages and the empty ones stay last in both directions.
+- [ ] Sorted by Territory, change a person's Territory on their panel, Save and close it: the list shows the new value in its new place, and History shows the change.
+- [ ] Reloading keeps the sort, which the address holds as `sort=example.territory`. An address sorting by a field People doesn't show, such as `sort=example.quota` with a cursor, becomes `sort=name` on the first page.
+- [ ] At phone width the list scrolls sideways to Territory and the sort control works.
+- [ ] With the browser's developer tools blocking the `PeopleCustomFields` request, People sorted by name shows the built-in columns and "Couldn’t load custom field columns."; unblock it and Try again brings Territory back.
+
 ## Wrong values refused
 
 - [ ] A quota of `twelve` is refused with "Enter a number." on Quota; the other edits stay, and nothing saves or reaches History.
@@ -64,7 +76,7 @@ Open Tasks and a task you hold that is to do, such as "Sign James Whitfield's ne
 
 Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database.
 
-- [ ] A person's panel has no Custom fields section, and neither has a task's.
+- [ ] A person's panel has no Custom fields section, and neither has a task's; People has no Territory column.
 - [ ] History still shows the earlier lines. Without the module the web app no longer knows the fields, so each change reads by its field id, such as `example.territory`, and its value as stored, such as `true` or `2026-12-15`; a choice and a person keep the name the change stored, such as North or the person's name.
 - [ ] Add the example back and restart: the earlier values show again in Custom fields.
 - [ ] Finally, restore the file with `git checkout packages/server/src/modules.ts` and restart the stack.

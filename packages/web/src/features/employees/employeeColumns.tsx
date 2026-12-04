@@ -6,17 +6,20 @@ import type { DataTableColumn } from "@broccoli/web-sdk/ui";
 import {
   EmployeeColumns_EmployeeFragmentDoc,
   type EmployeeColumns_EmployeeFragment,
+  type PeopleCustomFieldsQuery,
 } from "@/__generated__/graphql";
 import { SignInCell } from "@/features/invites";
 import { t } from "@/i18n";
 
-import type { SortKey } from "./employeeListSearch";
+import { CustomFieldPersonName } from "./CustomFieldPersonName";
+import { customRecordFields } from "./EmployeePanel/customFieldDescription";
+import type { PeopleSortKey } from "./employeeListSearch";
 import { EmployeeNameCell } from "./EmployeeNameCell";
 
 /** A row of the employee table: the fields of the `EmployeeColumns_employee` fragment. */
 export type EmployeeRow = EmployeeColumns_EmployeeFragment;
 
-export const EMPLOYEE_COLUMNS: DataTableColumn<EmployeeRow, SortKey>[] = [
+export const EMPLOYEE_COLUMNS: DataTableColumn<EmployeeRow, PeopleSortKey>[] = [
   {
     id: "name",
     header: t("people.column.name"),
@@ -58,11 +61,43 @@ export const EMPLOYEE_COLUMNS: DataTableColumn<EmployeeRow, SortKey>[] = [
 ];
 
 /** Whether each person can sign in; only admins see it. */
-export const SIGN_IN_COLUMN: DataTableColumn<EmployeeRow, SortKey> = {
+export const SIGN_IN_COLUMN: DataTableColumn<EmployeeRow, PeopleSortKey> = {
   id: "signIn",
   header: t("people.column.signIn"),
   cell: ({ signInStatus }) => <SignInCell status={signInStatus} />,
 };
+
+/** A custom field People may show as a column. */
+export type ListedCustomField = PeopleCustomFieldsQuery["customFields"][number];
+
+/**
+ * A custom field's column, after the built-in ones: sorted by the field, each value as the
+ * person's panel shows it; `namesLoading` while the names of the people it holds load.
+ */
+export function customFieldColumn(
+  field: ListedCustomField,
+  namesLoading: boolean,
+): DataTableColumn<EmployeeRow, PeopleSortKey> {
+  const { format } = customRecordFields([field])[0]!;
+  return {
+    id: field.id,
+    header: field.label,
+    sortKey: field.id,
+    className: "min-w-32 max-w-[240px] truncate",
+    cell: ({ fields }) => {
+      const value = fields.find((reading) => reading.field.id === field.id)?.valueJson;
+      if (value === null || value === undefined) return EMPTY_VALUE;
+      const text = `${value as string | number | boolean}`;
+      return field.type === "PERSON" ? (
+        <CustomFieldPersonName id={text} loading={namesLoading} />
+      ) : (
+        format(text)
+      );
+    },
+  };
+}
+
+const EMPTY_VALUE = <span className="text-muted-foreground">—</span>;
 
 /**
  * Reads the table's fragment for the employees a query returned. Undefined while the

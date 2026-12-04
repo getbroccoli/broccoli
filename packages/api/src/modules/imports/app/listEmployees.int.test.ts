@@ -207,6 +207,22 @@ test.for([
   },
 );
 
+test("refuses custom field ordering on the import review", async ({ orm }) => {
+  const review = await importServices(orm).reads.readReview(OWNER);
+
+  expect(() =>
+    review.listEmployees({
+      orderBy: { field: "CUSTOM_FIELD", customFieldId: "example.territory" },
+    }),
+  ).toThrowError(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      message: "The input is invalid.",
+      fieldErrors: [{ field: "orderBy.field", code: "invalid" }],
+    }),
+  );
+});
+
 test("refuses a cursor from another order", async ({ orm, seed }) => {
   const source = await seed.importSource();
   await seed.importEmployees(source.id, [{}, {}]);

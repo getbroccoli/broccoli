@@ -9,6 +9,7 @@ export {
 export {
   DEFAULT_EMPLOYEE_LIST_SEARCH,
   employeeListSearch,
+  peopleListSearch,
   toEmployeeListVariables,
   type SortKey,
 } from "./employeeListSearch";

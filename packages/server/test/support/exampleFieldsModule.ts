@@ -8,6 +8,7 @@ export const EXAMPLE_FIELDS: CustomFieldDeclaration[] = [
     on: "Employee",
     type: "choice",
     label: "Territory",
+    inList: true,
     position: 10,
     options: [
       { id: "north", label: "North", position: 10 },

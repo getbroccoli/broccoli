@@ -1,16 +1,21 @@
 import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BulkBar, Button, DataTable, TableSearchField, TableState } from "@broccoli/web-sdk/ui";
 
-import { EmployeesDocument } from "@/__generated__/graphql";
+import { EmployeesDocument, PeopleCustomFieldsDocument } from "@/__generated__/graphql";
 import { InviteDialog } from "@/features/invites";
 import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
 
-import { toEmployeeListVariables, type EmployeeListSearch } from "./employeeListSearch";
 import {
+  isCustomSort,
+  toEmployeeListVariables,
+  type EmployeeListSearch,
+} from "./employeeListSearch";
+import {
+  customFieldColumn,
   EMPLOYEE_COLUMNS,
   SIGN_IN_COLUMN,
   useCachedEmployeeRows,
@@ -19,6 +24,7 @@ import {
 import { ChangeTermsDialog } from "./ChangeTermsDialog";
 import { NoMatchingEmployees } from "./NoMatchingEmployees";
 import { SetManagersButton } from "./SetManagersButton";
+import { useCustomFieldPeople } from "./useCustomFieldPeople";
 
 /**
  * The People directory: employees one page at a time, with sort, search and paging in the URL.
@@ -47,23 +53,50 @@ export function EmployeeDirectory() {
       }),
     [navigate],
   );
+  const customFields = useQuery(PeopleCustomFieldsDocument, { fetchPolicy: "cache-and-network" });
+  const listed = customFields.data?.customFields.filter(({ inList }) => inList);
+  const customSort = isCustomSort(search.sort);
+  const sortListed = !!listed?.some(({ id }) => id === search.sort);
+  // A sort by a field People no longer shows, such as an old link's, becomes name order, from the
+  // first page; only once the server says so, as cached fields may predate the field.
+  const sortGone =
+    customSort && !!listed && !customFields.loading && !customFields.error && !sortListed;
+  useEffect(() => {
+    if (sortGone) writeSearch({ sort: "name", after: undefined }, true);
+  }, [sortGone, writeSearch]);
   // Opening People shows the cached page at once and the server's current one when it is back.
   const { data, previousData, error, loading, refetch } = useQuery(EmployeesDocument, {
     variables: toEmployeeListVariables(search),
     fetchPolicy: "cache-and-network",
+    // A custom sort waits until the fields say People still shows it.
+    skip: customSort && !sortListed,
   });
   const list = useListPage({
     search,
     writeSearch,
     current: data?.employees,
     previous: previousData?.employees,
-    error,
+    // Without the fields a custom sort can't be shown, so the list offers to try again.
+    error: error ?? (customSort && !sortListed ? customFields.error : undefined),
   });
   const rows = useEmployeeRows(list.rows);
+  const listedPeople = new Set(listed?.flatMap(({ id, type }) => (type === "PERSON" ? [id] : [])));
+  // The names of the people the page's person columns hold, in one read.
+  const namesLoading = useCustomFieldPeople(
+    (rows ?? []).flatMap(({ fields }) =>
+      fields.flatMap(({ field, valueJson }) =>
+        listedPeople.has(field.id) ? [valueJson as string | null] : [],
+      ),
+    ),
+  );
   return (
     <>
       <DataTable
-        columns={canInvite ? [...EMPLOYEE_COLUMNS, SIGN_IN_COLUMN] : EMPLOYEE_COLUMNS}
+        columns={[
+          ...EMPLOYEE_COLUMNS,
+          ...(canInvite ? [SIGN_IN_COLUMN] : []),
+          ...(listed ?? []).map((field) => customFieldColumn(field, namesLoading)),
+        ]}
         selection={
           isAdmin
             ? {
@@ -109,13 +142,24 @@ export function EmployeeDirectory() {
         onSortChange={list.changeSort}
         isLoading={loading}
         toolbar={
-          <TableSearchField
-            query={search.q}
-            onQueryChange={list.changeQuery}
-            label={t("people.search.label")}
-            placeholder={t("people.search.placeholder")}
-            maxLength={SEARCH_MAX_LENGTH}
-          />
+          <>
+            <TableSearchField
+              query={search.q}
+              onQueryChange={list.changeQuery}
+              label={t("people.search.label")}
+              placeholder={t("people.search.placeholder")}
+              maxLength={SEARCH_MAX_LENGTH}
+            />
+            {/* By name, People shows without its custom field columns and says so. */}
+            {!listed && !customSort && customFields.error && (
+              <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
+                {t("people.error.customFields")}
+                <Button variant="link" size="sm" onClick={() => void customFields.refetch()}>
+                  {t("people.error.retry")}
+                </Button>
+              </p>
+            )}
+          </>
         }
         notice={list.error ? errorNotice() : undefined}
         emptyState={
@@ -156,7 +200,12 @@ export function EmployeeDirectory() {
         title={t("people.error.title")}
         detail={t("people.error.detail")}
         action={
-          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+          <Button
+            variant="outline"
+            size="sm"
+            // Only what failed: the list waits for the fields its custom sort needs.
+            onClick={() => void (error ? refetch() : customFields.refetch())}
+          >
             {t("people.error.retry")}
           </Button>
         }

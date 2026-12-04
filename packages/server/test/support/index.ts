@@ -138,3 +138,14 @@ export {
 export { optionalModules } from "../../src/modules";
 export { EXAMPLE_FIELDS, exampleFieldsModule } from "./exampleFieldsModule";
 export { loadedExampleFields } from "./loadedExampleFields";
+export {
+  activeOptions,
+  employeesWithFields,
+  fieldValues,
+  invalidValues,
+  reportsReader,
+  restrictedFields,
+  setValue,
+  sortValues,
+  southFirst,
+} from "./employeeListFixtures";

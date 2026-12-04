@@ -3,6 +3,8 @@ export { byPosition, historyField, parseDeclarations, refusal } from "./customFi
 export { CustomFieldDefinitionsRefused, checkDefinitionChanges } from "./definitionChanges";
 export { changesOf, missingPeople, parseSent, personIds, withSent } from "./customFieldChanges";
 export { parseCustomFieldValue } from "./customFieldValue";
+export { parseFilters, parseOrderField } from "./customFieldFilter";
 
 // Public types.
 export type { CustomField, CustomFieldHosts, DeclaringModule } from "./customField";
+export type { CustomFieldCondition, CustomFieldFilterInput } from "./customFieldFilter";

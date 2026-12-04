@@ -2,14 +2,14 @@ import { createFileRoute, Outlet, stripSearchParams } from "@tanstack/react-rout
 
 import {
   DEFAULT_EMPLOYEE_LIST_SEARCH,
-  employeeListSearch,
   EmployeeDirectory,
+  peopleListSearch,
 } from "@/features/employees";
 import { t } from "@/i18n";
 import { PageHeader } from "@/shell";
 
 export const Route = createFileRoute("/_authenticated/people")({
-  validateSearch: employeeListSearch,
+  validateSearch: peopleListSearch,
   search: { middlewares: [stripSearchParams(DEFAULT_EMPLOYEE_LIST_SEARCH)] },
   component: () => (
     <>

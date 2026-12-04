@@ -77,3 +77,8 @@ export function forgetTermsChange(cache: ApolloCache, employeeId: string): void 
 export function forgetModuleParts(cache: ApolloCache, employeeId: string): void {
   for (const forget of personCacheParts.allParts()) forget(cache, employeeId);
 }
+
+/** Drops every cached list of employees, so a change that moves someone in a sorted list, such as People by Territory, reads them again. */
+export function forgetEmployeeLists(cache: ApolloCache): void {
+  cache.evict({ id: "ROOT_QUERY", fieldName: "employees" });
+}

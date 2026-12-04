@@ -1,12 +1,13 @@
+import { invalidInput } from "@broccoli/sdk";
 import type { Orm, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Connection } from "@broccoli/sdk/db";
 
 import { createOwnerService } from "../../../core/instance";
-import { type ListArgs, paginate, parseSearch } from "../../../core/pagination";
+import { type ListArgs, type ListOrder, paginate, parseSearch } from "../../../core/pagination";
 import {
   createEmployeeSetupService,
-  type EmployeeOrder,
+  type EmployeeListArgs,
   type EmployeeOrderField,
 } from "../../employees";
 import { importReader } from "../db";
@@ -25,6 +26,7 @@ import {
 } from "../domain";
 import {
   IMPORT_EMPLOYEE_SORT_VALUES,
+  type ImportOrderField,
   matchesSearch,
   pageImportEmployees,
 } from "./importEmployeeList";
@@ -58,6 +60,8 @@ export interface ImportReview {
 }
 
 export interface ImportEmployeeListArgs extends ListArgs<EmployeeOrderField> {
+  /** As the employees list takes it; a `CUSTOM_FIELD` order is refused. */
+  orderBy?: EmployeeListArgs["orderBy"];
   /** `check` is a check's id: only its import employees; `ready`: only those Approve adds. */
   filter?: { search?: string | null; check?: string | null; ready?: boolean | null } | null;
 }
@@ -101,7 +105,7 @@ export async function readImportReview(ctx: SecurityContext, db: Orm | Tx): Prom
   };
 }
 
-const DEFAULT_ORDER: EmployeeOrder = { field: "NAME", direction: "ASC" };
+const DEFAULT_ORDER: ListOrder<ImportOrderField> = { field: "NAME", direction: "ASC" };
 
 /** Matches the locations adding the people creates, which are one per name ignoring case. */
 function locationsOf(employees: readonly ImportEmployee[]): ImportReview["readyLocations"] {
@@ -119,8 +123,12 @@ function locationsOf(employees: readonly ImportEmployee[]): ImportReview["readyL
 function listEmployees(
   employees: readonly ImportEmployee[],
   managers: ReadonlyMap<string, ImportManager>,
-  { filter, ...listArgs }: ImportEmployeeListArgs,
+  { filter, orderBy, ...pageArgs }: ImportEmployeeListArgs,
 ): Connection<ImportEmployee> {
+  // Import employees hold no custom field values to sort by.
+  if (orderBy?.field === "CUSTOM_FIELD") {
+    throw invalidInput([{ field: "orderBy.field", code: "invalid" }]);
+  }
   const search = parseSearch(filter?.search);
   const check = filter?.check ? parseCheckId(filter.check) : null;
   const shown = employees.filter(
@@ -128,9 +136,13 @@ function listEmployees(
       (search === null || matchesSearch(employee, search)) &&
       (check === null || isInCheck(employee, check, managers)),
   );
-  return paginate(listArgs, {
-    order: DEFAULT_ORDER,
-    keysetValues: IMPORT_EMPLOYEE_SORT_VALUES,
-    fetch: (query) => pageImportEmployees(shown, query),
-  });
+  const order = orderBy && { field: orderBy.field, direction: orderBy.direction };
+  return paginate(
+    { ...pageArgs, orderBy: order },
+    {
+      order: DEFAULT_ORDER,
+      keysetValues: IMPORT_EMPLOYEE_SORT_VALUES,
+      fetch: (query) => pageImportEmployees(shown, query),
+    },
+  );
 }

@@ -8,7 +8,7 @@ import type {
   RecordTypeRegistration,
   RecordTypeRegistry,
 } from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import { customFieldDefinitionRepository } from "../db";
@@ -40,6 +40,15 @@ export interface CustomFields {
   load: () => Promise<void>;
   /** The registry with each host's active fields among its editable fields and its person fields among its references. */
   addTo: (registry: RecordTypeRegistry) => RecordTypeRegistry;
+  /**
+   * The active fields of a record type the caller may read on records with these subjects, such
+   * as their read scope, in position order; none for no subjects.
+   */
+  readableCustomFields: (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    subjects: RecordScope,
+  ) => Promise<CustomField[]>;
   /** Every active field the caller may read on each of these records, empty ones included, in position order, by id; one query. */
   readValues: (
     ctx: SecurityContext,
@@ -147,6 +156,10 @@ export function createCustomFields({
               })
             : registration,
         ]),
+      ),
+    readableCustomFields: (_ctx, recordType, subjects) =>
+      Promise.resolve(
+        subjects === "none" || subjects.length === 0 ? [] : readableFields(activeOn(recordType)),
       ),
     readValues: async (ctx, recordType, ids) => {
       const fields = readableFields(activeOn(recordType));

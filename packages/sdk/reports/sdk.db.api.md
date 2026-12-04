@@ -146,7 +146,7 @@ export { min }
 export { ne }
 
 // @public
-export function nullsLast(text: SQL, descending: boolean): KeysetColumn[];
+export function nullsLast(value: SQL, descending: boolean, empty?: SQL): KeysetColumn[];
 
 export { numeric }
 

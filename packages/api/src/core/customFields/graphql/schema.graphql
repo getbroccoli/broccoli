@@ -48,3 +48,17 @@ input CustomFieldValueInput {
   "In the stored form of the field's type; null empties the field and leaving it out keeps the value."
   valueJson: JSON
 }
+
+"A list filter on one custom field: exactly one of `equalsJson` and `isEmpty` is set, not null; to match records without a value, use `isEmpty: true`."
+input CustomFieldFilter {
+  fieldId: ID!
+  "In the stored form of the field's type; matches records holding exactly this value, an inactive option included. A person who no longer exists matches no value."
+  equalsJson: JSON
+  "true matches records without a value, false those with one; a person who no longer exists is no value."
+  isEmpty: Boolean
+}
+
+type Query {
+  "The active custom fields on a record type the caller may read, in position order, whether listed as columns (`inList`) or not; each can filter and sort the list. Only `Employee` has them, any other type none."
+  customFields(on: String!): [CustomField!]!
+}
