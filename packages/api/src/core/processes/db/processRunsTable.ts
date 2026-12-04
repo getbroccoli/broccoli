@@ -1,5 +1,6 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   check,
   date,
   foreignKey,
@@ -164,9 +165,10 @@ export const runStepProgress = pgTable(
 );
 
 /**
- * One visit of a manual process's run to a step, in order from 1: a page step's result and values,
+ * One visit of a module process's run to a step, in order from 1: a page step's result and values,
  * none while open; an action step's `recordId` when its action created a record. The run and visit
- * number keep a result or action from being stored twice.
+ * number keep a result or action from being stored twice. A run keeps its steps here, never in
+ * step progress.
  */
 export const runVisits = pgTable(
   "process_run_visits",
@@ -177,6 +179,8 @@ export const runVisits = pgTable(
     result: text("result"),
     values: jsonb("values").$type<Record<string, string | null>>().notNull(),
     visitedAt: timestamp("visited_at", { withTimezone: true }).notNull(),
+    /** The task giving a page visit to its assignee; none for a page the person running the run sees at once. */
+    taskId: uuid("task_id").unique(),
   },
   (table) => [
     primaryKey({ columns: [table.runId, table.visit] }),
@@ -204,4 +208,9 @@ export function toRunStep({
 /** A step's result as its columns. */
 export function resultColumnsOf({ result }: Pick<RunStep, "result">) {
   return { resultCode: result?.code ?? null, resultComment: result?.comment ?? null };
+}
+
+/** Whether the run keeps its steps as visits, as a module process's run does from its first store; other runs keep step progress. */
+export function keepsVisits(runId: AnyPgColumn): SQL {
+  return sql`exists (select 1 from ${runVisits} where ${runVisits.runId} = ${runId})`;
 }

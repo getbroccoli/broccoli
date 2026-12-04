@@ -1,4 +1,4 @@
-import type { TriggeringEventRegistration } from "@broccoli/sdk/processes";
+import type { EventProcessTrigger, TriggeringEventRegistration } from "@broccoli/sdk/processes";
 
 import { type EventTrigger, FROM_EVENT, type ProcessDefinition } from "./processDefinition";
 
@@ -39,7 +39,10 @@ export function matchEventStarts<Event extends TriggerEvent>(
  * update's changed fields, matches when any of its items is listed.
  */
 export function matchDeclaredEventStarts<Event extends TriggerEvent>(
-  processes: readonly { processId: string; trigger: ProcessDefinition["trigger"] }[],
+  processes: readonly {
+    processId: string;
+    trigger: ProcessDefinition["trigger"] | EventProcessTrigger;
+  }[],
   events: readonly Event[],
   triggeringEvents: TriggeringEvents,
 ): EventStart<Event>[] {
@@ -47,7 +50,10 @@ export function matchDeclaredEventStarts<Event extends TriggerEvent>(
 }
 
 function matchStarts<Event extends TriggerEvent>(
-  processes: readonly { processId: string; trigger: ProcessDefinition["trigger"] }[],
+  processes: readonly {
+    processId: string;
+    trigger: ProcessDefinition["trigger"] | EventProcessTrigger;
+  }[],
   events: readonly Event[],
   triggeringEvents: TriggeringEvents,
   listsMatchAnyItem: boolean,
@@ -71,7 +77,7 @@ export function eventAboutRecord(
 }
 
 function isTriggeredBy(
-  trigger: EventTrigger,
+  trigger: Pick<EventTrigger, "event" | "when">,
   { type, payload }: TriggerEvent,
   listsMatchAnyItem: boolean,
 ): boolean {

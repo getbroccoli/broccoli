@@ -9,6 +9,8 @@ enum RecordChangeCauseKind {
 extend enum TaskType {
   "A process step's to-do; marking it done completes the step, and the run once every step is done."
   PROCESS_STEP_TO_DO
+  "A page of a module's process for its assignee; giving the page a result marks it done, and only that does."
+  PROCESS_PAGE_TO_DO
 }
 
 extend type Task {
@@ -52,6 +54,15 @@ type Query {
   manualProcesses: [ManualProcess!]!
   "A stored run of a manual process, for whoever started it and those who may read every process run; null otherwise."
   manualProcessRun(id: ID!): ManualProcessRun
+  "The page a task gives the signed-in person, while it is theirs to do; null otherwise."
+  taskPage(taskId: ID!): TaskPage
+}
+
+"A page of a process's run that a task gives its assignee."
+type TaskPage {
+  taskId: ID!
+  process: ManualProcess!
+  page: ScreenRunPage!
 }
 
 "A stored run of a manual process: stored with every visit so far once a result first runs an action, even one that changes no record, and kept after its module is turned off. It stays readable after its screen run is gone, but never goes on."
@@ -109,8 +120,10 @@ type ProcessesMutations {
   """
   Opens a manual process for the signed-in person and shows its first page, keeping the screen run
   in memory only: nothing is stored. Opening a 21st run drops the person's least recently used one.
+  A first page with an assignee is stored at once as their task instead: no page shows, and the
+  payload has the run's id as `endedScreenRunId`, with `nextTaskId` when the task is the person's.
   Not found for a process the build does not run, a record the person cannot read, or a record for a
-  process without a subject record type.
+  process without a subject record type; a conflict when nobody can take the first page.
   """
   startScreenRun(input: ScreenRunStartInput!): ScreenRunStartPayload!
   """
@@ -130,6 +143,22 @@ type ProcessesMutations {
   the request.
   """
   submitScreenRunResult(input: ScreenRunResultInput!): ScreenRunResultPayload!
+  """
+  The signed-in person's run again, as after a page refresh: their screen run still open, or a
+  stored run they started at its open visit when no task holds it; `waiting` while a task does,
+  with `nextTaskId` when that task is theirs; `endedScreenRunId` for a run that ended. Not found for
+  anyone else's run.
+  """
+  resumeScreenRun(input: ScreenRunResumeInput!): ScreenRunResumePayload!
+  """
+  The assignee of a page task gives its page a result: the task is done, the actions the result
+  leads to run with the assignee as the history's author, and the next page goes as a task to its
+  step's assignee, or back to the person who started the run when the step names none; all in one
+  transaction. `nextTaskId` is that task when it is the person's own. Not found for a task they do
+  not hold or that gives no page; a conflict for a page answered already or a next page nobody can
+  take; invalid input as for a screen run's result.
+  """
+  submitTaskPageResult(input: TaskPageResultInput!): TaskPageResultPayload!
   "Drops the signed-in person's screen run, cancelling it if stored; not found when it is gone, idle for a day, dropped for a newer one, or someone else's."
   closeScreenRun(input: ScreenRunCloseInput!): ScreenRunClosePayload!
 }
@@ -141,13 +170,17 @@ input ScreenRunStartInput {
   recordId: ID
 }
 
-"The opened screen run, or why it was not found."
+"The opened screen run, the run its first page's task holds, or why it was refused."
 type ScreenRunStartPayload {
   screenRun: ScreenRun
+  "The stored run, when its first page went to someone as a task."
+  endedScreenRunId: ID
+  "That task, when it is the person's own."
+  nextTaskId: ID
   error: ScreenRunStartError
 }
 
-union ScreenRunStartError = NotFoundError
+union ScreenRunStartError = NotFoundError | ConflictError
 
 "A run of a manual process that the server keeps in memory, where it goes on; a result that leads through an action step also stores it as a readable stored run. It ends on a result no step follows, when closed, after a day idle, when dropped for the person's newer runs, or when the server restarts."
 type ScreenRun {
@@ -183,8 +216,44 @@ input ScreenRunResultInput {
 type ScreenRunResultPayload {
   screenRun: ScreenRun
   endedScreenRunId: ID
+  "The task the next page became, when it is the person's own."
+  nextTaskId: ID
   error: ScreenRunResultError
 }
+
+input ScreenRunResumeInput {
+  id: ID!
+}
+
+"The run's page, or that it waits for a task, or the id of the run that ended; or why it was not found."
+type ScreenRunResumePayload {
+  screenRun: ScreenRun
+  waiting: Boolean!
+  nextTaskId: ID
+  endedScreenRunId: ID
+  error: ScreenRunResumeError
+}
+
+union ScreenRunResumeError = NotFoundError
+
+input TaskPageResultInput {
+  taskId: ID!
+  "The open visit's number, as its page came."
+  visit: Int!
+  "One of the results the visit's step offers."
+  result: String!
+  "The page's state when the result was given; the server reads the step's values from it."
+  stateJson: JSON!
+}
+
+"The task done and the task the next page became when it is the person's own, or why the result was refused."
+type TaskPageResultPayload {
+  task: Task
+  nextTaskId: ID
+  error: TaskPageResultError
+}
+
+union TaskPageResultError = NotFoundError | ConflictError | InvalidInputError
 
 union ScreenRunResultError = NotFoundError | ConflictError | InvalidInputError | UnavailableError
 

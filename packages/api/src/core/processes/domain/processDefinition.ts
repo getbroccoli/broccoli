@@ -149,7 +149,6 @@ export interface DayOffset {
   unit: keyof typeof OFFSET_LIMITS;
 }
 
-
 /** Reads a stored definition, refusing a shape, trigger, record type or step this code cannot run. */
 export function parseProcessDefinition(
   schemaVersion: number,

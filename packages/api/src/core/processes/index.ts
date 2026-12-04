@@ -29,6 +29,7 @@ export type {
   ProcessActions,
   ProcessService,
 } from "./app";
+import type { TaskService } from "../tasks";
 import type { BuiltInModuleManifest } from "../moduleManifest";
 export type { PeoplePort, RunSubject, WorkingCalendarsPort } from "./ports";
 export type { TriggeringEventRegistration, TriggeringEvents } from "./domain";
@@ -41,14 +42,16 @@ export function processesModule({
   logger,
   processes,
   manualProcesses,
+  tasks,
 }: Pick<ModuleDependencies, "logger"> & {
   processes: ProcessService;
   manualProcesses: ManualProcessService;
+  tasks: TaskService;
 }): BuiltInModuleManifest {
   return {
     name: "processes",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(processes, manualProcesses),
+    resolvers: createResolvers(processes, manualProcesses, tasks),
     jobs: {
       ...startDueRunsJob({ processes, logger }),
       ...cancelIdleRunsJob({ manualProcesses, logger }),
@@ -65,8 +68,11 @@ export function processesModule({
     },
     // A run follows its done tasks first, so the events that start runs see it settled.
     eventsBeforeCommit: async (tx, events) => {
+      // A page task is done only through its page, which answers its visit first.
+      await manualProcesses.refuseDonePageTasks(tx, events);
       await processes.completeStepsOfDoneTasks(tx, events);
       await processes.startRunsOnEvents(PrincipalSecurityContext.system(), tx, events);
+      await manualProcesses.startRunsOnEvents(PrincipalSecurityContext.system(), tx, events);
     },
   };
 }

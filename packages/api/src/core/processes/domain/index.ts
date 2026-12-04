@@ -1,6 +1,7 @@
 export {
   ASSIGNEE_NOTES,
   type AssigneeCandidates,
+  fieldsOfRule,
   recordEmployeeFields,
   resolveAssignee,
   type ResolvedAssignee,
@@ -68,14 +69,23 @@ export {
   type RegisteredActions,
   type ManualProcessModule,
 } from "./checkManualProcesses";
+export { openVisitOf } from "./plannedChange";
 export {
   createScreenRuns,
+  currentPageState,
+  handOffAtStart,
+  newScreenRun,
+  planResult,
   type CommittedOutcome,
   type OpenVisit,
   type PlannedChange,
+  type PlannedResult,
   type ResultOutcome,
+  type ScreenRun,
+  type ScreenRunStarter,
   type ScreenRuns,
   type StepValues,
+  type Visit,
 } from "./screenRuns";
 export { resolvedParam, selectedRecordTypeOf } from "./actionParams";
 export { actionVisitBytesOf } from "./pageValues";

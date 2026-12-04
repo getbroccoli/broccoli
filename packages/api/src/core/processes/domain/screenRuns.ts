@@ -25,9 +25,17 @@ export interface ScreenRuns {
    * result until it is committed or released. A refused result leaves the run as it was.
    */
   giveResult(userId: string, id: string, given: GivenResult): ResultOutcome;
+  /** The open visit of the user's run in memory; null when it is gone, idle for a day, someone else's or saving. */
+  currentVisit(userId: string, id: string): OpenVisit | null;
+  /**
+   * Opens a stored run again in memory at its open visit, the last of `run.visits`, as `start`
+   * opens a new one; it replaces the user's run of the same id.
+   */
+  resume(id: string, run: ScreenRun): OpenVisit;
   /**
    * Applies a planned change once its transaction committed: the visits it stored, the subject an
-   * action created, and the next page's visit, or the end of the run.
+   * action created, and the next page's visit, or the end of the run. A next page with an assignee
+   * went to them as a task, which ends the screen run.
    */
   commit(change: PlannedChange, created: ReadonlyMap<number, string>): CommittedOutcome;
   /** Lets the run take results again after its planned change was not stored. */
@@ -92,6 +100,22 @@ export type CommittedOutcome =
   | { outcome: "visit_opened"; visit: OpenVisit }
   | { outcome: "screen_run_ended"; screenRunId: string };
 
+/** What a result for a run's open visit does: refused, a move in memory, or a change to store. */
+export type PlannedResult =
+  | Exclude<
+      ResultOutcome,
+      {
+        outcome:
+          | "visit_opened"
+          | "screen_run_ended"
+          | "screen_run_not_found"
+          | "visit_not_open"
+          | "save_limit_reached";
+      }
+    >
+  | { outcome: "ends_unstored" }
+  | { outcome: "moves_unstored"; values: StepValues; retainedBytes: number; next: CheckedPageStep };
+
 /** A result to store: the visits it adds, the actions to run in order, and the page it leads to. */
 export interface PlannedChange {
   screenRunId: string;
@@ -111,6 +135,8 @@ export interface PlannedChange {
   steps: ReadonlyMap<string, CheckedStep>;
   /** The bytes the run may still keep once answered, for the records its actions create. */
   retainedBytesLeft: number;
+  /** The page task the result answers, which the change marks done; null for the starter's own screen. */
+  answeredTaskId: string | null;
 }
 
 /** A visit as stored: an answered page visit, an action visit, or the open page visit. */
@@ -195,31 +221,45 @@ export function createScreenRuns({
     run.visits.push({ number, step, result: null, values: {}, visitedAt: now() });
     return { screenRunId: id, number, step, state };
   };
+  // Beyond 20 open runs, the user's least recently used one goes.
+  const admit = ({ userId }: ScreenRunStarter, id: string) => {
+    dropIdle();
+    drop(id);
+    const ids = openByUser.get(userId);
+    if (ids && ids.size >= MAX_OPEN_SCREEN_RUNS_PER_USER) {
+      const evicted = ids.values().next().value!;
+      const { stored, planned } = open.get(evicted)!;
+      drop(evicted);
+      // One never stored, with no change on its way, has nothing to cancel.
+      if (stored || planned) onEvicted?.(evicted);
+    }
+  };
   return {
     start(starter, steps, subjectId) {
-      dropIdle();
-      const ids = openByUser.get(starter.userId);
-      if (ids && ids.size >= MAX_OPEN_SCREEN_RUNS_PER_USER) {
-        const evicted = ids.values().next().value!;
-        const { stored, planned } = open.get(evicted)!;
-        drop(evicted);
-        // One never stored, with no change on its way, has nothing to cancel.
-        if (stored || planned) onEvicted?.(evicted);
-      }
       const id = newId();
-      const run: ScreenRun = {
-        starter,
-        subjectId,
-        steps: new Map(steps.map((step) => [step.key, step])),
-        visits: [],
-        retainedBytes: 0,
-        usedAt: 0,
-        stored: false,
-        planned: false,
-        closing: false,
-      };
+      admit(starter, id);
+      const run = newScreenRun(starter, steps, subjectId, [], false);
       use(id, run);
       return openVisit(id, run, steps[0] as CheckedPageStep);
+    },
+    resume(id, run) {
+      admit(run.starter, id);
+      const last = run.visits.pop()!;
+      use(id, run);
+      return openVisit(id, run, last.step as CheckedPageStep);
+    },
+    currentVisit(userId, id) {
+      dropIdle();
+      const run = open.get(id);
+      if (run?.starter.userId !== userId || run.planned || run.closing) return null;
+      use(id, run);
+      const visit = openVisitOf(run);
+      return {
+        screenRunId: id,
+        number: visit.number,
+        step: visit.step,
+        state: currentPageState(run),
+      };
     },
     giveResult(userId, id, given) {
       dropIdle();
@@ -228,43 +268,29 @@ export function createScreenRuns({
       const visit = openVisitOf(run);
       if (run.planned || run.closing || given.visit !== visit.number)
         return { outcome: "visit_not_open" };
-      if (!Object.hasOwn(visit.step.next, given.result)) return { outcome: "result_not_offered" };
-      const actions = actionsAfter(run, visit.step.next[given.result]!);
-      const saving = actions.steps.length > 0;
-      const read = valuesOf(visit.step, given.state, canonicalId, saving);
-      if ("refused" in read) return read.refused;
-      const { values } = read;
-      if (!run.stored && actions.steps.length === 0 && actions.next === null) {
+      const planned = planResult(id, run, given, canonicalId, now());
+      if (planned.outcome === "ends_unstored") {
         drop(id);
         return { outcome: "screen_run_ended", screenRunId: id };
       }
-      const added = actions.steps.length + (actions.next ? 1 : 0);
-      if (visit.number + added > MAX_VISITS_PER_SCREEN_RUN)
-        return { outcome: "visit_limit_reached" };
-      // Counted whether the run goes on or ends: its stored visits keep the values either way.
-      const retainedBytes = run.retainedBytes + bytesOf(values);
-      if (retainedBytes > MAX_RETAINED_VALUE_BYTES) return { outcome: "value_limit_reached" };
-      if (!run.stored && actions.steps.length === 0) {
-        run.retainedBytes = retainedBytes;
-        Object.assign(visit, { result: given.result, values });
+      if (planned.outcome === "moves_unstored") {
+        run.retainedBytes = planned.retainedBytes;
+        Object.assign(visit, { result: given.result, values: planned.values });
         use(id, run);
-        return { outcome: "visit_opened", visit: openVisit(id, run, actions.next!) };
+        return { outcome: "visit_opened", visit: openVisit(id, run, planned.next) };
       }
-      const left = MAX_RETAINED_VALUE_BYTES - retainedBytes;
-      const change = plannedChange(id, run, { result: given.result, values, left, actions }, now());
-      const missing = missingFormValue(actions.steps, change.latestValues, run.steps);
-      if (missing !== null) return { outcome: "value_missing", value: missing };
+      if (planned.outcome !== "change_planned") return planned;
       const pending = pendingByUser.get(userId) ?? 0;
       if (pending >= MAX_PENDING_SAVES_PER_USER) return { outcome: "save_limit_reached" };
       pendingByUser.set(userId, pending + 1);
       run.planned = true;
-      return { outcome: "change_planned", change };
+      return planned;
     },
     commit(change, created) {
       settle(change);
       const run = open.get(change.screenRunId);
       // A run dropped meanwhile, as idle or crowded out, keeps what was stored all the same.
-      if (!run || !change.next) {
+      if (!run || !change.next || change.next.step.assignee) {
         drop(change.screenRunId);
         return { outcome: "screen_run_ended", screenRunId: change.screenRunId };
       }
@@ -342,6 +368,98 @@ export interface Visit {
   result: string | null;
   values: StepValues;
   visitedAt: Date;
+}
+
+/**
+ * What a result for the run's open visit does: a refusal; for a run not stored, ending it or
+ * moving on in memory; else the change to store, as every result of a stored run is, and one
+ * leading through actions or to a page another person sees as a task.
+ */
+export function planResult(
+  id: string,
+  run: ScreenRun,
+  given: GivenResult,
+  canonicalId: ScreenRunsDependencies["canonicalId"],
+  at: Date,
+): PlannedResult {
+  const visit = openVisitOf(run);
+  if (!Object.hasOwn(visit.step.next, given.result)) return { outcome: "result_not_offered" };
+  const actions = actionsAfter(run, visit.step.next[given.result]!);
+  const saving = actions.steps.length > 0 || actions.next?.assignee != null;
+  const read = valuesOf(visit.step, given.state, canonicalId, saving);
+  if ("refused" in read) return read.refused;
+  const { values } = read;
+  if (!run.stored && !saving && actions.next === null) return { outcome: "ends_unstored" };
+  const added = actions.steps.length + (actions.next ? 1 : 0);
+  if (visit.number + added > MAX_VISITS_PER_SCREEN_RUN) return { outcome: "visit_limit_reached" };
+  // Counted whether the run goes on or ends: its stored visits keep the values either way.
+  const retainedBytes = run.retainedBytes + bytesOf(values);
+  if (retainedBytes > MAX_RETAINED_VALUE_BYTES) return { outcome: "value_limit_reached" };
+  if (!run.stored && !saving) {
+    return { outcome: "moves_unstored", values, retainedBytes, next: actions.next! };
+  }
+  const left = MAX_RETAINED_VALUE_BYTES - retainedBytes;
+  const change = plannedChange(id, run, { result: given.result, values, left, actions }, at);
+  const missing = missingFormValue(actions.steps, change.latestValues, run.steps);
+  if (missing !== null) return { outcome: "value_missing", value: missing };
+  return { outcome: "change_planned", change };
+}
+
+/**
+ * A screen run of these steps: a new one without visits, or a stored one with its visits so far,
+ * the open one last.
+ */
+export function newScreenRun(
+  starter: ScreenRunStarter,
+  steps: readonly CheckedStep[] | ReadonlyMap<string, CheckedStep>,
+  subjectId: string | null,
+  visits: Visit[],
+  stored: boolean,
+): ScreenRun {
+  return {
+    starter,
+    subjectId,
+    steps:
+      steps instanceof Map
+        ? steps
+        : new Map((steps as CheckedStep[]).map((step) => [step.key, step])),
+    visits,
+    retainedBytes: visits.reduce((sum, { values }) => sum + bytesOf(values), 0),
+    usedAt: 0,
+    stored,
+    planned: false,
+    closing: false,
+  };
+}
+
+/**
+ * The change that starts a run on a page another person sees as a task: the run stored with only
+ * that page's visit open.
+ */
+export function handOffAtStart(
+  id: string,
+  starter: ScreenRunStarter,
+  steps: readonly CheckedStep[],
+  subjectId: string | null,
+): PlannedChange {
+  return {
+    screenRunId: id,
+    starter,
+    stored: false,
+    subjectId,
+    visits: [],
+    actions: [],
+    next: { visit: 1, step: steps[0] as CheckedPageStep },
+    latestValues: {},
+    steps: new Map(steps.map((step) => [step.key, step])),
+    retainedBytesLeft: MAX_RETAINED_VALUE_BYTES,
+    answeredTaskId: null,
+  };
+}
+
+/** The state the run's open visit's page starts with, from the visits before it. */
+export function currentPageState(run: ScreenRun): PageState {
+  return stateOf({ ...run, visits: run.visits.slice(0, -1) });
 }
 
 /** Each visited step's values come from its latest visit, as later visits overwrite earlier ones. */

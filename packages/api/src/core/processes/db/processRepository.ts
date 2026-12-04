@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, ne, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, not, type SQL, sql } from "drizzle-orm";
 import { ApplicationError } from "@broccoli/sdk";
 import { isUniqueViolation, ormOf, type Orm, type OrmTransaction, type Tx } from "@broccoli/sdk/db";
 import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
@@ -7,6 +7,7 @@ import { PROCESS_DEFINITION_SCHEMA_VERSION, ProcessRun, type ProcessRunFields } 
 import { processes, processVersions } from "./processesTable";
 import { type StoredVersion, VERSION_COLUMNS } from "./processVersionRepository";
 import {
+  keepsVisits,
   processRuns,
   resultColumnsOf,
   RUN_IN_PROGRESS_PER_RECORD,
@@ -63,6 +64,8 @@ export interface ProcessRepository {
    */
   insertRuns(runs: readonly NewRunRow[]): Promise<ProcessRunFields[]>;
   findRun(id: string): Promise<ProcessRunFields | null>;
+  /** The run, if it keeps step progress; null for none, or a module process's run, which keeps visits. */
+  findStepProgressRun(id: string): Promise<ProcessRunFields | null>;
   /** The run with its steps, locked until the transaction ends, so changes to it take turns. */
   lockRun(id: string): Promise<ProcessRun | null>;
   /**
@@ -198,6 +201,14 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
       return row ?? null;
     },
 
+    async findStepProgressRun(id) {
+      const [row] = await orm
+        .select()
+        .from(processRuns)
+        .where(and(eq(processRuns.id, id), not(keepsVisits(processRuns.id))));
+      return row ?? null;
+    },
+
     async lockRun(id) {
       const [row] = await orm
         .select()
@@ -258,8 +269,8 @@ export function processRepository(db: Orm | Tx): ProcessRepository {
         .where(
           and(
             eq(processRuns.status, "in_progress"),
-            // A manual process's runs end with their screen run, or the daily idle check.
-            ne(processRuns.startCause, "started_by_person"),
+            // A module process's runs keep visits, which end their own way.
+            not(keepsVisits(processRuns.id)),
           ),
         );
     },

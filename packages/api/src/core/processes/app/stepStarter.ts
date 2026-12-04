@@ -15,6 +15,7 @@ import {
   type ProcessRunFields,
   decideWaitingSteps,
   readStoredDefinition,
+  recordEmployeeFields,
   resolveAssignee,
   type RunStep,
   startReadySteps,
@@ -99,7 +100,7 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
         runs.map(({ subject, startDay, definition, record }) => ({
           subject,
           day: startDay,
-          definition,
+          employeeFields: recordEmployeeFields(definition),
           record,
         })),
       );
@@ -177,7 +178,7 @@ async function startReadyStepsOf(
   const subject = await readSubject(people, tx, run);
   const record = { recordType: run.recordType, recordId: run.recordId };
   const [candidates] = await readAssigneeCandidates({ people, recordTypes }, tx, [
-    { subject, day, definition, record },
+    { subject, day, employeeFields: recordEmployeeFields(definition), record },
   ]);
   const now = new Date();
   const next = startReadySteps(definition.steps, run.steps, assigneeFrom(candidates!), now);

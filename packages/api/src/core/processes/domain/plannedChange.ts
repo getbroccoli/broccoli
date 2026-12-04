@@ -61,6 +61,7 @@ export function plannedChange(
     latestValues: Object.fromEntries(answered.map(({ step, values }) => [step.key, values])),
     steps: run.steps,
     retainedBytesLeft: left,
+    answeredTaskId: null,
   };
 }
 

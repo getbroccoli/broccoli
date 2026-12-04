@@ -1,7 +1,7 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 
-import { type AssigneeCandidates, recordEmployeeFields, type ProcessDefinition } from "../domain";
+import type { AssigneeCandidates } from "../domain";
 import type { PeoplePort, RunSubject } from "../ports";
 import type { ProcessRecordTypes } from "./runStarter";
 
@@ -9,8 +9,8 @@ import type { ProcessRecordTypes } from "./runStarter";
 type RunRecord = { recordType: string; recordId: string };
 
 /**
- * For each run, its subject, its subject's manager on `day` and the owner, and its record's
- * employee fields when its steps name one.
+ * For each run, its subject, its subject's manager on `day` and the owner, and the record's
+ * employee fields its assignees name.
  */
 export async function readAssigneeCandidates(
   { people, recordTypes }: { people: PeoplePort; recordTypes: ProcessRecordTypes },
@@ -18,7 +18,7 @@ export async function readAssigneeCandidates(
   runs: readonly {
     subject: RunSubject | null;
     day: CalendarDate;
-    definition: ProcessDefinition;
+    employeeFields: readonly string[];
     record: RunRecord;
   }[],
 ): Promise<AssigneeCandidates[]> {
@@ -31,18 +31,13 @@ export async function readAssigneeCandidates(
     managersByDay.set(day, await people.readManagersOn(tx, { employeeIds, date: day }));
   }
   const candidates: AssigneeCandidates[] = [];
-  for (const { subject, day, definition, record } of runs) {
+  for (const { subject, day, employeeFields, record } of runs) {
     candidates.push({
       subject: subject?.id ?? null,
       subjects_manager: subject ? (managersByDay.get(day)!.get(subject.id) ?? null) : null,
       workspace_owner: owner,
       // shortcut: one read per run naming a record's employee, the others keep their batch; batch it when such bulk starts slow down.
-      record_employee: await readRecordEmployees(
-        recordTypes,
-        tx,
-        record,
-        recordEmployeeFields(definition),
-      ),
+      record_employee: await readRecordEmployees(recordTypes, tx, record, employeeFields),
     });
   }
   return candidates;

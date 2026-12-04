@@ -194,17 +194,23 @@ export function createModules(
     notifications.actions,
     ...optionalModules.flatMap((module) => (module.processActions ? [module.processActions] : [])),
   ]);
+  // The events that may start a process, registered by the modules that publish them.
+  const triggeringEvents = collectRegistrations<TriggeringEventRegistration>("triggering event", [
+    EMPLOYEE_TRIGGERING_EVENTS,
+    TASK_TRIGGERING_EVENTS,
+    APPROVAL_TRIGGERING_EVENTS,
+    ...optionalModules.flatMap((module) =>
+      module.triggeringEvents ? [module.triggeringEvents] : [],
+    ),
+  ]);
+  const people = createPeopleAdapter({ employees });
   const processes = createProcessService({
     ...core,
     tasks,
-    people: createPeopleAdapter({ employees }),
+    people,
     workingCalendars: createWorkingCalendarsAdapter({ employees, bankHolidays }),
     recordTypes: recordTypesWithFields,
-    triggeringEvents: collectRegistrations<TriggeringEventRegistration>("triggering event", [
-      EMPLOYEE_TRIGGERING_EVENTS,
-      TASK_TRIGGERING_EVENTS,
-      APPROVAL_TRIGGERING_EVENTS,
-    ]),
+    triggeringEvents,
     findQueuedVersionIds: (tx) =>
       findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     actions,
@@ -212,9 +218,12 @@ export function createModules(
   // After the ports, so a page's record list meets only well-formed ones.
   const manualProcesses = createManualProcessService({
     ...core,
-    processes: checkManualProcesses(moduleDeclarations, actions),
+    processes: checkManualProcesses(moduleDeclarations, actions, triggeringEvents),
     actions,
     employees,
+    tasks,
+    people,
+    triggeringEvents,
     recordTypes: () => allRecordTypes,
   });
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
@@ -284,7 +293,7 @@ export function createModules(
     }),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
-    processesModule({ logger: core.logger, processes, manualProcesses }),
+    processesModule({ logger: core.logger, processes, manualProcesses, tasks }),
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
     customFieldsManifest(customFields),

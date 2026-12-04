@@ -2,6 +2,7 @@ import { satisfies } from "semver";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
 import type {
   AssigneeRule,
+  EventProcessDeclaration,
   EventProcessTrigger,
   ManualLayout,
   ManualTrigger,
@@ -192,10 +193,9 @@ interface ProcessReach {
 
 function processProblem(process: ProcessDeclaration, reach: ProcessReach): string | null {
   const { trigger, subject, steps } = process;
-  const triggerProblem =
-    trigger.kind === "manual"
-      ? manualTriggerProblem(trigger)
-      : eventTriggerProblem(trigger, process.subject, reach.triggeringEvents);
+  const triggerProblem = isEventProcess(process)
+    ? eventTriggerProblem(process.trigger, process.subject, reach.triggeringEvents)
+    : manualTriggerProblem(process.trigger);
   if (triggerProblem) return triggerProblem;
   if (steps.length === 0) return "has no steps";
   const graphProblem = stepGraphProblem(steps);
@@ -214,6 +214,10 @@ function processProblem(process: ProcessDeclaration, reach: ProcessReach): strin
     return `names subject record type ${subject.recordType}, ${UNREACHED}`;
   }
   return null;
+}
+
+function isEventProcess(process: ProcessDeclaration): process is EventProcessDeclaration {
+  return process.trigger.kind === "on_event";
 }
 
 function manualTriggerProblem(trigger: ManualTrigger): string | null {
