@@ -123,6 +123,43 @@ test.for([
   },
 );
 
+test.for(["other_example", undefined] as const)(
+  "rolls back an action returning an example record when it declares creates %s",
+  async (creates, { orm, seed }) => {
+    const person = await screenRunPerson(orm, seed);
+    const run = screenRunProcess(orm, person, {
+      changes: [createStep],
+      actions: {
+        "test.create": {
+          creates,
+          params: z.object({}),
+          run: async (_, tx, { author, cause }) => {
+            await recordHistory.append(author, tx, {
+              recordType: "example",
+              operation: "CREATED",
+              cause,
+              records: [EXAMPLE_RECORD],
+            });
+            return { createdRecord: { recordType: "example", recordId: EXAMPLE_RECORD.recordId } };
+          },
+        },
+      },
+    });
+    const id = await run.openReview(person.user!.employeeId);
+    await expect
+      .soft(run.answer(id, 2, "save"))
+      .rejects.toThrow(
+        new Error(
+          `Action test.create returned a example record, but declares that it creates ${creates ?? "none"}.`,
+        ),
+      );
+    expect.soft(await processRepository(orm).findRun(id)).toBeNull();
+    expect((await recordHistory.read(orm, "example", EXAMPLE_RECORD.recordId, {})).edges).toEqual(
+      [],
+    );
+  },
+);
+
 test("passes the record id created by a step named __proto__ to the next action", async ({
   orm,
   seed,

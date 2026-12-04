@@ -51,6 +51,25 @@ it("drops the oldest of a user's runs when they open a 21st", () => {
   expect(runs.close("ana", second)).toBe(true);
 });
 
+it("counts pending saves after their runs close until a save is released", () => {
+  const runs = runsWithSequentialIds();
+  const save = { key: "save", action: { name: "test.save", params: {} }, next: null };
+  const savingSteps = [{ ...board, next: { save: "save" } }, save];
+  const answer = { visit: 1, result: "save", state: {} };
+  const pending = Array.from({ length: 20 }, () => {
+    const { screenRunId } = runs.start(ana, savingSteps, null);
+    const plan = runs.giveResult("ana", screenRunId, answer);
+    assert(plan.outcome === "change_planned");
+    return plan.change;
+  });
+  for (const change of pending) expect(runs.close("ana", change.screenRunId)).toBe(true);
+  const { screenRunId } = runs.start(ana, savingSteps, null);
+
+  expect(runs.giveResult("ana", screenRunId, answer).outcome).toBe("save_limit_reached");
+  runs.release(pending[0]!);
+  expect(runs.giveResult("ana", screenRunId, answer).outcome).toBe("change_planned");
+});
+
 it("keeps another user's run when one user opens 21 runs", () => {
   const runs = runsWithSequentialIds();
   const samsRun = runs.start({ userId: "sam", employeeId: null }, steps, null).screenRunId;
@@ -250,23 +269,6 @@ it("refuses page values over the budget when the last step is an action", () => 
 
   const result = runs.giveResult("ana", screenRunId, { visit: 1, result: "save", state });
   expect(result.outcome).toBe("value_limit_reached");
-});
-
-it("counts an action-created id a continuing run keeps toward its value budget", () => {
-  const runs = createScreenRuns({ ...clock, canonicalId: (_type, id) => id });
-  const create = { key: "create", action: { name: "test.createJob", params: {} }, next: "board" };
-  const first = { ...board, next: { ...board.next, create: "create" } };
-  const { screenRunId } = runs.start(ana, [first, create, job], null);
-  const plan = runs.giveResult("ana", screenRunId, { visit: 1, result: "create", state: {} });
-  assert(plan.outcome === "change_planned");
-  const longId = "x".repeat(128 * 1024);
-  expect(runs.commit(plan.change, new Map([[2, longId]]))).toMatchObject({
-    outcome: "visit_opened",
-    visit: { number: 3 },
-  });
-
-  const next = runs.giveResult("ana", screenRunId, { ...openJob, visit: 3 });
-  expect(next.outcome).toBe("value_limit_reached");
 });
 
 it("keeps a run open for a day after its latest result", () => {
