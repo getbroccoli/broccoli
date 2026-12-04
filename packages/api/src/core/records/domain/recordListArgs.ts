@@ -1,0 +1,144 @@
+import { type FieldError, invalidInput, parseUuid } from "@broccoli/sdk";
+import { parseCalendarDate } from "@broccoli/sdk/dates";
+import type { FieldDescription, RecordCondition, RecordListArgs } from "@broccoli/sdk/records";
+
+/** A filter on one field as a client sends it; exactly one operator, or `fromJson` and `toJson` together. */
+export interface RecordFieldFilterInput {
+  field: string;
+  equalsJson?: unknown;
+  inJson?: readonly unknown[] | null;
+  isEmpty?: boolean | null;
+  fromJson?: unknown;
+  toJson?: unknown;
+  contains?: string | null;
+  isMe?: boolean | null;
+}
+
+/** A list's filters, title search and order as a client sends them. */
+export interface RecordListInput {
+  filter?: readonly RecordFieldFilterInput[] | null;
+  titleContains?: string | null;
+  order?: { field: string; direction: "ASC" | "DESC" } | null;
+}
+
+/** The caller's own employee, for `isMe`, and how a link field's target type reads a record id. */
+export interface RecordListParsing {
+  employeeId: string | null;
+  canonicalId(recordType: string, id: string): string | null;
+}
+
+/** The most filters one list takes. */
+const MAX_FILTERS = 20;
+
+/** The most values one `inJson` takes. */
+const MAX_IN_VALUES = 100;
+
+/** The longest text a filter or title search takes, as a text field holds at most. */
+const MAX_TEXT_LENGTH = 1000;
+
+/**
+ * The filters, title search and order checked against the port's fields, values in their kind's
+ * stored form, `isMe` as the caller's employee. Refuses, naming the field, a filter on a field not
+ * marked filterable, an order on one not marked sortable, and an operator or value the field's kind
+ * does not take; more than 20 filters before checking any.
+ */
+export function parseRecordListArgs(
+  fields: readonly FieldDescription[],
+  { filter, titleContains, order }: RecordListInput,
+  parsing: RecordListParsing,
+): Pick<RecordListArgs, "filter" | "titleContains" | "order"> {
+  if (filter && filter.length > MAX_FILTERS) {
+    throw invalidInput([{ field: "filter", code: "too_many" }]);
+  }
+  const errors: FieldError[] = [];
+  const conditions = (filter ?? []).flatMap((input) => {
+    const field = fields.find(({ name }) => name === input.field);
+    if (!field?.filterable) {
+      errors.push({ field: `filter.${input.field}`, code: "not_filterable" });
+      return [];
+    }
+    const condition = conditionOf(field, input, parsing);
+    if (!condition) errors.push({ field: `filter.${input.field}`, code: "invalid" });
+    return condition ? [condition] : [];
+  });
+  if (titleContains && titleContains.length > MAX_TEXT_LENGTH) {
+    errors.push({ field: "titleContains", code: "invalid" });
+  }
+  if (order && !fields.some(({ name, sortable }) => name === order.field && sortable)) {
+    errors.push({ field: `order.${order.field}`, code: "not_sortable" });
+  }
+  if (errors.length > 0) throw invalidInput(errors);
+  return {
+    filter: conditions,
+    titleContains: titleContains ?? undefined,
+    order: order ?? undefined,
+  };
+}
+
+/** The filter's one condition with its values parsed, or null when the field's kind refuses it. */
+function conditionOf(
+  field: FieldDescription,
+  { field: name, ...operators }: RecordFieldFilterInput,
+  parsing: RecordListParsing,
+): RecordCondition | null {
+  const present = Object.entries(operators).filter(([, value]) => value !== null && value !== undefined);
+  const keys = present.map(([key]) => key).sort();
+  const isRange = keys.every((key) => key === "fromJson" || key === "toJson");
+  if (keys.length === 0 || (keys.length > 1 && !isRange)) return null;
+  const parse = (value: unknown) => storedValue(field, value, parsing);
+  if (isRange) {
+    if (field.kind !== "number" && field.kind !== "date") return null;
+    // A number or date field's stored value is a number or a `YYYY-MM-DD` string.
+    const bound = (value: unknown) =>
+      value === null || value === undefined ? null : (parse(value) as number | string | undefined);
+    const [from, to] = [bound(operators.fromJson), bound(operators.toJson)];
+    if (from === undefined || to === undefined) return null;
+    return { field: name, from, to };
+  }
+  switch (keys[0]) {
+    case "equalsJson": {
+      const equals = parse(operators.equalsJson);
+      return equals === undefined ? null : { field: name, equals };
+    }
+    case "inJson": {
+      const values = operators.inJson!.map(parse);
+      if (values.length > MAX_IN_VALUES || values.includes(undefined)) return null;
+      return { field: name, in: values };
+    }
+    case "isEmpty":
+      return { field: name, isEmpty: operators.isEmpty! };
+    case "contains":
+      return field.kind === "text" && operators.contains!.length <= MAX_TEXT_LENGTH
+        ? { field: name, contains: operators.contains! }
+        : null;
+    case "isMe":
+      if (field.kind !== "person" || !operators.isMe) return null;
+      return { field: name, in: parsing.employeeId ? [parsing.employeeId] : [] };
+    default:
+      return null;
+  }
+}
+
+/** The value in the field's stored form, or undefined when its kind refuses it. */
+function storedValue(
+  field: FieldDescription,
+  value: unknown,
+  { canonicalId }: RecordListParsing,
+): unknown {
+  switch (field.kind) {
+    case "text":
+      return typeof value === "string" && value.length <= MAX_TEXT_LENGTH ? value : undefined;
+    case "number":
+      return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+    case "date":
+      return typeof value === "string" ? parseCalendarDate(value) : undefined;
+    case "boolean":
+      return typeof value === "boolean" ? value : undefined;
+    case "choice":
+      return field.options?.some(({ id }) => id === value) ? value : undefined;
+    case "person":
+      return typeof value === "string" ? (parseUuid(value) ?? undefined) : undefined;
+    case "link":
+      return typeof value === "string" ? (canonicalId(field.to!, value) ?? undefined) : undefined;
+  }
+}

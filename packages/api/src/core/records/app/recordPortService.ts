@@ -1,9 +1,8 @@
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import type { Connection } from "@broccoli/sdk/db";
+import type { Connection, PageArgs } from "@broccoli/sdk/db";
 import type {
   FieldDescription,
   PortRecord,
-  RecordListArgs,
   RecordPort,
   RecordType,
   RecordTypeRegistration,
@@ -11,21 +10,27 @@ import type {
 } from "@broccoli/sdk/records";
 import type { PermissionObject, SecurityContext } from "@broccoli/sdk/security";
 
-import { permissionObjectOf, registrationOf } from "../domain";
+import {
+  parseRecordListArgs,
+  permissionObjectOf,
+  type RecordListInput,
+  registrationOf,
+} from "../domain";
 
 /** Lists and reads the records of every record type that offers the port, as the caller may read them. */
 export interface RecordPortService {
   /** The ported record types the caller has a read grant on. */
   listRecordTypes: (ctx: SecurityContext) => Promise<RecordTypeDescription[]>;
   /**
-   * One page of a type's records the caller may read, with only `fields` among their values when
-   * given. Refuses with FORBIDDEN a type without a port or any read grant, a page over 100 and an
-   * unknown field as invalid input.
+   * One page of a type's records the caller may read that meet the filters, in the order asked,
+   * with only `fields` among their values when given. Refuses with FORBIDDEN a type without a port
+   * or any read grant, and as invalid input a page over 100, an unknown field, and a filter or
+   * order the port's fields do not allow.
    */
   listRecords: (
     ctx: SecurityContext,
     recordType: RecordType,
-    args: RecordListArgs & { fields?: readonly string[] | null },
+    args: PageArgs & RecordListInput & { fields?: readonly string[] | null },
   ) => Promise<Connection<RecordRow>>;
   /** The records among these ids the caller may read, in their order; refuses as `listRecords`. */
   readRecordsByIds: (
@@ -70,13 +75,22 @@ export function createRecordPortService(registry: RecordTypeRegistry): RecordPor
         .filter((_, index) => readable[index])
         .map(({ recordType, registration }) => descriptionOf(recordType, registration.port!));
     },
-    listRecords: async (ctx, recordType, { fields, ...page }) => {
+    listRecords: async (ctx, recordType, { fields, filter, titleContains, order, ...page }) => {
       const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
       if (page.first !== undefined && (page.first < 1 || page.first > PAGE_SIZE_MAX)) {
         throw invalidInput([{ field: "first", code: "out_of_range" }]);
       }
       const shown = shownFields(port, fields);
-      const { edges, pageInfo } = await port.list(ctx, page);
+      const checked = parseRecordListArgs(
+        port.fields,
+        { filter, titleContains, order },
+        {
+          employeeId: ctx.user?.employeeId ?? null,
+          // The port check made every link reach a registered type.
+          canonicalId: (type, id) => registrationOf(registry, type as RecordType)!.canonicalId(id),
+        },
+      );
+      const { edges, pageInfo } = await port.list(ctx, { ...page, ...checked });
       return {
         edges: edges.map(({ cursor, node }) => ({ cursor, node: rowOf(recordType, node, shown) })),
         pageInfo,

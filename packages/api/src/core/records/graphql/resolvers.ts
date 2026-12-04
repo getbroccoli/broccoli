@@ -67,11 +67,10 @@ export function createResolvers(
           changingNoneOf: filter.changingNoneOf ?? undefined,
         }),
       recordTypes: (_parent, _args, context) => port.listRecordTypes(context.getActor()),
-      records: (_parent, { recordType, fields, first, after }, context) =>
+      records: (_parent, { recordType, first, ...args }, context) =>
         port.listRecords(context.getActor(), readableType(recordType), {
-          fields,
+          ...args,
           first: first ?? undefined,
-          after,
         }),
       recordsByIds: (_parent, { recordType, ids, fields }, context) =>
         port.readRecordsByIds(context.getActor(), readableType(recordType), ids, fields),
