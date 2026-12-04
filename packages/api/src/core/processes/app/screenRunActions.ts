@@ -5,10 +5,9 @@ import type {
   ProcessActionResult,
   ProcessActionRun,
 } from "@broccoli/sdk/processes";
-import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
-import { createRecordPortService } from "../../records";
 import { manualRunRepository } from "../db";
 import {
   type CheckedActionStep,
@@ -18,6 +17,7 @@ import {
   selectedRecordTypeOf,
   type StepValues,
 } from "../domain";
+import { readableIds } from "./readableSelections";
 import { subjectOf } from "./storedRuns";
 
 /** Runs the actions a screen run's change gives, after checking the records it selects. */
@@ -163,28 +163,10 @@ async function checkSelections(
     }
   }
   for (const [recordType, ids] of selected) {
-    if (!(await allReadable(ctx, recordTypes(), recordType, [...ids]))) {
+    if ((await readableIds(ctx, recordTypes(), recordType, [...ids])).size !== ids.size) {
       throw new ApplicationError("INVALID_INPUT", "A value is not an id of its record type.", [
         { field: "stateJson", code: "invalid_value" },
       ]);
     }
-  }
-}
-
-/** Whether the person can read every one of these records, read in one go. */
-async function allReadable(
-  ctx: SecurityContext,
-  registry: RecordTypeRegistry,
-  recordType: string,
-  ids: string[],
-): Promise<boolean> {
-  try {
-    const port = createRecordPortService(registry);
-    const rows = await port.readRecordsByIds(ctx, recordType as RecordType, ids, []);
-    return rows.length === ids.length;
-  } catch (error) {
-    // Without any read grant on the type, the record is as unknown as a missing one.
-    if (error instanceof ApplicationError && error.code === "FORBIDDEN") return false;
-    throw error;
   }
 }

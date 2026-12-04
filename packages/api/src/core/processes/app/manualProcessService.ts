@@ -26,6 +26,7 @@ import type {
   ScreenRunToResume,
 } from "./manualProcessTypes";
 import { readOwnTask } from "./pageTasks";
+import { readableState } from "./readableSelections";
 import { createPageTaskService, type PageTaskService } from "./pageTaskService";
 import { createScreenRunChanges } from "./screenRunChanges";
 import { createScreenRunStore } from "./screenRunStore";
@@ -246,7 +247,8 @@ export function createManualProcessService(
         { screenRunId: runId, visit: visit.number, stepKey: visit.step.key },
         "Screen run resumed",
       );
-      return { ...RESUMED, screenRun: opened(visit) };
+      const state = await readableState(ctx, recordTypes(), run.steps, visit.state);
+      return { ...RESUMED, screenRun: opened({ ...visit, state }) };
     },
     closeScreenRun: async (ctx, id) => {
       await changes.close(signedInUserId(ctx), id);

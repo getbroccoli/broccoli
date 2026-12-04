@@ -76,6 +76,7 @@ export {
   newScreenRun,
   type CommittedOutcome,
   type OpenVisit,
+  type PageState,
   type PlannedChange,
   type ResultOutcome,
   type ScreenRun,

@@ -1,6 +1,7 @@
 import { ApplicationError, type Logger, parseUuid } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { PublishedEvent } from "@broccoli/sdk/events";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { TaskService } from "../../tasks";
@@ -19,6 +20,7 @@ import {
 import type { StoredManualRun } from "../db";
 import type { OpenedScreenRun, TaskPage, TaskPageMove, TaskPageResult } from "./manualProcessTypes";
 import { readOwnTask } from "./pageTasks";
+import { readableState } from "./readableSelections";
 import type { ScreenRunStore, StoredChange } from "./screenRunStore";
 import {
   countedSave,
@@ -66,6 +68,7 @@ export interface PageTaskServiceDependencies {
   byId: ReadonlyMap<string, CheckedManualProcess>;
   canonicalId: (recordType: string, id: string) => string | null;
   pageOf: (step: CheckedPageStep, visit: number, state: unknown) => OpenedScreenRun["page"];
+  recordTypes: () => RecordTypeRegistry;
   /** The open screen runs, which count a person's saves on their way. */
   screenRuns: ScreenRuns;
   logger: Logger;
@@ -74,17 +77,22 @@ export interface PageTaskServiceDependencies {
 }
 
 export function createPageTaskService(dependencies: PageTaskServiceDependencies): PageTaskService {
-  const { store, byId, pageOf, logger } = dependencies;
+  const { store, byId, pageOf, recordTypes, logger } = dependencies;
   const taskRun = (ctx: SecurityContext, taskId: string) => readTaskRun(dependencies, ctx, taskId);
   return {
     readTaskPage: async (ctx, taskId) => {
       const found = await taskRun(ctx, taskId);
       if (found.found !== "open") return null;
       const open = openVisitOf(found.run);
+      const state = currentPageState(found.run);
       return {
         taskId,
         process: manualProcessOf(found.process),
-        page: pageOf(open.step, open.number, currentPageState(found.run)),
+        page: pageOf(
+          open.step,
+          open.number,
+          await readableState(ctx, recordTypes(), found.run.steps, state),
+        ),
       };
     },
     submitTaskPageResult: async (ctx, given) => {
