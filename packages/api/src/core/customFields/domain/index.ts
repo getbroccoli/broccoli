@@ -12,3 +12,4 @@ export { parseFilters, parseOrderField } from "./customFieldFilter";
 // Public types.
 export type { CustomField, CustomFieldHosts, DeclaringModule } from "./customField";
 export type { CustomFieldCondition, CustomFieldFilterInput } from "./customFieldFilter";
+export type { ProcessFieldUses } from "./definitionChanges";

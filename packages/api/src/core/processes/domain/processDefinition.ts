@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { TaskResultForm } from "@broccoli/sdk/tasks";
 
+import { refuseUnlistedEmployeeFields } from "./recordFields";
 import { definitionSchema, STEP_JOINS } from "./definitionSchema";
 
 /** The shape of `process_versions.definition` this code reads; a migration moves older shapes on. */
@@ -195,18 +196,6 @@ export function readStoredDefinition(
   return definitionSchema.parse(definition);
 }
 
-/**
- * The record fields a stored definition names: its trigger's date field, and the employee fields of
- * its task steps' assignees, fallbacks included, and of its actions' params, such as a recipient.
- */
-export function recordFieldsNamedBy(
-  { trigger, steps }: StoredProcessDefinition,
-  actions: ActionCatalog,
-): string[] {
-  const dates = trigger.kind === "on_record_date" ? [trigger.dateField] : [];
-  return [...new Set([...dates, ...steps.flatMap((step) => employeeFieldsOf(step, actions))])];
-}
-
 /** The task steps among these, in their order. */
 export function taskStepsOf(steps: readonly ProcessStep[]): TaskStep[] {
   return steps.flatMap((step) => (step.kind === "task" ? [step] : []));
@@ -263,39 +252,6 @@ function refuseUnregisteredRecord(
   ) {
     throw new Error(`Record type ${trigger.recordType} has no date field ${trigger.dateField}.`);
   }
-}
-
-/**
- * Refuses an assignee, fallbacks included, or action naming an employee field one of its record
- * types does not list; a process from an event knows its record types only when its `when` lists them.
- */
-function refuseUnlistedEmployeeFields(
-  { subject, trigger, steps }: ProcessDefinition,
-  catalog: ProcessCatalog,
-): void {
-  const types =
-    subject.recordType === FROM_EVENT ? eventRecordTypes(trigger, catalog) : [subject.recordType];
-  for (const field of steps.flatMap((step) => employeeFieldsOf(step, catalog.actions))) {
-    if (!types) {
-      throw new Error(`A process on its event's record cannot name employee field ${field}.`);
-    }
-    const unlisted = types.find(
-      (type) => !catalog.recordTypes[type]?.employeeFields?.includes(field),
-    );
-    if (unlisted !== undefined)
-      throw new Error(`Record type ${unlisted} has no employee field ${field}.`);
-  }
-}
-
-/** The record types an event trigger's `when` limits its records to; null when it does not. */
-function eventRecordTypes(
-  trigger: ProcessDefinition["trigger"],
-  { triggeringEvents }: ProcessCatalog,
-): string[] | null {
-  if (trigger.kind !== "on_event" || !trigger.when || !("in" in trigger.when)) return null;
-  const { field, in: values } = trigger.when;
-  if (field !== triggeringEvents[trigger.event]?.recordTypeField) return null;
-  return values.flatMap((value) => value ?? []);
 }
 
 function refuseSubjectOtherThanTrigger(
@@ -400,19 +356,4 @@ function refuseUnknownSchemaVersion(schemaVersion: number): void {
   if (schemaVersion !== PROCESS_DEFINITION_SCHEMA_VERSION) {
     throw new Error(`Process definition schema version ${schemaVersion} is not known.`);
   }
-}
-
-/** The record's employee fields a step names: its assignee's and fallbacks', or its action's. */
-function employeeFieldsOf(
-  step: StoredProcessDefinition["steps"][number],
-  actions: ActionCatalog,
-): string[] {
-  if (step.kind === "action") {
-    return actions[step.action.name]?.employeeFieldsOf?.(step.action.params) ?? [];
-  }
-  const fields: string[] = [];
-  for (let rule = step.task.assignee as AssigneeRule | undefined; rule; rule = rule.otherwise) {
-    if (rule.kind === "record_employee") fields.push(rule.field);
-  }
-  return fields;
 }

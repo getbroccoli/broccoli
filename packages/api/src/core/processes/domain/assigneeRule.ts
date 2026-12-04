@@ -38,11 +38,12 @@ export function resolveAssignee(
 }
 
 /** Whether a task step's assignee, or one of its fallbacks, is an employee field of the record. */
-export function namesRecordEmployee({ steps }: ProcessDefinition): boolean {
-  return taskStepsOf(steps).some(({ task }) => {
+export function recordEmployeeFields({ steps }: ProcessDefinition): string[] {
+  return taskStepsOf(steps).flatMap(({ task }) => {
+    const fields: string[] = [];
     for (let rule: AssigneeRule | undefined = task.assignee; rule; rule = rule.otherwise) {
-      if (rule.kind === "record_employee") return true;
+      if (rule.kind === "record_employee") fields.push(rule.field);
     }
-    return false;
+    return fields;
   });
 }

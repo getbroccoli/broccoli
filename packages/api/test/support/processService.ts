@@ -10,7 +10,7 @@ import {
 } from "../../src/core/approvals";
 import { createBeforeCommitBus, transactor } from "../../src/core/db";
 import { createEventBus } from "../../src/core/events";
-import { findPendingJobs } from "../../src/core/jobs";
+import { findPendingJobValues } from "../../src/core/jobs";
 import { createLogger } from "../../src/core/logger";
 import {
   createProcessService,
@@ -73,7 +73,8 @@ export function processService(
       EMPLOYEE_TRIGGERING_EVENTS,
       TASK_TRIGGERING_EVENTS,
     ]),
-    findQueuedStarts: (tx) => findPendingJobs(tx, "processes.startRunsAfterCommit"),
+    findQueuedVersionIds: (tx) =>
+      findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     now: () => new Date(`${today()}T12:00:00Z`),
   });
 }

@@ -55,8 +55,11 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
       },
       // Custom fields add their date fields to these; core merges them in.
       dateFields: ["startDate"],
-      findByDateBetween: (tx, { field, from, until, recordIds }) => {
+      findByDateBetween: async (tx, { field, from, until, recordIds }) => {
         const ids = recordIds?.flatMap((id) => parseUuid(id) ?? []);
+        // Holds back employee writes, which lock employments first, so a targeted read and what
+        // the run reads next agree; a process lock taken before it orders like a reset's.
+        if (ids) await employmentRepository(tx).lockForReads();
         return field === "startDate"
           ? employmentRepository(tx).findStartingBetween(from, until, ids)
           : employeeFieldValuesRepository(tx).findDatesBetween(field, { from, until, ids });

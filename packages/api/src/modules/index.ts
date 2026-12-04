@@ -17,7 +17,7 @@ import {
   createPasswordResetEmailService,
 } from "../core/instance";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
-import { findPendingJobs } from "../core/jobs";
+import { findPendingJobValues } from "../core/jobs";
 import type { MigrationJournal } from "../core/db";
 import type { Deployment } from "../core/env";
 import { type BuiltInModuleManifest, type Modules, startOrder } from "../core/moduleManifest";
@@ -216,7 +216,8 @@ export function createModules(
       TASK_TRIGGERING_EVENTS,
       APPROVAL_TRIGGERING_EVENTS,
     ]),
-    findQueuedStarts: (tx) => findPendingJobs(tx, "processes.startRunsAfterCommit"),
+    findQueuedVersionIds: (tx) =>
+      findPendingJobValues(tx, "processes.startRunsAfterCommit", "versionId"),
     // The actions process steps may run, registered by the modules that own them.
     actions: collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
       notifications.actions,

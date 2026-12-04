@@ -59,7 +59,7 @@ export interface RecordProcessCapabilities {
   dateFields?: readonly string[];
   /**
    * The records whose `field`, one of `dateFields`, falls between these days, inclusive: id → date.
-   * Given `recordIds`, only those, held so their custom fields cannot change before `tx` ends.
+   * Given `recordIds`, only those, held so they cannot change before `tx` ends.
    */
   findByDateBetween?(
     tx: Tx,
@@ -72,8 +72,15 @@ export interface RecordProcessCapabilities {
   ): Promise<Map<string, CalendarDate>>;
   /** The employee fields a step may name, such as a task's "assignee"; none when absent. */
   employeeFields?: readonly string[];
-  /** The record's employee fields as they are now, by field, null when empty; null when it is gone. */
-  readEmployees?(tx: Tx, id: string): Promise<Record<string, string | null> | null>;
+  /**
+   * The record's employee fields as they are now, by field, null when empty; null when it is gone.
+   * Given `fields`, it may leave out the others.
+   */
+  readEmployees?(
+    tx: Tx,
+    id: string,
+    fields?: readonly string[],
+  ): Promise<Record<string, string | null> | null>;
 }
 
 interface ScopedReading {

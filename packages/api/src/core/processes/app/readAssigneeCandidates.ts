@@ -1,7 +1,7 @@
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 
-import { type AssigneeCandidates, namesRecordEmployee, type ProcessDefinition } from "../domain";
+import { type AssigneeCandidates, recordEmployeeFields, type ProcessDefinition } from "../domain";
 import type { PeoplePort, RunSubject } from "../ports";
 import type { ProcessRecordTypes } from "./runStarter";
 
@@ -37,9 +37,12 @@ export async function readAssigneeCandidates(
       subjects_manager: subject ? (managersByDay.get(day)!.get(subject.id) ?? null) : null,
       workspace_owner: owner,
       // shortcut: one read per run naming a record's employee, the others keep their batch; batch it when such bulk starts slow down.
-      record_employee: namesRecordEmployee(definition)
-        ? await readRecordEmployees(recordTypes, tx, record)
-        : {},
+      record_employee: await readRecordEmployees(
+        recordTypes,
+        tx,
+        record,
+        recordEmployeeFields(definition),
+      ),
     });
   }
   return candidates;
@@ -50,6 +53,8 @@ async function readRecordEmployees(
   recordTypes: ProcessRecordTypes,
   tx: Tx,
   { recordType, recordId }: RunRecord,
+  fields: readonly string[],
 ): Promise<Record<string, string | null>> {
-  return (await recordTypes[recordType]?.readEmployees?.(tx, recordId)) ?? {};
+  if (fields.length === 0) return {};
+  return (await recordTypes[recordType]?.readEmployees?.(tx, recordId, fields)) ?? {};
 }

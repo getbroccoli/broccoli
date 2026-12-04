@@ -167,6 +167,26 @@ test("refuses a published process date field that no module declares", async ({ 
   });
 });
 
+test("refuses an Employee renewal process when its date field is declared on Task", async ({
+  orm,
+}) => {
+  const { key } = await seedProcess(orm, {
+    key: "renewal",
+    definition: { ...eventProcess("employees.added"), trigger: renewalTrigger },
+  });
+  const fieldId = renewalTrigger.dateField;
+  const declarations = EXAMPLE_FIELDS.map((field) =>
+    field.id === fieldId ? { ...field, on: "Task" as const } : field,
+  );
+
+  await expect(loadedExampleFields(orm, declarations)).rejects.toMatchObject({
+    name: "CustomFieldDefinitionsRefused",
+    fieldId,
+    moduleId: "example",
+    message: `Module example: custom field ${fieldId} is used by process ${key} on employee, which does not offer it.`,
+  });
+});
+
 test("reads a finished run and its step title after its assignee field is retired", async ({
   orm,
   seed,

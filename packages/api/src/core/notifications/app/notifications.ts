@@ -118,7 +118,9 @@ function notifyAction(
       ) {
         throw new Error(`A ${run.recordType} has no employee field ${params.recipient.field}`);
       }
-      const employees = await capabilities.readEmployees(tx, run.recordId);
+      const employees = await capabilities.readEmployees(tx, run.recordId, [
+        params.recipient.field,
+      ]);
       const byEmployeeId = (
         run.triggerEvent?.payload as { byEmployeeId?: string | null } | undefined
       )?.byEmployeeId;

@@ -2,13 +2,17 @@ import { employeeRecordType, eventProcess, taskRecordType } from "@broccoli/api/
 import type { Orm } from "@broccoli/sdk/db";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
+import { EXAMPLE_FIELDS } from "./exampleFieldsModule";
 import { loadedExampleFields } from "./loadedExampleFields";
 
-export async function exampleProcessFields(orm: Orm): Promise<{
+export async function exampleProcessFields(
+  orm: Orm,
+  fields = EXAMPLE_FIELDS,
+): Promise<{
   customFields: Awaited<ReturnType<typeof loadedExampleFields>>;
   recordTypes: RecordTypeRegistry;
 }> {
-  const customFields = await loadedExampleFields(orm);
+  const customFields = await loadedExampleFields(orm, fields);
   const recordTypes = customFields.addTo({
     employee: employeeRecordType(orm),
     task: taskRecordType(orm),

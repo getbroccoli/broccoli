@@ -1,16 +1,15 @@
 import { sql } from "drizzle-orm";
 import {
-  employeeRecordType,
   employeeServices,
+  employmentRepository,
   eventProcess,
   processService,
   seedProcess,
   taskFieldsService,
-  taskRecordType,
   transactWithProcesses,
 } from "@broccoli/api/testing";
 import { queryCounter } from "@broccoli/sdk/testing";
-import type { Orm } from "@broccoli/sdk/db";
+import { ormOf, type Orm } from "@broccoli/sdk/db";
 
 import {
   ADMIN,
@@ -22,9 +21,7 @@ import {
   EXAMPLE_FIELDS,
   expect,
   expectBlockedBy,
-  loadedExampleFields,
   notificationFlow,
-  notifyAccountOwner,
   renewalTrigger,
   signedIn,
   taskService,
@@ -63,6 +60,7 @@ test("starts a run once, thirty days before an employee's renewal date", async (
 test("skips a renewal moved out of the due window while the daily job is running", async ({
   orm,
   seed,
+  transact,
 }) => {
   const { customFields, recordTypes } = await exampleProcessFields(orm);
   const { key } = await seedProcess(orm, {
@@ -78,13 +76,15 @@ test("skips a renewal moved out of the due window while the daily job is running
     fields: [{ fieldId: renewalTrigger.dateField, valueJson: "2027-01-02" }],
   });
 
-  const { pass } = await orm.transaction(async (tx) => {
-    const { rows } = await tx.execute<{ pid: number }>(sql`
-      update employees set fields = fields || '{"example.renewalDate":"2027-01-03"}'::jsonb
-      where id = ${employee.id} returning pg_backend_pid() as pid
-    `);
+  const { pass } = await transact(async (tx) => {
+    await employmentRepository(tx).lockForWrites();
+    const { rows } = await ormOf(tx).execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
     const pass = processes.startDueRuns(SYSTEM, today());
     await expectBlockedBy(orm, rows[0]!.pid);
+    await ormOf(tx).execute(sql`
+      update employees set fields = fields || '{"example.renewalDate":"2027-01-03"}'::jsonb
+      where id = ${employee.id}
+    `);
     return { pass };
   });
 
@@ -112,10 +112,7 @@ test("assigns the first task to the employee in Account owner", async ({ orm, se
   const { customFields, recordTypes } = await exampleProcessFields(orm);
   const employee = await seed.employee();
   const owner = await seed.employee();
-  await employeeServices(orm, { customFields }).updateEmployee(ADMIN, {
-    id: employee.id,
-    fields: [{ fieldId: accountOwner.field, valueJson: owner.id }],
-  });
+  await setAccountOwner(employeeServices(orm, { customFields }), employee.id, owner.id);
   const { key } = await seedProcess(orm, { key: "follow_up", definition: accountOwnerProcess() });
 
   const run = await processService(orm, { today, recordTypes }).startRun(ADMIN, {
@@ -132,15 +129,7 @@ test("assigns the follow-up task to the employee in the source task's Reviewer f
   orm,
   seed,
 }) => {
-  const field = "example.reviewer";
-  const customFields = await loadedExampleFields(orm, [
-    ...EXAMPLE_FIELDS,
-    { id: field, on: "Task", type: "person", label: "Reviewer", position: 20 },
-  ]);
-  const recordTypes = customFields.addTo({
-    employee: employeeRecordType(orm),
-    task: taskRecordType(orm),
-  });
+  const { customFields, recordTypes } = await exampleProcessFields(orm, fieldsWithReviewer);
   const assignee = await seed.employee();
   const reviewer = await seed.employee();
   const source = await seed.task({
@@ -149,10 +138,10 @@ test("assigns the follow-up task to the employee in the source task's Reviewer f
   });
   await taskFieldsService(orm, { customFields }).updateFields(employeeContext(orm, assignee.id), {
     id: source.id,
-    fields: [{ fieldId: field, valueJson: reviewer.id }],
+    fields: [{ fieldId: reviewerField, valueJson: reviewer.id }],
   });
   const definition = eventProcess("tasks.task_created");
-  definition.steps[0]!.task.assignee = { kind: "record_employee", field };
+  definition.steps[0]!.task.assignee = { kind: "record_employee", field: reviewerField };
   const { key } = await seedProcess(orm, { key: "review", definition });
 
   const run = await processService(orm, { today, recordTypes }).startRun(ADMIN, {
@@ -173,10 +162,7 @@ test("assigns a later task to the Account owner when that step starts", async ({
   const employee = await seed.employee();
   const original = await seed.employee();
   const replacement = await seed.employee();
-  await employees.updateEmployee(ADMIN, {
-    id: employee.id,
-    fields: [{ fieldId: accountOwner.field, valueJson: original.id }],
-  });
+  await setAccountOwner(employees, employee.id, original.id);
   const definition = accountOwnerProcess();
   const first = definition.steps[0]!;
   definition.steps.push({ ...first, key: "review", after: [first.key] });
@@ -186,15 +172,52 @@ test("assigns a later task to the Account owner when that step starts", async ({
   const tasks = taskService(orm, { transact });
   const started = await processes.startRun(ADMIN, { processKey: key, recordId: employee.id });
 
-  await employees.updateEmployee(ADMIN, {
-    id: employee.id,
-    fields: [{ fieldId: accountOwner.field, valueJson: replacement.id }],
-  });
+  await setAccountOwner(employees, employee.id, replacement.id);
   await tasks.markDone(employeeContext(orm, original.id), started.steps[0]!.task!.id);
 
   const run = await processes.readRun(ADMIN, started.run.id);
   const task = await tasks.readTask(employeeContext(orm, replacement.id), run.steps[1]!.task!.id);
   expect(task.assigneeEmployeeId).toBe(replacement.id);
+});
+
+test("assigns the next task to the manager when the Account owner is deleted during completion", async ({
+  orm,
+  seed,
+  transact: write,
+}) => {
+  const { customFields, recordTypes } = await exampleProcessFields(orm);
+  const subject = await seed.employee();
+  const manager = await seed.employee();
+  const owner = await seed.employee();
+  await seed.manager(subject.id, manager.id);
+  await setAccountOwner(employeeServices(orm, { customFields }), subject.id, owner.id);
+  const definition = eventProcess("employees.added");
+  const first = definition.steps[0]!;
+  definition.steps.push({
+    ...first,
+    key: "review",
+    after: [first.key],
+    task: { ...first.task, assignee: ownerOrManager },
+  });
+  const { key } = await seedProcess(orm, { key: "follow_up", definition });
+  const transact = transactWithProcesses(orm, { today, recordTypes });
+  const processes = processService(orm, { today, recordTypes, transact });
+  const tasks = taskService(orm, { transact });
+  const started = await processes.startRun(ADMIN, { processKey: key, recordId: subject.id });
+
+  const { completion } = await write(async (tx) => {
+    await employmentRepository(tx).lockForWrites();
+    const { rows } = await ormOf(tx).execute<{ pid: number }>(sql`
+      delete from employees where id = ${owner.id} returning pg_backend_pid() as pid
+    `);
+    const completion = tasks.markDone(employeeContext(orm, subject.id), started.steps[0]!.task!.id);
+    await expectBlockedBy(orm, rows[0]!.pid);
+    return { completion };
+  });
+  await completion;
+
+  const run = await processes.readRun(ADMIN, started.run.id);
+  expect(run.steps[1]).toMatchObject({ key: "review", task: { assigneeEmployeeId: manager.id } });
 });
 
 test.for(["empty", "a deleted employee"])(
@@ -207,17 +230,11 @@ test.for(["empty", "a deleted employee"])(
     if (owner === "a deleted employee") {
       const formerOwner = await seed.employee();
       const employees = employeeServices(orm, { customFields });
-      await employees.updateEmployee(ADMIN, {
-        id: employee.id,
-        fields: [{ fieldId: accountOwner.field, valueJson: formerOwner.id }],
-      });
+      await setAccountOwner(employees, employee.id, formerOwner.id);
       await employees.deleteEmployee(ADMIN, { id: formerOwner.id });
     }
     const definition = accountOwnerProcess();
-    definition.steps[0]!.task.assignee = {
-      ...accountOwner,
-      otherwise: { kind: "subjects_manager" },
-    };
+    definition.steps[0]!.task.assignee = ownerOrManager;
     const { key } = await seedProcess(orm, { key: "follow_up", definition });
 
     const run = await processService(orm, { today, recordTypes }).startRun(ADMIN, {
@@ -231,30 +248,37 @@ test.for(["empty", "a deleted employee"])(
   },
 );
 
-test("queues the notify step for the employee in Account owner", async ({ orm, seed }) => {
-  const { customFields, recordTypes } = await exampleProcessFields(orm);
-  const employee = await seed.employee();
-  const owner = await seed.employee();
-  await employeeServices(orm, { customFields }).updateEmployee(ADMIN, {
-    id: employee.id,
-    fields: [{ fieldId: accountOwner.field, valueJson: owner.id }],
+test("emails the source task's Reviewer through the task-assigned template", async ({
+  orm,
+  seed,
+}) => {
+  const { customFields, recordTypes } = await exampleProcessFields(orm, fieldsWithReviewer);
+  const user = await seed.user({ email: "reviewer@example.com" });
+  const reviewer = await seed.employee({ userId: user.id, email: user.email });
+  const assignee = await seed.employee();
+  const task = await seed.task({ assigneeEmployeeId: assignee.id, askedByEmployeeId: reviewer.id });
+  await taskFieldsService(orm, { customFields }).updateFields(employeeContext(orm, assignee.id), {
+    id: task.id,
+    fields: [{ fieldId: reviewerField, valueJson: reviewer.id }],
   });
+  const recipient = { kind: "record_employee", field: reviewerField };
+  const params = { recipient, emailTemplateKey: "tasks.task_assigned" };
+  const action = { name: "notifications.notify", params };
   const { key } = await seedProcess(orm, {
-    key: "notify_owner",
-    definition: { ...eventProcess("employees.added"), steps: [notifyAccountOwner] },
+    key: "notify_reviewer",
+    definition: {
+      ...eventProcess("tasks.task_created"),
+      steps: [{ key: "notify", kind: "action", action }],
+    },
   });
+  await seed.mailSettings();
   const flow = notificationFlow(orm, { today, recordTypes });
 
-  await flow.processes.startRun(ADMIN, { processKey: key, recordId: employee.id });
+  await flow.processes.startRun(ADMIN, { processKey: key, recordId: task.id });
+  await flow.deliver();
 
-  expect(flow.queuedJobs).toMatchObject([
-    {
-      name: "notifications.send",
-      payload: {
-        recipient: { employeeId: owner.id },
-        record: { recordType: "employee", recordId: employee.id },
-      },
-    },
+  expect(flow.mail.messages).toMatchObject([
+    { to: reviewer.email, template: { name: "task_assigned" }, values: { taskId: task.id } },
   ]);
 });
 
@@ -289,3 +313,22 @@ const today = () => calendarDate("2026-12-03");
 function employeeContext(orm: Orm, employeeId: string) {
   return signedIn(orm, { employeeId, profiles: ["EMPLOYEE"] });
 }
+
+const ownerOrManager = { ...accountOwner, otherwise: { kind: "subjects_manager" } } as const;
+
+function setAccountOwner(
+  employees: ReturnType<typeof employeeServices>,
+  id: string,
+  ownerId: string,
+) {
+  return employees.updateEmployee(ADMIN, {
+    id,
+    fields: [{ fieldId: accountOwner.field, valueJson: ownerId }],
+  });
+}
+
+const reviewerField = "example.reviewer";
+const fieldsWithReviewer = [
+  ...EXAMPLE_FIELDS,
+  { id: reviewerField, on: "Task", type: "person", label: "Reviewer", position: 20 } as const,
+];

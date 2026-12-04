@@ -1,7 +1,7 @@
 export {
   ASSIGNEE_NOTES,
   type AssigneeCandidates,
-  namesRecordEmployee,
+  recordEmployeeFields,
   resolveAssignee,
   type ResolvedAssignee,
 } from "./assigneeRule";
@@ -29,13 +29,13 @@ export {
   type ProcessStep,
   type RecordDateTrigger,
   readStoredDefinition,
-  recordFieldsNamedBy,
   type TaskStep,
   taskStepsOf,
   ONBOARDING_EXAMPLE,
   type StoredProcessDefinition,
   WELCOME_NEW_STARTER,
 } from "./processDefinition";
+export { recordFieldsNamedBy, type RecordFieldUses } from "./recordFields";
 export {
   CANCEL_CAUSES,
   type CancelCause,

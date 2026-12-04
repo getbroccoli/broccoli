@@ -12,7 +12,7 @@ import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import { customFieldDefinitionRepository } from "../db";
-import { processFieldsOf, withProcessFields } from "./withProcessFields";
+import { offeredByDeclared, withProcessFields } from "./withProcessFields";
 import {
   type CustomField,
   type CustomFieldHosts,
@@ -20,6 +20,7 @@ import {
   checkFieldsInUse,
   changesOf,
   type DeclaringModule,
+  type ProcessFieldUses,
   historyField,
   missingPeople,
   parseDeclarations,
@@ -107,7 +108,7 @@ export function createCustomFields({
   /** Every module of the build, with fields or not. */
   modules: readonly DeclaringModule[];
   /** The record fields processes still read, which must stay active. */
-  processes: { fieldsInUse(tx: Tx): Promise<{ processKey: string; fields: string[] }[]> };
+  processes: { fieldsInUse(tx: Tx): Promise<ProcessFieldUses[]> };
 }): CustomFields {
   const declared = parseDeclarations(modules, hostsOf(recordTypes));
   refuseUngrantableSensitive(declared, recordTypes);
@@ -142,7 +143,7 @@ export function createCustomFields({
         checkFieldsInUse({
           declared,
           stored: before,
-          builtIn: processFieldsOf(recordTypes),
+          offered: offeredByDeclared(recordTypes, declared),
           uses: await processes.fieldsInUse(tx),
         });
         checkDefinitionChanges({
