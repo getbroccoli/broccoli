@@ -227,7 +227,8 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
     async setSubject(runId, subject) {
       await orm
         .update(processRuns)
-        .set({ ...subject, updatedAt: new Date() })
+        // A record now, which the run's pages show as its subject.
+        .set({ ...subject, subjectIsStarter: false, updatedAt: new Date() })
         .where(eq(processRuns.id, runId));
     },
 
