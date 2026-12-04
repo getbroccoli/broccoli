@@ -135,6 +135,7 @@ export {
   afterCommitProcesses,
   approvalService,
   processService,
+  processServicesWithoutModules,
   transactWithApprovals,
   transactWithProcesses,
 } from "./processService";

@@ -7,22 +7,18 @@ import {
   EXAMPLE_RECORD,
   SYSTEM,
   calendarDate,
-  createLogger,
-  createPeopleAdapter,
-  employeesHandle,
   expect,
   expectBlockedBy,
   processService,
+  processServicesWithoutModules,
   recordHistory,
   saveStep,
   screenRunPerson,
   screenRunProcess,
-  taskService,
   test,
 } from "#test/support";
 import { processRepository } from "../db";
 import { WELCOME_NEW_STARTER } from "../domain";
-import { createManualProcessService } from "./manualProcessService";
 
 test("finishes a stored run on a terminal page result", async ({ orm, seed }) => {
   const run = screenRunProcess(orm, await screenRunPerson(orm, seed));
@@ -123,19 +119,7 @@ test("reads a stored run after its module is no longer built", async ({ orm, see
   const run = screenRunProcess(orm, person);
   const id = await run.openReview();
   await run.answer(id, 2, "save");
-  const employees = employeesHandle(orm);
-  const rebuilt = createManualProcessService({
-    orm,
-    transact,
-    processes: [],
-    actions: {},
-    employees,
-    people: createPeopleAdapter({ employees }),
-    tasks: taskService(orm, { transact }),
-    triggeringEvents: {},
-    recordTypes: () => ({}),
-    logger: createLogger("silent"),
-  });
+  const { manualProcesses: rebuilt } = processServicesWithoutModules(orm, transact);
 
   expect(await rebuilt.readManualProcessRun(person, id)).toMatchObject({
     id,
