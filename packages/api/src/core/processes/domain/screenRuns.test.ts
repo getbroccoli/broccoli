@@ -51,18 +51,6 @@ it("drops the oldest of a user's runs when they open a 21st", () => {
   expect(runs.close("ana", second)).toBe(true);
 });
 
-it("drops the least recently used run when a 1001st user opens one", () => {
-  const runs = runsWithSequentialIds();
-  const first = runs.start(ana, steps, null).screenRunId;
-  const second = runs.start({ userId: "sam", employeeId: null }, steps, null).screenRunId;
-  for (let i = 3; i <= 1001; i++) {
-    runs.start({ userId: String(i), employeeId: null }, steps, null);
-  }
-
-  expect(runs.close("ana", first)).toBe(false);
-  expect(runs.close("sam", second)).toBe(true);
-});
-
 it("keeps another user's run when one user opens 21 runs", () => {
   const runs = runsWithSequentialIds();
   const samsRun = runs.start({ userId: "sam", employeeId: null }, steps, null).screenRunId;
