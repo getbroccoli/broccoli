@@ -185,13 +185,28 @@ A module declares a manual process and its pages in its code (`processes` and `p
 ```json
 {
   "key": "dispatch",
-  "trigger": { "kind": "manual", "visibility": ["in_app"], "menu": { "label": "Dispatch", "position": 10 } },
+  "trigger": {
+    "kind": "manual",
+    "visibility": ["in_app"],
+    "menu": { "label": "Dispatch", "position": 10 }
+  },
   "subject": { "recordType": "acme.fleet.Job" },
   "steps": [
-    { "key": "board", "kind": "page", "page": "board", "after": [{ "step": "job", "when": { "result": "back" } }],
-      "results": ["open"], "values": { "jobId": "/selected/jobId" } },
-    { "key": "job", "kind": "page", "page": "job", "after": [{ "step": "board", "when": { "result": "open" } }],
-      "results": ["back"] }
+    {
+      "key": "board",
+      "kind": "page",
+      "page": "board",
+      "after": [{ "step": "job", "when": { "result": "back" } }],
+      "results": ["open"],
+      "values": { "jobId": "/selected/jobId" }
+    },
+    {
+      "key": "job",
+      "kind": "page",
+      "page": "job",
+      "after": [{ "step": "board", "when": { "result": "open" } }],
+      "results": ["back"]
+    }
   ]
 }
 ```
@@ -209,23 +224,47 @@ The board's list writes the picked row's id to `/selected/jobId` and gives `open
 Ana opens Dispatch from the menu (`processes.startScreenRun`, `{ "moduleId": "acme.fleet", "processKey": "dispatch" }`). The server keeps a screen run in memory and returns its first visit's page, `$today` filled in, with the state the page starts with; nothing is stored:
 
 ```json
-{ "screenRun": { "id": "sr1", "process": { "id": "acme.fleet/dispatch" },
-  "page": { "visit": 1, "stepKey": "board", "title": "Jobs today", "specJson": { "…": "…" },
-            "stateJson": { "run": { "subject": null }, "me": "ana", "steps": {} } } } }
+{
+  "screenRun": {
+    "id": "sr1",
+    "process": { "id": "acme.fleet/dispatch" },
+    "page": {
+      "visit": 1,
+      "stepKey": "board",
+      "title": "Jobs today",
+      "specJson": { "…": "…" },
+      "stateJson": { "run": { "subject": null }, "me": "ana", "steps": {} }
+    }
+  }
+}
 ```
 
 The list reads `records` as Ana. She picks J-1, and the page sends its result with its state (`processes.submitScreenRunResult`):
 
 ```json
-{ "screenRunId": "sr1", "visit": 1, "result": "open", "stateJson": { "selected": { "jobId": "j1" }, "…": "…" } }
+{
+  "screenRunId": "sr1",
+  "visit": 1,
+  "result": "open",
+  "stateJson": { "selected": { "jobId": "j1" }, "…": "…" }
+}
 ```
 
 The server checks the visit is the run's open one and Ana's, that the board offers `open`, and that `jobId` is a job id; it keeps the visit's result and values and opens visit 2 at the job page, whose components read `/steps/board/values/jobId`:
 
 ```json
-{ "page": { "visit": 2, "stepKey": "job", "title": "Job",
-            "stateJson": { "run": { "subject": null }, "me": "ana",
-                           "steps": { "board": { "values": { "jobId": "j1" } } } } } }
+{
+  "page": {
+    "visit": 2,
+    "stepKey": "job",
+    "title": "Job",
+    "stateJson": {
+      "run": { "subject": null },
+      "me": "ana",
+      "steps": { "board": { "values": { "jobId": "j1" } } }
+    }
+  }
+}
 ```
 
 `back` opens visit 3 at the board; picking J-2 there opens visit 4, whose state holds the board's latest value, `j2`. Leaving the page closes the run (`processes.closeScreenRun`); a run idle for a day is dropped.
