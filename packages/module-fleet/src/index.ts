@@ -78,6 +78,7 @@ const FLEET_PERMISSIONS: ModulePermissions = {
           object: "acme.fleet.job",
           actions: ["create", "update"],
           scope: "all",
+          fields: ["driver"],
         },
         {
           key: "acme.fleet.truck.read.all",
