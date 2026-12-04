@@ -140,7 +140,7 @@ export const reassignPage: PageDeclaration = {
       save: {
         type: "Button",
         props: { label: "Save" },
-        // Shown once the form holds the job's values, so a Save cannot clear what it never loaded.
+        // Shown once a driver is picked for this job, so a Save never writes an untouched default.
         visible: { $state: "/form" },
         on: { press: { action: "result", params: { code: "save" } } },
       },

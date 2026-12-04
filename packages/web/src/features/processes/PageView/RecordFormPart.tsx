@@ -1,5 +1,5 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
 
 import { EmployeeSearch, type PersonOption, personName } from "@/features/employees";
@@ -24,11 +24,13 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
   const { recordType, recordId, fields, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
   const id = idOf(recordId);
-  const record = usePageRecord(recordType, id, fields, { blankWithoutId: true });
+  // Blank only for a form the page declares without a record, never one whose binding is unset.
+  const blankWithoutId = !Object.hasOwn(element.props, "recordId");
+  const record = usePageRecord(recordType, id, fields, { blankWithoutId });
   // Names of the people picked here, which the record's own labels do not hold.
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
-  useEffect(() => {
-    // Picks belong to the record they were made for: another record starts with none.
+  useLayoutEffect(() => {
+    // Picks belong to the record they were made for: another record starts with none, before it paints.
     return () => setForm(undefined);
   }, [id, setForm]);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
