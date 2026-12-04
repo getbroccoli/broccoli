@@ -19,12 +19,20 @@ export interface ManualProcessDeclaration {
 export interface ManualTrigger {
   kind: "manual";
   visibility: readonly ManualVisibility[];
+  /** How its pages show to signed-in people; left out, `with_navigation`. */
+  layout?: ManualLayout;
   /** Its entry in the app menu, ordered by position; left out, only its link opens it. */
   menu?: { label: string; position: number };
 }
 
 /** Where a manual process runs: `in_app` for signed-in people inside the app. */
 export type ManualVisibility = "in_app";
+
+/**
+ * `with_navigation` shows a manual process's pages in the app, beside its menu; `full_screen` shows
+ * them alone, under the company's logo and name and a link back to the app.
+ */
+export type ManualLayout = "with_navigation" | "full_screen";
 
 /** A step that shows the person running the run one of its module's pages. */
 export interface PageStepDeclaration {

@@ -56,8 +56,17 @@ type ManualProcess {
   id: ID!
   moduleId: String!
   key: String!
+  layout: ManualProcessLayout!
   "Its entry in the app menu; null for a process only its link opens."
   menu: ManualProcessMenuEntry
+}
+
+"How a manual process's pages show to signed-in people."
+enum ManualProcessLayout {
+  "In the app, beside its menu."
+  WITH_NAVIGATION
+  "Alone, under the company's logo and name and a link back to the app."
+  FULL_SCREEN
 }
 
 "A manual process's entry in the app menu."

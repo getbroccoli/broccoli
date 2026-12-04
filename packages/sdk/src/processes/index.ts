@@ -1,5 +1,6 @@
 // Public types.
 export type {
+  ManualLayout,
   ManualProcessDeclaration,
   ManualTrigger,
   ManualVisibility,

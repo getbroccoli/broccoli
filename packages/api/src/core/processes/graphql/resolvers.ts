@@ -44,6 +44,9 @@ export function createResolvers(
     Task: {
       processRun: ({ id }, _args, context) => loaders(context).run.load(id),
     },
+    ManualProcess: {
+      layout: ({ layout }) => toEnum(layout),
+    },
     TaskProcessRun: {
       status: ({ status }) => toEnum(status),
     },

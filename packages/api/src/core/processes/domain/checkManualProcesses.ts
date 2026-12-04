@@ -1,6 +1,10 @@
 import { satisfies } from "semver";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
-import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
+import type {
+  ManualLayout,
+  ManualProcessDeclaration,
+  PageDeclaration,
+} from "@broccoli/sdk/processes";
 import type { RecordPort, RecordTypeRegistry } from "@broccoli/sdk/records";
 import {
   PAGE_CATALOG_VERSION,
@@ -28,6 +32,7 @@ export interface CheckedManualProcess {
   moduleId: string;
   key: string;
   menu: { label: string; position: number } | null;
+  layout: ManualLayout;
   /** The record type a link may name as its subject; null when a link may name none. */
   subjectRecordType: string | null;
   firstStep: { key: string; page: { title: string; spec: PageSpec } };
@@ -83,6 +88,8 @@ const UNREACHED = "which has no record port in the module or a module it depends
 /** What a process key may hold: it is a segment of the process's address. */
 const PROCESS_KEY = /^[a-z][a-z0-9-]*$/;
 
+const LAYOUTS: readonly string[] = ["with_navigation", "full_screen"] satisfies ManualLayout[];
+
 /** The menu position range GraphQL's `Int` carries. */
 const MIN_POSITION = -(2 ** 31);
 const MAX_POSITION = 2 ** 31 - 1;
@@ -121,6 +128,9 @@ function processProblem(
   portOf: PortOf,
 ): string | null {
   if (!trigger.visibility.includes("in_app")) return "must be visible in_app";
+  if (trigger.layout !== undefined && !LAYOUTS.includes(trigger.layout)) {
+    return `has layout ${trigger.layout}, which is not ${LAYOUTS.join(" or ")}`;
+  }
   const position = trigger.menu?.position;
   if (position !== undefined && !isMenuPosition(position)) {
     return `has menu position ${position}, which is not a whole number from ${MIN_POSITION} to ${MAX_POSITION}`;
@@ -147,6 +157,7 @@ function checked(
     moduleId: module.id,
     key,
     menu: trigger.menu ?? null,
+    layout: trigger.layout ?? "with_navigation",
     subjectRecordType: subject?.recordType ?? null,
     firstStep: { key: first!.key, page: { title: page.title, spec: specs.get(page.id)! } },
   };
