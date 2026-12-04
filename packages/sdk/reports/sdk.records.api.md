@@ -4,6 +4,9 @@
 
 ```ts
 
+import { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+
 // @public
 export type AuthorKind = "SIGNED_IN_USER" | "CONNECTED_AGENT" | "BROCCOLI_ITSELF" | "SETUP_HOLDER" | "EXTERNAL_AGENT";
 
@@ -83,6 +86,12 @@ export interface HistoryLine {
     recordId: string;
     // (undocumented)
     recordType: RecordType;
+}
+
+// @public
+export interface RecordCustomFields {
+    column: AnyPgColumn;
+    read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
 }
 
 // @public (undocumented)
