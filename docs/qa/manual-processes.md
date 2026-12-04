@@ -38,24 +38,24 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] With the browser offline (devtools' Network panel), picking a row shows "That did not go through. Try again." above the board; back online, picking the row opens the job. Restarting the API instead drops the run: picking a row then shows "This process can't go on from here. Reload the page to start it again.", and reloading opens the board.
 - [ ] After moving between pages several times, the counts noted in setup are unchanged.
 
-## Reassigning a job, as Ben
-
-- [ ] On J-1's page, Reassign shows "Reassign job": J-1's reference and a Driver input showing Samuel; Save appears once the input shows him, and Back is there from the start.
-- [ ] Back returns to J-1's page with Samuel still its driver; the counts noted in setup are unchanged.
-- [ ] Reassign again, pick Ben in the Driver input (search "Ben"), and Save: "Jobs today" shows again with Ben as J-1's driver.
-- [ ] J-1's history (GraphiQL: `recordHistory(recordType: "acme.fleet.Job", recordId: "<J-1 id>")`) has one new line: author Ben, cause `PROCESS_RUN_STEP` with ref `<run id>/4`, Driver from Samuel to Ben with their names.
-- [ ] `manualProcessRun(id: "<run id>")`, the run id from the network panel, shows status IN_PROGRESS and visits board (open), job (reassign), reassign (save, driver Ben's id), save, board, in that order; as Samuel it is null.
-- [ ] The counts show one more run and one more history line, and no task or step progress.
-- [ ] Leaving the board then makes that run CANCELLED, its visits kept.
-- [ ] With the record's read slowed (devtools › Network › Slow 3G) on the reassign page, the input shows a loading placeholder and no Save until it loads; with the read blocked, it shows "The record could not load." and Try again, no Save, and Back still works.
-- [ ] At 390 px, the Driver input, Save and Back span the page's width, and the search list fits the screen.
-
 ## As Samuel, an employee
 
 - [ ] Dispatch is in his menu; the board lists only J-1, his, with an empty Truck cell (drivers cannot read trucks); never Ben's J-2 or J-4.
 - [ ] `/apps/acme.fleet/dispatch/<J-1 id>` opens the board; the same with J-2's id, a made-up uuid or `x` shows Page not found.
 - [ ] Picking J-1 shows its page with an empty Truck (drivers cannot read trucks), and no Reassign.
 - [ ] `/apps/acme.fleet/nope` and `/apps/acme.garage/dispatch` show Page not found.
+
+## Reassigning a job, as Ben
+
+- [ ] On J-1's page, Reassign shows "Reassign job": J-1's reference and a Driver input showing Samuel, and Back; Save appears only once a driver is picked.
+- [ ] Back returns to J-1's page with Samuel still its driver; the counts noted in setup are unchanged.
+- [ ] Reassign again, pick Ben in the Driver input (search "Ben"), and Save: "Jobs today" shows again with Ben as J-1's driver.
+- [ ] J-1's history (GraphiQL: `recordHistory(recordType: "acme.fleet.Job", recordId: "<J-1 id>")`) has one new line: author Ben, cause `PROCESS_RUN_STEP` with ref `<run id>/6`, Driver from Samuel to Ben with their names.
+- [ ] `manualProcessRun(id: "<run id>")`, the run id from the network panel, shows status IN_PROGRESS and visits board (open), job (reassign), reassign (back), job (reassign), reassign (save, driver Ben's id), save, board, in that order; as Samuel it is null.
+- [ ] The counts show one more run and one more history line, and no task or step progress.
+- [ ] Leaving the board then makes that run CANCELLED, its visits kept.
+- [ ] With the record's read slowed (devtools › Network › Slow 3G) on the reassign page, the input shows a loading placeholder and no Save until it loads; with the read blocked, it shows "The record could not load." and Try again, no Save, and Back still works.
+- [ ] At 390 px, the Driver input, Save and Back span the page's width, and the search list fits the screen.
 
 ## With navigation
 

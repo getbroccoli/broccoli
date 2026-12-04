@@ -118,11 +118,12 @@ type ProcessesMutations {
   step's values from the page's state, and opens a visit of the step the result leads to, or ends
   the run when no step follows it. A result that leads through action steps stores the run with
   its visits and runs the actions as Broccoli, with the person as the history's author, all in one
-  transaction; otherwise nothing new is stored. Not found when the run is gone or someone else's;
-  a conflict when the visit is no longer open, the result would open a 1,001st visit, or the run
-  would keep more than 128 KiB of record ids; invalid input for a result the step does not offer, a
-  value that is not an id of its record type the person can read, or values the action refuses.
-  An action's own refusal, such as forbidden, is an error of the request.
+  transaction; every later result of a stored run is stored too, and a run not stored stores
+  nothing. Not found when the run is gone or someone else's; a conflict when the visit is no longer
+  open, the result would open a 1,001st visit, or the run would keep more than 128 KiB of record
+  ids; invalid input for a result the step does not offer, a value that is not an id of its record
+  type the person can read, or values the action refuses. These come as the payload's error, and so
+  does an action's own refusal of these kinds; an action's forbidden is an error of the request.
   """
   submitScreenRunResult(input: ScreenRunResultInput!): ScreenRunResultPayload!
   "Drops the signed-in person's screen run, cancelling it if stored; not found when it is gone, idle for a day, dropped for a newer one, or someone else's."

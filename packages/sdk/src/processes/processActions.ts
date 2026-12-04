@@ -26,7 +26,10 @@ export interface ProcessActionContext<Params> {
   run: ProcessActionRun;
   step: { key: string };
   params: Params;
-  /** Whom history names as the change's author: the person whose page result led here; Broccoli itself otherwise. */
+  /**
+   * The person whose page result led here, or Broccoli itself otherwise: history names them as the
+   * change's author, and an action checks their permissions against this, not `ctx`.
+   */
   author: SecurityContext;
   /** The history cause of the change: the run, or the run's step visit for a manual process. */
   cause: { kind: CauseKind; ref: string };
@@ -43,7 +46,7 @@ export interface ProcessActionRegistration<Params> {
   /** The record type whose new record's id `run` returns, if it creates one. */
   creates?: string;
   /**
-   * Trusted, as `ctx`, in the transaction the step completes in: writes in `tx` and jobs queued
+   * Trusted, as `ctx`, Broccoli's system context, in the transaction the step completes in: writes in `tx` and jobs queued
    * in it only, never another transaction or outside I/O. Throwing rolls the transaction back.
    */
   run(
