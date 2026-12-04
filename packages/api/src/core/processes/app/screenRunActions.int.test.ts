@@ -123,6 +123,36 @@ test.for([
   },
 );
 
+test("passes the record id created by a step named __proto__ to the next action", async ({
+  orm,
+  seed,
+}) => {
+  const person = await screenRunPerson(orm, seed);
+  const createdRecord = { recordType: "other_example", recordId: "created-id" } as const;
+  const run = screenRunProcess(orm, person, {
+    changes: [
+      { ...createStep, key: "__proto__" },
+      {
+        ...saveStep,
+        after: ["__proto__"],
+        action: { name: "test.note", params: { note: { $step: "__proto__.values.recordId" } } },
+      },
+    ],
+    actions: {
+      "test.create": {
+        creates: createdRecord.recordType,
+        params: z.object({}),
+        run: () => Promise.resolve({ createdRecord }),
+      },
+    },
+  });
+  const id = await run.openReview();
+  await run.answer(id, 2, "save");
+
+  const { edges } = await recordHistory.read(orm, "example", EXAMPLE_RECORD.recordId, {});
+  expect(edges).toMatchObject([{ node: { changes: [{ newValue: createdRecord.recordId }] } }]);
+});
+
 test("runs the action once when two submissions answer the same visit", async ({ orm, seed }) => {
   const person = await screenRunPerson(orm, seed);
   const run = screenRunProcess(orm, person);
