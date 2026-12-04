@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 
-import { employeeFieldErrors, parseNewEmployee, tryParseNewEmployee } from "./employee";
+import {
+  employeeFieldErrors,
+  parseAskedEmployeeIds,
+  parseNewEmployee,
+  tryParseNewEmployee,
+} from "./employee";
 
 const input = { firstName: "Employee", lastName: "One", email: "employee1@example.com" };
 
@@ -90,5 +95,13 @@ it("rejects an impossible start date", () => {
       message: "The input is invalid.",
       fieldErrors: [{ field: "startDate", code: "invalid" }],
     }),
+  );
+});
+
+it("refuses more than 1000 asked employee ids, even when they repeat one id", () => {
+  const ids = Array.from({ length: 1001 }, () => "00000000-0000-4000-8000-000000000001");
+
+  expect(() => parseAskedEmployeeIds(ids)).toThrow(
+    expect.objectContaining({ fieldErrors: [{ field: "ids", code: "too_many" }] }),
   );
 });
