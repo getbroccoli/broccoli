@@ -161,7 +161,7 @@ function parseDeclarations(module: GrantingModule): {
   ) as ProfileGrant[];
   const { permissions } = module;
   if (permissions === undefined) return { grants: rootGrants, profiles: [] };
-  if (typeof permissions !== "object" || permissions === null) {
+  if (typeof permissions !== "object" || permissions === null || Array.isArray(permissions)) {
     throw new Error(`Module ${module.id}: permissions must be an object.`);
   }
   const { grants = {}, profiles = [] } = permissions as { grants?: unknown; profiles?: unknown };
@@ -254,7 +254,7 @@ function checkGrant(
 ): asserts profile is BuiltInProfile {
   const refuse = (reason: string) => new Error(`Module ${moduleId}: grant ${grant.key} ${reason}.`);
   if (!isBuiltIn(profile)) {
-    throw refuse(`names profile ${profile}, which is not a permission profile`);
+    throw refuse(`names profile ${profile}, which is not a built-in profile`);
   }
   if (!grant.key.startsWith(`${moduleId}.`) || grant.key === `${moduleId}.`) {
     throw refuse(`must be keyed ${moduleId}.<name>`);

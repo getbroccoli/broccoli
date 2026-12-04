@@ -19,6 +19,9 @@ export interface AgentConnectionOfCall {
 }
 
 // @public
+export type BuiltInProfile = "EMPLOYEE" | "ADMIN" | "OWNER";
+
+// @public
 export interface EmployeeDirectory {
     employeeIdOfUser(userId: string): Promise<string | null>;
     managersAbove(employeeIds: readonly string[]): Promise<Map<string, string[]>>;
@@ -52,7 +55,21 @@ export function isInRecordScope(scope: RecordScope, subject: Subject): boolean;
 // @public
 export interface ModuleGrant extends Grant {
     // (undocumented)
-    profile: PermissionProfile;
+    profile: BuiltInProfile;
+}
+
+// @public
+export interface ModulePermissions {
+    grants?: Partial<Record<BuiltInProfile, readonly Grant[]>>;
+    profiles?: readonly ModuleProfile[];
+}
+
+// @public
+export interface ModuleProfile {
+    description: string;
+    grants: readonly Grant[];
+    key: string;
+    label: string;
 }
 
 // @public (undocumented)
@@ -62,10 +79,10 @@ export type Operation = (typeof OPERATIONS)[number];
 export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "RESET_WORKSPACE"];
 
 // @public
-export function parseGivenProfiles(profiles: readonly PermissionProfile[]): "ADMIN"[];
+export function parseGivenProfiles(profiles: readonly PermissionProfile[], definitions?: ProfileDefinitions): PermissionProfile[];
 
 // @public
-export const PERMISSION_PROFILES: Record<PermissionProfile, ProfileDefinition>;
+export const PERMISSION_PROFILES: Record<BuiltInProfile, ProfileDefinition>;
 
 // @public
 export type PermissionObject = keyof PermissionObjects;
@@ -81,7 +98,7 @@ export interface PermissionObjects {
 }
 
 // @public
-export type PermissionProfile = "EMPLOYEE" | "ADMIN" | "OWNER";
+export type PermissionProfile = string;
 
 // @public
 export class PrincipalSecurityContext implements SecurityContext {
@@ -142,16 +159,19 @@ export class PrincipalSecurityContext implements SecurityContext {
 export interface ProfileDefinition {
     builtIn: boolean;
     // (undocumented)
+    description?: string;
+    // (undocumented)
     grants: readonly Grant[];
+    label?: string;
     // (undocumented)
     operations: readonly Operation[];
 }
 
 // @public
-export type ProfileDefinitions = Record<PermissionProfile, ProfileDefinition>;
+export type ProfileDefinitions = Record<BuiltInProfile, ProfileDefinition> & Readonly<Partial<Record<PermissionProfile, ProfileDefinition>>>;
 
 // @public
-export function profilesOf(stored: readonly PermissionProfile[], isOwner: boolean): PermissionProfile[];
+export function profilesOf(stored: readonly PermissionProfile[], isOwner: boolean, definitions?: ProfileDefinitions): PermissionProfile[];
 
 // @public
 export interface RecordAccess {

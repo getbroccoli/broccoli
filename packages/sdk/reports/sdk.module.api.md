@@ -43,6 +43,7 @@ export interface ModuleManifest {
     jobs?: JobHandlers;
     // (undocumented)
     name: string;
+    permissions?: ModulePermissions;
     // (undocumented)
     resolvers?: Resolvers;
     typeDefs?: string;

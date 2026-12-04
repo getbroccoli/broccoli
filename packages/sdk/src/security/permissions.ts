@@ -81,9 +81,13 @@ export interface ModuleGrant extends Grant {
 
 /** A permission profile a module declares, keyed `<module id>.<NAME>`; its grants name only the module's own objects. */
 export interface ModuleProfile {
+  /** `<module id>.<NAME>`, `NAME` in capitals; stored for whoever holds it, so it never changes. */
   key: string;
+  /** What admins see in the pickers, such as "Dispatcher". */
   label: string;
+  /** What the profile is for, shown under its label. */
   description: string;
+  /** Its grants, each keyed `<module id>.<name>`, on the module's own objects only. */
   grants: readonly Grant[];
 }
 
@@ -91,6 +95,7 @@ export interface ModuleProfile {
 export interface ModulePermissions {
   /** Grants it adds to built-in profiles, by profile, each keyed `<module id>.<name>`. */
   grants?: Partial<Record<BuiltInProfile, readonly Grant[]>>;
+  /** The profiles it declares, which admins give beside Admin. */
   profiles?: readonly ModuleProfile[];
 }
 
@@ -229,11 +234,12 @@ export function profilesOf(
 
 /**
  * The profiles to store from the ones an admin sent: each once, without the default; refuses
- * `OWNER` and any profile `definitions` lacks, such as an off module's.
+ * `OWNER` and any profile missing from `definitions`, by default the built-in ones, such as an off
+ * module's.
  */
 export function parseGivenProfiles(
   profiles: readonly PermissionProfile[],
-  definitions: ProfileDefinitions,
+  definitions: ProfileDefinitions = PERMISSION_PROFILES,
 ): PermissionProfile[] {
   if (profiles.some((profile) => profile === "OWNER" || !Object.hasOwn(definitions, profile))) {
     throw invalidInput([{ field: "profiles", code: "not_assignable" }]);

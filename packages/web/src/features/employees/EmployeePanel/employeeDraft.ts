@@ -24,9 +24,16 @@ type UpdatedFieldKey = Exclude<EmployeeFieldKey, "permissionProfiles">;
 export type EmployeeValues = Record<EmployeeFieldKey, string | null> &
   Partial<Record<string, string | null>>;
 
-/** The fields whose draft differs from the saved value, in saved order; an empty draft equals an empty value. */
+/**
+ * The fields whose draft differs from the saved value, in saved order; an empty draft equals an
+ * empty value, and permission profiles compare as a set.
+ */
 export function changedFields(saved: EmployeeValues, draft: Partial<EmployeeValues>): string[] {
-  return Object.keys(saved).filter((key) => key in draft && (draft[key] || null) !== saved[key]);
+  const comparable = (key: string, value: string | null | undefined) =>
+    key === "permissionProfiles" && value ? value.split(",").sort().join(",") : value || null;
+  return Object.keys(saved).filter(
+    (key) => key in draft && comparable(key, draft[key]) !== comparable(key, saved[key]),
+  );
 }
 
 /** The comma-separated profiles `value` holds, with `profile` added or removed; the others stay as they are. */
