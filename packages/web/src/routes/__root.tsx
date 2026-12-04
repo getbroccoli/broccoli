@@ -1,8 +1,10 @@
 import type { ApolloClient } from "@apollo/client";
-import { createRootRouteWithContext, Outlet, redirect } from "@tanstack/react-router";
+import { createRootRouteWithContext, Outlet, redirect, useMatch } from "@tanstack/react-router";
+import { ViewerProvider } from "@broccoli/web-sdk/people";
 
+import { AgentCallBubbles } from "@/features/mcpAgents";
 import { readSession, setupParts, setupStepPage } from "@/features/setup";
-import { NotFoundPage, UnreachablePage } from "@/shell";
+import { AppShell, NotFoundPage, UnreachablePage } from "@/shell";
 
 export interface RouterContext {
   apolloClient: ApolloClient;
@@ -36,7 +38,30 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       passwordResetByEmail: setup.passwordResetByEmail,
     };
   },
-  component: Outlet,
+  component: function RootLayout() {
+    // Modules' screens read the signed-in user through the web SDK.
+    const { me } = Route.useRouteContext();
+    // One app shell for the app's pages and a process shown with navigation, so moving between
+    // them keeps the menu and its live agent stream; the routes below them check who may enter.
+    const app = useMatch({ from: "/_authenticated", shouldThrow: false });
+    const process = useMatch({
+      from: "/apps/$moduleId/$processKey/{-$recordId}",
+      shouldThrow: false,
+    });
+    // Only for a signed-in user, whatever the match: the gates below send anyone else elsewhere.
+    const withAppShell = !!me && (!!app || process?.loaderData === "WITH_NAVIGATION");
+    return (
+      <ViewerProvider value={me}>
+        {withAppShell ? (
+          <AppShell agentActivity={<AgentCallBubbles />}>
+            <Outlet />
+          </AppShell>
+        ) : (
+          <Outlet />
+        )}
+      </ViewerProvider>
+    );
+  },
   errorComponent: UnreachablePage,
   notFoundComponent: NotFoundPage,
 });

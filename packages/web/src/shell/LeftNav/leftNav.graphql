@@ -3,15 +3,3 @@ query LeftNavAgentConnection {
     id
   }
 }
-
-query LeftNavManualProcesses {
-  manualProcesses {
-    id
-    moduleId
-    key
-    menu {
-      label
-      position
-    }
-  }
-}

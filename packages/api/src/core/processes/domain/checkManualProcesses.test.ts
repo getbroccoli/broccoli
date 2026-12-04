@@ -11,6 +11,30 @@ it("accepts Dispatch with its board page", () => {
   expect(() => checkManualProcesses([fleet()])).not.toThrow();
 });
 
+it("refuses an unknown layout", () => {
+  const trigger = { ...dispatch.trigger, layout: "sideways" as never };
+
+  expect(() => checkManualProcesses([fleet({ processes: [{ ...dispatch, trigger }] })])).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch has layout sideways, which is not with_navigation or full_screen.",
+    ),
+  );
+});
+
+it("defaults an omitted layout to with_navigation", () => {
+  const [process] = checkManualProcesses([fleet()]);
+
+  expect(process).toMatchObject({ layout: "with_navigation" });
+});
+
+it("keeps a declared full_screen layout", () => {
+  const trigger = { ...dispatch.trigger, layout: "full_screen" } as const;
+
+  const [process] = checkManualProcesses([fleet({ processes: [{ ...dispatch, trigger }] })]);
+
+  expect(process).toMatchObject({ layout: "full_screen" });
+});
+
 it("accepts a list of records offered by a declared dependency", () => {
   const page = board({
     type: "RecordList",

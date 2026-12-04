@@ -9,4 +9,5 @@ export const navEn = {
   "nav.agentConnected": "Connected",
   "nav.myProfile": "My profile",
   "nav.backToApp": "Back to app",
+  "nav.backToBroccoli": "Back to Broccoli",
 } as const;

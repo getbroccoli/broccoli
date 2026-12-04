@@ -29,7 +29,7 @@ type Props = {
  * too and this browser holds setup again; an owner with an account stays signed in.
  */
 export function ExitDemoDialog({ open, onOpenChange }: Props) {
-  const { demoExpiresAt } = useRouteContext({ from: "/_authenticated" });
+  const { demoExpiresAt } = useRouteContext({ from: "__root__" });
   const [exitDemoMutation] = usePayloadMutation(ExitDemoDocument);
   const [failed, setFailed] = useState(false);
   const [confirm, exiting] = useSessionChange(async () => {

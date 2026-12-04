@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import { dateInLondon } from "@broccoli/sdk/dates";
+import type { ManualLayout } from "@broccoli/sdk/processes";
 import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
@@ -29,6 +30,7 @@ export interface ManualProcess {
   moduleId: string;
   key: string;
   menu: { label: string; position: number } | null;
+  layout: ManualLayout;
 }
 
 /** Which process to open, and the record it is about, if any. */
@@ -126,7 +128,8 @@ function idOf({ moduleId, key }: CheckedManualProcess): string {
 }
 
 function manualProcessOf(process: CheckedManualProcess): ManualProcess {
-  return { id: idOf(process), moduleId: process.moduleId, key: process.key, menu: process.menu };
+  const { moduleId, key, menu, layout } = process;
+  return { id: idOf(process), moduleId, key, menu, layout };
 }
 
 function signedInUserId(ctx: SecurityContext): string {

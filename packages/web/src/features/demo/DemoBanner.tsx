@@ -1,6 +1,7 @@
 import { Info } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
+import { useViewer } from "@broccoli/web-sdk/people";
 import { Button } from "@broccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
@@ -14,7 +15,8 @@ import { useDemoPresent } from "./useDemoPresent";
  * self-hosted demo also counts down the days its owner can still sign in.
  */
 export function DemoBanner() {
-  const { demoExpiresAt, me } = useRouteContext({ from: "/_authenticated" });
+  const { demoExpiresAt } = useRouteContext({ from: "__root__" });
+  const me = useViewer();
   // A failed query shows nothing here: the page below reports its own errors.
   const demoPresent = useDemoPresent();
   const [exiting, setExiting] = useState(false);

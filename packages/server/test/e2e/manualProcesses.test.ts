@@ -29,6 +29,7 @@ fleetTest("lists Dispatch in the signed-in employee's menu", async ({ env }) => 
           id: "acme.fleet/dispatch",
           moduleId: "acme.fleet",
           key: "dispatch",
+          layout: "FULL_SCREEN",
           menu: { label: "Dispatch", position: 10 },
         },
       ],
@@ -62,7 +63,7 @@ fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ e
   expect(error).toBeNull();
   expect(screenRun).toMatchObject({
     id: expect.any(String) as unknown,
-    process: { id: "acme.fleet/dispatch" },
+    process: { id: "acme.fleet/dispatch", layout: "FULL_SCREEN" },
     page: { stepKey: "board", title: "Jobs today" },
   });
   const spec = screenRun!.page.specJson;
@@ -225,7 +226,7 @@ fleetTest("keeps a screen run for its starter when someone else closes it", asyn
   expect(await closeScreenRun(sam.browser, id)).toEqual({ closedScreenRunId: id, error: null });
 });
 
-const menuQuery = "{ manualProcesses { id moduleId key menu { label position } } }";
+const menuQuery = "{ manualProcesses { id moduleId key layout menu { label position } } }";
 
 type BoardElement = { children: string[] } & (
   | { type: "Page" }
@@ -250,7 +251,7 @@ async function startScreenRun(
   const response = await browser.graphql(
     `mutation($input: ScreenRunStartInput!) {
     processes { startScreenRun(input: $input) {
-      screenRun { id process { id } page { stepKey title specJson } }
+      screenRun { id process { id layout } page { stepKey title specJson } }
       error { __typename ... on Error { message } }
     } }
   }`,

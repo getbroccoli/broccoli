@@ -5,6 +5,9 @@
 ```ts
 
 // @public
+export type ManualLayout = "with_navigation" | "full_screen";
+
+// @public
 export interface ManualProcessDeclaration {
     key: string;
     steps: readonly PageStepDeclaration[];
@@ -19,6 +22,7 @@ export interface ManualProcessDeclaration {
 export interface ManualTrigger {
     // (undocumented)
     kind: "manual";
+    layout?: ManualLayout;
     menu?: {
         label: string;
         position: number;

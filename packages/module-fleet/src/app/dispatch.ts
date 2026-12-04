@@ -3,7 +3,13 @@ import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/pr
 /** A dispatcher's board: opened from the app menu, it shows the day's jobs. */
 export const dispatchProcess: ManualProcessDeclaration = {
   key: "dispatch",
-  trigger: { kind: "manual", visibility: ["in_app"], menu: { label: "Dispatch", position: 10 } },
+  trigger: {
+    kind: "manual",
+    visibility: ["in_app"],
+    // For a dispatcher at a desk or a driver on a phone, without the HR menu.
+    layout: "full_screen",
+    menu: { label: "Dispatch", position: 10 },
+  },
   // A link may name one job, such as one shared with a driver.
   subject: { recordType: "acme.fleet.Job" },
   steps: [{ key: "board", kind: "page", page: "board" }],
