@@ -1,6 +1,6 @@
 import { useFragment } from "@apollo/client/react";
 import { notFound, useNavigate } from "@tanstack/react-router";
-import { evictRecord, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import { useEffect } from "react";
 
 import {
@@ -11,6 +11,7 @@ import {
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { evictScreenRun } from "./cache";
 import { PageView } from "./PageView";
 
 type Props = {
@@ -33,7 +34,7 @@ export function ManualProcessPage({ moduleId, processKey, recordId }: Props) {
     // A closed run is gone: its page leaves the cache with it.
     update: (cache, { data }) => {
       const closedId = data?.processes.closeScreenRun.closedScreenRunId;
-      if (closedId) evictRecord(cache, "ScreenRun", closedId);
+      if (closedId) evictScreenRun(cache, closedId);
     },
   });
   const screenRunId = started.data?.processes.startScreenRun.screenRun?.id;

@@ -35,7 +35,7 @@ export const dispatchProcess: ManualProcessDeclaration = {
 export const boardPage: PageDeclaration = {
   id: "board",
   title: "Jobs today",
-  catalog: "^0.2.0",
+  catalog: "^0.1.1",
   spec: {
     root: "page",
     elements: {
@@ -64,7 +64,7 @@ const PICKED_JOB = {
 export const jobPage: PageDeclaration = {
   id: "job",
   title: "Job",
-  catalog: "^0.2.0",
+  catalog: "^0.1.1",
   spec: {
     root: "page",
     elements: {

@@ -1,6 +1,6 @@
 {
   "name": "@broccoli/web-sdk",
-  "version": "0.2.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "The contract Broccoli modules build their screens on: shared UI, helpers and the parts each extension point accepts.",

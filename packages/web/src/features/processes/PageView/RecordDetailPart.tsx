@@ -36,9 +36,10 @@ export function RecordDetailPart({ element }: ComponentRenderProps<Props>) {
       );
     case "ready":
       return (
-        <dl className="grid gap-x-6 gap-y-3 rounded-xl border bg-card p-4 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
+        <dl className="grid gap-3 rounded-xl border bg-card p-4 text-sm sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-6">
           {record.fields.map((field) => (
-            <div key={field.name} className="contents">
+            // Stacked on a phone, each label sits close above its value; side by side from `sm`.
+            <div key={field.name} className="grid min-h-5 gap-0.5 sm:contents">
               <dt className="text-muted-foreground">{field.label}</dt>
               <dd className="min-w-0 font-medium">
                 <FieldValue

@@ -57,7 +57,7 @@ export function job(overrides: Record<string, unknown> = {}): PageDeclaration {
   return {
     id: "job",
     title: "Job",
-    catalog: "^0.2.0",
+    catalog: "^0.1.1",
     spec: {
       root: "page",
       elements: {
