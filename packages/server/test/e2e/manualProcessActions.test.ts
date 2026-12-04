@@ -1,4 +1,5 @@
 import { todayInLondon } from "@broccoli/sdk/dates";
+import { sql } from "@broccoli/sdk/db";
 import { seedJob } from "@broccoli/module-fleet/testing";
 import {
   type Browser,
@@ -6,6 +7,7 @@ import {
   counts,
   databaseFor,
   expect,
+  expectBlockedBy,
   fleetTest,
   openDispatch,
   signInEmployee,
@@ -156,7 +158,7 @@ fleetTest("browsing the reassignment form and backing out stores nothing", async
 });
 
 fleetTest(
-  "refuses Samuel's save on his own job without storing the run or a change",
+  "refuses Samuel's save on his own job before waiting for employment writes",
   async ({ env }) => {
     await env.seed.owner();
     const sam = await signInEmployee(env, "Samuel");
@@ -164,17 +166,34 @@ fleetTest(
     const jobId = await seedJob(orm, { reference: "Own", date: todayInLondon(), driverId: sam.id });
     const before = await counts(orm);
     const id = await openReassignment(sam.browser, jobId);
-    const response = await sam.browser.graphql(
-      `mutation($input: ScreenRunResultInput!) {
+    const save = () =>
+      sam.browser.graphql(
+        `mutation($input: ScreenRunResultInput!) {
     processes { submitScreenRunResult(input: $input) { screenRun { id } error { __typename } } }
   }`,
-      {
-        input: { screenRunId: id, visit: 3, result: "save", stateJson: { form: { driver: null } } },
-      },
-    );
-    expect(await response.json()).toMatchObject({
+        {
+          input: {
+            screenRunId: id,
+            visit: 3,
+            result: "save",
+            stateJson: { form: { driver: null } },
+          },
+        },
+      );
+    let response: Promise<Response>;
+    const refusedWhileLocked = await orm.transaction(async (tx) => {
+      await tx.execute(sql`lock table employments in share row exclusive mode`);
+      const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      response = save();
+      return Promise.race([
+        response.then(() => true),
+        expectBlockedBy(orm, rows[0]!.pid).then(() => false),
+      ]);
+    });
+    expect(await (await response!).json()).toMatchObject({
       errors: [{ message: "You are not allowed to do this.", extensions: { code: "FORBIDDEN" } }],
     });
+    expect(refusedWhileLocked).toBe(true);
     expect(await counts(orm)).toEqual(before);
     expect(await readJob(sam.browser, jobId)).toEqual({
       data: {
@@ -184,6 +203,22 @@ fleetTest(
     });
   },
 );
+
+fleetTest("allows a screen result client to request UnavailableError", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const id = await openDispatch(browser);
+  const response = await browser.graphql(
+    `mutation($input: ScreenRunResultInput!) {
+      processes { submitScreenRunResult(input: $input) {
+        error { __typename ... on UnavailableError { message } }
+      } }
+    }`,
+    { input: { screenRunId: id, visit: 1, result: "not-offered", stateJson: {} } },
+  );
+  expect(await response.json()).toEqual({
+    data: { processes: { submitScreenRunResult: { error: { __typename: "InvalidInputError" } } } },
+  });
+});
 
 async function readJob(browser: Browser, jobId: string): Promise<unknown> {
   const response = await browser.graphql(

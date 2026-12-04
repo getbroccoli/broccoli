@@ -193,6 +193,17 @@ it("refuses a literal the action's schema rejects", () => {
   );
 });
 
+it("refuses literal params whose combination fails the action schema", () => {
+  const step = { ...saveWithoutParams, action: { name, params: { from: 5, to: 1 } } };
+  const module = fleet({ processes: [{ ...dispatch, steps: [pick, step] }] });
+  const params = z.object({ from: z.number(), to: z.number() }).refine(({ from, to }) => from < to);
+  expect(() => checkManualProcesses([module], { [name]: { ...actions[name], params } })).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step save gives action test.record_call params its schema refuses.",
+    ),
+  );
+});
+
 it("refuses an action that omits its required note", () => {
   expect(() => check([pick, saveWithoutParams])).toThrow(
     new Error(

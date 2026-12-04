@@ -132,6 +132,18 @@ test("refuses an empty driver id when reassigning", async ({ orm, seed }) => {
   expect(fleet.events).toEqual([]);
 });
 
+test.for([{ driverId: null }, {}])(
+  "creates an unassigned job for driver input %j",
+  async (driver, { orm, seed }) => {
+    const fleet = await jobActions(orm, seed);
+    const created = await fleet.create({ reference: "Unassigned", ...driver });
+    assert(created);
+    expect(await jobRepository(orm).findByIds([created.createdRecord.recordId])).toMatchObject([
+      { driverId: null },
+    ]);
+  },
+);
+
 test("refuses an empty driver id when adding a job", async ({ orm, seed }) => {
   const fleet = await jobActions(orm, seed);
 
@@ -255,7 +267,7 @@ async function jobActions(orm: Orm, seed: TestSeed) {
       );
     },
     create: async (
-      params: { reference: string; date?: string; driverId?: string },
+      params: { reference: string; date?: string; driverId?: string | null },
       author = dispatcher,
     ) => {
       const action = module.processActions?.["acme.fleet.createJob"];
