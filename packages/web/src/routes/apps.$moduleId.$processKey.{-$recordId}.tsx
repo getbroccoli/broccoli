@@ -9,19 +9,24 @@ import { FullScreenShell } from "@/shell";
  * its layout picks its frame, full screen here or the app shell the root route draws.
  */
 export const Route = createFileRoute("/apps/$moduleId/$processKey/{-$recordId}")({
+  // The run to go on with, once one of its pages went to someone else.
+  validateSearch: (search): { run?: string } =>
+    typeof search.run === "string" ? { run: search.run } : {},
   beforeLoad: (gate) => ({ me: requireFinishedSetup(gate) }),
   loader: ({ context, params }) =>
     readManualProcessLayout(context.apolloClient, params.moduleId, params.processKey),
   component: function ManualProcessRoute() {
     const layout = Route.useLoaderData();
     const { moduleId, processKey, recordId } = Route.useParams();
+    const { run } = Route.useSearch();
     // A new key per address, so each opens its own screen run.
     const page = (
       <ManualProcessPage
-        key={`${moduleId}/${processKey}/${recordId ?? ""}`}
+        key={`${moduleId}/${processKey}/${recordId ?? ""}/${run ?? ""}`}
         moduleId={moduleId}
         processKey={processKey}
         recordId={recordId ?? null}
+        runId={run ?? null}
       />
     );
     return layout === "FULL_SCREEN" ? <FullScreenShell>{page}</FullScreenShell> : page;

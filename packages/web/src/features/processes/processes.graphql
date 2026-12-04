@@ -5,6 +5,8 @@ mutation StartScreenRun($input: ScreenRunStartInput!) {
         id
         ...ManualProcessPage_ScreenRun
       }
+      endedScreenRunId
+      nextTaskId
       error {
         __typename
         ... on Error {
@@ -23,6 +25,7 @@ mutation SubmitScreenRunResult($input: ScreenRunResultInput!) {
         ...ManualProcessPage_ScreenRun
       }
       endedScreenRunId
+      nextTaskId
       error {
         __typename
         ... on Error {
@@ -123,6 +126,63 @@ query PageRecord($recordType: ID!, $ids: [ID!]!) {
     valuesJson
     access {
       canUpdate
+    }
+  }
+}
+
+mutation ResumeScreenRun($input: ScreenRunResumeInput!) {
+  processes {
+    resumeScreenRun(input: $input) {
+      screenRun {
+        id
+        ...ManualProcessPage_ScreenRun
+      }
+      waiting
+      nextTaskId
+      endedScreenRunId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+query TaskPage($taskId: ID!) {
+  taskPage(taskId: $taskId) {
+    taskId
+    process {
+      id
+      moduleId
+      key
+      layout
+    }
+    page {
+      visit
+      stepKey
+      title
+      specJson
+      stateJson
+    }
+  }
+}
+
+mutation SubmitTaskPageResult($input: TaskPageResultInput!) {
+  processes {
+    submitTaskPageResult(input: $input) {
+      task {
+        id
+        status
+      }
+      nextTaskId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
     }
   }
 }

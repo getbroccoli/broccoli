@@ -41,15 +41,17 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: function RootLayout() {
     // Modules' screens read the signed-in user through the web SDK.
     const { me } = Route.useRouteContext();
-    // One app shell for the app's pages and a process shown with navigation, so moving between
+    // One app shell for the app's pages and a process or task page shown with navigation, so moving between
     // them keeps the menu and its live agent stream; the routes below them check who may enter.
     const app = useMatch({ from: "/_authenticated", shouldThrow: false });
     const process = useMatch({
       from: "/apps/$moduleId/$processKey/{-$recordId}",
       shouldThrow: false,
     });
+    const taskPage = useMatch({ from: "/tasks/$taskId/page", shouldThrow: false });
+    const layout = process?.loaderData ?? taskPage?.loaderData?.process.layout;
     // Only for a signed-in user, whatever the match: the gates below send anyone else elsewhere.
-    const withAppShell = !!me && (!!app || process?.loaderData === "WITH_NAVIGATION");
+    const withAppShell = !!me && (!!app || layout === "WITH_NAVIGATION");
     return (
       <ViewerProvider value={me}>
         {withAppShell ? (

@@ -117,6 +117,13 @@ export const PAGE_CATALOG = {
     description:
       "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.",
   },
+  TaskList: {
+    props: z.object({}).strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "The viewer's own open tasks, newest first, each opening its page or the task; it reads nothing else.",
+  },
   Button: {
     props: z
       .object({

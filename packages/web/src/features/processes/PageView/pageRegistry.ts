@@ -8,6 +8,7 @@ import { RecordFormPart } from "./RecordFormPart";
 import { RecordListPart } from "./RecordListPart";
 import { SectionPart } from "./SectionPart";
 import { StatusPart } from "./StatusPart";
+import { TaskListPart } from "./TaskListPart";
 import { TextPart } from "./TextPart";
 
 /** The page catalog's components, each drawn by its part. */
@@ -20,5 +21,6 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   Field: FieldPart,
   Status: StatusPart,
   RecordForm: RecordFormPart,
+  TaskList: TaskListPart,
   Button: ButtonPart,
 };
