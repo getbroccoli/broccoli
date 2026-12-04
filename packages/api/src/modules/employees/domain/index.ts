@@ -5,6 +5,7 @@ export {
   parseEmployeeField,
   parseAskedEmployeeIds,
   parseEmployeeIds,
+  fieldsSent,
   parseEmployeeUpdate,
   parseNewEmployee,
   tryParseNewEmployee,

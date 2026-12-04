@@ -9,7 +9,11 @@ import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 import type { FieldChange, HistoryLine } from "@broccoli/sdk/records";
 
 import type { CustomFields } from "../../../core/customFields";
-import { createRecordHistoryService, parseChangeReason } from "../../../core/records";
+import {
+  createRecordHistoryService,
+  parseChangeReason,
+  withReasonGuard,
+} from "../../../core/records";
 import {
   type EmployeeRepository,
   employeeRepository,
@@ -19,6 +23,7 @@ import {
 import {
   EmailTakenError,
   employeeChanges,
+  fieldsSent,
   type EmployeeUpdateInput,
   type Location,
   locationChanges,
@@ -29,6 +34,7 @@ import {
   parseNewEmployee,
 } from "../domain";
 import { changeCustomFields } from "./changeCustomFields";
+import { employeeDirectory } from "./employeeDirectory";
 import { changeManagers } from "./employeeManagerService";
 import { readableResult } from "./readableResult";
 import { recordCreatedEmployees } from "./recordCreatedEmployees";
@@ -92,13 +98,18 @@ export function createEmployeeService({
         ctx.requireEveryRecord("employee", "update");
         throw employeeNotFound();
       }
-      await ctx.requireWrite("employee", [employeeId], fieldsSent(input));
+      const sent = fieldsSent(input);
+      const sensitiveFields = customFields.sensitiveFieldIds("employee");
+      await ctx.requireWrite("employee", [employeeId], sent, { sensitiveFields });
       const { changes, managerId, locationId, reason } = parseEmployeeUpdate(input);
       const customSent = input.fields ?? [];
       const { employee, historyLine } = await transact(async (tx) => {
         if (managerId !== undefined || locationId !== undefined || customSent.length > 0) {
           // Before the employee row and the location, in the order a deletion or reset takes them, so they cannot deadlock.
           await employmentRepository(tx).lockForWrites();
+          // The reporting line may have changed while the update waited for the lock.
+          const directory = employeeDirectory(tx);
+          await ctx.requireWrite("employee", [employeeId], sent, { sensitiveFields, directory });
         }
         const custom = await changeCustomFields(ctx, tx, customFields, employeeId, customSent);
         const { startDate, ...fields } = changes;
@@ -121,7 +132,7 @@ export function createEmployeeService({
         ];
         return {
           employee: after,
-          historyLine: await appendUpdate(ctx, tx, employeeId, changed, reason),
+          historyLine: await appendUpdate(ctx, tx, employeeId, changed, reason, custom.reasonGuard),
         };
       });
       if (historyLine) {
@@ -230,13 +241,14 @@ async function changeStartDate(
   return employeeChanges({ startDate: before }, { startDate });
 }
 
-/** Appends the update's history line, or none for an update that changed nothing. */
+/** Appends the update's history line, its reason guarded by `reasonGuard`, or none for an update that changed nothing. */
 async function appendUpdate(
   ctx: SecurityContext,
   tx: Tx,
   employeeId: string,
   changes: FieldChange[],
   reason: string | null,
+  reasonGuard: readonly string[],
 ): Promise<HistoryLine | null> {
   if (changes.length === 0) return null;
   const [line] = await recordHistory.append(ctx, tx, {
@@ -244,7 +256,7 @@ async function appendUpdate(
     operation: "UPDATED",
     cause: { kind: "EDITED_DIRECTLY" },
     reason,
-    records: [{ recordId: employeeId, changes }],
+    records: [{ recordId: employeeId, changes: withReasonGuard(changes, reasonGuard) }],
   });
   return line!;
 }
@@ -299,16 +311,6 @@ async function saveChanges(
     }
     throw error;
   }
-}
-
-/** The fields an update sends, by their input names, and each custom field by its id; the reason is not a field. */
-function fieldsSent({ fields, ...input }: EmployeeUpdateInput): string[] {
-  return [
-    ...Object.entries(input)
-      .filter(([field, value]) => field !== "changeReason" && value !== undefined)
-      .map(([field]) => field),
-    ...(fields ?? []).map(({ fieldId }) => fieldId),
-  ];
 }
 
 function fieldsOf(line: HistoryLine): string[] {

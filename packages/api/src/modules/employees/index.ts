@@ -4,6 +4,7 @@ import express from "express";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { TermsPartPort } from "@broccoli/sdk/employees";
+import type { ProfileDefinitions } from "@broccoli/sdk/security";
 
 import type { Mode } from "../../core/env";
 import type { CustomFields } from "../../core/customFields";
@@ -86,6 +87,7 @@ export function employeesModule({
   invites,
   termsParts,
   customFields,
+  profiles,
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   mode: Mode;
@@ -95,6 +97,8 @@ export function employeesModule({
   termsParts: readonly TermsPartPort[];
   /** Checks and reads the custom fields modules add to employees. */
   customFields: CustomFields;
+  /** The build's permission profiles, which acting as someone applies. */
+  profiles: ProfileDefinitions;
 }): BuiltInModuleManifest {
   const services = {
     ...createEmployeeService({ ...dependencies, customFields }),
@@ -112,6 +116,7 @@ export function employeesModule({
   const actingAs = createActingAsService({
     ...dependencies,
     directory: employeeDirectory(dependencies.orm),
+    profiles,
   });
   return {
     name: "employees",

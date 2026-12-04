@@ -14,6 +14,7 @@ import {
 import {
   type PermissionProfile,
   PrincipalSecurityContext,
+  type ProfileDefinitions,
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import type { HistoryLine } from "@broccoli/sdk/records";
@@ -115,6 +116,7 @@ export function createEmployeeInviteService({
   secretBox,
   mailSettings,
   readCompany,
+  profiles,
 }: {
   orm: Orm;
   transact: Transact;
@@ -124,6 +126,8 @@ export function createEmployeeInviteService({
   mailSettings: MailSettingsService;
   /** The company, whose name the invite and its page show. */
   readCompany: (ctx: SecurityContext) => Promise<{ name: string | null }>;
+  /** The build's permission profiles, which the new user's rights come from. */
+  profiles: ProfileDefinitions;
 }): EmployeeInviteService {
   // The job and the public invite page run without a user.
   const system = PrincipalSecurityContext.system();
@@ -280,6 +284,7 @@ export function createEmployeeInviteService({
           employeeId: employee.id,
         },
         employeeDirectory(orm),
+        { profiles },
       );
       await appendSignInLine(newUser, tx, employee.id, {
         kind: "INVITE_ACCEPTED",

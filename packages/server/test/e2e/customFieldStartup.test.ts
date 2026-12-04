@@ -2,6 +2,7 @@ import { expect, inject, it, onTestFinished } from "vitest";
 import pg from "pg";
 import { sql } from "drizzle-orm";
 import { eventProcess, seedProcess } from "@broccoli/api/testing";
+import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
 
 import {
   connectDatabase,
@@ -9,6 +10,7 @@ import {
   createLogger,
   createEmptyTestDatabase,
   EXAMPLE_FIELDS,
+  EXAMPLE_GRANTS,
   exampleFieldsModule,
   renewalTrigger,
   startTestBroccoliServer,
@@ -133,6 +135,35 @@ it("stops while another connection holds the custom field definitions lock", asy
 
   await expect(restarted.stop()).resolves.toBeUndefined();
 }, 15_000);
+
+it("refuses startup when a module grants access to another module's field", async () => {
+  const { url } = await emptyDatabase();
+  const other = defineModule({
+    id: "other",
+    version: "1.0.0",
+    sdkRange: SDK_VERSION,
+    dependsOn: [],
+    create: () => ({
+      name: "other",
+      fields: [{ ...EXAMPLE_FIELDS[1]!, id: "other.quota", sensitive: true }],
+    }),
+  });
+  const module = exampleFieldsModule(EXAMPLE_FIELDS, [
+    { ...EXAMPLE_GRANTS[0]!, key: "example.x", sensitiveFields: ["other.quota"] },
+  ]);
+
+  const startup = startTestBroccoliServer(url, { modules: [{ definition: other }, module] });
+  void startup.then(
+    (server) => onTestFinished(() => server.stop()),
+    () => undefined,
+  );
+
+  await expect(startup).rejects.toEqual(
+    new Error(
+      "Module example: grant example.x names field other.quota, which is not one of its own sensitive fields on employee.",
+    ),
+  );
+});
 
 async function emptyDatabase() {
   const db = await createEmptyTestDatabase(run);

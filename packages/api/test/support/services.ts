@@ -1,3 +1,4 @@
+import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -190,6 +191,7 @@ export function employeeInviteService(
     secretBox: TEST_SECRET_BOX,
     mailSettings: mailSettings(orm, options),
     readCompany: companyService(orm).readStoredCompany,
+    profiles: PERMISSION_PROFILES,
     logger: createLogger("silent"),
     jobs: {
       send: (_tx, name, payload) => {

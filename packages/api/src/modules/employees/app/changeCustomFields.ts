@@ -8,8 +8,9 @@ import type { CustomFields, CustomFieldValueInput } from "../../../core/customFi
 import { employeeFieldValuesRepository, employeeRepository } from "../db";
 
 /**
- * The custom field values to save, when any changed, and their history changes; read under the
- * row's lock so a concurrent save of other fields is not lost. Refuses an unknown employee.
+ * The custom field values to save, when any changed, their history changes and the sensitive
+ * fields sent unchanged; read under the row's lock so a concurrent save of other fields is not
+ * lost. Refuses an unknown employee.
  */
 export async function changeCustomFields(
   ctx: SecurityContext,
@@ -17,17 +18,21 @@ export async function changeCustomFields(
   customFields: CustomFields,
   employeeId: string,
   sent: readonly CustomFieldValueInput[],
-): Promise<{ saved: { fields?: CustomFieldValues }; changes: FieldChange[] }> {
-  if (sent.length === 0) return { saved: {}, changes: [] };
+): Promise<{
+  saved: { fields?: CustomFieldValues };
+  changes: FieldChange[];
+  reasonGuard: string[];
+}> {
+  if (sent.length === 0) return { saved: {}, changes: [], reasonGuard: [] };
   await employeeRepository(tx).lockByIds([employeeId]);
   const current = (await employeeFieldValuesRepository(tx).find([employeeId])).get(employeeId);
   if (!current) {
     throw employeeNotFound();
   }
-  const { values, changes } = await customFields.change(ctx, tx, {
+  const { values, changes, reasonGuard } = await customFields.change(ctx, tx, {
     recordType: "employee",
     current,
     sent,
   });
-  return { saved: changes.length > 0 ? { fields: values } : {}, changes };
+  return { saved: changes.length > 0 ? { fields: values } : {}, changes, reasonGuard };
 }

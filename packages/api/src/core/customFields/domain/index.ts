@@ -5,7 +5,14 @@ export {
   checkDefinitionChanges,
   checkFieldsInUse,
 } from "./definitionChanges";
-export { changesOf, missingPeople, parseSent, personIds, withSent } from "./customFieldChanges";
+export {
+  changesOf,
+  missingPeople,
+  parseSent,
+  personIds,
+  unchangedSensitive,
+  withSent,
+} from "./customFieldChanges";
 export { parseCustomFieldValue } from "./customFieldValue";
 export { parseFilters, parseOrderField } from "./customFieldFilter";
 

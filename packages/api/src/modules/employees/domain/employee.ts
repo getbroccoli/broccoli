@@ -133,6 +133,16 @@ export function parseEmployeeUpdate(input: EmployeeUpdateInput): EmployeeUpdate 
   };
 }
 
+/** The fields an update sends, by their input names, and each custom field by its id; the reason is not a field. */
+export function fieldsSent({ fields, ...input }: EmployeeUpdateInput): string[] {
+  return [
+    ...Object.entries(input)
+      .filter(([field, value]) => field !== "changeReason" && value !== undefined)
+      .map(([field]) => field),
+    ...(fields ?? []).map(({ fieldId }) => fieldId),
+  ];
+}
+
 /**
  * How a change turned `before` into `after`, field by field, as history keeps it: a new employee
  * has no `before`, a deleted one no `after`. Fields that did not change, or that neither side

@@ -103,11 +103,22 @@ No screen builds a process, so this adds one in the development database (`docke
 - [ ] Marking Renewal date inactive (`active: false` in `exampleFieldsModule.ts`) and restarting keeps `/readyz` unavailable, and the log names `qa_renewal` and the field. Put it back, restart, and the values are still there.
 - [ ] Finally, remove the process with its tasks and runs: `delete from tasks where id in (select task_id from process_run_step_progress where run_id in (select id from process_runs where process_id = (select id from processes where key = 'qa_renewal')));`, then `delete from process_runs where process_id = (select id from processes where key = 'qa_renewal');` and `delete from processes where key = 'qa_renewal';`.
 
+## Sensitive fields
+
+Add the sensitive Salary field and the example module's grants: in `packages/server/src/modules.ts`, import `EXAMPLE_FIELDS`, `EXAMPLE_SALARY` and `EXAMPLE_GRANTS` too and return `exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY], EXAMPLE_GRANTS)`, then restart with `pnpm dev`, keeping the database. The grants let admins read and change Salary, and managers read their reports' Salary.
+
+- [ ] As the owner, a person's Custom fields show Salary after Badge name. Set it to 60000 with a change reason and Save: the panel and History show the value and the reason.
+- [ ] Signed in as an employee who is not an admin and has no reports, not acting, their own Salary shows read-only; a colleague's panel has no Salary.
+- [ ] Signed in as a manager who is not an admin, a report's Salary shows read-only; a peer's panel has no Salary.
+- [ ] As a manager acting as a report, the report's panel has no Salary, and the report's History shows the Salary line with its values and reason hidden.
+- [ ] Without the grants (`exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY])`), the owner's view of a person has no Salary, and History shows the earlier Salary line with its values and reason hidden, while the other custom fields stay editable.
+- [ ] A grant naming another module's field stops the start with a message naming the module, the grant and the field.
+
 ## Example off
 
 Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database.
 
 - [ ] A person's panel has no Custom fields section, and neither has a task's; People has no Territory column.
-- [ ] History still shows the earlier lines. Without the module the web app no longer knows the fields, so each change reads by its field id, such as `example.territory`, and its value as stored, such as `true` or `2026-12-15`; a choice and a person keep the name the change stored, such as North or the person's name.
-- [ ] Add the example back and restart: the earlier values show again in Custom fields.
+- [ ] History still shows the earlier lines, a Salary line with its values and reason hidden. Without the module the web app no longer knows the fields, so each change reads by its field id, such as `example.territory`, and its value as stored, such as `true` or `2026-12-15`; a choice and a person keep the name the change stored, such as North or the person's name.
+- [ ] Add the example back as you had it, Salary and its grants included if you ran Sensitive fields, and restart: the earlier values show again in Custom fields.
 - [ ] Finally, restore the file with `git checkout packages/server/src/modules.ts` and restart the stack.

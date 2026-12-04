@@ -1,7 +1,20 @@
 import { expect, it } from "vitest";
-import { PrincipalSecurityContext, requireSignedIn } from "@broccoli/sdk/security";
+import {
+  type Grant,
+  PERMISSION_PROFILES,
+  PrincipalSecurityContext,
+  requireSignedIn,
+} from "@broccoli/sdk/security";
 
-import { ADMIN, EMPLOYEE, OWNER, SETUP_EXTERNAL_AGENT, SETUP_HOLDER, SYSTEM } from "#test/support";
+import {
+  ADMIN,
+  emptyEmployeeDirectory,
+  EMPLOYEE,
+  OWNER,
+  SETUP_EXTERNAL_AGENT,
+  SETUP_HOLDER,
+  SYSTEM,
+} from "#test/support";
 
 it("refuses a missing security context with UNAUTHENTICATED", () => {
   expect(() => requireSignedIn(null)).toThrowError(
@@ -139,3 +152,106 @@ it.each([SYSTEM, SETUP_HOLDER, OWNER, ADMIN, EMPLOYEE])(
     );
   },
 );
+
+it.each([
+  ["system", "all", SYSTEM],
+  ["built-in admin", "none", ADMIN],
+] as const)("resolves the %s salary read scope to %s", async (_name, scope, ctx) => {
+  expect(await ctx.sensitiveFieldScope("employee", "read", "example.salary")).toBe(scope);
+});
+
+it("reaches every salary with a read grant naming salary", async () => {
+  const ctx = employeeWithGrants([salaryGrant]);
+
+  expect(await ctx.sensitiveFieldScope("employee", "read", "example.salary")).toBe("all");
+});
+
+it("allows a write to salary when the update grant names it only in sensitiveFields", async () => {
+  const ctx = employeeWithGrants([salaryGrant]);
+
+  await expect(
+    ctx.requireWrite("employee", ["employee-id"], ["example.salary"], {
+      sensitiveFields: ["example.salary"],
+    }),
+  ).resolves.toBeUndefined();
+});
+
+it("refuses a built-in admin writing salary through the wildcard", async () => {
+  await expect(
+    ADMIN.requireWrite("employee", ["employee-id"], ["example.salary"], {
+      sensitiveFields: ["example.salary"],
+    }),
+  ).rejects.toMatchObject(refusedSalary);
+});
+
+it("refuses a wildcard write when the named self grant does not reach every subject", async () => {
+  const ctx = employeeWithGrants([
+    ...PERMISSION_PROFILES.ADMIN.grants,
+    { ...salaryGrant, scope: "self" },
+  ]);
+  const subjects = ["employee-id", "colleague-id"];
+
+  await expect(
+    ctx.requireWrite("employee", subjects, ["example.salary"], {
+      sensitiveFields: ["example.salary"],
+    }),
+  ).rejects.toMatchObject(refusedSalary);
+});
+
+it.each(["jobTitle", "example.salary"])(
+  "checks the current reporting line again before writing %s",
+  async (field) => {
+    const before = {
+      ...emptyEmployeeDirectory,
+      reportsBelow: () => Promise.resolve([{ id: "report-id", depth: 1 }]),
+    };
+    const ctx = employeeWithGrants(
+      [
+        { ...salaryGrant, scope: "all_reports", fields: ["jobTitle"] },
+        {
+          key: "employee.avatar.update.all",
+          object: "employee",
+          actions: ["update"],
+          scope: "all",
+          fields: ["avatar"],
+        },
+      ],
+      before,
+    );
+    await ctx.requireWrite("employee", ["report-id"], ["jobTitle"]);
+
+    await expect(
+      ctx.requireWrite("employee", ["report-id"], [field], {
+        sensitiveFields: ["example.salary"],
+        directory: emptyEmployeeDirectory,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", fieldErrors: [{ field, code: "not_allowed" }] });
+  },
+);
+
+const salaryGrant: Grant = {
+  key: "example.salary.manage.all",
+  object: "employee",
+  actions: ["read", "update"],
+  scope: "all",
+  sensitiveFields: ["example.salary"],
+};
+
+const refusedSalary = {
+  code: "FORBIDDEN",
+  message: "You cannot change some of these fields.",
+  fieldErrors: [{ field: "example.salary", code: "not_allowed" }],
+};
+
+function employeeWithGrants(grants: readonly Grant[], directory = emptyEmployeeDirectory) {
+  return PrincipalSecurityContext.user(
+    { ...EMPLOYEE.user!, employeeId: "employee-id" },
+    directory,
+    {
+      profiles: {
+        ...PERMISSION_PROFILES,
+        EMPLOYEE: { ...PERMISSION_PROFILES.EMPLOYEE, grants },
+      },
+    },
+  );
+}

@@ -25,6 +25,7 @@ export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
 export { user } from "../../src/core/auth";
 export {
   ADMIN,
+  emptyEmployeeDirectory,
   EMPLOYEE,
   OWNER,
   SETUP_EXTERNAL_AGENT,
@@ -207,3 +208,4 @@ export { createEventBus } from "../../src/core/events";
 export { createLogger } from "../../src/core/logger";
 export { connectDatabase } from "../../src/core/db";
 export { startServer, type RunningServer } from "../../src/core/server";
+export { assembleProfiles } from "../../src/core/security";

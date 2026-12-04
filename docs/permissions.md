@@ -9,14 +9,29 @@ Who may do what in Broccoli. Use cases ask their security context; nothing else 
 - **Action** (`create`, `read`, `update`, `delete`, `act_as`): what can be done to one record of an object; `act_as` uses Broccoli as that employee (see [Acting as](#acting-as)).
 - **Subject**: whom a record is about, which scopes are measured against. An employee is their own subject; a time off request's subject is the requester. A record about nobody is **public**: every read grant on its object reaches it, whatever its scope, and only grants on `all` write it. Subjects are employees today; a later kind, such as a legal entity, is fixed in core and resolved where scopes resolve, without changing a contract.
 - **Scope** (`self`, `direct_reports`, `all_reports`, `managers`, `all`): which subjects a grant reaches, relative to the caller's employee: the caller, people they manage directly, everyone below them in the reporting line, everyone above them in it, or everyone. Neither report scope includes the caller.
-- **Grant** (`{ key, object, actions, scope, fields? }`): actions on one object within one scope. `fields` limits the write actions; `"*"` means every ordinary editable field. `key` is stable, so later stored changes can name a built-in grant.
+- **Grant** (`{ key, object, actions, scope, fields?, sensitiveFields? }`): actions on one object within one scope. `fields` limits the write actions; `"*"` means every ordinary editable field. `sensitiveFields` names the sensitive custom fields the grant reaches: `read` reads them, `update` writes them; `"*"` never reaches one. `key` is stable, so later stored changes can name a built-in grant.
 - **Operation** (`MANAGE_WORKSPACE`, `RESET_WORKSPACE`): something done outside any record.
 
 ## Profiles
 
 - `EMPLOYEE`: employee read on `all`; employee update on `self` (first name, last name, photo); employee update on `all_reports` (first name, last name, photo, job title); employee act as on `direct_reports`; working pattern read on `self` and `all_reports`; time off read on `self` and `all_reports`, and create on `self`, which write modes classify as needing approval: employees preview their own time off, request it, and book it straight away only for a type nobody approves (such as Sickness); time off delete on `self`, which time off narrows to what the person asked for or booked themselves: a waiting request at any time, approved time off before its first day. So `RecordAccess.canDelete` is only the grant, and `TimeOff.canCancel` the answer. No operations.
-- `ADMIN`: create, read, update and delete on `all` for every object, every field, and act as on `all` employees; `MANAGE_WORKSPACE`, which also covers working patterns and the working pattern of each set of terms.
+- `ADMIN`: create, read, update and delete on `all` for every object, every ordinary field, and act as on `all` employees; `MANAGE_WORKSPACE`, which also covers working patterns and the working pattern of each set of terms.
 - `OWNER`: Admin's grants and operations, shared in code rather than linked, plus `RESET_WORKSPACE`. A release that changes Admin's definition changes both; an admin's stored edits to the Admin profile, once the profile editor exists, will not reach the owner.
+
+## Module grants
+
+A module adds grants to the built-in profiles in its manifest (`grants`, each a grant with the `profile` it joins) and never edits core's. The start assembles the profiles once from the build's modules, so a module left out of the build adds none, and refuses, naming the module and grant:
+
+- a profile that does not exist;
+- a key outside the module's `<module id>.` prefix, or one the profile, Admin or the owner already has;
+- `fields` or `sensitiveFields` naming anything but the module's own custom fields, `"*"` included;
+- an action and scope the profile's built-in grants on that object do not already reach (`all` reaches every scope, `all_reports` also `direct_reports`), so a module never gives employees writes on everyone.
+
+`OWNER` holds the assembled Admin grants plus the grants modules add to `OWNER` itself.
+
+## Sensitive custom fields
+
+A sensitive custom field is read only through read grants naming it whose scopes reach the person, or by the person themself; while someone acts as a person, neither that exception nor a `self` grant reaches the field. It is written only through update grants naming it that together reach every person written, so a read grant never makes it editable. Values and history decide per person. List queries ask `readableCustomFields(ctx, recordType, subjects)`: a field shows across many people only when it shows on each of them, and across everyone only through a grant on `all`; a list filter or sort by a hidden field is refused. Where it is hidden, history keeps the line with its values, labels and reason hidden, also a reason given while the field was sent unchanged, and a history filter ignores it.
 
 - The profiles given to a user are stored in `user_permission_profiles` (`ADMIN` today). `EMPLOYEE` is never stored: everyone has it. `OWNER` is never stored either: the instance's owner has it. Employees who never sign in have none.
 - Several profiles let an admin combine roles instead of building one per combination; grants only add, so the union never conflicts.
@@ -32,7 +47,8 @@ For an action on a record, the caller's grants for that object that list the act
 
 - `require(operation)` / `can(operation)`; `requireSetupAccess(operation)` also lets the setup holder in; `requireSystem()` for Broccoli's own work.
 - `recordScope(object, action)`: the subjects the caller's grants reach, as `"none"`, `"all"` or a list; read once per request. It never refuses.
-- `requireInScope(object, action, subject)` and `requireWrite(object, subject, fields)`.
+- `requireInScope(object, action, subject)` and `requireWrite(object, subjects, fields, { sensitiveFields?, directory? })`; a `directory` reads the reporting line again, such as after a lock.
+- `sensitiveFieldScope(object, action, field)`: the subjects whose sensitive field the caller's grants naming it reach, shaped as `recordScope`.
 - `recordAccess(object, subjects)`, which `AnyRecord.access` shows so the web app offers only what the caller may do.
 - `requireEveryRecord(object, action)`: creating a record tied to nobody yet, and ids that name no record, such as a deleted one's history.
 

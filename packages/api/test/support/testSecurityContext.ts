@@ -1,6 +1,6 @@
 import { PrincipalSecurityContext, type EmployeeDirectory } from "@broccoli/sdk/security";
 
-const nobody: EmployeeDirectory = {
+export const emptyEmployeeDirectory: EmployeeDirectory = {
   employeeIdOfUser: () => Promise.resolve(null),
   managersAbove: () => Promise.resolve(new Map()),
   reportsBelow: () => Promise.resolve([]),
@@ -16,7 +16,7 @@ export const OWNER = PrincipalSecurityContext.user(
     permissionProfiles: ["EMPLOYEE", "OWNER"],
     employeeId: null,
   },
-  nobody,
+  emptyEmployeeDirectory,
 );
 
 export const ADMIN = PrincipalSecurityContext.user(
@@ -27,7 +27,7 @@ export const ADMIN = PrincipalSecurityContext.user(
     permissionProfiles: ["EMPLOYEE", "ADMIN"],
     employeeId: null,
   },
-  nobody,
+  emptyEmployeeDirectory,
 );
 
 export const EMPLOYEE = PrincipalSecurityContext.user(
@@ -38,7 +38,7 @@ export const EMPLOYEE = PrincipalSecurityContext.user(
     permissionProfiles: ["EMPLOYEE"],
     employeeId: null,
   },
-  nobody,
+  emptyEmployeeDirectory,
 );
 
 export const SYSTEM = PrincipalSecurityContext.system();

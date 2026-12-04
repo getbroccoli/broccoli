@@ -2,7 +2,7 @@ import { ApplicationError } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 import type { Connection } from "@broccoli/sdk/db";
 
-import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import { isInRecordScope, type SecurityContext, type Subject } from "@broccoli/sdk/security";
 import type {
   FieldChange,
   HistoryLine,
@@ -11,6 +11,7 @@ import type {
   RecordTypeRegistry,
 } from "@broccoli/sdk/records";
 import { findUserEmails } from "../db";
+import { type GuardedFieldChange, withoutReasonGuard } from "../domain";
 import { createRecordHistoryService, type HistoryPageArgs } from "./recordHistoryService";
 
 /** Reads the history of a record of any type, its records and their access, for whoever its type allows. */
@@ -31,7 +32,7 @@ export interface RecordHistoryReaderService {
   /**
    * The lines, in their order, with each value of a field the caller may not read, or that names a
    * record they may not read, hidden: value and label null, its flag set; a line hiding a field
-   * the caller may not read shows no reason. A record that is gone stays shown only to a caller who
+   * the caller may not read, changed or sent unchanged, shows no reason. A record that is gone stays shown only to a caller who
    * reads every record of its type. Never refuses.
    */
   hideOutOfScopeReferences: (
@@ -88,7 +89,7 @@ export function createRecordHistoryReaderService(
           orm,
           recordType,
           canonicalId,
-          withHiddenIgnored(ctx, registration, args),
+          await withHiddenIgnored(ctx, registration, canonicalId, args),
         );
       }
       const { object } = registration.permissions;
@@ -102,7 +103,12 @@ export function createRecordHistoryReaderService(
       }
       return canonicalId === null
         ? { edges: [], pageInfo: { hasNextPage: false, endCursor: null } }
-        : history.read(orm, recordType, canonicalId, withHiddenIgnored(ctx, registration, args));
+        : history.read(
+            orm,
+            recordType,
+            canonicalId,
+            await withHiddenIgnored(ctx, registration, canonicalId, args, subject || undefined),
+          );
     },
     readRecords: async (ctx, recordType, ids) => {
       const registration = registrationOf(recordType);
@@ -134,14 +140,20 @@ export function createRecordHistoryReaderService(
       for (const [type, ids] of referencedIds) {
         readable.set(type, await readableAmong(ctx, registry[type], [...ids]));
       }
-      const hidden = hiddenFieldsOf(ctx, registry, lines);
+      const hidden = await hiddenFieldsOf(ctx, registry, lines);
       return lines.map((line) => {
-        const hides = (field: string) => hidden.get(line.recordType)!.has(field);
+        const hides = (field: string) => hidden(line).has(field);
         return {
           ...line,
-          // A reason may name a hidden value, so a line hiding one shows none.
-          reason: line.changes.some(({ field }) => hides(field)) ? null : line.reason,
-          changes: line.changes.map((change: FieldChange & Partial<VisibleFieldChange>) => {
+          // A reason may name a hidden value, sent unchanged too, so a line hiding one shows none.
+          reason: line.changes.some(
+            ({ field, reasonGuard }: GuardedFieldChange) =>
+              hides(field) || reasonGuard?.some(hides),
+          )
+            ? null
+            : line.reason,
+          changes: line.changes.map((stored: GuardedFieldChange & Partial<VisibleFieldChange>) => {
+            const change = withoutReasonGuard(stored);
             const type = registry[line.recordType]?.references?.[change.field];
             const shown = (id: string | null) =>
               !hides(change.field) && (id === null || !type || readable.get(type)!(id));
@@ -176,24 +188,34 @@ export function createRecordHistoryReaderService(
         const access = { canUpdate: true, canDelete: false, editableFields };
         return new Map(recordIds.map((id) => [id, editable.has(id) ? access : NO_ACCESS]));
       }
-      const { object, editableFields } = registration.permissions;
+      const { object, editableFields, sensitiveFields = [] } = registration.permissions;
       const subjects = await registration.subjectsOf(recordIds);
       const access = await ctx.recordAccess(object, [...new Set(subjects.values())]);
+      const sensitiveScopes = await Promise.all(
+        sensitiveFields.map((field) => ctx.sensitiveFieldScope(object, "update", field)),
+      );
       return new Map(
         recordIds.map((id) => {
           const subject = subjects.get(id);
           const found = subject === undefined ? undefined : access.get(subject);
           if (!found) return [id, NO_ACCESS];
           const { canUpdate, canDelete, writableFields } = found;
+          // "*" never reaches a sensitive field: only grants naming it do.
+          const sensitive = sensitiveFields.filter((_, index) =>
+            isInRecordScope(sensitiveScopes[index]!, subject!),
+          );
           return [
             id,
             {
               // A type with no editable field, such as time off, is never updated.
               canUpdate: canUpdate && editableFields.length > 0,
               canDelete,
-              editableFields: editableFields.filter(
-                (field) => writableFields === "*" || writableFields.includes(field),
-              ),
+              editableFields: [
+                ...editableFields.filter(
+                  (field) => writableFields === "*" || writableFields.includes(field),
+                ),
+                ...sensitive,
+              ],
             },
           ];
         }),
@@ -228,26 +250,37 @@ async function readableAmong(
   };
 }
 
-/** The page arguments with a filter ignoring the fields the caller may not read; no filter, none. */
-function withHiddenIgnored(
+/** The page arguments with a filter ignoring the fields the caller may not read on the record; no filter, none. */
+async function withHiddenIgnored(
   ctx: SecurityContext,
   registration: RecordTypeRegistration,
+  recordId: string,
   args: HistoryPageArgs,
-): HistoryPageArgs {
+  subject?: Subject,
+): Promise<HistoryPageArgs> {
   if (!args.changingAnyOf && !args.changingNoneOf) return args;
-  return { ...args, ignoring: [...(registration.hiddenFields?.(ctx) ?? [])] };
+  const known = subject === undefined ? undefined : new Map([[recordId, subject]]);
+  const hidden = await registration.hiddenFields?.(ctx, [recordId], known);
+  return { ...args, ignoring: [...(hidden?.get(recordId) ?? [])] };
 }
 
-/** The fields whose values the caller may not read, by each record type among the lines. */
-function hiddenFieldsOf(
+/** The fields whose values the caller may not read on each line's record; one read per record type. */
+async function hiddenFieldsOf(
   ctx: SecurityContext,
   registry: RecordTypeRegistry,
   lines: readonly HistoryLine[],
-): Map<RecordType, ReadonlySet<string>> {
-  const types = new Set(lines.map(({ recordType }) => recordType));
-  return new Map(
-    [...types].map((type) => [type, registry[type]?.hiddenFields?.(ctx) ?? new Set<string>()]),
-  );
+): Promise<(line: HistoryLine) => ReadonlySet<string>> {
+  const hidden = new Map<RecordType, Map<string, ReadonlySet<string>>>();
+  for (const type of new Set(lines.map(({ recordType }) => recordType))) {
+    const recordIds = [
+      ...new Set(lines.flatMap((line) => (line.recordType === type ? [line.recordId] : []))),
+    ];
+    const read = await registry[type]?.hiddenFields?.(ctx, recordIds);
+    if (read) hidden.set(type, read);
+  }
+  return (line) => hidden.get(line.recordType)?.get(line.recordId) ?? NOTHING_HIDDEN;
 }
+
+const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
 
 const NO_ACCESS = { canUpdate: false, canDelete: false, editableFields: [] };

@@ -16,7 +16,7 @@ export {
   createRecordsHandle,
   createWriteModeService,
 } from "./app";
-export { changeReasonSchema, parseChangeReason } from "./domain";
+export { changeReasonSchema, parseChangeReason, withReasonGuard } from "./domain";
 
 // Public types.
 export type { LoadedRecord, RecordChanged } from "./app";

@@ -40,6 +40,7 @@ export interface Grant {
     object: PermissionObject;
     // (undocumented)
     scope: Scope;
+    sensitiveFields?: readonly string[];
 }
 
 // @public
@@ -47,6 +48,12 @@ export function inRecordScope(scope: RecordScope, subjectColumn: Column): SQL;
 
 // @public
 export function isInRecordScope(scope: RecordScope, subject: Subject): boolean;
+
+// @public
+export interface ModuleGrant extends Grant {
+    // (undocumented)
+    profile: PermissionProfile;
+}
 
 // @public (undocumented)
 export type Operation = (typeof OPERATIONS)[number];
@@ -109,7 +116,12 @@ export class PrincipalSecurityContext implements SecurityContext {
     // (undocumented)
     requireSystem(): void;
     // (undocumented)
-    requireWrite(object: PermissionObject, subjects: readonly Subject[], fields: readonly string[]): Promise<void>;
+    requireWrite(object: PermissionObject, subjects: readonly Subject[], fields: readonly string[], input?: {
+        sensitiveFields?: readonly string[];
+        directory?: EmployeeDirectory;
+    }): Promise<void>;
+    // (undocumented)
+    sensitiveFieldScope(object: PermissionObject, action: RecordAction, fieldId: string): Promise<RecordScope>;
     static setupExternalAgent(sessionId: string): SecurityContext;
     static setupHolder(): SecurityContext;
     static setupOwner(input: {
@@ -182,7 +194,11 @@ export interface SecurityContext {
     requireSetupAccess(operation: Operation): void;
     requireSetupExternalAgent(): string;
     requireSystem(): void;
-    requireWrite(object: PermissionObject, subjects: readonly Subject[], fields: readonly string[]): Promise<void>;
+    requireWrite(object: PermissionObject, subjects: readonly Subject[], fields: readonly string[], options?: {
+        sensitiveFields?: readonly string[];
+        directory?: EmployeeDirectory;
+    }): Promise<void>;
+    sensitiveFieldScope(object: PermissionObject, action: RecordAction, fieldId: string): Promise<RecordScope>;
     readonly user: Readonly<SignedInUser> | null;
 }
 

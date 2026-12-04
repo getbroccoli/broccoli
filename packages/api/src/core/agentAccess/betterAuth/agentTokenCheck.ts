@@ -4,12 +4,8 @@ import type { IncomingHttpHeaders } from "node:http";
 import type { Orm } from "@broccoli/sdk/db";
 
 import { type Auth, type AuthSource } from "../../auth";
-import { resolveUserSecurity } from "../../instance";
-import {
-  type EmployeeDirectory,
-  PrincipalSecurityContext,
-  type SecurityContext,
-} from "@broccoli/sdk/security";
+import { type Permissions, resolveUserSecurity } from "../../instance";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import type { AgentConnectionService } from "../app";
 import { agentResourceOf } from "../domain";
 
@@ -40,7 +36,7 @@ export type AgentSecurityResolver = (
 export function agentSecurityResolver(
   authSource: AuthSource,
   orm: Orm,
-  directory: EmployeeDirectory,
+  permissions: Permissions,
   connections: Pick<AgentConnectionService, "useAgentConnection">,
 ): AgentSecurityResolver {
   return async (headers, origin) => {
@@ -72,7 +68,7 @@ export function agentSecurityResolver(
     const scope = typeof claims.scope === "string" ? claims.scope : "";
     // A token outlives a narrower Allow of its client, so it counts only what is still allowed.
     const scopes = new Set(scope.split(" ").filter((each) => person.scopes.includes(each)));
-    const security = await resolveUserSecurity(orm, directory, {
+    const security = await resolveUserSecurity(orm, permissions, {
       id: person.id,
       email: person.email,
       agentConnection: { id: person.connectionId, scopes },

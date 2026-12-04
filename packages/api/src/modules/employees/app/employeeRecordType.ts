@@ -35,6 +35,7 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
       const employees = await employeeRepository(orm).findByIds(ids);
       return new Map(employees.map(({ id }) => [id, id]));
     },
+    subjectOf: (id) => id,
     loadRecords: async (ids) => {
       const employees = await employeeRepository(orm).findByIds(ids);
       return new Map(employees.map((employee) => [employee.id, employee]));

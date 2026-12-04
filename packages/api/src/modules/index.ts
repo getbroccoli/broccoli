@@ -29,6 +29,7 @@ import {
 import { createNotifications, notificationsModule } from "../core/notifications";
 import { perRequest } from "../core/graphql";
 import { createRecordsHandle, recordsManifest } from "../core/records";
+import { assembleProfiles } from "../core/security";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createDemoFillService, type DemoPart, demoModule } from "./demo";
@@ -187,6 +188,11 @@ export function createModules(
     // Built below, as processes read the record types with their custom fields.
     processes: { fieldsInUse: (tx) => processes.fieldsInUse(tx) },
   });
+  // After the declarations parse, so a grant names fields already known to be well formed.
+  const profiles = assembleProfiles(
+    [...created].map(([id, { grants }]) => ({ id, grants })),
+    customFields.grantableFields(),
+  );
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
   const notificationPeople = createNotificationPeopleAdapter(core);
@@ -242,6 +248,7 @@ export function createModules(
     ...core,
     mailSettings,
     readCompany: company.readStoredCompany,
+    profiles,
   });
   // Built once: the import serves them and the external agent puts its files through them.
   const importServices = createImportServices({
@@ -274,6 +281,7 @@ export function createModules(
       invites,
       termsParts: moduleParts.map(({ termsPart }) => termsPart),
       customFields,
+      profiles,
     }),
     companyModule(company),
     demoModule({ orm: core.orm, transact: core.transact, deleteAllEmployees }),
@@ -307,6 +315,7 @@ export function createModules(
     },
     addApprovedPeople: importServices.addApprovedPeople,
     employeeDirectory: employeeDirectory(core.orm),
+    profiles,
     passwordResetEmail,
     migrations: ordered.flatMap(({ migrations }) => (migrations ? [migrations] : [])),
     loadCustomFields: customFields.load,

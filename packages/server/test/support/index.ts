@@ -136,7 +136,13 @@ export {
   submitRequest,
 } from "./timeOffRequestBrowser";
 export { optionalModules } from "../../src/modules";
-export { EXAMPLE_FIELDS, exampleFieldsModule } from "./exampleFieldsModule";
+export {
+  EXAMPLE_FIELDS,
+  EXAMPLE_GRANTS,
+  EXAMPLE_SALARY,
+  SALARY_READ_SELF,
+  exampleFieldsModule,
+} from "./exampleFieldsModule";
 export { loadedExampleFields } from "./loadedExampleFields";
 export {
   activeOptions,
@@ -156,3 +162,4 @@ export {
   notifyAccountOwner,
   renewalTrigger,
 } from "./exampleFieldProcesses";
+export { adminWith, readSelf, salary, salaryRead, salaryServices } from "./salaryServices";

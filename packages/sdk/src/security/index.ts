@@ -1,7 +1,7 @@
 // Public values.
 export { OPERATIONS, parseGivenProfiles, PERMISSION_PROFILES, profilesOf } from "./permissions";
 export { inRecordScope, isInRecordScope } from "./recordScope";
-export { PrincipalSecurityContext } from "./securityContext";
+export { PrincipalSecurityContext } from "./principalSecurityContext";
 export { requireSignedIn } from "./requireSignedIn";
 export {
   AGENT_WRITE_SCOPE,
@@ -12,6 +12,7 @@ export {
 // Public types.
 export type {
   Grant,
+  ModuleGrant,
   Operation,
   PermissionObject,
   PermissionObjects,
