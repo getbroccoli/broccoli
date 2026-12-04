@@ -4,7 +4,7 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## Setup
 
-1. Compose the fleet and seed trucks and jobs as in [module records](module-records.md#setup), with today's date for J-1, J-2 and J-4 and tomorrow's for J-3.
+1. Compose the fleet and seed trucks and jobs as in [module records](module-records.md#setup), with today's London date for J-1, J-2 and J-4 and the next London date for J-3. For the signed-out check, start the demo from a terminal and create the owner account as in [QA setup](setup.md#create-the-owner), rather than exploring the demo without an account.
 2. Give Ben Foster the Dispatcher profile (People › his panel › Permissions), and keep Samuel Adeyemi on Employee only. Act as each from the People page ([Acting as](act-as.md)), or sign in as them.
 3. Before opening anything, note the counts in the development database:
 

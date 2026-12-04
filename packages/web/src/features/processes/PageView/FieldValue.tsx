@@ -2,6 +2,7 @@ import { formatCalendarDate } from "@broccoli/web-sdk/format";
 import { Avatar } from "@broccoli/web-sdk/people";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
+import { t } from "@/i18n";
 
 import { LinkedTitle } from "./LinkedTitle";
 import type { LinkedLabels } from "./useLinkedLabels";
@@ -46,6 +47,7 @@ export function FieldValue({ field, value, labels }: Props) {
     case "DATE":
       return <span className="tabular-nums">{formatCalendarDate(id)}</span>;
     case "BOOLEAN":
+      return value === true ? t("processes.list.yes") : t("processes.list.no");
     case "NUMBER":
     case "TEXT":
       return id;

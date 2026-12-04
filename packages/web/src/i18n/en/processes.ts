@@ -6,4 +6,6 @@ export const processesEn = {
   "processes.list.refused": "You cannot see these records.",
   "processes.list.loadFailed": "The list could not load.",
   "processes.list.retry": "Try again",
+  "processes.list.yes": "Yes",
+  "processes.list.no": "No",
 } as const;

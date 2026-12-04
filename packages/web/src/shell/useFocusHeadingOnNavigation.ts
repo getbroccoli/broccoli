@@ -25,9 +25,11 @@ export function useFocusHeadingOnNavigation(container: RefObject<HTMLElement | n
       if (focusHeading()) {
         return;
       }
-      // A page that reads its title first, such as a manual process's, shows its heading later.
+      // A page that reads its title first, such as a manual process's, shows its heading later,
+      // unless the person has moved focus on in the meantime.
+      const focusedAtNavigation = document.activeElement;
       waiting = new MutationObserver(() => {
-        if (focusHeading()) waiting?.disconnect();
+        if (document.activeElement !== focusedAtNavigation || focusHeading()) waiting?.disconnect();
       });
       waiting.observe(main, { childList: true, subtree: true });
     });

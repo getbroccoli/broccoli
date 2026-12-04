@@ -75,11 +75,12 @@ type Mutation {
 type ProcessesMutations {
   """
   Opens a manual process for the signed-in person and shows its first page, keeping the screen run
-  in memory only: nothing is stored. Not found for a process the build does not run, or a record the
-  person cannot read.
+  in memory only: nothing is stored. Opening a 21st run drops the person's oldest open one. Not found
+  for a process the build does not run, a record the person cannot read, or a record for a process
+  without a subject record type.
   """
   startScreenRun(input: ScreenRunStartInput!): ScreenRunStartPayload!
-  "Drops the signed-in person's screen run; not found when it is gone or someone else's."
+  "Drops the signed-in person's screen run; not found when it is gone, idle for a day, dropped for a newer one, or someone else's."
   closeScreenRun(input: ScreenRunCloseInput!): ScreenRunClosePayload!
 }
 

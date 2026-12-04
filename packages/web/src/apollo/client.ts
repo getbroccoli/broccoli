@@ -47,6 +47,8 @@ export function createApolloClient({
         EmployeeEmploymentTerms: { merge: true },
         // An option's id is unique within its field only.
         CustomFieldOption: { keyFields: false },
+        // A record field's option id too: two choice fields may each have a `done`.
+        FieldOption: { keyFields: false },
       }),
     }),
     dataMasking: true,
