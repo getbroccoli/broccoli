@@ -12,7 +12,7 @@ declare module "@broccoli/sdk/processes" {
     /** Gives a job another driver, or none. */
     "acme.fleet.reassignJob": { jobId: string; driverId: string | null };
     /** Adds a planned job; its record id goes to later steps. */
-    "acme.fleet.createJob": { reference: string; date?: string; driverId?: string };
+    "acme.fleet.createJob": { reference: string; date?: string; driverId?: string | null };
   }
 }
 

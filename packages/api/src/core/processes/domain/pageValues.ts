@@ -42,7 +42,13 @@ export function bytesOf(values: StepValues): number {
   return Buffer.byteLength(JSON.stringify(values));
 }
 
-/** The bytes the visits of actions that created these records keep, each `{ recordId }`. */
-export function createdBytesOf(created: ReadonlyMap<number, string>): number {
-  return [...created.values()].reduce((sum, recordId) => sum + bytesOf({ recordId }), 0);
+/** The bytes these action visits keep: `{ recordId }` for one that created a record, else `{}`. */
+export function actionVisitBytesOf(
+  actions: readonly { visit: number }[],
+  created: ReadonlyMap<number, string>,
+): number {
+  return actions.reduce((sum, { visit }) => {
+    const recordId = created.get(visit);
+    return sum + bytesOf(recordId ? { recordId } : {});
+  }, 0);
 }

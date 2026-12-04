@@ -54,7 +54,7 @@ type NotFoundError implements Error {
   message: String!
 }
 
-"An external service, such as Slack, refused or failed."
+"An external service, such as Slack, refused or failed, or Broccoli is too busy to take this now: try again shortly."
 type UnavailableError implements Error {
   message: String!
 }

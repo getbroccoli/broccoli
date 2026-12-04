@@ -13,10 +13,10 @@ import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/se
 import { createRecordPortService } from "../../records";
 import { manualRunRepository, type StoredManualRun } from "../db";
 import {
-  createdBytesOf,
+  actionVisitBytesOf,
   type CheckedManualProcess,
   type CheckedActionStep,
-  type ManualProcessActions,
+  type RegisteredActions,
   type PlannedChange,
   resolvedParam,
   selectedRecordTypeOf,
@@ -31,7 +31,8 @@ export interface ScreenRunStore {
   /**
    * Stores the planned change and runs its actions as Broccoli, with the person as history author,
    * in one transaction; returns the ids of the records actions created, by action visit. Nothing is
-   * stored when an action or a check fails. NOT_FOUND for a stored run that ended meanwhile;
+   * stored when an action or a check fails. An action's refusal of the person comes first, before
+   * any read or lock. NOT_FOUND for a stored run that ended meanwhile, or a starter whose employee is gone;
    * CONFLICT for a visit answered meanwhile; INVALID_INPUT for a list selection the person cannot
    * read or params the action's schema refuses; an action's own refusal as it gave it.
    */
@@ -42,7 +43,7 @@ export interface ScreenRunStore {
   ): Promise<Map<number, string>>;
   /** Cancels these runs as left by their person, if stored and in progress; returns those cancelled. */
   cancelLeftRuns(ids: readonly string[]): Promise<string[]>;
-  /** Cancels the stored runs whose latest visit is more than a day old; returns how many. */
+  /** Cancels the stored runs whose latest visit is more than a day old, but those a save holds; returns how many. */
   cancelIdleRuns(): Promise<number>;
   /** The stored run, for whoever started it and those who may read its subject's runs; null otherwise. */
   readRun(ctx: SecurityContext, id: string): Promise<StoredManualRun | null>;
@@ -51,7 +52,7 @@ export interface ScreenRunStore {
 export interface ScreenRunStoreDependencies {
   orm: Orm;
   transact: Transact;
-  actions: ManualProcessActions;
+  actions: RegisteredActions;
   employees: Employees;
   recordTypes: () => RecordTypeRegistry;
   logger: Logger;
@@ -79,6 +80,8 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
     );
   return {
     storeChange: async (ctx, process, change) => {
+      for (const { step } of change.actions)
+        dependencies.actions[step.action.name]!.authorize?.(ctx);
       // Before the transaction: the record port reads on its own connection, which a held lock must not wait on.
       await checkSelections(dependencies, ctx, change);
       try {
@@ -116,15 +119,19 @@ async function storeChangeIn(
   change: PlannedChange,
 ): Promise<Map<number, string>> {
   const { now } = dependencies;
-  // First: a stored run names employees, whose deletion takes this lock before their rows.
-  await dependencies.employees.trusted(tx).holdWrites();
+  // Before employee writes, in the order a workspace reset takes processes, then employments.
+  const definition = change.stored ? null : await retainDefinition(tx, process);
+  // A first save names employees and actions may, whose deletion takes this lock before their rows.
+  if (!change.stored || change.actions.length > 0) {
+    await dependencies.employees.trusted(tx).holdWrites();
+  }
   const runs = manualRunRepository(tx);
-  const run = change.stored
-    ? await answerStoredRun(tx, change)
-    : await insertRun(dependencies, tx, process, change);
+  const run = definition
+    ? await insertRun(dependencies, tx, process, change, definition)
+    : await answerStoredRun(tx, change);
   const created = await runActions(dependencies, tx, ctx, change, run);
   // The run keeps the created ids, which a record type may make of any length.
-  if (createdBytesOf(created) > change.retainedBytesLeft) {
+  if (actionVisitBytesOf(change.actions, created) > change.retainedBytesLeft) {
     throw new ApplicationError("CONFLICT", "This screen run is too long: open the process again.");
   }
   if (change.next) {
@@ -238,20 +245,34 @@ async function answerStoredRun(tx: Tx, change: PlannedChange): Promise<ProcessAc
   return { id: change.screenRunId, ...run, triggerEvent: null };
 }
 
-/** Stores the run at its first change: its definition, the run about its subject, and every visit so far. */
+/** The stored process and version of the process's declaration, stored first if new. */
+function retainDefinition(tx: Tx, process: CheckedManualProcess) {
+  return manualRunRepository(tx).retainDefinition({
+    key: `${process.moduleId}/${process.key}`,
+    name: process.menu?.label ?? process.key,
+    definition: process.declaration,
+  });
+}
+
+/**
+ * Stores the run at its first change: the run about its subject, and every visit so far; NOT_FOUND
+ * when its starter's employee was deleted since it opened.
+ */
 async function insertRun(
   dependencies: ScreenRunStoreDependencies,
   tx: Tx,
   process: CheckedManualProcess,
   change: PlannedChange,
+  { processId, versionId }: { processId: string; versionId: string },
 ): Promise<ProcessActionRun> {
   const runs = manualRunRepository(tx);
-  const { processId, versionId } = await runs.retainDefinition({
-    key: `${process.moduleId}/${process.key}`,
-    name: process.menu?.label ?? process.key,
-    definition: process.declaration,
-  });
   const { userId, employeeId } = change.starter;
+  if (
+    employeeId &&
+    !(await dependencies.employees.trusted(tx).read([employeeId])).has(employeeId)
+  ) {
+    throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
+  }
   const subject =
     change.subjectId !== null
       ? await subjectOf(dependencies, tx, {

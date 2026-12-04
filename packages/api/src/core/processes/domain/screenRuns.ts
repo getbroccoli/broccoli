@@ -1,6 +1,6 @@
 import type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./checkManualProcesses";
 import { missingFormValue } from "./actionParams";
-import { bytesOf, createdBytesOf, valuesOf } from "./pageValues";
+import { actionVisitBytesOf, bytesOf, valuesOf } from "./pageValues";
 import { actionsAfter, openVisitOf, plannedChange } from "./plannedChange";
 
 /**
@@ -33,11 +33,13 @@ export interface ScreenRuns {
   /** Lets the run take results again after its planned change was not stored. */
   release(change: PlannedChange): void;
   /**
-   * Holds the user's screen run while its close cancels what was stored, so it takes no result
-   * meanwhile; false when it is gone, idle for a day, or someone else's.
+   * Starts closing the user's screen run: one never stored, with no change on its way, is dropped
+   * at once ("closed"); any other is held, taking no result and no other close, while its close
+   * cancels what was stored ("held"). "not_found" when it is gone, idle for a day, someone else's,
+   * or already closing.
    */
-  holdForClose(userId: string, id: string): boolean;
-  /** Lets the run take results again after its close failed. */
+  holdForClose(userId: string, id: string): "closed" | "held" | "not_found";
+  /** Lets the run take results again after the close holding it failed. */
   releaseClose(id: string): void;
   /** Drops the user's screen run; false when it is gone, idle for a day, or someone else's. */
   close(userId: string, id: string): boolean;
@@ -199,8 +201,10 @@ export function createScreenRuns({
       const ids = openByUser.get(starter.userId);
       if (ids && ids.size >= MAX_OPEN_SCREEN_RUNS_PER_USER) {
         const evicted = ids.values().next().value!;
+        const { stored, planned } = open.get(evicted)!;
         drop(evicted);
-        onEvicted?.(evicted);
+        // One never stored, with no change on its way, has nothing to cancel.
+        if (stored || planned) onEvicted?.(evicted);
       }
       const id = newId();
       const run: ScreenRun = {
@@ -247,9 +251,8 @@ export function createScreenRuns({
         return { outcome: "visit_opened", visit: openVisit(id, run, actions.next!) };
       }
       const left = MAX_RETAINED_VALUE_BYTES - retainedBytes;
-      const change = plannedChange(id, run, { result: given.result, values, left }, now());
-      const steps = change.actions.map(({ step }) => step);
-      const missing = missingFormValue(steps, change.latestValues, run.steps);
+      const change = plannedChange(id, run, { result: given.result, values, left, actions }, now());
+      const missing = missingFormValue(actions.steps, change.latestValues, run.steps);
       if (missing !== null) return { outcome: "value_missing", value: missing };
       const pending = pendingByUser.get(userId) ?? 0;
       if (pending >= MAX_PENDING_SAVES_PER_USER) return { outcome: "save_limit_reached" };
@@ -261,13 +264,15 @@ export function createScreenRuns({
       settle(change);
       const run = open.get(change.screenRunId);
       // A run dropped meanwhile, as idle or crowded out, keeps what was stored all the same.
-      if (!run) return { outcome: "screen_run_ended", screenRunId: change.screenRunId };
+      if (!run || !change.next) {
+        drop(change.screenRunId);
+        return { outcome: "screen_run_ended", screenRunId: change.screenRunId };
+      }
       run.planned = false;
       run.stored = true;
       const [answered] = change.visits.slice(-1 - change.actions.length);
       Object.assign(run.visits.at(-1)!, { result: answered!.result, values: answered!.values });
-      // A run that goes on keeps the values and the ids its actions created.
-      run.retainedBytes += change.next ? bytesOf(answered!.values) + createdBytesOf(created) : 0;
+      run.retainedBytes += bytesOf(answered!.values) + actionVisitBytesOf(change.actions, created);
       for (const { visit, step } of change.actions) {
         const recordId = created.get(visit);
         if (recordId && run.subjectId === null) run.subjectId = recordId;
@@ -279,10 +284,6 @@ export function createScreenRuns({
           values: recordId ? { recordId } : {},
           visitedAt: now(),
         });
-      }
-      if (!change.next) {
-        drop(change.screenRunId);
-        return { outcome: "screen_run_ended", screenRunId: change.screenRunId };
       }
       use(change.screenRunId, run);
       return {
@@ -298,9 +299,13 @@ export function createScreenRuns({
     holdForClose(userId, id) {
       dropIdle();
       const run = open.get(id);
-      if (run?.starter.userId !== userId) return false;
+      if (run?.starter.userId !== userId || run.closing) return "not_found";
+      if (!run.stored && !run.planned) {
+        drop(id);
+        return "closed";
+      }
       run.closing = true;
-      return true;
+      return "held";
     },
     releaseClose(id) {
       const run = open.get(id);

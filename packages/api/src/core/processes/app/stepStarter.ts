@@ -23,7 +23,7 @@ import {
 } from "../domain";
 import type { PeoplePort, RunSubject, WorkingCalendarsPort } from "../ports";
 import { readAssigneeCandidates } from "./readAssigneeCandidates";
-import type { RegisteredActions } from "./processActions";
+import type { RegisteredActions } from "../domain";
 import { askerOf, filled } from "./stepTaskText";
 import type { DefinitionReader, ProcessRecordTypes } from "./runStarter";
 

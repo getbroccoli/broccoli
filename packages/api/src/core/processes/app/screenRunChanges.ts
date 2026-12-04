@@ -18,6 +18,16 @@ export interface ScreenRunChanges {
   ): Promise<CommittedOutcome>;
   /** Cancels the stored runs among these, as their people left them. */
   cancelLeft(ids: readonly string[]): Promise<void>;
+  /**
+   * Cancels the stored runs among these runs a person's newer one crowded out; on a failure, the
+   * daily idle check cancels them instead, as the newer run is open already.
+   */
+  cancelCrowdedOut(ids: readonly string[]): Promise<void>;
+  /**
+   * Closes the user's screen run, cancelling it first if stored; NOT_FOUND when it is gone, someone
+   * else's or already closing. On a failure the run stays open and the close can be tried again.
+   */
+  close(userId: string, id: string): Promise<void>;
 }
 
 export function createScreenRunChanges({
@@ -39,6 +49,27 @@ export function createScreenRunChanges({
   };
   return {
     cancelLeft,
+    cancelCrowdedOut: (ids) =>
+      cancelLeft(ids).catch(() =>
+        logger.info({ screenRunIds: ids, outcome: "cancel_failed" }, "Screen run not cancelled"),
+      ),
+    close: async (userId, id) => {
+      const held = screenRuns.holdForClose(userId, id);
+      if (held === "not_found") {
+        logger.info({ outcome: "screen_run_not_found" }, "Screen run not closed");
+        throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
+      }
+      if (held === "held") {
+        // Dropped only once its stored run is cancelled, so a failed close can be tried again.
+        await cancelLeft([id]).catch((error: unknown) => {
+          screenRuns.releaseClose(id);
+          logger.info({ screenRunId: id, outcome: "cancel_failed" }, "Screen run not closed");
+          throw error;
+        });
+        screenRuns.close(userId, id);
+      }
+      logger.info({ screenRunId: id }, "Screen run closed");
+    },
     save: async (ctx, process, change, { visit, result }) => {
       const { screenRunId } = change;
       let created: Map<number, string>;

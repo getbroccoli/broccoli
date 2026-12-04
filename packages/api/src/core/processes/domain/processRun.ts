@@ -63,8 +63,6 @@ export interface ProcessRunFields {
   subjectEmployeeId: string | null;
   startCause: StartCause;
   startedByEmployeeId: string | null;
-  /** The user who started a manual process's run; null for other runs. */
-  startedByUserId: string | null;
   /** The date the trigger fired for; with the process, `startKey` keeps it from starting twice. */
   triggerDate: CalendarDate | null;
   startKey: string | null;
@@ -177,7 +175,6 @@ export class ProcessRun implements Readonly<ProcessRunFields> {
   declare readonly subjectEmployeeId: string | null;
   declare readonly startCause: StartCause;
   declare readonly startedByEmployeeId: string | null;
-  declare readonly startedByUserId: string | null;
   declare readonly triggerDate: CalendarDate | null;
   declare readonly startKey: string | null;
   declare readonly triggerEvent: TriggerEvent | null;

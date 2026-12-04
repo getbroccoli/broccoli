@@ -19,16 +19,20 @@ export function actionsAfter(
   return { steps, next: null };
 }
 
-/** The change a result makes: the visits to store, its actions, and the page after them. */
+/** The change a result makes through the actions it leads to: the visits to store, its actions, and the page after them. */
 export function plannedChange(
   id: string,
   run: ScreenRun,
-  { result, values, left }: { result: string; values: StepValues; left: number },
+  {
+    result,
+    values,
+    left,
+    actions,
+  }: { result: string; values: StepValues; left: number; actions: ReturnType<typeof actionsAfter> },
   visitedAt: Date,
 ): PlannedChange {
   const open = openVisitOf(run);
   const answered = [...run.visits.slice(0, -1), { ...open, result, values }];
-  const actions = actionsAfter(run, open.step.next[result]!);
   const actionVisits = actions.steps.map((step, index) => ({
     visit: open.number + 1 + index,
     step,

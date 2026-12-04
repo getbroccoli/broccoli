@@ -77,7 +77,6 @@ function runView(run: StoredRun, process: StoredProcess): ProcessRun {
     subjectEmployeeId: run.subjectEmployeeId,
     startCause: run.startCause,
     startedByEmployeeId: run.startedByEmployeeId,
-    startedByUserId: run.startedByUserId,
     triggerEvent: run.triggerEvent,
     startDay: run.startDay,
     status: run.status,

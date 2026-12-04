@@ -8,19 +8,21 @@ export function createResolvers(
   processes: ProcessService,
   manualProcesses: ManualProcessService,
 ): Resolvers {
-  // The process runs behind a list of tasks, read together.
+  // The process runs behind a list of tasks, read together; a manual run read once per request, however often a query names it.
   const loaders = perRequest((context) => ({
     run: new DataLoader(async (taskIds: readonly string[]) => {
       const runs = await processes.readStepProgress(context.getActor(), taskIds);
       return taskIds.map((id) => runs.get(id) ?? null);
     }),
+    manualRun: new DataLoader((ids: readonly string[]) =>
+      Promise.all(ids.map((id) => manualProcesses.readManualProcessRun(context.getActor(), id))),
+    ),
   }));
   return {
     Query: {
       manualProcesses: (_parent, _args, context) =>
         manualProcesses.listManualProcesses(context.getActor()),
-      manualProcessRun: (_parent, { id }, context) =>
-        manualProcesses.readManualProcessRun(context.getActor(), id),
+      manualProcessRun: (_parent, { id }, context) => loaders(context).manualRun.load(id),
     },
     Mutation: {
       processes: () => ({}),
@@ -46,7 +48,7 @@ export function createResolvers(
               result: input.result,
               state: input.stateJson,
             }),
-          ["NOT_FOUND", "CONFLICT", "INVALID_INPUT"],
+          ["NOT_FOUND", "CONFLICT", "INVALID_INPUT", "UNAVAILABLE"],
         ),
       closeScreenRun: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["ScreenRunClosePayload"]>(

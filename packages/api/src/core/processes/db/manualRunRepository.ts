@@ -39,7 +39,8 @@ export interface ManualRunRepository {
   ): Promise<string[]>;
   /**
    * The ids of runs in progress whose latest visit is older than `before`, locked until the
-   * transaction ends, so a save that held one and added a visit keeps it out.
+   * transaction ends, so a save that held one and added a visit keeps it out; a run another
+   * transaction holds is skipped.
    */
   lockIdleRuns(before: Date): Promise<string[]>;
   /**
@@ -229,13 +230,15 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
       };
       const candidates = await idle();
       if (candidates.length === 0) return [];
-      await orm
+      // A run a save holds is left for the next check, so one busy run holds up none of the others.
+      const locked = await orm
         .select({ id: processRuns.id })
         .from(processRuns)
         .where(anyOf(processRuns.id, candidates))
-        .for("update");
-      // Read again once locked: a save holding a lock may have added a visit meanwhile.
-      return idle(candidates);
+        .for("update", { skipLocked: true });
+      if (locked.length === 0) return [];
+      // Read again once locked: a save that held a lock may have added a visit meanwhile.
+      return idle(locked.map(({ id }) => id));
     },
 
     async readRun(id, startedByUserId) {

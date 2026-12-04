@@ -53,7 +53,7 @@ export interface CheckedManualProcess {
 }
 
 /** The actions modules registered, by name, which action steps may run. */
-export type ManualProcessActions = Readonly<Record<string, ProcessActionRegistration<unknown>>>;
+export type RegisteredActions = Readonly<Record<string, ProcessActionRegistration<unknown>>>;
 
 /**
  * Refuses, naming the module and its process, page or element, a manual process or page that could
@@ -63,7 +63,7 @@ export type ManualProcessActions = Readonly<Record<string, ProcessActionRegistra
  */
 export function checkManualProcesses(
   modules: readonly ManualProcessModule[],
-  actions: ManualProcessActions = {},
+  actions: RegisteredActions = {},
 ): CheckedManualProcess[] {
   const ports = portsByType(modules);
   const canonicalId = canonicalIdOf(modules);
@@ -159,12 +159,14 @@ function processProblem(
   { trigger, subject, steps }: ManualProcessDeclaration,
   pageIds: ReadonlySet<string>,
   portOf: PortOf,
-  actions: ManualProcessActions,
+  actions: RegisteredActions,
 ): string | null {
   if (!trigger.visibility.includes("in_app")) return "must be visible in_app";
   if (trigger.layout !== undefined && !Object.hasOwn(LAYOUTS, trigger.layout)) {
     return `has layout ${trigger.layout}, which is not ${Object.keys(LAYOUTS).join(" or ")}`;
   }
+  // Its menu label is the stored process's name, which a run's first save needs.
+  if (trigger.menu && trigger.menu.label.trim() === "") return "has a blank menu label";
   const position = trigger.menu?.position;
   if (position !== undefined && !isMenuPosition(position)) {
     return `has menu position ${position}, which is not a whole number from ${MIN_POSITION} to ${MAX_POSITION}`;

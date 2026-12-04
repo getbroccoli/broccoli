@@ -14,7 +14,7 @@ import {
   type CheckedStep,
   type CommittedOutcome,
   createScreenRuns,
-  type ManualProcessActions,
+  type RegisteredActions,
   type OpenVisit,
   type ResultOutcome,
   withToday,
@@ -114,7 +114,7 @@ export interface ManualProcessServiceDependencies {
   /** The manual processes of the build's modules, as startup checked them. */
   processes: readonly CheckedManualProcess[];
   /** The actions modules registered, which action steps run. */
-  actions: ManualProcessActions;
+  actions: RegisteredActions;
   /** Held while a stored run that names employees changes, as deleting one takes it first. */
   employees: Employees;
   /** Every registered record type, read on each start: a subject is read through its record port. */
@@ -180,7 +180,7 @@ export function createManualProcessService(
       }
       const starter = { userId, employeeId: signedInUser(ctx).employeeId };
       const visit = screenRuns.start(starter, process.steps, subject?.recordId ?? null);
-      await changes.cancelLeft(evicted.splice(0));
+      await changes.cancelCrowdedOut(evicted.splice(0));
       logger.info(
         {
           screenRunId: visit.screenRunId,
@@ -207,19 +207,7 @@ export function createManualProcessService(
       return moved(committed, screenRunId, visit, result);
     },
     closeScreenRun: async (ctx, id) => {
-      const userId = signedInUserId(ctx);
-      if (!screenRuns.holdForClose(userId, id)) {
-        logger.info({ outcome: "screen_run_not_found" }, "Screen run not closed");
-        throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
-      }
-      // Dropped only once its stored run is cancelled, so a failed close can be tried again.
-      await changes.cancelLeft([id]).catch((error: unknown) => {
-        screenRuns.releaseClose(id);
-        logger.info({ screenRunId: id, outcome: "cancel_failed" }, "Screen run not closed");
-        throw error;
-      });
-      screenRuns.close(userId, id);
-      logger.info({ screenRunId: id }, "Screen run closed");
+      await changes.close(signedInUserId(ctx), id);
       return { closedScreenRunId: id };
     },
     readManualProcessRun: async (ctx, id) => {
@@ -281,7 +269,10 @@ function refusedResult(
     case "visit_not_open":
       return new ApplicationError("CONFLICT", "This page has already been answered.");
     case "save_limit_reached":
-      return new ApplicationError("CONFLICT", "Too many saves are still going: try again shortly.");
+      return new ApplicationError(
+        "UNAVAILABLE",
+        "Too many saves are still going: try again shortly.",
+      );
     case "visit_limit_reached":
     case "value_limit_reached":
       return new ApplicationError(

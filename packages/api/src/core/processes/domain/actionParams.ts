@@ -1,19 +1,19 @@
 import type { ActionStepDeclaration, ManualProcessDeclaration } from "@broccoli/sdk/processes";
 import { z } from "zod";
 
-import type { ManualProcessActions } from "./checkManualProcesses";
+import type { RegisteredActions } from "./checkManualProcesses";
 import type { StepValues } from "./screenRuns";
 import { type CheckedActionStep, type CheckedStep, isActionStep } from "./pageSteps";
 
 /**
  * Why an action step cannot run: an action no module registers, a `$step` reference to a value its
- * step does not return, a literal param its action's params schema refuses or does not take, or
- * no param for a key the schema requires.
+ * step does not return, a literal param its action's params schema refuses or does not take, no
+ * param for a key the schema requires, or literal params only that the schema refuses together.
  */
 export function actionProblem(
   { action }: ActionStepDeclaration,
   steps: ManualProcessDeclaration["steps"],
-  actions: ManualProcessActions,
+  actions: RegisteredActions,
 ): string | null {
   const registration = Object.hasOwn(actions, action.name) ? actions[action.name] : undefined;
   if (!registration) return `runs action ${action.name}, which no module registers`;
@@ -34,8 +34,13 @@ export function actionProblem(
   const missing = Object.keys(shape ?? {}).find(
     (name) => !Object.hasOwn(action.params, name) && !shape![name]!.safeParse(undefined).success,
   );
-  return missing
-    ? `gives action ${action.name} no param ${missing}, which its schema requires`
+  if (missing) return `gives action ${action.name} no param ${missing}, which its schema requires`;
+  // Params all known now are checked whole too, as a schema may refuse a combination of them.
+  const literal = Object.values(action.params).every(
+    (value) => stepReferenceOf(value) === undefined && !isSubjectReference(value),
+  );
+  return literal && !registration.params.safeParse(action.params).success
+    ? `gives action ${action.name} params its schema refuses`
     : null;
 }
 
@@ -43,7 +48,7 @@ export function actionProblem(
 function referenceProblem(
   reference: string,
   steps: ManualProcessDeclaration["steps"],
-  actions: ManualProcessActions,
+  actions: RegisteredActions,
 ): string | null {
   const match = STEP_REFERENCE.exec(reference);
   if (!match) return `reads $step ${reference}, which is not <step>.values.<name>`;

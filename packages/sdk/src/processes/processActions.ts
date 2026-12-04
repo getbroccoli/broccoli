@@ -46,6 +46,11 @@ export interface ProcessActionRegistration<Params> {
   /** The record type whose new record's id `run` returns, if it creates one. */
   creates?: string;
   /**
+   * Throws the action's refusal of an author who may not run it, from their grants alone: a person's
+   * step runs it before any read or lock, so a refused person waits on nothing. `run` still checks.
+   */
+  authorize?(author: SecurityContext): void;
+  /**
    * Trusted, as `ctx`, Broccoli's system context, in the transaction the step completes in: writes in `tx` and jobs queued
    * in it only, never another transaction or outside I/O. Throwing rolls the transaction back.
    */

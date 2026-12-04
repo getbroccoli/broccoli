@@ -2,7 +2,7 @@ export type ApplicationErrorCode =
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
   | "INVALID_INPUT"
-  /** An external service, such as Slack, refused or failed. */
+  /** An external service, such as Slack, refused or failed, or Broccoli is too busy to take this now: try again shortly. */
   | "UNAVAILABLE"
   /** The data is not in a state that allows this yet, such as a file still being read. */
   | "CONFLICT"

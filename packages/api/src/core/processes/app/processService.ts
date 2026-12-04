@@ -23,7 +23,7 @@ import type { Process, ProcessRun, ProcessRunDetails, StepProgress } from "./pro
 import type { RunLifecycleService } from "./runLifecycleService";
 import type { RunReader } from "./runReader";
 import { createRunServices } from "./runServices";
-import type { RegisteredActions } from "./processActions";
+import type { RegisteredActions } from "../domain";
 
 /**
  * Processes give people tasks when something happens to a record, and follow each run to its end.

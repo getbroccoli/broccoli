@@ -64,7 +64,7 @@ export {
   type CheckedManualProcess,
   type CheckedPageStep,
   type CheckedStep,
-  type ManualProcessActions,
+  type RegisteredActions,
   type ManualProcessModule,
 } from "./checkManualProcesses";
 export {
@@ -77,5 +77,5 @@ export {
   type StepValues,
 } from "./screenRuns";
 export { resolvedParam, selectedRecordTypeOf } from "./actionParams";
-export { createdBytesOf } from "./pageValues";
+export { actionVisitBytesOf } from "./pageValues";
 export { withToday } from "./withToday";
