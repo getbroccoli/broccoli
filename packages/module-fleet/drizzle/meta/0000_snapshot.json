@@ -1,5 +1,5 @@
 {
-  "id": "72f7e24d-a4e1-4544-b9ac-921b6b1d7fa7",
+  "id": "ff33ae86-9470-4b81-a94d-464caddbfad2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -118,6 +118,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "fleet_jobs_truck_idx": {
+          "name": "fleet_jobs_truck_idx",
+          "columns": [
+            {
+              "expression": "truck_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -134,7 +149,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "fleet_jobs_status_check": {
+          "name": "fleet_jobs_status_check",
+          "value": "\"fleet_jobs\".\"status\" in ('planned', 'driving', 'done')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.fleet_trucks": {

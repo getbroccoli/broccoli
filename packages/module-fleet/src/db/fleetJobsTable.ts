@@ -1,4 +1,4 @@
-import { date, index, pgTable, sql, text, uuid } from "@broccoli/sdk/db";
+import { check, date, index, pgTable, sql, text, uuid } from "@broccoli/sdk/db";
 
 import { fleetTrucks } from "./fleetTrucksTable";
 
@@ -28,5 +28,11 @@ export const fleetJobs = pgTable(
     index("fleet_jobs_driver_idx").on(table.driverId),
     index("fleet_jobs_dispatcher_idx").on(table.dispatcherId),
     index("fleet_jobs_date_idx").on(table.date),
+    // Removing a truck clears its jobs' truck through this index.
+    index("fleet_jobs_truck_idx").on(table.truckId),
+    check(
+      "fleet_jobs_status_check",
+      sql`${table.status} in (${sql.raw(JOB_STATUSES.map((status) => `'${status}'`).join(", "))})`,
+    ),
   ],
 );
