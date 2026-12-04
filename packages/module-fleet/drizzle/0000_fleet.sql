@@ -4,7 +4,7 @@ CREATE TABLE "fleet_jobs" (
 	"truck_id" uuid,
 	"driver_id" uuid,
 	"dispatcher_id" uuid,
-	"date" date NOT NULL,
+	"date" date,
 	"status" text NOT NULL,
 	CONSTRAINT "fleet_jobs_status_check" CHECK ("fleet_jobs"."status" in ('planned', 'driving', 'done'))
 );
