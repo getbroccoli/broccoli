@@ -1,5 +1,7 @@
+import { sql } from "@broccoli/sdk/db";
 import {
   assignedPageProcess,
+  selectionTask,
   dispatch,
   taskService,
   createEventBus,
@@ -279,6 +281,33 @@ test.for(["menu", "employee link"] as const)(
     });
   },
 );
+
+test("run history keeps the starter's readable selection and clears the holder's private selection", async ({
+  orm,
+  seed,
+}) => {
+  const run = await selectionTask(orm, seed);
+  expect((await run.original.read(run.id))?.visits).toMatchObject([
+    { stepKey: "pick", values: { person: run.subject } },
+    { stepKey: "review", values: { person: null } },
+    { stepKey: "returned", values: {} },
+  ]);
+});
+
+test("run history clears every visit's values for a version without saved bindings", async ({
+  orm,
+  seed,
+}) => {
+  const run = await selectionTask(orm, seed);
+  await orm.execute(
+    sql`update process_versions set value_bindings = null where id = (select process_version_id from process_runs where id = ${run.id})`,
+  );
+  expect((await run.original.read(run.id))?.visits.map((visit) => visit.values)).toEqual([
+    {},
+    {},
+    {},
+  ]);
+});
 
 const finish = { visit: 3, result: "finish", state: { picked: null } };
 const notFound = { code: "NOT_FOUND", message: "No task has this id." };

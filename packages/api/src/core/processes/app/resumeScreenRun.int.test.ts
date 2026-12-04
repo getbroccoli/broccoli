@@ -1,12 +1,9 @@
-import { assert } from "vitest";
-import { sql, type Orm } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { sql } from "@broccoli/sdk/db";
 
 import {
   assignedPageProcess,
-  createStep,
+  noEmployeeHandOff,
   dispatch,
-  employeeDirectory,
   EXAMPLE_RECORD,
   expect,
   recordHistory,
@@ -14,7 +11,6 @@ import {
   screenRunProcess,
   taskService,
   test,
-  type TestSeed,
 } from "#test/support";
 
 test("returning a task to a starter without an employee commits the answer and opens a visit without a task", async ({
@@ -49,7 +45,7 @@ test("the unlinked starter resumes the returned page from storage and finishes i
   await run.returnPage();
   const { needsYou } = await taskService(orm).listMyTasks(run.holder);
   const createdId = needsYou[0]!.id;
-  const rebuilt = screenRunProcess(orm, run.starter, { processes: [returnProcess] });
+  const rebuilt = run.build();
   expect(await rebuilt.service.resumeScreenRun(run.starter, dispatchRun(run.id))).toMatchObject({
     screenRun: {
       id: run.id,
@@ -99,6 +95,40 @@ test("the unlinked starter resumes the returned page from storage and finishes i
       },
     },
   ]);
+});
+
+test("a returned selection stays hidden on both resumes and the next page", async ({
+  orm,
+  seed,
+}) => {
+  const run = await noEmployeeHandOff(orm, seed);
+  await run.returnPage();
+  const rebuilt = run.build();
+  const hidden = { stateJson: { steps: { pick: { values: { person: null } } } } };
+  const resume = () => rebuilt.service.resumeScreenRun(run.starter, dispatchRun(run.id));
+  expect((await resume()).screenRun?.page).toMatchObject({ visit: 4, ...hidden });
+  expect.soft((await resume()).screenRun?.page).toMatchObject({ visit: 4, ...hidden });
+  expect((await rebuilt.answer(run.id, 4, "next")).screenRun?.page).toMatchObject({
+    visit: 5,
+    ...hidden,
+  });
+});
+
+test("resuming a handed-off run after its declaration changes refuses the starter", async ({
+  orm,
+  seed,
+}) => {
+  const run = await noEmployeeHandOff(orm, seed);
+  const input = dispatchRun(run.id);
+  expect(await run.service.resumeScreenRun(run.starter, input)).toMatchObject({ waiting: true });
+  const changed = {
+    ...run.declaration,
+    steps: run.declaration.steps.map((step) =>
+      step.key === "next" ? { ...step, results: ["finish", "stop"] } : step,
+    ),
+  };
+  const rebuilt = run.build(changed);
+  await expect(rebuilt.service.resumeScreenRun(run.starter, input)).rejects.toMatchObject(notFound);
 });
 
 test("the starter waits while another person holds the page task", async ({ orm, seed }) => {
@@ -196,34 +226,38 @@ test.for(["00000000-0000-4000-8000-000000000001", "malformed"])(
   },
 );
 
-test("resuming a run during its pending save asks the starter to retry", async ({
-  orm,
-  seed,
-  transact,
-}) => {
-  const starter = await screenRunPerson(orm, seed);
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const run = screenRunProcess(orm, starter, {
-    transact: async (work) => {
-      entered.resolve();
-      await release.promise;
-      return transact(work);
-    },
-  });
-  const id = await run.openReview();
-  const save = run.answer(id, 2, "save");
-  try {
-    await Promise.race([entered.promise, save]);
-    await expect(run.service.resumeScreenRun(starter, dispatchRun(id))).rejects.toMatchObject({
-      code: "UNAVAILABLE",
-      message: "This page is still being saved: try again shortly.",
+test.for([
+  {
+    processKey: "dispatch",
+    error: { code: "UNAVAILABLE", message: "This page is still being saved: try again shortly." },
+  },
+  { processKey: "other", error: { code: "NOT_FOUND", message: "There is no such screen run." } },
+])(
+  "resuming a pending save as $processKey returns $error.code",
+  async ({ processKey, error }, { orm, seed, transact }) => {
+    const starter = await screenRunPerson(orm, seed);
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const run = screenRunProcess(orm, starter, {
+      transact: async (work) => {
+        entered.resolve();
+        await release.promise;
+        return transact(work);
+      },
     });
-  } finally {
-    release.resolve();
-    await save;
-  }
-});
+    const id = await run.openReview();
+    const save = run.answer(id, 2, "save");
+    try {
+      await Promise.race([entered.promise, save]);
+      await expect(
+        run.service.resumeScreenRun(starter, { ...dispatchRun(id), processKey }),
+      ).rejects.toMatchObject(error);
+    } finally {
+      release.resolve();
+      await save;
+    }
+  },
+);
 
 test("resuming a run under another declared process is refused", async ({ orm, seed }) => {
   const starter = await screenRunPerson(orm, seed);
@@ -249,65 +283,6 @@ const notFound = {
   code: "NOT_FOUND",
   message: "There is no such screen run.",
 };
-
-const returnProcess = {
-  ...dispatch,
-  subject: undefined,
-  steps: [
-    { kind: "page", key: "start", page: "review", results: ["send"] },
-    {
-      kind: "page",
-      key: "pick",
-      page: "board",
-      after: ["start"],
-      assignee: { kind: "workspace_owner" },
-      results: ["return"],
-      values: { person: "/picked" },
-    },
-    { ...createStep, key: "create", after: ["pick"] },
-    { kind: "page", key: "returned", page: "review", after: ["create"], results: ["finish"] },
-    {
-      kind: "action",
-      key: "finish",
-      after: ["returned"],
-      action: { name: "test.note", params: { note: "Finished" } },
-    },
-  ],
-} as const;
-
-async function noEmployeeHandOff(orm: Orm, seed: TestSeed) {
-  const directory = employeeDirectory(orm);
-  const user = await seed.user({ email: "starter@example.com" });
-  const starter = PrincipalSecurityContext.user(
-    {
-      userId: user.id,
-      email: user.email,
-      isOwner: false,
-      employeeId: null,
-      permissionProfiles: ["EMPLOYEE"],
-    },
-    directory,
-  );
-  const owner = await seed.owner();
-  const employee = await seed.employee({ userId: owner.user!.userId });
-  const holder = PrincipalSecurityContext.user(
-    { ...owner.user!, employeeId: employee.id },
-    directory,
-  );
-  const run = screenRunProcess(orm, starter, { processes: [returnProcess] });
-  const { id } = await run.start();
-  await run.answer(id, 1, "send");
-  const [task] = (await taskService(orm).listMyTasks(holder)).needsYou;
-  assert.isDefined(task, "Hand-off creates the owner's page task");
-  const returnPage = () =>
-    run.service.submitTaskPageResult(holder, {
-      taskId: task.id,
-      visit: 2,
-      result: "return",
-      state: { picked: employee.id },
-    });
-  return { ...run, id, starter, holder, taskId: task.id, returnPage };
-}
 
 function dispatchRun(id: string) {
   return { moduleId: "example", processKey: dispatch.key, id };

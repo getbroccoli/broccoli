@@ -92,6 +92,19 @@ it("allows a menu page without results", () => {
   ).toHaveLength(1);
 });
 
+it("refuses an assigned page that gives none of its declared results", () => {
+  expect(() => check({ ...journey, key: "journey", steps: [{ ...page, page: "quiet" }] })).toThrow(
+    refusal(
+      "step journey's page gives none of its results, which its task needs to be done",
+      "journey",
+    ),
+  );
+});
+
+it("allows an assigned page that gives one of several declared results", () => {
+  expect(check({ ...journey, steps: [{ ...page, results: ["back", "finish"] }] })).toHaveLength(1);
+});
+
 const driver = { kind: "record_employee", field: "driver" } as const;
 const page = {
   kind: "page",
@@ -129,6 +142,6 @@ function check(process: ProcessDeclaration) {
   );
 }
 
-function refusal(reason: string) {
-  return new Error(`Module acme.fleet: process job-journey ${reason}.`);
+function refusal(reason: string, processKey = journey.key) {
+  return new Error(`Module acme.fleet: process ${processKey} ${reason}.`);
 }

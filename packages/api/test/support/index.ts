@@ -187,6 +187,8 @@ export {
   READABLE_EXAMPLE_REGISTRATION,
 } from "./exampleRecord";
 export { expectHistoryReplaysTo } from "./employeeHistory";
+export { noEmployeeHandOff } from "./returnedScreenRun";
+export { selectionTask } from "./selectionTask";
 export { eventPageProcess } from "./eventPageProcess";
 export { lockWait } from "./lockWait";
 export { expectBlockedBy } from "./expectBlockedBy";

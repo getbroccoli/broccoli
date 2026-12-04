@@ -32,6 +32,8 @@ it.each([
 it.each([
   { filter: { field: "fields", in: ["driver"], notIn: ["status"] }, why: "both in and notIn" },
   { filter: { field: "fields" }, why: "neither in nor notIn" },
+  { filter: { field: "fields", in: null }, why: "in that is not a list of strings or nulls" },
+  { filter: { field: "fields", notIn: [1] }, why: "notIn that is not a list of strings or nulls" },
 ])("refuses an event filter with $why", ({ filter, why }) => {
   // Module declarations can come from JavaScript without TypeScript's shape checks.
   const when = filter as NonNullable<EventProcessDeclaration["trigger"]["when"]>;

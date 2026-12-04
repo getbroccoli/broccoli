@@ -135,6 +135,66 @@ test("reassignment updates the open Journey run's subject employee", async ({ or
   expect(runs.rows).toEqual([{ subject_employee_id: next.id, assignee_employee_id: next.id }]);
 });
 
+test("Dispatch reassigns the Journey task while a workspace reset takes its locks", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const fleet = await openReassignment(orm, seed);
+  const next = await seed.employee();
+  fleet.beforeCommit.subscribe((tx, events) => fleet.service.startRunsOnEvents(SYSTEM, tx, events));
+  const wait = lockWait(orm);
+  const reset = transact(async (tx) => {
+    // deleteAllEmployees in modules/index.ts locks processes, then tasks, then employments.
+    const db = ormOf(tx);
+    await db.execute(sql`select id from processes order by id for no key update`);
+    await db.execute(sql`select id from tasks order by id for update`);
+    await db.execute(sql`set local deadlock_timeout = '1ms'`);
+    await wait.hold(tx);
+    await db.execute(sql`lock table employments in share row exclusive mode`);
+  });
+  const results = await wait.during(reset, () =>
+    fleet.giveResult(3, "save", { form: { driver: next.id } }),
+  );
+  for (const result of results) if (result.status === "rejected") throw result.reason;
+  expect(await jobRepository(orm).findByIds([fleet.jobId])).toMatchObject([{ driverId: next.id }]);
+  const tasks = await orm.execute(
+    sql`select assignee_employee_id from tasks where record_id = ${fleet.jobId} and type = 'process_page_to_do' and status = 'to_do'`,
+  );
+  expect(tasks.rows).toEqual([{ assignee_employee_id: next.id }]);
+});
+
+test("two driver changes in one transaction leave one Journey task for the final driver", async ({
+  orm,
+  seed,
+}) => {
+  const fleet = await openReassignment(orm, seed);
+  const first = await seed.employee();
+  const last = await seed.employee();
+  fleet.beforeCommit.subscribe((tx, events) => fleet.service.startRunsOnEvents(SYSTEM, tx, events));
+  await fleet.transact(async (tx) => {
+    for (const driver of [first, last]) {
+      await jobRepository(tx).setDriver(fleet.jobId, driver.id);
+      tx.publish("acme.fleet.job_updated", { jobId: fleet.jobId, fields: ["driver"] });
+    }
+  });
+  const runs = await orm.execute(
+    sql`select id from process_runs where record_id = ${fleet.jobId} and start_cause = 'started_on_event' and status = 'in_progress'`,
+  );
+  const tasks = await orm.execute(
+    sql`select id, assignee_employee_id from tasks where record_id = ${fleet.jobId} and type = 'process_page_to_do' and status = 'to_do'`,
+  );
+  expect(runs.rows).toHaveLength(1);
+  expect(tasks.rows).toMatchObject([{ assignee_employee_id: last.id }]);
+  expect(
+    (
+      await orm.execute(
+        sql`select task_id from process_run_visits where run_id = ${runs.rows[0]!.id} and result is null`,
+      )
+    ).rows,
+  ).toEqual([{ task_id: tasks.rows[0]!.id }]);
+});
+
 async function openReassignment(orm: Orm, seed: TestSeed) {
   const logger = createLogger("silent");
   const beforeCommit = createBeforeCommitBus();
@@ -191,5 +251,5 @@ async function openReassignment(orm: Orm, seed: TestSeed) {
     service.submitScreenRunResult(dispatcher, { screenRunId: screenRun.id, visit, result, state });
   await giveResult(1, "open", { selected: { jobId } });
   await giveResult(2, "reassign", {});
-  return { service, beforeCommit, jobId, driver, taskId: task.id, giveResult };
+  return { service, beforeCommit, transact, jobId, driver, taskId: task.id, giveResult };
 }

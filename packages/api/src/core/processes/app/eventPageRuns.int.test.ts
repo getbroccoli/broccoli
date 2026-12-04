@@ -201,3 +201,47 @@ test("an action after a task answer receives the event that started the run", as
   });
   expect(run.actionEvents).toEqual([event]);
 });
+
+test("an event after a declaration change replaces the old run and task with the new version", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const run = await eventPageProcess(orm, seed);
+  await seed.manager(run.subject, run.manager.user!.employeeId);
+  await run.publish();
+  const [visit] = await run.openVisits();
+  const runs = processRepository(orm);
+  const old = await runs.findRun(visit!.id);
+  const next = await screenRunPerson(orm, seed, "next@example.com");
+  await seed.manager(run.subject, next.user!.employeeId);
+  const revised = run.build(["done", "skip"]);
+  await transact((tx) => revised.service.startRunsOnEvents(SYSTEM, tx, [run.event()]));
+
+  expect.soft(await runs.findRun(visit!.id)).toMatchObject({
+    status: "cancelled",
+    cancelCause: "cancelled_because_process_changed",
+    cancelReason: "The process changed.",
+  });
+  expect(await run.tasks.readTask(run.manager, visit!.task_id)).toMatchObject({
+    status: "cancelled",
+  });
+  const active = await orm.execute<{
+    id: string;
+    version: string;
+  }>(sql`select id, process_version_id as version from process_runs
+    where record_id = ${run.subject} and status = 'in_progress'`);
+  expect(active.rows).toHaveLength(1);
+  expect.soft(active.rows[0]!.id).not.toBe(visit!.id);
+  expect.soft(active.rows[0]!.version).not.toBe(old!.processVersionId);
+  const { needsYou } = await run.tasks.listMyTasks(next);
+  expect(needsYou).toMatchObject([{ status: "to_do" }]);
+  expect(await run.openVisits()).toContainEqual({
+    id: active.rows[0]!.id,
+    visit: 1,
+    task_id: needsYou[0]!.id,
+  });
+  expect(await revised.service.readTaskPage(next, needsYou[0]!.id)).toMatchObject({
+    page: { stepKey: "review", visit: 1 },
+  });
+});

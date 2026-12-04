@@ -4,6 +4,7 @@ import { todayInUtc } from "@broccoli/sdk/dates";
 import type { Orm, Transact } from "@broccoli/sdk/db";
 import type {
   ManualProcessDeclaration,
+  PageDeclaration,
   ProcessActionRegistration,
   ProcessDeclaration,
   TriggeringEventRegistration,
@@ -70,6 +71,7 @@ export function screenRunProcess(
   ctx: SecurityContext,
   {
     processes,
+    pages,
     triggeringEvents = {},
     changes = [saveStep],
     actions = {},
@@ -77,6 +79,7 @@ export function screenRunProcess(
     transact = testTransactor(orm),
   }: {
     processes?: readonly ProcessDeclaration[];
+    pages?: readonly PageDeclaration[];
     triggeringEvents?: Record<string, TriggeringEventRegistration>;
     changes?: ManualProcessDeclaration["steps"];
     actions?: Readonly<Record<string, ProcessActionRegistration<unknown>>>;
@@ -107,7 +110,10 @@ export function screenRunProcess(
         label: "Example",
         labelPlural: "Examples",
         title: "title",
-        fields: [{ name: "title", label: "Title", kind: "text" }],
+        fields: [
+          { name: "title", label: "Title", kind: "text" },
+          { name: "manager", label: "Manager", kind: "person" },
+        ],
         list: () => {
           throw new Error("The screen run reads a selection by id");
         },
@@ -171,7 +177,7 @@ export function screenRunProcess(
     dependsOn: [],
     recordTypes,
     processes: processes ?? [{ ...dispatch, subject: { recordType: "example" }, steps }],
-    pages: [
+    pages: pages ?? [
       board({
         type: "RecordList",
         props: { recordType: "example", columns: ["title"], selection: { $bindState: "/picked" } },

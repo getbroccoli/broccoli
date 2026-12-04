@@ -1,4 +1,13 @@
-import { dispatch, expect, screenRunPerson, screenRunProcess, saveStep, test } from "#test/support";
+import { processRepository } from "../db";
+import {
+  dispatch,
+  expect,
+  screenRunPerson,
+  selectionTask,
+  screenRunProcess,
+  saveStep,
+  test,
+} from "#test/support";
 
 test.for(["read", "answer"] as const)(
   "a changed declaration refuses a task page %s",
@@ -48,4 +57,62 @@ test("a stored run cannot resume against a changed declaration", async ({ orm, s
     code: "NOT_FOUND",
     message: "There is no such screen run.",
   });
+});
+
+test("a task page cannot open after only its value binding changes", async ({ orm, seed }) => {
+  const run = await selectionTask(orm, seed);
+  expect(await run.withForm().service.readTaskPage(run.starter, run.taskId)).toBeNull();
+});
+
+test("a task page cannot be answered after only its value binding changes", async ({
+  orm,
+  seed,
+}) => {
+  const run = await selectionTask(orm, seed);
+  await expect(
+    run.withForm().service.submitTaskPageResult(run.starter, {
+      taskId: run.taskId,
+      visit: 3,
+      result: "next",
+      state: { form: { manager: run.subject } },
+    }),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "This process has changed since this page was given.",
+  });
+});
+
+test("a stored run cannot resume after only its value binding changes", async ({ orm, seed }) => {
+  const run = await selectionTask(orm, seed);
+  await expect(
+    run.withForm().service.resumeScreenRun(run.starter, {
+      id: run.id,
+      moduleId: "example",
+      processKey: "dispatch",
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND", message: "There is no such screen run." });
+});
+
+test("history uses the stored selection binding after its page changes to a form", async ({
+  orm,
+  seed,
+}) => {
+  const run = await selectionTask(orm, seed);
+  expect((await run.withForm().read(run.id))?.visits).toMatchObject([
+    { stepKey: "pick", values: { person: run.subject } },
+    { stepKey: "review", values: { person: null } },
+    { stepKey: "returned", values: {} },
+  ]);
+});
+
+test("a page-only binding change creates a new process version", async ({ orm, seed }) => {
+  const run = await selectionTask(orm, seed);
+  const changed = run.withForm();
+  const next = await changed.start(run.subject);
+  await changed.answer(next.id, 1, "next", { form: { manager: run.subject } });
+  const runs = processRepository(orm);
+  const oldRun = await runs.findRun(run.id);
+  const newRun = await runs.findRun(next.id);
+  expect(newRun?.processId).toBe(oldRun!.processId);
+  expect(newRun!.processVersionId).not.toBe(oldRun!.processVersionId);
 });
