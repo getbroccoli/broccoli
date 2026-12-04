@@ -57,13 +57,49 @@ export function reportsReader(orm: Orm, employeeId: string) {
 }
 
 export const invalidValues = [
-  { fieldId: "example.quota", equalsJson: "twelve", code: "invalid" },
-  { fieldId: "example.renewalDate", equalsJson: "2028-02-30", code: "invalid" },
-  { fieldId: "example.territory", equalsJson: "east", code: "not_found" },
-  { fieldId: "example.accountOwner", equalsJson: "x", code: "not_found" },
-  { fieldId: "example.badgeName", equalsJson: "a\nb", code: "invalid" },
-  { fieldId: "example.badgeName", equalsJson: "a".repeat(1001), code: "too_long" },
-  { fieldId: "example.remote", equalsJson: "yes", code: "invalid" },
+  {
+    reason: "a number sent as text",
+    fieldId: "example.quota",
+    equalsJson: "twelve",
+    code: "invalid",
+  },
+  {
+    reason: "an impossible date",
+    fieldId: "example.renewalDate",
+    equalsJson: "2028-02-30",
+    code: "invalid",
+  },
+  {
+    reason: "an unknown option",
+    fieldId: "example.territory",
+    equalsJson: "east",
+    code: "not_found",
+  },
+  {
+    reason: "a non-UUID person ID",
+    fieldId: "example.accountOwner",
+    equalsJson: "x",
+    code: "not_found",
+  },
+  { reason: "a line break", fieldId: "example.badgeName", equalsJson: "a\nb", code: "invalid" },
+  {
+    reason: "an unpaired UTF-16 surrogate",
+    fieldId: "example.badgeName",
+    equalsJson: "a\uD800b",
+    code: "invalid",
+  },
+  {
+    reason: "text longer than 1000 characters",
+    fieldId: "example.badgeName",
+    equalsJson: "a".repeat(1001),
+    code: "too_long",
+  },
+  {
+    reason: "a boolean sent as text",
+    fieldId: "example.remote",
+    equalsJson: "yes",
+    code: "invalid",
+  },
 ];
 
 export const sortValues = [

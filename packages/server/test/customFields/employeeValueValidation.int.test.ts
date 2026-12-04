@@ -29,6 +29,11 @@ test.for([
     fields: [{ fieldId: "example.badgeName", valueJson: "A\u0000B" }],
   },
   {
+    reason: "an unpaired UTF-16 surrogate in text",
+    code: "invalid",
+    fields: [{ fieldId: "example.badgeName", valueJson: "a\uD800b" }],
+  },
+  {
     reason: "an impossible date",
     code: "invalid",
     fields: [{ fieldId: "example.renewalDate", valueJson: "2026-02-29" }],

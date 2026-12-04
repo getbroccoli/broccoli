@@ -99,7 +99,7 @@ test("finds nobody by the ID of a deleted account owner", async ({ orm, seed }) 
   expect(ids(page)).toEqual([]);
 });
 
-test("lists only people matching both custom field filters", async ({ orm, seed }) => {
+test("applies all 20 custom filters at the limit", async ({ orm, seed }) => {
   const employees = await employeesWithFields(orm);
   const both = await seed.employee();
   const territoryOnly = await seed.employee();
@@ -109,12 +109,21 @@ test("lists only people matching both custom field filters", async ({ orm, seed 
   for (const id of [both.id, quotaOnly.id]) await setValue(employees, id, "example.quota", 0);
 
   const fields = [
-    { fieldId: "example.territory", equalsJson: "north" },
+    ...Array.from({ length: 19 }, () => ({ fieldId: "example.territory", equalsJson: "north" })),
     { fieldId: "example.quota", equalsJson: 0 },
   ];
   const page = await employees.listEmployees(ADMIN, { filter: { fields } });
 
   expect(ids(page)).toEqual([both.id]);
+});
+
+test("refuses 21 filters before checking the first field", async ({ orm }) => {
+  const { listEmployees } = await employeesWithFields(orm);
+  const fields = Array.from({ length: 21 }, () => ({ fieldId: "example.unknown", isEmpty: true }));
+
+  await expect(listEmployees(ADMIN, { filter: { fields } })).rejects.toMatchObject(
+    invalidInput("filter.fields", "out_of_range"),
+  );
 });
 
 test.for(["example.unknown", "example.inactive", "example.sensitive"])(
@@ -147,7 +156,7 @@ test.for([
 });
 
 test.for(invalidValues)(
-  "refuses an invalid $fieldId filter value with $code",
+  "refuses $reason for $fieldId",
   async ({ fieldId, equalsJson, code }, { orm }) => {
     const employees = await employeesWithFields(orm);
 
@@ -188,9 +197,7 @@ test("sorts an inactive territory by position and empty values last", async ({ o
   const employees = await employeesWithFields(orm);
 
   const asc = await employees.listEmployees(ADMIN, { orderBy: order(fieldId, "ASC") });
-  const desc = await employees.listEmployees(ADMIN, {
-    orderBy: order(fieldId, "DESC"),
-  });
+  const desc = await employees.listEmployees(ADMIN, { orderBy: order(fieldId, "DESC") });
 
   expect(ids(asc)).toEqual([north.id, south.id, west.id, empty.id]);
   expect(ids(desc)).toEqual([west.id, south.id, north.id, empty.id]);
@@ -276,22 +283,18 @@ test.for(["ASC", "DESC"] as const)(
   },
 );
 
-test("refuses a quota cursor on a renewal date sort", async ({ orm, seed }) => {
+test("refuses a quota cursor on a territory sort", async ({ orm, seed }) => {
   const employees = await employeesWithFields(orm);
   const holder = await seed.employee();
   await seed.employee();
-  await setValue(employees, holder.id, "example.quota", 12);
-  const first = await employees.listEmployees(ADMIN, {
-    first: 1,
-    orderBy: order("example.quota", "ASC"),
-  });
+  await setValue(employees, holder.id, "example.quota", 10);
+  const quota = { first: 1, orderBy: order("example.quota", "ASC") };
+  const after = (await employees.listEmployees(ADMIN, quota)).edges[0]!.cursor;
+  const orderBy = order("example.territory", "ASC");
 
-  await expect(
-    employees.listEmployees(ADMIN, {
-      after: first.edges[0]!.cursor,
-      orderBy: order("example.renewalDate", "ASC"),
-    }),
-  ).rejects.toMatchObject(invalidInput("after", "invalid"));
+  await expect(employees.listEmployees(ADMIN, { after, orderBy })).rejects.toMatchObject(
+    invalidInput("after", "invalid"),
+  );
 });
 
 test.for([undefined, "example.unknown", "example.inactive", "example.sensitive"])(
