@@ -97,16 +97,19 @@ it("keeps the selected job and the result a row gives on the board", () => {
   );
 });
 
-it("accepts the job page that shows the selected job and gives Back", () => {
+it("accepts a job page with a person form and a button requiring update of the selected job", () => {
+  const requires = { ...record, access: "update" };
   const elements = {
     job: {
       type: "Page",
       props: { title: "Job" },
-      children: ["reference", "status", "details", "back"],
+      children: ["reference", "status", "details", "form", "edit", "back"],
     },
     reference: { type: "Field", props: { ...record, field: "reference" } },
     status: { type: "Status", props: { ...record, field: "status" } },
     details: { type: "RecordDetail", props: { ...record, fields: ["truck", "driver", "date"] } },
+    form: form({ fields: ["driver"], state: { $bindState: "/form" } }),
+    edit: { type: "Button", props: { label: "Reassign", requires } },
     back: { ...button, on: { press: { action: "result", params: { code: "back" } } } },
   };
   expect(parsePageSpec({ root: "job", elements }).spec).toMatchObject({ root: "job", elements });
@@ -318,10 +321,18 @@ it("rejects a cycle", () => {
   expect(parsePageSpec({ root: "a", elements }).problem).toBe("element a contains itself.");
 });
 
+it("requires both fields and a state binding on a record form", () => {
+  const state = { $bindState: "/form" };
+  expect(problemWith(form({ state }))).toBe("element a has invalid props at fields.");
+  expect(problemWith(form({ fields: ["driver"] }))).toBe("element a has invalid props at state.");
+});
+
 const record = { recordType: "acme.fleet.Job", recordId: { $state: "/steps/board/values/jobId" } };
 const listProps = { recordType: "acme.fleet.Job", columns: ["truck", "driver", "status"] };
 const button = { type: "Button", props: { label: "Back", variant: "secondary" } };
 const section = { type: "Section", props: {} };
+
+const form = (props: object) => ({ type: "RecordForm", props: { ...record, ...props } });
 
 function problemWith(element: unknown) {
   const result = parsePageSpec({ root: "a", elements: { a: element } });
