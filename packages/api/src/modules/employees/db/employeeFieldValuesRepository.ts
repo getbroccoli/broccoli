@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { between, sql } from "drizzle-orm";
 import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
@@ -32,7 +32,7 @@ export function employeeFieldValuesRepository(db: Orm | Tx): EmployeeFieldValues
       const rows = await ormOf(db)
         .select({ id: employees.id, day })
         .from(employees)
-        .where(sql`${day} between ${from} and ${until}`);
+        .where(between(day, from, until));
       return new Map(rows.map(({ id, day }) => [id, day]));
     },
   };

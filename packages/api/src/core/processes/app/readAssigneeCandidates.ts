@@ -12,7 +12,7 @@ type RunRecord = { recordType: string; recordId: string };
  * For each run, its subject, its subject's manager on `day` and the owner, and its record's
  * employee fields when its steps name one.
  */
-export async function readCandidates(
+export async function readAssigneeCandidates(
   { people, recordTypes }: { people: PeoplePort; recordTypes: ProcessRecordTypes },
   tx: Tx,
   runs: readonly {
@@ -36,7 +36,7 @@ export async function readCandidates(
       subject: subject?.id ?? null,
       subjects_manager: subject ? (managersByDay.get(day)!.get(subject.id) ?? null) : null,
       workspace_owner: owner,
-      // One read per run, only for steps naming a record's employee: the others keep their batch.
+      // shortcut: one read per run naming a record's employee, the others keep their batch; batch it when such bulk starts slow down.
       record_employee: namesRecordEmployee(definition)
         ? await readRecordEmployees(recordTypes, tx, record)
         : {},

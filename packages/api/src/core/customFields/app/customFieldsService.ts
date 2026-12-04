@@ -12,7 +12,7 @@ import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
 import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import { customFieldDefinitionRepository } from "../db";
-import { withProcessFields } from "./processFields";
+import { withProcessFields } from "./withProcessFields";
 import {
   type CustomField,
   type CustomFieldHosts,

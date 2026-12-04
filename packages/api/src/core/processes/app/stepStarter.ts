@@ -21,7 +21,7 @@ import {
   type TaskStep,
 } from "../domain";
 import type { PeoplePort, RunSubject, WorkingCalendarsPort } from "../ports";
-import { readCandidates } from "./assigneeCandidates";
+import { readAssigneeCandidates } from "./readAssigneeCandidates";
 import type { RegisteredActions } from "./processActions";
 import { askerOf, filled } from "./stepTaskText";
 import type { DefinitionReader, ProcessRecordTypes } from "./runStarter";
@@ -92,7 +92,7 @@ export function createStepStarter(dependencies: StepStarterDependencies): StepSt
   const taskMaker = { tasks, workingCalendars };
   return {
     async planFirstSteps(tx, runs) {
-      const candidates = await readCandidates(
+      const candidates = await readAssigneeCandidates(
         { people, recordTypes },
         tx,
         runs.map(({ subject, startDay, definition, record }) => ({
@@ -174,7 +174,7 @@ async function startReadyStepsOf(
   if (ready.length + notReached.length === 0) return run;
   const subject = await readSubject(people, tx, run);
   const record = { recordType: run.recordType, recordId: run.recordId };
-  const [candidates] = await readCandidates({ people, recordTypes }, tx, [
+  const [candidates] = await readAssigneeCandidates({ people, recordTypes }, tx, [
     { subject, day, definition, record },
   ]);
   const now = new Date();

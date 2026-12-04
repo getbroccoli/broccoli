@@ -197,11 +197,6 @@ export function recordFieldsNamedBy(
   return [...new Set(fields)];
 }
 
-/** An assignee rule and its fallbacks, in order. */
-function assigneeChain(rule: AssigneeRule): AssigneeRule[] {
-  return [rule, ...(rule.otherwise ? assigneeChain(rule.otherwise) : [])];
-}
-
 /** The task steps among these, in their order. */
 export function taskStepsOf(steps: readonly ProcessStep[]): TaskStep[] {
   return steps.flatMap((step) => (step.kind === "task" ? [step] : []));
@@ -375,3 +370,8 @@ function refuseOffsetBeyondLimit({ amount, unit }: DayOffset): void {
 }
 
 const OFFSET_LIMITS = { calendar_days: 366, business_days: 260 } as const;
+
+/** An assignee rule and its fallbacks, in order. */
+function assigneeChain(rule: AssigneeRule): AssigneeRule[] {
+  return [rule, ...(rule.otherwise ? assigneeChain(rule.otherwise) : [])];
+}
