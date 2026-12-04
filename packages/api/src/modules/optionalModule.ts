@@ -1,0 +1,63 @@
+import type { AgentToolPart } from "@broccoli/sdk/agents";
+import type { Decisions } from "@broccoli/sdk/ai";
+import type { Approvals } from "@broccoli/sdk/approvals";
+import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
+import type { Tx } from "@broccoli/sdk/db";
+import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
+import type { PerRequest } from "@broccoli/sdk/graphql";
+import type { ModuleDefinition, ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
+import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
+import type { RecordTypeRegistry, Records } from "@broccoli/sdk/records";
+import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Tasks } from "@broccoli/sdk/tasks";
+
+import type { MigrationJournal } from "../core/db";
+import type { DemoPart } from "./demo";
+import type { SetupPart } from "./imports";
+
+/** A module a build may leave out, as the server lists it. */
+export interface OptionalModule {
+  definition: ModuleDefinition<OptionalModuleDependencies, OptionalModuleContribution>;
+  /** Its own migrations, applied after core's; a module without tables has none. */
+  migrations?: MigrationJournal;
+}
+
+/** What an optional module's `create` may take: the core's services and its hosts' handles. */
+export type OptionalModuleDependencies = ModuleDependencies & {
+  employees: Employees;
+  bankHolidays: BankHolidays;
+  approvals: Approvals;
+  tasks: Tasks;
+  records: Records;
+  decisions: Decisions;
+  perRequest: PerRequest;
+  /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
+  readSdl: (moduleUrl: string, path: string) => string;
+};
+
+/** What an optional module adds: its manifest, its record types and its parts of the modules it extends. */
+export interface OptionalModuleContribution extends ModuleManifest {
+  recordTypes?: RecordTypeRegistry;
+  /** The handles it offers the modules that depend on it, which get them under its id. */
+  exports?: object;
+  /** Each part it has; a module may offer only some, such as a reset for its own tables. */
+  parts?: Partial<ModuleParts>;
+  /** The processes people start themselves, inside the app, each showing its module's pages. */
+  processes?: readonly ManualProcessDeclaration[];
+  /** The pages its processes' page steps show. */
+  pages?: readonly PageDeclaration[];
+}
+
+export interface ModuleParts {
+  setup: SetupPart;
+  demo: DemoPart;
+  reset: ResetPart;
+  termsPart: TermsPartPort;
+  agentTools: AgentToolPart;
+}
+
+/** A module's part of a workspace reset: what it locks first, if anything, and how it clears its data once the people are gone. */
+export interface ResetPart {
+  lock?(ctx: SecurityContext, tx: Tx): Promise<void>;
+  reset(ctx: SecurityContext, tx: Tx): Promise<void>;
+}
