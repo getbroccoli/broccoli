@@ -1,8 +1,8 @@
 import type { ModuleManifest } from "@broccoli/sdk/module";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { ProfileDefinitions } from "@broccoli/sdk/security";
 
-import { permissionObjectsOf } from "../core/records";
+import { permissionObjectOf } from "../core/records";
 import { assembleProfiles, type GrantableField } from "../core/security";
 
 /**
@@ -18,7 +18,9 @@ export function moduleProfiles(
       id,
       grants: manifest.grants,
       permissions: manifest.permissions,
-      objects: permissionObjectsOf(manifest.recordTypes),
+      objects: Object.entries(manifest.recordTypes ?? {}).flatMap(([recordType, registration]) =>
+        registration ? [permissionObjectOf(recordType as RecordType, registration)] : [],
+      ),
     })),
     fields,
   );

@@ -25,7 +25,6 @@ export {
   checkRecordPorts,
   parseChangeReason,
   permissionObjectOf,
-  permissionObjectsOf,
   registrationOf,
   withPortReferences,
   withReasonGuard,

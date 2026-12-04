@@ -43,8 +43,13 @@ export interface EmployeePermissionService {
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, PermissionProfile[]>>;
-  /** The profiles the build's modules declare, which admins give beside `ADMIN`, in load order. */
-  readModuleProfiles: () => { id: PermissionProfile; label: string; description: string }[];
+  /**
+   * The profiles the build's modules declare, which admins give beside `ADMIN`, in load order;
+   * none for a caller who reads no employee, as they read nobody's profiles.
+   */
+  readModuleProfiles: (
+    ctx: SecurityContext,
+  ) => Promise<{ id: PermissionProfile; label: string; description: string }[]>;
 }
 
 export function createEmployeePermissionService({
@@ -58,13 +63,15 @@ export function createEmployeePermissionService({
 }): EmployeePermissionService {
   const loaded = Object.keys(definitions);
   return {
-    readModuleProfiles: () =>
+    async readModuleProfiles(ctx) {
+      if ((await ctx.recordScope("employee", "read")) === "none") return [];
       // Only module profiles carry a label and a description.
-      Object.entries(definitions).flatMap(([id, definition]) =>
+      return Object.entries(definitions).flatMap(([id, definition]) =>
         definition?.label !== undefined && definition.description !== undefined
           ? [{ id, label: definition.label, description: definition.description }]
           : [],
-      ),
+      );
+    },
     async setPermissionProfiles(ctx, { id, profiles, changeReason }) {
       ctx.requireOwnIdentity();
       ctx.require("MANAGE_WORKSPACE");
