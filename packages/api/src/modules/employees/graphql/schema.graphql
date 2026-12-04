@@ -109,7 +109,7 @@ enum EmployeeOrderField {
   EMAIL
   "Employees without a start date come last in both directions."
   START_DATE
-  "The custom field `customFieldId`, as its type sorts: a choice by its options' positions, a person by name. Empty values come last in both directions; ties by name."
+  "The custom field `customFieldId`, as its type sorts: a choice by its options' positions, a person by name. Empty values come last in both directions, with them a person who no longer exists or whom the caller may not read; ties by name."
   CUSTOM_FIELD
 }
 
@@ -123,7 +123,7 @@ input EmployeeOrder {
 input EmployeeFilter {
   "Matches full name or email containing it, ignoring case; at most 100 characters."
   search: String
-  "Only employees matching every one, each on a custom field `customFields` lists."
+  "Only employees matching every one, each on a custom field `customFields` lists; at most 20."
   fields: [CustomFieldFilter!]
 }
 

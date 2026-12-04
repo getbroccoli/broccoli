@@ -70,9 +70,13 @@ export const SIGN_IN_COLUMN: DataTableColumn<EmployeeRow, PeopleSortKey> = {
 /** A custom field People may show as a column. */
 export type ListedCustomField = PeopleCustomFieldsQuery["customFields"][number];
 
-/** A custom field's column, after the built-in ones: sorted by the field, each value as the person's panel shows it. */
+/**
+ * A custom field's column, after the built-in ones: sorted by the field, each value as the
+ * person's panel shows it; `namesLoading` while the names of the people it holds load.
+ */
 export function customFieldColumn(
   field: ListedCustomField,
+  namesLoading: boolean,
 ): DataTableColumn<EmployeeRow, PeopleSortKey> {
   const { format } = customRecordFields([field])[0]!;
   return {
@@ -84,7 +88,11 @@ export function customFieldColumn(
       const value = fields.find((reading) => reading.field.id === field.id)?.valueJson;
       if (value === null || value === undefined) return EMPTY_VALUE;
       const text = `${value as string | number | boolean}`;
-      return field.type === "PERSON" ? <CustomFieldPersonName id={text} /> : format(text);
+      return field.type === "PERSON" ? (
+        <CustomFieldPersonName id={text} loading={namesLoading} />
+      ) : (
+        format(text)
+      );
     },
   };
 }

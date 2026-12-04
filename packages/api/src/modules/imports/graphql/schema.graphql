@@ -13,6 +13,7 @@ type Import {
     "Page size, 1 to 10000."
     first: Int = 100
     after: String
+    "By NAME, EMAIL or START_DATE; import employees have no custom fields to sort by."
     orderBy: EmployeeOrder = { field: NAME, direction: ASC }
     filter: ImportEmployeeFilter
   ): ImportEmployeeConnection!

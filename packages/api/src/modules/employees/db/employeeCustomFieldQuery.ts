@@ -72,11 +72,10 @@ function isEmpty(field: CustomField): SQL {
   return sql`not exists (select 1 from ${personTable} where ${person.id} = ${textOf(field)}::uuid)`;
 }
 
+// One bound value however many options a field has, as a cursor's page repeats it per column.
 function optionPosition(field: CustomField, text: SQL): SQL {
-  const positions = field.options.map(
-    ({ id, position }) => sql`when ${id}::text then ${position}::float8`,
-  );
-  return sql`(case ${text} ${sql.join(positions, sql` `)} end)`;
+  const positions = Object.fromEntries(field.options.map(({ id, position }) => [id, position]));
+  return sql`((${JSON.stringify(positions)}::jsonb ->> ${text})::float8)`;
 }
 
 function readablePersonName(text: SQL, scope: RecordScope): SQL {

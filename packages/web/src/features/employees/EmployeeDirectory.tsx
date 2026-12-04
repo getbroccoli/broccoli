@@ -56,8 +56,10 @@ export function EmployeeDirectory() {
   const customFields = useQuery(PeopleCustomFieldsDocument, { fetchPolicy: "cache-and-network" });
   const listed = customFields.data?.customFields.filter(({ inList }) => inList);
   const customSort = isCustomSort(search.sort);
-  // A sort by a field People no longer shows, such as an old link's, becomes name order, from the first page.
-  const sortGone = customSort && !!listed && !listed.some(({ id }) => id === search.sort);
+  const sortListed = !!listed?.some(({ id }) => id === search.sort);
+  // A sort by a field People no longer shows, such as an old link's, becomes name order, from the
+  // first page; only once the server says so, as cached fields may predate the field.
+  const sortGone = customSort && !!listed && !customFields.loading && !sortListed;
   useEffect(() => {
     if (sortGone) writeSearch({ sort: "name", after: undefined }, true);
   }, [sortGone, writeSearch]);
@@ -66,7 +68,7 @@ export function EmployeeDirectory() {
     variables: toEmployeeListVariables(search),
     fetchPolicy: "cache-and-network",
     // A custom sort waits until the fields say People still shows it.
-    skip: customSort && (!listed || sortGone),
+    skip: customSort && !sortListed,
   });
   const list = useListPage({
     search,
@@ -74,12 +76,12 @@ export function EmployeeDirectory() {
     current: data?.employees,
     previous: previousData?.employees,
     // Without the fields a custom sort can't be shown, so the list offers to try again.
-    error: error ?? (customSort ? customFields.error : undefined),
+    error: error ?? (customSort && !sortListed ? customFields.error : undefined),
   });
   const rows = useEmployeeRows(list.rows);
   const listedPeople = new Set(listed?.flatMap(({ id, type }) => (type === "PERSON" ? [id] : [])));
   // The names of the people the page's person columns hold, in one read.
-  useCustomFieldPeople(
+  const namesLoading = useCustomFieldPeople(
     (rows ?? []).flatMap(({ fields }) =>
       fields.flatMap(({ field, valueJson }) =>
         listedPeople.has(field.id) ? [valueJson as string | null] : [],
@@ -92,7 +94,7 @@ export function EmployeeDirectory() {
         columns={[
           ...EMPLOYEE_COLUMNS,
           ...(canInvite ? [SIGN_IN_COLUMN] : []),
-          ...(listed ?? []).map(customFieldColumn),
+          ...(listed ?? []).map((field) => customFieldColumn(field, namesLoading)),
         ]}
         selection={
           isAdmin
@@ -139,13 +141,24 @@ export function EmployeeDirectory() {
         onSortChange={list.changeSort}
         isLoading={loading}
         toolbar={
-          <TableSearchField
-            query={search.q}
-            onQueryChange={list.changeQuery}
-            label={t("people.search.label")}
-            placeholder={t("people.search.placeholder")}
-            maxLength={SEARCH_MAX_LENGTH}
-          />
+          <>
+            <TableSearchField
+              query={search.q}
+              onQueryChange={list.changeQuery}
+              label={t("people.search.label")}
+              placeholder={t("people.search.placeholder")}
+              maxLength={SEARCH_MAX_LENGTH}
+            />
+            {/* By name, People shows without its custom field columns and says so. */}
+            {!listed && !customSort && customFields.error && (
+              <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
+                {t("people.error.customFields")}
+                <Button variant="link" size="sm" onClick={() => void customFields.refetch()}>
+                  {t("people.error.retry")}
+                </Button>
+              </p>
+            )}
+          </>
         }
         notice={list.error ? errorNotice() : undefined}
         emptyState={
@@ -189,10 +202,8 @@ export function EmployeeDirectory() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              void customFields.refetch();
-              void refetch();
-            }}
+            // Only what failed: the list waits for the fields its custom sort needs.
+            onClick={() => void (error ? refetch() : customFields.refetch())}
           >
             {t("people.error.retry")}
           </Button>
