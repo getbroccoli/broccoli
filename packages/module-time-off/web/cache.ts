@@ -10,14 +10,16 @@ import { TimeOffSettingsDocument } from "./__generated__/graphql";
  */
 export function forgetPersonTimeOff(cache: ApolloCache, employeeId: string): void {
   const id = cache.identify({ __typename: "Employee", id: employeeId });
+  cache.evict({ id, fieldName: "whosOut" });
+  cache.evict({ id, fieldName: "canCreate" });
+  forgetPersonTimeOffFigures(cache, employeeId);
+}
+
+/** Drops a person's figures and requests after a decision already refreshed the calendar. */
+export function forgetPersonTimeOffFigures(cache: ApolloCache, employeeId: string): void {
+  const id = cache.identify({ __typename: "Employee", id: employeeId });
   // No garbage collection: a bulk change calls this for each person moved.
-  for (const fieldName of [
-    "whosOut",
-    "timeOffTypes",
-    "timeOffRequests",
-    "canCreate",
-    "employmentTerms",
-  ]) {
+  for (const fieldName of ["timeOffTypes", "timeOffRequests", "employmentTerms"]) {
     cache.evict({ id, fieldName });
   }
 }
