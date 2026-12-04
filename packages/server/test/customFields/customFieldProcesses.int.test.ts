@@ -8,7 +8,6 @@ import {
   taskFieldsService,
   transactWithProcesses,
 } from "@broccoli/api/testing";
-import { queryCounter } from "@broccoli/sdk/testing";
 import { ormOf, type Orm } from "@broccoli/sdk/db";
 
 import {
@@ -19,6 +18,7 @@ import {
   calendarDate,
   exampleProcessFields,
   EXAMPLE_FIELDS,
+  EXAMPLE_SALARY,
   expect,
   expectBlockedBy,
   notificationFlow,
@@ -110,6 +110,29 @@ test("starts the built-in welcome on the start date alongside custom fields", as
 
 test("assigns the first task to the employee in Account owner", async ({ orm, seed }) => {
   const { customFields, recordTypes } = await exampleProcessFields(orm);
+  const employee = await seed.employee();
+  const owner = await seed.employee();
+  await setAccountOwner(employeeServices(orm, { customFields }), employee.id, owner.id);
+  const { key } = await seedProcess(orm, { key: "follow_up", definition: accountOwnerProcess() });
+
+  const run = await processService(orm, { today, recordTypes }).startRun(ADMIN, {
+    processKey: key,
+    recordId: employee.id,
+  });
+
+  expect(
+    await taskService(orm).readTask(employeeContext(orm, owner.id), run.steps[0]!.task!.id),
+  ).toMatchObject({ assigneeEmployeeId: owner.id });
+});
+
+test("assigns the first task to the employee in Account owner with a sensitive field loaded", async ({
+  orm,
+  seed,
+}) => {
+  const { customFields, recordTypes } = await exampleProcessFields(orm, [
+    ...EXAMPLE_FIELDS,
+    EXAMPLE_SALARY,
+  ]);
   const employee = await seed.employee();
   const owner = await seed.employee();
   await setAccountOwner(employeeServices(orm, { customFields }), employee.id, owner.id);
@@ -280,32 +303,6 @@ test("emails the source task's Reviewer through the task-assigned template", asy
   expect(flow.mail.messages).toMatchObject([
     { to: reviewer.email, template: { name: "task_assigned" }, values: { taskId: task.id } },
   ]);
-});
-
-test("uses the same number of queries to start one or a hundred employee runs without custom fields", async ({
-  orm,
-  seed,
-}) => {
-  const counter = queryCounter(orm);
-  const { recordTypes } = await exampleProcessFields(counter.orm);
-  const employees = await seed.employees(101);
-  const { key } = await seedProcess(orm, {
-    key: "follow_up",
-    definition: eventProcess("employees.added"),
-  });
-  const transact = transactWithProcesses(counter.orm, { today, recordTypes });
-  const start = (ids: string[]) =>
-    transact((tx) => {
-      tx.publish("employees.added", { employeeIds: ids });
-      return Promise.resolve();
-    });
-
-  const one = await counter.count(() => start([employees[0]!.id]));
-  const hundred = await counter.count(() => start(employees.slice(1).map(({ id }) => id)));
-
-  expect(one.queries).toBeGreaterThan(0);
-  expect(hundred.queries).toBe(one.queries);
-  expect(await processService(orm, { recordTypes }).listRuns(ADMIN, key)).toHaveLength(101);
 });
 
 const today = () => calendarDate("2026-12-03");

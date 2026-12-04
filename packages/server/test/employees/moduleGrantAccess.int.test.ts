@@ -73,7 +73,7 @@ test("refuses a report-scoped salary write once the report has moved to another 
 const reportsSalaryUpdate: Grant = {
   key: "example.salary.update.reports",
   object: "employee",
-  actions: ["update"],
+  actions: ["read", "update"],
   scope: "all_reports",
   sensitiveFields: [EXAMPLE_SALARY.id],
 };

@@ -21,7 +21,9 @@ it("adds an all-employee read grant to EMPLOYEE", () => {
 
 it("allows an EMPLOYEE grant to update direct reports within its built-in all-reports scope", () => {
   const update: ModuleGrant = {
-    ...grant,
+    key: "example.quota.update",
+    profile: "EMPLOYEE",
+    object: "employee",
     fields: ["example.quota"],
     scope: "direct_reports",
     actions: ["update"],
@@ -33,6 +35,42 @@ it("allows an EMPLOYEE grant to update direct reports within its built-in all-re
     key: update.key,
     actions: ["update"],
     scope: "direct_reports",
+  });
+});
+
+it("refuses a grant that updates salary without reading it in the same grant", () => {
+  const update: ModuleGrant = {
+    ...grant,
+    profile: "ADMIN",
+    key: "example.salary.update",
+    actions: ["update"],
+  };
+  const read: ModuleGrant = { ...grant, profile: "ADMIN", key: "example.salary.read" };
+
+  expect(() => assembleProfiles([{ id: "example", grants: [read, update] }], fields)).toThrow(
+    new Error(
+      "Module example: grant example.salary.update updates sensitive fields without reading them.",
+    ),
+  );
+});
+
+it.each([
+  { name: "read", actions: ["read"] },
+  { name: "read and update", actions: ["read", "update"] },
+] as const)("accepts a salary grant allowing $name", ({ actions }) => {
+  const allowed: ModuleGrant = {
+    ...grant,
+    profile: "ADMIN",
+    key: "example.salary.update",
+    actions,
+  };
+
+  const profiles = assembleProfiles([{ id: "example", grants: [allowed] }], fields);
+
+  expect(profiles.ADMIN.grants.at(-1)).toMatchObject({
+    key: allowed.key,
+    sensitiveFields: ["example.salary"],
+    actions,
   });
 });
 

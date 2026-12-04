@@ -306,7 +306,7 @@ test("skips hidden person lookups for one employee or a hundred", async ({ orm, 
   const writer = adminWith(orm, {
     key: "example.secretOwner.update.all",
     object: "employee",
-    actions: ["update"],
+    actions: ["read", "update"],
     scope: "all",
     sensitiveFields: [secretOwner.id],
   });
