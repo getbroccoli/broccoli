@@ -1,6 +1,5 @@
 import { CheckCircle } from "@phosphor-icons/react";
-import { notFound } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { t } from "@/i18n";
 
@@ -9,46 +8,33 @@ import {
   givePublicResult,
   type PublicMove,
   type PublicScreenRun,
-  startPublicScreenRun,
+  type PublicStart,
 } from "./publicScreenRunApi";
 
-type Props = { moduleId: string; processKey: string };
+type Props = { moduleId: string; processKey: string; start: PublicStart };
 
 /**
- * A public process for a visitor who has not signed in: opens its screen run, shows the open visit's
- * page and gives it the page's result, until the run ends. It reads nothing else: no session, no
- * records, no people.
+ * A public process for a visitor who has not signed in, from the screen run its link's load
+ * opened: shows the open visit's page and gives it the page's result, until the run ends. It reads
+ * nothing else: no session, no records, no people.
  */
-export function PublicProcessPage({ moduleId, processKey }: Props) {
-  const [session, setSession] = useState<Session>({ state: "opening" });
+export function PublicProcessPage({ moduleId, processKey, start }: Props) {
+  const [session, setSession] = useState<Session>(() =>
+    start.outcome === "opened"
+      ? {
+          state: "open",
+          visitorToken: start.visitorToken,
+          screenRun: start.screenRun,
+          failure: null,
+        }
+      : { state: "refused", status: start.status },
+  );
   const [sending, setSending] = useState(false);
   // Bots fill every field they find; people never see this one.
   const honeypot = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    let left = false;
-    void startPublicScreenRun(moduleId, processKey)
-      .catch((): PublicMove => ({ outcome: "refused", status: 0 }))
-      .then((move) => {
-        if (left) return;
-        setSession(
-          move.outcome === "opened"
-            ? { state: "open", ...move, failure: null }
-            : { state: "refused", status: move.outcome === "refused" ? move.status : 0 },
-        );
-      });
-    return () => {
-      left = true;
-    };
-  }, [moduleId, processKey]);
-
-  if (session.state === "refused" && session.status === 404) {
-    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
-    throw notFound();
-  }
   if (session.state === "refused") return <Failure status={session.status} />;
   if (session.state === "sent") return <Sent />;
-  if (session.state === "opening") return null;
   const { visitorToken, screenRun, failure } = session;
   const { page } = screenRun;
 
@@ -85,9 +71,8 @@ export function PublicProcessPage({ moduleId, processKey }: Props) {
   );
 }
 
-/** Where the visitor is: opening the run, refused it, on a page, or done. */
+/** Where the visitor is: refused the run, on a page, or done. */
 type Session =
-  | { state: "opening" }
   | { state: "refused"; status: number }
   | { state: "open"; visitorToken: string; screenRun: PublicScreenRun; failure: number | null }
   | { state: "sent" };
@@ -101,8 +86,6 @@ function next(session: Extract<Session, { state: "open" }>, move: PublicMove): S
       return { state: "sent" };
     case "refused":
       return { ...session, failure: move.status };
-    case "opened":
-      return session;
   }
 }
 

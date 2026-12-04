@@ -6,21 +6,35 @@ export interface PublicScreenRun {
   page: { visit: number; stepKey: string; title: string; spec: unknown; state: unknown };
 }
 
-/** What a public request came to: the run, its end, or the HTTP status that refused it. */
+/** The company a public page belongs to, which frames it. */
+export interface PublicCompany {
+  name: string | null;
+  logoUrl: string | null;
+}
+
+/** What opening a public process came to: its run with the visitor's token, or the HTTP status that refused it. */
+export type PublicStart =
+  | { outcome: "opened"; visitorToken: string; screenRun: PublicScreenRun; company: PublicCompany }
+  | Refused;
+
+/** What a result came to: the next page, the run's end, or the HTTP status that refused it. */
 export type PublicMove =
-  | { outcome: "opened"; visitorToken: string; screenRun: PublicScreenRun }
-  | { outcome: "moved"; screenRun: PublicScreenRun }
-  | { outcome: "ended" }
-  | { outcome: "refused"; status: number };
+  { outcome: "moved"; screenRun: PublicScreenRun } | { outcome: "ended" } | Refused;
+
+/** Status 0 when the request did not reach Broccoli. */
+type Refused = { outcome: "refused"; status: number };
 
 /** Opens a screen run of a public process; its answer holds the visitor's secret token. */
 export async function startPublicScreenRun(
   moduleId: string,
   processKey: string,
-): Promise<PublicMove> {
+): Promise<PublicStart> {
   const response = await postJson(`${pathOf(moduleId, processKey)}/screen-runs`, {});
   if (!response.ok) return { outcome: "refused", status: response.status };
-  const opened = (await response.json()) as { visitorToken: string; screenRun: PublicScreenRun };
+  const opened = (await response.json()) as Omit<
+    Extract<PublicStart, { outcome: "opened" }>,
+    "outcome"
+  >;
   return { outcome: "opened", ...opened };
 }
 

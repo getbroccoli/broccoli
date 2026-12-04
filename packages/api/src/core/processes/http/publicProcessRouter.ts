@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
+import { sendFile, type StoredFile } from "../../files";
 import type { ManualProcessService, OpenedScreenRun } from "../app";
 import type { CheckedManualProcess } from "../domain";
 
@@ -16,6 +17,12 @@ export interface PublicProcessRouterDependencies {
   /** Where the client's address comes from: the socket self-hosted, the managed ingress's header managed. */
   mode: "self_hosted" | "managed";
   logger: Logger;
+  /** The company's name and current logo, which frame a public page; nothing else of it shows. */
+  company: {
+    frame(): Promise<{ name: string | null; logoFileId: string | null }>;
+    /** The current logo's file; null for any other file id. */
+    readLogo(fileId: string): Promise<StoredFile | null>;
+  };
 }
 
 /** Most bytes a public request's body may hold: a form's values, well below a run's own value budget. */
@@ -24,12 +31,13 @@ const MAX_PUBLIC_REQUEST_BYTES = 32 * 1024;
 /**
  * The routes of public processes, for visitors who do not sign in: `POST
  * /api/public-processes/:moduleId/:processKey/screen-runs` opens a screen run and hands the
- * visitor a secret token, which `…/screen-runs/:screenRunId/results` takes back with a result. Each
+ * visitor a secret token and the company's name and logo, which `…/logo/:fileId` serves; and
+ * `…/screen-runs/:screenRunId/results` takes the token back with a result. Each
  * process counts requests per address and in all, and refuses a filled honeypot. A public link
  * `GET /f/:moduleId/:processKey` gets the frame policy its process allows, then the web app.
  */
 export function publicProcessRouter(dependencies: PublicProcessRouterDependencies): express.Router {
-  const { manualProcesses, logger } = dependencies;
+  const { manualProcesses, company, logger } = dependencies;
   const byId = new Map(
     dependencies.processes
       .filter(({ visibility }) => visibility.includes("public"))
@@ -50,7 +58,17 @@ export function publicProcessRouter(dependencies: PublicProcessRouterDependencie
         processKey,
         recordId: null,
       });
-      response.status(201).json({ visitorToken, screenRun: screenRunOf(opened) });
+      const { name, logoFileId } = await company.frame();
+      // The signed-in logo route stays closed to visitors: the link serves the current logo itself.
+      const logoUrl =
+        logoFileId &&
+        `/api/public-processes/${encodeURIComponent(moduleId)}/${encodeURIComponent(processKey)}/logo/${encodeURIComponent(logoFileId)}`;
+      response
+        .status(201)
+        .json({ visitorToken, screenRun: screenRunOf(opened), company: { name, logoUrl } });
+    })
+    .get("/logo/:fileId", async (request, response) => {
+      sendFile(await company.readLogo(String(request.params.fileId)), response);
     })
     .post("/screen-runs/:screenRunId/results", async (request, response) => {
       const body = resultSchema.safeParse(request.body);
@@ -129,12 +147,7 @@ function limits(mode: PublicProcessRouterDependencies["mode"], logger: Logger) {
       });
     };
   return [
-    rateLimit({
-      windowMs: 60_000,
-      limit: (_request, response) => publicLimitsOf(response).requestsPerProcessPerMinute,
-      keyGenerator: (_request, response) => processIdOf(response).join("/"),
-      handler: limited("process"),
-    }),
+    // The address first: one client's refused flood takes nothing from the process's count for others.
     rateLimit({
       windowMs: 60_000,
       limit: (_request, response) => publicLimitsOf(response).requestsPerAddressPerMinute,
@@ -143,6 +156,12 @@ function limits(mode: PublicProcessRouterDependencies["mode"], logger: Logger) {
       // The address is checked here: the socket's, or the managed ingress's header, never a forwarded one.
       validate: { xForwardedForHeader: false },
       handler: limited("address"),
+    }),
+    rateLimit({
+      windowMs: 60_000,
+      limit: (_request, response) => publicLimitsOf(response).requestsPerProcessPerMinute,
+      keyGenerator: (_request, response) => processIdOf(response).join("/"),
+      handler: limited("process"),
     }),
   ];
 }
