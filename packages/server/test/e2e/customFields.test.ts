@@ -1,6 +1,13 @@
 import { onTestFinished } from "vitest";
 
-import { expect, optionalModules, signInEmployee, test, TestEnv } from "#test/support";
+import {
+  exampleFieldsModule,
+  expect,
+  optionalModules,
+  signInEmployee,
+  test,
+  TestEnv,
+} from "#test/support";
 
 const update = `mutation Update($input: EmployeeUpdateInput!) {
   employees { update(input: $input) {
@@ -14,9 +21,8 @@ const read = `query Fields($id: ID!) {
   employee(id: $id) { fields { field { id module type label position inList sensitive options { id label position active } } customFieldType valueJson } }
 }`;
 
-test("an admin saves a territory and reads its field and history through GraphQL", async ({
-  env,
-}) => {
+test("an admin saves a territory and reads its field and history through GraphQL", async () => {
+  const env = await startWithExampleFields();
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Avery", ["ADMIN"]);
   const { id } = await env.seed.employee();
@@ -62,7 +68,8 @@ test("an admin saves a territory and reads its field and history through GraphQL
   });
 });
 
-test("returns the refused custom field and code in the mutation payload", async ({ env }) => {
+test("returns the refused custom field and code in the mutation payload", async () => {
+  const env = await startWithExampleFields();
   const { browser } = await env.signInAsOwner();
   const { id } = await env.seed.employee();
 
@@ -86,9 +93,9 @@ test("returns the refused custom field and code in the mutation payload", async 
   });
 });
 
-test("returns an empty Employee.fields list in a build without the declaring module", async () => {
-  const env = await TestEnv.start({ modules: optionalModules({ timeOff: true }) });
-  onTestFinished(() => env.stop());
+test("returns an empty Employee.fields list in a build without the declaring module", async ({
+  env,
+}) => {
   const { browser } = await env.signInAsOwner();
   const { id } = await env.seed.employee();
 
@@ -96,3 +103,11 @@ test("returns an empty Employee.fields list in a build without the declaring mod
 
   expect(await response.json()).toEqual({ data: { employee: { fields: [] } } });
 });
+
+async function startWithExampleFields() {
+  const env = await TestEnv.start({
+    modules: [...optionalModules({ timeOff: true }), exampleFieldsModule()],
+  });
+  onTestFinished(() => env.stop());
+  return env;
+}
