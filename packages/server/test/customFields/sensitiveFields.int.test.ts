@@ -328,7 +328,7 @@ test("skips hidden person lookups for one employee or a hundred", async ({ orm, 
 });
 
 const quota = { fieldId: "example.quota", valueJson: 12 };
-const ordinaryIds = EXAMPLE_FIELDS.map(({ id }) => id);
+const ordinaryIds = EXAMPLE_FIELDS.filter(({ on }) => on === "Employee").map(({ id }) => id);
 const allIds = [...ordinaryIds, salary.fieldId];
 const reportsRead = EXAMPLE_GRANTS[1]!;
 const refusedSalary = {
