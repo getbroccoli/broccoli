@@ -106,17 +106,7 @@ fragment EmployeePanel_employee on Employee {
     editableFields
   }
   fields {
-    field {
-      id
-      label
-      type
-      options {
-        id
-        label
-        active
-      }
-    }
-    valueJson
+    ...CustomFieldReading @unmask
   }
   employmentTerms {
     periods {
@@ -128,9 +118,24 @@ fragment EmployeePanel_employee on Employee {
   }
 }
 
-# The name of a person a custom field holds, for the panel to show it.
-query CustomFieldPerson($id: ID!) {
-  employee(id: $id) {
+# A custom field's value on a record, as a panel reads and edits it.
+fragment CustomFieldReading on CustomFieldValue {
+  field {
+    id
+    label
+    type
+    options {
+      id
+      label
+      active
+    }
+  }
+  valueJson
+}
+
+# The names of the people custom fields hold, for a panel or a list to show them.
+query CustomFieldPeople($ids: [ID!]!) {
+  employeesByIds(ids: $ids) {
     ...EmployeeName @unmask
   }
 }

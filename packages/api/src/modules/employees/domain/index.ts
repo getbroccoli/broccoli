@@ -3,6 +3,7 @@ export {
   employeeChanges,
   employeeFieldErrors,
   parseEmployeeField,
+  parseAskedEmployeeIds,
   parseEmployeeIds,
   parseEmployeeUpdate,
   parseNewEmployee,

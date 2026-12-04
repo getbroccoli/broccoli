@@ -15,16 +15,19 @@ import {
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 
-import { TASK_DESCRIPTION } from "../taskDescription";
+import type { TaskCustomFieldsFragment } from "@/__generated__/graphql";
+
+import { taskDescriptionWith } from "../taskDescription";
 import { TaskStatus } from "../TaskStatus";
 import { formatTaskDay, isOpen, personName, resultText, type TaskRow } from "../taskText";
 import { useTaskActions } from "../useTaskActions";
 import { DeleteTaskDialog } from "./DeleteTaskDialog";
 import { PanelCloseButton } from "./PanelCloseButton";
+import { TaskCustomFields } from "./TaskCustomFields";
 import { TaskProcessRun } from "./TaskProcessRun";
 
 type Props = {
-  task: TaskRow;
+  task: TaskRow & TaskCustomFieldsFragment;
   /** Closes the panel once the task is deleted. */
   onDeleted: () => void;
 };
@@ -140,7 +143,12 @@ export function TaskDetails({ task, onDeleted }: Props) {
               onSend={(result) => void actions.markDone(task.id, result)}
             />
           )}
-          <RecordHistory recordType="TASK" recordId={task.id} description={TASK_DESCRIPTION} />
+          <TaskCustomFields task={task} />
+          <RecordHistory
+            recordType="TASK"
+            recordId={task.id}
+            description={taskDescriptionWith(task.fields.map(({ field }) => field))}
+          />
         </div>
         <aside className="flex flex-col gap-6 self-start rounded-xl bg-muted/50 p-4 text-sm">
           {holds && isOpen(task) && (

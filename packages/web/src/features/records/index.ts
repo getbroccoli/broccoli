@@ -1,5 +1,5 @@
 export { EditableField, FieldValue, OptionsEditor, PickerButton } from "./EditableField";
 export { EditBar } from "./EditBar";
 export type { FieldEditorProps, RecordDescription, RecordField } from "./recordDescription";
-export { addHistoryLine } from "./cache";
+export { addHistoryLine, addHistoryLineOnLoad } from "./cache";
 export { authorName, historyCauses, RecordHistory } from "./RecordHistory";

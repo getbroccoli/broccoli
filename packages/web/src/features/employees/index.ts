@@ -19,3 +19,12 @@ export {
   personHistoryParts,
   personOverviewParts,
 } from "./EmployeePanel/moduleParts";
+export {
+  type CustomField,
+  customRecordFields,
+  customValues,
+} from "./EmployeePanel/customFieldDescription";
+export { valueJsonOf } from "./EmployeePanel/employeeDraft";
+export { PersonField } from "./EmployeePanel/PersonField";
+export { customFieldMessage } from "./EmployeePanel/useEmployeeDraft";
+export { useCustomFieldPeople } from "./useCustomFieldPeople";

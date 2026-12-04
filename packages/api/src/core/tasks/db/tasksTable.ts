@@ -1,6 +1,7 @@
-import { sql } from "drizzle-orm";
+import { getTableColumns, sql } from "drizzle-orm";
 import { check, date, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import { jsonb } from "@broccoli/sdk/db";
 import { TASK_STATUSES, type TaskResultForm } from "@broccoli/sdk/tasks";
 
@@ -33,6 +34,8 @@ export const tasks = pgTable(
     /** What its assignee gave once done: an option's code, and their comment. */
     resultCode: text("result_code"),
     resultComment: text("result_comment"),
+    /** Custom field values by field id, as core's custom fields check them. */
+    fields: jsonb("fields").$type<CustomFieldValues>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -69,3 +72,10 @@ export const tasks = pgTable(
     ),
   ],
 );
+
+const allColumns = getTableColumns(tasks);
+
+/** The columns task reads select: every one but the custom field values, which only custom fields read. */
+export const TASK_COLUMNS = Object.fromEntries(
+  Object.entries(allColumns).filter(([name]) => name !== "fields"),
+) as Omit<typeof allColumns, "fields">;

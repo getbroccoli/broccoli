@@ -17,7 +17,7 @@ A manual check that a module's custom fields show, save and reach history on a p
 
 "Example off" at the end restores the file.
 
-The example module adds Territory (a choice of North, South and an inactive West), Quota (a number), Renewal date, Works remotely (yes or no), Account owner (a person) and Badge name (text) to people.
+The example module adds Territory (a choice of North, South and an inactive West), Quota (a number), Renewal date, Works remotely (yes or no), Account owner (a person) and Badge name (text) to people, and Deal value (a number) to tasks.
 
 ## Example on
 
@@ -46,11 +46,25 @@ West can't be picked while it is inactive, so make it active for one run:
 
 - [ ] The panel shows West; the picker offers North, South and Clear value only.
 
+## On a task
+
+Open Tasks and a task you hold that is to do, such as "Sign James Whitfield's new contract".
+
+- [ ] The panel shows a Custom fields section after what is asked, above History, with Deal value empty.
+- [ ] Set Deal value to 12000 and Save with a reason: History shows "You set deal value to 12000" with the reason at the top, without a reload, and the value stays after a reload.
+- [ ] Change Deal value to 15000 and Save: History adds "You changed deal value" from 12000 to 15000 at the top.
+- [ ] `twelve` is refused with "Enter a number." and nothing reaches History.
+- [ ] Emptying Deal value and saving clears it, with a line in History.
+- [ ] On a task you asked for, such as "Agree the updated expenses policy", the section is editable too.
+- [ ] Change Deal value without saving and close the panel: "Discard 1 unsaved change?" asks first; Keep editing keeps the edit.
+- [ ] Fields work by keyboard as on a person; at phone width the panel is full screen and the section stays readable.
+- [ ] Back on "Sign James Whitfield's new contract", set and save Deal value again, then Mark done: the section stays, read-only, with its value.
+
 ## Example off
 
 Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database.
 
-- [ ] A person's panel has no Custom fields section.
+- [ ] A person's panel has no Custom fields section, and neither has a task's.
 - [ ] History still shows the earlier lines. Without the module the web app no longer knows the fields, so each change reads by its field id, such as `example.territory`, and its value as stored, such as `true` or `2026-12-15`; a choice and a person keep the name the change stored, such as North or the person's name.
 - [ ] Add the example back and restart: the earlier values show again in Custom fields.
 - [ ] Finally, restore the file with `git checkout packages/server/src/modules.ts` and restart the stack.

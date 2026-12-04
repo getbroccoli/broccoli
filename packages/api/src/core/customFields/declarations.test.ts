@@ -115,9 +115,9 @@ it("identifies a declaration without a string id by its position", () => {
 });
 
 it("refuses a field on a record type that takes no custom fields", () => {
-  expect(() => declare([{ ...territory, id: "example.dealValue", on: "Task" }])).toThrow(
+  expect(() => declare([{ ...territory, id: "example.termsCode", on: "Terms" }])).toThrow(
     new Error(
-      "Module example: custom field example.dealValue is on Task, which takes no custom fields.",
+      "Module example: custom field example.termsCode is on Terms, which takes no custom fields.",
     ),
   );
 });

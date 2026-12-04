@@ -75,9 +75,21 @@ query MyTasks {
   }
 }
 
+# A task's custom fields and which of them the viewer may change now, for its panel.
+fragment TaskCustomFields on Task {
+  id
+  fields {
+    ...CustomFieldReading @unmask
+  }
+  access {
+    editableFields
+  }
+}
+
 query TaskPanel($id: ID!) {
   task(id: $id) {
     ...TaskFields @unmask
+    ...TaskCustomFields @unmask
   }
 }
 
@@ -93,6 +105,10 @@ mutation MarkTaskDone($input: TaskMarkDoneInput!) {
     markDone(input: $input) {
       task {
         ...TaskFields @unmask
+        # A done task's custom fields are no longer editable.
+        access {
+          editableFields
+        }
       }
       historyLine {
         ...RecordHistory_line @unmask
@@ -110,6 +126,32 @@ mutation DeleteTask($input: TaskDeleteInput!) {
       deletedTaskId
       error {
         ...TaskError @unmask
+      }
+    }
+  }
+}
+
+mutation UpdateTaskFields($input: TaskUpdateFieldsInput!) {
+  tasks {
+    updateFields(input: $input) {
+      task {
+        id
+        # Only the values: edit access stays as the task's latest read or Mark done left it.
+        fields {
+          ...CustomFieldReading @unmask
+        }
+      }
+      historyLine {
+        ...RecordHistory_line @unmask
+      }
+      error {
+        ...TaskError @unmask
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
       }
     }
   }

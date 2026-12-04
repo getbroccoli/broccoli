@@ -54,7 +54,9 @@ test.for([
 
     const restored = await loadedExampleFields(orm);
     const values = (await restored.readValues(ADMIN, "employee", [id])).get(id)!;
-    expect(values.map(({ field }) => field.id)).toEqual(EXAMPLE_FIELDS.map((field) => field.id));
+    expect(values.map(({ field }) => field.id)).toEqual(
+      EXAMPLE_FIELDS.filter((field) => field.on === "Employee").map((field) => field.id),
+    );
     expect(values[0]?.value).toBe("south");
   },
 );
@@ -245,7 +247,7 @@ test("serves declarations only after they have loaded", async ({ orm, seed }) =>
   expect((await fields.readValues(ADMIN, "employee", [id])).get(id) ?? []).toEqual([]);
   await fields.load();
   expect((await fields.readValues(ADMIN, "employee", [id])).get(id)).toHaveLength(
-    EXAMPLE_FIELDS.length,
+    EXAMPLE_FIELDS.filter((field) => field.on === "Employee").length,
   );
 });
 

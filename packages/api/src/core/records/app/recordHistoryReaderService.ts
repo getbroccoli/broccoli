@@ -167,7 +167,14 @@ export function createRecordHistoryReaderService(
     readAccess: async (ctx, recordType, recordIds) => {
       const registration = registrationOf(recordType);
       if ("readableIds" in registration) {
-        return new Map(recordIds.map((id) => [id, NO_ACCESS]));
+        const editableFields = [...(registration.editableFields ?? [])];
+        // Without a field to change, its records are read-only, with no read to learn it.
+        const editable =
+          editableFields.length > 0 && registration.editableIds
+            ? await registration.editableIds(ctx, recordIds)
+            : new Set<string>();
+        const access = { canUpdate: true, canDelete: false, editableFields };
+        return new Map(recordIds.map((id) => [id, editable.has(id) ? access : NO_ACCESS]));
       }
       const { object, editableFields } = registration.permissions;
       const subjects = await registration.subjectsOf(recordIds);

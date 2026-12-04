@@ -179,6 +179,17 @@ const HISTORY_FIELDS = ["firstName", "lastName", "email", "jobTitle", "startDate
 /** The most employees one call invites or changes. */
 const MAX_SELECTED_EMPLOYEES = 1_000;
 
+/**
+ * The ids a read asks for, canonical and each once in the order asked; an id that is no uuid names
+ * nobody. More than 1000, counted as asked, are refused before any is read.
+ */
+export function parseAskedEmployeeIds(employeeIds: readonly string[]): string[] {
+  if (employeeIds.length > MAX_SELECTED_EMPLOYEES) {
+    throw invalidInput([{ field: "ids", code: "too_many" }]);
+  }
+  return [...new Set(employeeIds.flatMap((id) => parseUuid(id) ?? []))];
+}
+
 /** Canonical ids, each once; an id that is no uuid names no employee. */
 export function parseEmployeeIds(employeeIds: readonly string[]): string[] {
   const parsedIds = employeeIds.map(parseUuid);

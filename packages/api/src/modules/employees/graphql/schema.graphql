@@ -468,6 +468,8 @@ type Query {
   locations: [Location!]!
   "One employee; null when there is none."
   employee(id: ID!): Employee
+  "The employees among these ids the caller may read, in the order asked, each once; at most 1000 ids."
+  employeesByIds(ids: [ID!]!): [Employee!]!
   "Employees, one page at a time."
   employees(
     "Page size, 1 to 10000."

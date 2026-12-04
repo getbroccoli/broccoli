@@ -38,6 +38,15 @@ interface RecordTypeBasics {
 export interface RecordCustomFields {
   /** The values of these records that exist, by id; an empty object for a record without any. */
   read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
+  /**
+   * The values of these records the caller may read, by id, in one query with the type's reading
+   * rule; without it, core checks that rule before `read`.
+   */
+  readReadable?(
+    ctx: SecurityContext,
+    db: Orm | Tx,
+    ids: readonly string[],
+  ): Promise<Map<string, CustomFieldValues>>;
   /** The JSONB column holding them, for queries across records. */
   column: AnyPgColumn;
 }
@@ -72,9 +81,16 @@ interface ScopedReading {
 interface OwnReading {
   /**
    * The canonical ids among these whose records still exist and the caller may read, such as a
-   * task's holder and the person who asked. Such records are read-only through `access`.
+   * task's holder and the person who asked.
    */
   readableIds(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
+  /**
+   * The ids among these whose records the caller may change now, such as an open task's for its
+   * assignee and asker; without it, its records are read-only through `access`.
+   */
+  editableIds?(ctx: SecurityContext, ids: readonly string[]): Promise<Set<string>>;
+  /** The fields an editable record's update may change, by their input names; custom fields add theirs. */
+  editableFields?: readonly string[];
 }
 
 /** The record types that keep history, each registered by the module that owns it. */

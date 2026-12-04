@@ -64,7 +64,7 @@ const UPDATED_FIELD_KEYS: readonly string[] = EMPLOYEE_FIELD_KEYS.filter(
 );
 
 /** A custom field's draft text as its type's value: a number and yes/no as JSON; text the server refuses stays text. */
-function valueJsonOf(type: CustomFieldType, text: string | null | undefined): unknown {
+export function valueJsonOf(type: CustomFieldType, text: string | null | undefined): unknown {
   if (!text?.trim()) return null;
   if (type === "NUMBER") return Number.isFinite(Number(text)) ? Number(text) : text;
   if (type === "BOOLEAN") return text === "true" ? true : text === "false" ? false : text;

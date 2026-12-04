@@ -23,6 +23,7 @@ import {
   parseDeclarations,
   parseSent,
   personIds,
+  refusal,
   withSent,
 } from "../domain";
 
@@ -91,6 +92,7 @@ export function createCustomFields({
   modules: readonly DeclaringModule[];
 }): CustomFields {
   const declared = parseDeclarations(modules, hostsOf(recordTypes));
+  refuseUngrantableSensitive(declared, recordTypes);
   const records = createRecordHistoryReaderService(orm, recordTypes);
   // Served only once a load succeeded, so a refused start exposes none.
   let active: readonly CustomField[] = [];
@@ -100,6 +102,18 @@ export function createCustomFields({
   const on = (fields: readonly CustomField[], recordType: RecordType) =>
     fields.filter((field) => field.recordType === recordType);
   const activeOn = (recordType: RecordType) => on(active, recordType);
+  const readReadable = async (
+    ctx: SecurityContext,
+    recordType: RecordType,
+    ids: readonly string[],
+  ) => {
+    const port = recordTypes[recordType]!.customFields!;
+    if (port.readReadable) return port.readReadable(ctx, orm, ids);
+    const readableIds = await records.filterReadable(ctx, recordType, ids);
+    return readableIds.length > 0
+      ? port.read(orm, readableIds)
+      : new Map<string, CustomFieldValues>();
+  };
   return {
     load: async () => {
       const stored = await transact(async (tx) => {
@@ -137,8 +151,7 @@ export function createCustomFields({
     readValues: async (ctx, recordType, ids) => {
       const fields = readableFields(activeOn(recordType));
       if (fields.length === 0) return new Map(ids.map((id) => [id, []]));
-      const readableIds = await records.filterReadable(ctx, recordType, ids);
-      const stored = await recordTypes[recordType]!.customFields!.read(orm, readableIds);
+      const stored = await readReadable(ctx, recordType, ids);
       const people = await existingPeople(recordTypes, fields, [...stored.values()]);
       return new Map(
         [...stored].map(([id, values]) => [
@@ -174,6 +187,23 @@ function hostsOf(recordTypes: RecordTypeRegistry): CustomFieldHosts {
   );
 }
 
+/** Refuses a sensitive field on a record type with no permissions that could grant it, such as Task. */
+function refuseUngrantableSensitive(
+  fields: readonly CustomField[],
+  recordTypes: RecordTypeRegistry,
+): void {
+  const field = fields.find(
+    ({ sensitive, recordType }) => sensitive && !("permissions" in recordTypes[recordType]!),
+  );
+  if (field) {
+    throw refusal(
+      field.module,
+      field.id,
+      `is sensitive on ${field.on}, which grants no permissions`,
+    );
+  }
+}
+
 /** The stored sensitive fields declared ordinary now whose values some record or its history holds. */
 async function sensitiveFieldsWithValues(
   tx: Tx,
@@ -196,7 +226,8 @@ async function sensitiveFieldsWithValues(
 
 /**
  * The registration with its custom fields added when read, so they show only once a load
- * succeeded: each active ordinary field among the editable fields, and every stored one in its
+ * succeeded: each active ordinary field among the editable fields of a type whose records some
+ * callers change, and every stored one in its
  * history, a person among the references and a sensitive one hidden; history waits for the load.
  */
 function withCustomFields(
@@ -221,15 +252,19 @@ function withCustomFields(
       return new Set(known.flatMap(({ id, sensitive }) => (sensitive ? [historyField(id)] : [])));
     },
   };
-  if (!("permissions" in registration)) return merged;
+  const customIds = () => readableFields(activeFields()).map(({ id }) => id);
+  if (!("permissions" in registration)) {
+    if (!registration.editableIds) return merged;
+    return Object.defineProperty(merged, "editableFields", {
+      enumerable: true,
+      get: () => [...(registration.editableFields ?? []), ...customIds()],
+    });
+  }
   return Object.defineProperty(merged, "permissions", {
     enumerable: true,
     get: () => ({
       ...registration.permissions,
-      editableFields: [
-        ...registration.permissions.editableFields,
-        ...readableFields(activeFields()).map(({ id }) => id),
-      ],
+      editableFields: [...registration.permissions.editableFields, ...customIds()],
     }),
   });
 }

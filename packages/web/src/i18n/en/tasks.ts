@@ -38,6 +38,7 @@ export const tasksEn = {
   "tasks.panel.notFound": "This task is not yours to see, or it is gone.",
   "tasks.panel.loadFailed": "The task could not load.",
   "tasks.panel.about": "About {name}",
+  "tasks.panel.customFields": "Custom fields",
   "tasks.panel.asks": "What {name} asks",
   "tasks.panel.asksProcess": "What is asked",
   "tasks.panel.youAsk": "What you asked",
