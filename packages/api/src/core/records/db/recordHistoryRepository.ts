@@ -1,6 +1,6 @@
-import { and, desc, eq, getTableColumns, lt, lte, not, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, lt, not, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
-import { anyOf, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 import type {
   AuthorKind,
   CauseKind,
@@ -111,32 +111,30 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
     },
 
     findPages: async ({ recordType, recordIds, after, limit }) => {
-      const ranked = orm()
-        .select({
-          ...getTableColumns(recordHistory),
-          rank: sql<number>`row_number() over (partition by ${recordHistory.recordId} order by ${recordHistory.id} desc)`.as(
-            "rank",
-          ),
-        })
+      const asked = orm()
+        .select({ recordId: sql<string>`asked.record_id`.as("asked_record_id") })
+        .from(sql`unnest(${sql.param([...recordIds])}::text[]) as asked(record_id)`)
+        .as("asked");
+      // Each record's newest lines from the index, stopping at its page, in one statement.
+      const page = orm()
+        .select()
         .from(recordHistory)
         .where(
           and(
             eq(recordHistory.recordType, recordType),
-            anyOf(recordHistory.recordId, recordIds),
+            eq(recordHistory.recordId, asked.recordId),
             after ? lt(recordHistory.id, BigInt(after[0])) : undefined,
           ),
         )
-        .as("ranked");
-      const rows = await orm()
-        .select()
-        .from(ranked)
-        .where(lte(ranked.rank, limit))
-        .orderBy(desc(ranked.id));
+        .orderBy(desc(recordHistory.id))
+        .limit(limit)
+        .as("page");
+      const rows = await orm().select().from(asked).crossJoinLateral(page).orderBy(desc(page.id));
       const pages = new Map<string, KeysetRow<HistoryLine, HistorySortValues>[]>();
-      for (const row of rows) {
-        const page = pages.get(row.recordId) ?? [];
-        page.push({ node: toHistoryLine(row), values: [String(row.id)] });
-        pages.set(row.recordId, page);
+      for (const { page: line } of rows) {
+        const lines = pages.get(line.recordId) ?? [];
+        lines.push({ node: toHistoryLine(line), values: [String(line.id)] });
+        pages.set(line.recordId, lines);
       }
       return pages;
     },
