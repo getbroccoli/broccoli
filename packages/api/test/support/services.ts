@@ -1,4 +1,4 @@
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -74,20 +74,32 @@ export type EmployeeServices = EmployeeService &
   EmployeePermissionService &
   LocationService;
 
+export const EXAMPLE_PROFILES: ProfileDefinitions = {
+  ...PERMISSION_PROFILES,
+  "example.DISPATCHER": {
+    builtIn: false,
+    label: "Dispatcher",
+    description: "Plans jobs.",
+    grants: [],
+    operations: [],
+  },
+};
+
 /** Every employee service on `orm`, with silent logs. */
 export function employeeServices(
   orm: Orm,
   {
     transact = testTransactor(orm),
     customFields = customFieldsService(orm, []),
-  }: { transact?: Transact; customFields?: CustomFields } = {},
+    profiles = PERMISSION_PROFILES,
+  }: { transact?: Transact; customFields?: CustomFields; profiles?: ProfileDefinitions } = {},
 ): EmployeeServices {
   const dependencies = { orm, transact, logger: createLogger("silent") };
   return {
     ...createEmployeeService({ ...dependencies, customFields }),
     ...createEmployeeReadService({ ...dependencies, customFields }),
     ...createEmployeeManagerService(dependencies),
-    ...createEmployeePermissionService(dependencies),
+    ...createEmployeePermissionService({ ...dependencies, profiles }),
     ...createLocationService(dependencies),
   };
 }
@@ -182,7 +194,10 @@ export function passwordResetEmail(
 
 export function employeeInviteService(
   orm: Orm,
-  options: NonNullable<Parameters<typeof mailSettings>[1]> = {},
+  {
+    profiles = PERMISSION_PROFILES,
+    ...options
+  }: NonNullable<Parameters<typeof mailSettings>[1]> & { profiles?: ProfileDefinitions } = {},
 ) {
   const sentJobs: { name: "employees.sendInvite"; payload: Jobs["employees.sendInvite"] }[] = [];
   const service = createEmployeeInviteService({
@@ -191,7 +206,7 @@ export function employeeInviteService(
     secretBox: TEST_SECRET_BOX,
     mailSettings: mailSettings(orm, options),
     readCompany: companyService(orm).readStoredCompany,
-    profiles: PERMISSION_PROFILES,
+    profiles,
     logger: createLogger("silent"),
     jobs: {
       send: (_tx, name, payload) => {

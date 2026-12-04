@@ -95,6 +95,7 @@ export { storedFileIds } from "./storedFileIds";
 export {
   companyService,
   employeeServices,
+  EXAMPLE_PROFILES,
   employeeInviteService,
   externalAgentServices,
   importServices,

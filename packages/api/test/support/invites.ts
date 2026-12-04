@@ -6,16 +6,18 @@ import type { Browser } from "./browser";
 export async function copyInvite(
   browser: Browser,
   employeeId: string,
-  profiles: "ADMIN"[] = [],
+  profiles: string[] = [],
 ): Promise<string> {
   const response = await browser.graphql(INVITE_EMPLOYEES, {
     input: { employeeIds: [employeeId], profiles, delivery: "COPIED_BY_OWNER" },
   });
   const body = (await response.json()) as {
+    errors?: unknown;
     data: {
       employees: { invite: { error: unknown; invites: { link: string; delivery: string }[] } };
     };
   };
+  assert.deepEqual(body.errors, undefined);
   assert.equal(body.data.employees.invite.error, null);
   const sent = body.data.employees.invite.invites;
   assert.equal(sent.length, 1);
