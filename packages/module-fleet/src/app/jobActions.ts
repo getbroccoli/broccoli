@@ -4,7 +4,6 @@ import type { Tx } from "@broccoli/sdk/db";
 import type { Employees } from "@broccoli/sdk/employees";
 import type { ProcessActionRegistrations } from "@broccoli/sdk/processes";
 import type { FieldChange, Records } from "@broccoli/sdk/records";
-import type { RecordAction, SecurityContext, Subject } from "@broccoli/sdk/security";
 
 import { jobRepository } from "../db";
 
@@ -14,26 +13,24 @@ const JOB_RECORD = "acme.fleet.Job";
 
 /**
  * The actions a process's action steps run on jobs: reassign a job's driver and add a planned job.
- * Each runs as Broccoli but writes only what its author may write directly, the author named in
- * the job's history, and publishes its event once the change commits.
+ * Each runs as Broccoli but writes only as an author who may write every job, as each of the
+ * fleet's write grants does, checked before any lock; it names the author in the job's history and
+ * publishes its event once the change commits.
  */
 export function jobActions(employees: Employees, records: Records): ProcessActionRegistrations {
   return {
     "acme.fleet.reassignJob": {
       params: z.object({ jobId: z.string(), driverId: z.string().nullable() }),
       run: async (_, tx, { params, author, cause }) => {
+        // First, so a person who may not write learns nothing of the job or driver.
+        author.requireEveryRecord(JOB, "update");
         // Before the job, as deleting an employee takes employee writes before it clears their jobs' driver.
         await employees.trusted(tx).holdWrites();
         const jobId = parseUuid(params.jobId);
         const [job] = jobId ? await jobRepository(tx).lockByIds([jobId]) : [];
         if (!job) throw new ApplicationError("NOT_FOUND", "There is no such job.");
-        // The write first, so a person who may not make it learns nothing of the driver.
-        await requireDirect(records, author, "update", [job.driverId, params.driverId], {
-          message: "You may not change this job.",
-        });
-        const driverId = params.driverId
-          ? await existingDriver(employees, tx, params.driverId)
-          : null;
+        const driverId =
+          params.driverId === null ? null : await existingDriver(employees, tx, params.driverId);
         if (job.driverId === driverId) return;
         await jobRepository(tx).setDriver(job.id, driverId);
         await records.trusted(tx).appendHistory(author, {
@@ -58,13 +55,12 @@ export function jobActions(employees: Employees, records: Records): ProcessActio
       }),
       creates: JOB_RECORD,
       run: async (_, tx, { params, author, cause }) => {
+        author.requireEveryRecord(JOB, "create");
         await employees.trusted(tx).holdWrites();
-        await requireDirect(records, author, "create", [params.driverId ?? null], {
-          message: "You may not add this job.",
-        });
-        const driverId = params.driverId
-          ? await existingDriver(employees, tx, params.driverId)
-          : null;
+        const driverId =
+          params.driverId === undefined
+            ? null
+            : await existingDriver(employees, tx, params.driverId);
         const job = await jobRepository(tx).insertJob({
           reference: params.reference,
           date: params.date ?? null,
@@ -101,28 +97,6 @@ async function existingDriver(employees: Employees, tx: Tx, id: string): Promise
   throw new ApplicationError("INVALID_INPUT", "The driver is not a person in Broccoli.", [
     { field: "driverId", code: "not_found" },
   ]);
-}
-
-/**
- * Refuses with FORBIDDEN unless the author may write jobs about each of these drivers straight
- * away; a driver id that is no id names no one, so only the existence check refuses it.
- */
-async function requireDirect(
-  records: Records,
-  author: SecurityContext,
-  action: RecordAction,
-  driverIds: readonly (string | null)[],
-  { message }: { message: string },
-): Promise<void> {
-  // A job without a driver is about nobody.
-  const subjects: Subject[] = [
-    ...new Set(driverIds.flatMap((id) => (id === null ? "public" : (parseUuid(id) ?? [])))),
-  ];
-  const modes = await records.writeModes(author, JOB, action, subjects);
-  // The fleet asks for no approval, so a write that would need one is refused too.
-  if (subjects.some((subject) => modes.get(subject) !== "direct")) {
-    throw new ApplicationError("FORBIDDEN", message);
-  }
 }
 
 /** The driver's change with each side's name as it shows now. */
