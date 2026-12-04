@@ -1,5 +1,5 @@
 import { useCache } from "@getbroccoli/web-sdk/data";
-import { MY_TASKS_QUERY, TaskDecision } from "@getbroccoli/web-sdk/tasks";
+import { TaskDecision } from "@getbroccoli/web-sdk/tasks";
 import { DialogFooter } from "@getbroccoli/web-sdk/ui";
 
 import { TimeOffBookingPreviewDocument, WhosOutDocument } from "./__generated__/graphql";
@@ -32,5 +32,5 @@ export function BookingDecision({ employeeId, task, onClose }: Props) {
   );
 }
 
-/** What a decision changes: the month, an open booking's clashes, Tasks; the figures go by cache. */
-const DECIDED_REFETCH = [WhosOutDocument, TimeOffBookingPreviewDocument, MY_TASKS_QUERY];
+/** What a decision changes outside Tasks: the month and an open booking's clashes; the figures go by cache. */
+const DECIDED_REFETCH = [WhosOutDocument, TimeOffBookingPreviewDocument];
