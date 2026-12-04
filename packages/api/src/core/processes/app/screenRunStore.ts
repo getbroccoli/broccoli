@@ -95,11 +95,10 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
         return (await cancel(tx, idle)).length;
       }),
     readRun: async (ctx, id) => {
-      const run = await manualRunRepository(dependencies.orm).readRun(id);
-      if (!run) return null;
-      if (run.startedByUserId === ctx.user?.userId) return run;
-      const scope = await ctx.recordScope("process_run", "read");
-      return scope === "all" ? run : null;
+      const readsAll = (await ctx.recordScope("process_run", "read")) === "all";
+      const startedBy = readsAll ? null : ctx.user?.userId;
+      if (startedBy === undefined) return null;
+      return manualRunRepository(dependencies.orm).readRun(id, startedBy);
     },
   };
 }

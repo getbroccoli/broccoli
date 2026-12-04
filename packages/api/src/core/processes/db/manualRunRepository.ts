@@ -1,4 +1,4 @@
-import { and, asc, eq, lt, max, sql } from "drizzle-orm";
+import { and, eq, lt, max, sql } from "drizzle-orm";
 import { anyOf, ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
 import type { ManualProcessDeclaration } from "@broccoli/sdk/processes";
@@ -42,8 +42,11 @@ export interface ManualRunRepository {
    * transaction ends, so a save that held one and added a visit keeps it out.
    */
   lockIdleRuns(before: Date): Promise<string[]>;
-  /** The run with its process key and stored definition, who started it, and its visits in order; null when not stored. */
-  readRun(id: string): Promise<StoredManualRun | null>;
+  /**
+   * The run with its process key and stored definition and its visits in order, in one snapshot;
+   * null when not stored, or not started by `startedByUserId` when that is given.
+   */
+  readRun(id: string, startedByUserId: string | null): Promise<StoredManualRun | null>;
 }
 
 export interface NewManualRun {
@@ -79,7 +82,6 @@ export interface StoredManualRun {
   /** The definition the run was stored with, which outlives its module. */
   definition: ManualProcessDeclaration;
   status: RunStatus;
-  startedByUserId: string;
   visits: {
     visit: number;
     stepKey: string;
@@ -233,36 +235,33 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
       return idle(candidates);
     },
 
-    async readRun(id) {
+    async readRun(id, startedByUserId) {
       const [run] = await orm
         .select({
           id: processRuns.id,
           processKey: processes.key,
           definition: processVersions.definition,
           status: processRuns.status,
-          startedByUserId: processRuns.startedByUserId,
+          // In the run's own query, so the visits and its status come from one snapshot.
+          visits: sql<StoredManualRun["visits"]>`coalesce((
+            select json_agg(json_build_object(
+              'visit', ${runVisits.visit}, 'stepKey', ${runVisits.stepKey},
+              'result', ${runVisits.result}, 'values', ${runVisits.values}
+            ) order by ${runVisits.visit})
+            from ${runVisits} where ${runVisits.runId} = ${processRuns.id}
+          ), '[]'::json)`,
         })
         .from(processRuns)
         .innerJoin(processes, eq(processes.id, processRuns.processId))
         .innerJoin(processVersions, eq(processVersions.id, processRuns.processVersionId))
-        .where(and(eq(processRuns.id, id), eq(processRuns.startCause, "started_by_person")));
-      if (!run) return null;
-      const visits = await orm
-        .select({
-          visit: runVisits.visit,
-          stepKey: runVisits.stepKey,
-          result: runVisits.result,
-          values: runVisits.values,
-        })
-        .from(runVisits)
-        .where(eq(runVisits.runId, id))
-        .orderBy(asc(runVisits.visit));
-      return {
-        ...run,
-        definition: run.definition as ManualProcessDeclaration,
-        startedByUserId: run.startedByUserId!,
-        visits,
-      };
+        .where(
+          and(
+            eq(processRuns.id, id),
+            eq(processRuns.startCause, "started_by_person"),
+            startedByUserId === null ? undefined : eq(processRuns.startedByUserId, startedByUserId),
+          ),
+        );
+      return run ? { ...run, definition: run.definition as ManualProcessDeclaration } : null;
     },
   };
 }
