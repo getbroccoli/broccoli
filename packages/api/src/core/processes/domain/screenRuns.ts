@@ -1,5 +1,6 @@
 import type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./checkManualProcesses";
 import { bytesOf } from "./pageValues";
+import { createPendingSaves } from "./pendingSaves";
 import { applyCommittedChange, openVisitOf, planResult } from "./plannedChange";
 
 /**
@@ -26,8 +27,8 @@ export interface ScreenRuns {
   giveResult(userId: string, id: string, given: GivenResult): ResultOutcome;
   /** The open visit of the user's run in memory; null when it is gone, idle for a day, someone else's or saving. */
   currentVisit(userId: string, id: string): OpenVisit | null;
-  /** Whether the user's run in memory has a planned change on its way to storage. */
-  saving(userId: string, id: string): boolean;
+  /** Whether the user's run in memory of these steps has a planned change on its way to storage. */
+  saving(userId: string, id: string, steps: readonly CheckedStep[]): boolean;
   /**
    * Opens a stored run again in memory at its open visit, the last of `run.visits`, as `start`
    * opens a new one; it replaces the user's run of the same id.
@@ -181,7 +182,7 @@ export function createScreenRuns({
   // In order of last use: the idle ones come first.
   const open = new Map<string, ScreenRun>();
   const openByUser = new Map<string, Set<string>>();
-  const pendingByUser = new Map<string, number>();
+  const pending = createPendingSaves(MAX_PENDING_SAVES_PER_USER);
   const drop = (id: string) => {
     const run = open.get(id);
     if (!run) return false;
@@ -233,7 +234,11 @@ export function createScreenRuns({
       use(id, run);
       return openVisit(id, run, last.step as CheckedPageStep, now());
     },
-    saving: (userId, id) => open.get(id)?.starter.userId === userId && !!open.get(id)?.planned,
+    saving(userId, id, steps) {
+      const run = open.get(id);
+      const [first] = run?.steps.values() ?? [];
+      return run?.starter.userId === userId && !!run.planned && steps.includes(first!);
+    },
     currentVisit(userId, id) {
       dropIdle();
       const run = open.get(id);
@@ -266,14 +271,14 @@ export function createScreenRuns({
         return { outcome: "visit_opened", visit: openVisit(id, run, planned.next, now()) };
       }
       if (planned.outcome !== "change_planned") return planned;
-      if (!hold(pendingByUser, userId)) return { outcome: "save_limit_reached" };
+      if (!pending.hold(userId)) return { outcome: "save_limit_reached" };
       run.planned = true;
       return planned;
     },
-    holdSave: (userId) => hold(pendingByUser, userId),
-    releaseSave: (userId) => settle(pendingByUser, userId),
+    holdSave: (userId) => pending.hold(userId),
+    releaseSave: (userId) => pending.settle(userId),
     commit(change, created) {
-      settle(pendingByUser, change.starter.userId);
+      pending.settle(change.starter.userId);
       const run = open.get(change.screenRunId);
       // A run dropped meanwhile, as idle or crowded out, keeps what was stored all the same.
       if (!run || !change.next || change.next.step.assignee) {
@@ -288,7 +293,7 @@ export function createScreenRuns({
       };
     },
     release(change) {
-      settle(pendingByUser, change.starter.userId);
+      pending.settle(change.starter.userId);
       const run = open.get(change.screenRunId);
       if (run) run.planned = false;
     },
@@ -378,21 +383,6 @@ function stateOf({ subjectId, starter, visits }: ScreenRun): PageState {
   // Entries, not assignments, so a step keyed `__proto__` stays an own property.
   const steps = Object.fromEntries(visits.map(({ step, values }) => [step.key, { values }]));
   return { run: { subject: subjectId }, me: starter.employeeId, steps };
-}
-
-/** One fewer save on its way for the change's person. */
-/** Counts one more of the user's saves; false when they have too many on their way. */
-function hold(pendingByUser: Map<string, number>, userId: string): boolean {
-  const pending = pendingByUser.get(userId) ?? 0;
-  if (pending >= MAX_PENDING_SAVES_PER_USER) return false;
-  pendingByUser.set(userId, pending + 1);
-  return true;
-}
-
-function settle(pendingByUser: Map<string, number>, userId: string): void {
-  const left = pendingByUser.get(userId)! - 1;
-  if (left === 0) pendingByUser.delete(userId);
-  else pendingByUser.set(userId, left);
 }
 
 /** Opens a visit of the step after the run's last one, with the page's state from the visits so far. */

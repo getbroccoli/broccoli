@@ -1,7 +1,6 @@
 import { ApplicationError, type Logger, parseUuid } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { PublishedEvent } from "@broccoli/sdk/events";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { TaskService } from "../../tasks";
@@ -12,6 +11,7 @@ import {
   eventAboutRecord,
   matchDeclaredEventStarts,
   openVisitOf,
+  type PageState,
   planResult,
   type ScreenRun,
   type ScreenRuns,
@@ -20,7 +20,6 @@ import {
 import type { StoredManualRun } from "../db";
 import type { OpenedScreenRun, TaskPage, TaskPageMove, TaskPageResult } from "./manualProcessTypes";
 import { readOwnTask } from "./pageTasks";
-import { readableState } from "./readableSelections";
 import type { ScreenRunStore, StoredChange } from "./screenRunStore";
 import {
   countedSave,
@@ -67,8 +66,13 @@ export interface PageTaskServiceDependencies {
   /** The build's module processes by `<moduleId>/<key>`. */
   byId: ReadonlyMap<string, CheckedManualProcess>;
   canonicalId: (recordType: string, id: string) => string | null;
-  pageOf: (step: CheckedPageStep, visit: number, state: unknown) => OpenedScreenRun["page"];
-  recordTypes: () => RecordTypeRegistry;
+  /** The page as the viewer sees it: selections they cannot read now cleared. */
+  pageOf: (
+    ctx: SecurityContext,
+    step: CheckedPageStep,
+    visit: number,
+    state: PageState,
+  ) => Promise<OpenedScreenRun["page"]>;
   /** The open screen runs, which count a person's saves on their way. */
   screenRuns: ScreenRuns;
   logger: Logger;
@@ -77,27 +81,24 @@ export interface PageTaskServiceDependencies {
 }
 
 export function createPageTaskService(dependencies: PageTaskServiceDependencies): PageTaskService {
-  const { store, byId, pageOf, recordTypes, logger } = dependencies;
+  const { store, byId, pageOf, logger } = dependencies;
   const taskRun = (ctx: SecurityContext, taskId: string) => readTaskRun(dependencies, ctx, taskId);
   return {
     readTaskPage: async (ctx, taskId) => {
       const found = await taskRun(ctx, taskId);
       if (found.found !== "open") return null;
       const open = openVisitOf(found.run);
-      const state = currentPageState(found.run);
       return {
         taskId,
         process: manualProcessOf(found.process),
-        page: pageOf(
-          open.step,
-          open.number,
-          await readableState(ctx, recordTypes(), found.run.steps, state),
-        ),
+        page: await pageOf(ctx, open.step, open.number, currentPageState(found.run)),
       };
     },
     submitTaskPageResult: async (ctx, given) => {
-      const found = await taskRun(ctx, given.taskId);
-      return answerTaskPage(dependencies, ctx, found, given);
+      const answer = async () =>
+        answerTaskPage(dependencies, ctx, await taskRun(ctx, given.taskId), given);
+      // The person's save slot before the run loads, so answers past the limit rebuild nothing.
+      return ctx.user ? countedSave(dependencies, ctx.user.userId, answer) : answer();
     },
     startRunsOnEvents: async (ctx, tx, events) => {
       ctx.requireSystem();
@@ -105,22 +106,23 @@ export function createPageTaskService(dependencies: PageTaskServiceDependencies)
         .filter(({ eventTrigger }) => eventTrigger)
         .map((process) => ({ processId: idOf(process), trigger: process.eventTrigger! }));
       const { triggeringEvents, newId } = dependencies;
-      for (const { processId, event, recordType, recordId } of matchDeclaredEventStarts(
-        declared,
-        events,
-        triggeringEvents,
-      )) {
+      const matched = matchDeclaredEventStarts(declared, events, triggeringEvents);
+      for (const processId of new Set(matched.map((match) => match.processId))) {
         const process = byId.get(processId)!;
-        const started = await store.startEventRun(tx, process, {
+        const ofProcess = matched.filter((match) => match.processId === processId);
+        const starts = ofProcess.map(({ event, recordType, recordId }) => ({
           id: newId(),
           recordType,
           recordId,
           triggerEvent: eventAboutRecord(event, recordId, triggeringEvents),
           startKey: `on_event:${event.id}:${recordId}`,
-        });
+        }));
+        const outcomes = await store.startEventRuns(tx, process, starts);
         const { moduleId, key: processKey } = process;
-        const about = { eventId: event.id, recordType, recordId };
-        logger.info({ moduleId, processKey, ...about, ...started }, "Event process run checked");
+        ofProcess.forEach(({ event, recordType, recordId }, index) => {
+          const about = { eventId: event.id, recordType, recordId, ...outcomes[index] };
+          logger.info({ moduleId, processKey, ...about }, "Event process run checked");
+        });
       }
     },
     refuseDonePageTasks: async (tx, events) => {
@@ -168,7 +170,7 @@ async function readTaskRun(
 
 /** Stores the assignee's result for the task's open page; the error for a task or visit not open. */
 async function answerTaskPage(
-  { store, screenRuns, canonicalId, logger, now }: PageTaskServiceDependencies,
+  { store, canonicalId, logger, now }: PageTaskServiceDependencies,
   ctx: SecurityContext,
   found: TaskRun,
   { taskId, visit, result, state }: TaskPageResult,
@@ -202,9 +204,7 @@ async function answerTaskPage(
   const logged = { taskId, screenRunId: stored.id, visit, result };
   let next: StoredChange["nextTask"];
   try {
-    ({ nextTask: next } = await countedSave(screenRuns, ctx.user!.userId, () =>
-      store.storeChange(ctx, process, change),
-    ));
+    ({ nextTask: next } = await store.storeChange(ctx, process, change));
   } catch (error) {
     const outcome = error instanceof ApplicationError ? error.code : "failed";
     logger.info({ ...logged, outcome }, "Task page result refused");

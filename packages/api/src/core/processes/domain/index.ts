@@ -69,6 +69,7 @@ export {
   type RegisteredActions,
   type ManualProcessModule,
 } from "./checkManualProcesses";
+export { bindingsOf, type ValueBindings } from "./pageSteps";
 export { handOffAtStart, openVisitOf, planResult } from "./plannedChange";
 export {
   createScreenRuns,

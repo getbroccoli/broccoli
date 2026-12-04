@@ -2,8 +2,16 @@ import { isDeepStrictEqual } from "node:util";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
+import { dateInLondon } from "@broccoli/sdk/dates";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+
 import {
+  bindingsOf,
   type CheckedManualProcess,
+  type CheckedPageStep,
+  type CheckedStep,
+  type PageState,
+  withToday,
   type CommittedOutcome,
   newScreenRun,
   type OpenVisit,
@@ -20,9 +28,41 @@ import type {
   OpenedScreenRun,
   ScreenRunMove,
 } from "./manualProcessTypes";
+import { readableState } from "./readableSelections";
 import type { StoredChange } from "./screenRunStore";
 
 // How screen runs, stored runs and their results look to the manual process service's callers.
+
+/** Every page the service returns, as its viewer may see it, while the run keeps every value. */
+export function createPageViews(
+  processOf: ReadonlyMap<CheckedStep, CheckedManualProcess>,
+  recordTypes: () => RecordTypeRegistry,
+  now: () => Date,
+) {
+  const pageOf = async (
+    ctx: SecurityContext,
+    step: CheckedPageStep,
+    visit: number,
+    state: PageState,
+  ): Promise<OpenedScreenRun["page"]> => ({
+    visit,
+    stepKey: step.key,
+    title: step.page.title,
+    specJson: withToday(step.page.spec, dateInLondon(now())),
+    stateJson: await readableState(
+      ctx,
+      recordTypes(),
+      bindingsOf(processOf.get(step)!.steps),
+      state,
+    ),
+  });
+  const opened = async (ctx: SecurityContext, visit: OpenVisit): Promise<OpenedScreenRun> => ({
+    id: visit.screenRunId,
+    process: manualProcessOf(processOf.get(visit.step)!),
+    page: await pageOf(ctx, visit.step, visit.number, visit.state),
+  });
+  return { pageOf, opened };
+}
 
 /** The new task's id when it is the caller's own, as the caller's page goes on there. */
 export function ownTaskId(ctx: SecurityContext, task: StoredChange["nextTask"]): string | null {
@@ -31,11 +71,12 @@ export function ownTaskId(ctx: SecurityContext, task: StoredChange["nextTask"]):
 
 /** Stores a change no screen run plans among the person's saves; UNAVAILABLE when too many are on their way. */
 export async function countedSave<T>(
-  screenRuns: ScreenRuns,
+  { screenRuns, logger }: { screenRuns: ScreenRuns; logger: Logger },
   userId: string,
   save: () => Promise<T>,
 ): Promise<T> {
   if (!screenRuns.holdSave(userId)) {
+    logger.info({ userId, outcome: "save_limit_reached" }, "Save refused");
     throw new ApplicationError("UNAVAILABLE", "Too many saves are still going: try again shortly.");
   }
   try {
@@ -45,10 +86,17 @@ export async function countedSave<T>(
   }
 }
 
-/** Whether the build declares the process as the run stored it, so its pages and answers still fit. */
+/**
+ * Whether the build declares the process and binds its page values as the run stored them, so its
+ * pages and answers still fit; never for a run stored without its values' bindings.
+ */
 export function declaredAsStored(process: CheckedManualProcess, stored: StoredManualRun): boolean {
-  // As stored: JSON, which drops what the declaration leaves undefined.
-  return isDeepStrictEqual(JSON.parse(JSON.stringify(process.declaration)), stored.definition);
+  // As stored: JSON, which drops what the build leaves undefined.
+  const asStored = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+  return (
+    isDeepStrictEqual(asStored(process.declaration), stored.definition) &&
+    isDeepStrictEqual(asStored(bindingsOf(process.steps)), stored.valueBindings)
+  );
 }
 
 /**
@@ -79,19 +127,19 @@ export function rebuiltRun(
 export type MoveOutcome = Exclude<ResultOutcome, { outcome: "change_planned" }> | CommittedOutcome;
 
 /** Where a result took the run, logged with only what the run holds; the error for a refusal. */
-export function moveOf(
+export async function moveOf(
   outcome: MoveOutcome,
   { screenRunId, visit, result }: { screenRunId: string; visit: number; result: string },
-  opened: (visit: OpenVisit) => OpenedScreenRun,
+  opened: (visit: OpenVisit) => Promise<OpenedScreenRun>,
   logger: Logger,
-): ScreenRunMove {
+): Promise<ScreenRunMove> {
   switch (outcome.outcome) {
     case "visit_opened":
       logger.info(
         { screenRunId, visit, result, nextStepKey: outcome.visit.step.key },
         "Screen run result given",
       );
-      return { screenRun: opened(outcome.visit), endedScreenRunId: null, nextTaskId: null };
+      return { screenRun: await opened(outcome.visit), endedScreenRunId: null, nextTaskId: null };
     case "screen_run_ended":
       logger.info(
         { screenRunId, visit, result, outcome: outcome.outcome },

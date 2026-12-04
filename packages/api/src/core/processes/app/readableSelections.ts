@@ -3,7 +3,7 @@ import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { createRecordPortService } from "../../records";
-import type { CheckedStep, PageState } from "../domain";
+import type { PageState, StepValues, ValueBindings } from "../domain";
 
 // The records a run's pages select, as whoever sees them may read them now.
 
@@ -33,15 +33,43 @@ export async function readableIds(
 export async function readableState(
   ctx: SecurityContext,
   registry: RecordTypeRegistry,
-  steps: ReadonlyMap<string, CheckedStep>,
+  bindings: ValueBindings,
   state: PageState,
 ): Promise<PageState> {
-  const selections = Object.entries(state.steps).flatMap(([stepKey, { values }]) => {
-    const step = steps.get(stepKey);
-    if (!step || "action" in step) return [];
+  const entries = Object.entries(state.steps).map(([stepKey, { values }]) => ({ stepKey, values }));
+  const readable = await readableValues(ctx, registry, bindings, entries);
+  return {
+    ...state,
+    steps: Object.fromEntries(readable.map(({ stepKey, values }) => [stepKey, { values }])),
+  };
+}
+
+/**
+ * A stored run's visits as the viewer may see them: each selection they cannot read now cleared,
+ * and no values at all for a run stored without its values' bindings, which could not be checked.
+ */
+export async function readableVisits<V extends { stepKey: string; values: StepValues }>(
+  ctx: SecurityContext,
+  registry: RecordTypeRegistry,
+  bindings: ValueBindings | null,
+  visits: readonly V[],
+): Promise<V[]> {
+  if (!bindings) return visits.map((visit) => ({ ...visit, values: {} }));
+  return readableValues(ctx, registry, bindings, visits);
+}
+
+/** Each entry's values with the selections the viewer cannot read cleared, read in one go per record type. */
+async function readableValues<V extends { stepKey: string; values: StepValues }>(
+  ctx: SecurityContext,
+  registry: RecordTypeRegistry,
+  bindings: ValueBindings,
+  entries: readonly V[],
+): Promise<V[]> {
+  const selections = entries.flatMap(({ stepKey, values }, index) => {
+    const bound = Object.hasOwn(bindings, stepKey) ? bindings[stepKey]! : {};
     return Object.entries(values).flatMap(([name, id]) => {
-      const value = Object.hasOwn(step.values, name) ? step.values[name]! : null;
-      return value?.selected && id ? [{ stepKey, name, recordType: value.recordType, id }] : [];
+      const value = Object.hasOwn(bound, name) ? bound[name]! : null;
+      return value?.selected && id ? [{ index, name, recordType: value.recordType, id }] : [];
     });
   });
   const readable = new Map<string, Set<string>>();
@@ -49,9 +77,9 @@ export async function readableState(
     const ids = selections.filter((each) => each.recordType === recordType).map(({ id }) => id);
     readable.set(recordType, await readableIds(ctx, registry, recordType, [...new Set(ids)]));
   }
-  const cleared = structuredClone(state.steps);
-  for (const { stepKey, name, recordType, id } of selections) {
-    if (!readable.get(recordType)!.has(id)) cleared[stepKey]!.values[name] = null;
+  const cleared = entries.map((entry) => ({ ...entry, values: { ...entry.values } }));
+  for (const { index, name, recordType, id } of selections) {
+    if (!readable.get(recordType)!.has(id)) cleared[index]!.values[name] = null;
   }
-  return { ...state, steps: cleared };
+  return cleared;
 }

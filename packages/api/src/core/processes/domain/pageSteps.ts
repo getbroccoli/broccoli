@@ -27,6 +27,16 @@ export interface CheckedPageStep {
   assignee: AssigneeRule | null;
 }
 
+/** By step key, the values each page step returns, as a process version pins them. */
+export type ValueBindings = Readonly<Record<string, CheckedPageStep["values"]>>;
+
+/** The process's page values, by step key. */
+export function bindingsOf(steps: readonly CheckedStep[]): ValueBindings {
+  return Object.fromEntries(
+    steps.flatMap((step) => ("page" in step ? [[step.key, step.values]] : [])),
+  );
+}
+
 export interface CheckedValue {
   path: string;
   recordType: string;

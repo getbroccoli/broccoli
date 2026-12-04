@@ -25,7 +25,7 @@ import type { PeoplePort } from "../ports";
 import { createEventRunStore, type EventRunStore } from "./eventRunStore";
 import { createPageTask, pageAssignee, type PageTaskRun } from "./pageTasks";
 import { createScreenRunActions, type ScreenRunActions } from "./screenRunActions";
-import { retainDefinition, subjectOf } from "./storedRuns";
+import { holdProcesses, retainDefinition, subjectOf } from "./storedRuns";
 
 /**
  * Stores the runs of manual processes: a run with every visit so far at its first change, each
@@ -67,6 +67,8 @@ export interface StoredChange {
 }
 
 export interface ScreenRunStoreDependencies {
+  /** The build's module processes, whose event-started ones a change's actions may move. */
+  processes: readonly CheckedManualProcess[];
   orm: Orm;
   transact: Transact;
   actions: RegisteredActions;
@@ -91,12 +93,15 @@ const PERSON_LEFT_REASON = "The person left the process before its end.";
 export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): ScreenRunStore {
   const { transact, now } = dependencies;
   const actions = createScreenRunActions(dependencies);
-  const cancel = async (tx: Tx, toEnd: readonly RunToEnd[]) => {
+  // A run whose task is still to do waits for its assignee; one whose task is gone, with its assignee, ends.
+  const unheld = async (tx: Tx, toEnd: readonly RunToEnd[]) => {
     const taskIds = toEnd.flatMap(({ taskId }) => (taskId ? [taskId] : []));
     const tasks = await dependencies.tasks.readTasksInTransaction(tx, taskIds);
     const waiting = new Set(tasks.filter(({ status }) => status === "to_do").map(({ id }) => id));
-    // A run whose task is still to do waits for its assignee; one whose task is gone, with its assignee, ends.
-    const ids = toEnd.filter(({ taskId }) => !taskId || !waiting.has(taskId)).map(({ id }) => id);
+    return toEnd.filter(({ taskId }) => !taskId || !waiting.has(taskId)).map(({ id }) => id);
+  };
+  const cancel = async (tx: Tx, toEnd: readonly RunToEnd[]) => {
+    const ids = await unheld(tx, toEnd);
     return manualRunRepository(tx).cancelRuns(
       ids,
       now(),
@@ -138,10 +143,11 @@ export function createScreenRunStore(dependencies: ScreenRunStoreDependencies): 
         : transact(async (tx) => cancel(tx, await manualRunRepository(tx).lockLeftRuns(ids))),
     cancelIdleRuns: () =>
       transact(async (tx) => {
-        const idle = await manualRunRepository(tx).lockIdleRuns(
-          new Date(now().getTime() - IDLE_LIMIT_MS),
-        );
-        return (await cancel(tx, idle)).length;
+        const runs = manualRunRepository(tx);
+        const before = new Date(now().getTime() - IDLE_LIMIT_MS);
+        // Unlocked first, so runs a task still holds are not locked against their answers.
+        const candidates = await unheld(tx, await runs.findIdleRuns(before));
+        return (await cancel(tx, await runs.lockIdleRuns(before, candidates))).length;
       }),
     readRun: async (ctx, id) => {
       const readsAll = (await ctx.recordScope("process_run", "read")) === "all";
@@ -176,10 +182,9 @@ async function storeChangeIn(
 ): Promise<StoredChange> {
   const { now } = dependencies;
   const employees = dependencies.employees.trusted(tx);
+  await holdProcesses(dependencies.processes, tx, process, change);
   if (change.answeredTaskId) {
-    // Its process, as a workspace reset takes processes before tasks and employments; then
-    // employments, as a deletion takes them before its employees' tasks; then the task, then the run.
-    await manualRunRepository(tx).holdProcess(`${process.moduleId}/${process.key}`);
+    // Employments, as a deletion takes them before its employees' tasks; then the task, then the run.
     await employees.holdWrites();
     await markAnswered(dependencies, tx, ctx, change.answeredTaskId);
   }

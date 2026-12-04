@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { ApplicationError, parseUuid } from "@broccoli/sdk";
-import { dateInLondon } from "@broccoli/sdk/dates";
 import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { SecurityContext, SignedInUser } from "@broccoli/sdk/security";
 
@@ -11,14 +10,11 @@ import {
   type CheckedStep,
   createScreenRuns,
   handOffAtStart,
-  type OpenVisit,
-  withToday,
 } from "../domain";
 import type {
   ManualProcess,
   ManualProcessRun,
   ManualProcessServiceDependencies,
-  OpenedScreenRun,
   ScreenRunMove,
   ScreenRunResult,
   ScreenRunResume,
@@ -26,12 +22,14 @@ import type {
   ScreenRunToResume,
 } from "./manualProcessTypes";
 import { readOwnTask } from "./pageTasks";
-import { readableState } from "./readableSelections";
+import { readableVisits } from "./readableSelections";
 import { createPageTaskService, type PageTaskService } from "./pageTaskService";
 import { createScreenRunChanges } from "./screenRunChanges";
 import { createScreenRunStore } from "./screenRunStore";
 import {
   countedSave,
+  createPageViews,
+  declaredAsStored,
   idOf,
   manualProcessOf,
   type MoveOutcome,
@@ -113,20 +111,14 @@ export function createManualProcessService(
     onEvicted: (id) => evicted.push(id),
   });
   const changes = createScreenRunChanges({ store, screenRuns, logger });
-  const pageOf = (step: CheckedPageStep, visit: number, state: unknown) => ({
-    visit,
-    stepKey: step.key,
-    title: step.page.title,
-    specJson: withToday(step.page.spec, dateInLondon(now())),
-    stateJson: state,
-  });
-  const opened = (visit: OpenVisit): OpenedScreenRun => ({
-    id: visit.screenRunId,
-    process: manualProcessOf(processOf.get(visit.step)!),
-    page: pageOf(visit.step, visit.number, visit.state),
-  });
-  const moved = (outcome: MoveOutcome, screenRunId: string, visit: number, result: string) =>
-    moveOf(outcome, { screenRunId, visit, result }, opened, logger);
+  const { pageOf, opened } = createPageViews(processOf, recordTypes, now);
+  const moved = (
+    ctx: SecurityContext,
+    outcome: MoveOutcome,
+    screenRunId: string,
+    visit: number,
+    result: string,
+  ) => moveOf(outcome, { screenRunId, visit, result }, (open) => opened(ctx, open), logger);
   const pageTasks = createPageTaskService({
     ...dependencies,
     store,
@@ -169,7 +161,7 @@ export function createManualProcessService(
         // Its first page goes to someone as a task: the run is stored at once, and no screen opens.
         const id = newId();
         const change = handOffAtStart(id, starter, process.steps, subjectId);
-        const { nextTask } = await countedSave(screenRuns, userId, () =>
+        const { nextTask } = await countedSave({ screenRuns, logger }, userId, () =>
           store.storeChange(ctx, process, change),
         ).catch((error: unknown) => {
           const outcome = error instanceof ApplicationError ? error.code : "failed";
@@ -188,7 +180,7 @@ export function createManualProcessService(
         { ...logged, screenRunId: visit.screenRunId, stepKey: visit.step.key },
         "Screen run started",
       );
-      return { screenRun: opened(visit), endedScreenRunId: null, nextTaskId: null };
+      return { screenRun: await opened(ctx, visit), endedScreenRunId: null, nextTaskId: null };
     },
     submitScreenRunResult: async (ctx, { screenRunId, visit, result, state }) => {
       const given = screenRuns.giveResult(signedInUserId(ctx), screenRunId, {
@@ -196,11 +188,11 @@ export function createManualProcessService(
         result,
         state,
       });
-      if (given.outcome !== "change_planned") return moved(given, screenRunId, visit, result);
+      if (given.outcome !== "change_planned") return moved(ctx, given, screenRunId, visit, result);
       const { change } = given;
       const process = processOf.get(change.steps.values().next().value!)!;
       const { committed, nextTask } = await changes.save(ctx, process, change, { visit, result });
-      const move = moved(committed, screenRunId, visit, result);
+      const move = await moved(ctx, committed, screenRunId, visit, result);
       return move.screenRun ? move : { ...move, nextTaskId: ownTaskId(ctx, nextTask) };
     },
     resumeScreenRun: async (ctx, { id, moduleId, processKey }) => {
@@ -208,9 +200,9 @@ export function createManualProcessService(
       const processId = `${moduleId}/${processKey}`;
       const live = screenRuns.currentVisit(user.userId, id);
       if (live && idOf(processOf.get(live.step)!) === processId) {
-        return { ...RESUMED, screenRun: opened(live) };
+        return { ...RESUMED, screenRun: await opened(ctx, live) };
       }
-      if (screenRuns.saving(user.userId, id)) {
+      if (screenRuns.saving(user.userId, id, byId.get(processId)?.steps ?? [])) {
         logger.info({ screenRunId: id, outcome: "save_pending" }, "Screen run not resumed");
         throw new ApplicationError(
           "UNAVAILABLE",
@@ -225,6 +217,11 @@ export function createManualProcessService(
         throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
       }
       if (stored.status !== "in_progress") return { ...RESUMED, endedScreenRunId: runId };
+      // Its pages, and a task's, no longer fit a process the build declares otherwise.
+      if (!declaredAsStored(process, stored)) {
+        logger.info({ screenRunId: runId, outcome: "process_changed" }, "Screen run not resumed");
+        throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
+      }
       const { taskId } = stored.visits.at(-1)!;
       if (taskId) {
         const task = await readOwnTask(tasks, ctx, taskId);
@@ -247,8 +244,7 @@ export function createManualProcessService(
         { screenRunId: runId, visit: visit.number, stepKey: visit.step.key },
         "Screen run resumed",
       );
-      const state = await readableState(ctx, recordTypes(), run.steps, visit.state);
-      return { ...RESUMED, screenRun: opened({ ...visit, state }) };
+      return { ...RESUMED, screenRun: await opened(ctx, visit) };
     },
     closeScreenRun: async (ctx, id) => {
       await changes.close(signedInUserId(ctx), id);
@@ -257,7 +253,10 @@ export function createManualProcessService(
     readManualProcessRun: async (ctx, id) => {
       const runId = parseUuid(id);
       const run = runId && (await store.readRun(ctx, runId));
-      return run ? storedRunOf(run) : null;
+      if (!run) return null;
+      // By the bindings it was stored with: the build's pages may read its values otherwise now.
+      const visits = await readableVisits(ctx, recordTypes(), run.valueBindings, run.visits);
+      return storedRunOf({ ...run, visits });
     },
     cancelIdleRuns: async (ctx) => {
       ctx.requireSystem();

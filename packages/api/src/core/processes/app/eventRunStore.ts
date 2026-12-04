@@ -5,7 +5,12 @@ import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import type { TaskService } from "../../tasks";
-import { manualRunRepository, pageTaskVisitRepository, processRepository } from "../db";
+import {
+  manualRunRepository,
+  type OpenRun,
+  pageTaskVisitRepository,
+  processRepository,
+} from "../db";
 import type { CheckedManualProcess, CheckedPageStep, TriggerEvent } from "../domain";
 import type { PeoplePort } from "../ports";
 import { createPageTask, pageAssignee, type PageTaskRun } from "./pageTasks";
@@ -14,16 +19,16 @@ import { retainDefinition, subjectOf } from "./storedRuns";
 /** Stores the runs events start, whose pages go to people as tasks. */
 export interface EventRunStore {
   /**
-   * Trusted, in the event's transaction: starts a run of the event process about the record, its
-   * first page a task for its assignee; or, with a run in progress, gives its open page to whoever
-   * the step's rule names now, cancelling the task of the one it named before, and the run when it
-   * names nobody. Returns what it did.
+   * Trusted, in the events' transaction, for each start in order: starts a run of the event process
+   * about the record, its first page a task for its assignee; or, with a run in progress, gives its
+   * open page to whoever the step's rule names now, cancelling the task of the one it named before,
+   * and the run when it names nobody; a run of an older version is replaced. Returns what each did.
    */
-  startEventRun(
+  startEventRuns(
     tx: Tx,
     process: CheckedManualProcess,
-    start: EventRunStart,
-  ): Promise<EventRunOutcome>;
+    starts: readonly EventRunStart[],
+  ): Promise<EventRunOutcome[]>;
   /** Whether any of these tasks still gives its assignee an open page visit. */
   holdsOpenPage(tx: Tx, taskIds: readonly string[]): Promise<boolean>;
 }
@@ -42,7 +47,8 @@ export type EventRunOutcome =
   | { outcome: "no_assignee" }
   | { outcome: "assignee_kept"; runId: string }
   | { outcome: "assignee_changed"; runId: string; taskId: string }
-  | { outcome: "run_cancelled"; runId: string };
+  | { outcome: "run_cancelled"; runId: string }
+  | { outcome: "run_replaced"; replacedRunId: string; runId: string | null; taskId: string | null };
 
 export interface EventRunStoreDependencies {
   employees: Employees;
@@ -54,7 +60,7 @@ export interface EventRunStoreDependencies {
 
 export function createEventRunStore(dependencies: EventRunStoreDependencies): EventRunStore {
   return {
-    startEventRun: (tx, process, start) => startEventRunIn(dependencies, tx, process, start),
+    startEventRuns: (tx, process, starts) => startEventRunsIn(dependencies, tx, process, starts),
     holdsOpenPage: (tx, taskIds) => pageTaskVisitRepository(tx).holdsOpenPage(taskIds),
   };
 }
@@ -62,32 +68,83 @@ export function createEventRunStore(dependencies: EventRunStoreDependencies): Ev
 /** Why an event process's run was cancelled, as its readers see it. */
 const ASSIGNEE_REMOVED_REASON = "Nobody can take the step any more.";
 
+/** Why a run, and its page's task, were cancelled when the build declared its process otherwise. */
+const PROCESS_CHANGED_REASON = "The process changed.";
+
 /** Why a page's task was cancelled when its step went to someone else. */
 const REASSIGNED_REASON = "The step went to someone else.";
+
+async function startEventRunsIn(
+  dependencies: EventRunStoreDependencies,
+  tx: Tx,
+  process: CheckedManualProcess,
+  starts: readonly EventRunStart[],
+): Promise<EventRunOutcome[]> {
+  if (starts.length === 0) return [];
+  // The process, then employments, its tasks and runs, in the order a reset and a task's answer
+  // take them, so neither answers nor other events change the runs until these commit; a
+  // reused definition comes without the lock.
+  const definition = await retainDefinition(tx, process);
+  await processRepository(tx).lockProcess(definition.processId);
+  await dependencies.employees.trusted(tx).holdWrites();
+  // A process's runs are about its subject's record type, which every start names.
+  const open = await pageTaskVisitRepository(tx).findRunsInProgress(
+    definition.processId,
+    starts[0]!.recordType,
+    starts.map(({ recordId }) => recordId),
+  );
+  const outcomes: EventRunOutcome[] = [];
+  for (const start of starts) {
+    const current = open.get(start.recordId) ?? null;
+    const outcome = await startEventRunIn(dependencies, tx, process, definition, start, current);
+    outcomes.push(outcome);
+    // A later event about the same record finds the run as this one left it.
+    const left = openAfter(outcome, current, process.steps[0]!.key);
+    if (left) open.set(start.recordId, left);
+    else open.delete(start.recordId);
+  }
+  return outcomes;
+}
+
+/** The record's run in progress and its open visit after an event's outcome; null for none. */
+function openAfter(
+  outcome: EventRunOutcome,
+  current: OpenRun | null,
+  firstStepKey: string,
+): OpenRun | null {
+  switch (outcome.outcome) {
+    case "assignee_kept":
+      return current;
+    case "assignee_changed":
+      return { ...current!, taskId: outcome.taskId };
+    case "run_started":
+      return { id: outcome.runId, visit: 1, stepKey: firstStepKey, taskId: outcome.taskId };
+    case "run_replaced":
+      return outcome.runId
+        ? { id: outcome.runId, visit: 1, stepKey: firstStepKey, taskId: outcome.taskId }
+        : null;
+    case "no_assignee":
+    case "run_cancelled":
+      return null;
+  }
+}
 
 async function startEventRunIn(
   dependencies: EventRunStoreDependencies,
   tx: Tx,
   process: CheckedManualProcess,
+  definition: { processId: string; versionId: string },
   start: EventRunStart,
+  current: OpenRun | null,
 ): Promise<EventRunOutcome> {
   const { tasks } = dependencies;
   const runs = manualRunRepository(tx);
-  const visits = pageTaskVisitRepository(tx);
-  // The process, then employments, its task and the run, in the order a reset and a task's answer
-  // take them, so neither answers nor other events change the run until this one commits; a
-  // reused definition comes without the lock.
-  const definition = await retainDefinition(tx, process);
-  await processRepository(tx).lockProcess(definition.processId);
-  await dependencies.employees.trusted(tx).holdWrites();
-  const current = await visits.findRunInProgress(
-    definition.processId,
-    start.recordType,
-    start.recordId,
-  );
   if (!current) return insertEventRun(dependencies, tx, process, definition, start);
   if (current.taskId) await tasks.lockInTransaction(tx, [current.taskId]);
   const locked = await runs.lockRun(current.id);
+  if (locked && locked.processVersionId !== definition.versionId) {
+    return replaceRun(dependencies, tx, process, definition, start, current);
+  }
   if (!locked || !current.taskId) return { outcome: "assignee_kept", runId: current.id };
   // The employee the record is about may have changed with the event, as a job's driver does.
   const subject = await subjectOf(dependencies, tx, locked);
@@ -101,6 +158,35 @@ async function startEventRunIn(
     { id: current.id, ...locked, ...subject },
     { ...current, taskId: current.taskId },
   );
+}
+
+/**
+ * Cancels a run of an older version, whose pages and answers no longer fit the build, with its
+ * task, and starts one of the current version about the record instead.
+ */
+async function replaceRun(
+  dependencies: EventRunStoreDependencies,
+  tx: Tx,
+  process: CheckedManualProcess,
+  definition: { processId: string; versionId: string },
+  start: EventRunStart,
+  current: { id: string; taskId: string | null },
+): Promise<EventRunOutcome> {
+  const cause = { kind: "PROCESS_RUN" as const, ref: current.id };
+  const reason = PROCESS_CHANGED_REASON;
+  const system = PrincipalSecurityContext.system();
+  const taskIds = current.taskId ? [current.taskId] : [];
+  await dependencies.tasks.cancelInTransaction(system, tx, { taskIds, reason, cause });
+  await manualRunRepository(tx).cancelRun(
+    current.id,
+    dependencies.now(),
+    "cancelled_because_process_changed",
+    reason,
+  );
+  const started = await insertEventRun(dependencies, tx, process, definition, start);
+  const runId = started.outcome === "run_started" ? started.runId : null;
+  const taskId = started.outcome === "run_started" ? started.taskId : null;
+  return { outcome: "run_replaced", replacedRunId: current.id, runId, taskId };
 }
 
 /** Starts the run about the record, its first page a task for its assignee; none for nobody. */

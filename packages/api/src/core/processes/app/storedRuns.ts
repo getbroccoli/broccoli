@@ -2,7 +2,7 @@ import type { Tx } from "@broccoli/sdk/db";
 import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import { manualRunRepository } from "../db";
-import type { CheckedManualProcess } from "../domain";
+import { bindingsOf, type CheckedManualProcess, type PlannedChange } from "../domain";
 
 // What a module process's stored run names: its stored process, and its subject.
 
@@ -12,6 +12,7 @@ export function retainDefinition(tx: Tx, process: CheckedManualProcess) {
     key: `${process.moduleId}/${process.key}`,
     name: process.menu?.label ?? process.key,
     definition: process.declaration,
+    valueBindings: bindingsOf(process.steps),
   });
 }
 
@@ -24,4 +25,25 @@ export async function subjectOf(
   const capabilities = recordTypes()[record.recordType as RecordType]?.processes;
   const subjects = await capabilities?.readSubjects(tx, [record.recordId]);
   return { ...record, subjectEmployeeId: subjects?.get(record.recordId) ?? null };
+}
+
+/**
+ * Processes first, as a workspace reset takes them before tasks and employments: an answered task's
+ * own; and, when actions run, the event-started ones, whose runs the actions' events move in this
+ * transaction after the employments it holds. Actions' saves take turns on those; others share.
+ */
+export async function holdProcesses(
+  processes: readonly CheckedManualProcess[],
+  tx: Tx,
+  process: CheckedManualProcess,
+  change: PlannedChange,
+): Promise<void> {
+  const own = change.answeredTaskId ? [`${process.moduleId}/${process.key}`] : [];
+  if (change.actions.length === 0) {
+    await manualRunRepository(tx).holdProcesses(own, "share");
+    return;
+  }
+  const started = processes.filter(({ eventTrigger }) => eventTrigger);
+  const keys = [...own, ...started.map(({ moduleId, key }) => `${moduleId}/${key}`)];
+  await manualRunRepository(tx).holdProcesses(keys, "no key update");
 }

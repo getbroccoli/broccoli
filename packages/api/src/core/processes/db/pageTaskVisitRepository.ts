@@ -7,16 +7,24 @@ import { processRuns, runVisits } from "./processRunsTable";
 export interface PageTaskVisitRepository {
   /** The run whose open visit this task gives its assignee; null for none. */
   findRunOfTask(taskId: string): Promise<string | null>;
-  /** The run of the process in progress about the record, with its open visit; null for none. */
-  findRunInProgress(
+  /** By record id, the run of the process in progress about each record, with its open visit. */
+  findRunsInProgress(
     processId: string,
     recordType: string,
-    recordId: string,
-  ): Promise<{ id: string; visit: number; stepKey: string; taskId: string | null } | null>;
+    recordIds: readonly string[],
+  ): Promise<Map<string, OpenRun>>;
   /** Whether any of these tasks gives its assignee a visit still open. */
   holdsOpenPage(taskIds: readonly string[]): Promise<boolean>;
   /** Links the open visit to the task that now gives it to its assignee. */
   setVisitTask(runId: string, visit: number, taskId: string): Promise<void>;
+}
+
+/** A run in progress with its open visit, and the task that gives it to its assignee. */
+export interface OpenRun {
+  id: string;
+  visit: number;
+  stepKey: string;
+  taskId: string | null;
 }
 
 export function pageTaskVisitRepository(db: Orm | Tx): PageTaskVisitRepository {
@@ -30,9 +38,11 @@ export function pageTaskVisitRepository(db: Orm | Tx): PageTaskVisitRepository {
       return visit?.runId ?? null;
     },
 
-    async findRunInProgress(processId, recordType, recordId) {
-      const [open] = await orm
-        .select({
+    async findRunsInProgress(processId, recordType, recordIds) {
+      if (recordIds.length === 0) return new Map();
+      const open = await orm
+        .selectDistinctOn([processRuns.recordId], {
+          recordId: processRuns.recordId,
           id: processRuns.id,
           visit: runVisits.visit,
           stepKey: runVisits.stepKey,
@@ -44,14 +54,13 @@ export function pageTaskVisitRepository(db: Orm | Tx): PageTaskVisitRepository {
           and(
             eq(processRuns.processId, processId),
             eq(processRuns.recordType, recordType),
-            eq(processRuns.recordId, recordId),
+            anyOf(processRuns.recordId, recordIds),
             eq(processRuns.status, "in_progress"),
             isNull(runVisits.result),
           ),
         )
-        .orderBy(desc(runVisits.visit))
-        .limit(1);
-      return open ?? null;
+        .orderBy(processRuns.recordId, desc(runVisits.visit));
+      return new Map(open.map(({ recordId, ...run }) => [recordId, run]));
     },
 
     async holdsOpenPage(taskIds) {
