@@ -7,7 +7,7 @@ import { JOB_STATUSES, jobRepository } from "../db";
 
 /**
  * Sets a job's status, as its driver does from their journey: runs as Broccoli but only for an
- * author who can read the job, checked before the lock and again under it; names the author in
+ * author who can read the job as it is once locked; names the author in
  * the job's history and publishes its event once the change commits. The same status changes
  * nothing.
  */
@@ -17,10 +17,8 @@ export function setJobStatus(records: Records): ProcessActionRegistration<SetJob
     run: async (_, tx, { params, author, cause }) => {
       const jobId = parseUuid(params.jobId);
       const scope = await author.recordScope("acme.fleet.job", "read");
-      const [readable] = jobId ? await jobRepository(tx).findByIds([jobId], scope) : [];
-      const [locked] = readable ? await jobRepository(tx).lockByIds([readable.id]) : [];
-      // Again under the lock: a driver change committed while it waited can take the job out of scope.
-      const [job] = locked ? await jobRepository(tx).findByIds([locked.id], scope) : [];
+      // Postgres checks the scope again on the job a waited-for change left, which may be out of it.
+      const [job] = jobId ? await jobRepository(tx).lockByIds([jobId], scope) : [];
       // The same refusal for a job the author cannot read as for one that does not exist.
       if (!job) throw new ApplicationError("NOT_FOUND", "There is no such job.");
       if (job.status === params.status) return;

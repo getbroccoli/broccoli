@@ -8,8 +8,11 @@ import { fleetJobs } from "./fleetJobsTable";
 export interface JobRepository {
   /** The jobs among these ids, only those `scope` reaches when given. */
   findByIds(ids: readonly string[], scope?: RecordScope): Promise<Job[]>;
-  /** The jobs among these ids, locked until the transaction ends. */
-  lockByIds(ids: readonly string[]): Promise<Job[]>;
+  /**
+   * The jobs among these ids, locked until the transaction ends; only those `scope` reaches when
+   * given, as each job is once its lock is free, so a change committed meanwhile counts.
+   */
+  lockByIds(ids: readonly string[], scope?: RecordScope): Promise<Job[]>;
   insertJob(job: Omit<NewJob, "id">): Promise<Job>;
   setDriver(id: string, driverId: string | null): Promise<void>;
   setStatus(id: string, status: Job["status"]): Promise<void>;
@@ -32,8 +35,12 @@ export function jobRepository(db: Orm | Tx): JobRepository {
         .select()
         .from(fleetJobs)
         .where(and(anyOf(fleetJobs.id, ids), scope && inRecordScope(scope, fleetJobs.driverId))),
-    lockByIds: (ids) =>
-      ormOf(db).select().from(fleetJobs).where(anyOf(fleetJobs.id, ids)).for("update"),
+    lockByIds: (ids, scope) =>
+      ormOf(db)
+        .select()
+        .from(fleetJobs)
+        .where(and(anyOf(fleetJobs.id, ids), scope && inRecordScope(scope, fleetJobs.driverId)))
+        .for("update"),
     insertJob: async (job) => {
       const [inserted] = await ormOf(db).insert(fleetJobs).values(job).returning();
       return inserted!;
