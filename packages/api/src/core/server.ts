@@ -253,7 +253,7 @@ async function migrate(
         logger.error({ err: error, moduleId, fieldId }, "Custom fields refused; not ready");
         return;
       }
-      logger.error({ err: error }, "Database migrations failed; not ready, retrying");
+      logger.error({ err: error }, "Start failed; not ready, retrying");
     }
     await delay(MIGRATION_RETRY_MS, undefined, { signal: stopped }).catch(() => {});
   }

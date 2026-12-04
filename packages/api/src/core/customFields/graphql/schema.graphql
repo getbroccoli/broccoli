@@ -45,6 +45,6 @@ type CustomFieldValue {
 "A value for one custom field."
 input CustomFieldValueInput {
   fieldId: ID!
-  "In the stored form of the field's type; null empties the field."
+  "In the stored form of the field's type; null or left out empties the field."
   valueJson: JSON
 }

@@ -1,10 +1,16 @@
 import { expect, inject, it, onTestFinished } from "vitest";
+import { employeeServices } from "@broccoli/api/testing";
 
 import {
+  ADMIN,
+  createBrowser,
   createEmptyTestDatabase,
   EXAMPLE_FIELDS,
   exampleFieldsModule,
+  loadedExampleFields,
   startTestBroccoliServer,
+  test,
+  TEST_OWNER,
   waitForStartup,
 } from "#test/support";
 
@@ -51,6 +57,44 @@ it("stays unavailable when a module drops a previously stored field", async () =
   onTestFinished(() => restarted.stop());
 
   expect(await waitForStartup(restarted)).toEqual({ httpStatus: 503, status: "unavailable" });
+});
+
+test("keeps health available and withholds employee fields and history after a load refusal", async ({
+  databaseUrl,
+  orm,
+  seed,
+}) => {
+  await seed.owner();
+  const credentials = { email: "admin@example.com", password: TEST_OWNER.password };
+  const admin = await seed.user({ ...credentials, permissionProfiles: ["ADMIN"] });
+  const { id } = await seed.employee({ userId: admin.id });
+  const customFields = await loadedExampleFields(orm);
+  await employeeServices(orm, { customFields }).updateEmployee(ADMIN, {
+    id,
+    fields: [{ fieldId: "example.territory", valueJson: "north" }],
+  });
+  const module = exampleFieldsModule(
+    EXAMPLE_FIELDS.filter((field) => field.id !== "example.quota"),
+  );
+  const server = await startTestBroccoliServer(databaseUrl, { modules: [module] });
+  onTestFinished(() => server.stop());
+  const browser = createBrowser(server.url);
+
+  expect(await waitForStartup(server)).toEqual({ httpStatus: 503, status: "unavailable" });
+  expect((await browser.get("/healthz")).status).toBe(200);
+  expect((await browser.post("/api/auth/sign-in/email", credentials)).status).toBe(200);
+  const fields = await browser.graphql(
+    `query Fields($id: ID!) { employee(id: $id) { fields { valueJson } } }`,
+    { id },
+  );
+  expect(await fields.json()).toEqual({ data: { employee: { fields: [] } } });
+  const history = await browser.graphql(
+    `query History($id: ID!) {
+    recordHistory(recordType: EMPLOYEE, recordId: $id) { edges { node { changes { field newValue } } } }
+  }`,
+    { id },
+  );
+  expect(await history.json()).toMatchObject({ errors: [{ extensions: { code: "CONFLICT" } }] });
 });
 
 async function emptyDatabase() {

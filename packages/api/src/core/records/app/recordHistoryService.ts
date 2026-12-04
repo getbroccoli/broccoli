@@ -27,6 +27,8 @@ export interface RecordHistoryService {
     recordId: string,
     args: HistoryPageArgs,
   ) => Promise<Connection<HistoryLine>>;
+  /** Whether a line of the record type gives the field a value, old or new, in `db` or `tx`. */
+  holdsValue: (db: Orm | Tx, recordType: RecordType, field: string) => Promise<boolean>;
   /**
    * Deletes every history line of one record type in `tx`, without publishing; returns how many.
    * Only a deliberate reset calls it, such as leaving the demo, never an ordinary removal.
@@ -82,7 +84,7 @@ export function createRecordHistoryService(): RecordHistoryService {
       }
       return lines;
     },
-    read: async (db, recordType, recordId, { changingAnyOf, changingNoneOf, ...page }) =>
+    read: async (db, recordType, recordId, { changingAnyOf, changingNoneOf, ignoring, ...page }) =>
       paginate(page, {
         order: { field: "NEWEST", direction: "DESC" },
         keysetValues: { NEWEST: HISTORY_SORT_VALUES },
@@ -94,8 +96,11 @@ export function createRecordHistoryService(): RecordHistoryService {
             limit,
             changingAnyOf,
             changingNoneOf,
+            ignoring,
           }),
       }),
+    holdsValue: (db, recordType, field) =>
+      recordHistoryRepository(db).holdsValue(recordType, field),
     purge: (tx, recordType) => recordHistoryRepository(tx).deleteRecordType(recordType),
   };
 }

@@ -133,6 +133,92 @@ test("hides earlier territory history from an admin after it becomes sensitive a
   }
 });
 
+test.for(["before load", "after load is refused"] as const)(
+  "reports employee history as unavailable %s",
+  async (stage, { orm, seed }) => {
+    const { id } = await seed.employee();
+    const customFields = await loadedExampleFields(orm);
+    await employeeServices(orm, { customFields }).updateEmployee(ADMIN, {
+      id,
+      fields: [{ fieldId: "example.territory", valueJson: "north" }],
+    });
+
+    const fields =
+      stage === "before load"
+        ? EXAMPLE_FIELDS
+        : EXAMPLE_FIELDS.map((field) =>
+            field.id === "example.territory"
+              ? { ...field, type: "text" as const, options: [] }
+              : field,
+          );
+    const restarted = customFieldsService(orm, [{ id: "example", fields }]);
+    if (stage === "after load is refused") {
+      await expect(restarted.load()).rejects.toMatchObject({
+        name: "CustomFieldDefinitionsRefused",
+        message:
+          "Module example: custom field example.territory cannot change its type from choice to text.",
+      });
+    }
+    const reader = createRecordHistoryReaderService(
+      orm,
+      restarted.addTo({ employee: employeeRecordType(orm) }),
+    );
+    const { edges } = await reader.readHistory(ADMIN, "employee", id, {});
+    expect(edges).toHaveLength(1);
+
+    await expect(
+      reader.hideOutOfScopeReferences(
+        ADMIN,
+        edges.map(({ node }) => node),
+      ),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "History is unavailable until the server is ready.",
+    });
+  },
+);
+
+test.for([
+  {
+    behaviour: "excludes a line when its only matching field is sensitive",
+    filter: { changingAnyOf: ["example.territory"] },
+    included: false,
+  },
+  {
+    behaviour: "excludes a line when a wildcard matches only its sensitive field",
+    filter: { changingAnyOf: ["example.*"] },
+    included: false,
+  },
+  {
+    behaviour: "keeps a line when changingNoneOf names its sensitive field",
+    filter: { changingNoneOf: ["example.territory"] },
+    included: true,
+  },
+  {
+    behaviour: "finds a built-in change on a line that also changed a sensitive field",
+    filter: { changingAnyOf: ["jobTitle"] },
+    included: true,
+  },
+])("$behaviour", async ({ filter, included }, { orm, seed }) => {
+  const { id } = await seed.employee({ jobTitle: "Engineer" });
+  const customFields = await loadedExampleFields(orm);
+  const { historyLine } = await employeeServices(orm, { customFields }).updateEmployee(ADMIN, {
+    id,
+    jobTitle: "Lead",
+    fields: [{ fieldId: "example.territory", valueJson: "north" }],
+  });
+  const reader = await restartHistoryReader(
+    orm,
+    EXAMPLE_FIELDS.map((field) =>
+      field.id === "example.territory" ? { ...field, sensitive: true } : field,
+    ),
+  );
+
+  const page = await reader.readHistory(ADMIN, "employee", id, filter);
+
+  expect(page.edges.map(({ node }) => node.id)).toEqual(included ? [historyLine!.id] : []);
+});
+
 function selfReader(orm: Orm, employeeId: string) {
   return signedIn(orm, {
     employeeId,

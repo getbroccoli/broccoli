@@ -83,7 +83,12 @@ export function createRecordHistoryReaderService(
         if (!readable || !readable.has(canonicalId)) {
           throw new ApplicationError("FORBIDDEN", "You cannot read this history.");
         }
-        return history.read(orm, recordType, canonicalId, args);
+        return history.read(
+          orm,
+          recordType,
+          canonicalId,
+          withHiddenIgnored(ctx, registration, args),
+        );
       }
       const { object } = registration.permissions;
       // A record that is gone has no subject: only a caller who reads every record reads its history.
@@ -96,7 +101,7 @@ export function createRecordHistoryReaderService(
       }
       return canonicalId === null
         ? { edges: [], pageInfo: { hasNextPage: false, endCursor: null } }
-        : history.read(orm, recordType, canonicalId, args);
+        : history.read(orm, recordType, canonicalId, withHiddenIgnored(ctx, registration, args));
     },
     readRecords: async (ctx, recordType, ids) => {
       const registration = registrationOf(recordType);
@@ -207,6 +212,16 @@ async function readableAmong(
     const subject = subjects.get(id);
     return subject !== undefined && isInRecordScope(scope, subject);
   };
+}
+
+/** The page arguments with a filter ignoring the fields the caller may not read; no filter, none. */
+function withHiddenIgnored(
+  ctx: SecurityContext,
+  registration: RecordTypeRegistration,
+  args: HistoryPageArgs,
+): HistoryPageArgs {
+  if (!args.changingAnyOf && !args.changingNoneOf) return args;
+  return { ...args, ignoring: [...(registration.hiddenFields?.(ctx) ?? [])] };
 }
 
 /** The fields whose values the caller may not read, by each record type among the lines. */

@@ -119,6 +119,45 @@ test("refuses to expose a sensitive field while an employee holds a value", asyn
   ).toEqual([{ band: "B" }]);
 });
 
+test("refuses to make a sensitive field ordinary when only history holds its value", async ({
+  orm,
+  seed,
+}) => {
+  const { id } = await seed.employee();
+  const customFields = await loadedExampleFields(orm);
+  const employees = employeeServices(orm, { customFields });
+  await employees.updateEmployee(ADMIN, {
+    id,
+    fields: [{ fieldId: "example.territory", valueJson: "north" }],
+  });
+  await employees.updateEmployee(ADMIN, {
+    id,
+    fields: [{ fieldId: "example.territory", valueJson: null }],
+  });
+  const values = (await customFields.readValues(ADMIN, "employee", [id])).get(id)!;
+  expect(values.find(({ field }) => field.id === "example.territory")?.value).toBeNull();
+  await loadedExampleFields(orm, sensitiveTerritory);
+
+  await expect(loadedExampleFields(orm)).rejects.toMatchObject({
+    name: "CustomFieldDefinitionsRefused",
+    message:
+      "Module example: custom field example.territory cannot stop being sensitive while records hold values.",
+  });
+});
+
+test("allows a never-used sensitive field to become ordinary", async ({ orm, seed }) => {
+  const { id } = await seed.employee();
+  await loadedExampleFields(orm, sensitiveTerritory);
+
+  const ordinary = await loadedExampleFields(orm);
+
+  const values = (await ordinary.readValues(ADMIN, "employee", [id])).get(id)!;
+  expect(values.find(({ field }) => field.id === "example.territory")).toMatchObject({
+    field: { sensitive: false },
+    value: null,
+  });
+});
+
 test("loads new fields and option changes on restart while preserving a saved choice", async ({
   orm,
   seed,
@@ -226,3 +265,7 @@ test("orders fields with the same position by module and field id", async ({ orm
     "sales.region",
   ]);
 });
+
+const sensitiveTerritory = EXAMPLE_FIELDS.map((field) =>
+  field.id === "example.territory" ? { ...field, sensitive: true } : field,
+);

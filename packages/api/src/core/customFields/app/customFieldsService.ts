@@ -10,7 +10,7 @@ import type {
 } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import { createRecordHistoryReaderService } from "../../records";
+import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
 import { customFieldDefinitionRepository } from "../db";
 import {
   type CustomField,
@@ -92,8 +92,9 @@ export function createCustomFields({
   const records = createRecordHistoryReaderService(orm, recordTypes);
   // Served only once a load succeeded, so a refused start exposes none.
   let active: readonly CustomField[] = [];
-  // Every field the instance stores, absent modules' and inactive ones too, for history.
-  let known: readonly CustomField[] = [];
+  // Every field the instance stores, absent modules' and inactive ones too, for history; null
+  // until a load succeeds.
+  let known: readonly CustomField[] | null = null;
   const on = (fields: readonly CustomField[], recordType: RecordType) =>
     fields.filter((field) => field.recordType === recordType);
   const activeOn = (recordType: RecordType) => on(active, recordType);
@@ -125,7 +126,7 @@ export function createCustomFields({
           recordType,
           registration.customFields
             ? withCustomFields(registration, {
-                known: () => on(known, recordType as RecordType),
+                known: () => known && on(known, recordType as RecordType),
                 active: () => activeOn(recordType as RecordType),
               })
             : registration,
@@ -167,7 +168,7 @@ function hostsOf(recordTypes: RecordTypeRegistry): CustomFieldHosts {
   );
 }
 
-/** The stored sensitive fields declared ordinary now whose values some record holds. */
+/** The stored sensitive fields declared ordinary now whose values some record or its history holds. */
 async function sensitiveFieldsWithValues(
   tx: Tx,
   recordTypes: RecordTypeRegistry,
@@ -179,7 +180,10 @@ async function sensitiveFieldsWithValues(
     const column = recordTypes[field.recordType]?.customFields?.column;
     const madeOrdinary = declared.some(({ id, sensitive }) => id === field.id && !sensitive);
     if (!field.sensitive || !madeOrdinary || !column) continue;
-    if (await customFieldDefinitionRepository(tx).holdsValues(column, field.id)) held.add(field.id);
+    const holds =
+      (await customFieldDefinitionRepository(tx).holdsValues(column, field.id)) ||
+      (await createRecordHistoryService().holdsValue(tx, field.recordType, field.id));
+    if (holds) held.add(field.id);
   }
   return held;
 }
@@ -187,25 +191,29 @@ async function sensitiveFieldsWithValues(
 /**
  * The registration with its custom fields added when read, so they show only once a load
  * succeeded: each active ordinary field among the editable fields, and every stored one in its
- * history, a person among the references and a sensitive one hidden.
+ * history, a person among the references and a sensitive one hidden; history waits for the load.
  */
 function withCustomFields(
   registration: RecordTypeRegistration,
-  fields: { known: () => readonly CustomField[]; active: () => readonly CustomField[] },
+  fields: { known: () => readonly CustomField[] | null; active: () => readonly CustomField[] },
 ): RecordTypeRegistration {
   const activeFields = fields.active;
   const merged = {
     ...registration,
     get references(): Partial<Record<string, RecordType>> {
-      const people = fields.known().filter(({ type }) => type === "person");
+      const people = (fields.known() ?? []).filter(({ type }) => type === "person");
       return {
         ...registration.references,
         ...Object.fromEntries(people.map(({ id }) => [id, "employee"])),
       };
     },
     // shortcut: every sensitive field's history is hidden from everyone; named grants show it to some.
-    hiddenFields: () =>
-      new Set(fields.known().flatMap(({ id, sensitive }) => (sensitive ? [id] : []))),
+    hiddenFields: () => {
+      const known = fields.known();
+      // Which stored fields are sensitive is unknown until a load succeeds.
+      if (!known) throw new ApplicationError("CONFLICT", HISTORY_NOT_READY);
+      return new Set(known.flatMap(({ id, sensitive }) => (sensitive ? [id] : [])));
+    },
   };
   if (!("permissions" in registration)) return merged;
   return Object.defineProperty(merged, "permissions", {
@@ -219,6 +227,8 @@ function withCustomFields(
     }),
   });
 }
+
+const HISTORY_NOT_READY = "History is unavailable until the server is ready.";
 
 // shortcut: a sensitive field is read and written by nobody; named grants open it to some.
 function readableFields(fields: readonly CustomField[]): CustomField[] {

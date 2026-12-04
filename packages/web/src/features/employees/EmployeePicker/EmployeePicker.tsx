@@ -5,11 +5,14 @@ import { t } from "@/i18n";
 
 import { EmployeeSearch } from "./EmployeeSearch";
 
-type Props = FieldEditorProps;
+type Props = FieldEditorProps & {
+  /** Leaves the record's own person out, as a manager; true by default. */
+  excludesRecord?: boolean;
+};
 
 /**
  * An editor for a field that holds a person, such as the manager: a popover that searches people
- * by name or email and picks one, or none; the record's own person is left out. The value is the
+ * by name or email and picks one, or none; the record's own person is left out unless allowed. The value is the
  * picked person's id; "" is none.
  */
 export function EmployeePicker({
@@ -21,6 +24,7 @@ export function EmployeePicker({
   onChange,
   onDone,
   onRevert,
+  excludesRecord = true,
 }: Props) {
   const shown = value ? field.format(value) : t("people.panel.employeePicker.none");
   return (
@@ -47,7 +51,7 @@ export function EmployeePicker({
       <PopoverContent align="start" className="w-72 p-0">
         <EmployeeSearch
           label={field.label}
-          excludedId={recordId}
+          excludedId={excludesRecord ? recordId : undefined}
           selectedId={value}
           onPick={(person) => {
             onChange(person?.id ?? "");
@@ -57,4 +61,9 @@ export function EmployeePicker({
       </PopoverContent>
     </Popover>
   );
+}
+
+/** An editor for a field that may hold anyone, the record's own person too. */
+export function AnyEmployeePicker(props: FieldEditorProps) {
+  return <EmployeePicker {...props} excludesRecord={false} />;
 }

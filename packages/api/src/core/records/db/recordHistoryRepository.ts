@@ -20,6 +20,8 @@ export interface RecordHistoryRepository {
   insert(lines: readonly NewHistoryLine[]): Promise<HistoryLine[]>;
   /** Up to `limit` of one record's lines that pass its field filter, newest first, older than the line `after`. */
   findPage(query: HistoryPageQuery): Promise<KeysetRow<HistoryLine, HistorySortValues>[]>;
+  /** Whether a line of the record type gives the field a value, old or new. */
+  holdsValue(recordType: RecordType, field: string): Promise<boolean>;
   /** Deletes every line of one record type; returns how many. */
   deleteRecordType(recordType: RecordType): Promise<number>;
 }
@@ -46,11 +48,13 @@ export interface HistoryPageQuery extends HistoryFieldFilter {
 
 /**
  * Keeps the lines that change at least one of `changingAnyOf` and none of `changingNoneOf`; absent
- * lists keep every line. A name ending in `*` matches every field that starts with the rest.
+ * lists keep every line. A name ending in `*` matches every field that starts with the rest. A
+ * change to a field among `ignoring`, such as one the caller may not read, matches neither.
  */
 export interface HistoryFieldFilter {
   changingAnyOf?: readonly string[];
   changingNoneOf?: readonly string[];
+  ignoring?: readonly string[];
 }
 
 export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
@@ -69,7 +73,15 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
       return inserted;
     },
 
-    findPage: async ({ recordType, recordId, after, limit, changingAnyOf, changingNoneOf }) => {
+    findPage: async ({
+      recordType,
+      recordId,
+      after,
+      limit,
+      changingAnyOf,
+      changingNoneOf,
+      ignoring = [],
+    }) => {
       const rows = await orm()
         .select()
         .from(recordHistory)
@@ -78,13 +90,27 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
             eq(recordHistory.recordType, recordType),
             eq(recordHistory.recordId, recordId),
             after ? lt(recordHistory.id, BigInt(after[0])) : undefined,
-            changingAnyOf ? changesAnyOf(changingAnyOf) : undefined,
-            changingNoneOf ? not(changesAnyOf(changingNoneOf)) : undefined,
+            changingAnyOf ? changesAnyOf(changingAnyOf, ignoring) : undefined,
+            changingNoneOf ? not(changesAnyOf(changingNoneOf, ignoring)) : undefined,
           ),
         )
         .orderBy(desc(recordHistory.id))
         .limit(limit);
       return rows.map((row) => ({ node: toHistoryLine(row), values: [String(row.id)] }));
+    },
+
+    holdsValue: async (recordType, field) => {
+      const [row] = await orm()
+        .select({ held: sql<boolean>`true` })
+        .from(recordHistory)
+        .where(
+          and(
+            eq(recordHistory.recordType, recordType),
+            sql`exists (select 1 from jsonb_array_elements(${recordHistory.changes}) as change where change ->> 'field' = ${field} and (change ->> 'oldValue' is not null or change ->> 'newValue' is not null))`,
+          ),
+        )
+        .limit(1);
+      return row !== undefined;
     },
 
     deleteRecordType: async (recordType) => {
@@ -105,14 +131,21 @@ const INSERT_BATCH_SIZE = 1_000;
 type HistoryRow = typeof recordHistory.$inferSelect;
 
 // The query builder cannot look inside a jsonb array (RULE67); every name is a parameter.
-function changesAnyOf(fields: readonly string[]): SQL {
+function changesAnyOf(fields: readonly string[], ignoring: readonly string[]): SQL {
   if (fields.length === 0) return sql`false`;
   const matches = fields.map((field) =>
     field.endsWith("*")
       ? sql`starts_with(change ->> 'field', ${field.slice(0, -1)})`
       : sql`change ->> 'field' = ${field}`,
   );
-  return sql`exists (select 1 from jsonb_array_elements(${recordHistory.changes}) as change where ${sql.join(matches, sql` or `)})`;
+  const ignored =
+    ignoring.length > 0
+      ? sql` and change ->> 'field' not in (${sql.join(
+          ignoring.map((field) => sql`${field}`),
+          sql`, `,
+        )})`
+      : sql``;
+  return sql`exists (select 1 from jsonb_array_elements(${recordHistory.changes}) as change where (${sql.join(matches, sql` or `)})${ignored})`;
 }
 
 function toRow({ author, cause, operation, ...line }: NewHistoryLine) {

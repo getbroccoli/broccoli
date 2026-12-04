@@ -68,7 +68,7 @@ const optionSchema = z.strictObject({
   active: z.boolean().default(true),
 });
 
-/** Parses a declaration; refuses options on a type other than choice, a choice without any, and repeated option ids. */
+/** Parses a declaration, options in position order; refuses options on a type other than choice, a choice without any, and repeated option ids. */
 export const customFieldDeclarationSchema: z.ZodType<
   CustomFieldDefinition,
   CustomFieldDeclaration
@@ -89,4 +89,8 @@ export const customFieldDeclarationSchema: z.ZodType<
       (type === "choice") === options.length > 0 &&
       new Set(options.map(({ id }) => id)).size === options.length,
     { path: ["options"] },
-  );
+  )
+  .transform((field) => ({
+    ...field,
+    options: field.options.toSorted((a, b) => a.position - b.position),
+  }));

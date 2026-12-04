@@ -3,6 +3,8 @@ import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
 
 import { connectDatabase, createLogger, customFieldsService } from "#test/support";
 
+import { parseDeclarations } from "./domain";
+
 const database = connectDatabase("postgres://localhost/example", createLogger("silent"));
 afterAll(() => database.close());
 
@@ -17,6 +19,20 @@ const territory: CustomFieldDeclaration = {
 
 it("accepts fields declared on Employee by their module", () => {
   expect(() => declare([territory, { ...territory, id: "example.salesArea2" }])).not.toThrow();
+});
+
+it("orders choice options by position when the module declares them out of order", () => {
+  const options = [
+    { id: "north", label: "North", position: 20 },
+    { id: "south", label: "South", position: 10 },
+  ];
+
+  const [field] = parseDeclarations(
+    [{ id: "example", fields: [{ ...territory, options }] }],
+    new Map([["Employee", "employee"]]),
+  );
+
+  expect(field?.options.map((option) => option.id)).toEqual(["south", "north"]);
 });
 
 it.each(["other.territory", "example.Territory", "example.sales-area", "example.region.zone"])(

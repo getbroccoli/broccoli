@@ -4,7 +4,7 @@ import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import type { RecordField } from "@/features/records";
 import { t } from "@/i18n";
 
-import { EmployeePicker } from "../EmployeePicker";
+import { AnyEmployeePicker } from "../EmployeePicker";
 
 /** A custom field as the panel reads it. */
 export type CustomField = EmployeePanel_EmployeeFragment["fields"][number]["field"];
@@ -49,7 +49,7 @@ function editing(field: CustomField): Pick<RecordField, "editor" | "format" | "o
     }
     case "PERSON":
       // History shows the name stored with the id; the panel looks the id up itself.
-      return { editor: EmployeePicker, format: (id) => id };
+      return { editor: AnyEmployeePicker, format: (id) => id };
     default:
       return { editor: "text", format: (value) => value };
   }

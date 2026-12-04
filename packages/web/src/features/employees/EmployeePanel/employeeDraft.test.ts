@@ -131,11 +131,14 @@ it("sends just the changed custom fields in declaration order", () => {
   });
 });
 
-it("sends an emptied custom number as null", () => {
+it.each([
+  ["empty", ""],
+  ["spaces-only", "   "],
+] as const)("sends null for a custom number when its draft is %s", (_, draft) => {
   const input = toUpdateInput(
     "employee-1",
     { ...saved, "example.quota": "5" },
-    { "example.quota": "" },
+    { "example.quota": draft },
     "",
     [{ id: "example.quota", type: "NUMBER" }],
   );
