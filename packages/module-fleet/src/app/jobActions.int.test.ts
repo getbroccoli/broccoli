@@ -60,6 +60,23 @@ test("refuses an employee's change to their own job", async ({ orm, seed }) => {
   ]);
 });
 
+test("refuses an employee's change to their own job to an unknown driver as forbidden", async ({
+  orm,
+  seed,
+}) => {
+  const fleet = await jobActions(orm, seed);
+  const jobId = await seedJob(orm, { reference: "Own", driverId: fleet.employeeId });
+
+  await expect
+    .soft(fleet.reassign(jobId, missingId, fleet.employee))
+    .rejects.toMatchObject(forbidden);
+  expect(await jobRepository(orm).findByIds([jobId])).toMatchObject([
+    { driverId: fleet.employeeId },
+  ]);
+  expect(await fleet.history(jobId)).toEqual([]);
+  expect(fleet.events).toEqual([]);
+});
+
 test("refuses an employee's change to a job without a driver", async ({ orm, seed }) => {
   const fleet = await jobActions(orm, seed);
   const jobId = await seedJob(orm, { reference: "Open" });
@@ -132,6 +149,18 @@ test("refuses to create a job for an employee with read access only", async ({ o
   await expect(
     fleet.create({ reference: "Own", driverId: fleet.employeeId }, fleet.employee),
   ).rejects.toMatchObject({ code: "FORBIDDEN", message: "You may not add this job." });
+  expect(fleet.events).toEqual([]);
+});
+
+test("refuses an employee's new job for an unknown driver as forbidden", async ({ orm, seed }) => {
+  const fleet = await jobActions(orm, seed);
+
+  await expect
+    .soft(fleet.create({ reference: "New", driverId: missingId }, fleet.employee))
+    .rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "You may not add this job.",
+    });
   expect(fleet.events).toEqual([]);
 });
 
