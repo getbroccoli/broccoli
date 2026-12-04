@@ -23,13 +23,7 @@ export function usePageRecord(
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
   const records = useQuery(PageRecordDocument, {
-    // Every field the type lists, so the parts showing one record make one identical request,
-    // which Apollo sends once.
-    variables: {
-      recordType,
-      ids: recordId ? [recordId] : [],
-      fields: type?.fields.map(({ name }) => name) ?? [],
-    },
+    variables: { recordType, ids: recordId ? [recordId] : [] },
     skip: !type || !recordId,
     // Kept out of the cache, as a list's rows are: a record there would hold only some fields.
     fetchPolicy: "no-cache",

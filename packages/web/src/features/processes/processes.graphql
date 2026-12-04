@@ -114,8 +114,9 @@ query RecordListPeople($ids: [ID!]!) {
   }
 }
 
-query PageRecord($recordType: ID!, $ids: [ID!]!, $fields: [String!]!) {
-  recordsByIds(recordType: $recordType, ids: $ids, fields: $fields) {
+# Every field: the parts showing one record send one identical request, which Apollo sends once.
+query PageRecord($recordType: ID!, $ids: [ID!]!) {
+  recordsByIds(recordType: $recordType, ids: $ids) {
     id
     recordType
     title
