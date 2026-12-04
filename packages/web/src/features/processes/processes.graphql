@@ -60,6 +60,7 @@ query RecordListRows(
     edges {
       node {
         id
+        recordType
         title
         valuesJson
       }
@@ -74,6 +75,7 @@ query RecordListRows(
 query RecordListLinkedTitles($recordType: ID!, $ids: [ID!]!) {
   recordsByIds(recordType: $recordType, ids: $ids, fields: []) {
     id
+    recordType
     title
   }
 }
