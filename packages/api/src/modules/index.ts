@@ -107,9 +107,9 @@ interface ModuleParts {
   agentTools: AgentToolPart;
 }
 
-/** A module's part of a workspace reset: what it locks first, and how it clears its data once the people are gone. */
+/** A module's part of a workspace reset: what it locks first, if anything, and how it clears its data once the people are gone. */
 export interface ResetPart {
-  lock(ctx: SecurityContext, tx: Tx): Promise<void>;
+  lock?(ctx: SecurityContext, tx: Tx): Promise<void>;
   reset(ctx: SecurityContext, tx: Tx): Promise<void>;
 }
 
@@ -249,7 +249,7 @@ export function createModules(
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
   const deleteAllEmployees: typeof employeeSetup.deleteAllEmployees = async (ctx, tx) => {
     // Modules' locks first: turning time off on holds its policies while its allowances wait on employee rows.
-    for (const reset of resets) await reset.lock(ctx, tx);
+    for (const reset of resets) await reset.lock?.(ctx, tx);
     // Then the processes: a run's start locks its process before it creates tasks.
     await processes.lockProcesses(ctx, tx);
     // Then the tasks: a task change can create tasks for employees before it commits.

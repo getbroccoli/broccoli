@@ -4,14 +4,13 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { jobRepository, truckRepository } from "../db";
 
-/** The fleet's part of a workspace reset: its jobs and trucks, and their history, go with the people. */
+/**
+ * The fleet's part of a workspace reset: its jobs and trucks, and their history, go with the
+ * people. No early lock: only the reset writes fleet rows, and a scheduled read holds employee
+ * writes, which the reset takes first.
+ */
 export function fleetReset(records: Records) {
   return {
-    // Only the reset writes fleet rows, and a scheduled read holds employee writes, which the reset takes first.
-    lock: (ctx: SecurityContext) => {
-      ctx.requireSetupAccess("MANAGE_WORKSPACE");
-      return Promise.resolve();
-    },
     reset: async (ctx: SecurityContext, tx: Tx) => {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
       await jobRepository(tx).deleteAll();
