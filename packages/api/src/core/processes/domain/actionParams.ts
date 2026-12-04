@@ -7,7 +7,8 @@ import { type CheckedActionStep, type CheckedStep, isActionStep } from "./pageSt
 
 /**
  * Why an action step cannot run: an action no module registers, a `$step` reference to a value its
- * step does not return, or a literal param its action's params schema refuses or does not take.
+ * step does not return, a literal param its action's params schema refuses or does not take, or
+ * no param for a key the schema requires.
  */
 export function actionProblem(
   { action }: ActionStepDeclaration,
@@ -30,7 +31,12 @@ export function actionProblem(
       return `gives action ${action.name} param ${name} a value its schema refuses`;
     }
   }
-  return null;
+  const missing = Object.keys(shape ?? {}).find(
+    (name) => !Object.hasOwn(action.params, name) && !shape![name]!.safeParse(undefined).success,
+  );
+  return missing
+    ? `gives action ${action.name} no param ${missing}, which its schema requires`
+    : null;
 }
 
 /** Why a `$step` reference names no value its step returns: a page step's own value, or an action's created `recordId`. */
