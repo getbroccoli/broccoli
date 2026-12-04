@@ -95,7 +95,7 @@ No screen builds a process, so this adds one in the development database (`docke
      where v.process_id = processes.id and processes.key = 'qa_renewal';
    ```
 
-3. Run the daily job now: `select pgboss.send('processes.startDueRuns', '{}'::jsonb);`
+3. Run the daily job now: `insert into pgboss.job (name, data) values ('processes.startDueRuns', '{}');`
 
 - [ ] Within seconds the Account owner's Tasks shows "Prepare the renewal for …"; the person themself does not see it.
 - [ ] The second person's task goes to their manager, or to the owner when they have none.
