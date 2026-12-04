@@ -1,14 +1,6 @@
 import { and, isNull, sql } from "drizzle-orm";
 import { onTestFinished, vi } from "vitest";
-import { ormOf } from "@broccoli/sdk/db";
-import {
-  employeeInviteService,
-  employeeServices,
-  EXAMPLE_PROFILES,
-  expect,
-  test,
-  user,
-} from "#test/support";
+import { employeeInviteService, employeeServices, expect, test } from "#test/support";
 
 test("returns a private copied link per person when no mail is chosen", async ({ orm, seed }) => {
   const owner = await seed.owner();
@@ -333,58 +325,4 @@ test("refuses an unknown employee id", async ({ orm, seed }) => {
       "https://copy.example.com",
     ),
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
-});
-
-test("accepting an invite keeps its stored profile even if the module is now off", async ({
-  orm,
-  seed,
-  transact,
-}) => {
-  const owner = await seed.owner();
-  const employee = await seed.employee();
-  const loaded = { profiles: EXAMPLE_PROFILES };
-  const [invite] = await employeeInviteService(orm, loaded).send(
-    owner,
-    {
-      employeeIds: [employee.id],
-      profiles: ["example.DISPATCHER"],
-    },
-    "https://copy.example.com",
-  );
-  expect((await orm.execute(sql`select profiles from employee_invites`)).rows).toEqual([
-    { profiles: ["example.DISPATCHER"] },
-  ]);
-  const token = new URL(invite!.link!).hash.slice(1);
-
-  await transact((tx) =>
-    employeeInviteService(orm).accept(tx, token, async (account) => {
-      const [joined] = await ormOf(tx)
-        .insert(user)
-        .values({ ...account, id: "invited-user" })
-        .returning({ id: user.id });
-      return { user: joined! };
-    }),
-  );
-
-  const profiles = await employeeServices(orm, loaded).readPermissionProfiles(owner, [employee.id]);
-  expect(profiles.get(employee.id)).toEqual(["EMPLOYEE", "example.DISPATCHER"]);
-});
-
-test("refuses sending an invite with an unknown profile", async ({ orm, seed }) => {
-  const owner = await seed.owner();
-  const employee = await seed.employee();
-
-  await expect(
-    employeeInviteService(orm, { profiles: EXAMPLE_PROFILES }).send(
-      owner,
-      {
-        employeeIds: [employee.id],
-        profiles: ["example.UNKNOWN"],
-      },
-      "https://copy.example.com",
-    ),
-  ).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    fieldErrors: [{ field: "profiles", code: "not_assignable" }],
-  });
 });

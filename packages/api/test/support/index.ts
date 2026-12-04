@@ -95,7 +95,6 @@ export { storedFileIds } from "./storedFileIds";
 export {
   companyService,
   employeeServices,
-  EXAMPLE_PROFILES,
   employeeInviteService,
   externalAgentServices,
   importServices,
@@ -142,6 +141,7 @@ export {
   setupSteps,
 } from "./statelessServices";
 export { actionProcess, testActions } from "./testActions";
+export { EXAMPLE_PROFILES } from "./exampleProfiles";
 export { EXAMPLE_PAYLOAD } from "./exampleEvent";
 export {
   fetchReadiness,

@@ -3,6 +3,7 @@ import pg from "pg";
 import { sql } from "drizzle-orm";
 import { eventProcess, seedProcess } from "@broccoli/api/testing";
 import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
+import type { ModulePermissions } from "@broccoli/sdk/security";
 
 import {
   connectDatabase,
@@ -190,7 +191,7 @@ it("refuses startup when a module profile grants access to core employee records
             ],
           },
         ],
-      },
+      } satisfies ModulePermissions,
     }),
   });
 

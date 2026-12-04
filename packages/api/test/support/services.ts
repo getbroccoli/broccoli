@@ -74,17 +74,6 @@ export type EmployeeServices = EmployeeService &
   EmployeePermissionService &
   LocationService;
 
-export const EXAMPLE_PROFILES: ProfileDefinitions = {
-  ...PERMISSION_PROFILES,
-  "example.DISPATCHER": {
-    builtIn: false,
-    label: "Dispatcher",
-    description: "Plans jobs.",
-    grants: [],
-    operations: [],
-  },
-};
-
 /** Every employee service on `orm`, with silent logs. */
 export function employeeServices(
   orm: Orm,
@@ -194,10 +183,7 @@ export function passwordResetEmail(
 
 export function employeeInviteService(
   orm: Orm,
-  {
-    profiles = PERMISSION_PROFILES,
-    ...options
-  }: NonNullable<Parameters<typeof mailSettings>[1]> & { profiles?: ProfileDefinitions } = {},
+  options: NonNullable<Parameters<typeof mailSettings>[1]> & { profiles?: ProfileDefinitions } = {},
 ) {
   const sentJobs: { name: "employees.sendInvite"; payload: Jobs["employees.sendInvite"] }[] = [];
   const service = createEmployeeInviteService({
@@ -206,7 +192,7 @@ export function employeeInviteService(
     secretBox: TEST_SECRET_BOX,
     mailSettings: mailSettings(orm, options),
     readCompany: companyService(orm).readStoredCompany,
-    profiles,
+    profiles: options.profiles ?? PERMISSION_PROFILES,
     logger: createLogger("silent"),
     jobs: {
       send: (_tx, name, payload) => {
