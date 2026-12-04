@@ -340,6 +340,11 @@ async function insertRun(
 /** The person who started the run, as its subject when it has no record: their employee, else their user. */
 function starterSubject(userId: string, employeeId: string | null) {
   return employeeId
-    ? { recordType: "employee", recordId: employeeId, subjectEmployeeId: employeeId }
-    : { recordType: "user", recordId: userId, subjectEmployeeId: null };
+    ? {
+        recordType: "employee",
+        recordId: employeeId,
+        subjectEmployeeId: employeeId,
+        subjectIsStarter: true,
+      }
+    : { recordType: "user", recordId: userId, subjectEmployeeId: null, subjectIsStarter: true };
 }

@@ -75,6 +75,8 @@ export type NewManualRun = {
   recordType: string;
   recordId: string;
   subjectEmployeeId: string | null;
+  /** Opened without a record, so about its starter; false when left out. */
+  subjectIsStarter?: boolean;
   startDay: string;
 } & (
   | { startedByUserId: string; startedByEmployeeId: string | null }
@@ -109,6 +111,8 @@ export interface StoredManualRun {
   status: RunStatus;
   recordType: string;
   recordId: string;
+  /** Opened without a record, so its pages show no subject. */
+  subjectIsStarter: boolean;
   startedByUserId: string | null;
   startedByEmployeeId: string | null;
   visits: {
@@ -316,6 +320,7 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
           status: processRuns.status,
           recordType: processRuns.recordType,
           recordId: processRuns.recordId,
+          subjectIsStarter: processRuns.subjectIsStarter,
           startedByUserId: processRuns.startedByUserId,
           startedByEmployeeId: processRuns.startedByEmployeeId,
           // In the run's own query, so the visits and its status come from one snapshot.

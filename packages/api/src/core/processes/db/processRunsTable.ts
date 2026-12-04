@@ -1,6 +1,7 @@
 import { type SQL, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  boolean,
   check,
   date,
   foreignKey,
@@ -44,6 +45,8 @@ export const processRuns = pgTable(
     recordId: text("record_id").notNull(),
     /** No foreign key: a run must still see that its subject was removed. */
     subjectEmployeeId: uuid("subject_employee_id"),
+    /** A manual run opened without a record, kept about the person who started it. */
+    subjectIsStarter: boolean("subject_is_starter").notNull().default(false),
     startCause: text("start_cause", { enum: START_CAUSES }).notNull(),
     startedByEmployeeId: uuid("started_by_employee_id"),
     /** No foreign key, as for the subject: a manual run keeps who started it. */

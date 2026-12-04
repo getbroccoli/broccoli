@@ -47,12 +47,7 @@ export function rebuiltRun(
   const open = visits.at(-1);
   if (!open || open.result !== null || !("page" in open.step)) return null;
   // A run about no record is about its starter, which its pages do not show as the subject.
-  const aboutStarter =
-    stored.recordType === "user" ||
-    (stored.recordType === "employee" &&
-      process.subjectRecordType !== "employee" &&
-      stored.recordId === stored.startedByEmployeeId);
-  const subjectId = aboutStarter ? null : stored.recordId;
+  const subjectId = stored.subjectIsStarter ? null : stored.recordId;
   return newScreenRun(starter, steps, subjectId, visits, true);
 }
 

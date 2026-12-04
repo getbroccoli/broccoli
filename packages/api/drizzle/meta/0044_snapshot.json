@@ -1,5 +1,5 @@
 {
-  "id": "93980559-dac6-4d6d-aead-fc1e5ee21291",
+  "id": "3e7b9e11-0840-454b-b68b-f2228d908963",
   "prevId": "bffc8060-24d5-402c-b768-b8f5cd914023",
   "version": "7",
   "dialect": "postgresql",
@@ -2121,6 +2121,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "subject_is_starter": {
+          "name": "subject_is_starter",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "start_cause": {
           "name": "start_cause",
