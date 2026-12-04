@@ -72,10 +72,10 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
     from: { __typename: "ScreenRun", id: screenRunId ?? "" },
   });
 
+  // One request per opening: React's development replay of the effect shares the first one's.
+  const request = useRef<SharedOpening | null>(null);
   // The screen run lives on the server while this page shows: started on opening, dropped on leaving.
   useEffect(() => {
-    let left = false;
-    let openedId: string | null = null;
     // Its page leaves the cache even when the server no longer has the run, as after a day idle.
     const closeRun = (id: string) => {
       leftId.current = id;
@@ -83,20 +83,27 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
       if (id !== endedId.current)
         void close({ variables: { input: { id } } }).catch(() => undefined);
     };
-    const opened = runId
-      ? resume({ variables: { input: { id: runId, moduleId, processKey } } })
-      : start({ variables: { input: { moduleId, processKey, recordId } } });
-    opened
-      .then(({ screenRun: opened }) => {
-        if (!opened) return;
-        openedId = opened.id;
-        if (left) closeRun(opened.id);
-      })
-      // A refusal shows through `payloadError` or `error`.
-      .catch(() => undefined);
+    const key = JSON.stringify([moduleId, processKey, recordId, runId]);
+    if (request.current?.key !== key) {
+      const shared: SharedOpening = { key, holders: 0, openedId: null };
+      const opened = runId
+        ? resume({ variables: { input: { id: runId, moduleId, processKey } } })
+        : start({ variables: { input: { moduleId, processKey, recordId } } });
+      opened
+        .then(({ screenRun }) => {
+          if (!screenRun) return;
+          shared.openedId = screenRun.id;
+          if (shared.holders === 0) closeRun(screenRun.id);
+        })
+        // A refusal shows through `payloadError` or `error`.
+        .catch(() => undefined);
+      request.current = shared;
+    }
+    const shared = request.current;
+    shared.holders += 1;
     return () => {
-      left = true;
-      if (openedId) closeRun(openedId);
+      shared.holders -= 1;
+      if (shared.holders === 0 && shared.openedId) closeRun(shared.openedId);
     };
   }, [cache, start, resume, close, moduleId, processKey, recordId, runId]);
 
@@ -113,8 +120,10 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
     let left = false;
     // A run waiting for someone else keeps its id in the address, to come back to; one that finished goes home.
     void checkEnded({ variables: { input: { id: endedRunId, moduleId, processKey } } })
-      .then(({ waiting }) => {
+      .then(({ waiting, screenRun }) => {
         if (left) return;
+        // Answered and back with the viewer already: its page opens again from the address.
+        if (screenRun) return navigate({ to: ".", search: { run: endedRunId }, replace: true });
         if (!waiting) return navigate({ to: "/" });
         setWaitsElsewhere(true);
         return navigate({ to: ".", search: { run: endedRunId }, replace: true });
@@ -143,7 +152,7 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
       refusal === "ConflictError"
         ? t("processes.run.nobody")
         : refusal === "UnavailableError"
-          ? t("processes.page.busy")
+          ? t(runId ? "processes.page.saving" : "processes.page.busy")
           : resumedRun?.endedScreenRunId
             ? t("processes.run.ended")
             : t("processes.run.waiting");
@@ -212,3 +221,6 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
     </fieldset>
   );
 }
+
+/** The start or resume one opening sent, with the effects that hold it and the run it opened. */
+type SharedOpening = { key: string; holders: number; openedId: string | null };
