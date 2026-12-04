@@ -5,8 +5,9 @@ import type { ScreenRunsDependencies, StepValues } from "./screenRuns";
 
 /**
  * The step's values read from the page state, each a record id in its stored form or null when
- * empty; or the first value that is not an id of its record type. A result that saves refuses a
- * form's value the state lacks, as a form not yet loaded would clear what the record holds.
+ * empty; or the first value that is not an id of its record type. A form's value the state lacks,
+ * as a form not yet loaded would, is left out, so it never clears what a record holds: a result
+ * that saves refuses it.
  */
 export function valuesOf(
   step: CheckedPageStep,
@@ -18,11 +19,13 @@ export function valuesOf(
   | { refused: { outcome: "value_refused" | "value_missing"; value: string } } {
   // Entries, not assignments, so a value named `__proto__` stays an own property.
   const values: [string, string | null][] = [];
-  for (const [name, { path, recordType, selected }] of Object.entries(step.values)) {
+  for (const [name, { path, recordType, form }] of Object.entries(step.values)) {
     const value = stateValueAt(state, path);
-    // A list's empty selection is none; a form always holds its fields once loaded.
-    if (value === undefined && saving && !selected)
-      return { refused: { outcome: "value_missing", value: name } };
+    // A form holds each of its fields once loaded; a list's empty selection is none.
+    if (value === undefined && form) {
+      if (saving) return { refused: { outcome: "value_missing", value: name } };
+      continue;
+    }
     if (value === undefined || value === null) {
       values.push([name, null]);
       continue;

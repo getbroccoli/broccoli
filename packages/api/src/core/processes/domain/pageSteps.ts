@@ -18,7 +18,8 @@ export interface CheckedPageStep {
   next: Readonly<Record<string, string | null>>;
   /**
    * By value name, the state path a list's selection or a form's field writes and the record type
-   * whose id it holds; `selected` for a list's, which the person must be able to read.
+   * whose id it holds; `selected` for a list's, which the person must be able to read, and `form`
+   * for a form's.
    */
   values: Readonly<Record<string, CheckedValue>>;
 }
@@ -27,6 +28,8 @@ export interface CheckedValue {
   path: string;
   recordType: string;
   selected?: boolean;
+  /** Filled by a form's field, which holds nothing until the form loads. */
+  form?: boolean;
 }
 
 /** An action step as startup checked it: its action with params as declared, and the step after it. */
@@ -186,8 +189,10 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
     const values = filled.get(path) ?? [];
     const same = values.find(({ recordType }) => recordType === value.recordType);
     // A list's selection keeps its read check, whichever element fills the path first.
-    if (same) same.selected ||= value.selected;
-    else filled.set(path, [...values, { ...value }]);
+    if (same) {
+      same.selected ||= value.selected;
+      same.form ||= value.form;
+    } else filled.set(path, [...values, { ...value }]);
   };
   for (const [key, element] of Object.entries(spec.elements)) {
     if (!shown.has(key)) continue;
@@ -199,7 +204,10 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
     }
     if (element.type === "RecordForm") {
       for (const field of element.props.fields) {
-        add(`${element.props.state.$bindState}/${field}`, { recordType: PERSON_RECORD_TYPE });
+        add(`${element.props.state.$bindState}/${field}`, {
+          recordType: PERSON_RECORD_TYPE,
+          form: true,
+        });
       }
     }
   }

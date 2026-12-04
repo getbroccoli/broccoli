@@ -1,5 +1,6 @@
 import type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./checkManualProcesses";
 import { isActionStep } from "./pageSteps";
+import { missingFormValue } from "./actionParams";
 import { bytesOf, valuesOf } from "./pageValues";
 
 /**
@@ -229,9 +230,12 @@ export function createScreenRuns({
         use(id, run);
         return { outcome: "visit_opened", visit: openVisit(id, run, actions.next!) };
       }
-      run.planned = true;
       const left = MAX_RETAINED_VALUE_BYTES - retainedBytes;
       const change = plannedChange(id, run, { result: given.result, values, left }, now());
+      const steps = change.actions.map(({ step }) => step);
+      const missing = missingFormValue(steps, change.latestValues, run.steps);
+      if (missing !== null) return { outcome: "value_missing", value: missing };
+      run.planned = true;
       return { outcome: "change_planned", change };
     },
     commit(change, created) {

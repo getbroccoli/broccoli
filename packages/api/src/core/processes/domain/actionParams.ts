@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { ManualProcessActions } from "./checkManualProcesses";
 import type { StepValues } from "./screenRuns";
-import { type CheckedStep, isActionStep } from "./pageSteps";
+import { type CheckedActionStep, type CheckedStep, isActionStep } from "./pageSteps";
 
 /**
  * Why an action step cannot run: an action no module registers, a `$step` reference to a value its
@@ -99,6 +99,27 @@ export function selectedRecordTypeOf(
   if (!step || isActionStep(step) || !Object.hasOwn(step.values, name!)) return null;
   const value = step.values[name!]!;
   return value.selected ? value.recordType : null;
+}
+
+/**
+ * The first form value these actions read from a visited page step whose latest visit lacks it,
+ * as its form had not loaded; null when none. A step never visited reads as null instead.
+ */
+export function missingFormValue(
+  actions: readonly CheckedActionStep[],
+  latestValues: Readonly<Record<string, StepValues>>,
+  steps: ReadonlyMap<string, CheckedStep>,
+): string | null {
+  for (const param of actions.flatMap(({ action }) => Object.values(action.params))) {
+    const reference = stepReferenceOf(param);
+    if (reference === undefined) continue;
+    const [key, , name] = reference.split(".") as [string, string, string];
+    const step = steps.get(key);
+    if (!step || isActionStep(step) || !Object.hasOwn(latestValues, key)) continue;
+    const form = Object.hasOwn(step.values, name) && step.values[name]!.form;
+    if (form && !Object.hasOwn(latestValues[key]!, name)) return name;
+  }
+  return null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
