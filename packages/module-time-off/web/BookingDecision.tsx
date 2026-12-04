@@ -2,7 +2,7 @@ import { useCache } from "@broccoli/web-sdk/data";
 import { TaskDecision } from "@broccoli/web-sdk/tasks";
 import { DialogFooter } from "@broccoli/web-sdk/ui";
 
-import { TimeOffBookingPreviewDocument, WhosOutDocument } from "./__generated__/graphql";
+import { TimeOffBookingPreviewDocument } from "./__generated__/graphql";
 
 import { forgetPersonTimeOff } from "./cache";
 import type { DecisionTask } from "./decisionTaskOf";
@@ -32,5 +32,5 @@ export function BookingDecision({ employeeId, task, onClose }: Props) {
   );
 }
 
-/** What a decision changes outside Tasks: the month and an open booking's clashes; the figures go by cache. */
-const DECIDED_REFETCH = [WhosOutDocument, TimeOffBookingPreviewDocument];
+/** An open booking's clashes; onSettled invalidates the calendar and the person's figures. */
+const DECIDED_REFETCH = [TimeOffBookingPreviewDocument];

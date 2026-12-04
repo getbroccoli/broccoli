@@ -1,5 +1,6 @@
 import type {
   ApolloCache,
+  ApolloClient,
   DocumentNode,
   MutationUpdaterFunction,
   OperationVariables,
@@ -27,12 +28,15 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(
   document: TypedDocumentNode<Data, Variables>,
   options?: {
     update?: MutationUpdaterFunction<Data, Variables, ApolloCache>;
-    /** Active queries to refetch after a success; the run and `loading` end once they are back. */
+    /** Active queries to refetch after a success, after any read already in flight settles. */
     refetch?: RefetchQuery[];
+    /** Wait for the refresh before resolving and ending `loading`; defaults to true. */
+    awaitRefetch?: boolean;
   },
 ) {
   const client = useApolloClient();
   const refetch = options?.refetch;
+  const awaitRefetch = options?.awaitRefetch ?? true;
   // Only `update` reaches Apollo: its other options could treat a payload error as success.
   const [mutate, { reset: resetMutation, ...state }] = useMutation(document, {
     update: options?.update,
@@ -60,14 +64,17 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(
         throw new PayloadFailure(failure);
       }
       if (refetch) {
-        setRefetching(true);
         // The mutation succeeded; a failed refetch shows as its own query's error.
-        await client.refetchQueries({ include: refetch }).catch(() => undefined);
-        setRefetching(false);
+        const refreshed = refetchCurrent(client, refetch).catch(() => undefined);
+        if (awaitRefetch) {
+          setRefetching(true);
+          await refreshed;
+          setRefetching(false);
+        }
       }
       return payload as PayloadOf<Data>;
     },
-    [mutate, client, refetch],
+    [mutate, client, refetch, awaitRefetch],
   );
 
   const reset = useCallback(() => {
@@ -93,3 +100,13 @@ type ValueOf<T> = T[Exclude<keyof T, "__typename">];
 /** The payload's selected `error`, when the mutation has one. */
 type PayloadErrorOf<Data> =
   PayloadOf<Data> extends { error?: infer Error } ? NonNullable<Error> : never;
+
+/** A deduplicated read may predate the mutation, so let it settle before reading the changed state. */
+async function refetchCurrent(client: ApolloClient, include: RefetchQuery[]): Promise<void> {
+  const queries = [...client.getObservableQueries(include).values()];
+  const pending = queries.some((query) => query.getCurrentResult().loading);
+  await client.refetchQueries({ include }).catch(() => undefined);
+  if (pending && queries.some((query) => query.hasObservers())) {
+    await client.refetchQueries({ include });
+  }
+}
