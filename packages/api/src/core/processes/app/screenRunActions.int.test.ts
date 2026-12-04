@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   createEventBus,
   createLogger,
+  createStep,
   EXAMPLE_PAYLOAD,
   EXAMPLE_RECORD,
   expect,
@@ -69,6 +70,46 @@ test("rolls back earlier writes and history and lets the person retry the same v
     { title: "Follow up" },
   ]);
   expect((await run.read(id))!.visits).toHaveLength(6);
+});
+
+test("refuses a save whose created id would make the continuing run too long, storing nothing", async ({
+  orm,
+  seed,
+}) => {
+  const person = await screenRunPerson(orm, seed);
+  const recordId = "x".repeat(128 * 1024);
+  const run = screenRunProcess(orm, person, {
+    changes: [createStep],
+    actions: {
+      "test.create": {
+        creates: "other_example",
+        params: z.object({}),
+        run: async (_, tx, { author, cause }) => {
+          await recordHistory.append(author, tx, {
+            recordType: "other_example",
+            operation: "CREATED",
+            cause,
+            records: [{ ...EXAMPLE_RECORD, recordId }],
+          });
+          return { createdRecord: { recordType: "other_example", recordId } };
+        },
+      },
+    },
+  });
+  const id = await run.openReview(null, person.user!.employeeId);
+  const nextPage = run.answer(id, 2, "save").then(({ screenRun }) => screenRun?.page.stepKey);
+
+  await expect(nextPage).rejects.toMatchObject({
+    name: "ApplicationError",
+    code: "CONFLICT",
+    message: "This screen run is too long: open the process again.",
+  });
+  expect(await processRepository(orm).findRun(id)).toBeNull();
+  expect(await run.read(id)).toBeNull();
+  expect((await recordHistory.read(orm, "other_example", recordId, {})).edges).toEqual([]);
+  expect(await run.answer(id, 2, "back")).toMatchObject({
+    screenRun: { id, page: { visit: 3, stepKey: "pick" } },
+  });
 });
 
 test("runs the action once when two submissions answer the same visit", async ({ orm, seed }) => {
