@@ -64,14 +64,14 @@ Changing a job's driver gives the new driver a Journey task, whose page they ans
 - [ ] As Ben, after the reassignment above, Tasks lists "Journey" of type Page about J-1. Its panel shows "Open page" and no "Mark done".
 - [ ] Reassign J-1 back to Samuel: Ben's Journey task is CANCELLED and Samuel has a new one; `manualProcessRun` of the journey's run (`process_runs` where `start_cause` is `started_on_event`) still shows one open visit, journey.
 - [ ] As Ben, `/tasks/<Samuel's task id>/page` shows Page not found.
-- [ ] As Samuel, "Open page" opens `/tasks/<task id>/page` beside the app menu: "Journey" with J-1's reference, its status and date, and Finished and Problem.
+- [ ] As Samuel, "Open page" opens `/tasks/<task id>/page` full screen, as the journey's layout asks, with "Back to Broccoli" and no app menu: "Journey" with J-1's reference, its status and date, and Finished and Problem.
 - [ ] `markTaskDone` on that task in GraphiQL is refused with "Open this task's page to finish it."; the task stays to do.
 - [ ] Finished opens Today. The task is DONE, J-1's status is done, its history has a line by Samuel with cause `PROCESS_RUN_STEP` and ref `<journey run id>/2`, and the run is FINISHED.
 - [ ] Reopening the task's page shows Page not found.
 - [ ] As Ben, reassign J-4 to Samuel, then, as Samuel, press Problem on its Journey: the task is DONE, J-4's status is unchanged and its run FINISHED.
 - [ ] As Ben, reassign J-2 to Samuel, then to None: Samuel's J-2 Journey task is CANCELLED and its run CANCELLED with `cancelled_because_step_assignee_was_removed`.
 - [ ] With two windows, Samuel on J-2's Journey page (reassign it to him again) and Ben on the Reassign page: Ben saves Ben as driver, then Samuel presses Finished: Samuel sees "This page is no longer yours to answer. It may have been answered or given to someone else.", and J-2's status is unchanged.
-- [ ] At 390 px, the Journey page fits the screen, its buttons span the page's width, and the app menu sits above it.
+- [ ] At 390 px, the Journey page fits the screen and its buttons span the page's width.
 
 ## With navigation
 
