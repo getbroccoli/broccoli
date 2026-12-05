@@ -163,7 +163,9 @@ export function EmployeeDirectory() {
         }
         notice={list.error ? errorNotice() : undefined}
         emptyState={
-          search.q ? (
+          search.after ? (
+            <TableState icon={UserCircle} title={t("people.emptyPage.title")} />
+          ) : search.q ? (
             <NoMatchingEmployees query={search.q} onClear={() => list.changeQuery(undefined)} />
           ) : (
             <TableState

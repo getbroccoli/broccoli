@@ -61,7 +61,8 @@ export function useListPage<SortKey extends string, Node>({
     [apply],
   );
 
-  const shown = current ?? previous;
+  // An empty old page cannot say whether the requested page is empty.
+  const shown = current ?? (previous?.edges.length ? previous : undefined);
   // Only the current result continues the current search and sort.
   const endCursor = current?.pageInfo.endCursor;
 
