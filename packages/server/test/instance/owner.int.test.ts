@@ -245,4 +245,8 @@ async function insertOwner(tx: Tx, id = "owner-1") {
   return { user: owner };
 }
 
-const CHOICES = { ...NO_SETUP_INVITES, linkOrigin: "https://broccoli.example.com" };
+const CHOICES = {
+  ...NO_SETUP_INVITES,
+  ownerName: { firstName: "First", lastName: "Last" },
+  linkOrigin: "https://broccoli.example.com",
+};
