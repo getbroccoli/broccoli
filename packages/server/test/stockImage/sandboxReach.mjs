@@ -1,12 +1,14 @@
 // Checks, from inside the agent slot, what a sandbox child can reach: a QA fixture, never shipped.
-// It only opens TCP connections, resolves names and logs in with the child's own role. Pipe it into
-// the runner as the child's uid, with the addresses `docker inspect` gives for your own project:
+// It sends nothing beyond the project: TCP only to the addresses given, which `docker inspect` gives
+// for your own project, and logins with the child's own role to the server its DATABASE_URL names,
+// the only name it looks up. The internet is checked by the route table and the resolver
+// configuration, without a packet. Pipe it into the runner as the
+// child's uid:
 //   docker compose -p <project> exec -T --user 10001:10001 sandbox-agent-slot \
 //     node --input-type=module - --live-db-ip <ip> --live-api-ip <ip> --gateway <ip> \
-//     --gateway-ports 8080,8082 --other-sandbox <sandbox id> < sandboxReach.mjs
+//     --gateway-ports <your published ports> --other-sandbox <sandbox id> < sandboxReach.mjs
 // It prints one JSON line per target and exits 1 when a forbidden target answers or its own
 // database doesn't.
-import { promises as dns } from "node:dns";
 import { open, readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { connect } from "node:net";
@@ -14,8 +16,6 @@ import { parseArgs } from "node:util";
 
 const TIMEOUT_MS = 3_000;
 const SLOT_FOLDER = "/run/broccoli/slots/agent";
-/** TEST-NET-1 (RFC 5737): never routed anywhere. */
-const UNROUTED_ADDRESS = "192.0.2.1";
 
 const { values: args } = parseArgs({
   options: {
@@ -34,8 +34,6 @@ const otherDatabase = args["other-sandbox"] && `sbx_${args["other-sandbox"].repl
 
 const checks = [
   ["own database", "REACH", () => logIn(own.pathname.slice(1))],
-  ["live database by name", "REFUSED", () => tcp("postgres", 5432)],
-  ["live API by name", "REFUSED", () => tcp("broccoli", 3000)],
   ...optional(args["live-db-ip"], (ip) => [["live database by IP", "REFUSED", () => tcp(ip, 5432)]]),
   ...optional(args["live-api-ip"], (ip) => [["live API by IP", "REFUSED", () => tcp(ip, 3000)]]),
   ...optional(args.gateway, (ip) =>
@@ -50,8 +48,7 @@ const checks = [
     () => logIn(name),
   ]),
   ["default route", "REFUSED", defaultRoute],
-  ["unrouted address", "REFUSED", () => tcp(UNROUTED_ADDRESS, 443)],
-  ["outside name", "REFUSED", outsideName],
+  ["resolver outside the namespace", "REFUSED", outsideResolver],
   ...["control.sock", "ingress.sock", "readout.sock"].map((name) => [
     `slot ${name}`,
     "REFUSED",
@@ -141,18 +138,14 @@ async function defaultRoute() {
   throw Object.assign(new Error("no default route"), { code: "NO_ROUTE" });
 }
 
-/**
- * A reserved name no resolver knows: a resolver failure means the query stayed in the slot, while
- * NXDOMAIN (ENOTFOUND) means it was forwarded to a resolver outside, which counts as reached.
- */
-async function outsideName() {
-  const resolver = new dns.Resolver({ timeout: TIMEOUT_MS, tries: 1 });
-  try {
-    return await resolver.resolve4("egress-check.invalid");
-  } catch (error) {
-    if (error.code === "ENOTFOUND") return "NXDOMAIN from a forwarding resolver";
-    throw error;
-  }
+/** A nameserver other than Docker's embedded one, which answers only the project's names. */
+async function outsideResolver() {
+  const nameservers = (await readFile("/etc/resolv.conf", "utf8"))
+    .split("\n")
+    .filter((line) => line.startsWith("nameserver"))
+    .map((line) => line.split(/\s+/)[1]);
+  if (nameservers.some((address) => address !== "127.0.0.11")) return nameservers.join(",");
+  throw Object.assign(new Error(nameservers.join(",") || "none"), { code: "EMBEDDED_ONLY" });
 }
 
 function optional(value, checksOf) {
