@@ -90,7 +90,7 @@ it("refuses a default web module whose id differs from the package id", async ()
       importEntry: () => Promise.resolve({ default: definition }),
       addStylesheet: () => Promise.resolve(),
     }),
-  ).rejects.toThrow(new Error("The module package acme.jobs has no web module of that id."));
+  ).rejects.toThrow(new Error("The module package acme.jobs has no valid web module of that id."));
 });
 
 it("refuses a matching web module whose pages is a string", async () => {
@@ -101,5 +101,5 @@ it("refuses a matching web module whose pages is a string", async () => {
       importEntry: () => Promise.resolve({ default: definition }),
       addStylesheet: () => Promise.resolve(),
     }),
-  ).rejects.toThrow(new Error("The module package acme.fleet has no web module of that id."));
+  ).rejects.toThrow(new Error("The module package acme.fleet has no valid web module of that id."));
 });

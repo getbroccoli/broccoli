@@ -173,3 +173,4 @@ export {
 } from "./exampleFieldProcesses";
 export { adminWith, readSelf, salary, salaryRead, salaryServices } from "./salaryServices";
 export { fleetJobs, fleetTest } from "./fleet";
+export { archiveWithWebSdk, digestOf, loadFolders } from "./modulePackageFiles";

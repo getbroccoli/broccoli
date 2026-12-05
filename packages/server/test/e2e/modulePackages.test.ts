@@ -1,9 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   existsSync,
+  mkdtempDisposableSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -12,7 +11,7 @@ import {
 } from "node:fs";
 import { get, type IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { gzipSync, gunzipSync } from "node:zlib";
 
 import { sql } from "drizzle-orm";
@@ -26,12 +25,16 @@ import { fleetModule } from "@broccoli/module-fleet";
 import { buildFleetPackage } from "@broccoli/module-fleet/testing";
 
 import {
+  archiveWithWebSdk,
   connectDatabase,
   createLogger,
   databaseFor,
+  digestOf,
   expect,
+  loadFolders,
   optionalModules,
   signInEmployee,
+  startTestBroccoliServer,
   test,
   TestEnv,
 } from "#test/support";
@@ -227,7 +230,8 @@ describe("with Fleet selected in the web app", () => {
 
   afterAll(() => env?.stop());
 
-  test.each(["/", "/index.html", "/people/123"])("lists Fleet in the HTML at %s", async (path) => {
+  const shellPaths = ["/", "/index.html", "/%69ndex.html", "/people/123"];
+  test.each(shellPaths)("lists Fleet in the HTML at %s", async (path) => {
     const response = await fetch(env.url + path);
 
     expect(response.status).toBe(200);
@@ -235,8 +239,7 @@ describe("with Fleet selected in the web app", () => {
     const entry = `${prefix}/web/index.js`;
     const stylesheet = `${prefix}/web/styles.css`;
     const json = JSON.stringify([{ id: "acme.fleet", entry, stylesheet }]);
-    const content = json.replaceAll('"', "&quot;");
-    const meta = `<meta name="broccoli-module-packages" content="${content}">`;
+    const meta = `<meta name="broccoli-module-packages" content="${json.replaceAll('"', "&quot;")}">`;
     expect(await response.text()).toBe(shell.replace("</head>", meta + "</head>"));
   });
 
@@ -280,9 +283,10 @@ describe("with Fleet selected in the web app", () => {
     ["the server entry", "server/index.mjs"],
     ["a migration", "drizzle/0000_fleet.sql"],
     ["the package manifest", "broccoli-module.json"],
+    ["a malformed percent escape", "web/%E0%A4%A.js"],
     ["an encoded slash", "web%2Findex.js"],
     ["an encoded parent segment", "web/%2E%2E/broccoli-module.json"],
-  ])("returns a non-HTML 404 for %s", async (_, file) => {
+  ])("returns a plain-text 404 for %s", async (_, file) => {
     // Pass the path directly so the HTTP client preserves the encoded segments.
     const path = `${prefix}/${file}`;
     const response = await new Promise<IncomingMessage>((resolve, reject) => {
@@ -291,7 +295,7 @@ describe("with Fleet selected in the web app", () => {
     response.resume();
 
     expect(response.statusCode).toBe(404);
-    expect(response.headers["content-type"] ?? "").not.toContain("text/html");
+    expect(response.headers["content-type"]).toMatch(/^text\/plain\b/);
   });
 
   test("returns a non-HTML 404 for an unknown package digest", async () => {
@@ -300,6 +304,23 @@ describe("with Fleet selected in the web app", () => {
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type") ?? "").not.toContain("text/html");
   });
+});
+
+test("serves the Fleet entry from a relative data directory", async ({ orm, databaseUrl }) => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "fleet-data-"));
+  const fileId = await files.storeFile(orm, { content: bytes, mimeType });
+  const server = await startTestBroccoliServer(databaseUrl, {
+    dataDir: relative(process.cwd(), folder.path),
+    modulePackages: [fleetPackage(fileId)],
+  });
+  try {
+    const response = await fetch(`${server.url}${prefix}/web/index.js`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/^text\/javascript\b/);
+  } finally {
+    await server.stop();
+  }
 });
 
 test("returns 404 for the Fleet entry when Fleet is not selected", async ({ env }) => {
@@ -313,16 +334,7 @@ test("returns 404 for the Fleet entry when Fleet is not selected", async ({ env 
 });
 
 test("refuses an incompatible Fleet web SDK range and removes its staging", async ({ env }) => {
-  const manifest = new URL("../../../module-fleet/broccoli-module.json", import.meta.url);
-  const original = readFileSync(manifest, "utf8");
-  let incompatible: Buffer;
-  try {
-    writeFileSync(manifest, JSON.stringify({ ...JSON.parse(original), webSdk: "^9.0.0" }));
-    incompatible = readFileSync(buildFleetPackage().path);
-  } finally {
-    writeFileSync(manifest, original);
-    buildFleetPackage();
-  }
+  const incompatible = archiveWithWebSdk(bytes, env.dataDir, "^9.0.0");
   const fileId = await files.storeFile(databaseFor(env), { content: incompatible, mimeType });
   const digest = digestOf(incompatible);
 
@@ -340,10 +352,6 @@ function fleetPackage(fileId: string) {
   return { moduleId: fleetModule.id, version: fleetModule.version, digest: built.digest, fileId };
 }
 
-function digestOf(content: Buffer) {
-  return `sha256:${createHash("sha256").update(content).digest("hex")}`;
-}
-
 function packageLoader(
   readFile: (id: string) => Promise<Buffer | null> = () => Promise.resolve(bytes),
 ) {
@@ -353,12 +361,4 @@ function packageLoader(
     loader: createModulePackageLoader({ dataDir, readFile, logger: createLogger("silent") }),
     dataDir,
   };
-}
-
-function loadFolders(dataDir: string) {
-  const parent = join(dataDir, "module-packages");
-  if (!existsSync(parent)) return [];
-  return readdirSync(parent)
-    .filter((name) => name.startsWith("load-"))
-    .map((name) => join(parent, name));
 }
