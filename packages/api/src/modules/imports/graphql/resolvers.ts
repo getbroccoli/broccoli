@@ -25,6 +25,14 @@ export function createResolvers(services: ImportServices): Resolvers {
     Mutation: {
       imports: () => ({}),
     },
+    Setup: {
+      approvedPeople: async (setup, _args, context) => {
+        const security = context.security;
+        if (!security || !isApprovedImport(setup)) return 0;
+        if (!security.isSetupHolder && !security.can("MANAGE_WORKSPACE")) return 0;
+        return (await services.reads.readReview(security)).readyEmployees.length;
+      },
+    },
     ImportsMutations: importMutationResolvers(services),
     Import: {
       id: () => "import",
@@ -90,4 +98,9 @@ export function createResolvers(services: ImportServices): Resolvers {
     ...importEmployeeResolvers(loaders),
     ImportCheck: importCheckResolvers(loaders),
   };
+}
+
+/** Setup past the import step, so Approve made the import the company's people. */
+function isApprovedImport(setup: { step: string }): boolean {
+  return setup.step === "OWNER" || setup.step === "READY";
 }

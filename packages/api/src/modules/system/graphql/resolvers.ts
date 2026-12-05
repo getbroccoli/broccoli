@@ -57,6 +57,20 @@ const AI_SOURCE_INPUTS = {
   EXTERNAL_AGENT: "external_agent",
 } as const;
 
+/**
+ * The `Setup` object as core reads it. Modules add fields to the type and resolve them, so this
+ * holds only what core itself returns.
+ */
+export interface SetupView {
+  id: string;
+  step: (typeof STEPS)[keyof typeof STEPS];
+  mode: (typeof MODES)[keyof typeof MODES];
+  holder: (typeof HOLDERS)[keyof typeof HOLDERS];
+  demoExpiresAt: Date | null;
+  ownerSignInMethod: (typeof OWNER_SIGN_IN_METHODS)[keyof typeof OWNER_SIGN_IN_METHODS] | null;
+  passwordResetByEmail: boolean;
+}
+
 export function createResolvers(
   {
     orm,
@@ -105,9 +119,11 @@ export function createResolvers(
       completeSetup: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["SetupCompletePayload"]>(async () => {
           const actor = context.getActor();
-          const { ownerEmployeeKey, inviteAudience, inviteNote, ...moduleChoices } = input ?? {};
+          const { ownerEmployeeKey, ownerName, inviteAudience, inviteNote, ...moduleChoices } =
+            input ?? {};
           const invites = await system.completeSetup(actor, {
             ownerEmployeeKey: ownerEmployeeKey ?? null,
+            ownerName: ownerName ?? null,
             inviteAudience: SETUP_INVITE_AUDIENCE_INPUTS[inviteAudience ?? "ONLY_ADMINS"],
             inviteNote: inviteNote ?? null,
             moduleChoices,
@@ -151,7 +167,11 @@ export function createResolvers(
 }
 
 /** The `Setup` object for `security`, as `Query.setup` and every setup payload return it. */
-export async function readSetupView(orm: Orm, mode: Mode, security: SecurityContext | null) {
+export async function readSetupView(
+  orm: Orm,
+  mode: Mode,
+  security: SecurityContext | null,
+): Promise<SetupView> {
   const { step, demoExpiresAt, ownerSignInMethod, mailSource, assignment } =
     await instances.readInstance(orm);
   return {

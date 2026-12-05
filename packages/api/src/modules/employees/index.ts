@@ -58,7 +58,7 @@ export {
   createPeopleAdapter,
   createWorkingCalendarsAdapter,
 } from "./adapters";
-export { employeeFieldErrors, parseEmployeeField } from "./domain";
+export { employeeFieldErrors, parseEmployeeField, parseNewEmployee } from "./domain";
 
 // Public types.
 export type {
@@ -75,6 +75,7 @@ export type {
   EmployeeWorkingPatternService,
   LocationService,
   OwnWorkingWeekService,
+  SentInvite,
   TermsOverview,
 } from "./app";
 export type { EmployeeOrder, EmployeeOrderField, NewEmployee, NewEmployeeInput } from "./domain";

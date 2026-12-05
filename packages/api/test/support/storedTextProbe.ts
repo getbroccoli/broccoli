@@ -174,6 +174,7 @@ export async function storedTextProbe(
       act: async () => {
         const invites = await system.completeSetup(owner, {
           ownerEmployeeKey: null,
+          ownerName: null,
           inviteAudience: "everyone",
           inviteNote: value,
           moduleChoices: {},

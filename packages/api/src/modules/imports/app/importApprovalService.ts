@@ -5,6 +5,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import {
   type AddApprovedPeople,
+  createOwnerService,
   createSetupStepService,
   type SetupFinish,
   type SetupInvite,
@@ -13,6 +14,8 @@ import {
   createEmployeeSetupService,
   type EmployeeInviteService,
   type ImportedEmployees,
+  parseNewEmployee,
+  type SentInvite,
 } from "../../employees";
 import { lockImport } from "../db";
 import { isReading, setupInvitees, toNewEmployeeInput } from "../domain";
@@ -21,6 +24,7 @@ import { requireImportAccess } from "./requireImportAccess";
 
 const setupSteps = createSetupStepService();
 const employeeSetup = createEmployeeSetupService();
+const owners = createOwnerService();
 
 /** What adding the approved people did, published once it commits. */
 export interface AddedPeople extends ImportedEmployees {
@@ -80,6 +84,7 @@ export function createImportApprovalService({
   return {
     async approveImport(ctx, version) {
       requireImportAccess(ctx);
+      let peopleCount = 0;
       try {
         const approved = await transact(async (tx) => {
           // The step move locks the instance row, so a concurrent Approve waits and then finds
@@ -91,12 +96,17 @@ export function createImportApprovalService({
           if (isReading(await imports.listSources())) {
             throw new ApplicationError("CONFLICT", "Files are still being read.");
           }
-          if ((await readImportReview(ctx, tx)).version !== version) {
+          const review = await readImportReview(ctx, tx);
+          if (review.version !== version) {
             throw new ApplicationError("CONFLICT", "Your people changed while you were reviewing.");
           }
+          peopleCount = review.readyEmployees.length;
           return true;
         });
-        logger.info({ userId: ctx.user?.userId, approved }, "Import approval finished");
+        logger.info(
+          { userId: ctx.user?.userId, approved, peopleCount },
+          "Import approval finished",
+        );
       } catch (error) {
         logger.warn(
           {
@@ -115,7 +125,10 @@ export function createImportApprovalService({
       for (const employee of selected) {
         logger.info(employee, "Selected an import employee");
       }
-      if (ownerEmployeeId) {
+      // With no import employees, the only employee added is the setup owner's.
+      if (selected.length === 0 && ownerEmployeeId) {
+        logger.info({ employeeId: ownerEmployeeId }, "Added the setup owner as an employee");
+      } else if (ownerEmployeeId) {
         logger.info({ employeeId: ownerEmployeeId }, "Linked the owner to their employee");
       }
       if (invitedEmployeeIds.length > 0) {
@@ -156,6 +169,9 @@ async function addApprovedPeople(
   await lockImport(tx);
   const review = await readImportReview(ctx, tx);
   const { readyEmployees, managers } = review;
+  if (review.employeeCount === 0) {
+    return addOwnerAsEmployee(invites, ctx, tx, finish, applyChoices);
+  }
   // Locations already have their terms when the new people join them.
   for (const apply of applyChoices) await apply(ctx, tx);
   const { idsByEmail, ...counts } = await createApprovedEmployees(ctx, tx, review, finish);
@@ -169,15 +185,12 @@ async function addApprovedPeople(
     finish.ownerEmployeeKey,
     finish.ownerEmail,
   );
-  const sent = await invites.sendAtSetup(
+  const sent = await sendInvites(
+    invites,
     ctx,
     tx,
-    {
-      employeeIds: invitees.flatMap((employee) => idOf(employee) ?? []),
-      note: finish.inviteNote,
-      invitedByUserId: finish.ownerUserId,
-    },
-    finish.linkOrigin,
+    finish,
+    invitees.flatMap((employee) => idOf(employee) ?? []),
   );
   tx.publish("imports.people_added", {
     ...counts,
@@ -188,6 +201,71 @@ async function addApprovedPeople(
     ownerEmployeeId: (owner && idOf(owner)) ?? null,
     invitedEmployeeIds: sent.map(({ employee }) => employee.id),
   });
+  return toSetupInvites(sent);
+}
+
+/**
+ * Adds the setup owner as the company's only employee when the approved import has no people, on
+ * the default terms, with the name they gave and the owner's user; applying the modules' choices
+ * after them puts them in the choices' terms, such as their allowance.
+ */
+async function addOwnerAsEmployee(
+  invites: SetupInvites,
+  ctx: SecurityContext,
+  tx: Tx,
+  finish: SetupFinish,
+  applyChoices: readonly ((ctx: SecurityContext, tx: Tx) => Promise<void>)[],
+): Promise<SetupInvite[]> {
+  const owner = parseOwner(finish);
+  const { idsByEmail, ...counts } = await employeeSetup.createImportedEmployees(
+    ctx,
+    tx,
+    [{ ...owner, userId: finish.ownerUserId }],
+    { kind: "ADDED_AS_OWNER_AT_SETUP" },
+  );
+  const ownerEmployeeId = idsByEmail.get(owner.email) ?? null;
+  await owners.setUserName(tx, finish.ownerUserId, `${owner.firstName} ${owner.lastName}`);
+  for (const apply of applyChoices) await apply(ctx, tx);
+  const sent = await sendInvites(invites, ctx, tx, finish, []);
+  tx.publish("imports.people_added", {
+    ...counts,
+    selected: [],
+    ownerEmployeeId,
+    invitedEmployeeIds: sent.map(({ employee }) => employee.id),
+  });
+  return toSetupInvites(sent);
+}
+
+/** The owner's employee, named on the last setup page; refused without a name. */
+function parseOwner(finish: SetupFinish) {
+  if (!finish.ownerName) {
+    throw invalidInput([{ field: "ownerName", code: "required" }]);
+  }
+  return parseNewEmployee({
+    firstName: finish.ownerName.firstName,
+    lastName: finish.ownerName.lastName,
+    email: finish.ownerEmail,
+  });
+}
+
+/** Sends the setup invites to these employees; none when the list is empty, as for a fresh company. */
+function sendInvites(
+  invites: SetupInvites,
+  ctx: SecurityContext,
+  tx: Tx,
+  finish: SetupFinish,
+  employeeIds: string[],
+): Promise<SentInvite[]> {
+  return invites.sendAtSetup(
+    ctx,
+    tx,
+    { employeeIds, note: finish.inviteNote, invitedByUserId: finish.ownerUserId },
+    finish.linkOrigin,
+  );
+}
+
+/** The invites as setup answers them: each person's name and the link only in this answer. */
+function toSetupInvites(sent: readonly SentInvite[]): SetupInvite[] {
   return sent.map(({ employee, expiresAt, link }) => ({
     employeeId: employee.id,
     name: `${employee.firstName} ${employee.lastName}`,
