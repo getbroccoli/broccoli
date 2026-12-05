@@ -5,7 +5,15 @@ import type { SecretBox } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
 import { sandboxRepository } from "../db";
-import type { SandboxBuild, SandboxRunFailure, SandboxRunState, SandboxSlot } from "../domain";
+import {
+  isOwnSite,
+  runHostOrigin,
+  type SandboxBuild,
+  type SandboxRunFailure,
+  type SandboxRunState,
+  type SandboxSlot,
+  type SitePolicy,
+} from "../domain";
 import type { SandboxDatabases } from "../ports";
 import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 import type { SandboxService } from "./sandboxService";
@@ -39,6 +47,17 @@ export interface ClaimedRun {
   name: string;
   build: SandboxBuild;
   credential: string;
+  /** The run's own origin, from configuration and the run id; null serves it on the slot port. */
+  origin: string | null;
+  /** True only when `origin` is a site of its own. */
+  ownSite: boolean;
+}
+
+/** The slot's run hosts: `runUrl` is `https://*.<parent>`, each run's host a site apart from live's. */
+export interface RunHosts {
+  runUrl: string;
+  liveUrl: string;
+  sites: SitePolicy;
 }
 
 export function createSlotControlService({
@@ -48,6 +67,7 @@ export function createSlotControlService({
   databases,
   sandboxes,
   logger,
+  runHosts,
 }: {
   orm: Orm;
   transact: Transact;
@@ -55,6 +75,8 @@ export function createSlotControlService({
   databases: SandboxDatabases;
   sandboxes: Pick<SandboxService, "end">;
   logger: Logger;
+  /** Unset serves every run on the slot port. */
+  runHosts?: RunHosts;
 }): SlotControlService {
   const runs = sandboxRepository(orm);
   const runOf = (ctx: SecurityContext, credential: string) => {
@@ -71,12 +93,23 @@ export function createSlotControlService({
         return null;
       }
       const { run, sandbox } = claimed;
+      const origin = runHosts ? runHostOrigin(runHosts.runUrl, run.id) : null;
+      if (origin !== null && !isOwnSite(origin, runHosts!.liveUrl, runHosts!.sites)) {
+        logger.warn(
+          { runId: run.id, failure: "START_FAILED" },
+          "Sandbox run host isn't a site of its own",
+        );
+        await sandboxes.end(PrincipalSecurityContext.system(), { runId: run.id, reason: "FAILED" });
+        return null;
+      }
       return {
         id: run.id,
         sandboxId: sandbox.id,
         name: sandbox.name,
         build: run.build,
         credential,
+        origin,
+        ownSite: origin !== null,
       };
     },
 

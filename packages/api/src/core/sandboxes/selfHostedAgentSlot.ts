@@ -17,7 +17,7 @@ import {
   type SandboxReadoutService,
   sandboxJobs,
 } from "./app";
-import { AGENT_SLOT_PORT } from "./domain";
+import { AGENT_SLOT_PORT, PUBLIC_SUFFIX_SITES } from "./domain";
 import {
   type SlotIngress,
   startSlotControl,
@@ -35,9 +35,15 @@ export function selfHostedAgentSlot({
   slotFolder,
   release,
   prepareCommand,
+  runUrl,
+  publicUrl,
   port = AGENT_SLOT_PORT,
 }: {
   slotFolder: string;
+  /** `https://*.<parent>`: each run's own host; unset opens runs on the slot port. */
+  runUrl?: string;
+  /** Live's configured address, which a run URL needs. */
+  publicUrl?: string;
   /** Live's release, which every new sandbox runs. */
   release: string;
   /** Runs prepare, the release's own entry, in a process of its own. */
@@ -59,8 +65,18 @@ export function selfHostedAgentSlot({
       release,
       databases,
       prepareLauncher: createProcessPrepareLauncher({ command: prepareCommand }),
+      runUrl,
     });
-    const control = createSlotControlService({ ...core, databases, sandboxes });
+    const control = createSlotControlService({
+      ...core,
+      databases,
+      sandboxes,
+      // Startup refuses a run URL without live's address.
+      runHosts:
+        runUrl === undefined
+          ? undefined
+          : { runUrl, liveUrl: publicUrl!, sites: PUBLIC_SUFFIX_SITES },
+    });
     // Opens the runner's socket only per read, so live starts and serves without a runner.
     const agentReadout = unixSocketReadoutTransport(join(slotFolder, "readout.sock"), () =>
       readSlotCredential(slotFolder),

@@ -18,6 +18,7 @@ export { createModules, type OptionalModule, type OptionalModuleDependencies } f
 export { createModulePackageLoader, ModulePackageRefused } from "./modules/modulePackages";
 export {
   createSandboxService,
+  importMapHash,
   readRunnerHealth,
   selfHostedAgentSlot,
   selfHostedSandboxDatabases,

@@ -7,7 +7,7 @@ import type { Logger } from "@broccoli/sdk";
 
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE } from "../../db";
 import type { ClaimedRun } from "../app";
-import type { SandboxRunFailure } from "../domain";
+import type { SandboxRunFailure, SandboxSlot } from "../domain";
 import type { ControlRequest, ControlTransport } from "../http";
 import { startChildIngress } from "./childIngress";
 import { type ChildExit, type ChildLauncher, childEnvironment } from "./childLauncher";
@@ -27,6 +27,9 @@ const HEARTBEAT_INTERVAL_MS = 5_000;
 const READY_POLL_MS = 500;
 
 export interface SlotRunnerOptions {
+  slot: SandboxSlot;
+  /** The web shell's import map hash, which every page's policy allows. */
+  importMapHash: string;
   /** Holds `slot-credential` (created 0640 if missing), `ingress.sock` and `readout.sock` (0660). */
   slotFolder: string;
   /** One folder per run, `<runsFolder>/<runId>`, with `secrets/encryption-key` 0600. */
@@ -99,6 +102,7 @@ export async function startSlotRunner(
     const folder = await createRunFolder(runsFolder, run.id, sandboxKey, launcher);
     return launcher.start(
       childEnvironment(run, {
+        slot: options.slot,
         databaseUrl,
         folder,
         childPort,
@@ -145,7 +149,14 @@ export async function startSlotRunner(
     const end = await superviseChild({
       run,
       serving,
-      openIngress: () => ingress.open(),
+      openIngress: () =>
+        ingress.open({
+          slot: options.slot,
+          runId: run.id,
+          origin: run.origin,
+          ownSite: run.ownSite,
+          importMapHash: options.importMapHash,
+        }),
       endOf: () => watched.end,
       ended: watched.signal,
       send,

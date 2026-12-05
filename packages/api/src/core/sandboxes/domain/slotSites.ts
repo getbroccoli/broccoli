@@ -1,0 +1,87 @@
+import { parse } from "tldts";
+
+/** How a host's site is decided: its registrable domain under the Public Suffix List. */
+export interface SitePolicy {
+  parse(host: string): { domain: string | null; publicSuffix: string | null; isPrivate: boolean };
+}
+
+/**
+ * The installed Public Suffix List, private section included, as browsers decide sites. Production
+ * always uses it; only tests pass another policy.
+ */
+export const PUBLIC_SUFFIX_SITES: SitePolicy = {
+  parse: (host) => {
+    const { domain, publicSuffix, isPrivate } = parse(host, { allowPrivateDomains: true });
+    return { domain, publicSuffix, isPrivate: isPrivate === true };
+  },
+};
+
+/** A host's site: its registrable domain, or the host itself for `localhost` or an IP. */
+export function siteOf(host: string, policy: SitePolicy): string {
+  return policy.parse(host).domain ?? host;
+}
+
+/**
+ * Why a slot's run URL can't be used, or null when it is `https://*.<parent>[:port]` under a
+ * private public suffix apart from live's host; `normalized` is the form to keep.
+ */
+export function readRunUrl(
+  value: string,
+  liveUrl: string | undefined,
+  policy: SitePolicy,
+): { normalized: string } | { problem: string } {
+  const url = URL.parse(value);
+  if (!url) {
+    return { problem: "Must be a URL such as https://*.acme-sandbox.example" };
+  }
+  if (url.protocol !== "https:") {
+    return { problem: "Must be https" };
+  }
+  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    return { problem: "Must have no user, path, query or fragment" };
+  }
+  const parent = url.hostname.startsWith("*.") ? url.hostname.slice(2) : "";
+  if (parent === "" || parent.includes("*")) {
+    return { problem: "Must start with *. followed by a name without *" };
+  }
+  const sample = `${SAMPLE_RUN_ID}.${parent}`;
+  if (sample.length > MAX_HOST_LENGTH) {
+    return { problem: "The name after *. is too long for a run host" };
+  }
+  const { domain, publicSuffix, isPrivate } = policy.parse(sample);
+  if (!isPrivate || publicSuffix !== parent || domain !== sample) {
+    return {
+      problem: `${parent} isn't a private public suffix, so runs would share one site`,
+    };
+  }
+  if (liveUrl === undefined) {
+    return { problem: "Needs SELF_HOSTED_PUBLIC_URL" };
+  }
+  if (overlaps(new URL(liveUrl).hostname, parent)) {
+    return { problem: "Must not contain live's host or lie under it" };
+  }
+  return { normalized: url.origin };
+}
+
+/** The run's own origin: its id as the first label under the slot's normalized run URL. */
+export function runHostOrigin(runUrl: string, runId: string): string {
+  return runUrl.replace("://*.", `://${runId}.`);
+}
+
+/** Whether the run's host is a site of its own, apart from live's site. */
+export function isOwnSite(origin: string, liveUrl: string, policy: SitePolicy): boolean {
+  const host = new URL(origin).hostname;
+  const site = siteOf(host, policy);
+  return site === host && site !== siteOf(new URL(liveUrl).hostname, policy);
+}
+
+/** A run id of the longest form, to check the run hosts a parent gives. */
+const SAMPLE_RUN_ID = "00000000-0000-4000-8000-000000000000";
+
+/** The longest DNS name. */
+const MAX_HOST_LENGTH = 253;
+
+/** Whether either host is the other or lies under it. */
+function overlaps(host: string, parent: string): boolean {
+  return host === parent || host.endsWith(`.${parent}`) || parent.endsWith(`.${host}`);
+}

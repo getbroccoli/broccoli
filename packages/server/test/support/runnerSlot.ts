@@ -16,6 +16,9 @@ import { sandboxControlSocket } from "./sandboxControlSocket";
 import { sandboxCommand, sandboxGraphql, sandboxSignIn, tempSandboxFolder } from "./sandboxHost";
 import { processGroupChildLauncher } from "./processGroupChildLauncher";
 
+/** The import map hash the test runner's page policy allows. */
+export const TEST_IMPORT_MAP_HASH = "dGVzdC1pbXBvcnQtbWFw";
+
 export async function runnerSlot(live: SandboxLive) {
   const root = await tempSandboxFolder();
   const channel = await sandboxControlSocket(live, root);
@@ -29,6 +32,8 @@ export async function runnerSlot(live: SandboxLive) {
   });
   const childPort = await freePort();
   const options = {
+    slot: "AGENT" as const,
+    importMapHash: TEST_IMPORT_MAP_HASH,
     slotFolder: root,
     runsFolder,
     statusFile,

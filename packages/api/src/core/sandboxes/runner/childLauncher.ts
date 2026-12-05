@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Readable } from "node:stream";
 
 import type { ClaimedRun } from "../app";
+import type { SandboxSlot } from "../domain";
 
 /** The uid and gid every sandbox child runs as: no passwd entry, no supplementary groups. */
 export const SANDBOX_CHILD_UID = 10001;
@@ -66,18 +67,20 @@ export function uidChildLauncher(command: readonly string[]): ChildLauncher {
 }
 
 /**
- * The child's whole environment: its run, its database and folder, its port, the token its
- * runner reads its mail with, and `extra`.
+ * The child's whole environment: its run and slot, its database and folder, its port, the token
+ * its runner reads its mail with, and `extra`.
  */
 export function childEnvironment(
   run: ClaimedRun,
   {
+    slot,
     databaseUrl,
     folder,
     childPort,
     readoutToken,
     extra,
   }: {
+    slot: SandboxSlot;
     databaseUrl: string;
     folder: string;
     childPort: number;
@@ -94,6 +97,8 @@ export function childEnvironment(
     SANDBOX_READOUT_TOKEN: readoutToken,
     SANDBOX_NAME: run.name,
     SANDBOX_RELEASE: run.build.release,
+    SANDBOX_SLOT: slot,
+    ...(run.origin === null ? {} : { SANDBOX_PUBLIC_URL: run.origin }),
     DATABASE_URL: databaseUrl,
     DATA_DIR: folder,
     PORT: String(childPort),

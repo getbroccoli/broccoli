@@ -17,6 +17,8 @@ declare module "@broccoli/sdk/jobs" {
     "sandboxes.prepareRun": { runId: string };
     /** Stops the sandbox's role from logging in once no run of it is live. */
     "sandboxes.endLogin": { sandboxId: string };
+    /** Ends each released run whose sandbox database is above the size limit. */
+    "sandboxes.checkSizes": Record<never, never>;
   }
 }
 

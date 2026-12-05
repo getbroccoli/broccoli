@@ -47,6 +47,8 @@ export interface TestBroccoliServerOptions {
     name: string;
     release: string;
     clock?: () => Date;
+    /** The run's own HTTPS origin; unset serves it on the slot port. */
+    publicUrl?: string;
   };
   publicUrl?: string;
   brandLookupUrl?: string | null;
@@ -92,6 +94,8 @@ export async function startTestBroccoliServer(
         readoutToken: sandbox.readoutToken,
         name: sandbox.name,
         release: sandbox.release,
+        slot: "AGENT",
+        publicUrl: sandbox.publicUrl,
       }
     : managed
       ? {

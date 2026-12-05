@@ -1,5 +1,6 @@
 // Public values.
 export {
+  configuredCandidateAdmission,
   createPostgresSandboxDatabases,
   createProcessPrepareLauncher,
   selfHostedSandboxDatabases,
@@ -21,6 +22,7 @@ export { selfHostedAgentSlot } from "./selfHostedAgentSlot";
 export {
   AGENT_SLOT_PORT,
   buildDigest,
+  importMapHash,
   MAX_SANDBOX_TICKET_LENGTH,
   readSandboxTicket,
   SANDBOX_END_REASONS,
@@ -37,6 +39,7 @@ export {
 // Public types.
 export type {
   ClaimedRun,
+  RunHosts,
   SandboxReadoutRefusal,
   SandboxReadoutService,
   SandboxService,
@@ -58,6 +61,7 @@ export type {
 } from "./domain";
 export type { ControlRequest, ControlTransport } from "./http";
 export type {
+  CandidateAdmission,
   PrepareExit,
   PrepareLauncher,
   ReadoutTransport,

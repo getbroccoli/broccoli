@@ -1,12 +1,26 @@
 // Public values.
 export {
+  SANDBOX_DATABASE_SIZE_LIMIT,
   SANDBOX_END_REASONS,
   SANDBOX_RUN_FAILURES,
   SANDBOX_RUN_STATES,
   SANDBOX_SLOTS,
   STARTING_DATA,
 } from "./sandboxValues";
-export { keepSandboxCookies, SANDBOX_COOKIE_PREFIX, setsSandboxCookie } from "./sandboxCookies";
+export {
+  admitRequest,
+  childAnswerHeaders,
+  contentSecurityPolicy,
+  importMapHash,
+  policyHeaders,
+} from "./browserAdmission";
+export {
+  earlierRunCookieExpiries,
+  keepRunCookies,
+  SANDBOX_COOKIE_PREFIX,
+  sandboxCookiePrefix,
+  setsRunCookie,
+} from "./sandboxCookies";
 export { inertText } from "./inertText";
 export {
   fitMailPage,
@@ -30,7 +44,14 @@ export {
   readMailQuery,
   utf8Prefix,
 } from "./sandboxReadout";
-export { AGENT_SLOT_PORT, buildDigest, sandboxDatabaseName, slotOrigin } from "./sandboxNames";
+export {
+  AGENT_SLOT_PORT,
+  buildDigest,
+  runOrigin,
+  sandboxDatabaseName,
+  slotOrigin,
+} from "./sandboxNames";
+export { isOwnSite, PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin, siteOf } from "./slotSites";
 export {
   MAX_SANDBOX_TICKET_LENGTH,
   readSandboxTicket,
@@ -57,3 +78,5 @@ export type {
   MailQuery,
 } from "./sandboxReadout";
 export type { SandboxTicket } from "./sandboxTicket";
+export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
+export type { SitePolicy } from "./slotSites";

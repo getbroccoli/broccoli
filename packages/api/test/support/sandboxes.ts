@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { PgBoss } from "pg-boss";
 import { inject, onTestFinished } from "vitest";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
@@ -48,6 +49,7 @@ export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabase
   const url = new URL(databaseServerUrl);
   const databases = createPostgresSandboxDatabases({
     server: { host: url.hostname, port: Number(url.port || 5432) },
+    dataFolder: tmpdir(),
     admin: () =>
       Promise.resolve({
         user: decodeURIComponent(url.username),
@@ -111,6 +113,7 @@ async function sandboxJobQueue(databaseUrl: string) {
   try {
     await setup.createQueue("sandboxes.prepareRun");
     await setup.createQueue("sandboxes.endLogin");
+    await setup.createQueue("sandboxes.checkSizes");
   } finally {
     await setup.stop();
   }

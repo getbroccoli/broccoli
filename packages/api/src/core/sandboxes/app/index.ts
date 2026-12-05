@@ -11,4 +11,4 @@ export { createSlotControlService } from "./slotControlService";
 // Public types.
 export type { SandboxReadoutRefusal, SandboxReadoutService } from "./sandboxReadoutService";
 export type { SandboxService } from "./sandboxService";
-export type { ClaimedRun, SlotControlService } from "./slotControlService";
+export type { ClaimedRun, RunHosts, SlotControlService } from "./slotControlService";

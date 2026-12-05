@@ -1,6 +1,13 @@
 import { z } from "zod";
 
 import { parseOrigin } from "../utils";
+import {
+  PUBLIC_SUFFIX_SITES,
+  readRunUrl,
+  SANDBOX_SLOTS,
+  type SandboxSlot,
+  type SitePolicy,
+} from "./sandboxes/domain";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
@@ -23,6 +30,11 @@ export interface SelfHostedDeployment {
   publicUrl?: string;
   /** The agent slot's socket folder Compose shares with its runner; unset serves no slot. */
   agentSlotFolder?: string;
+  /**
+   * `https://*.<parent>[:port]`: each agent-slot run gets the host `<run id>.<parent>`, a site of
+   * its own, which candidate packages need. Unset opens runs on the slot port.
+   */
+  agentSandboxRunUrl?: string;
 }
 
 /** The public accounts service; dev and tests point `MANAGED_ACCOUNTS_URL` elsewhere. */
@@ -49,6 +61,9 @@ export interface SandboxDeployment {
   name: string;
   /** The release this sandbox runs, shown on its banner. */
   release: string;
+  slot: SandboxSlot;
+  /** The run's own HTTPS origin; unset takes it from each request on the slot port. */
+  publicUrl?: string;
 }
 
 export interface Env {
@@ -99,6 +114,7 @@ const SANDBOX_VARIABLES = [
   "SANDBOX_READOUT_TOKEN",
   "SANDBOX_NAME",
   "SANDBOX_RELEASE",
+  "SANDBOX_SLOT",
 ] as const;
 
 /** Integrations a sandbox never reaches, so their development defaults never apply to it. */
@@ -118,6 +134,7 @@ const variablesSchema = z.object({
   DATA_DIR: z.preprocess(blankAsUnset, z.string().default("/data")),
   SELF_HOSTED_PUBLIC_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   SELF_HOSTED_AGENT_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
+  SELF_HOSTED_AGENT_SANDBOX_RUN_URL: z.preprocess(blankAsUnset, z.string().optional()),
   BROCCOLI_AI_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   MANAGED_INSTANCE_ID: z.preprocess(blankAsUnset, z.string().optional()),
   MANAGED_ACCOUNTS_URL: z.preprocess(blankAsUnset, z.string().optional()),
@@ -130,63 +147,75 @@ const variablesSchema = z.object({
   SANDBOX_READOUT_TOKEN: z.preprocess(blankAsUnset, z.string().optional()),
   SANDBOX_NAME: z.preprocess(blankAsUnset, z.string().optional()),
   SANDBOX_RELEASE: z.preprocess(blankAsUnset, z.string().optional()),
+  SANDBOX_SLOT: z.preprocess(blankAsUnset, z.enum(SANDBOX_SLOTS).optional()),
+  SANDBOX_PUBLIC_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https$/ }).optional()),
 });
 
-const envSchema = variablesSchema
-  // Each mode refuses the other's variables, so no setting has two sources.
-  .superRefine((variables, context) => {
-    const refuse = (name: string, message: string) =>
-      context.addIssue({ code: "custom", path: [name], message });
-    const refuseSet = (names: readonly (keyof typeof variables)[], message: string) => {
-      for (const name of names) {
-        if (variables[name] !== undefined) refuse(name, message);
+const envSchema = (sites: SitePolicy) =>
+  variablesSchema
+    // Each mode refuses the other's variables, so no setting has two sources.
+    .superRefine((variables, context) => {
+      const refuse = (name: string, message: string) =>
+        context.addIssue({ code: "custom", path: [name], message });
+      const refuseSet = (names: readonly (keyof typeof variables)[], message: string) => {
+        for (const name of names) {
+          if (variables[name] !== undefined) refuse(name, message);
+        }
+      };
+      if (variables.BROCCOLI_MODE !== "sandbox") {
+        refuseSet([...SANDBOX_VARIABLES, "SANDBOX_PUBLIC_URL"], "Only for BROCCOLI_MODE=sandbox");
       }
-    };
-    if (variables.BROCCOLI_MODE !== "sandbox") {
-      refuseSet(SANDBOX_VARIABLES, "Only for BROCCOLI_MODE=sandbox");
-    }
-    if (variables.BROCCOLI_MODE !== "managed") {
-      refuseSet(MANAGED_VARIABLES, "Only for BROCCOLI_MODE=managed");
-    }
-    if (variables.BROCCOLI_MODE !== "self_hosted") {
-      refuseSet(
-        ["SELF_HOSTED_PUBLIC_URL", "SELF_HOSTED_AGENT_SLOT_FOLDER"],
-        "Only for BROCCOLI_MODE=self_hosted",
-      );
-    }
-    if (variables.BROCCOLI_MODE === "managed") {
-      // A managed instance asks Broccoli AI with its instance credential, never a key of its own.
-      refuseSet(["OPENROUTER_API_KEY"], "Only for BROCCOLI_MODE=self_hosted");
-      if (variables.MANAGED_INSTANCE_ID === undefined) {
-        refuse("MANAGED_INSTANCE_ID", "Required when BROCCOLI_MODE=managed");
+      if (variables.BROCCOLI_MODE !== "managed") {
+        refuseSet(MANAGED_VARIABLES, "Only for BROCCOLI_MODE=managed");
       }
-      if (accountsOrigin(variables.MANAGED_ACCOUNTS_URL) === null) {
-        refuse("MANAGED_ACCOUNTS_URL", "Must be an https origin without a path");
+      if (variables.BROCCOLI_MODE !== "self_hosted") {
+        refuseSet(
+          [
+            "SELF_HOSTED_PUBLIC_URL",
+            "SELF_HOSTED_AGENT_SLOT_FOLDER",
+            "SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
+          ],
+          "Only for BROCCOLI_MODE=self_hosted",
+        );
       }
-    }
-    if (variables.BROCCOLI_MODE === "sandbox") {
-      refuseSet(INTEGRATION_VARIABLES, "Not in BROCCOLI_MODE=sandbox");
-      for (const name of SANDBOX_VARIABLES) {
-        if (variables[name] === undefined) refuse(name, "Required when BROCCOLI_MODE=sandbox");
+      const runUrl = variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL;
+      if (variables.BROCCOLI_MODE === "self_hosted" && runUrl !== undefined) {
+        const read = readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, sites);
+        if ("problem" in read) refuse("SELF_HOSTED_AGENT_SANDBOX_RUN_URL", read.problem);
       }
-    }
-  })
-  .transform((variables): Env => ({
-    databaseUrl: variables.DATABASE_URL,
-    port: variables.PORT,
-    logLevel: variables.LOG_LEVEL,
-    webDir: variables.WEB_DIR,
-    deployment: deploymentOf(variables),
-    openRouterKey: variables.OPENROUTER_API_KEY ?? null,
-    broccoliAiUrl: inSandbox(variables)
-      ? null
-      : (variables.BROCCOLI_AI_URL ?? DEFAULT_BROCCOLI_AI_URL),
-    dataDir: variables.DATA_DIR,
-    brandLookupUrl: variables.BRAND_LOOKUP_URL ?? null,
-    slackRelayUrl: inSandbox(variables)
-      ? null
-      : (variables.SLACK_RELAY_URL ?? DEFAULT_SLACK_RELAY_URL),
-  }));
+      if (variables.BROCCOLI_MODE === "managed") {
+        // A managed instance asks Broccoli AI with its instance credential, never a key of its own.
+        refuseSet(["OPENROUTER_API_KEY"], "Only for BROCCOLI_MODE=self_hosted");
+        if (variables.MANAGED_INSTANCE_ID === undefined) {
+          refuse("MANAGED_INSTANCE_ID", "Required when BROCCOLI_MODE=managed");
+        }
+        if (accountsOrigin(variables.MANAGED_ACCOUNTS_URL) === null) {
+          refuse("MANAGED_ACCOUNTS_URL", "Must be an https origin without a path");
+        }
+      }
+      if (variables.BROCCOLI_MODE === "sandbox") {
+        refuseSet(INTEGRATION_VARIABLES, "Not in BROCCOLI_MODE=sandbox");
+        for (const name of SANDBOX_VARIABLES) {
+          if (variables[name] === undefined) refuse(name, "Required when BROCCOLI_MODE=sandbox");
+        }
+      }
+    })
+    .transform((variables): Env => ({
+      databaseUrl: variables.DATABASE_URL,
+      port: variables.PORT,
+      logLevel: variables.LOG_LEVEL,
+      webDir: variables.WEB_DIR,
+      deployment: deploymentOf(variables, sites),
+      openRouterKey: variables.OPENROUTER_API_KEY ?? null,
+      broccoliAiUrl: inSandbox(variables)
+        ? null
+        : (variables.BROCCOLI_AI_URL ?? DEFAULT_BROCCOLI_AI_URL),
+      dataDir: variables.DATA_DIR,
+      brandLookupUrl: variables.BRAND_LOOKUP_URL ?? null,
+      slackRelayUrl: inSandbox(variables)
+        ? null
+        : (variables.SLACK_RELAY_URL ?? DEFAULT_SLACK_RELAY_URL),
+    }));
 
 type EnvVariables = z.infer<typeof variablesSchema>;
 
@@ -194,7 +223,7 @@ function inSandbox(variables: EnvVariables): boolean {
   return variables.BROCCOLI_MODE === "sandbox";
 }
 
-function deploymentOf(variables: EnvVariables): Deployment {
+function deploymentOf(variables: EnvVariables, sites: SitePolicy): Deployment {
   switch (variables.BROCCOLI_MODE) {
     case "managed":
       return {
@@ -211,23 +240,38 @@ function deploymentOf(variables: EnvVariables): Deployment {
         readoutToken: variables.SANDBOX_READOUT_TOKEN!,
         name: variables.SANDBOX_NAME!,
         release: variables.SANDBOX_RELEASE!,
+        slot: variables.SANDBOX_SLOT!,
+        publicUrl: variables.SANDBOX_PUBLIC_URL,
       };
     case "self_hosted":
       return {
         mode: "self_hosted",
         publicUrl: variables.SELF_HOSTED_PUBLIC_URL,
         agentSlotFolder: variables.SELF_HOSTED_AGENT_SLOT_FOLDER,
+        agentSandboxRunUrl: normalizedRunUrl(variables, sites),
       };
   }
+}
+
+function normalizedRunUrl(variables: EnvVariables, sites: SitePolicy): string | undefined {
+  const runUrl = variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL;
+  const read = runUrl && readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, sites);
+  return read && "normalized" in read ? read.normalized : undefined;
 }
 
 function accountsOrigin(url: string | undefined): string | null {
   return parseOrigin(url ?? DEFAULT_ACCOUNTS_URL);
 }
 
-/** Reads and validates the environment; throws one error listing every problem. */
-export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+/**
+ * Reads and validates the environment; throws one error listing every problem. `sites` decides run
+ * hosts' sites; only tests pass another than the Public Suffix List.
+ */
+export function loadEnv(
+  source: NodeJS.ProcessEnv = process.env,
+  sites: SitePolicy = PUBLIC_SUFFIX_SITES,
+): Env {
+  const result = envSchema(sites).safeParse(source);
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
   }

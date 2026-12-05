@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { runHostOrigin } from "./slotSites";
 import type { SandboxBuild } from "./sandboxValues";
 
 /** Browsers reach the agent slot on live's host at this port, which live publishes. */
@@ -20,6 +21,18 @@ export function slotOrigin(liveOrigin: string, slot: "AGENT"): string {
   const url = new URL(liveOrigin);
   url.port = String(SLOT_PORTS[slot]);
   return url.origin;
+}
+
+/**
+ * Where browsers open a run: its own host under the slot's run URL when one is set, else the slot
+ * port on live's host. Configuration and the run id decide it, never a request.
+ */
+export function runOrigin(
+  run: { id: string; slot: "AGENT" },
+  liveOrigin: string,
+  runUrl: string | undefined,
+): string {
+  return runUrl === undefined ? slotOrigin(liveOrigin, run.slot) : runHostOrigin(runUrl, run.id);
 }
 
 /** "sha256:" and the hex SHA-256 of the build's canonical JSON, keys sorted. */

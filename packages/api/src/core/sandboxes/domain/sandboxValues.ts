@@ -33,3 +33,9 @@ export interface SandboxBuild {
   release: string;
   packages: readonly string[];
 }
+
+/**
+ * The most a sandbox database may hold, and the free room on the sandbox server a new one needs:
+ * a run above it ends, and a sandbox above it doesn't start again.
+ */
+export const SANDBOX_DATABASE_SIZE_LIMIT = 1024 ** 3;

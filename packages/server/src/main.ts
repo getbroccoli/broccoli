@@ -18,7 +18,8 @@ import { optionalModules } from "./modules";
 const env = loadEnv();
 const logger = createLogger(env.logLevel);
 const deployment = env.deployment;
-const agentSlotFolder = deployment.mode === "self_hosted" ? deployment.agentSlotFolder : undefined;
+const selfHosted = deployment.mode === "self_hosted" ? deployment : undefined;
+const agentSlotFolder = selfHosted?.agentSlotFolder;
 const server = await startServer(
   env,
   logger,
@@ -43,6 +44,8 @@ const server = await startServer(
             slotFolder: agentSlotFolder,
             release: releaseIdentity(),
             prepareCommand: entryCommand("sandboxPrepare"),
+            runUrl: selfHosted?.agentSandboxRunUrl,
+            publicUrl: selfHosted?.publicUrl,
           }),
   },
 ).catch(stopOnFailedMigrations);

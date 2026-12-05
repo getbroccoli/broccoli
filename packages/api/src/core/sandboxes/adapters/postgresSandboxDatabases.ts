@@ -1,5 +1,5 @@
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, statfs } from "node:fs/promises";
 
 import pg from "pg";
 import { ApplicationError } from "@broccoli/sdk";
@@ -9,6 +9,9 @@ import type { SandboxDatabases } from "../ports";
 
 /** Where self-hosted Compose runs the sandbox server: the `postgres-sandbox` service. */
 const SELF_HOSTED_SANDBOX_SERVER = { host: "postgres-sandbox", port: 5432 } as const;
+
+/** The sandbox server's data volume, mounted read-only into live only to measure its free room. */
+const SELF_HOSTED_SANDBOX_DATA_FOLDER = "/run/broccoli/sandbox-postgres-data";
 
 /** The admin login the sandbox server's entrypoint generates, mounted read-only into live. */
 const SELF_HOSTED_ADMIN_PASSWORD_FILE = "/run/broccoli/sandbox-postgres/admin-password";
@@ -23,8 +26,11 @@ const ROLE_CONNECTION_LIMIT = 10;
 export function createPostgresSandboxDatabases({
   server,
   admin,
+  dataFolder,
 }: {
   server: { host: string; port: number };
+  /** A folder on the sandbox server's data volume, whose free room `freeBytes` measures. */
+  dataFolder: string;
   /** The admin login, read when first needed. */
   admin: () => Promise<{ user: string; password?: string }>;
 }): SandboxDatabases {
@@ -80,6 +86,18 @@ export function createPostgresSandboxDatabases({
         await client.query(`drop database if exists ${quoted(name)} with (force)`);
         await client.query(`drop role if exists ${quoted(name)}`);
       }),
+    freeBytes: async () => {
+      const volume = await statfs(dataFolder);
+      return volume.bavail * volume.bsize;
+    },
+    sizeBytes: (sandboxId) =>
+      asAdmin(async (client) => {
+        const size = await client.query<{ size: string }>(
+          "select pg_database_size(datname) as size from pg_database where datname = $1",
+          [sandboxDatabaseName(sandboxId)],
+        );
+        return size.rows[0] ? Number(size.rows[0].size) : null;
+      }),
     roleUrl: (sandboxId, password) => {
       const name = sandboxDatabaseName(sandboxId);
       const url = new URL(`postgres://${server.host}:${server.port}/${name}`);
@@ -94,6 +112,7 @@ export function createPostgresSandboxDatabases({
 export function selfHostedSandboxDatabases(): SandboxDatabases {
   return createPostgresSandboxDatabases({
     server: SELF_HOSTED_SANDBOX_SERVER,
+    dataFolder: SELF_HOSTED_SANDBOX_DATA_FOLDER,
     admin: async () => ({
       user: SELF_HOSTED_ADMIN_USER,
       password: (await readFile(SELF_HOSTED_ADMIN_PASSWORD_FILE, "utf8")).trim(),

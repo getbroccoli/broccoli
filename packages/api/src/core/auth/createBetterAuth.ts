@@ -37,6 +37,11 @@ export interface AuthConfig {
   passwordSignIn?: boolean;
   /** Prefixes the cookie names, so a sandbox on live's host never shares live's session cookie. */
   cookiePrefix?: string;
+  /**
+   * For a sandbox on its own HTTPS host: `cookiePrefix` already starts with `__Host-`, and the
+   * cookies are Secure and SameSite=Strict, so no other site's request carries them.
+   */
+  strictHostCookies?: boolean;
   logger: Logger;
 }
 
@@ -54,6 +59,7 @@ export function createBetterAuth({
   sendResetPassword,
   passwordSignIn = true,
   cookiePrefix,
+  strictHostCookies = false,
   logger,
 }: AuthConfig) {
   return betterAuth({
@@ -84,8 +90,11 @@ export function createBetterAuth({
       disableOriginCheck: false,
       // Without a public URL the protocol is unknown, and a Secure cookie would be
       // dropped by browsers on plain HTTP; HTTPS installs use an https public URL.
-      useSecureCookies: publicUrl !== undefined && new URL(publicUrl).protocol === "https:",
+      // Better Auth's own switch would add `__Secure-` before `__Host-`.
+      useSecureCookies:
+        !strictHostCookies && publicUrl !== undefined && new URL(publicUrl).protocol === "https:",
       cookiePrefix,
+      defaultCookieAttributes: strictHostCookies ? { secure: true, sameSite: "strict" } : undefined,
     },
     logger: {
       log: (level, message, ...details: unknown[]) => {
