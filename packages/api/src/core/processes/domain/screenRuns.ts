@@ -1,8 +1,8 @@
 import {
   createOpenGroups,
   isOwnedBy,
-  limitOf,
-  MAX_PENDING_SAVES_PER_USER,
+  MAX_PENDING_SAVES_PER_OWNER,
+  ownerOf,
   type ScreenRunStarter,
 } from "./screenRunOwners";
 import type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./checkManualProcesses";
@@ -98,6 +98,7 @@ export type ResultOutcome =
   | { outcome: "change_planned"; change: PlannedChange }
   | { outcome: "screen_run_not_found" }
   | { outcome: "visit_not_open" }
+  | { outcome: "visit_saving" }
   | { outcome: "result_not_offered" }
   | { outcome: "value_refused"; value: string }
   | { outcome: "value_missing"; value: string }
@@ -120,6 +121,7 @@ export type PlannedResult =
           | "screen_run_ended"
           | "screen_run_not_found"
           | "visit_not_open"
+          | "visit_saving"
           | "save_limit_reached";
       }
     >
@@ -163,7 +165,7 @@ export interface ScreenRunsDependencies {
   newId: () => string;
   /** A record id in its type's stored form; null when the type refuses it. */
   canonicalId: (recordType: string, id: string) => string | null;
-  /** Told when a new run crowds out a stored one of its group, a user's own or a public process's. */
+  /** Told when a person's new run crowds out a stored one of theirs; a public process's never give way. */
   onEvicted?: (screenRunId: string) => void;
 }
 
@@ -205,14 +207,13 @@ export function createScreenRuns({
   const admit = (starter: ScreenRunStarter, id: string) => {
     dropIdle();
     drop(id);
-    const evicted = groups.crowdedOut(starter, (each) => open.get(each)!.planned);
+    const evicted = groups.crowdedOut(starter, (each) => open.get(each)!);
     if (!evicted) return;
     const { stored } = open.get(evicted)!;
     drop(evicted);
     // One never stored has nothing to cancel.
     if (stored) onEvicted?.(evicted);
   };
-  const settle = (starter: ScreenRunStarter) => pending.settle(limitOf(starter).group);
   return {
     start(starter, steps, subject) {
       const id = newId();
@@ -251,8 +252,9 @@ export function createScreenRuns({
       const run = open.get(id);
       if (!isOwnedBy(run, owner)) return { outcome: "screen_run_not_found" };
       const visit = openVisitOf(run);
-      if (run.planned || run.closing || given.visit !== visit.number)
-        return { outcome: "visit_not_open" };
+      // A retry while the answer is still being saved may yet be needed, if that save fails.
+      if (run.planned) return { outcome: "visit_saving" };
+      if (run.closing || given.visit !== visit.number) return { outcome: "visit_not_open" };
       const planned = planResult(id, run, given, canonicalId, now());
       if (planned.outcome === "ends_unstored") {
         drop(id);
@@ -265,15 +267,15 @@ export function createScreenRuns({
         return { outcome: "visit_opened", visit: openVisit(id, run, planned.next, now()) };
       }
       if (planned.outcome !== "change_planned") return planned;
-      const { group, maxSaves } = limitOf(run.starter);
-      if (!pending.hold(group, maxSaves)) return { outcome: "save_limit_reached" };
+      if (!pending.hold(owner, MAX_PENDING_SAVES_PER_OWNER))
+        return { outcome: "save_limit_reached" };
       run.planned = true;
       return planned;
     },
-    holdSave: (userId) => pending.hold(userId, MAX_PENDING_SAVES_PER_USER),
+    holdSave: (userId) => pending.hold(userId, MAX_PENDING_SAVES_PER_OWNER),
     releaseSave: (userId) => pending.settle(userId),
     commit(change, created, subjectRecordType) {
-      settle(change.starter);
+      pending.settle(ownerOf(change.starter));
       const run = open.get(change.screenRunId);
       // A run dropped meanwhile, as idle or crowded out, keeps what was stored all the same.
       if (!run || !change.next || change.next.step.assignee) {
@@ -288,7 +290,7 @@ export function createScreenRuns({
       };
     },
     release(change) {
-      settle(change.starter);
+      pending.settle(ownerOf(change.starter));
       const run = open.get(change.screenRunId);
       if (run) run.planned = false;
     },

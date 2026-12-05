@@ -19,14 +19,11 @@ export function ownerOf(starter: ScreenRunStarter): string {
 /** Most screen runs one user keeps open, as one per open tab; more go least recently used first, bounding the memory. */
 const MAX_OPEN_SCREEN_RUNS_PER_USER = 20;
 
-/** Most changes one user has being stored at once, counted past their runs' close, as each holds its plan in memory. */
-export const MAX_PENDING_SAVES_PER_USER = MAX_OPEN_SCREEN_RUNS_PER_USER;
+/** Most changes one owner has being stored at once, counted past their runs' close, as each holds its plan in memory. */
+export const MAX_PENDING_SAVES_PER_OWNER = MAX_OPEN_SCREEN_RUNS_PER_USER;
 
 /** Most screen runs a public process's visitors keep open together, whom no account bounds one by one. */
 const MAX_OPEN_SCREEN_RUNS_PER_PUBLIC_PROCESS = 1000;
-
-/** Most changes a public process's visitors have being stored at once, so they hold few of the database's connections. */
-const MAX_PENDING_SAVES_PER_PUBLIC_PROCESS = 5;
 
 /** Whether the run is in memory and the owner's. */
 export function isOwnedBy<Run extends { starter: ScreenRunStarter }>(
@@ -54,42 +51,40 @@ export function createOpenGroups() {
       if (ids.size === 0) byGroup.delete(group);
     },
     /**
-     * Once the starter's group is full, its least recently used run with no save on its way, which a
-     * new one crowds out; UNAVAILABLE when every one has a save on its way.
+     * Once the starter's group is full, its least recently used run that may give way, which a new
+     * one crowds out: one with no save on its way and, of a public process, never stored, so a
+     * visitor's open form outlasts others' starts; UNAVAILABLE when none may.
      */
-    crowdedOut(starter: ScreenRunStarter, saving: (id: string) => boolean): string | undefined {
+    crowdedOut(
+      starter: ScreenRunStarter,
+      runOf: (id: string) => { planned: boolean; stored: boolean },
+    ): string | undefined {
       const { group, max } = limitOf(starter);
       const ids = byGroup.get(group);
       if (!ids || ids.size < max) return undefined;
-      for (const id of ids) if (!saving(id)) return id;
+      const isPublic = "publicVisitor" in starter;
+      for (const id of ids) {
+        const { planned, stored } = runOf(id);
+        if (!planned && !(isPublic && stored)) return id;
+      }
       throw new ApplicationError(
         "UNAVAILABLE",
-        "Too many saves are still going: try again shortly.",
+        isPublic
+          ? "This form is busy: try again shortly."
+          : "Too many saves are still going: try again shortly.",
       );
     },
   };
 }
 
-/**
- * The runs a starter's limits count together, and those limits on open runs and on saves on their
- * way: a user's own, or every visitor's of one public process.
- */
-export function limitOf(starter: ScreenRunStarter): {
-  group: string;
-  max: number;
-  maxSaves: number;
-} {
+/** The runs a starter's open-run limit counts together, and that limit: a user's own, or every visitor's of one public process. */
+function limitOf(starter: ScreenRunStarter): { group: string; max: number } {
   return "publicVisitor" in starter
     ? {
         group: `public-process:${starter.publicVisitor.processId}`,
         max: MAX_OPEN_SCREEN_RUNS_PER_PUBLIC_PROCESS,
-        maxSaves: MAX_PENDING_SAVES_PER_PUBLIC_PROCESS,
       }
-    : {
-        group: starter.userId,
-        max: MAX_OPEN_SCREEN_RUNS_PER_USER,
-        maxSaves: MAX_PENDING_SAVES_PER_USER,
-      };
+    : { group: starter.userId, max: MAX_OPEN_SCREEN_RUNS_PER_USER };
 }
 
 /**

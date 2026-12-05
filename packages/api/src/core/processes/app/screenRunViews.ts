@@ -171,10 +171,8 @@ export function refusedResult(
     case "visit_not_open":
       return new ApplicationError("CONFLICT", "This page has already been answered.");
     case "save_limit_reached":
-      return new ApplicationError(
-        "UNAVAILABLE",
-        "Too many saves are still going: try again shortly.",
-      );
+    case "visit_saving":
+      return new ApplicationError("UNAVAILABLE", TRY_SHORTLY[outcome]);
     case "visit_limit_reached":
     case "value_limit_reached":
       return new ApplicationError(
@@ -201,6 +199,12 @@ export function refusedResult(
       ]);
   }
 }
+
+/** Why a result may go through if given again shortly. */
+const TRY_SHORTLY = {
+  save_limit_reached: "Too many saves are still going: try again shortly.",
+  visit_saving: "Your last answer is still being saved: try again shortly.",
+};
 
 export type RefusedOutcome = Parameters<typeof refusedResult>[0];
 
