@@ -137,6 +137,16 @@ describe("packaging with changed inputs", () => {
     expect(rebuilt).toBe(`${built.path} ${built.digest}\n`);
   }, 60_000);
 
+  it("prints the same digest when TAR_OPTIONS asks for another archive format", () => {
+    const rebuilt = execFileSync("./package.sh", {
+      cwd: import.meta.dirname,
+      encoding: "utf8",
+      env: { ...process.env, TAR_OPTIONS: "--format=ustar" },
+    });
+
+    expect(rebuilt).toBe(`${built.path} ${built.digest}\n`);
+  }, 60_000);
+
   it("fails without printing a digest when tar fails", () => {
     const stubDir = mkdtempSync(join(tmpdir(), "fleet-tar-"));
     onTestFinished(() => rmSync(stubDir, { recursive: true, force: true }));
