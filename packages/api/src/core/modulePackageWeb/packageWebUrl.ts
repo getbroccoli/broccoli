@@ -1,7 +1,13 @@
+import { posix } from "node:path";
+
 /** The path every package web file is served under; nothing else answers there. */
 export const PACKAGE_WEB_PREFIX = "/module-packages/";
 const DIGEST_PREFIX = "sha256:";
-const SERVED_EXTENSIONS = [".js", ".css"];
+/** The only file types served from a package, by extension, with the type each is sent as. */
+export const PACKAGE_WEB_CONTENT_TYPES: Readonly<Record<string, string>> = {
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+};
 
 /** Where the app's origin serves a file of a loaded package's `web/` folder; the digest makes it immutable. */
 export function packageWebUrl(digest: string, path: string): string {
@@ -21,7 +27,7 @@ export function parsePackageWebPath(
   const segments = encoded.map(decodeSegment);
   if (segments.some((segment) => segment === undefined)) return undefined;
   const path = segments.join("/");
-  if (segments[0] !== "web" || !SERVED_EXTENSIONS.some((extension) => path.endsWith(extension))) {
+  if (segments[0] !== "web" || !Object.hasOwn(PACKAGE_WEB_CONTENT_TYPES, posix.extname(path))) {
     return undefined;
   }
   return { digest: `${DIGEST_PREFIX}${hex}`, path };

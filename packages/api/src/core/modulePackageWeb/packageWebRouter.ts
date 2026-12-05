@@ -1,15 +1,15 @@
-import { resolve } from "node:path";
+import { extname, resolve } from "node:path";
 
 import express from "express";
 
 import type { ModulePackageWeb } from "../moduleManifest";
-import { PACKAGE_WEB_PREFIX, parsePackageWebPath } from "./packageWebUrl";
+import {
+  PACKAGE_WEB_CONTENT_TYPES,
+  PACKAGE_WEB_PREFIX,
+  parsePackageWebPath,
+} from "./packageWebUrl";
 
 const READ_METHODS = new Set(["GET", "HEAD"]);
-const CONTENT_TYPES: Record<string, string> = {
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-};
 
 /**
  * Serves the `.js` and `.css` files the loader accepted under each loaded package's `web/`, at
@@ -37,7 +37,7 @@ export function packageWebRouter(packages: readonly ModulePackageWeb[]): express
     }
     response
       .set({
-        "Content-Type": CONTENT_TYPES[named.path.slice(named.path.lastIndexOf("."))],
+        "Content-Type": PACKAGE_WEB_CONTENT_TYPES[extname(named.path)],
         "Cache-Control": "public, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
       })
