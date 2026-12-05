@@ -1,7 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { isIP } from "node:net";
 import express from "express";
-import { ipKeyGenerator, rateLimit, type RateLimitInfo } from "express-rate-limit";
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
@@ -13,6 +11,7 @@ import {
   MAX_PUBLIC_REQUEST_BYTES,
   PUBLIC_RESULT_LIMITS,
 } from "../domain";
+import { createPublicAdmission, findPublicProcess, processIdOf } from "./publicAdmission";
 
 export interface PublicProcessRouterDependencies {
   manualProcesses: ManualProcessService;
@@ -46,28 +45,34 @@ export function publicProcessRouter(dependencies: PublicProcessRouterDependencie
   );
   const processOf = (request: express.Request) =>
     byId.get(`${String(request.params.moduleId)}/${String(request.params.processKey)}`);
+  const { limits, inSlot } = createPublicAdmission(dependencies.mode, logger);
   // Starting and sending share one count; the logo, which every start's page reads, has its own.
-  const sends = [
-    ...limits(dependencies.mode, logger),
-    express.json({ limit: MAX_PUBLIC_REQUEST_BYTES }),
-  ];
+  const sends = [...limits(), express.json({ limit: MAX_PUBLIC_REQUEST_BYTES })];
   const api = express
     .Router({ mergeParams: true })
     .use(findPublicProcess(processOf))
-    .post("/screen-runs", ...sends, openScreenRun(dependencies))
-    .get("/logo/:fileId", ...limits(dependencies.mode, logger), async (request, response) => {
-      sendFile(await company.readLogo(String(request.params.fileId)), response);
-    })
-    .post("/screen-runs/:screenRunId/results", ...sends, giveResult(dependencies));
+    .post("/screen-runs", ...sends, inSlot(openScreenRun(dependencies)))
+    .get(
+      "/logo/:fileId",
+      ...limits(),
+      inSlot(async (request, response) => {
+        sendFile(await company.readLogo(String(request.params.fileId)), response);
+      }),
+    )
+    .post("/screen-runs/:screenRunId/results", ...sends, inSlot(giveResult(dependencies)));
   return (
     express
       .Router()
+      // No site frames an `/f` page, but a public process's link its module lets embed.
+      .use("/f", (_request, response, next) => {
+        response.set("Content-Security-Policy", "frame-ancestors 'none'");
+        next();
+      })
       .get("/f/:moduleId/:processKey", (request, response, next) => {
         const origins = processOf(request)?.embedFrom ?? [];
-        response.set(
-          "Content-Security-Policy",
-          `frame-ancestors ${origins.length > 0 ? origins.join(" ") : "'none'"}`,
-        );
+        if (origins.length > 0) {
+          response.set("Content-Security-Policy", `frame-ancestors ${origins.join(" ")}`);
+        }
         next();
       })
       .use("/api/public-processes/:moduleId/:processKey", api)
@@ -142,81 +147,6 @@ const resultSchema = z.object({
   website: z.string().max(PUBLIC_RESULT_LIMITS.website).optional(),
 });
 
-/** Answers NOT_FOUND for a process that is not public in this build, before anything counts. */
-function findPublicProcess(
-  processOf: (request: express.Request) => CheckedManualProcess | undefined,
-): express.RequestHandler {
-  return (request, response, next) => {
-    const process = processOf(request);
-    if (!process) throw new ApplicationError("NOT_FOUND", "There is no such process.");
-    response.locals.process = process;
-    next();
-  };
-}
-
-/**
- * The process's two counts: per address and for every address together, each refusing on its own.
- * Both run before the body is read, so a refused request costs no parsing; each call counts apart.
- */
-function limits(mode: PublicProcessRouterDependencies["mode"], logger: Logger) {
-  const limited =
-    (count: string): express.RequestHandler =>
-    (request, response) => {
-      // The window's first refusal only: a flood of refused requests writes no flood of lines.
-      const { used, limit } = (request as express.Request & { rateLimit: RateLimitInfo }).rateLimit;
-      if (used === limit + 1) {
-        logger.info(
-          { processId: processIdOf(response).join("/"), count },
-          "Public process request rate limited",
-        );
-      }
-      response.status(429).json({
-        error: { code: "TOO_MANY_REQUESTS", message: "Too many requests: try again in a minute." },
-      });
-    };
-  return [
-    // The address first: one client's refused flood takes nothing from the process's count for others.
-    rateLimit({
-      windowMs: 60_000,
-      limit: (_request, response) => publicLimitsOf(response).requestsPerAddressPerMinute,
-      keyGenerator: (request, response) =>
-        `${processIdOf(response).join("/")} ${addressKeyOf(request, mode)}`,
-      // The address is checked here: the socket's, or the managed ingress's header, never a forwarded one.
-      validate: { xForwardedForHeader: false },
-      handler: limited("address"),
-    }),
-    rateLimit({
-      windowMs: 60_000,
-      limit: (_request, response) => publicLimitsOf(response).requestsPerProcessPerMinute,
-      keyGenerator: (_request, response) => processIdOf(response).join("/"),
-      handler: limited("process"),
-    }),
-  ];
-}
-
-/** The key one client's requests count under; IPv6 addresses count per /64, as one network holds them. */
-function addressKeyOf(request: express.Request, mode: PublicProcessRouterDependencies["mode"]) {
-  // The managed ingress sets this to the client it heard from, replacing any value the client sent.
-  const address =
-    mode === "managed" ? request.get(MANAGED_CLIENT_ADDRESS) : request.socket.remoteAddress;
-  // Without a usable address every such request shares one count, so it cannot dodge the limit.
-  return address && isIP(address) ? ipKeyGenerator(address, 64) : UNKNOWN_ADDRESS;
-}
-
-/** The header the managed ingress sets to the client's address. */
-const MANAGED_CLIENT_ADDRESS = "X-Broccoli-Client-Addr";
-
-const UNKNOWN_ADDRESS = "unknown";
-
-function publicLimitsOf(response: express.Response) {
-  return (response.locals.process as CheckedManualProcess).publicLimits;
-}
-
-function processIdOf(response: express.Response): [string, string] {
-  const { moduleId, key } = response.locals.process as CheckedManualProcess;
-  return [moduleId, key];
-}
-
 /**
  * The visitor whose secret token this is, of the request's process: their id is the token's hash,
  * so it is the same on every request and the stored id gives nobody the token.
@@ -234,14 +164,13 @@ function screenRunOf({ id, page }: OpenedScreenRun) {
   return { id, page: { visit, stepKey, title, spec: specJson, state: stateJson } };
 }
 
-/** A link whose ids do not decode names no process: the web app's page, which no site may frame. */
+/** A link whose ids do not decode names no process: not found, ended here, as a later route would decode them again. */
 const unknownLink: express.ErrorRequestHandler = (error, _request, response, next) => {
   if (!(error instanceof URIError)) {
     next(error);
     return;
   }
-  response.set("Content-Security-Policy", "frame-ancestors 'none'");
-  next();
+  response.sendStatus(404);
 };
 
 /**
@@ -293,6 +222,11 @@ const BODY_ERRORS: Record<string, { status: number; code: string; message: strin
   "entity.parse.failed": {
     status: 400,
     code: "INVALID_INPUT",
+    message: "The form could not be sent.",
+  },
+  "charset.unsupported": {
+    status: 415,
+    code: "UNSUPPORTED_MEDIA_TYPE",
     message: "The form could not be sent.",
   },
   "encoding.unsupported": {
