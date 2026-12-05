@@ -94,7 +94,7 @@ export function createSlotControlService({
       }
       const { run, sandbox } = claimed;
       const origin = runHosts ? runHostOrigin(runHosts.runUrl, run.id) : null;
-      if (origin !== null && !isOwnSite(origin, runHosts!.liveUrl, runHosts!.sites)) {
+      if (runHosts && origin !== null && !isOwnSite(origin, runHosts.liveUrl, runHosts.sites)) {
         logger.warn(
           { runId: run.id, failure: "START_FAILED" },
           "Sandbox run host isn't a site of its own",

@@ -15,13 +15,7 @@ export {
   importMapHash,
   policyHeaders,
 } from "./browserAdmission";
-export {
-  earlierRunCookieExpiries,
-  keepRunCookies,
-  SANDBOX_COOKIE_PREFIX,
-  sandboxCookiePrefix,
-  setsRunCookie,
-} from "./sandboxCookies";
+export { earlierRunCookieExpiries, sandboxCookiePrefix } from "./sandboxCookies";
 export { inertText } from "./inertText";
 export {
   fitMailPage,
@@ -52,7 +46,7 @@ export {
   sandboxDatabaseName,
   slotOrigin,
 } from "./sandboxNames";
-export { isOwnSite, PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin, siteOf } from "./slotSites";
+export { isOwnSite, PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin } from "./slotSites";
 export {
   MAX_SANDBOX_TICKET_LENGTH,
   readSandboxTicket,

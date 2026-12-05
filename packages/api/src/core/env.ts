@@ -6,7 +6,6 @@ import {
   readRunUrl,
   SANDBOX_SLOTS,
   type SandboxSlot,
-  type SitePolicy,
 } from "./sandboxes/domain";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
@@ -151,71 +150,70 @@ const variablesSchema = z.object({
   SANDBOX_PUBLIC_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https$/ }).optional()),
 });
 
-const envSchema = (sites: SitePolicy) =>
-  variablesSchema
-    // Each mode refuses the other's variables, so no setting has two sources.
-    .superRefine((variables, context) => {
-      const refuse = (name: string, message: string) =>
-        context.addIssue({ code: "custom", path: [name], message });
-      const refuseSet = (names: readonly (keyof typeof variables)[], message: string) => {
-        for (const name of names) {
-          if (variables[name] !== undefined) refuse(name, message);
-        }
-      };
-      if (variables.BROCCOLI_MODE !== "sandbox") {
-        refuseSet([...SANDBOX_VARIABLES, "SANDBOX_PUBLIC_URL"], "Only for BROCCOLI_MODE=sandbox");
+const envSchema = variablesSchema
+  // Each mode refuses the other's variables, so no setting has two sources.
+  .superRefine((variables, context) => {
+    const refuse = (name: string, message: string) =>
+      context.addIssue({ code: "custom", path: [name], message });
+    const refuseSet = (names: readonly (keyof typeof variables)[], message: string) => {
+      for (const name of names) {
+        if (variables[name] !== undefined) refuse(name, message);
       }
-      if (variables.BROCCOLI_MODE !== "managed") {
-        refuseSet(MANAGED_VARIABLES, "Only for BROCCOLI_MODE=managed");
+    };
+    if (variables.BROCCOLI_MODE !== "sandbox") {
+      refuseSet([...SANDBOX_VARIABLES, "SANDBOX_PUBLIC_URL"], "Only for BROCCOLI_MODE=sandbox");
+    }
+    if (variables.BROCCOLI_MODE !== "managed") {
+      refuseSet(MANAGED_VARIABLES, "Only for BROCCOLI_MODE=managed");
+    }
+    if (variables.BROCCOLI_MODE !== "self_hosted") {
+      refuseSet(
+        [
+          "SELF_HOSTED_PUBLIC_URL",
+          "SELF_HOSTED_AGENT_SLOT_FOLDER",
+          "SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
+        ],
+        "Only for BROCCOLI_MODE=self_hosted",
+      );
+    }
+    const runUrl = variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL;
+    if (variables.BROCCOLI_MODE === "self_hosted" && runUrl !== undefined) {
+      const read = readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, PUBLIC_SUFFIX_SITES);
+      if ("problem" in read) refuse("SELF_HOSTED_AGENT_SANDBOX_RUN_URL", read.problem);
+    }
+    if (variables.BROCCOLI_MODE === "managed") {
+      // A managed instance asks Broccoli AI with its instance credential, never a key of its own.
+      refuseSet(["OPENROUTER_API_KEY"], "Only for BROCCOLI_MODE=self_hosted");
+      if (variables.MANAGED_INSTANCE_ID === undefined) {
+        refuse("MANAGED_INSTANCE_ID", "Required when BROCCOLI_MODE=managed");
       }
-      if (variables.BROCCOLI_MODE !== "self_hosted") {
-        refuseSet(
-          [
-            "SELF_HOSTED_PUBLIC_URL",
-            "SELF_HOSTED_AGENT_SLOT_FOLDER",
-            "SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
-          ],
-          "Only for BROCCOLI_MODE=self_hosted",
-        );
+      if (accountsOrigin(variables.MANAGED_ACCOUNTS_URL) === null) {
+        refuse("MANAGED_ACCOUNTS_URL", "Must be an https origin without a path");
       }
-      const runUrl = variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL;
-      if (variables.BROCCOLI_MODE === "self_hosted" && runUrl !== undefined) {
-        const read = readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, sites);
-        if ("problem" in read) refuse("SELF_HOSTED_AGENT_SANDBOX_RUN_URL", read.problem);
+    }
+    if (variables.BROCCOLI_MODE === "sandbox") {
+      refuseSet(INTEGRATION_VARIABLES, "Not in BROCCOLI_MODE=sandbox");
+      for (const name of SANDBOX_VARIABLES) {
+        if (variables[name] === undefined) refuse(name, "Required when BROCCOLI_MODE=sandbox");
       }
-      if (variables.BROCCOLI_MODE === "managed") {
-        // A managed instance asks Broccoli AI with its instance credential, never a key of its own.
-        refuseSet(["OPENROUTER_API_KEY"], "Only for BROCCOLI_MODE=self_hosted");
-        if (variables.MANAGED_INSTANCE_ID === undefined) {
-          refuse("MANAGED_INSTANCE_ID", "Required when BROCCOLI_MODE=managed");
-        }
-        if (accountsOrigin(variables.MANAGED_ACCOUNTS_URL) === null) {
-          refuse("MANAGED_ACCOUNTS_URL", "Must be an https origin without a path");
-        }
-      }
-      if (variables.BROCCOLI_MODE === "sandbox") {
-        refuseSet(INTEGRATION_VARIABLES, "Not in BROCCOLI_MODE=sandbox");
-        for (const name of SANDBOX_VARIABLES) {
-          if (variables[name] === undefined) refuse(name, "Required when BROCCOLI_MODE=sandbox");
-        }
-      }
-    })
-    .transform((variables): Env => ({
-      databaseUrl: variables.DATABASE_URL,
-      port: variables.PORT,
-      logLevel: variables.LOG_LEVEL,
-      webDir: variables.WEB_DIR,
-      deployment: deploymentOf(variables, sites),
-      openRouterKey: variables.OPENROUTER_API_KEY ?? null,
-      broccoliAiUrl: inSandbox(variables)
-        ? null
-        : (variables.BROCCOLI_AI_URL ?? DEFAULT_BROCCOLI_AI_URL),
-      dataDir: variables.DATA_DIR,
-      brandLookupUrl: variables.BRAND_LOOKUP_URL ?? null,
-      slackRelayUrl: inSandbox(variables)
-        ? null
-        : (variables.SLACK_RELAY_URL ?? DEFAULT_SLACK_RELAY_URL),
-    }));
+    }
+  })
+  .transform((variables): Env => ({
+    databaseUrl: variables.DATABASE_URL,
+    port: variables.PORT,
+    logLevel: variables.LOG_LEVEL,
+    webDir: variables.WEB_DIR,
+    deployment: deploymentOf(variables),
+    openRouterKey: variables.OPENROUTER_API_KEY ?? null,
+    broccoliAiUrl: inSandbox(variables)
+      ? null
+      : (variables.BROCCOLI_AI_URL ?? DEFAULT_BROCCOLI_AI_URL),
+    dataDir: variables.DATA_DIR,
+    brandLookupUrl: variables.BRAND_LOOKUP_URL ?? null,
+    slackRelayUrl: inSandbox(variables)
+      ? null
+      : (variables.SLACK_RELAY_URL ?? DEFAULT_SLACK_RELAY_URL),
+  }));
 
 type EnvVariables = z.infer<typeof variablesSchema>;
 
@@ -223,7 +221,7 @@ function inSandbox(variables: EnvVariables): boolean {
   return variables.BROCCOLI_MODE === "sandbox";
 }
 
-function deploymentOf(variables: EnvVariables, sites: SitePolicy): Deployment {
+function deploymentOf(variables: EnvVariables): Deployment {
   switch (variables.BROCCOLI_MODE) {
     case "managed":
       return {
@@ -248,14 +246,14 @@ function deploymentOf(variables: EnvVariables, sites: SitePolicy): Deployment {
         mode: "self_hosted",
         publicUrl: variables.SELF_HOSTED_PUBLIC_URL,
         agentSlotFolder: variables.SELF_HOSTED_AGENT_SLOT_FOLDER,
-        agentSandboxRunUrl: normalizedRunUrl(variables, sites),
+        agentSandboxRunUrl: normalizedRunUrl(variables),
       };
   }
 }
 
-function normalizedRunUrl(variables: EnvVariables, sites: SitePolicy): string | undefined {
+function normalizedRunUrl(variables: EnvVariables): string | undefined {
   const runUrl = variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL;
-  const read = runUrl && readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, sites);
+  const read = runUrl && readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, PUBLIC_SUFFIX_SITES);
   return read && "normalized" in read ? read.normalized : undefined;
 }
 
@@ -263,15 +261,9 @@ function accountsOrigin(url: string | undefined): string | null {
   return parseOrigin(url ?? DEFAULT_ACCOUNTS_URL);
 }
 
-/**
- * Reads and validates the environment; throws one error listing every problem. `sites` decides run
- * hosts' sites; only tests pass another than the Public Suffix List.
- */
-export function loadEnv(
-  source: NodeJS.ProcessEnv = process.env,
-  sites: SitePolicy = PUBLIC_SUFFIX_SITES,
-): Env {
-  const result = envSchema(sites).safeParse(source);
+/** Reads and validates the environment; throws one error listing every problem. */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const result = envSchema.safeParse(source);
   if (!result.success) {
     throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
   }

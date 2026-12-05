@@ -33,14 +33,16 @@ if (command === "health") {
   // stops before it claims a run.
   const shellHash = await readFile(join(process.env.WEB_DIR ?? "", "index.html"), "utf8")
     .then(importMapHash)
-    .catch(() => null);
-  if (shellHash === null) {
-    logger.fatal(
-      { file: "index.html" },
-      "Runner stopped: the web shell needs exactly one import map",
-    );
-    process.exit(1);
-  }
+    .catch((error: unknown) => {
+      logger.fatal(
+        {
+          file: "index.html",
+          code: (error as NodeJS.ErrnoException).code ?? "NO_SINGLE_IMPORT_MAP",
+        },
+        "Runner stopped: the web shell can't be read or lacks exactly one import map",
+      );
+      process.exit(1);
+    });
   const runner = await startSlotRunner({
     slot: "AGENT",
     importMapHash: shellHash,

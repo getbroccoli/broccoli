@@ -77,14 +77,7 @@ export function selfHostedAgentSlot({
           ? undefined
           : { runUrl, liveUrl: publicUrl!, sites: PUBLIC_SUFFIX_SITES },
     });
-    // Opens the runner's socket only per read, so live starts and serves without a runner.
-    const agentReadout = unixSocketReadoutTransport(join(slotFolder, "readout.sock"), () =>
-      readSlotCredential(slotFolder),
-    );
-    const readouts = createSandboxReadoutService({
-      ...core,
-      readouts: { transportFor: (slot) => (slot === "AGENT" ? agentReadout : null) },
-    });
+    const readouts = agentSlotReadouts(core, slotFolder);
     let ingress: SlotIngress | undefined;
     return {
       readouts,
@@ -122,6 +115,18 @@ export function selfHostedAgentSlot({
       },
     };
   };
+}
+
+/** Reads of the agent slot's logs and mail through the runner's `readout.sock`. */
+function agentSlotReadouts(core: ModuleDependencies, slotFolder: string): SandboxReadoutService {
+  // Opens the runner's socket only per read, so live starts and serves without a runner.
+  const agentReadout = unixSocketReadoutTransport(join(slotFolder, "readout.sock"), () =>
+    readSlotCredential(slotFolder),
+  );
+  return createSandboxReadoutService({
+    ...core,
+    readouts: { transportFor: (slot) => (slot === "AGENT" ? agentReadout : null) },
+  });
 }
 
 /** The runner creates the slot credential; until it has, nothing can claim. */

@@ -1,8 +1,5 @@
 import type { SandboxSlot } from "./sandboxValues";
 
-/** The family of every sandbox cookie name; one run's own names start with `sandboxCookiePrefix`. */
-export const SANDBOX_COOKIE_PREFIX = "broccoli-sandbox";
-
 /**
  * The cookie prefix of one run in its slot: `broccoli-sandbox-<slot>-<run id>`, with `__Host-` on
  * the run's own HTTPS host. Browsers send a host's cookies to every port, so each run names its own.
@@ -47,6 +44,9 @@ export function earlierRunCookieExpiries(
     (name) => `${name}=; Max-Age=0; Path=/${name.startsWith("__Host-") ? "; Secure" : ""}`,
   );
 }
+
+/** The family of every sandbox cookie name; one run's own names start with `sandboxCookiePrefix`. */
+const SANDBOX_COOKIE_PREFIX = "broccoli-sandbox";
 
 function cookiePairs(header: string): string[] {
   return header

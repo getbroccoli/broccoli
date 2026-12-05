@@ -16,14 +16,9 @@ export const PUBLIC_SUFFIX_SITES: SitePolicy = {
   },
 };
 
-/** A host's site: its registrable domain, or the host itself for `localhost` or an IP. */
-export function siteOf(host: string, policy: SitePolicy): string {
-  return policy.parse(host).domain ?? host;
-}
-
 /**
- * Why a slot's run URL can't be used, or null when it is `https://*.<parent>[:port]` under a
- * private public suffix apart from live's host; `normalized` is the form to keep.
+ * The slot's run URL in its `normalized` form when it is `https://*.<parent>[:port]` under a
+ * private public suffix apart from live's host, or the `problem` that keeps it from use.
  */
 export function readRunUrl(
   value: string,
@@ -80,6 +75,11 @@ const SAMPLE_RUN_ID = "00000000-0000-4000-8000-000000000000";
 
 /** The longest DNS name. */
 const MAX_HOST_LENGTH = 253;
+
+/** A host's site: its registrable domain, or the host itself for `localhost` or an IP. */
+function siteOf(host: string, policy: SitePolicy): string {
+  return policy.parse(host).domain ?? host;
+}
 
 /** Whether either host is the other or lies under it. */
 function overlaps(host: string, parent: string): boolean {

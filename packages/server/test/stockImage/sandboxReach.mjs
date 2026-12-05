@@ -34,14 +34,18 @@ const otherDatabase = args["other-sandbox"] && `sbx_${args["other-sandbox"].repl
 
 const checks = [
   ["own database", "REACH", () => logIn(own.pathname.slice(1))],
-  ...optional(args["live-db-ip"], (ip) => [["live database by IP", "REFUSED", () => tcp(ip, 5432)]]),
+  ...optional(args["live-db-ip"], (ip) => [
+    ["live database by IP", "REFUSED", () => tcp(ip, 5432)],
+  ]),
   ...optional(args["live-api-ip"], (ip) => [["live API by IP", "REFUSED", () => tcp(ip, 3000)]]),
   ...optional(args.gateway, (ip) =>
     args["gateway-ports"]
       .split(",")
       .map((port) => [`gateway port ${port}`, "REFUSED", () => tcp(ip, Number(port))]),
   ),
-  ...optional(otherDatabase, (name) => [["another sandbox's database", "REFUSED", () => logIn(name)]]),
+  ...optional(otherDatabase, (name) => [
+    ["another sandbox's database", "REFUSED", () => logIn(name)],
+  ]),
   ...["postgres", "template1", "template0"].map((name) => [
     `database ${name}`,
     "REFUSED",

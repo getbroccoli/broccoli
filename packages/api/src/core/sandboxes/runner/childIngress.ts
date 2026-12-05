@@ -1,7 +1,13 @@
 import { createServer, type IncomingMessage, request, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 
-import { admitRequest, type BrowserAdmission, childAnswerHeaders, policyHeaders } from "../domain";
+import {
+  admitRequest,
+  type BrowserAdmission,
+  type BrowserRequest,
+  childAnswerHeaders,
+  policyHeaders,
+} from "../domain";
 import { listenOnSlotSocket } from "./slotFiles";
 
 /** The runner parent's door to its child, which browsers reach through live's 8082 pipe. */
@@ -90,33 +96,46 @@ function admit(
   const target = browser.url ?? "";
   // Only origin-form targets pass: Express also routes `http://host/path`, past the path check.
   if (!target.startsWith("/") || CHILD_READOUT_PATH.test(target)) {
-    answer
-      .writeHead(
-        404,
-        [...policyHeaders(run.importMapHash), ["content-type", "application/json"]].flat(),
-      )
-      .end("{}");
-    browser.resume();
+    refuse(run, browser, answer, 404, [["content-type", "application/json"]], "{}");
     return;
   }
   const asked = { method: browser.method ?? "GET", path: target, headers: browser.headers };
   const decision = admitRequest(run, asked);
   if (decision.kind === "REFUSED") {
-    browser.resume();
-    answer.writeHead(
-      decision.status,
-      [...policyHeaders(run.importMapHash), ["Content-Length", "0"]].flat(),
-    );
-    answer.end();
+    refuse(run, browser, answer, decision.status, [["Content-Length", "0"]]);
     return;
   }
+  forward(run, asked, decision.cookie, browser, answer, childPort);
+}
+
+/** The parent's own answer, with the policy; the unread request body is drained. */
+function refuse(
+  run: BrowserAdmission,
+  browser: IncomingMessage,
+  answer: ServerResponse,
+  status: number,
+  headers: [string, string][],
+  body?: string,
+): void {
+  browser.resume();
+  answer.writeHead(status, [...policyHeaders(run.importMapHash), ...headers].flat()).end(body);
+}
+
+function forward(
+  run: BrowserAdmission,
+  asked: BrowserRequest,
+  cookie: string | undefined,
+  browser: IncomingMessage,
+  answer: ServerResponse,
+  childPort: number,
+): void {
   const toChild = request(
     {
       host: "127.0.0.1",
       port: childPort,
       method: browser.method,
       path: browser.url,
-      headers: requestHeaders(browser.rawHeaders, decision.cookie),
+      headers: requestHeaders(browser.rawHeaders, cookie),
     },
     (fromChild) => {
       const status = fromChild.statusCode ?? 502;
