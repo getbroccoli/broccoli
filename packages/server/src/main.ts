@@ -8,7 +8,10 @@ import {
   loadEnv,
   MigrationFailed,
   migrationExitCode,
-  selfHostedAgentSlot,
+  type Env,
+  type SandboxUrls,
+  type SelfHostedSlot,
+  selfHostedSlots,
   startServer,
 } from "@broccoli/api";
 
@@ -18,12 +21,12 @@ import { optionalModules } from "./modules";
 const env = loadEnv();
 const logger = createLogger(env.logLevel);
 const deployment = env.deployment;
-const agentSlotFolder = deployment.mode === "self_hosted" ? deployment.agentSlotFolder : undefined;
 const server = await startServer(
   env,
   logger,
-  (core) =>
+  (core, sandboxes) =>
     createModules(core, {
+      sandboxes,
       deployment,
       brandLookupUrl: env.brandLookupUrl,
       slack:
@@ -36,11 +39,12 @@ const server = await startServer(
       modules: optionalModules(ENABLED_MODULES),
     }),
   {
+    // Live lists its sandboxes even without slots, so only a sandbox composes none.
     slots:
-      agentSlotFolder === undefined
+      deployment.mode === "sandbox"
         ? undefined
-        : selfHostedAgentSlot({
-            slotFolder: agentSlotFolder,
+        : selfHostedSlots({
+            ...slotSettings(deployment),
             release: releaseIdentity(),
             prepareCommand: entryCommand("sandboxPrepare"),
           }),
@@ -72,6 +76,22 @@ function stopOnFailedMigrations(error: unknown): undefined {
   );
   process.exitCode = migrationExitCode(reason);
   return undefined;
+}
+
+/** The slots whose socket folders Compose shares with live, and their addresses; none when managed. */
+function slotSettings(deployment: Exclude<Env["deployment"], { mode: "sandbox" }>): {
+  slots: SelfHostedSlot[];
+  sandboxUrls: SandboxUrls;
+  publicUrl?: string;
+} {
+  if (deployment.mode !== "self_hosted") {
+    return { slots: [], sandboxUrls: {} };
+  }
+  const { agentSlotFolder, peopleSlotFolder, sandboxUrls = {}, publicUrl } = deployment;
+  const slots: SelfHostedSlot[] = [];
+  if (agentSlotFolder !== undefined) slots.push({ slot: "AGENT", slotFolder: agentSlotFolder });
+  if (peopleSlotFolder !== undefined) slots.push({ slot: "PEOPLE", slotFolder: peopleSlotFolder });
+  return { slots, sandboxUrls, publicUrl };
 }
 
 /** This package's version, which new sandboxes record as their release. */

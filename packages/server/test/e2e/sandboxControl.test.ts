@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { request } from "node:http";
+import { json } from "node:stream/consumers";
 import { stat } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import {
@@ -47,6 +49,8 @@ test("claim over the private socket stores only the new credential's hash", asyn
   const { channel, slot, run } = await claimPrepared(live);
   expect((await stat(channel.socketPath)).mode & 0o777).toBe(0o660);
   expect(run).toMatchObject({
+    slot: "AGENT",
+    origin: null,
     name: demoSandbox.name,
     build: { release: live.dependencies.release, packages: [] },
   });
@@ -169,6 +173,119 @@ test("a failed end-login job retries after the credential has already been revok
   expect(
     (await orm.execute(sql`select rolcanlogin from pg_roles where rolname=${role}`)).rows,
   ).toEqual([{ rolcanlogin: false }]);
+});
+
+test("each control server claims its own run and counts only successful contact", async ({
+  live,
+}) => {
+  const agentIds = await live.start();
+  const peopleIds = await live.service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
+  await live.prepare(agentIds.runId);
+  let agentContacts = 0,
+    peopleContacts = 0;
+  const agent = await sandboxControlSocket(live, undefined, "AGENT", () => {
+    agentContacts++;
+  });
+  const people = await sandboxControlSocket(live, undefined, "PEOPLE", () => {
+    peopleContacts++;
+  });
+  const agentKey = await agent.createSlotCredential();
+  const peopleKey = await people.createSlotCredential();
+  expect(await people.claim(peopleKey)).toBeNull();
+  expect([agentContacts, peopleContacts]).toEqual([0, 1]);
+  const a = await agent.claim(agentKey);
+  expect(a).toMatchObject({ id: agentIds.runId, slot: "AGENT" });
+  expect([agentContacts, peopleContacts]).toEqual([1, 1]);
+  await live.prepare(peopleIds.runId);
+  const p = await people.claim(peopleKey);
+  expect(p).toMatchObject({ id: peopleIds.runId, slot: "PEOPLE" });
+  for (const [channel, run] of [
+    [people, p],
+    [agent, a],
+  ] as const) {
+    for (const route of [
+      { method: "GET", path: "/v1/run/secrets" },
+      { method: "POST", path: "/v1/run/state", body: { state: "READY" } },
+      { method: "GET", path: "/v1/run" },
+    ] as const) {
+      expect((await channel.transport.send({ ...route, credential: run!.credential })).status).toBe(
+        200,
+      );
+      expect(await channel.transport.send({ ...route, credential: "unknown" })).toEqual({
+        status: 401,
+        body: {},
+      });
+    }
+    expect(
+      (
+        await channel.transport.send({
+          method: "POST",
+          path: "/v1/run/state",
+          credential: run!.credential,
+          body: { state: "unknown" },
+        })
+      ).status,
+    ).toBe(400);
+    expect((await channel.transport.send({ method: "GET", path: "/unknown" })).status).toBe(404);
+  }
+  expect([agentContacts, peopleContacts]).toEqual([4, 5]);
+});
+
+test("a claim does not derive its public origin from the request host", async ({ live }) => {
+  const { channel, slot } = await claimPrepared(live);
+  const response = await new Promise<import("node:http").IncomingMessage>((resolve, reject) =>
+    request(
+      {
+        socketPath: channel.socketPath,
+        method: "POST",
+        path: "/v1/claim",
+        headers: { host: "runner.example.com", authorization: "Bearer " + slot },
+      },
+      resolve,
+    )
+      .once("error", reject)
+      .end(),
+  );
+  expect(response.statusCode).toBe(200);
+  expect(await json(response)).toMatchObject({ run: { slot: "AGENT", origin: null } });
+});
+
+test("each control socket rejects credential fixtures outside its slot", async ({ live, orm }) => {
+  const agent = await sandboxControlSocket(live, undefined, "AGENT");
+  const people = await sandboxControlSocket(live, undefined, "PEOPLE");
+  const agentKey = await agent.createSlotCredential();
+  await people.createSlotCredential();
+  expect(
+    await people.transport.send({ method: "POST", path: "/v1/claim", credential: agentKey }),
+  ).toEqual({ status: 401, body: {} });
+  // These fixture runs have no child, login or provisioned database.
+  for (const [slot, own, other] of [
+    ["AGENT", agent, people],
+    ["PEOPLE", people, agent],
+  ] as const) {
+    const ids = await live.service.start(slot === "AGENT" ? live.agent : live.owner, {
+      ...demoSandbox,
+      slot,
+    });
+    const marker = "fixture-" + slot;
+    const hash = createHash("sha256").update(marker).digest("hex");
+    await orm
+      .update(sandboxRuns)
+      .set({ credentialHash: hash, state: "RELEASING" })
+      .where(eq(sandboxRuns.id, ids.runId));
+    expect(
+      await own.transport.send({ method: "GET", path: "/v1/run", credential: marker }),
+    ).toEqual({ status: 200, body: { state: "RELEASING" } });
+    for (const route of [
+      { method: "GET", path: "/v1/run/secrets" },
+      { method: "POST", path: "/v1/run/state", body: { state: "READY" } },
+      { method: "GET", path: "/v1/run" },
+    ] as const) {
+      const response = await other.transport.send({ ...route, credential: marker });
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({});
+    }
+  }
 });
 
 async function claimPrepared(live: SandboxLive) {

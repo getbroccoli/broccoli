@@ -1,12 +1,20 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
+import { user } from "../../auth";
 import type { SandboxEndReason, SandboxRunState, SandboxSlot } from "../domain";
 import { sandboxRuns } from "./sandboxRunsTable";
 import { sandboxes } from "./sandboxesTable";
 
 export type StoredSandbox = typeof sandboxes.$inferSelect;
 export type StoredSandboxRun = typeof sandboxRuns.$inferSelect;
+
+/** A sandbox with its creator's name and its latest run, for the owner's list. */
+export interface ListedSandbox {
+  sandbox: StoredSandbox;
+  creatorName: string | null;
+  latestRun: StoredSandboxRun | null;
+}
 
 /**
  * Sandboxes and their runs. Every change to a run is conditional on it not having ended, so a late
@@ -33,10 +41,14 @@ export interface SandboxRepository {
     slot: SandboxSlot,
     credentialHash: string,
   ): Promise<{ run: StoredSandboxRun; sandbox: StoredSandbox } | null>;
-  /** The live run holding this credential hash, with its sandbox. */
+  /** The slot's live run holding this credential hash, with its sandbox. */
   findByCredential(
+    slot: SandboxSlot,
     credentialHash: string,
   ): Promise<{ run: StoredSandboxRun; sandbox: StoredSandbox } | null>;
+  /** Every sandbox, most recently used first, in two queries whatever their number. */
+  list(): Promise<ListedSandbox[]>;
+  findListed(sandboxId: string): Promise<ListedSandbox | null>;
 }
 
 export function sandboxRepository(db: Orm | Tx): SandboxRepository {
@@ -129,12 +141,45 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .returning();
       return withSandbox(run);
     },
-    async findByCredential(credentialHash) {
+    async findByCredential(slot, credentialHash) {
       const [run] = await orm()
         .select()
         .from(sandboxRuns)
-        .where(and(eq(sandboxRuns.credentialHash, credentialHash), isNull(sandboxRuns.endedAt)));
+        .where(
+          and(
+            eq(sandboxRuns.slot, slot),
+            eq(sandboxRuns.credentialHash, credentialHash),
+            isNull(sandboxRuns.endedAt),
+          ),
+        );
       return withSandbox(run);
     },
+    list: () => listed(orm()),
+    async findListed(sandboxId) {
+      const [found] = await listed(orm(), eq(sandboxes.id, sandboxId));
+      return found ?? null;
+    },
   };
+}
+
+async function listed(orm: Orm, where?: SQL): Promise<ListedSandbox[]> {
+  const rows = await orm
+    .select({ sandbox: sandboxes, creatorName: user.name })
+    .from(sandboxes)
+    .leftJoin(user, eq(user.id, sandboxes.createdBy))
+    .where(where)
+    .orderBy(desc(sandboxes.lastUsedAt), sandboxes.id);
+  if (rows.length === 0) return [];
+  const latestRuns = await orm
+    .selectDistinctOn([sandboxRuns.sandboxId])
+    .from(sandboxRuns)
+    .where(
+      inArray(
+        sandboxRuns.sandboxId,
+        rows.map(({ sandbox }) => sandbox.id),
+      ),
+    )
+    .orderBy(sandboxRuns.sandboxId, desc(sandboxRuns.startedAt));
+  const latestOf = new Map(latestRuns.map((run) => [run.sandboxId, run]));
+  return rows.map((row) => ({ ...row, latestRun: latestOf.get(row.sandbox.id) ?? null }));
 }

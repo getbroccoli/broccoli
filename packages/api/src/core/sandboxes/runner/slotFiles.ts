@@ -2,10 +2,8 @@ import { randomBytes } from "node:crypto";
 import { chmod, chown, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { RUNNER_CONTACT_WITHIN_MS } from "../domain";
 import type { ChildLauncher } from "./childLauncher";
-
-/** The runner is healthy while its last claim or heartbeat succeeded within this long. */
-const HEALTHY_WITHIN_MS = 15_000;
 
 /** A fresh run folder with the sandbox key, 0600 in a 0700 folder, then handed to the child. */
 export async function createRunFolder(
@@ -28,7 +26,7 @@ export async function readRunnerHealth(
 ): Promise<"HEALTHY" | "STALE"> {
   const status = await readFile(statusFile, "utf8").catch(() => null);
   const last = status === null ? NaN : Date.parse((JSON.parse(status) as { at: string }).at);
-  return now.getTime() - last <= HEALTHY_WITHIN_MS ? "HEALTHY" : "STALE";
+  return now.getTime() - last <= RUNNER_CONTACT_WITHIN_MS ? "HEALTHY" : "STALE";
 }
 
 /** Written aside and renamed, so the health check never reads a half-written file. */

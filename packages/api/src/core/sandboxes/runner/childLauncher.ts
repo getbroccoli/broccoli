@@ -61,7 +61,7 @@ export function uidChildLauncher(command: readonly string[]): ChildLauncher {
   };
 }
 
-/** The child's whole environment: its run, its database and folder, its port, and `extra`. */
+/** The child's whole environment: its run and slot, its database and folder, its port, and `extra`. */
 export function childEnvironment(
   run: ClaimedRun,
   {
@@ -82,6 +82,8 @@ export function childEnvironment(
     DATABASE_URL: databaseUrl,
     DATA_DIR: folder,
     PORT: String(childPort),
+    SANDBOX_SLOT: run.slot,
+    ...(run.origin === null ? {} : { SANDBOX_PUBLIC_URL: run.origin }),
   };
 }
 

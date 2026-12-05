@@ -2,10 +2,10 @@ import { rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, request, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 
-import { keepSandboxCookies, setsSandboxCookie } from "../domain";
+import { keepSandboxCookies, type SandboxSlot, setsSandboxCookie } from "../domain";
 import { groupReadable } from "./slotFiles";
 
-/** The runner parent's door to its child, which browsers reach through live's 8082 pipe. */
+/** The runner parent's door to its child, which browsers reach through live's pipe on the slot's port. */
 export interface ChildIngress {
   /** Starts forwarding to the child; until then, and after `close`, a connection closes without a byte. */
   open(): void;
@@ -23,16 +23,19 @@ export interface ChildIngress {
 export async function startChildIngress({
   socketPath,
   childPort,
+  slot,
   socketGroup,
 }: {
   socketPath: string;
   childPort: number;
+  /** The runner's slot: only its cookies pass. */
+  slot: SandboxSlot;
   /** The group live runs as; unset keeps the creator's. */
   socketGroup?: number;
 }): Promise<ChildIngress> {
   let forwarding = false;
   const connections = new Set<Socket>();
-  const server = createServer((browser, answer) => forward(browser, answer, childPort));
+  const server = createServer((browser, answer) => forward(browser, answer, childPort, slot));
   server.on("connection", (socket: Socket) => {
     if (!forwarding) {
       socket.destroy();
@@ -80,19 +83,24 @@ const HOP_BY_HOP = new Set([
   "upgrade",
 ]);
 
-function forward(browser: IncomingMessage, answer: ServerResponse, childPort: number): void {
+function forward(
+  browser: IncomingMessage,
+  answer: ServerResponse,
+  childPort: number,
+  slot: SandboxSlot,
+): void {
   const toChild = request(
     {
       host: "127.0.0.1",
       port: childPort,
       method: browser.method,
       path: browser.url,
-      headers: requestHeaders(browser.rawHeaders),
+      headers: requestHeaders(browser.rawHeaders, slot),
     },
     (fromChild) => {
       // The child is untrusted: an answer Node refuses to pass on closes only this connection.
       try {
-        answer.writeHead(fromChild.statusCode ?? 502, responseHeaders(fromChild.rawHeaders));
+        answer.writeHead(fromChild.statusCode ?? 502, responseHeaders(fromChild.rawHeaders, slot));
         fromChild.pipe(answer);
       } catch {
         fromChild.destroy();
@@ -108,24 +116,24 @@ function forward(browser: IncomingMessage, answer: ServerResponse, childPort: nu
   browser.pipe(toChild);
 }
 
-/** The browser's headers for the child: its cookies narrowed to the sandbox's own. */
-function requestHeaders(raw: string[]): string[] {
+/** The browser's headers for the child: its cookies narrowed to the slot's own. */
+function requestHeaders(raw: string[], slot: SandboxSlot): string[] {
   const headers: [string, string][] = [];
   for (const [name, value] of pairs(raw)) {
     const key = name.toLowerCase();
     if (HOP_BY_HOP.has(key)) continue;
-    const kept = key === "cookie" ? keepSandboxCookies(value) : value;
+    const kept = key === "cookie" ? keepSandboxCookies(value, slot) : value;
     if (kept !== undefined) headers.push([name, kept]);
   }
   return headers.flat();
 }
 
-/** The child's headers for the browser: only `Set-Cookie`s of the sandbox's own cookies. */
-function responseHeaders(raw: string[]): string[] {
+/** The child's headers for the browser: only `Set-Cookie`s of the slot's own cookies. */
+function responseHeaders(raw: string[], slot: SandboxSlot): string[] {
   return pairs(raw)
     .filter(([name, value]) => {
       const key = name.toLowerCase();
-      return !HOP_BY_HOP.has(key) && (key !== "set-cookie" || setsSandboxCookie(value));
+      return !HOP_BY_HOP.has(key) && (key !== "set-cookie" || setsSandboxCookie(value, slot));
     })
     .flat();
 }

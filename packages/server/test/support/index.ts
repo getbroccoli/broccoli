@@ -13,6 +13,7 @@ export {
   startFakeResend,
   TestSeed,
   testSandboxDatabases,
+  unixSocketControlTransport,
   type ChildLauncher,
   type ClaimedRun,
   type ControlTransport,
@@ -192,6 +193,7 @@ export { adminWith, readSelf, salary, salaryRead, salaryServices } from "./salar
 export { fleetJobs, fleetTest } from "./fleet";
 export { archiveWithWebSdk, digestOf, loadFolders } from "./modulePackageFiles";
 export {
+  prepare as prepareSandbox,
   preparedSandboxTest,
   sandboxPrepareCommand,
   sandboxHost,
@@ -200,4 +202,4 @@ export {
   tempSandboxFolder,
 } from "./sandboxHost";
 export { sandboxControlSocket } from "./sandboxControlSocket";
-export { freePort, runnerSlot, waitForRun } from "./runnerSlot";
+export { exists, freePort, ingressResponse, runnerSlot, waitForRun } from "./runnerSlot";

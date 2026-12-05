@@ -107,7 +107,66 @@ it(
   },
 );
 
-async function echoServer(status = 200, headers: Record<string, string | string[]> = {}) {
+it.each(["", "__Secure-"])(
+  "keeps all three sessions in one cookie jar with prefix %j",
+  async (secure) => {
+    const agent = secure + "broccoli-sandbox.session_token=agent";
+    const people = secure + "broccoli-people-sandbox.session_token=people";
+    const live = secure + "better-auth.session_token=live";
+    const jar = new Map([[live.split("=")[0]!, live]]);
+    const paths = [];
+    for (const [slot, own, other] of [
+      ["AGENT", agent, people],
+      ["PEOPLE", people, agent],
+    ] as const) {
+      const attributes = "; Path=/; HttpOnly" + (secure ? "; Secure" : "");
+      const unrelated = [
+        live,
+        other,
+        "broccoli-sandboxx.a=x",
+        "xbroccoli-sandbox.a=x",
+        "broccoli-sandbox=x",
+        "__Host-broccoli-sandbox.a=x",
+      ];
+      const { ingress, socketPath } = await echoServer(
+        200,
+        {
+          "Set-Cookie": [own, ...unrelated].map((pair) => pair + attributes),
+        },
+        slot,
+      );
+      ingress.open();
+      const response = await send(socketPath, {
+        headers: { host: "hr.example.com", cookie: [...jar.values()].join("; ") },
+      });
+      expect(response.headers["set-cookie"]).toEqual([own + attributes]);
+      for (const header of response.headers["set-cookie"]!) {
+        const pair = header.split(";")[0]!;
+        jar.set(pair.split("=")[0]!, pair);
+      }
+      paths.push({ socketPath, own });
+    }
+    expect([...jar.values()]).toEqual([live, agent, people]);
+    const cookie = [
+      ...jar.values(),
+      "broccoli-sandboxx.a=x",
+      "xbroccoli-sandbox.a=x",
+      "broccoli-sandbox=x",
+      "__Host-broccoli-sandbox.a=x",
+    ].join("; ");
+    for (const { socketPath, own } of paths) {
+      expect(
+        (await send(socketPath, { headers: { host: "hr.example.com", cookie } })).echo.cookie,
+      ).toBe(own);
+    }
+  },
+);
+
+async function echoServer(
+  status = 200,
+  headers: Record<string, string | string[]> = {},
+  slot: "AGENT" | "PEOPLE" = "AGENT",
+) {
   const child = createServer((req, res) => {
     void text(req).then((body) => {
       res.writeHead(status, { "Content-Type": "application/json", ...headers });
@@ -135,6 +194,7 @@ async function echoServer(status = 200, headers: Record<string, string | string[
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
   const socketPath = join(folder, "ingress.sock");
   const ingress = await startChildIngress({
+    slot,
     socketPath,
     childPort: (child.address() as AddressInfo).port,
   });

@@ -1,5 +1,5 @@
-// The trusted parent of a sandbox slot, run as root in its own container: `agent` runs the agent
-// slot, `health` answers its Compose healthcheck.
+// The trusted parent of a sandbox slot, run as root in its own container: `agent` and `people` run
+// that slot, `health` answers its Compose healthcheck.
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,10 +24,11 @@ const PASSED_TO_CHILD = ["WEB_DIR", "NODE_ENV", "LOG_LEVEL"];
 const [command] = process.argv.slice(2);
 if (command === "health") {
   process.exitCode = (await readRunnerHealth(STATUS_FILE, new Date())) === "HEALTHY" ? 0 : 1;
-} else if (command === "agent") {
+} else if (command === "agent" || command === "people") {
   const slotFolder = join(SLOTS_FOLDER, command);
   const logger = createLogger("info");
   const runner = await startSlotRunner({
+    slot: command === "agent" ? "AGENT" : "PEOPLE",
     slotFolder,
     runsFolder: join(RUNNER_FOLDER, "runs"),
     statusFile: STATUS_FILE,
@@ -53,7 +54,7 @@ if (command === "health") {
     },
   );
 } else {
-  process.stderr.write("Usage: node sandboxRunner.js agent|health\n");
+  process.stderr.write("Usage: node sandboxRunner.js agent|people|health\n");
   process.exitCode = 2;
 }
 

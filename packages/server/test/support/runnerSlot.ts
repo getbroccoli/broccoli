@@ -1,4 +1,6 @@
-import { mkdir } from "node:fs/promises";
+import { get } from "node:http";
+import { buffer } from "node:stream/consumers";
+import { access, mkdir } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { onTestFinished, expect } from "vitest";
@@ -26,6 +28,7 @@ export async function runnerSlot(live: SandboxLive) {
   });
   const childPort = await freePort();
   const options = {
+    slot: "AGENT" as const,
     slotFolder: root,
     runsFolder,
     statusFile,
@@ -41,6 +44,7 @@ export async function runnerSlot(live: SandboxLive) {
     ingress: join(root, "ingress.sock"),
     start: async (
       overrides: {
+        slot?: "AGENT" | "PEOPLE";
         launcher?: ChildLauncher;
         control?: ControlTransport;
         childCommandEnv?: Record<string, string>;
@@ -85,4 +89,20 @@ export async function freePort() {
     server.close((error) => (error ? reject(error) : resolve())),
   );
   return port;
+}
+
+export async function exists(path: string) {
+  return access(path).then(
+    () => true,
+    (err: NodeJS.ErrnoException) => {
+      if (err.code === "ENOENT") return false;
+      throw err;
+    },
+  );
+}
+export async function ingressResponse(socketPath: string, path: string) {
+  const response = await new Promise<import("node:http").IncomingMessage>((resolve, reject) =>
+    get({ socketPath, path }, resolve).once("error", reject),
+  );
+  return { status: response.statusCode, body: await buffer(response) };
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { parseOrigin } from "../utils";
+import { parseHttpOrigin, parseOrigin } from "../utils";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
@@ -14,6 +14,10 @@ const MODES = ["self_hosted", "managed", "sandbox"] as const;
  */
 export type Mode = (typeof MODES)[number];
 
+/** The sandbox slots, as the sandboxes' `SANDBOX_SLOTS`; settings import nothing else of Broccoli. */
+const SANDBOX_SLOTS = ["AGENT", "PEOPLE"] as const;
+type SandboxSlot = (typeof SANDBOX_SLOTS)[number];
+
 /** How this installation runs; each mode carries only its own settings. */
 export type Deployment = SelfHostedDeployment | ManagedDeployment | SandboxDeployment;
 
@@ -21,8 +25,12 @@ export interface SelfHostedDeployment {
   mode: "self_hosted";
   /** The address browsers use; unset means it is taken from each request. */
   publicUrl?: string;
-  /** The agent slot's socket folder Compose shares with its runner; unset serves no slot. */
+  /** The agent slot's socket folder Compose shares with its runner; unset serves no agent slot. */
   agentSlotFolder?: string;
+  /** The people slot's socket folder Compose shares with its runner; unset serves no people slot. */
+  peopleSlotFolder?: string;
+  /** The slot addresses the admin set; an unset slot is live's host on the slot's port. */
+  sandboxUrls?: Partial<Record<SandboxSlot, string>>;
 }
 
 /** The public accounts service; dev and tests point `MANAGED_ACCOUNTS_URL` elsewhere. */
@@ -47,6 +55,10 @@ export interface SandboxDeployment {
   name: string;
   /** The release this sandbox runs, shown on its banner. */
   release: string;
+  /** The slot it runs in, which names its cookies. */
+  slot: SandboxSlot;
+  /** The origin browsers use, when live's configuration fixes it; unset takes it from each request. */
+  publicUrl?: string;
 }
 
 export interface Env {
@@ -96,7 +108,24 @@ const SANDBOX_VARIABLES = [
   "SANDBOX_RUN_ID",
   "SANDBOX_NAME",
   "SANDBOX_RELEASE",
+  "SANDBOX_SLOT",
 ] as const;
+
+const SELF_HOSTED_VARIABLES = [
+  "SELF_HOSTED_PUBLIC_URL",
+  "SELF_HOSTED_AGENT_SLOT_FOLDER",
+  "SELF_HOSTED_PEOPLE_SLOT_FOLDER",
+  "SELF_HOSTED_SANDBOX_URL",
+  "SELF_HOSTED_AGENT_SANDBOX_URL",
+] as const;
+
+/** Addresses that must be bare http or https origins. */
+const ORIGIN_VARIABLES = [
+  "SELF_HOSTED_SANDBOX_URL",
+  "SELF_HOSTED_AGENT_SANDBOX_URL",
+  "SANDBOX_PUBLIC_URL",
+] as const;
+const NOT_AN_ORIGIN = "Must be an http or https origin without a path";
 
 /** Integrations a sandbox never reaches, so their development defaults never apply to it. */
 const INTEGRATION_VARIABLES = [
@@ -115,6 +144,9 @@ const variablesSchema = z.object({
   DATA_DIR: z.preprocess(blankAsUnset, z.string().default("/data")),
   SELF_HOSTED_PUBLIC_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   SELF_HOSTED_AGENT_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
+  SELF_HOSTED_PEOPLE_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
+  SELF_HOSTED_SANDBOX_URL: z.preprocess(blankAsUnset, z.string().optional()),
+  SELF_HOSTED_AGENT_SANDBOX_URL: z.preprocess(blankAsUnset, z.string().optional()),
   BROCCOLI_AI_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   MANAGED_INSTANCE_ID: z.preprocess(blankAsUnset, z.string().optional()),
   MANAGED_ACCOUNTS_URL: z.preprocess(blankAsUnset, z.string().optional()),
@@ -126,6 +158,8 @@ const variablesSchema = z.object({
   SANDBOX_RUN_ID: z.preprocess(blankAsUnset, z.uuid().optional()),
   SANDBOX_NAME: z.preprocess(blankAsUnset, z.string().optional()),
   SANDBOX_RELEASE: z.preprocess(blankAsUnset, z.string().optional()),
+  SANDBOX_SLOT: z.preprocess(blankAsUnset, z.enum(SANDBOX_SLOTS).optional()),
+  SANDBOX_PUBLIC_URL: z.preprocess(blankAsUnset, z.string().optional()),
 });
 
 const envSchema = variablesSchema
@@ -139,17 +173,19 @@ const envSchema = variablesSchema
       }
     };
     if (variables.BROCCOLI_MODE !== "sandbox") {
-      refuseSet(SANDBOX_VARIABLES, "Only for BROCCOLI_MODE=sandbox");
+      refuseSet([...SANDBOX_VARIABLES, "SANDBOX_PUBLIC_URL"], "Only for BROCCOLI_MODE=sandbox");
     }
     if (variables.BROCCOLI_MODE !== "managed") {
       refuseSet(MANAGED_VARIABLES, "Only for BROCCOLI_MODE=managed");
     }
     if (variables.BROCCOLI_MODE !== "self_hosted") {
-      refuseSet(
-        ["SELF_HOSTED_PUBLIC_URL", "SELF_HOSTED_AGENT_SLOT_FOLDER"],
-        "Only for BROCCOLI_MODE=self_hosted",
-      );
+      refuseSet(SELF_HOSTED_VARIABLES, "Only for BROCCOLI_MODE=self_hosted");
     }
+    for (const name of ORIGIN_VARIABLES) {
+      const value = variables[name];
+      if (value !== undefined && parseHttpOrigin(value) === null) refuse(name, NOT_AN_ORIGIN);
+    }
+    refuseLiveAddressForSlots(variables, refuse);
     if (variables.BROCCOLI_MODE === "managed") {
       // A managed instance asks Broccoli AI with its instance credential, never a key of its own.
       refuseSet(["OPENROUTER_API_KEY"], "Only for BROCCOLI_MODE=self_hosted");
@@ -206,14 +242,51 @@ function deploymentOf(variables: EnvVariables): Deployment {
         runId: variables.SANDBOX_RUN_ID!,
         name: variables.SANDBOX_NAME!,
         release: variables.SANDBOX_RELEASE!,
+        slot: variables.SANDBOX_SLOT!,
+        publicUrl: originOf(variables.SANDBOX_PUBLIC_URL),
       };
     case "self_hosted":
       return {
         mode: "self_hosted",
         publicUrl: variables.SELF_HOSTED_PUBLIC_URL,
         agentSlotFolder: variables.SELF_HOSTED_AGENT_SLOT_FOLDER,
+        peopleSlotFolder: variables.SELF_HOSTED_PEOPLE_SLOT_FOLDER,
+        sandboxUrls: definedOnly({
+          PEOPLE: originOf(variables.SELF_HOSTED_SANDBOX_URL),
+          AGENT: originOf(variables.SELF_HOSTED_AGENT_SANDBOX_URL),
+        }),
       };
   }
+}
+
+/** A slot never shares live's origin, nor the other slot's, so their cookies and pages stay apart. */
+function refuseLiveAddressForSlots(
+  variables: EnvVariables,
+  refuse: (name: string, message: string) => void,
+): void {
+  const live = originOf(variables.SELF_HOSTED_PUBLIC_URL);
+  const people = originOf(variables.SELF_HOSTED_SANDBOX_URL);
+  const agent = originOf(variables.SELF_HOSTED_AGENT_SANDBOX_URL);
+  if (live !== undefined && people === live) {
+    refuse("SELF_HOSTED_SANDBOX_URL", "Must differ from SELF_HOSTED_PUBLIC_URL");
+  }
+  if (live !== undefined && agent === live) {
+    refuse("SELF_HOSTED_AGENT_SANDBOX_URL", "Must differ from SELF_HOSTED_PUBLIC_URL");
+  }
+  if (people !== undefined && agent === people) {
+    refuse("SELF_HOSTED_AGENT_SANDBOX_URL", "Must differ from SELF_HOSTED_SANDBOX_URL");
+  }
+}
+
+/** The origin of an http or https address; undefined when unset or not one. */
+function originOf(url: string | undefined): string | undefined {
+  return (url && parseHttpOrigin(url)) ?? undefined;
+}
+
+function definedOnly<T extends object>(values: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
 }
 
 function accountsOrigin(url: string | undefined): string | null {

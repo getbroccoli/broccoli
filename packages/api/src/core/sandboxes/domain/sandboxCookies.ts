@@ -1,20 +1,34 @@
-/** The sandbox server's cookie prefix: its cookies are `broccoli-sandbox.<name>`, and only they reach it. */
-export const SANDBOX_COOKIE_PREFIX = "broccoli-sandbox";
+import type { SandboxSlot } from "./sandboxValues";
 
-/** A `Cookie` header with only the sandbox's own cookies, in order; undefined when none remain. */
-export function keepSandboxCookies(header: string): string | undefined {
+/**
+ * Each slot's cookie prefix: a sandbox's cookies are `<prefix>.<name>`, or `__Secure-<prefix>.<name>`
+ * over HTTPS. Browsers send a host's cookies to every port, so each slot needs names of its own.
+ */
+const SANDBOX_COOKIE_PREFIXES = {
+  AGENT: "broccoli-sandbox",
+  PEOPLE: "broccoli-people-sandbox",
+} as const satisfies Record<SandboxSlot, string>;
+
+/** The cookie prefix of a sandbox in `slot`. */
+export function sandboxCookiePrefix(slot: SandboxSlot): string {
+  return SANDBOX_COOKIE_PREFIXES[slot];
+}
+
+/** A `Cookie` header with only the slot's own cookies, in order; undefined when none remain. */
+export function keepSandboxCookies(header: string, slot: SandboxSlot): string | undefined {
   const kept = header
     .split(";")
     .map((pair) => pair.trim())
-    .filter(isSandboxCookie);
+    .filter((cookie) => isSlotCookie(cookie, slot));
   return kept.length > 0 ? kept.join("; ") : undefined;
 }
 
-/** Whether a `Set-Cookie` value sets one of the sandbox's own cookies. */
-export function setsSandboxCookie(setCookie: string): boolean {
-  return isSandboxCookie(setCookie.trimStart());
+/** Whether a `Set-Cookie` value sets one of the slot's own cookies. */
+export function setsSandboxCookie(setCookie: string, slot: SandboxSlot): boolean {
+  return isSlotCookie(setCookie.trimStart(), slot);
 }
 
-function isSandboxCookie(cookie: string): boolean {
-  return cookie.startsWith(`${SANDBOX_COOKIE_PREFIX}.`);
+function isSlotCookie(cookie: string, slot: SandboxSlot): boolean {
+  const own = `${sandboxCookiePrefix(slot)}.`;
+  return cookie.startsWith(own) || cookie.startsWith(`__Secure-${own}`);
 }

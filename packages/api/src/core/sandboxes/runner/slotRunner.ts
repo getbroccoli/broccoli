@@ -6,7 +6,7 @@ import type { Logger } from "@broccoli/sdk";
 
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE } from "../../db";
 import type { ClaimedRun } from "../app";
-import type { SandboxRunFailure } from "../domain";
+import type { SandboxRunFailure, SandboxSlot } from "../domain";
 import type { ControlRequest, ControlTransport } from "../http";
 import { startChildIngress } from "./childIngress";
 import { type ChildExit, type ChildLauncher, childEnvironment } from "./childLauncher";
@@ -25,6 +25,8 @@ const HEARTBEAT_INTERVAL_MS = 5_000;
 const READY_POLL_MS = 500;
 
 export interface SlotRunnerOptions {
+  /** The slot this runner serves; it starts only that slot's runs. */
+  slot: SandboxSlot;
   /** Holds `slot-credential` (created 0640 if missing) and `ingress.sock` (0660). */
   slotFolder: string;
   /** One folder per run, `<runsFolder>/<runId>`, with `secrets/encryption-key` 0600. */
@@ -103,6 +105,11 @@ export async function startSlotRunner(
   /** Starts the run's child and serves it until the run is revoked, the child exits or the runner halts. */
   const serveRun = async (run: ClaimedRun): Promise<void> => {
     const credential = run.credential;
+    if (run.slot !== options.slot) {
+      logger.warn({ runId: run.id, slot: run.slot }, "Sandbox run of another slot refused");
+      await reportFailure(credential, "START_FAILED");
+      return;
+    }
     const secrets = await send({ method: "GET", path: "/v1/run/secrets", credential });
     if (secrets?.status !== 200) {
       return;
@@ -155,6 +162,7 @@ export async function startSlotRunner(
   const ingress = await startChildIngress({
     socketPath: join(slotFolder, "ingress.sock"),
     childPort,
+    slot: options.slot,
     socketGroup: options.socketGroup,
   });
 

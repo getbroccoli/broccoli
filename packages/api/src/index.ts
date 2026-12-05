@@ -1,5 +1,5 @@
 // What a composition package, such as `@broccoli/server`, needs to start Broccoli.
-export { loadEnv } from "./core/env";
+export { type Env, loadEnv } from "./core/env";
 export { PrincipalSecurityContext } from "@broccoli/sdk/security";
 export {
   APPLIED_MIGRATION_DIFFERS_EXIT_CODE,
@@ -19,7 +19,9 @@ export { createModulePackageLoader, ModulePackageRefused } from "./modules/modul
 export {
   createSandboxService,
   readRunnerHealth,
-  selfHostedAgentSlot,
+  type SandboxUrls,
+  type SelfHostedSlot,
+  selfHostedSlots,
   selfHostedSandboxDatabases,
   startSlotRunner,
   uidChildLauncher,

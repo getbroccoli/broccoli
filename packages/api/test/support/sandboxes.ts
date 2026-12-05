@@ -13,6 +13,7 @@ import {
   type SandboxDatabases,
 } from "../../src/core/sandboxes";
 import { test } from "./fixture";
+import { TEST_OWNER } from "./testEnv";
 import { domainEvents } from "./domainEvents";
 import { createTestDatabase } from "./testDatabases";
 import { connectDatabase } from "../../src/core/db";
@@ -69,7 +70,7 @@ export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabase
 
 async function sandboxLive(orm: Orm, databaseUrl: string) {
   const { transact, events } = domainEvents(orm);
-  const owner = await new TestSeed(orm).owner();
+  const owner = await new TestSeed(orm).owner({ ...TEST_OWNER, name: "Demo Owner" });
   const { connectionId } = await seedAgentConnection(orm, { userId: owner.user!.userId });
   const agent = PrincipalSecurityContext.user(owner.user!, emptyEmployeeDirectory, {
     agentConnection: { id: connectionId, scopes: new Set(["broccoli:read", "broccoli:write"]) },
@@ -82,6 +83,8 @@ async function sandboxLive(orm: Orm, databaseUrl: string) {
     transact,
     jobs,
     databases,
+    sandboxUrls: {},
+    runners: { composed: ["AGENT", "PEOPLE"] as const, lastContactAt: () => null },
     secretBox: TEST_SECRET_BOX,
     logger,
     release: "1.0",

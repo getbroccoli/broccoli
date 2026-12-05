@@ -48,10 +48,13 @@ test("refuses a start while acting as someone else", async ({ live }) => {
   });
 });
 
-test("refuses the people slot", async ({ live }) => {
+test("reserves the people slot for a person session", async ({ live }) => {
   await expect(
     live.service.start(live.agent, { ...demoSandbox, slot: "PEOPLE" }),
-  ).rejects.toMatchObject({ code: "UNAVAILABLE", message: "The people slot isn't available yet." });
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "Only people can start a sandbox in the people slot.",
+  });
 });
 
 test.for(["LIVE_SETTINGS_WITH_DEMO_PEOPLE", "MASKED_SNAPSHOT", "FULL_SNAPSHOT"] as const)(
@@ -201,7 +204,9 @@ test("a READY report announces run_ready", async ({ live }) => {
   await live.prepare(runId);
   const run = await live.control.claim(SYSTEM, "AGENT");
 
-  const accepted = await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" });
+  const accepted = await live.control.reportRunState(SYSTEM, "AGENT", run!.credential, {
+    state: "READY",
+  });
 
   expect(accepted).toBe(true);
   expect(live.events).toEqual([{ type: "sandboxes.run_ready", payload: { runId, slot: "AGENT" } }]);
@@ -214,7 +219,9 @@ test("a READY report for an ended run announces nothing", async ({ live }) => {
   await live.end(runId);
   const before = [...live.events];
 
-  const accepted = await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" });
+  const accepted = await live.control.reportRunState(SYSTEM, "AGENT", run!.credential, {
+    state: "READY",
+  });
 
   expect(accepted).toBe(false);
   expect(live.events).toEqual(before);
@@ -224,8 +231,81 @@ test("only the owner can open a ready sandbox", async ({ live }) => {
   const { sandboxId, runId } = await live.start();
   await live.prepare(runId);
   const run = await live.control.claim(SYSTEM, "AGENT");
-  await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" });
+  await live.control.reportRunState(SYSTEM, "AGENT", run!.credential, { state: "READY" });
   await expect(
     live.service.openTicket(ADMIN, { sandboxId }, () => Promise.resolve("https://hr.example.com")),
   ).rejects.toMatchObject({ code: "FORBIDDEN", message: "Only the owner can develop modules." });
 });
+
+const people = { ...demoSandbox, name: "People demo", slot: "PEOPLE" } as const;
+const liveOrigin = () => Promise.resolve("https://hr.example.com");
+
+test("an owner reserves the people slot and queues preparation exactly once", async ({
+  live,
+  orm,
+}) => {
+  const { runId } = await live.service.start(live.owner, people);
+  await expect(live.service.start(live.owner, people)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "The people slot is busy; stop its sandbox first.",
+  });
+  expect(
+    await orm.select({ id: sandboxRuns.id, state: sandboxRuns.state }).from(sandboxRuns),
+  ).toEqual([{ id: runId, state: "PREPARING" }]);
+  expect(
+    (await orm.execute(sql`select data from pgboss.job where name='sandboxes.prepareRun'`)).rows,
+  ).toEqual([{ data: { runId } }]);
+});
+
+test.for(["AGENT", "PEOPLE"] as const)(
+  "refuses to start an unconfigured %s slot",
+  async (slot, { live }) => {
+    const service = createSandboxService({
+      ...live.dependencies,
+      runners: { composed: [], lastContactAt: () => null },
+    });
+    await expect(
+      service.start(slot === "PEOPLE" ? live.owner : live.agent, { ...demoSandbox, slot }),
+    ).rejects.toMatchObject({
+      code: "UNAVAILABLE",
+      message: `This installation has no ${slot.toLowerCase()} slot.`,
+    });
+  },
+);
+
+test("starting an agent sandbox leaves the people slot available", async ({ live }) => {
+  await live.start();
+  const ids = await live.service.start(live.owner, people);
+  expect(await live.service.readRun(live.owner, ids.runId, liveOrigin)).toEqual({
+    state: "PREPARING",
+    endReason: null,
+    slotUrl: "https://hr.example.com:8081",
+  });
+  await expect(live.service.openTicket(live.owner, ids, liveOrigin)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "The sandbox isn't running yet.",
+  });
+});
+
+test.for([undefined, "https://people.example.com"])(
+  "opens the ready people sandbox at its advertised origin (override %s)",
+  async (override, { live }) => {
+    const service = createSandboxService({
+      ...live.dependencies,
+      sandboxUrls: override ? { PEOPLE: override } : {},
+    });
+    const ids = await service.start(live.owner, people);
+    await live.prepare(ids.runId);
+    const run = await live.control.claim(SYSTEM, "PEOPLE");
+    expect(
+      await live.control.reportRunState(SYSTEM, "PEOPLE", run!.credential, { state: "READY" }),
+    ).toBe(true);
+    const { url } = await service.openTicket(live.owner, ids, liveOrigin);
+    const address = new URL(url);
+    const origin = override ?? "https://hr.example.com:8081";
+    expect(address.origin + address.pathname + address.search).toBe(origin + "/sign-in");
+    expect(address.hash.length).toBeGreaterThan(1);
+    const overview = await service.overview(live.owner, liveOrigin);
+    expect(overview.slots.find((status) => status.slot === "PEOPLE")?.url).toBe(origin);
+  },
+);

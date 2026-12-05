@@ -55,6 +55,7 @@ import {
   type TriggeringEventRegistration,
 } from "../core/processes";
 import { createSlack, slackModule, type SlackUrls } from "./slack";
+import { sandboxesModule } from "./sandboxes";
 import { systemModule } from "./system";
 import {
   moduleFiles,
@@ -70,14 +71,11 @@ import {
   taskRecordType,
   tasksModule,
 } from "../core/tasks";
+import type { SandboxService } from "../core/sandboxes";
 import { collectRegistrations } from "../utils";
 
-export type {
-  OptionalModule,
-  OptionalModuleContribution,
-  OptionalModuleDependencies,
-  ResetPart,
-} from "./optionalModule";
+export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependencies };
+export type { ResetPart } from "./optionalModule";
 
 const employeeSetup = createEmployeeSetupService();
 
@@ -95,6 +93,8 @@ export interface ModuleSettings {
   resendApiUrl: string;
   /** The modules this build runs, of those it may leave out. */
   modules: readonly OptionalModule[];
+  /** Live's sandboxes, which its slots run; null in a sandbox. */
+  sandboxes: SandboxService | null;
 }
 
 /** Every module of the API, each given only the dependencies it uses. */
@@ -109,6 +109,7 @@ export function createModules(
     broccoliAiUrl,
     resendApiUrl,
     modules,
+    sandboxes,
   }: ModuleSettings,
 ): Modules {
   // Built once: the Slack module serves it and the import reads Slack through it.
@@ -300,6 +301,7 @@ export function createModules(
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
     customFieldsManifest(customFields),
+    sandboxesModule(sandboxes),
   ];
   // Every record type the modules register, for history, cloning and the records handle.
   const allRecordTypes = customFields.addTo(

@@ -35,11 +35,17 @@ export async function tempSandboxFolder() {
 export async function sandboxHost(
   live: SandboxLive,
   prepared: Awaited<ReturnType<typeof prepare>>,
-  options: { clock?: () => Date; resendApiUrl?: string } = {},
+  options: {
+    slot?: "AGENT" | "PEOPLE";
+    publicUrl?: string;
+    clock?: () => Date;
+    resendApiUrl?: string;
+  } = {},
 ) {
-  const run = await live.control.claim(SYSTEM, "AGENT");
+  const slot = options.slot ?? "AGENT";
+  const run = await live.control.claim(SYSTEM, slot);
   assert(run);
-  const secrets = await live.control.readRunSecrets(SYSTEM, run.credential);
+  const secrets = await live.control.readRunSecrets(SYSTEM, slot, run.credential);
   assert(secrets);
   const dataDir = await tempSandboxFolder();
   await mkdir(join(dataDir, "secrets"));
@@ -48,6 +54,8 @@ export async function sandboxHost(
     dataDir,
     sandbox: {
       ...prepared,
+      slot,
+      publicUrl: options.publicUrl,
       name: demoSandbox.name,
       release: live.dependencies.release,
       clock: options.clock,
@@ -56,14 +64,14 @@ export async function sandboxHost(
   });
   onTestFinished(() => server.stop());
   assert.equal((await waitForStartup(server)).status, "ready");
-  assert(await live.control.reportRunState(SYSTEM, run.credential, { state: "READY" }));
+  assert(await live.control.reportRunState(SYSTEM, slot, run.credential, { state: "READY" }));
   return { ...server, ...secrets };
 }
 
-export function sandboxSignIn(url: string, ticket: string) {
+export function sandboxSignIn(url: string, ticket: string, origin = url) {
   return fetch(new URL("/api/auth/sandbox/sign-in", url), {
     method: "POST",
-    headers: { "content-type": "application/json", origin: url },
+    headers: { "content-type": "application/json", origin },
     redirect: "manual",
     body: JSON.stringify({ ticket }),
   });
@@ -77,8 +85,11 @@ export async function sandboxGraphql(url: string, query: string, cookie?: string
   return response.json();
 }
 
-async function prepare(live: SandboxLive) {
-  const ids = await live.start();
+export async function prepare(live: SandboxLive, slot: "AGENT" | "PEOPLE" = "AGENT") {
+  const ids = await live.service.start(slot === "AGENT" ? live.agent : live.owner, {
+    ...demoSandbox,
+    slot,
+  });
   const service = createSandboxService({
     ...live.dependencies,
     prepareLauncher: createProcessPrepareLauncher({ command: sandboxPrepareCommand }),

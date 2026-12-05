@@ -43,7 +43,7 @@ import { managedServer } from "./managedSignIn";
 import type { BuiltInModuleManifest, ModulePackageWeb, Modules } from "./moduleManifest";
 import { packageWebRouter } from "./modulePackageWeb";
 import { Readiness } from "./readiness";
-import { sandboxServer } from "./sandboxes";
+import { type SandboxService, sandboxServer } from "./sandboxes";
 import { readWebShell, webAppRouter } from "./webApp";
 import { createSecretBox, ensureSecret } from "./secrets";
 import type { SecurityResolver } from "./security";
@@ -62,6 +62,8 @@ export interface StartOptions {
 }
 
 export interface SlotServers {
+  /** The sandboxes the slots run, which the owner's Settings reach. */
+  sandboxes: SandboxService;
   jobs: JobHandlers;
   /** Delivered after commit, like the modules' events. */
   events: EventHandlers;
@@ -78,13 +80,17 @@ export interface RunningServer {
  * Applies and checks the migrations, then listens; it waits while the database is unreachable or
  * another instance migrates, and rejects with `MigrationFailed` for a failing or incomplete journal.
  * Once listening it loads custom fields and starts the jobs; `/readyz` reports ready after them.
- * `createModules` may load module packages first; if it throws, nothing listens.
+ * `createModules` gets the slots' sandbox service, null without slots, and may load module
+ * packages first; if it throws, nothing listens.
  */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per part it starts, in order.
 export async function startServer(
   env: ServerEnv,
   logger: Logger,
-  createModules: (dependencies: ModuleDependencies) => Modules | Promise<Modules>,
+  createModules: (
+    dependencies: ModuleDependencies,
+    sandboxes: SandboxService | null,
+  ) => Modules | Promise<Modules>,
   { clock = () => new Date(), slots }: StartOptions = {},
 ): Promise<RunningServer> {
   // Read first: a web app folder without `index.html` fails startup before anything opens.
@@ -122,6 +128,7 @@ export async function startServer(
   let live: LiveNudges;
   let slotServers: SlotServers | undefined;
   try {
+    slotServers = slots?.(moduleDependencies);
     const {
       manifests,
       setupDemo,
@@ -133,8 +140,7 @@ export async function startServer(
       loadCustomFields: loadFields,
       publicProcesses: publicRoutes,
       packageWeb: loadedPackageWeb,
-    } = await createModules(moduleDependencies);
-    slotServers = slots?.(moduleDependencies);
+    } = await createModules(moduleDependencies, slotServers?.sandboxes ?? null);
     if (slotServers) eventBus.subscribe(slotServers.events);
     await migrateBeforeServing(database, migrations, logger, {
       checkLineage: env.deployment.mode === "sandbox",

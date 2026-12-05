@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import {
   expect,
   preparedSandboxTest as test,
+  prepareSandbox,
+  sandboxTest,
   sandboxGraphql,
   sandboxHost,
   sandboxRows,
@@ -87,6 +89,34 @@ test.for(["another key", "another run", "a missing user", "an oversized ticket"]
             new Date(),
           );
     await expectRefusal(host, ticket);
+  },
+);
+
+sandboxTest.for([
+  ["AGENT", "https://agent.example.com", "__Secure-broccoli-sandbox"],
+  ["PEOPLE", "https://people.example.com", "__Secure-broccoli-people-sandbox"],
+  ["PEOPLE", undefined, "broccoli-people-sandbox"],
+] as const)(
+  "signs in on the %s slot with public origin %s",
+  async ([slot, publicUrl, prefix], { live }) => {
+    const ids = await prepareSandbox(live, slot);
+    const host = await sandboxHost(live, ids, { slot, publicUrl });
+    const metadata = await fetch(new URL("/.well-known/oauth-protected-resource", host.url));
+    expect(await metadata.json()).toMatchObject({
+      authorization_servers: [(publicUrl ?? host.url) + "/api/auth"],
+    });
+    const ticket = signSandboxTicket(
+      { ...ids, userId: live.owner.user!.userId },
+      host.sandboxKey,
+      new Date(),
+    );
+    const response = await sandboxSignIn(host.url, ticket, publicUrl ?? host.url);
+    expect(response.status).toBe(303);
+    const cookie = response.headers
+      .getSetCookie()
+      .find((value) => value.startsWith(prefix + ".session_token="));
+    expect(cookie).toBeDefined();
+    if (publicUrl) expect(cookie).toMatch(/;\s*Secure(?:;|$)/i);
   },
 );
 

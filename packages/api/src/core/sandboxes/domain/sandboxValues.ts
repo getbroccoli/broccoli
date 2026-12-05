@@ -1,4 +1,4 @@
-/** The slots a sandbox runs in: one for agents, one for people (not available yet). */
+/** The slots a sandbox runs in: one only agents start sandboxes in, one only people do. */
 export const SANDBOX_SLOTS = ["AGENT", "PEOPLE"] as const;
 export type SandboxSlot = (typeof SANDBOX_SLOTS)[number];
 
@@ -33,3 +33,12 @@ export interface SandboxBuild {
   release: string;
   packages: readonly string[];
 }
+
+/** Why a slot can or can't take a new sandbox now, as live sees it. */
+export const SANDBOX_SLOT_READOUTS = [
+  "SLOT_NOT_SET_UP",
+  "RUNNER_NOT_CONNECTED",
+  "SLOT_BUSY",
+  "SLOT_FREE",
+] as const;
+export type SandboxSlotReadout = (typeof SANDBOX_SLOT_READOUTS)[number];

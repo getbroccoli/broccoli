@@ -8,6 +8,7 @@ import { codegenMappers as employeeMappers } from "./src/modules/employees/codeg
 import { codegenMappers as externalAgentMappers } from "./src/modules/externalAgents/codegen";
 import { codegenMappers as importMappers } from "./src/modules/imports/codegen";
 import { codegenMappers as mcpAgentMappers } from "./src/modules/mcpAgents/codegen";
+import { codegenMappers as sandboxMappers } from "./src/modules/sandboxes/codegen";
 import { codegenMappers as systemMappers } from "./src/modules/system/codegen";
 import { codegenMappers as processMappers } from "./src/core/processes/codegen";
 import { codegenMappers as taskMappers } from "./src/core/tasks/codegen";
@@ -38,6 +39,7 @@ const config: CodegenConfig = {
       ...importMappers,
       ...mcpAgentMappers,
       ...processMappers,
+      ...sandboxMappers,
       ...systemMappers,
       ...taskMappers,
       ...recordMappers,

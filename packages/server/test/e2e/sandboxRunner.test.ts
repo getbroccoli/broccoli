@@ -1,12 +1,12 @@
 import { once } from "node:events";
-import { access, mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { get } from "node:http";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { join } from "node:path";
-import { buffer } from "node:stream/consumers";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import {
   expect,
+  exists,
+  ingressResponse,
   preparedSandboxTest as test,
   sandboxTest,
   readRunnerHealth,
@@ -70,6 +70,7 @@ test("writes a private run key and starts a ready child with only its run enviro
       "SANDBOX_RUN_ID",
       "SANDBOX_NAME",
       "SANDBOX_RELEASE",
+      "SANDBOX_SLOT",
       "DATABASE_URL",
       "DATA_DIR",
       "PORT",
@@ -289,18 +290,25 @@ test("a live outage keeps the child running and resumes its heartbeat with the s
   expect(await readRunnerHealth(slot.statusFile, new Date())).toBe("HEALTHY");
 }, 90_000);
 
-async function exists(path: string) {
-  return access(path).then(
-    () => true,
-    (err: NodeJS.ErrnoException) => {
-      if (err.code === "ENOENT") return false;
-      throw err;
+test("refuses a run from the other slot before launch", async ({ live, prepared }) => {
+  const slot = await runnerSlot(live);
+  const reports: unknown[] = [];
+  const start = vi.fn(() => {
+    throw new Error("Unexpected child start");
+  });
+
+  await slot.start({
+    slot: "PEOPLE",
+    launcher: { ...slot.launcher, start },
+    control: {
+      ...slot.control,
+      send(request) {
+        if (request.path === "/v1/run/state") reports.push(request.body);
+        return slot.control.send(request);
+      },
     },
-  );
-}
-async function ingressResponse(socketPath: string, path: string) {
-  const response = await new Promise<import("node:http").IncomingMessage>((resolve, reject) =>
-    get({ socketPath, path }, resolve).once("error", reject),
-  );
-  return { status: response.statusCode, body: await buffer(response) };
-}
+  });
+  await waitForRun(live, prepared.runId, "FAILED");
+  expect(reports).toContainEqual({ state: "FAILED", failure: "START_FAILED" });
+  expect(start).not.toHaveBeenCalled();
+});

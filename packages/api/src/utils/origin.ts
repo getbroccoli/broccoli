@@ -6,17 +6,25 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
  * loopback hosts, for local tests.
  */
 export function parseOrigin(raw: string): string | null {
+  const origin = parseHttpOrigin(raw);
+  if (origin === null) {
+    return null;
+  }
+  const url = new URL(origin);
+  return url.protocol === "https:" || LOOPBACK_HOSTS.has(url.hostname) ? origin : null;
+}
+
+/** `raw` as a canonical http or https origin on any host, or null as `parseOrigin`. */
+export function parseHttpOrigin(raw: string): string | null {
   if (!URL.canParse(raw)) {
     return null;
   }
   const url = new URL(raw);
-  const isSecure =
-    url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname));
   const isBare =
     url.username === "" &&
     url.password === "" &&
     url.pathname === "/" &&
     url.search === "" &&
     url.hash === "";
-  return isSecure && isBare ? url.origin : null;
+  return (url.protocol === "https:" || url.protocol === "http:") && isBare ? url.origin : null;
 }

@@ -12,6 +12,7 @@ const MANAGED = {
 const sandboxSettings = {
   SANDBOX_ID: "a0023842-25ff-4ad0-b39c-f393a7ab378b",
   SANDBOX_RUN_ID: "bbaf6155-ccc6-4954-aaca-fc864ca164c8",
+  SANDBOX_SLOT: "AGENT",
   SANDBOX_NAME: "Demo company",
   SANDBOX_RELEASE: "1.0",
 };
@@ -22,6 +23,7 @@ it("reads the sandbox run and disables external integrations", () => {
       mode: "sandbox",
       sandboxId: sandboxSettings.SANDBOX_ID,
       runId: sandboxSettings.SANDBOX_RUN_ID,
+      slot: "AGENT",
       name: "Demo company",
       release: "1.0",
     },
@@ -52,7 +54,10 @@ it.each([
 });
 
 it.each(["managed", "self_hosted"])("refuses sandbox settings in %s mode", (mode) => {
-  for (const [variable, value] of Object.entries(sandboxSettings)) {
+  for (const [variable, value] of Object.entries({
+    ...sandboxSettings,
+    SANDBOX_PUBLIC_URL: "https://sandbox.example.com",
+  })) {
     const read = () => loadEnv({ ...(mode === "managed" ? MANAGED : DATABASE), [variable]: value });
     expect(read).toThrow(variable);
     expect(read).toThrow("Only for BROCCOLI_MODE=sandbox");
@@ -60,7 +65,7 @@ it.each(["managed", "self_hosted"])("refuses sandbox settings in %s mode", (mode
 });
 
 it("reads the optional self-hosted agent slot folder", () => {
-  expect(loadEnv(DATABASE).deployment).toEqual({ mode: "self_hosted" });
+  expect(loadEnv(DATABASE).deployment).toEqual({ mode: "self_hosted", sandboxUrls: {} });
   expect(
     loadEnv({ ...DATABASE, SELF_HOSTED_AGENT_SLOT_FOLDER: "/slots/agent" }).deployment,
   ).toMatchObject({ agentSlotFolder: "/slots/agent" });
@@ -168,4 +173,98 @@ it("refuses an accounts URL with a path", () => {
       MANAGED_ACCOUNTS_URL: "https://accounts.example.com/x",
     }),
   ).toThrow(/MANAGED_ACCOUNTS_URL/);
+});
+
+const peopleUrl = "SELF_HOSTED_SANDBOX_URL";
+const agentUrl = "SELF_HOSTED_AGENT_SANDBOX_URL";
+const sandboxUrl = "SANDBOX_PUBLIC_URL";
+
+it("reads both self-hosted sandbox origins and the people folder", () => {
+  expect(
+    loadEnv({
+      ...DATABASE,
+      [peopleUrl]: "http://hr.example.com:8081/",
+      [agentUrl]: "https://agent.example.com/",
+      SELF_HOSTED_PEOPLE_SLOT_FOLDER: "/slots/people",
+    }).deployment,
+  ).toMatchObject({
+    sandboxUrls: { PEOPLE: "http://hr.example.com:8081", AGENT: "https://agent.example.com" },
+    peopleSlotFolder: "/slots/people",
+  });
+});
+
+it("treats blank slot settings as unset", () => {
+  expect(
+    loadEnv({ ...DATABASE, [peopleUrl]: "", [agentUrl]: " ", SELF_HOSTED_PEOPLE_SLOT_FOLDER: " " })
+      .deployment,
+  ).toEqual({ mode: "self_hosted", sandboxUrls: {} });
+  expect(loadEnv({ ...sandboxEnv, [sandboxUrl]: "" }).deployment).toEqual(
+    loadEnv(sandboxEnv).deployment,
+  );
+});
+
+it("reads the people sandbox's public origin", () => {
+  expect(
+    loadEnv({ ...sandboxEnv, SANDBOX_SLOT: "PEOPLE", [sandboxUrl]: "https://people.example.com/" })
+      .deployment,
+  ).toMatchObject({ slot: "PEOPLE", publicUrl: "https://people.example.com" });
+});
+
+it("refuses an unknown sandbox slot", () => {
+  expect(() => loadEnv({ ...sandboxEnv, SANDBOX_SLOT: "OTHER" })).toThrow("SANDBOX_SLOT");
+});
+
+it.each([peopleUrl, agentUrl, sandboxUrl])(
+  "requires a bare HTTP or HTTPS origin for %s",
+  (variable) => {
+    for (const value of [
+      "https://user@hr.example.com",
+      "https://hr.example.com/team",
+      "https://hr.example.com/?q=1",
+      "https://hr.example.com/#team",
+      "ftp://hr.example.com",
+    ]) {
+      const read = () =>
+        loadEnv({ ...(variable === sandboxUrl ? sandboxEnv : DATABASE), [variable]: value });
+      expect(read).toThrow(variable);
+      expect(read).toThrow("Must be an http or https origin without a path");
+    }
+  },
+);
+
+it.each([peopleUrl, agentUrl, "SELF_HOSTED_PEOPLE_SLOT_FOLDER"])(
+  "reserves %s for self-hosted mode",
+  (variable) => {
+    for (const env of [MANAGED, sandboxEnv]) {
+      const read = () =>
+        loadEnv({
+          ...env,
+          [variable]: variable.endsWith("FOLDER") ? "/slots/people" : "https://slot.example.com",
+        });
+      expect(read).toThrow(variable);
+      expect(read).toThrow("Only for BROCCOLI_MODE=self_hosted");
+    }
+  },
+);
+
+it.each([peopleUrl, agentUrl])("requires %s to differ from live", (variable) => {
+  const read = () =>
+    loadEnv({
+      ...DATABASE,
+      SELF_HOSTED_PUBLIC_URL: "https://hr.example.com",
+      [variable]: "https://hr.example.com:443/",
+    });
+  expect(read).toThrow(variable);
+  expect(read).toThrow("Must differ from SELF_HOSTED_PUBLIC_URL");
+});
+
+it("requires the agent and people sandbox origins to differ", () => {
+  const read = () =>
+    loadEnv({
+      ...DATABASE,
+      [peopleUrl]: "https://slot.example.com",
+      [agentUrl]: "https://slot.example.com/",
+    });
+  expect(read).toThrow(agentUrl);
+  expect(read).toThrow("Must differ from SELF_HOSTED_SANDBOX_URL");
 });

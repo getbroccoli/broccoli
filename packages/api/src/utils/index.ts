@@ -5,7 +5,7 @@ export { normalizeImage } from "./normalizeImage";
 export { parseRasterImage } from "./rasterImage";
 export { parseCsv } from "./csv";
 export { parseXlsx } from "./xlsx";
-export { parseOrigin } from "./origin";
+export { parseHttpOrigin, parseOrigin } from "./origin";
 export { readCookie } from "./readCookie";
 export { urlUnder } from "./urlUnder";
 export { collectRegistrations } from "./collectRegistrations";

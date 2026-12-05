@@ -40,7 +40,15 @@ export interface TestBroccoliServerOptions {
   dataDir?: string;
   /** Starts a managed instance; unset is self-hosted. */
   managed?: { instanceId: string; accountsUrl: string; mailRelayUrl?: string };
-  sandbox?: { sandboxId: string; runId: string; name: string; release: string; clock?: () => Date };
+  sandbox?: {
+    slot: "AGENT" | "PEOPLE";
+    publicUrl?: string;
+    sandboxId: string;
+    runId: string;
+    name: string;
+    release: string;
+    clock?: () => Date;
+  };
   publicUrl?: string;
   brandLookupUrl?: string | null;
   decisionsUrl?: string;
@@ -80,6 +88,8 @@ export async function startTestBroccoliServer(
   const deployment: Deployment = sandbox
     ? {
         mode: "sandbox",
+        slot: sandbox.slot,
+        publicUrl: sandbox.publicUrl,
         sandboxId: sandbox.sandboxId,
         runId: sandbox.runId,
         name: sandbox.name,
@@ -92,7 +102,7 @@ export async function startTestBroccoliServer(
           accountsOrigin: managed.accountsUrl,
           mailRelayUrl: managed.mailRelayUrl ?? "http://127.0.0.1:9",
         }
-      : { mode: "self_hosted", publicUrl };
+      : { mode: "self_hosted", publicUrl, sandboxUrls: {} };
   let removeStaging = async () => {};
   const startup = startServer(
     {
@@ -103,7 +113,7 @@ export async function startTestBroccoliServer(
       dataDir: folder,
     },
     logger,
-    async (core) => {
+    async (core, sandboxes) => {
       const loaded = await createModulePackageLoader({
         dataDir: folder,
         readFile: (id) => fileStorage.readFile(core.orm, id).then((file) => file?.content ?? null),
@@ -111,6 +121,7 @@ export async function startTestBroccoliServer(
       }).load(modulePackages);
       removeStaging = loaded.removeStaging;
       return createModules(core, {
+        sandboxes,
         modules: [...modules, ...loaded.modules],
         deployment,
         brandLookupUrl,

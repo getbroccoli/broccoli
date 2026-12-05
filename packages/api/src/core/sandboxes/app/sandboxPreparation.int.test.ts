@@ -79,7 +79,7 @@ test("rerunning an interrupted prepare rebuilds the unfinished database", async 
     const committed = await state(orm, runId);
     expect(committed).toMatchObject({ state: "RELEASING", preparedAt: expect.any(Date) as Date });
     const run = await live.control.claim(SYSTEM, "AGENT");
-    const secrets = await live.control.readRunSecrets(SYSTEM, run!.credential);
+    const secrets = await live.control.readRunSecrets(SYSTEM, "AGENT", run!.credential);
     expect(
       await sandboxRows(secrets!.databaseUrl, "select to_regclass('prepare_marker') as marker"),
     ).toEqual([{ marker: null }]);
@@ -215,7 +215,7 @@ test("when a drop fails, the next prepare retries the drop before reuse", async 
   const next = await nextRun(orm, runId);
   await live.prepare(next);
   const run = await live.control.claim(SYSTEM, "AGENT");
-  const secrets = await live.control.readRunSecrets(SYSTEM, run!.credential);
+  const secrets = await live.control.readRunSecrets(SYSTEM, "AGENT", run!.credential);
   expect(
     await sandboxRows(secrets!.databaseUrl, "select to_regclass('prepare_marker') as marker"),
   ).toEqual([{ marker: null }]);

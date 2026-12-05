@@ -1,33 +1,35 @@
-import { randomUUID } from "node:crypto";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError, parseUuid } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import { isUniqueViolation, type Orm, type Transact } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
-import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
+import { ONE_LIVE_RUN_PER_SLOT, sandboxRepository } from "../db";
 import {
-  ONE_LIVE_RUN_PER_SLOT,
-  sandboxRepository,
-  type StoredSandbox,
-  type StoredSandboxRun,
-} from "../db";
-import {
-  buildDigest,
-  type SandboxBuild,
+  parseSandboxName,
+  SANDBOX_SLOTS,
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxSlot,
+  type SandboxUrls,
   signSandboxTicket,
-  slotOrigin,
+  SLOT_NAMES,
+  slotReadout,
+  slotUrl,
   type StartingData,
 } from "../domain";
 import type { PrepareLauncher, SandboxDatabases } from "../ports";
+import { type SandboxesOverview, type SandboxSummary, summaryOf } from "./sandboxSummary";
 import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding } from "./sandboxRunEnding";
 import { randomSecret, readSandboxSecrets, sealSandboxSecrets } from "./sandboxSecrets";
+import { newSandbox, requireStart } from "./sandboxStart";
 
-/** Live's side of sandboxes: starting, opening and ending runs, and preparing their databases. */
+/**
+ * Live's side of sandboxes: starting, opening, stopping and ending runs, preparing their databases,
+ * and the owner's reads. Only agents start sandboxes in the agent slot, and only people in the people slot.
+ */
 export interface SandboxService {
   start(
     ctx: SecurityContext,
@@ -41,6 +43,11 @@ export interface SandboxService {
   ): Promise<{ url: string }>;
   /** Ends the run unless it has ended; ending an ended run does nothing. */
   end(ctx: SecurityContext, input: { runId: string; reason: SandboxEndReason }): Promise<void>;
+  /** Ends the sandbox's live run as stopped by a person; a stopped sandbox stays stopped. */
+  stop(ctx: SecurityContext, input: { sandboxId: string }): Promise<void>;
+  /** Live's release, each slot's address and readout, and every sandbox, most recently used first. */
+  overview(ctx: SecurityContext, liveOrigin: () => Promise<string>): Promise<SandboxesOverview>;
+  read(ctx: SecurityContext, sandboxId: string): Promise<SandboxSummary>;
   readRun(
     ctx: SecurityContext,
     runId: string,
@@ -52,6 +59,12 @@ export interface SandboxService {
   endLogin(ctx: SecurityContext, sandboxId: string): Promise<void>;
 }
 
+/** The slots this installation composes, and when each one's runner last answered live. */
+export interface SlotRunners {
+  composed: readonly SandboxSlot[];
+  lastContactAt(slot: SandboxSlot): Date | null;
+}
+
 export function createSandboxService({
   orm,
   transact,
@@ -61,6 +74,8 @@ export function createSandboxService({
   release,
   databases,
   prepareLauncher,
+  sandboxUrls,
+  runners,
   clock = () => new Date(),
 }: {
   orm: Orm;
@@ -72,6 +87,8 @@ export function createSandboxService({
   release: string;
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
+  sandboxUrls: SandboxUrls;
+  runners: SlotRunners;
   /** Now; tests pass their own. */
   clock?: () => Date;
 }): SandboxService {
@@ -86,11 +103,21 @@ export function createSandboxService({
     endRun,
   });
 
+  const urlOf = async (slot: SandboxSlot, liveOrigin: () => Promise<string>) =>
+    slotUrl(slot, { liveOrigin: await liveOrigin(), overrides: sandboxUrls });
+
   return {
     async start(ctx, { name, slot, startingData }) {
-      const { userId, agentConnectionId } = requireAgentStart(ctx, { slot, startingData });
+      const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
+      const sandboxName = parseSandboxName(name);
+      if (!runners.composed.includes(slot)) {
+        throw new ApplicationError(
+          "UNAVAILABLE",
+          `This installation has no ${SLOT_NAMES[slot]} slot.`,
+        );
+      }
       const rows = newSandbox(
-        { name, slot, startingData, release, userId, agentConnectionId },
+        { name: sandboxName, slot, startingData, release, userId, agentConnectionId },
         {
           secrets: sealSandboxSecrets(secretBox, {
             databasePassword: randomSecret(),
@@ -106,7 +133,10 @@ export function createSandboxService({
         });
       } catch (error) {
         if (isUniqueViolation(error, ONE_LIVE_RUN_PER_SLOT)) {
-          throw new ApplicationError("CONFLICT", "The agent slot is busy; stop its sandbox first.");
+          throw new ApplicationError(
+            "CONFLICT",
+            `The ${SLOT_NAMES[slot]} slot is busy; stop its sandbox first.`,
+          );
         }
         throw error;
       }
@@ -119,36 +149,81 @@ export function createSandboxService({
       if (!ctx.user) {
         throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
       }
+      const id = parseUuid(sandboxId);
       const sandboxesRead = sandboxRepository(orm);
-      const run = await sandboxesRead.findLiveRun(sandboxId);
-      const sandbox = await sandboxesRead.find(sandboxId);
-      if (run?.state !== "READY" || run.slot !== "AGENT" || !sandbox) {
+      const run = id && (await sandboxesRead.findLiveRun(id));
+      const sandbox = id && (await sandboxesRead.find(id));
+      if (!run || run.state !== "READY" || !sandbox) {
         throw new ApplicationError("CONFLICT", "The sandbox isn't running yet.");
       }
       const ticket = signSandboxTicket(
-        { sandboxId, runId: run.id, userId: ctx.user.userId },
+        { sandboxId: sandbox.id, runId: run.id, userId: ctx.user.userId },
         readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
         clock(),
       );
-      return { url: `${slotOrigin(await liveOrigin(), run.slot)}/sign-in#${ticket}` };
+      return { url: `${await urlOf(run.slot, liveOrigin)}/sign-in#${ticket}` };
     },
 
     end: async (ctx, { runId, reason }) => {
+      ctx.requireOwnIdentity();
       ctx.require("DEVELOP_MODULES");
       await endRun(runId, reason);
+    },
+
+    // shortcut: the owner's stop until the sandbox use cases own stop's authority; then this maps to theirs.
+    async stop(ctx, { sandboxId }) {
+      ctx.requireOwnIdentity();
+      ctx.require("DEVELOP_MODULES");
+      const id = parseUuid(sandboxId);
+      const sandboxesRead = sandboxRepository(orm);
+      if (!id || !(await sandboxesRead.find(id))) {
+        throw sandboxNotFound();
+      }
+      const run = await sandboxesRead.findLiveRun(id);
+      if (run) await endRun(run.id, "STOPPED_BY_PERSON");
+    },
+
+    async overview(ctx, liveOrigin) {
+      ctx.requireOwnIdentity();
+      ctx.require("DEVELOP_MODULES");
+      const sandboxesRead = sandboxRepository(orm);
+      const now = clock();
+      const slots = [];
+      for (const slot of SANDBOX_SLOTS) {
+        const readout = slotReadout({
+          composed: runners.composed.includes(slot),
+          busy: (await sandboxesRead.findSlotRun(slot)) !== null,
+          lastContactAt: runners.lastContactAt(slot),
+          now,
+        });
+        slots.push({ slot, url: await urlOf(slot, liveOrigin), readout });
+      }
+      return { release, slots, items: (await sandboxesRead.list()).map(summaryOf) };
+    },
+
+    async read(ctx, sandboxId) {
+      ctx.requireOwnIdentity();
+      ctx.require("DEVELOP_MODULES");
+      const id = parseUuid(sandboxId);
+      const found = id && (await sandboxRepository(orm).findListed(id));
+      if (!found) {
+        throw sandboxNotFound();
+      }
+      return summaryOf(found);
     },
 
     async readRun(ctx, runId, liveOrigin) {
       // The owner only holds the operation, and only the owner starts runs so far.
       ctx.require("DEVELOP_MODULES");
-      const run = await sandboxRepository(orm).findRun(runId);
-      if (!run || run.slot !== "AGENT") {
+      const id = parseUuid(runId);
+      const run = id && (await sandboxRepository(orm).findRun(id));
+      if (!run) {
         throw new ApplicationError("NOT_FOUND", "This sandbox run doesn't exist.");
       }
       return {
         state: run.state,
         endReason: run.endReason,
-        slotUrl: slotOrigin(await liveOrigin(), run.slot),
+        slotUrl: await urlOf(run.slot, liveOrigin),
       };
     },
 
@@ -164,68 +239,6 @@ export function createSandboxService({
   };
 }
 
-/** The refusals of a start, in order; the starting user and their agent connection when it may start. */
-function requireAgentStart(
-  ctx: SecurityContext,
-  { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
-): { userId: string; agentConnectionId: string } {
-  ctx.requireOwnIdentity();
-  ctx.require("DEVELOP_MODULES");
-  if (slot === "PEOPLE") {
-    throw new ApplicationError("UNAVAILABLE", "The people slot isn't available yet.");
-  }
-  if (!ctx.user || !ctx.agentConnection) {
-    throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
-  }
-  requireAgentWriteScope(ctx);
-  if (startingData !== "DEMO_DATA") {
-    throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
-  }
-  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection.id };
-}
-
-/** A new sandbox on live's release, and its first run, waiting for prepare. */
-function newSandbox(
-  input: {
-    name: string;
-    slot: SandboxSlot;
-    startingData: StartingData;
-    release: string;
-    userId: string;
-    agentConnectionId: string;
-  },
-  { secrets, now }: { secrets: string; now: Date },
-): { sandbox: StoredSandbox; run: StoredSandboxRun } {
-  const build: SandboxBuild = { release: input.release, packages: [] };
-  const digest = buildDigest(build);
-  const sandboxId = randomUUID();
-  return {
-    sandbox: {
-      id: sandboxId,
-      name: input.name,
-      createdBy: input.userId,
-      slot: input.slot,
-      build,
-      buildDigest: digest,
-      startingData: input.startingData,
-      secrets,
-      preparedAt: null,
-      lastUsedAt: now,
-    },
-    run: {
-      id: randomUUID(),
-      sandboxId,
-      slot: input.slot,
-      startedBy: input.userId,
-      viaAgentConnection: input.agentConnectionId,
-      build,
-      buildDigest: digest,
-      state: "PREPARING",
-      credentialHash: null,
-      migrations: null,
-      startedAt: now,
-      endedAt: null,
-      endReason: null,
-    },
-  };
+function sandboxNotFound(): ApplicationError {
+  return new ApplicationError("NOT_FOUND", "This sandbox doesn't exist.");
 }

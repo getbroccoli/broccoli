@@ -141,9 +141,10 @@ it("rejects startup and releases the pool and lock when Fleet migrations fail", 
   const startup = startServer(
     { databaseUrl: database.url, port, deployment, dataDir },
     createLogger("silent"),
-    (dependencies) => {
+    (dependencies, sandboxes) => {
       orm = dependencies.orm;
       return createModules(dependencies, {
+        sandboxes,
         deployment,
         modules: [
           ...optionalModules({ timeOff: true }),

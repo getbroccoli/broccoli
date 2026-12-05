@@ -1,0 +1,119 @@
+"The slot a sandbox runs in: only agents start sandboxes in the agent slot, and only people in the people slot."
+enum SandboxSlot {
+  AGENT
+  PEOPLE
+}
+
+"What a sandbox's database starts with; only demo data exists so far."
+enum StartingData {
+  DEMO_DATA
+  LIVE_SETTINGS_WITH_DEMO_PEOPLE
+  MASKED_SNAPSHOT
+  FULL_SNAPSHOT
+}
+
+"A run's life: live prepares its database, hands it to the slot's runner, the sandbox serves it, then it ends."
+enum SandboxRunState {
+  PREPARING
+  RELEASING
+  READY
+  ENDED
+  FAILED
+}
+
+enum SandboxEndReason {
+  STOPPED_BY_PERSON
+  IDLE
+  RESET
+  SLOT_TAKEN
+  FAILED
+}
+
+"Why a slot can or can't take a new sandbox now."
+enum SandboxSlotReadout {
+  "This installation doesn't run the slot."
+  SLOT_NOT_SET_UP
+  "The slot's runner hasn't answered live in the last 15 seconds."
+  RUNNER_NOT_CONNECTED
+  "A sandbox runs in the slot; stop it first."
+  SLOT_BUSY
+  SLOT_FREE
+}
+
+type Query {
+  "Live's sandboxes, for the owner."
+  sandboxes: SandboxesOverview!
+  "One stored sandbox, for the owner; null when it doesn't exist."
+  storedSandbox(id: ID!): StoredSandbox
+}
+
+type SandboxesOverview {
+  "The release live runs, which every new sandbox runs."
+  release: String!
+  slots: [SandboxSlotStatus!]!
+  "Every stored sandbox, the agent's included, most recently used first."
+  items: [StoredSandbox!]!
+}
+
+type SandboxSlotStatus {
+  slot: SandboxSlot!
+  "The address browsers open the slot at."
+  url: String!
+  readout: SandboxSlotReadout!
+}
+
+"A sandbox live keeps: a build with its own database."
+type StoredSandbox {
+  id: ID!
+  name: String!
+  slot: SandboxSlot!
+  startingData: StartingData!
+  release: String!
+  "The name of the person who created it, themselves or through their agent."
+  createdBy: String!
+  createdByAgent: Boolean!
+  lastUsedAt: DateTime!
+  "Its latest run; null before any."
+  run: SandboxRun
+}
+
+type SandboxRun {
+  id: ID!
+  state: SandboxRunState!
+  endReason: SandboxEndReason
+  startedAt: DateTime!
+  endedAt: DateTime
+}
+
+"A new sandbox in the people slot."
+input CreateSandboxInput {
+  name: String!
+  startingData: StartingData!
+}
+
+type SandboxMutations {
+  "Creates a sandbox in the people slot and starts it."
+  createSandbox(input: CreateSandboxInput!): SandboxPayload!
+  "Stops the sandbox's run; a stopped sandbox stays stopped."
+  stopSandbox(id: ID!): SandboxPayload!
+  "A one-time sign-in link to the running sandbox, as yourself."
+  openSandbox(id: ID!): OpenSandboxPayload!
+}
+
+"The sandbox after a change, or why it was refused."
+type SandboxPayload {
+  sandbox: StoredSandbox
+  error: SandboxError
+}
+
+"The sandbox's one-time sign-in link, or why there is none."
+type OpenSandboxPayload {
+  url: String
+  error: SandboxError
+}
+
+union SandboxError = ConflictError | InvalidInputError | NotFoundError | UnavailableError
+
+type Mutation {
+  sandboxes: SandboxMutations!
+}

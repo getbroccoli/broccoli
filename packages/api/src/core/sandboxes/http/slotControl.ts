@@ -5,7 +5,7 @@ import type { Logger } from "@broccoli/sdk";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import type { SlotControlService } from "../app";
-import { SANDBOX_RUN_FAILURES } from "../domain";
+import { SANDBOX_RUN_FAILURES, type SandboxSlot } from "../domain";
 import type { ControlTransport } from "./controlTransport";
 
 /** A state report is a few dozen bytes; anything longer is refused unread. */
@@ -21,18 +21,23 @@ class Unauthorized extends Error {}
 class BadRequest extends Error {}
 
 /**
- * Live's control server with only the /v1 routes, never the main app. Reads the slot credential at
- * each claim; every other route takes a run credential.
+ * Live's control server of one slot, with only the /v1 routes, never the main app. Reads the slot
+ * credential at each claim; every other route takes a run credential of that slot.
  */
 export async function startSlotControl({
   transport,
   control,
+  slot,
   readSlotCredential,
+  onContact,
   logger,
 }: {
   transport: ControlTransport;
   control: SlotControlService;
+  slot: SandboxSlot;
   readSlotCredential: () => Promise<string | null>;
+  /** Called for every request it accepts, so live knows the slot's runner answers. */
+  onContact?: () => void;
   logger?: Logger;
 }): Promise<{ close(): Promise<void> }> {
   const system = PrincipalSecurityContext.system();
@@ -51,19 +56,19 @@ export async function startSlotControl({
       const expected = await readSlotCredential();
       const given = bearerOf(request);
       if (!expected || !given || !sameSecret(given, expected)) throw new Unauthorized();
-      return { run: await control.claim(system, "AGENT") };
+      return { run: await control.claim(system, slot) };
     },
     "GET /v1/run/secrets": async (request) =>
-      known(await control.readRunSecrets(system, runCredential(request))),
+      known(await control.readRunSecrets(system, slot, runCredential(request))),
     "POST /v1/run/state": async (request) => {
       const credential = runCredential(request);
       const report = stateReport.safeParse(await readJson(request));
       if (!report.success) throw new BadRequest();
-      known(await control.reportRunState(system, credential, report.data));
+      known(await control.reportRunState(system, slot, credential, report.data));
       return {};
     },
     "GET /v1/run": async (request) =>
-      known(await control.readRunState(system, runCredential(request))),
+      known(await control.readRunState(system, slot, runCredential(request))),
   };
 
   return transport.serve((request, response) => {
@@ -74,7 +79,10 @@ export async function startSlotControl({
       return;
     }
     handle(request).then(
-      (body) => reply(response, 200, body),
+      (body) => {
+        onContact?.();
+        reply(response, 200, body);
+      },
       (error: unknown) => {
         if (error instanceof Unauthorized) return reply(response, 401, {});
         if (error instanceof BadRequest) return reply(response, 400, {});

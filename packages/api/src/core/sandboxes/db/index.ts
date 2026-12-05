@@ -4,4 +4,9 @@ export { ONE_LIVE_RUN_PER_SLOT, sandboxRuns } from "./sandboxRunsTable";
 export { sandboxes } from "./sandboxesTable";
 
 // Public types.
-export type { SandboxRepository, StoredSandbox, StoredSandboxRun } from "./sandboxRepository";
+export type {
+  ListedSandbox,
+  SandboxRepository,
+  StoredSandbox,
+  StoredSandboxRun,
+} from "./sandboxRepository";

@@ -1,13 +1,26 @@
 # QA: sandboxes
 
-A manual check that the self-hosted Compose stack starts a demo sandbox in the agent slot, opens it with a one-time link and cleans up after it. Run it on a fresh project of its own, so its volumes are its own; it needs host ports 8080 and 8082 free, since the agent slot's links always name 8082.
+A manual check that the self-hosted Compose stack starts demo sandboxes in both slots, opens them with one-time links and cleans up after them. Run it on a fresh project of its own, so its volumes are its own; it needs host ports 8080, 8081 and 8082 free, since the slots' links name 8081 (people) and 8082 (agents).
 
 ## Start the stack
 
-- [ ] `docker compose -p sandbox-qa up -d --build --wait` starts `broccoli`, `postgres`, `postgres-sandbox` and `sandbox-agent-slot`, all healthy, without an `.env`.
-- [ ] `docker compose -p sandbox-qa images` shows `broccoli` and `sandbox-agent-slot` on the same image ID, tagged `sandbox-qa-broccoli`; nothing was pulled for it.
+- [ ] `docker compose -p sandbox-qa up -d --build --wait` starts `broccoli`, `postgres`, `postgres-sandbox`, `sandbox-agent-slot` and `sandbox-people-slot`, all healthy, without an `.env`.
+- [ ] `docker compose -p sandbox-qa images` shows `broccoli` and both runners on the same image ID, tagged `sandbox-qa-broccoli`; nothing was pulled for it.
+- [ ] `docker inspect` shows `broccoli` on the project's `default` and `sandbox-admin` networks only, each runner only on its own slot network, and `postgres-sandbox` on `sandbox-admin`, `agent-slot` and `people-slot`, all three internal.
 - [ ] On this stack at `http://localhost:8080`, hold setup and create the owner as in [QA setup](setup.md#hold-setup), so the instance has an owner.
-- [ ] With no run, a connection to `http://localhost:8082` closes without an answer.
+- [ ] With no run, connections to `http://localhost:8081` and `http://localhost:8082` close without an answer.
+
+## People slot from Settings
+
+- [ ] As the owner, Settings shows Sandboxes under System, after Email. An admin sees no Sandboxes entry, and `/settings/sandboxes` sends them to Settings.
+- [ ] Settings › Sandboxes reads "Live runs Broccoli <release> with no module packages." and, with no sandbox, "No sandboxes yet."
+- [ ] New sandbox shows the people slot's address, `localhost:8081`, and "It's free now."; Create and start is disabled until the sandbox has a name.
+- [ ] Creating "QA people" on demo data opens its panel, which shows Starting, then Running; the list shows it in the People slot.
+- [ ] Open opens a new tab at `http://localhost:8081/sign-in`, signed in as the owner, with the sandbox banner; live's tab stays signed in and unchanged.
+- [ ] With pop-ups blocked for live's address, Open shows "Your browser blocked the new tab. Allow pop-ups for this site, then select Open again." and no new tab opens.
+- [ ] With a sandbox also running in the agent slot (below), live, the agent slot and the people slot all stay signed in, each after reloading.
+- [ ] Stop in the panel shows Stopped; `http://localhost:8081` closes connections at once.
+- [ ] `docker compose -p sandbox-qa stop sandbox-people-slot` makes New sandbox say "Its runner isn't answering; check the sandbox-people-slot service." within 15 seconds; `start` brings back "It's free now.".
 
 ## Start and open a sandbox
 
@@ -29,4 +42,4 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 
 - [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; once it is ready again, reloading the signed-in sandbox tab lands on its `/login`.
 - [ ] `… node startSandbox.mjs stop <run id>` ends the run: the open sandbox tab stops answering, port 8082 closes connections again within the runner's heartbeat, and the runner container restarts with no process of uid 10001 and no run folder. The script ends the run in its own process, so live's immediate close on an end is not exercised here; an end-to-end test covers it.
-- [ ] `docker compose -p sandbox-qa down --volumes` removes every container, network and volume of the project.
+- [ ] `docker compose -p sandbox-qa down --volumes` removes every container, network and volume of the project, and `docker network ls` lists none of them.

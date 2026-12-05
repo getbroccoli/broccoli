@@ -6,7 +6,7 @@ import type { Orm, Transact } from "@broccoli/sdk/db";
 import { createBetterAuth, type DeploymentServer, fixedAuth } from "../auth";
 import type { SandboxDeployment } from "../env";
 import { sandboxSignInPlugin } from "./betterAuth";
-import { SANDBOX_COOKIE_PREFIX } from "./domain";
+import { sandboxCookiePrefix } from "./domain";
 
 export interface SandboxServerOptions {
   deployment: SandboxDeployment;
@@ -23,11 +23,11 @@ export interface SandboxServerOptions {
 }
 
 /**
- * Wires a sandbox: no setup and no password, only one-time tickets from live, under cookie names of
- * its own. Browsers reach it through live's slot port, so its origin comes from each request.
+ * Wires a sandbox: no setup and no password, only one-time tickets from live, under its slot's cookie
+ * names. Its origin is the one live fixes for the slot, else it comes from each request.
  */
 export function sandboxServer({
-  deployment: { sandboxId, runId },
+  deployment: { sandboxId, runId, slot, publicUrl },
   transact,
   sandboxKey,
   plugins,
@@ -38,8 +38,9 @@ export function sandboxServer({
     auth: fixedAuth(
       createBetterAuth({
         ...options,
+        publicUrl,
         passwordSignIn: false,
-        cookiePrefix: SANDBOX_COOKIE_PREFIX,
+        cookiePrefix: sandboxCookiePrefix(slot),
         plugins: [
           sandboxSignInPlugin({ transact, run: { sandboxId, runId }, sandboxKey, clock }),
           ...plugins,
@@ -47,6 +48,7 @@ export function sandboxServer({
       }),
     ),
     router: express.Router(),
-    publicOrigin: (request) => Promise.resolve(`${request.protocol}://${request.host}`),
+    publicOrigin: (request) =>
+      Promise.resolve(publicUrl ?? `${request.protocol}://${request.host}`),
   };
 }

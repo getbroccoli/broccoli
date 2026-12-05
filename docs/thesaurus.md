@@ -12,7 +12,7 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Build**: a release of Broccoli plus the exact module packages it runs, each by its digest.
 - **Release**: one version of Broccoli's own code, as live runs it; a new sandbox runs live's release.
 - **Sandbox**: a build running on its own database with its own users, opened from live (the instance people work in) to try modules without touching live's data.
-- **Slot**: where a sandbox runs, with its own port on live's host: the agent slot (8082) for agents, later a people slot. One run at a time per slot.
+- **Slot**: where a sandbox runs, with its own port on live's host or its own address: the agent slot (8082), where only agents start sandboxes, and the people slot (8081), where only people do. One run at a time per slot.
 - **Run**: one time a sandbox runs in a slot, from preparing its database until it ends; a sandbox has many runs and at most one live run.
 - **Candidate**: a module package an agent built in a sandbox and offers for live; it reaches live only once approved.
 - **Built-in**: defined in Broccoli's code and changed by its releases; admins may extend it but not remove it, such as the built-in permission profiles. Its opposite is **custom**. Not "system", which means Broccoli acting on its own.
