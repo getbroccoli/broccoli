@@ -1,0 +1,88 @@
+import { mkdir } from "node:fs/promises";
+import { createServer, type AddressInfo } from "node:net";
+import { join } from "node:path";
+import { onTestFinished, expect } from "vitest";
+import {
+  createLogger,
+  startSlotRunner,
+  type ControlTransport,
+  type SandboxLive,
+  type ChildLauncher,
+} from "@broccoli/api/testing";
+import { sandboxControlSocket } from "./sandboxControlSocket";
+import { sandboxCommand, tempSandboxFolder } from "./sandboxHost";
+import { processGroupChildLauncher } from "./processGroupChildLauncher";
+
+export async function runnerSlot(live: SandboxLive) {
+  const root = await tempSandboxFolder();
+  const channel = await sandboxControlSocket(live, root);
+  const runsFolder = join(root, "runs"),
+    statusFile = join(root, "status");
+  await mkdir(runsFolder);
+  const launcher = processGroupChildLauncher(sandboxCommand);
+  onTestFinished(async () => {
+    await launcher.killAll();
+    await expect.poll(() => launcher.remaining()).toBe(0);
+  });
+  const childPort = await freePort();
+  const options = {
+    slotFolder: root,
+    runsFolder,
+    statusFile,
+    launcher,
+    control: channel.transport,
+    childPort,
+    logger: createLogger("silent"),
+    childCommandEnv: { NODE_ENV: "test", LOG_LEVEL: "silent" },
+  };
+  return {
+    ...options,
+    channel,
+    ingress: join(root, "ingress.sock"),
+    start: async (
+      overrides: {
+        launcher?: ChildLauncher;
+        control?: ControlTransport;
+        childCommandEnv?: Record<string, string>;
+      } = {},
+      abandon?: AbortSignal,
+    ) => {
+      const runner = await startSlotRunner({ ...options, ...overrides }, abandon);
+      let stopped = false;
+      async function stop() {
+        if (!stopped && !abandon?.aborted) {
+          stopped = true;
+          await runner.stop();
+        }
+      }
+      onTestFinished(stop);
+      return { stop };
+    },
+  };
+}
+
+export async function waitForRun(live: SandboxLive, runId: string, state: "READY" | "FAILED") {
+  await expect
+    .poll(
+      async () =>
+        (
+          await live.service.readRun(live.owner, runId, () =>
+            Promise.resolve("http://localhost:8080"),
+          )
+        ).state,
+      { timeout: 30_000 },
+    )
+    .toBe(state);
+}
+
+async function freePort() {
+  const server = createServer();
+  await new Promise<void>((resolve, reject) =>
+    server.once("error", reject).listen(0, "127.0.0.1", resolve),
+  );
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  return port;
+}

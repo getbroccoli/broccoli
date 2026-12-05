@@ -30,6 +30,8 @@ export interface InstanceRepository {
   readInstanceCredential(): Promise<string | null>;
   saveInstanceCredential(encryptedCredential: string): Promise<void>;
   setOwner(userId: string, step: SetupStep): Promise<void>;
+  /** A user with no account, so nothing signs in as them but a session made for them. */
+  insertCredentiallessUser(owner: { id: string; name: string; email: string }): Promise<void>;
   /** Stores the owner's sign-in method unless one is stored already. */
   saveOwnerSignInMethod(method: OwnerSignInMethod): Promise<void>;
   /** Removes the owner and moves setup to `step`. */
@@ -82,6 +84,9 @@ export function instanceRepository(db: Orm | Tx): InstanceRepository {
 
     lockInstance: async () => toInstance(await selectInstance().for("update")),
 
+    insertCredentiallessUser: async ({ id, name, email }) => {
+      await orm().insert(user).values({ id, name, email, emailVerified: false });
+    },
     readOwner: async (): Promise<{ userId: string; email: string } | null> => {
       const [row] = await orm()
         .select({ userId: user.id, email: user.email })

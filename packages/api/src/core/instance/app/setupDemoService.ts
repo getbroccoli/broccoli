@@ -43,6 +43,16 @@ export interface SetupDemoService {
     startDemo: DemoStart,
   ) => Promise<Owner>;
   /**
+   * Fills a new sandbox's database: makes a credentialless user `owner` the owner, past the
+   * company step, then runs `startDemo`, which completes setup. The demo has no deadline.
+   */
+  startSandboxDemo: (
+    ctx: SecurityContext,
+    tx: Tx,
+    owner: { id: string; name: string; email: string },
+    startDemo: DemoStart,
+  ) => Promise<void>;
+  /**
    * Ends the demo for its provisional owner before the deadline and takes setup back to the
    * company step: runs `clearPeople`, removes the owner and its deadline, runs `deleteOwner`,
    * which deletes the provisional user, and gives this browser a new setup session, returned
@@ -71,6 +81,15 @@ export function createSetupDemoService(): SetupDemoService {
       await instance.saveDemoExpiresAt(demoExpiry(now));
       await instance.clearSetupSession();
       return owner;
+    },
+    async startSandboxDemo(ctx, tx, owner, startDemo) {
+      ctx.requireSystem();
+      const instance = instanceRepository(tx);
+      const current = await instance.lockInstance();
+      await instance.insertCredentiallessUser(owner);
+      // The demo company is the sandbox's, so the company step takes no answer.
+      await saveOwner(tx, { user: owner }, current.completeCompanyStep() ?? current);
+      await startDemo(ctx, tx);
     },
     async exitDemo(ctx, tx, { userId, now }, { clearPeople, deleteOwner }) {
       ctx.require("RESET_WORKSPACE");

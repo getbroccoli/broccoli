@@ -85,10 +85,12 @@ const employeeSetup = createEmployeeSetupService();
 export interface ModuleSettings {
   deployment: Deployment;
   brandLookupUrl: string | null;
-  slack: SlackUrls;
+  /** Null in a sandbox, which reaches no integration. */
+  slack: SlackUrls | null;
   /** OpenRouter's API, and `OPENROUTER_API_KEY` or null. */
   openRouter: { url: string; key: string | null };
-  broccoliAiUrl: string;
+  /** Null in a sandbox, which makes no AI decisions. */
+  broccoliAiUrl: string | null;
   /** Resend's API, for an owner who chose to send email with their Resend key. */
   resendApiUrl: string;
   /** The modules this build runs, of those it may leave out. */
@@ -265,6 +267,10 @@ export function createModules(
     systemModule({
       ...core,
       mode: deployment.mode,
+      sandbox:
+        deployment.mode === "sandbox"
+          ? { name: deployment.name, release: deployment.release }
+          : null,
       aiSettings,
       mailSettings,
       passwordResetEmail,

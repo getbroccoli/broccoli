@@ -18,7 +18,7 @@ export interface PublicProcessRouterDependencies {
   /** The build's manual processes as startup checked them; only the public ones answer here. */
   processes: readonly CheckedManualProcess[];
   /** Where the client's address comes from: the socket self-hosted, the managed ingress's header managed. */
-  mode: "self_hosted" | "managed";
+  mode: "self_hosted" | "managed" | "sandbox";
   logger: Logger;
   /** The company's name and current logo, which frame a public page; nothing else of it shows. */
   company: {

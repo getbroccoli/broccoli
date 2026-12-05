@@ -26,7 +26,7 @@ test("returns the signed-in owner as the current user", async ({ env }) => {
         email: TEST_OWNER.email,
         isOwner: true,
         permissionProfiles: ["EMPLOYEE", "OWNER"],
-        operations: ["MANAGE_WORKSPACE", "RESET_WORKSPACE"],
+        operations: ["MANAGE_WORKSPACE", "RESET_WORKSPACE", "DEVELOP_MODULES"],
       },
     },
   });

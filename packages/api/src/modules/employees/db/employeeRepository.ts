@@ -1,4 +1,5 @@
-import { and, eq, ilike, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 
 import {
   afterKeyset,
@@ -56,6 +57,11 @@ export interface EmployeeRepository {
   lockByIds(ids: readonly string[]): Promise<string[]>;
   /** Links the user who signs in as this employee. */
   linkUser(id: string, userId: string): Promise<void>;
+  /**
+   * Gives each demo employee without a user a new one, with no account to sign in with, named
+   * after them and with `emailOf` its id as the address.
+   */
+  linkNewUsersToDemo(emailOf: (userId: string) => string): Promise<void>;
   /** The employee linked to this user, or null. */
   findByUserId(userId: string): Promise<Employee | null>;
   /** The employees among these ids that exist. */
@@ -194,6 +200,26 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
 
     linkUser: async (id, userId) => {
       await orm().update(employees).set({ userId }).where(eq(employees.id, id));
+    },
+
+    linkNewUsersToDemo: async (emailOf) => {
+      const people = await orm()
+        .select({ id: employees.id, firstName: employees.firstName, lastName: employees.lastName })
+        .from(employees)
+        .where(and(eq(employees.isDemo, true), isNull(employees.userId)))
+        .orderBy(employees.id);
+      for (const person of people) {
+        const userId = randomUUID();
+        await orm()
+          .insert(user)
+          .values({
+            id: userId,
+            email: emailOf(userId),
+            name: `${person.firstName} ${person.lastName}`,
+            emailVerified: false,
+          });
+        await orm().update(employees).set({ userId }).where(eq(employees.id, person.id));
+      }
     },
 
     findByUserId: async (userId) => {

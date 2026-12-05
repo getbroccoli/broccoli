@@ -20,6 +20,8 @@ export { readSetupView } from "./graphql";
 export interface SystemDependencies
   extends Pick<ModuleDependencies, "orm">, SystemServiceDependencies {
   mode: Mode;
+  /** The sandbox this instance is, in sandbox mode; null otherwise. */
+  sandbox: { name: string; release: string } | null;
   aiSettings: AiSettingsService;
   mailSettings: MailSettingsService;
   /** Its job sends the email of a password reset. */

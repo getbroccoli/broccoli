@@ -25,7 +25,7 @@ const STEPS = {
   done: "DONE",
 } as const;
 const HOLDERS = { you: "YOU", another_device: "ANOTHER_DEVICE", nobody: "NOBODY" } as const;
-const MODES = { self_hosted: "SELF_HOSTED", managed: "MANAGED" } as const;
+const MODES = { self_hosted: "SELF_HOSTED", managed: "MANAGED", sandbox: "SANDBOX" } as const;
 const AI_SOURCES = {
   broccoli_ai: "BROCCOLI_AI",
   openrouter: "OPENROUTER",
@@ -61,11 +61,14 @@ export function createResolvers(
   {
     orm,
     mode,
+    sandbox,
     aiSettings,
     mailSettings,
   }: {
     orm: Orm;
     mode: Mode;
+    /** The sandbox this instance is, in sandbox mode; null otherwise. */
+    sandbox: { name: string; release: string } | null;
     aiSettings: Pick<AiSettingsService, "read" | "save">;
     mailSettings: Pick<MailSettingsService, "read" | "save" | "sendTestEmail">;
   },
@@ -90,6 +93,7 @@ export function createResolvers(
       },
     },
     Setup: {
+      sandbox: () => sandbox,
       ai: async (_parent, _args, context) => toGraphql(await aiSettings.read(context.getActor())),
       mail: async (_parent, _args, context) =>
         toMailGraphql(await mailSettings.read(context.getActor())),

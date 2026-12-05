@@ -1,6 +1,7 @@
 // Public values.
 export { authDatabase, createBetterAuth } from "./createBetterAuth";
 export { authHandler, fixedAuth } from "./authSource";
+export { managedTicket, managedTicketRepository } from "./db";
 export {
   account,
   oauthAccessToken,

@@ -3,7 +3,7 @@ import pg from "pg";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
-import { MigrationRun, type ModuleJournal } from "./migrationRun";
+import { type MigrationOptions, MigrationRun, type ModuleJournal } from "./migrationRun";
 
 const CONNECTION_TIMEOUT_MS = 5_000;
 const CONNECTION_CHECK_TIMEOUT_MS = 2_000;
@@ -24,7 +24,7 @@ export interface Database {
    * Applies pending migrations, core's then the journals', and checks each history is complete;
    * throws `MigrationFailed` naming the module. Safe to call from several instances at once.
    */
-  migrate(journals: readonly ModuleJournal[]): Promise<void>;
+  migrate(journals: readonly ModuleJournal[], options?: MigrationOptions): Promise<void>;
   /** Resolves when the database answers a query within a short timeout. */
   checkConnection(): Promise<void>;
   /** Closes all connections and aborts a migration that is still running. */
@@ -44,10 +44,10 @@ export function connectDatabase(url: string, logger: Logger): Database {
 
   return {
     orm: drizzle({ client: pool }),
-    migrate: async (journals) => {
+    migrate: async (journals, options) => {
       migration = new MigrationRun(connection);
       try {
-        await migration.apply(journals);
+        await migration.apply(journals, options);
       } finally {
         migration = undefined;
       }

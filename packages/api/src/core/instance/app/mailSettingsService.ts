@@ -82,7 +82,7 @@ export function createMailSettingsService({
   return {
     read: async (ctx) => {
       ctx.require("MANAGE_WORKSPACE");
-      return deployment.mode === "managed"
+      return deployment.mode !== "self_hosted"
         ? null
         : withoutOrigin(await instanceRepository(orm).readMailSettings());
     },
@@ -92,6 +92,9 @@ export function createMailSettingsService({
       ctx.require("MANAGE_WORKSPACE");
       if (deployment.mode === "managed") {
         throw new ApplicationError("CONFLICT", "A managed instance sends email through Broccoli.");
+      }
+      if (deployment.mode === "sandbox") {
+        throw new ApplicationError("CONFLICT", "A sandbox sends no email.");
       }
       const change = decideMailSettings(choice, await instanceRepository(orm).readMailSettings());
       if (change.source === "smtp_server" && typeof change.secret === "string") {
@@ -120,7 +123,7 @@ export function createMailSettingsService({
 
     configureDevelopmentMail: async (ctx, linkOrigin) => {
       ctx.requireSystem();
-      if (deployment.mode === "managed") return;
+      if (deployment.mode !== "self_hosted") return;
       if ((await instanceRepository(orm).readInstance()).mailSource === null) {
         await checkSmtpServer(mail, MAILPIT_URL, logger);
       }
@@ -146,7 +149,8 @@ export function createMailSettingsService({
     sendTestEmail: async (ctx) => {
       ctx.require("MANAGE_WORKSPACE");
       const caller = ctx.user;
-      const saved = deployment.mode === "managed" || caller === null ? null : await readMailer();
+      const saved =
+        deployment.mode !== "self_hosted" || caller === null ? null : await readMailer();
       if (caller === null || saved === null) {
         throw new ApplicationError("CONFLICT", "Choose how Broccoli sends email first.");
       }
@@ -166,9 +170,15 @@ export function createMailSettingsService({
 
     readMailer: async (ctx, db = orm) => {
       ctx.require("MANAGE_WORKSPACE");
-      return deployment.mode === "managed"
-        ? readRelayMailer(db, { secretBox, mail, url: deployment.mailRelayUrl })
-        : readMailer(db);
+      switch (deployment.mode) {
+        case "managed":
+          return readRelayMailer(db, { secretBox, mail, url: deployment.mailRelayUrl });
+        // shortcut: a sandbox drops every email; capture them for its logs once sandbox mail exists.
+        case "sandbox":
+          return null;
+        case "self_hosted":
+          return readMailer(db);
+      }
     },
   };
 }

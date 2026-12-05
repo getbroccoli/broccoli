@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { onTestFinished } from "vitest";
+import {
+  createProcessPrepareLauncher,
+  createSandboxService,
+  demoSandbox,
+  sandboxTest,
+  startTestBroccoliServer,
+  SYSTEM,
+  waitForStartup,
+  type SandboxLive,
+} from "@broccoli/api/testing";
+
+export const sandboxCommand = sourceCommand("main");
+export const sandboxPrepareCommand = sourceCommand("sandboxPrepare");
+export const preparedSandboxTest = sandboxTest.extend<{
+  prepared: Awaited<ReturnType<typeof prepare>>;
+}>({
+  prepared: async ({ live }, use) => {
+    await use(await prepare(live));
+  },
+});
+
+export async function tempSandboxFolder() {
+  const folder = await mkdtemp(join(tmpdir(), "broccoli-sbx-"));
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+export async function sandboxHost(
+  live: SandboxLive,
+  prepared: Awaited<ReturnType<typeof prepare>>,
+  options: { clock?: () => Date; resendApiUrl?: string } = {},
+) {
+  const run = await live.control.claim(SYSTEM, "AGENT");
+  assert(run);
+  const secrets = await live.control.readRunSecrets(SYSTEM, run.credential);
+  assert(secrets);
+  const dataDir = await tempSandboxFolder();
+  await mkdir(join(dataDir, "secrets"));
+  await writeFile(join(dataDir, "secrets", "encryption-key"), secrets.sandboxKey, { mode: 0o600 });
+  const server = await startTestBroccoliServer(secrets.databaseUrl, {
+    dataDir,
+    sandbox: {
+      ...prepared,
+      name: demoSandbox.name,
+      release: live.dependencies.release,
+      clock: options.clock,
+    },
+    resendApiUrl: options.resendApiUrl,
+  });
+  onTestFinished(() => server.stop());
+  assert.equal((await waitForStartup(server)).status, "ready");
+  assert(await live.control.reportRunState(SYSTEM, run.credential, { state: "READY" }));
+  return { ...server, ...secrets };
+}
+
+export function sandboxSignIn(url: string, ticket: string) {
+  return fetch(new URL("/api/auth/sandbox/sign-in", url), {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: url },
+    redirect: "manual",
+    body: JSON.stringify({ ticket }),
+  });
+}
+export async function sandboxGraphql(url: string, query: string, cookie?: string) {
+  const response = await fetch(new URL("/api/graphql", url), {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: url, cookie: cookie ?? "" },
+    body: JSON.stringify({ query }),
+  });
+  return response.json() as Promise<unknown>;
+}
+
+async function prepare(live: SandboxLive) {
+  const ids = await live.start();
+  const service = createSandboxService({
+    ...live.dependencies,
+    prepareLauncher: createProcessPrepareLauncher({ command: sandboxPrepareCommand }),
+  });
+  await service.prepareRun(SYSTEM, ids.runId);
+  const run = await service.readRun(live.owner, ids.runId, () =>
+    Promise.resolve("http://localhost:8080"),
+  );
+  assert.equal(run.state, "RELEASING");
+  return ids;
+}
+function sourceCommand(entry: string) {
+  return [
+    process.execPath,
+    "--conditions=development",
+    "--import",
+    createRequire(import.meta.url).resolve("tsx"),
+    fileURLToPath(new URL(`../../src/${entry}.ts`, import.meta.url)),
+  ];
+}

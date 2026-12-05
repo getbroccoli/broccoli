@@ -7,6 +7,7 @@ import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export { createDemoFillService, createDemoService } from "./app";
+export { demoPeople } from "./domain";
 export type { DemoPart } from "./app";
 
 /** The sample company an owner can start with instead of importing their people; and exiting it. */

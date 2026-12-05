@@ -8,7 +8,7 @@ import { createLiveAddressKeys } from "./liveAddressKeys";
 
 // Which public process a request is for, and whether it may go now.
 
-type Mode = "self_hosted" | "managed";
+type Mode = "self_hosted" | "managed" | "sandbox";
 
 /** Answers NOT_FOUND for a process that is not public in this build, before anything counts. */
 export function findPublicProcess(

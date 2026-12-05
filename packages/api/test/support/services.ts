@@ -99,7 +99,7 @@ export function aiSettings(
     mode = "self_hosted",
     url = "http://127.0.0.1:9",
     environmentKey = null,
-  }: { mode?: Mode; url?: string; environmentKey?: string | null } = {},
+  }: { mode?: Exclude<Mode, "sandbox">; url?: string; environmentKey?: string | null } = {},
 ): AiSettingsService {
   const dataDir = mkdtempSync(join(tmpdir(), "broccoli-data-"));
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
@@ -130,7 +130,7 @@ export function mailSettings(
     mailRelayUrl = "http://127.0.0.1:9",
     mail = fakeMail(),
   }: {
-    mode?: Mode;
+    mode?: Exclude<Mode, "sandbox">;
     publicUrl?: string;
     mailRelayUrl?: string;
     mail?: Parameters<typeof createMailSettingsService>[0]["mail"];
