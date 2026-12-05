@@ -1,9 +1,16 @@
+import { sql } from "drizzle-orm";
 import { expect, inject, it, onTestFinished } from "vitest";
 import type { OptionalModule, OptionalModuleDependencies } from "@broccoli/api";
 import { timeOffModule } from "@broccoli/module-time-off";
 import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
 
-import { createEmptyTestDatabase, startTestBroccoliServer, waitForStartup } from "#test/support";
+import {
+  connectDatabase,
+  createLogger,
+  createEmptyTestDatabase,
+  startTestBroccoliServer,
+  waitForStartup,
+} from "#test/support";
 
 const run = inject("testRun");
 
@@ -125,6 +132,51 @@ it("refuses the same module registered twice", async () => {
   );
   expect(created).toEqual([]);
 });
+
+it("refuses a module that records its migrations in core's journal table", async () => {
+  const { url } = await emptyDatabase();
+  const { employeeLookup } = employeeModules();
+  const migrations = { folder: new URL(".", import.meta.url), table: "__drizzle_migrations" };
+
+  const startup = startWith(url, [{ definition: employeeLookup, migrations }]);
+
+  await expect(startup).rejects.toEqual(
+    new Error(
+      "Module employeeLookup records its migrations in __drizzle_migrations, which core already uses.",
+    ),
+  );
+  expect(await journalTable(url, migrations.table)).toBeNull();
+});
+
+it("refuses two modules that share one journal table", async () => {
+  const { url } = await emptyDatabase();
+  const { employeeLookup, employeeSummary } = employeeModules();
+  const migrations = { folder: new URL(".", import.meta.url), table: "__shared_migrations" };
+
+  const startup = startWith(url, [
+    { definition: employeeLookup, migrations },
+    { definition: { ...employeeSummary, dependsOn: [] }, migrations },
+  ]);
+
+  await expect(startup).rejects.toEqual(
+    new Error(
+      "Module employeeSummary records its migrations in __shared_migrations, which module employeeLookup already uses.",
+    ),
+  );
+  expect(await journalTable(url, migrations.table)).toBeNull();
+});
+
+async function journalTable(url: string, table: string) {
+  const database = connectDatabase(url, createLogger("silent"));
+  try {
+    const { rows } = await database.orm.execute(
+      sql`select to_regclass(${"drizzle." + table}) as journal`,
+    );
+    return rows[0]!.journal;
+  } finally {
+    await database.close();
+  }
+}
 
 function startWith(url: string, modules: readonly OptionalModule[]) {
   const startup = startTestBroccoliServer(url, { modules });

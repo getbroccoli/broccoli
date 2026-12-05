@@ -6,17 +6,19 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
+import { buildFleetPackage } from "#test/support";
+
 import fleetJournal from "./drizzle/meta/_journal.json";
 import { type fleetMigrations, fleetModule } from "./src";
 
 const dist = join(import.meta.dirname, "dist");
 const archive = join(dist, "broccoli-module.tgz");
-let stdout: string;
+let built: ReturnType<typeof buildFleetPackage>;
 let unpacked: string;
 let manifest: { server: string; web: string };
 
 beforeAll(() => {
-  stdout = execFileSync("./package.sh", { cwd: import.meta.dirname, encoding: "utf8" });
+  built = buildFleetPackage();
   unpacked = mkdtempSync(join(dist, "unpacked-"));
   execFileSync("tar", ["-xzf", archive, "-C", unpacked]);
   manifest = JSON.parse(
@@ -111,13 +113,13 @@ it("packs only the journal and its listed SQL files under drizzle", () => {
 it("prints the absolute archive path and the SHA-256 of its bytes", () => {
   const digest = createHash("sha256").update(readFileSync(archive)).digest("hex");
 
-  expect(stdout).toBe(`${archive} sha256:${digest}\n`);
+  expect(built).toEqual({ path: archive, digest: `sha256:${digest}` });
 });
 
 it("prints the same archive path and digest on a second build", () => {
-  const rebuilt = execFileSync("./package.sh", { cwd: import.meta.dirname, encoding: "utf8" });
+  const rebuilt = buildFleetPackage();
 
-  expect(rebuilt).toBe(stdout);
+  expect(rebuilt).toEqual(built);
 }, 60_000);
 
 describe("packaging with changed inputs", () => {
@@ -132,7 +134,7 @@ describe("packaging with changed inputs", () => {
       env: { ...process.env, GZIP: "-1" },
     });
 
-    expect(rebuilt).toBe(stdout);
+    expect(rebuilt).toBe(`${built.path} ${built.digest}\n`);
   }, 60_000);
 
   it("fails without printing a digest when tar fails", () => {
