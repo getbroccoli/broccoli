@@ -24,7 +24,7 @@ import { type SandboxesOverview, type SandboxSummary, summaryOf } from "./sandbo
 import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding } from "./sandboxRunEnding";
 import { randomSecret, readSandboxSecrets, sealSandboxSecrets } from "./sandboxSecrets";
-import { newSandbox, requireStart } from "./sandboxStart";
+import { newSandbox, requireStart } from "./requireStart";
 
 /**
  * Live's side of sandboxes: starting, opening, stopping and ending runs, preparing their databases,

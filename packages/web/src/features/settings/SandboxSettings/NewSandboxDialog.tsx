@@ -21,6 +21,7 @@ import {
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { BoldPart } from "./BoldPart";
 import { slotHost } from "./sandboxText";
 
 /** The longest name the server takes. */
@@ -107,7 +108,10 @@ export function NewSandboxDialog({ open, onOpenChange, release, peopleSlot, onCr
           <p className="flex items-start gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-sm">
             <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <span>
-              <SlotNote host={slotHost(peopleSlot.url)} />{" "}
+              <BoldPart
+                text={t("sandboxes.dialog.slotNote", { host: slotHost(peopleSlot.url) })}
+                bold={t("sandboxes.dialog.peopleSlot")}
+              />{" "}
               {t(`sandboxes.readout.${peopleSlot.readout}`)} {t("sandboxes.dialog.signedIn")}
             </span>
           </p>
@@ -137,18 +141,5 @@ export function NewSandboxDialog({ open, onOpenChange, release, peopleSlot, onCr
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** "Runs in the **people slot** at hr.example.com:8081." */
-function SlotNote({ host }: { host: string }) {
-  const slot = t("sandboxes.dialog.peopleSlot");
-  const [before, after] = t("sandboxes.dialog.slotNote", { host }).split(slot);
-  return (
-    <>
-      {before}
-      <b className="font-medium">{slot}</b>
-      {after}
-    </>
   );
 }
