@@ -1,6 +1,5 @@
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { get } from "node:http";
-import { connect, createServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@broccoli/sdk";
@@ -8,12 +7,12 @@ import type { Logger } from "@broccoli/sdk";
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE } from "../../db";
 import type { ClaimedRun } from "../app";
 import type { SandboxRunFailure } from "../domain";
-import { type ControlRequest, type ControlTransport, pipeBothWays } from "../http";
+import type { ControlRequest, ControlTransport } from "../http";
+import { startChildIngress } from "./childIngress";
 import { type ChildExit, type ChildLauncher, childEnvironment } from "./childLauncher";
 import {
   createRunFolder,
   ensureSlotCredential,
-  groupReadable,
   readSlotCredential,
   writeStatus,
 } from "./slotFiles";
@@ -63,7 +62,6 @@ export async function startSlotRunner(
   );
   const isAbandoned = () => abandon?.aborted === true;
   let unreachable = false;
-  let serving: { ready: boolean; connections: Set<Socket> } | null = null;
 
   /** Live's answer, or null while live is unreachable; logs an outage once. */
   const send: Send = async (request) => {
@@ -82,14 +80,6 @@ export async function startSlotRunner(
       logger.warn({ route: request.path, status: response.status }, "Live refused the runner");
     }
     return response;
-  };
-
-  const closeIngress = () => {
-    if (serving) {
-      serving.ready = false;
-      for (const socket of serving.connections) socket.destroy();
-    }
-    serving = null;
   };
 
   const killAndRemove = async (runId?: string) => {
@@ -115,11 +105,12 @@ export async function startSlotRunner(
       folder,
     );
     logger.info({ runId: run.id, pid: child.pid }, "Sandbox child started");
-    serving = { ready: false, connections: new Set() };
+    const serving = { ready: false };
     const watched = watchRunEnd(child.exited, halted);
     const end = await superviseChild({
       run,
       serving,
+      openIngress: () => ingress.open(),
       endOf: () => watched.end,
       ended: watched.signal,
       send,
@@ -131,7 +122,7 @@ export async function startSlotRunner(
       return;
     }
     const wasReady = serving.ready;
-    closeIngress();
+    ingress.close();
     if (end === "exited") {
       logger.info(
         { runId: run.id, code: exit?.code, signal: exit?.signal },
@@ -156,25 +147,11 @@ export async function startSlotRunner(
   logger.info({ count: swept }, "Sandbox leftovers swept");
   await ensureSlotCredential(slotFolder, options.socketGroup);
 
-  const ingress = createServer((browser) => {
-    const current = serving;
-    if (!current?.ready) {
-      browser.destroy();
-      return;
-    }
-    pipeBothWays(browser, connect(childPort, "127.0.0.1"));
-    current.connections.add(browser);
-    browser.on("close", () => current.connections.delete(browser));
+  const ingress = await startChildIngress({
+    socketPath: join(slotFolder, "ingress.sock"),
+    childPort,
+    socketGroup: options.socketGroup,
   });
-  const ingressPath = join(slotFolder, "ingress.sock");
-  await rm(ingressPath, { force: true });
-  await new Promise<void>((resolve, reject) => {
-    ingress.once("error", reject).listen(ingressPath, () => {
-      ingress.off("error", reject);
-      resolve();
-    });
-  });
-  await groupReadable(ingressPath, 0o660, options.socketGroup);
 
   const loop = (async () => {
     while (!halt.signal.aborted) {
@@ -193,11 +170,7 @@ export async function startSlotRunner(
     }
   })();
 
-  const closeServer = () =>
-    new Promise<void>((resolve) => {
-      ingress.close(() => resolve());
-      closeIngress();
-    });
+  const closeServer = () => ingress.stop();
   abandon?.addEventListener(
     "abort",
     () => {
@@ -229,6 +202,7 @@ type Send = (request: ControlRequest) => Promise<{ status: number; body: unknown
 async function superviseChild({
   run,
   serving,
+  openIngress,
   endOf,
   ended,
   send,
@@ -237,6 +211,8 @@ async function superviseChild({
 }: {
   run: ClaimedRun;
   serving: { ready: boolean };
+  /** Lets browsers in, once live has the run as ready. */
+  openIngress: () => void;
   /** Why the run ended, once it has. */
   endOf: () => RunEnd | undefined;
   /** Aborted when the run ends, which wakes the loop. */
@@ -258,6 +234,7 @@ async function superviseChild({
       if (response?.status === 401) return "revoked";
       if (response?.status === 200) {
         serving.ready = true;
+        openIngress();
         logger.info({ runId: run.id }, "Sandbox child ready");
       }
     }

@@ -6,6 +6,7 @@ export {
   SANDBOX_SLOTS,
   STARTING_DATA,
 } from "./sandboxValues";
+export { keepSandboxCookies, SANDBOX_COOKIE_PREFIX, setsSandboxCookie } from "./sandboxCookies";
 export { AGENT_SLOT_PORT, buildDigest, sandboxDatabaseName, slotOrigin } from "./sandboxNames";
 export {
   MAX_SANDBOX_TICKET_LENGTH,

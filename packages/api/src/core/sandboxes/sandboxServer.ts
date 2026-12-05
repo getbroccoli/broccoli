@@ -6,6 +6,7 @@ import type { Orm, Transact } from "@broccoli/sdk/db";
 import { createBetterAuth, type DeploymentServer, fixedAuth } from "../auth";
 import type { SandboxDeployment } from "../env";
 import { sandboxSignInPlugin } from "./betterAuth";
+import { SANDBOX_COOKIE_PREFIX } from "./domain";
 
 export interface SandboxServerOptions {
   deployment: SandboxDeployment;
@@ -38,7 +39,7 @@ export function sandboxServer({
       createBetterAuth({
         ...options,
         passwordSignIn: false,
-        cookiePrefix: "broccoli-sandbox",
+        cookiePrefix: SANDBOX_COOKIE_PREFIX,
         plugins: [
           sandboxSignInPlugin({ transact, run: { sandboxId, runId }, sandboxKey, clock }),
           ...plugins,

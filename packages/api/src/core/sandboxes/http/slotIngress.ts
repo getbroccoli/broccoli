@@ -34,7 +34,7 @@ export async function startSlotIngress({
 }
 
 /** Pipes `a` and `b` into each other; an error or close on either side destroys both. */
-export function pipeBothWays(a: Socket, b: Socket): void {
+function pipeBothWays(a: Socket, b: Socket): void {
   a.pipe(b).pipe(a);
   for (const [one, other] of [
     [a, b],
