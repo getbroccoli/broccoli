@@ -112,9 +112,9 @@ it("packs the Fleet entry, stylesheet and one lazy page chunk", () => {
   ]);
 });
 
-it("ships the decoration-wavy utility for the Fleet heading", () => {
+it("ships the prefixed decoration-wavy utility for the Fleet heading", () => {
   expect(readFileSync(join(unpacked, "web/styles.css"), "utf8")).toContain(
-    ".decoration-wavy{text-decoration-style:wavy}",
+    ".acmefleet\\:decoration-wavy{text-decoration-style:wavy}",
   );
 });
 
@@ -130,6 +130,24 @@ it("keeps Fleet styles local except for Tailwind's property initialisers", () =>
 
   const local = css.replace(fallback, "").replaceAll('syntax:"*"', "");
   expect(local).not.toMatch(/\*|:root|\bhtml\b|\bbody\b|--color-|--radius/);
+  const selectors = Array.from(local.matchAll(/([^{};]+)\{/g), (match) => match[1]!.trim())
+    .filter((rule) => !rule.startsWith("@"))
+    .flatMap((rule) => rule.split(","));
+  for (const selector of selectors) expect(selector.trim()).toMatch(/^\.acmefleet\\:/);
+});
+
+it("keeps Fleet's utility prefix out of the app and web SDK sources", () => {
+  const sources = ["web", "web-sdk"].flatMap((pkg) =>
+    readdirSync(resolve(import.meta.dirname, "..", pkg, "src"), {
+      recursive: true,
+      withFileTypes: true,
+    }),
+  );
+  const files = sources
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+
+  expect(files.filter((file) => readFileSync(file, "utf8").includes("acmefleet:"))).toEqual([]);
 });
 
 it("imports only relative files and shared libraries from the packed web code", () => {
