@@ -37,6 +37,7 @@ const sandboxes = createSandboxService({
   databases: selfHostedSandboxDatabases(),
   // Live's own server prepares the run; this script never does.
   prepareLauncher: { run: () => Promise.reject(new Error("Not prepared here")) },
+  runUrl: env.deployment.agentSandboxRunUrl,
 });
 // Live created the queues and works them; this script only sends to them.
 await jobRunner.start([], { work: false });

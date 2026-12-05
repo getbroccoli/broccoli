@@ -36,11 +36,16 @@ services:
       SLACK_RELAY_URL: ${SLACK_RELAY_URL:-}
       # Where live talks to the agent slot's runner; it starts nothing by itself.
       SELF_HOSTED_AGENT_SLOT_FOLDER: /run/broccoli/slots/agent
+      # Candidate packages need an HTTPS wildcard such as https://*.acme-sandbox.example, under a
+      # public suffix you control; unset runs trusted demos only (docs/guides/setup-guide.md).
+      SELF_HOSTED_AGENT_SANDBOX_RUN_URL: ${SELF_HOSTED_AGENT_SANDBOX_RUN_URL:-}
     volumes:
       # Secrets such as the session signing key; back it up with the database.
       - broccoli-data:/data
       - agent-slot-sockets:/run/broccoli/slots/agent
       - sandbox-postgres-admin:/run/broccoli/sandbox-postgres:ro
+      # Only to measure the free room a new sandbox database needs.
+      - postgres-sandbox-data:/run/broccoli/sandbox-postgres-data:ro
     ports:
       # HOST_WEB_PORT=0 picks a free port, so worktrees run side by side.
       - ${HOST_WEB_PORT:-8080}:3000
@@ -118,9 +123,11 @@ services:
     cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
     security_opt: ["no-new-privileges:true"]
     read_only: true
+    # Bounded: the parent's status has its own mount, so a full run folder never stops its health.
     tmpfs:
-      - /run/broccoli/runner:mode=0711
-      - /tmp
+      - /run/broccoli/runner:mode=0711,size=1m
+      - /run/broccoli/runner/runs:mode=0711,size=512m
+      - /tmp:size=64m
     volumes:
       - agent-slot-sockets:/run/broccoli/slots/agent
     networks: [agent-slot]
