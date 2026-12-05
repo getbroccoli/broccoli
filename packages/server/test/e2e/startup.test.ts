@@ -154,6 +154,7 @@ it("rejects startup and closes the database pool when a module router throws", a
         passwordResetEmail: { queue: () => Promise.resolve() },
         loadCustomFields: () => Promise.resolve(),
         migrations: [],
+        publicProcesses: (_request, _response, next) => next(),
       };
     },
   );

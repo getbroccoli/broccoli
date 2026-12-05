@@ -65,8 +65,13 @@ it("refuses an unknown visibility even alongside in_app", () => {
 it.for([["public"], ["in_app", "public"]] as const)(
   "refuses an assigned page with visibility %j",
   (visibility) => {
-    const assigned = { ...step, assignee: { kind: "workspace_owner" } } as const;
-    expect(() => check({ visibility }, undefined, assigned)).toThrow(
+    const assigned = { ...step, results: ["done"], assignee: { kind: "workspace_owner" } } as const;
+    const done = {
+      type: "Button",
+      props: { label: "Done" },
+      on: { press: { action: "result", params: { code: "done" } } },
+    };
+    expect(() => check({ visibility }, done, assigned)).toThrow(
       refusal("step board has an assignee, but a public process's pages are for its visitor"),
     );
   },
