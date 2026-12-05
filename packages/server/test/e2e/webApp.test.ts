@@ -1,3 +1,4 @@
+import { importMapHash } from "@broccoli/api";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -13,7 +14,8 @@ import {
 
 const run = inject("testRun");
 let database: TestDatabase;
-const INDEX_HTML = "<!doctype html><title>Broccoli</title>";
+const INDEX_HTML =
+  '<html><head><script type="importmap">\n {"imports": {}} \n</script></head><body></body></html>';
 const ASSET = "console.log('app');";
 
 beforeAll(async () => {
@@ -78,6 +80,42 @@ describe("with a web app folder", () => {
 
     expect(await response.json()).toEqual({ status: "ok" });
   });
+});
+
+describe("with a sandbox web app folder", () => {
+  const script = '<script src="/zod-config.js"></script>';
+  let webDir: string;
+  let server: RunningServer;
+  beforeAll(async () => {
+    webDir = await mkdtemp(join(tmpdir(), "broccoli-sandbox-web-"));
+    await writeFile(join(webDir, "index.html"), INDEX_HTML);
+    server = await startTestBroccoliServer(database.url, {
+      webDir,
+      sandbox: {
+        sandboxId: "00000000-0000-4000-8000-000000000001",
+        runId: "00000000-0000-4000-8000-000000000002",
+        name: "Demo",
+        release: "1.0",
+        readoutToken: "fixture",
+      },
+    });
+  });
+  afterAll(async () => {
+    await server?.stop();
+    await rm(webDir, { recursive: true, force: true });
+  });
+  it.each(["/", "/index.html", "/%69ndex.html", "/people/123"])(
+    "loads zod configuration once in the head at %s and preserves the import map",
+    async (path) => {
+      const response = await fetch(server.url + path);
+      expect(response.status).toBe(200);
+      const html = await response.text();
+      expect(html.split(script)).toHaveLength(2);
+      expect(html.indexOf(script)).toBeGreaterThan(html.indexOf("<head>"));
+      expect(html.indexOf(script)).toBeLessThan(html.indexOf("</head>"));
+      expect(importMapHash(html)).toBe(importMapHash(INDEX_HTML));
+    },
+  );
 });
 
 it("serves page links from a relative web app folder inside a hidden folder", async () => {

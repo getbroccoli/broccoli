@@ -21,15 +21,20 @@ export function readWebShell(webDir: string): WebShell {
 
 /**
  * Serves the built web app; other GET paths outside `/api` get `index.html` so router links load.
- * With module packages, every page gets the shell that names their web files.
+ * With module packages, every page gets the shell that names their web files; in a sandbox, the
+ * shell that sets zod's configuration first.
  */
 export function webAppRouter(
   { root, indexHtml }: WebShell,
   packageWeb: readonly ModulePackageWeb[],
+  sandbox = false,
 ): express.Router {
-  const shell = withPackageWeb(indexHtml, packageWeb);
+  const shell = withPackageWeb(
+    sandbox ? indexHtml.replace("</head>", SANDBOX_HEAD_END) : indexHtml,
+    packageWeb,
+  );
   const router = express.Router();
-  if (packageWeb.length > 0) {
+  if (shell !== indexHtml) {
     const files = express.static(root, { index: false });
     // Static files would send `index.html` without the packages, also at an alias like `/%69ndex.html`.
     router.use((request, response, next) => {
@@ -60,5 +65,7 @@ function namesShell(path: string): boolean {
   return SHELL_PATHS.has(posix.normalize(decoded));
 }
 
+// The sandbox's page policy allows no eval, which zod would otherwise probe for while the app loads.
+const SANDBOX_HEAD_END = '<script src="/zod-config.js"></script></head>';
 const SHELL_PATHS = new Set(["/", "/index.html"]);
 const READ_METHODS = new Set(["GET", "HEAD"]);

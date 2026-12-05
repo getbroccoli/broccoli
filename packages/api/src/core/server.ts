@@ -231,7 +231,7 @@ export async function startServer(
       logger.debug({ moduleId, digest: web.digest }, "Module package web served");
     }
     if (webShell) {
-      app.use(webAppRouter(webShell, packageWeb));
+      app.use(webAppRouter(webShell, packageWeb, env.deployment.mode === "sandbox"));
     }
     // A sandbox is reached only through its runner, which connects on loopback.
     await listen(httpServer, env.port, env.deployment.mode === "sandbox" ? "127.0.0.1" : undefined);
