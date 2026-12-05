@@ -50,6 +50,7 @@ A manual check of choosing how a new company starts, on a development stack: jus
 - [ ] "Back" opens `/setup/company` with the saved name and logo; choosing "Continue" there returns to How to start.
 - [ ] "Back" on Setup AI opens How to start; with no sources yet, "Fresh company" is selected again.
 - [ ] On the fresh path, "Back" on Company defaults reopens the review and lands on How to start with "Fresh company" selected. "Continue" approves the empty import again and returns to Company defaults.
+- [ ] On the fresh path, "Back" on Create your account opens Company defaults, or How to start in a build without a module's setup page.
 - [ ] On managed, "Back" on Add your people opens How to start.
 
 ## Layout
