@@ -41,11 +41,11 @@ export interface ManualRunRepository {
   ): Promise<void>;
   finishRun(id: string, at: Date): Promise<void>;
   /**
-   * The runs among these a person started that are in progress, locked until the transaction ends,
+   * The runs among these started on a screen that are in progress, locked until the transaction ends,
    * each with its open visit's task read after any save that held the run.
    */
   lockLeftRuns(ids: readonly string[]): Promise<RunToEnd[]>;
-  /** Cancels the runs among these a person started that are in progress; returns their ids. */
+  /** Cancels the runs among these started on a screen that are in progress; returns their ids. */
   cancelRuns(
     ids: readonly string[],
     at: Date,
@@ -305,7 +305,7 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
         .where(
           and(
             anyOf(processRuns.id, ids),
-            eq(processRuns.startCause, "started_by_person"),
+            startedOnScreen(processRuns.startCause),
             eq(processRuns.status, "in_progress"),
           ),
         )
