@@ -8,8 +8,11 @@ import { createRoot } from "react-dom/client";
 
 import { createApolloClient } from "./apollo";
 import { useTaskActions } from "./features/tasks";
-import { moduleCaches, routeTree } from "./modules";
+import { loadPackagedWebModules } from "./modulePackages";
+import { composeWebModules } from "./modules";
 
+// Package caches and pages must be known before the one-shot client and router are created.
+const { routeTree, moduleCaches } = composeWebModules(await loadPackagedWebModules());
 // The client tells the router to re-check the session when the API refuses a request
 // for want of one; the gates then send the user to sign in.
 const apolloClient = createApolloClient({
