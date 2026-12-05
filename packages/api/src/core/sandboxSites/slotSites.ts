@@ -18,7 +18,7 @@ export const PUBLIC_SUFFIX_SITES: SitePolicy = {
 
 /**
  * The slot's run URL in its `normalized` form when it is `https://*.<parent>[:port]` under a
- * private public suffix apart from live's host, or the `problem` that keeps it from use.
+ * private public suffix apart from live's host and site, or the `problem` that keeps it from use.
  */
 export function readRunUrl(
   value: string,
@@ -53,8 +53,9 @@ export function readRunUrl(
   if (liveUrl === undefined) {
     return { problem: "Needs SELF_HOSTED_PUBLIC_URL" };
   }
-  if (overlaps(dnsName(new URL(liveUrl).hostname), parent)) {
-    return { problem: "Must not contain live's host or lie under it" };
+  const liveHost = dnsName(new URL(liveUrl).hostname);
+  if (overlaps(liveHost, parent) || overlaps(siteOf(liveHost, policy), parent)) {
+    return { problem: "Must not contain live's host or lie under its site" };
   }
   return { normalized: `https://${hostname}${url.port ? `:${url.port}` : ""}` };
 }

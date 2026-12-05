@@ -24,7 +24,16 @@ it.each([
     "example.com isn't a private public suffix, so runs would share one site",
   ],
   ["https://*.pages.dev", undefined, "Needs SELF_HOSTED_PUBLIC_URL"],
-  ["https://*.pages.dev", "https://live.pages.dev", "Must not contain live's host or lie under it"],
+  [
+    "https://*.pages.dev",
+    "https://live.pages.dev",
+    "Must not contain live's host or lie under its site",
+  ],
+  [
+    "https://*.s3.amazonaws.com",
+    "https://live.amazonaws.com",
+    "Must not contain live's host or lie under its site",
+  ],
 ] as const)("refuses %s with live at %s: %s", (value, liveUrl, problem) => {
   expect(readRunUrl(value, liveUrl, PUBLIC_SUFFIX_SITES)).toEqual({ problem });
 });
