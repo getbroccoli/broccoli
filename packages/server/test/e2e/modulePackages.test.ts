@@ -16,13 +16,9 @@ import { gzipSync, gunzipSync } from "node:zlib";
 
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, onTestFinished } from "vitest";
-import {
-  createFileStorageService,
-  createModulePackageLoader,
-  ModulePackageRefused,
-} from "@broccoli/api";
-import { fleetModule } from "@broccoli/module-fleet";
-import { buildFleetPackage } from "@broccoli/module-fleet/testing";
+import { createModulePackageLoader, ModulePackageRefused } from "@broccoli/api";
+import { fileStorage as files } from "@broccoli/api/testing";
+import { buildFleetPackage, fleetModule } from "@broccoli/module-fleet/testing";
 
 import {
   archiveWithWebSdk,
@@ -39,7 +35,6 @@ import {
   TestEnv,
 } from "#test/support";
 
-const files = createFileStorageService();
 const mimeType = "application/gzip";
 let built: ReturnType<typeof buildFleetPackage>;
 let bytes: Buffer;
@@ -241,6 +236,13 @@ describe("with Fleet selected in the web app", () => {
     const json = JSON.stringify([{ id: "acme.fleet", entry, stylesheet }]);
     const meta = `<meta name="broccoli-module-packages" content="${json.replaceAll('"', "&quot;")}">`;
     expect(await response.text()).toBe(shell.replace("</head>", meta + "</head>"));
+  });
+
+  test.each(["/", "/index.html"])("returns 404 without the app shell for POST %s", async (path) => {
+    const response = await fetch(env.url + path, { method: "POST" });
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toContain("broccoli-module-packages");
   });
 
   test("serves the packed entry as immutable JavaScript with sniffing disabled", async () => {
