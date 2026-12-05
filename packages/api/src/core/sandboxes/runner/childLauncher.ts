@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { chown, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import type { Readable } from "node:stream";
 
 import type { ClaimedRun } from "../app";
 
@@ -24,6 +25,9 @@ export interface ChildLauncher {
 export interface StartedChild {
   pid: number;
   exited: Promise<ChildExit>;
+  /** The child's output, which the runner keeps in its own memory, never in its log. */
+  stdout: Readable;
+  stderr: Readable;
 }
 
 /**
@@ -45,7 +49,7 @@ export function uidChildLauncher(command: readonly string[]): ChildLauncher {
         ...asChild,
         env,
         cwd,
-        stdio: ["ignore", "inherit", "inherit"],
+        stdio: ["ignore", "pipe", "pipe"],
       });
       const exited = once(child, "exit").then(([code, signal]) => ({
         code: code as number | null,
@@ -56,20 +60,30 @@ export function uidChildLauncher(command: readonly string[]): ChildLauncher {
         void exited.catch(() => {});
         throw new Error("Sandbox child did not start");
       }
-      return { pid, exited };
+      return { pid, exited, stdout: child.stdout, stderr: child.stderr };
     },
   };
 }
 
-/** The child's whole environment: its run, its database and folder, its port, and `extra`. */
+/**
+ * The child's whole environment: its run, its database and folder, its port, the token its
+ * runner reads its mail with, and `extra`.
+ */
 export function childEnvironment(
   run: ClaimedRun,
   {
     databaseUrl,
     folder,
     childPort,
+    readoutToken,
     extra,
-  }: { databaseUrl: string; folder: string; childPort: number; extra?: Record<string, string> },
+  }: {
+    databaseUrl: string;
+    folder: string;
+    childPort: number;
+    readoutToken: string;
+    extra?: Record<string, string>;
+  },
 ): Record<string, string> {
   return {
     // First, so none of them replaces the run's own values.
@@ -77,6 +91,7 @@ export function childEnvironment(
     BROCCOLI_MODE: "sandbox",
     SANDBOX_ID: run.sandboxId,
     SANDBOX_RUN_ID: run.id,
+    SANDBOX_READOUT_TOKEN: readoutToken,
     SANDBOX_NAME: run.name,
     SANDBOX_RELEASE: run.build.release,
     DATABASE_URL: databaseUrl,

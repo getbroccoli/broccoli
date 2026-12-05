@@ -7,8 +7,10 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { Deployment } from "../../env";
 import {
+  createCaptureMailer,
   createMailer,
   createRelayMailer,
+  type MailCapture,
   MailRefusedError,
   type Mailer,
   type MailTransport,
@@ -61,6 +63,7 @@ export function createMailSettingsService({
   logger,
   resendApiUrl,
   mail = { createMailer, createRelayMailer, verifySmtpServer },
+  captureMail,
 }: {
   orm: Orm;
   transact: Transact;
@@ -70,6 +73,8 @@ export function createMailSettingsService({
   /** Resend's API, `https://api.resend.com` in production. */
   resendApiUrl: string;
   mail?: MailIntegration;
+  /** Where a sandbox keeps the mail its jobs send; only a sandbox has one. */
+  captureMail?: MailCapture;
 }): MailSettingsService {
   // `SELF_HOSTED_PUBLIC_URL` wins over the origin the owner saved from.
   const publicOrigin =
@@ -173,9 +178,8 @@ export function createMailSettingsService({
       switch (deployment.mode) {
         case "managed":
           return readRelayMailer(db, { secretBox, mail, url: deployment.mailRelayUrl });
-        // shortcut: a sandbox drops every email; capture them for its logs once sandbox mail exists.
         case "sandbox":
-          return null;
+          return readCaptureMailer(captureMail);
         case "self_hosted":
           return readMailer(db);
       }
@@ -184,6 +188,16 @@ export function createMailSettingsService({
 }
 
 const MAILPIT_URL = "smtp://mailpit:1025";
+
+/** A sandbox keeps every email it sends in its own database; links stay root-relative. */
+function readCaptureMailer(captureMail: MailCapture | undefined): Promise<InstanceMailer> {
+  if (!captureMail) throw new Error("A sandbox captures its mail but has no capture store.");
+  return Promise.resolve({
+    mailer: createCaptureMailer(captureMail),
+    linkOrigin: "",
+    sendsThroughBroccoli: false,
+  });
+}
 
 /** The saved choice's mailer and link origin, from one read so the secret matches its source. */
 async function readSavedMailer(

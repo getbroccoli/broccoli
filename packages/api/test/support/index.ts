@@ -238,11 +238,14 @@ export { assembleProfiles } from "../../src/core/security";
 export { demoSandbox, sandboxTest, testSandboxDatabases } from "./sandboxes";
 export {
   createProcessPrepareLauncher,
+  createSandboxReadoutService,
   createSandboxService,
   readRunnerHealth,
   startSlotControl,
+  startSlotIngress,
   startSlotRunner,
   unixSocketControlTransport,
+  unixSocketReadoutTransport,
   signSandboxTicket,
   sandboxRuns,
   sandboxes,
@@ -255,5 +258,7 @@ export {
   type SlotControlService,
 } from "../../src/core/sandboxes";
 export { sandboxRows } from "./sandboxRows";
+export { createMailSettingsService } from "../../src/core/instance";
+export { createCaptureMailer } from "../../src/integrations/mail";
 export type { SandboxLive } from "./sandboxes";
 export { createSecretBox } from "../../src/core/secrets";

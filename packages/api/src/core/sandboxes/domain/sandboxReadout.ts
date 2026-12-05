@@ -1,0 +1,224 @@
+import { z } from "zod";
+
+/** Pino's level numbers by label; a log line with another level has none. */
+export const LOG_LEVELS = {
+  trace: 10,
+  debug: 20,
+  info: 30,
+  warn: 40,
+  error: 50,
+  fatal: 60,
+} as const;
+export type LogLevelLabel = keyof typeof LOG_LEVELS;
+const LOG_LEVEL_LABELS = Object.keys(LOG_LEVELS) as [LogLevelLabel, ...LogLevelLabel[]];
+
+/** Pino writes one line per entry; a longer line is runaway output, cut so one entry stays small. */
+export const MAX_LOG_LINE_BYTES = 16 * 1024;
+/** Far beyond any real subject. */
+export const MAX_CAPTURED_SUBJECT_BYTES = 1024;
+/** The longest email address mail servers accept; also bounds a sender's and a template's name. */
+export const MAX_CAPTURED_NAME_CHARS = 320;
+/** Far beyond any of Broccoli's emails, so only runaway text is cut. */
+export const MAX_CAPTURED_TEXT_BYTES = 64 * 1024;
+
+/** Log entries one read returns at most, and by default. */
+export const MAX_LOG_ENTRIES_PER_READ = 200;
+export const DEFAULT_LOG_ENTRIES_PER_READ = 100;
+/** Captured mails one read returns at most, and by default. */
+export const MAX_MAILS_PER_READ = 50;
+
+/**
+ * A readout page's encoded JSON stays within this; the largest entry escaped (about 96 KiB) and
+ * the largest mail escaped (about 394 KiB) both fit, so every page carries at least one.
+ */
+export const MAX_READOUT_PAGE_BYTES = 1024 * 1024;
+
+/** One line the child wrote, as its runner keeps it. */
+export interface LogEntry {
+  seq: number;
+  at: string;
+  stream: "stdout" | "stderr";
+  /** Pino's label when the line is a JSON object with a known numeric `level`, else null. */
+  level: LogLevelLabel | null;
+  text: string;
+  truncated: boolean;
+}
+
+export interface LogPage {
+  /** Oldest first. */
+  entries: LogEntry[];
+  /** How many entries the buffer dropped to stay within its bounds. */
+  evicted: number;
+  /** The `before` that reads the next older page; null when no older match remains. */
+  nextBefore: number | null;
+}
+
+export interface LogQuery {
+  /** Keeps entries at this level or above, and every entry without a level. */
+  minLevel: LogLevelLabel | null;
+  since: Date | null;
+  /** Keeps entries with a lower `seq`. */
+  before: number | null;
+  limit: number;
+}
+
+/** An email a sandbox's job sent, as its database keeps it. */
+export interface CapturedMail {
+  id: string;
+  capturedAt: string;
+  /** The email template's own name, such as `task_assigned`. */
+  template: string;
+  to: string;
+  fromName: string;
+  subject: string;
+  text: string;
+  truncated: boolean;
+}
+
+export interface MailPage {
+  /** Newest first. */
+  mail: CapturedMail[];
+  /** The `before` that reads the next older page; null when none remains. */
+  nextBefore: string | null;
+}
+
+export interface MailQuery {
+  before: string | null;
+  limit: number;
+}
+
+/** A page cursor: the last mail's capture time and id, which order mail newest first. */
+export function mailCursor({ capturedAt, id }: Pick<CapturedMail, "capturedAt" | "id">): string {
+  return `${capturedAt}_${id}`;
+}
+
+export function readMailCursor(cursor: string): { capturedAt: string; id: string } | null {
+  const match = MAIL_CURSOR.exec(cursor);
+  return match ? { capturedAt: match[1]!, id: match[2]! } : null;
+}
+
+const MAIL_CURSOR =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+const boundedBytes = (max: number) =>
+  z.string().refine((value) => Buffer.byteLength(value, "utf8") <= max);
+const boundedChars = (max: number) => z.string().refine((value) => [...value].length <= max);
+
+const logEntrySchema = z.strictObject({
+  seq: z.number().int().positive(),
+  at: z.iso.datetime(),
+  stream: z.enum(["stdout", "stderr"]),
+  level: z.enum(LOG_LEVEL_LABELS).nullable(),
+  text: boundedBytes(MAX_LOG_LINE_BYTES),
+  truncated: z.boolean(),
+});
+
+/** A log page as a runner may send it: exact keys, bounded entries and strings. */
+export const logPageSchema: z.ZodType<LogPage> = z.strictObject({
+  entries: z.array(logEntrySchema).max(MAX_LOG_ENTRIES_PER_READ),
+  evicted: z.number().int().nonnegative(),
+  nextBefore: z.number().int().positive().nullable(),
+});
+
+const mailCursorSchema = z.string().refine((cursor) => readMailCursor(cursor) !== null);
+
+const capturedMailSchema = z.strictObject({
+  id: z.uuid(),
+  capturedAt: z.iso.datetime(),
+  template: boundedChars(MAX_CAPTURED_NAME_CHARS),
+  to: boundedChars(MAX_CAPTURED_NAME_CHARS),
+  fromName: boundedChars(MAX_CAPTURED_NAME_CHARS),
+  subject: boundedBytes(MAX_CAPTURED_SUBJECT_BYTES),
+  text: boundedBytes(MAX_CAPTURED_TEXT_BYTES),
+  truncated: z.boolean(),
+});
+
+/** A mail page as a child or runner may send it: exact keys, bounded mail and strings. */
+export const mailPageSchema: z.ZodType<MailPage> = z.strictObject({
+  mail: z.array(capturedMailSchema).max(MAX_MAILS_PER_READ),
+  nextBefore: mailCursorSchema.nullable(),
+});
+
+/** Room for a page's `nextBefore`, whose size is known only once the page is cut. */
+const NEXT_BEFORE_ALLOWANCE_BYTES = 256;
+
+/**
+ * How many of `items`, in order, fit in one page: their encoded JSON within
+ * `MAX_READOUT_PAGE_BYTES` with the rest of the page, and at least one.
+ */
+export function itemsThatFit(items: readonly unknown[], emptyPage: unknown): number {
+  let size = Buffer.byteLength(JSON.stringify(emptyPage)) + NEXT_BEFORE_ALLOWANCE_BYTES;
+  for (const [index, item] of items.entries()) {
+    // A comma joins every item after the first.
+    size += Buffer.byteLength(JSON.stringify(item)) + (index > 0 ? 1 : 0);
+    if (size > MAX_READOUT_PAGE_BYTES) return Math.max(index, 1);
+  }
+  return items.length;
+}
+
+/** `page` cut to the page bound, continuing after the last mail it keeps. */
+export function fitMailPage(page: MailPage): MailPage {
+  const count = itemsThatFit(page.mail, { mail: [], nextBefore: null });
+  if (count === page.mail.length) return page;
+  const mail = page.mail.slice(0, count);
+  return { mail, nextBefore: mailCursor(mail.at(-1)!) };
+}
+
+/** The longest start of `bytes` within `max` bytes that ends on a character boundary, decoded. */
+export function utf8Prefix(bytes: Uint8Array, max: number): string {
+  let end = Math.min(max, bytes.length);
+  // A continuation byte (10xxxxxx) at the cut means a character starts before it.
+  while (end > 0 && end < bytes.length && (bytes[end]! & 0xc0) === 0x80) end--;
+  return Buffer.from(bytes.subarray(0, end)).toString("utf8");
+}
+
+const logQuerySchema = z.strictObject({
+  minLevel: z.enum(LOG_LEVEL_LABELS).optional(),
+  since: z.iso.datetime().optional(),
+  before: z.coerce.number().int().positive().optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_LOG_ENTRIES_PER_READ)
+    .default(DEFAULT_LOG_ENTRIES_PER_READ),
+});
+
+const mailQuerySchema = z.strictObject({
+  before: mailCursorSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_MAILS_PER_READ).default(MAX_MAILS_PER_READ),
+});
+
+/** A log read's query from its URL, or null when it is outside its bounds. */
+export function readLogQuery(params: URLSearchParams): LogQuery | null {
+  const parsed = logQuerySchema.safeParse(Object.fromEntries(params));
+  if (!parsed.success) return null;
+  const { minLevel, since, before, limit } = parsed.data;
+  return {
+    minLevel: minLevel ?? null,
+    since: since === undefined ? null : new Date(since),
+    before: before ?? null,
+    limit,
+  };
+}
+
+/** A mail read's query from its URL, or null when it is outside its bounds. */
+export function readMailQuery(params: URLSearchParams): MailQuery | null {
+  const parsed = mailQuerySchema.safeParse(Object.fromEntries(params));
+  return parsed.success ? { before: parsed.data.before ?? null, limit: parsed.data.limit } : null;
+}
+
+/** The URL query of a log read, the inverse of `readLogQuery`. */
+export function logQueryParams({ minLevel, since, before, limit }: LogQuery): URLSearchParams {
+  return new URLSearchParams({
+    ...(minLevel === null ? {} : { minLevel }),
+    ...(since === null ? {} : { since: since.toISOString() }),
+    ...(before === null ? {} : { before: String(before) }),
+    limit: String(limit),
+  });
+}
+
+/** The URL query of a mail read, the inverse of `readMailQuery`. */
+export function mailQueryParams({ before, limit }: MailQuery): URLSearchParams {
+  return new URLSearchParams({ ...(before === null ? {} : { before }), limit: String(limit) });
+}

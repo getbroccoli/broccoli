@@ -1,11 +1,12 @@
 import type { BetterAuthPlugin } from "better-auth";
-import express from "express";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm, Transact } from "@broccoli/sdk/db";
 
 import { createBetterAuth, type DeploymentServer, fixedAuth } from "../auth";
 import type { SandboxDeployment } from "../env";
 import { sandboxSignInPlugin } from "./betterAuth";
+import { capturedMailRepository } from "./db";
+import { childMailReadout } from "./http";
 import { SANDBOX_COOKIE_PREFIX } from "./domain";
 
 export interface SandboxServerOptions {
@@ -27,7 +28,7 @@ export interface SandboxServerOptions {
  * its own. Browsers reach it through live's slot port, so its origin comes from each request.
  */
 export function sandboxServer({
-  deployment: { sandboxId, runId },
+  deployment: { sandboxId, runId, readoutToken },
   transact,
   sandboxKey,
   plugins,
@@ -46,7 +47,10 @@ export function sandboxServer({
         ],
       }),
     ),
-    router: express.Router(),
+    router: childMailReadout({
+      token: readoutToken,
+      listMail: (query) => capturedMailRepository(transact).listForRun(runId, query),
+    }),
     publicOrigin: (request) => Promise.resolve(`${request.protocol}://${request.host}`),
   };
 }

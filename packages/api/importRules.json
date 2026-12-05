@@ -51,6 +51,7 @@
       "src/core/notifications",
       "src/core/records",
       "src/core/processes",
+      "src/core/sandboxes",
       "src/core/security",
       "src/core/tasks",
       "src/modules/*",

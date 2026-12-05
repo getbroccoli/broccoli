@@ -5,8 +5,18 @@ import type { JobHandlers } from "@broccoli/sdk/jobs";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
-import { selfHostedSandboxDatabases, createProcessPrepareLauncher } from "./adapters";
-import { createSandboxService, createSlotControlService, sandboxJobs } from "./app";
+import {
+  createProcessPrepareLauncher,
+  selfHostedSandboxDatabases,
+  unixSocketReadoutTransport,
+} from "./adapters";
+import {
+  createSandboxReadoutService,
+  createSandboxService,
+  createSlotControlService,
+  type SandboxReadoutService,
+  sandboxJobs,
+} from "./app";
 import { AGENT_SLOT_PORT } from "./domain";
 import {
   type SlotIngress,
@@ -17,8 +27,9 @@ import {
 
 /**
  * Live's agent slot on a self-hosted install: the sandbox jobs, the control server on the slot
- * folder's `control.sock` and the browser port piped to the runner's `ingress.sock`. The port is
- * open only while live has the slot's run as ready, so an end closes it at once.
+ * folder's `control.sock`, the browser port piped to the runner's `ingress.sock`, and reads of the
+ * run's logs and mail through the runner's `readout.sock`. The port is open only while live has
+ * the slot's run as ready, so an end closes it at once.
  */
 export function selfHostedAgentSlot({
   slotFolder,
@@ -40,6 +51,7 @@ export function selfHostedAgentSlot({
     jobs: JobHandlers;
     events: EventHandlers;
     listen(): Promise<{ close(): Promise<void> }>;
+    readouts: SandboxReadoutService;
   } => {
     const databases = selfHostedSandboxDatabases();
     const sandboxes = createSandboxService({
@@ -49,8 +61,17 @@ export function selfHostedAgentSlot({
       prepareLauncher: createProcessPrepareLauncher({ command: prepareCommand }),
     });
     const control = createSlotControlService({ ...core, databases, sandboxes });
+    // Opens the runner's socket only per read, so live starts and serves without a runner.
+    const agentReadout = unixSocketReadoutTransport(join(slotFolder, "readout.sock"), () =>
+      readSlotCredential(slotFolder),
+    );
+    const readouts = createSandboxReadoutService({
+      ...core,
+      readouts: { transportFor: (slot) => (slot === "AGENT" ? agentReadout : null) },
+    });
     let ingress: SlotIngress | undefined;
     return {
+      readouts,
       jobs: sandboxJobs({ sandboxes, logger: core.logger }),
       events: {
         // Events may arrive late or out of order: ready rereads live's state, and an end wins.

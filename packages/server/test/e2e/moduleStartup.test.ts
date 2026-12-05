@@ -148,6 +148,33 @@ it("refuses a module that records its migrations in core's journal table", async
   expect(await journalTable(url, migrations.table)).toBeNull();
 });
 
+it("reserves the sandbox migration journal even on live", async () => {
+  const { url } = await emptyDatabase();
+  const { employeeLookup } = employeeModules();
+  const migrations = { folder: new URL(".", import.meta.url), table: "__sandbox_migrations" };
+
+  await expect(startWith(url, [{ definition: employeeLookup, migrations }])).rejects.toThrow(
+    /__sandbox_migrations/,
+  );
+});
+
+it("keeps the sandbox mail store and its journal out of live's database", async () => {
+  const { url } = await emptyDatabase();
+  const server = await startWith(url, []);
+  expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
+  const db = connectDatabase(url, createLogger("silent"));
+  try {
+    expect(
+      (
+        await db.orm.execute(sql`select to_regclass('public.sandbox_captured_mail') as mail,
+      to_regclass('drizzle.__sandbox_migrations') as journal`)
+      ).rows,
+    ).toEqual([{ mail: null, journal: null }]);
+  } finally {
+    await db.close();
+  }
+});
+
 it("refuses two modules that share one journal table", async () => {
   const { url } = await emptyDatabase();
   const { employeeLookup, employeeSummary } = employeeModules();

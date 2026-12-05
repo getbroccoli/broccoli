@@ -1,6 +1,7 @@
 // Public values.
+export { childMailReadout } from "./childMailReadout";
 export { unixSocketControlTransport } from "./controlTransport";
-export { startSlotControl } from "./slotControl";
+export { bearerOf, sameSecret, startSlotControl } from "./slotControl";
 export { type SlotIngress, startSlotIngress } from "./slotIngress";
 
 // Public types.

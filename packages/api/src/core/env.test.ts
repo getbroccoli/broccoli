@@ -12,6 +12,7 @@ const MANAGED = {
 const sandboxSettings = {
   SANDBOX_ID: "a0023842-25ff-4ad0-b39c-f393a7ab378b",
   SANDBOX_RUN_ID: "bbaf6155-ccc6-4954-aaca-fc864ca164c8",
+  SANDBOX_READOUT_TOKEN: "sandbox-readout-test-token",
   SANDBOX_NAME: "Demo company",
   SANDBOX_RELEASE: "1.0",
 };
@@ -22,6 +23,7 @@ it("reads the sandbox run and disables external integrations", () => {
       mode: "sandbox",
       sandboxId: sandboxSettings.SANDBOX_ID,
       runId: sandboxSettings.SANDBOX_RUN_ID,
+      readoutToken: sandboxSettings.SANDBOX_READOUT_TOKEN,
       name: "Demo company",
       release: "1.0",
     },

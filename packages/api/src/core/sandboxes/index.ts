@@ -3,9 +3,17 @@ export {
   createPostgresSandboxDatabases,
   createProcessPrepareLauncher,
   selfHostedSandboxDatabases,
+  unixSocketReadoutTransport,
 } from "./adapters";
-export { createSandboxService, createSlotControlService, sandboxJobs } from "./app";
-export { ONE_LIVE_RUN_PER_SLOT, sandboxRuns, sandboxes } from "./db";
+export {
+  createSandboxReadoutService,
+  createSandboxService,
+  createSlotControlService,
+  SANDBOX_READOUT_REFUSALS,
+  SandboxReadoutRefused,
+  sandboxJobs,
+} from "./app";
+export { captureMailFor, ONE_LIVE_RUN_PER_SLOT, sandboxRuns, sandboxes } from "./db";
 export { startSlotControl, startSlotIngress, unixSocketControlTransport } from "./http";
 export { readRunnerHealth, SANDBOX_CHILD_UID, startSlotRunner, uidChildLauncher } from "./runner";
 export { sandboxServer } from "./sandboxServer";
@@ -27,8 +35,19 @@ export {
 } from "./domain";
 
 // Public types.
-export type { ClaimedRun, SandboxService, SlotControlService } from "./app";
 export type {
+  ClaimedRun,
+  SandboxReadoutRefusal,
+  SandboxReadoutService,
+  SandboxService,
+  SlotControlService,
+} from "./app";
+export type {
+  CapturedMail,
+  LogEntry,
+  LogLevelLabel,
+  LogPage,
+  MailPage,
   SandboxBuild,
   SandboxEndReason,
   SandboxRunFailure,
@@ -38,5 +57,11 @@ export type {
   StartingData,
 } from "./domain";
 export type { ControlRequest, ControlTransport } from "./http";
-export type { PrepareExit, PrepareLauncher, SandboxDatabases } from "./ports";
+export type {
+  PrepareExit,
+  PrepareLauncher,
+  ReadoutTransport,
+  SandboxDatabases,
+  SlotReadouts,
+} from "./ports";
 export type { ChildExit, ChildLauncher, SlotRunnerOptions } from "./runner";

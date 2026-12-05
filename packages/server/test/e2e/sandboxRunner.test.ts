@@ -68,6 +68,7 @@ test("writes a private run key and starts a ready child with only its run enviro
       "BROCCOLI_MODE",
       "SANDBOX_ID",
       "SANDBOX_RUN_ID",
+      "SANDBOX_READOUT_TOKEN",
       "SANDBOX_NAME",
       "SANDBOX_RELEASE",
       "DATABASE_URL",

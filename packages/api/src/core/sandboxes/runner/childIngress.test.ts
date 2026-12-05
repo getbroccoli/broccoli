@@ -107,6 +107,24 @@ it(
   },
 );
 
+it.each([
+  "/sandbox-readout/v1/mail",
+  "/sandbox-readout/v1/mail/",
+  "/sandbox-readout/v1/mail?limit=1",
+])("refuses %s without forwarding the request", async (path) => {
+  const { ingress, socketPath, child } = await echoServer();
+  const seen: string[] = [];
+  child.on("request", (req) => seen.push(req.url!));
+  ingress.open();
+
+  const response = await new Promise<IncomingMessage>((resolve, reject) =>
+    request({ socketPath, path }, resolve).once("error", reject).end(),
+  );
+  await text(response);
+  expect(response.statusCode).toBe(404);
+  expect(seen).toEqual([]);
+});
+
 async function echoServer(status = 200, headers: Record<string, string | string[]> = {}) {
   const child = createServer((req, res) => {
     void text(req).then((body) => {
@@ -139,7 +157,7 @@ async function echoServer(status = 200, headers: Record<string, string | string[
     childPort: (child.address() as AddressInfo).port,
   });
   onTestFinished(() => ingress.stop());
-  return { ingress, socketPath };
+  return { ingress, socketPath, child };
 }
 
 async function send(socketPath: string, options: RequestOptions = {}, body?: string) {

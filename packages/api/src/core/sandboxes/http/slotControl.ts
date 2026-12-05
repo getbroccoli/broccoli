@@ -85,13 +85,14 @@ export async function startSlotControl({
   });
 }
 
-function bearerOf(request: IncomingMessage): string | null {
+/** The `Authorization: Bearer` value, if any. */
+export function bearerOf(request: IncomingMessage): string | null {
   const header = request.headers.authorization;
   return header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : null;
 }
 
 /** Compares the SHA-256 of both, so neither the length nor the content leaks through timing. */
-function sameSecret(given: string, expected: string): boolean {
+export function sameSecret(given: string, expected: string): boolean {
   const digest = (value: string) => createHash("sha256").update(value).digest();
   return timingSafeEqual(digest(given), digest(expected));
 }

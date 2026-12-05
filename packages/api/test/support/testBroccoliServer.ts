@@ -40,7 +40,14 @@ export interface TestBroccoliServerOptions {
   dataDir?: string;
   /** Starts a managed instance; unset is self-hosted. */
   managed?: { instanceId: string; accountsUrl: string; mailRelayUrl?: string };
-  sandbox?: { sandboxId: string; runId: string; name: string; release: string; clock?: () => Date };
+  sandbox?: {
+    sandboxId: string;
+    runId: string;
+    readoutToken: string;
+    name: string;
+    release: string;
+    clock?: () => Date;
+  };
   publicUrl?: string;
   brandLookupUrl?: string | null;
   decisionsUrl?: string;
@@ -82,6 +89,7 @@ export async function startTestBroccoliServer(
         mode: "sandbox",
         sandboxId: sandbox.sandboxId,
         runId: sandbox.runId,
+        readoutToken: sandbox.readoutToken,
         name: sandbox.name,
         release: sandbox.release,
       }

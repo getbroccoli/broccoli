@@ -80,7 +80,15 @@ const HOP_BY_HOP = new Set([
   "upgrade",
 ]);
 
+/** The child's readout routes, which only its runner calls; Express matches paths in any case. */
+const CHILD_READOUT_PATH = /^\/+sandbox-readout(?:[/?]|$)/i;
+
 function forward(browser: IncomingMessage, answer: ServerResponse, childPort: number): void {
+  if (CHILD_READOUT_PATH.test(browser.url ?? "")) {
+    answer.writeHead(404, { "content-type": "application/json" }).end("{}");
+    browser.resume();
+    return;
+  }
   const toChild = request(
     {
       host: "127.0.0.1",

@@ -44,6 +44,8 @@ export interface SandboxDeployment {
   mode: "sandbox";
   sandboxId: string;
   runId: string;
+  /** Guards the child's loopback mail readout so only its runner parent reads it; grants nothing. */
+  readoutToken: string;
   name: string;
   /** The release this sandbox runs, shown on its banner. */
   release: string;
@@ -94,6 +96,7 @@ const MANAGED_VARIABLES = [
 const SANDBOX_VARIABLES = [
   "SANDBOX_ID",
   "SANDBOX_RUN_ID",
+  "SANDBOX_READOUT_TOKEN",
   "SANDBOX_NAME",
   "SANDBOX_RELEASE",
 ] as const;
@@ -124,6 +127,7 @@ const variablesSchema = z.object({
   SLACK_RELAY_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   SANDBOX_ID: z.preprocess(blankAsUnset, z.uuid().optional()),
   SANDBOX_RUN_ID: z.preprocess(blankAsUnset, z.uuid().optional()),
+  SANDBOX_READOUT_TOKEN: z.preprocess(blankAsUnset, z.string().optional()),
   SANDBOX_NAME: z.preprocess(blankAsUnset, z.string().optional()),
   SANDBOX_RELEASE: z.preprocess(blankAsUnset, z.string().optional()),
 });
@@ -204,6 +208,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
         mode: "sandbox",
         sandboxId: variables.SANDBOX_ID!,
         runId: variables.SANDBOX_RUN_ID!,
+        readoutToken: variables.SANDBOX_READOUT_TOKEN!,
         name: variables.SANDBOX_NAME!,
         release: variables.SANDBOX_RELEASE!,
       };

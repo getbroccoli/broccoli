@@ -6,7 +6,7 @@ import type { EmployeeDirectory, ProfileDefinitions } from "@broccoli/sdk/securi
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "./agentAccess";
-import { CORE_JOURNAL_TABLE, type ModuleJournal } from "./db";
+import { CORE_JOURNAL_TABLE, type ModuleJournal, SANDBOX_JOURNAL_TABLE } from "./db";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
 import type { SecurityResolver } from "./security";
@@ -132,7 +132,11 @@ export function startOrder<
 function checkJournalTables(
   modules: readonly { definition: { id: string }; migrations?: { table: string } }[],
 ) {
-  const owners = new Map([[postgresName(CORE_JOURNAL_TABLE), "core"]]);
+  // The sandbox journal is reserved in every mode, so no package records into a sandbox's own tables.
+  const owners = new Map([
+    [postgresName(CORE_JOURNAL_TABLE), "core"],
+    [postgresName(SANDBOX_JOURNAL_TABLE), "the sandbox journal"],
+  ]);
   for (const { definition, migrations } of modules) {
     if (!migrations) continue;
     const owner = owners.get(postgresName(migrations.table));
