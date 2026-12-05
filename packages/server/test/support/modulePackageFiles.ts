@@ -6,19 +6,15 @@ import { join } from "node:path";
 /** Changes the web SDK range in a private copy of the packed artifact. */
 export function archiveWithWebSdk(bytes: Buffer, dataDir: string, webSdk: string): Buffer {
   const cwd = mkdtempSync(join(dataDir, "archive-"));
-  execFileSync("tar", ["-xzf", "-"], { cwd, input: bytes });
+  const env = { ...process.env, GZIP: undefined, TAR_OPTIONS: undefined };
+  execFileSync("tar", ["-xzf", "-"], { cwd, env, input: bytes });
   const path = join(cwd, "broccoli-module.json");
   const manifest = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
   writeFileSync(path, JSON.stringify({ ...manifest, webSdk }));
 
   return execFileSync(
-    "env",
+    "tar",
     [
-      "-u",
-      "GZIP",
-      "-u",
-      "TAR_OPTIONS",
-      "tar",
       "--format=gnu",
       "--sort=name",
       "--mtime=@0",
@@ -34,7 +30,7 @@ export function archiveWithWebSdk(bytes: Buffer, dataDir: string, webSdk: string
       "web",
       "drizzle",
     ],
-    { cwd },
+    { cwd, env },
   );
 }
 
