@@ -33,7 +33,8 @@ export interface LoadedModulePackages {
 /**
  * Runs module packages that are not built into the image: it checks each selected package's
  * bytes against its digest before reading them, unpacks only what the package format allows,
- * within fixed bounds, into staging this load owns, and imports nothing until all have passed.
+ * within fixed bounds, into staging this load owns, and imports no server entry until every
+ * package's archive and manifest have passed. Each entry's export is checked once imported.
  */
 export interface ModulePackageLoader {
   /** Refuses the first package that fails with `ModulePackageRefused`, removing this load's staging. */

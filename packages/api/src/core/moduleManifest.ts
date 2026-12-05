@@ -110,15 +110,27 @@ export function startOrder<
 function checkJournalTables(
   modules: readonly { definition: { id: string }; migrations?: { table: string } }[],
 ) {
-  const owners = new Map([[CORE_JOURNAL_TABLE, "core"]]);
+  const owners = new Map([[postgresName(CORE_JOURNAL_TABLE), "core"]]);
   for (const { definition, migrations } of modules) {
     if (!migrations) continue;
-    const owner = owners.get(migrations.table);
+    const owner = owners.get(postgresName(migrations.table));
     if (owner !== undefined) {
       throw new Error(
         `Module ${definition.id} records its migrations in ${migrations.table}, which ${owner} already uses.`,
       );
     }
-    owners.set(migrations.table, `module ${definition.id}`);
+    owners.set(postgresName(migrations.table), `module ${definition.id}`);
   }
+}
+
+/** Postgres keeps an identifier's first 63 bytes, cut at a character, so longer names can collide. */
+const MAX_IDENTIFIER_BYTES = 63;
+
+function postgresName(table: string): string {
+  let name = "";
+  for (const character of table) {
+    if (Buffer.byteLength(name + character) > MAX_IDENTIFIER_BYTES) break;
+    name += character;
+  }
+  return name;
 }

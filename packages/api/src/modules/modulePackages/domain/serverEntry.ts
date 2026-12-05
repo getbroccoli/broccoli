@@ -21,7 +21,7 @@ export function parseServerEntry(exported: unknown, packageFolder: string): Opti
     throw new Error("The server entry's migrations are outside its package.");
   }
   // The shape is checked; what `create` takes and returns, only running it shows.
-  return exported as OptionalModule;
+  return parsed.data as OptionalModule;
 }
 
 /** Refuses a definition whose id, version, SDK range or dependencies differ from its manifest's. */

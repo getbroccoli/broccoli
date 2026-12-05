@@ -36,6 +36,8 @@ The manifest describes the module without running its code:
 
 ### Checks at start
 
+These checks prove that a package is the one Broccoli was given and that it is well formed; they do not contain its code, which runs inside Broccoli's server. Give Broccoli only packages from a source you trust.
+
 Broccoli refuses to start with a module package it is given, naming the package's id, version and digest, unless:
 
 - its bytes match its digest, checked before anything else reads them;
