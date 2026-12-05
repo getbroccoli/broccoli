@@ -115,15 +115,31 @@ export function contentSecurityPolicy(importMapHash: string): string {
  * `<script type="importmap">`. Throws unless the shell has exactly one.
  */
 export function importMapHash(indexHtml: string): string {
-  const maps = [...indexHtml.matchAll(IMPORT_MAP)];
-  if (maps.length !== 1 || (indexHtml.match(ANY_IMPORT_MAP) ?? []).length !== 1) {
+  const start = indexHtml.indexOf(IMPORT_MAP_TAG);
+  const end = indexHtml.indexOf("</script>", start + IMPORT_MAP_TAG.length);
+  if (start === -1 || end === -1 || importMapScripts(indexHtml) !== 1) {
     throw new Error("index.html must have exactly one import map");
   }
-  return createHash("sha256").update(maps[0]![1]!, "utf8").digest("base64");
+  return createHash("sha256")
+    .update(indexHtml.slice(start + IMPORT_MAP_TAG.length, end), "utf8")
+    .digest("base64");
 }
 
-const IMPORT_MAP = /<script type="importmap">([\s\S]*?)<\/script>/g;
-const ANY_IMPORT_MAP = /<script[^>]*importmap/gi;
+/** How many `<script` start tags, in any case, name `importmap`; one pass over the shell. */
+function importMapScripts(html: string): number {
+  const lower = html.toLowerCase();
+  let count = 0;
+  for (let at = lower.indexOf("<script"); at !== -1;) {
+    const tagEnd = lower.indexOf(">", at);
+    if (lower.slice(at, tagEnd === -1 ? undefined : tagEnd).includes("importmap")) {
+      count++;
+    }
+    at = tagEnd === -1 ? -1 : lower.indexOf("<script", tagEnd);
+  }
+  return count;
+}
+
+const IMPORT_MAP_TAG = '<script type="importmap">';
 
 /** Child headers that could weaken the policy: the parent alone decides them. */
 const DROPPED_CHILD_HEADERS = new Set([

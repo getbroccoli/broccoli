@@ -189,8 +189,15 @@ it("hashes the exact import map text including surrounding whitespace", () => {
   );
 });
 
-it.each([0, 2])("refuses a shell with %i import maps", (count) => {
-  expect(() => importMapHash('<script type="importmap">{}</script>'.repeat(count))).toThrow(
-    "index.html must have exactly one import map",
-  );
+it.each([
+  ["no import map", "<head></head>"],
+  ["two import maps", '<script type="importmap">{}</script>'.repeat(2)],
+  ["an unclosed import map", '<head><script type="importmap">{}</head>'],
+  ["an import map written otherwise", "<script type='importmap'>{}</script>"],
+  [
+    "a second import map written otherwise",
+    '<script type="importmap">{}</script><SCRIPT TYPE="importmap">{}</SCRIPT>',
+  ],
+])("refuses a shell with %s", (_case, html) => {
+  expect(() => importMapHash(html)).toThrow("index.html must have exactly one import map");
 });
