@@ -1,9 +1,9 @@
 import { connect, createServer, type Socket } from "node:net";
 
 export interface SlotIngress {
-  /** Lets browser connections through to the runner's ingress socket. */
-  open(): void;
-  /** Destroys every browser connection now and refuses new ones until `open()`. */
+  /** Opens or closes to match `isReady()`; a `close()` while it reads wins, so a stale read never reopens. */
+  refresh(): Promise<void>;
+  /** Destroys every browser connection now and refuses new ones until a later refresh finds the run ready. */
   close(): void;
   /** Stops listening. */
   stop(): Promise<void>;
@@ -12,18 +12,23 @@ export interface SlotIngress {
 /**
  * Live's side of a slot's ingress: while open, each browser connection on `port` is piped,
  * unparsed, to the runner's `ingress.sock`. It starts closed, so a browser connection closes
- * without a byte until live has a ready run in the slot.
+ * without a byte until a refresh finds a ready run in the slot.
  */
 export async function startSlotIngress({
   port,
   host,
   socketPath,
+  isReady,
 }: {
   port: number;
   host?: string;
   socketPath: string;
+  /** Whether live has the slot's run as ready, read from its database. */
+  isReady: () => Promise<boolean>;
 }): Promise<SlotIngress & { port: number }> {
   let isOpen = false;
+  /** Bumped by every close, so a refresh that read before it never opens. */
+  let closes = 0;
   const browsers = new Set<Socket>();
   const server = createServer((browser) => {
     if (!isOpen) {
@@ -35,6 +40,7 @@ export async function startSlotIngress({
     browser.on("close", () => browsers.delete(browser));
   });
   const close = () => {
+    closes++;
     isOpen = false;
     for (const browser of browsers) browser.destroy();
   };
@@ -47,8 +53,12 @@ export async function startSlotIngress({
   const address = server.address();
   return {
     port: typeof address === "object" && address ? address.port : port,
-    open: () => {
-      isOpen = true;
+    refresh: async () => {
+      const closesBefore = closes;
+      const ready = await isReady();
+      if (closes !== closesBefore) return;
+      if (ready) isOpen = true;
+      else close();
     },
     close,
     stop: () =>

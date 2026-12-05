@@ -105,8 +105,9 @@ services:
     restart: unless-stopped
 
   # The agent slot's runner: a root parent with four capabilities that runs each sandbox as
-  # uid 10001, reachable only through live's sockets. It exits after each run, so its init ends
-  # every process left behind and the restart brings fresh tmpfs; never share its PID or IPC namespace.
+  # uid 10001, reachable only through live's sockets. It exits after each run without signalling
+  # its child (no CAP_KILL), so its init ends every process left behind and the restart brings
+  # fresh tmpfs; never share its PID or IPC namespace.
   sandbox-agent-slot:
     image: ${COMPOSE_PROJECT_NAME}-broccoli
     pull_policy: never

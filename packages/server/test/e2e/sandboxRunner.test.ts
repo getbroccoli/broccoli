@@ -132,7 +132,7 @@ test("forwards the shell asset bytes and the unselected package's 404 through in
   });
 });
 
-test("ending a run closes open ingress, stops its child, removes its folder and retires the runner", async ({
+test("ending a run closes open ingress, removes its folder and retires the runner without signalling its child", async ({
   prepared,
   live,
 }) => {
@@ -163,19 +163,16 @@ test("ending a run closes open ingress, stops its child, removes its folder and 
   await live.end(prepared.runId);
   await Promise.all([closed, runner.retired]);
   expect(claims).toBe(before);
-  expect(await slot.launcher.remaining()).toBe(0);
+  expect(await slot.launcher.remaining()).toBe(1);
   expect(await exists(folder)).toBe(false);
 });
 
-test("stopping the runner waits for its child and removes the private folder", async ({
-  prepared,
-  live,
-}) => {
+test("stopping the runner removes the run folder and retires it", async ({ prepared, live }) => {
   const slot = await runnerSlot(live);
   const runner = await slot.start();
   await waitForRun(live, prepared.runId, "READY");
   await runner.stop();
-  expect(await slot.launcher.remaining()).toBe(0);
+  await runner.retired;
   expect(await exists(join(slot.runsFolder, prepared.runId))).toBe(false);
 });
 

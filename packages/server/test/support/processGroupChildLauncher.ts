@@ -1,6 +1,5 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { promisify } from "node:util";
 import type { ChildLauncher } from "@broccoli/api/testing";
 
 /** Tracks only the detached groups this test started, even when two runners use the same launcher. */
@@ -8,7 +7,7 @@ export function processGroupChildLauncher(command: readonly string[]): ChildLaun
   killAll(): Promise<void>;
   remaining(): Promise<number>;
 } {
-  const groups = new Set<number>();
+  const children = new Set<ChildProcess>();
   return {
     handOver: () => Promise.resolve(),
     start: (env, cwd) => {
@@ -27,31 +26,23 @@ export function processGroupChildLauncher(command: readonly string[]): ChildLaun
         void exited.catch(() => {});
         throw new Error("Sandbox child did not start");
       }
-      groups.add(pid);
-      return {
-        pid,
-        exited,
-        stop: () => {
-          if (child.exitCode === null && child.signalCode === null) killGroup(pid);
-        },
-      };
+      children.add(child);
+      child.once("exit", () => children.delete(child));
+      return { pid, exited };
     },
     killAll: () => {
-      for (const pid of groups) killGroup(pid);
+      for (const child of children) {
+        if (
+          child.exitCode === null &&
+          child.signalCode === null &&
+          child.pid !== undefined &&
+          child.pid > 1
+        )
+          killGroup(child.pid);
+      }
       return Promise.resolve();
     },
-    remaining: async () => {
-      if (!groups.size) return 0;
-      const { stdout } = await promisify(execFile)("ps", ["-eo", "pgid=,stat="]);
-      const live = stdout
-        .trim()
-        .split("\n")
-        .map((line) => line.trim().split(/\s+/))
-        .filter(([group, state]) => groups.has(Number(group)) && !state?.startsWith("Z"));
-      const occupied = new Set(live.map(([group]) => Number(group)));
-      for (const pid of groups) if (!occupied.has(pid)) groups.delete(pid);
-      return live.length;
-    },
+    remaining: () => Promise.resolve(children.size),
   };
 }
 

@@ -16,7 +16,7 @@ it("closes a browser connection without a byte before the slot opens", async () 
 
 it("pipes a browser connection to the runner once open", async () => {
   const { browser, relay } = await slotWithEchoRunner();
-  relay.open();
+  await relay.refresh();
   const socket = browser();
   const byte = Buffer.from([0xa5]);
 
@@ -27,7 +27,7 @@ it("pipes a browser connection to the runner once open", async () => {
 
 it("closing destroys open browser connections at once, while the runner side stays open", async () => {
   const { browser, relay } = await slotWithEchoRunner();
-  relay.open();
+  await relay.refresh();
   const socket = browser();
   socket.write("a");
   await once(socket, "data");
@@ -41,13 +41,46 @@ it("closing destroys open browser connections at once, while the runner side sta
 
 it("refuses new browser connections after closing", async () => {
   const { browser, relay } = await slotWithEchoRunner();
-  relay.open();
+  await relay.refresh();
   relay.close();
 
   expect(await buffer(browser())).toHaveLength(0);
 });
 
-async function slotWithEchoRunner() {
+it("a close while readiness is read keeps the slot closed", async () => {
+  const reading = Promise.withResolvers<void>();
+  const readiness = Promise.withResolvers<boolean>();
+  const { browser, relay } = await slotWithEchoRunner(() => {
+    reading.resolve();
+    return readiness.promise;
+  });
+
+  const refreshing = relay.refresh();
+  await reading.promise;
+  relay.close();
+  readiness.resolve(true);
+  await refreshing;
+
+  expect(await buffer(browser())).toHaveLength(0);
+});
+
+it("a refresh that finds no ready run closes open browser connections", async () => {
+  let ready = true;
+  const { browser, relay } = await slotWithEchoRunner(() => Promise.resolve(ready));
+  await relay.refresh();
+  const socket = browser();
+  socket.write("a");
+  await once(socket, "data");
+  const closed = once(socket, "close");
+
+  ready = false;
+  await relay.refresh();
+
+  await closed;
+  expect(socket.destroyed).toBe(true);
+});
+
+async function slotWithEchoRunner(isReady = () => Promise.resolve(true)) {
   const folder = await mkdtemp(join(tmpdir(), "broccoli-relay-"));
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
   const socketPath = join(folder, "ingress.sock");
@@ -66,7 +99,7 @@ async function slotWithEchoRunner() {
     await closed;
   });
 
-  const relay = await startSlotIngress({ port: 0, host: "127.0.0.1", socketPath });
+  const relay = await startSlotIngress({ port: 0, host: "127.0.0.1", socketPath, isReady });
   onTestFinished(() => relay.stop());
   return {
     relay,

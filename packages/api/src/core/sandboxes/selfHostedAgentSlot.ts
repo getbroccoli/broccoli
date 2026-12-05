@@ -47,23 +47,15 @@ export function selfHostedAgentSlot({
     });
     const control = createSlotControlService({ ...core, databases, sandboxes });
     let ingress: SlotIngress | undefined;
-    /** Counts the slot's events, so a state read at listen never overrides a later event. */
-    let eventsSeen = 0;
     return {
       jobs: sandboxJobs({ sandboxes, logger: core.logger }),
       events: {
-        "sandboxes.run_ready": ({ slot }) => {
-          if (slot === "AGENT") {
-            eventsSeen++;
-            ingress?.open();
-          }
-          return Promise.resolve();
+        // Events may arrive late or out of order: ready rereads live's state, and an end wins.
+        "sandboxes.run_ready": async ({ slot }) => {
+          if (slot === "AGENT") await ingress?.refresh();
         },
         "sandboxes.run_ended": ({ slot }) => {
-          if (slot === "AGENT") {
-            eventsSeen++;
-            ingress?.close();
-          }
+          if (slot === "AGENT") ingress?.close();
           return Promise.resolve();
         },
       },
@@ -77,11 +69,10 @@ export function selfHostedAgentSlot({
         const relay = await startSlotIngress({
           port: AGENT_SLOT_PORT,
           socketPath: join(slotFolder, "ingress.sock"),
+          isReady: () => control.isSlotReady(PrincipalSecurityContext.system(), "AGENT"),
         });
         ingress = relay;
-        const seenBefore = eventsSeen;
-        const ready = await control.isSlotReady(PrincipalSecurityContext.system(), "AGENT");
-        if (ready && eventsSeen === seenBefore) relay.open();
+        await relay.refresh();
         return {
           close: async () => {
             await relay.stop();

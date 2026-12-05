@@ -36,6 +36,9 @@ preparedSandboxTest.for([
     const first = await slot.start();
     await waitForRun(live, prepared.runId, "READY");
     await first.stop();
+    // Container teardown releases the child port before the replacement starts.
+    await slot.launcher.killAll();
+    await expect.poll(() => slot.launcher.remaining()).toBe(0);
     const run = await live.control.claim(SYSTEM, "AGENT");
     const secrets = await live.control.readRunSecrets(SYSTEM, run!.credential);
     await sandboxRows(secrets!.databaseUrl, sql);

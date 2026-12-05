@@ -24,13 +24,11 @@ export interface ChildLauncher {
 export interface StartedChild {
   pid: number;
   exited: Promise<ChildExit>;
-  /** Kills the child's own process group while the child is still running; afterwards does nothing. */
-  stop(): void;
 }
 
 /**
- * The production launcher, for a parent running as root: `command` runs as uid and gid 10001,
- * detached, so it leads a process group of its own. Anything that leaves that group dies with the
+ * The production launcher, for a parent running as root: `command` runs as uid and gid 10001. The
+ * runner never signals it (it has no `CAP_KILL`): the child and everything it started end with the
  * runner's container, which the runner retires after every run.
  */
 export function uidChildLauncher(command: readonly string[]): ChildLauncher {
@@ -47,7 +45,6 @@ export function uidChildLauncher(command: readonly string[]): ChildLauncher {
         ...asChild,
         env,
         cwd,
-        detached: true,
         stdio: ["ignore", "inherit", "inherit"],
       });
       const exited = once(child, "exit").then(([code, signal]) => ({
@@ -59,14 +56,7 @@ export function uidChildLauncher(command: readonly string[]): ChildLauncher {
         void exited.catch(() => {});
         throw new Error("Sandbox child did not start");
       }
-      return {
-        pid,
-        exited,
-        stop: () => {
-          // Only while unreaped: until then the group id is the child's and no one else's.
-          if (child.exitCode === null && child.signalCode === null) process.kill(-pid, "SIGKILL");
-        },
-      };
+      return { pid, exited };
     },
   };
 }
