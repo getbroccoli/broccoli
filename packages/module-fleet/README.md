@@ -33,3 +33,19 @@ The manifest describes the module without running its code:
 - `sdk` and `webSdk` are the SDK and web SDK versions the module accepts, as semver ranges.
 - `dependsOn` lists the IDs of the modules it needs, not its npm packages.
 - `server` and `web` are the entries' paths inside the package.
+
+### Checks at start
+
+These checks prove that a package is the one Broccoli was given and that it is well formed; they do not contain its code, which runs inside Broccoli's server. Give Broccoli only packages from a source you trust.
+
+Broccoli refuses to start with a module package it is given, naming the package's id, version and digest, unless:
+
+- its bytes match its digest, checked before anything else reads them;
+- the file is at most 16 MiB, unpacks to at most 64 MiB, and a start's packages unpack to at most 256 MiB together;
+- the archive holds at most 1,000 entries, each a regular file or a directory, with GNU tar headers as `package.sh` writes them;
+- every path is relative, at most 100 bytes and 16 segments, made of letters, digits, `_`, `-` and `.` (no segment starts with `.`), and is `broccoli-module.json` or under `server/`, `web/` or `drizzle/`;
+- the manifest is valid JSON of at most 64 KiB, its `server` and `web` name files in the package, and `server` ends in `.mjs`;
+- its `id` and `version` are the ones Broccoli was given;
+- the server entry's default export has a definition whose `id`, `version`, `sdkRange` and `dependsOn` equal the manifest's, and migrations, if any, whose folder is inside the package.
+
+The module then passes the checks every module passes, which name the module only: a free id, a matching SDK range, its dependencies without a cycle, and a journal table that is neither core's (`__drizzle_migrations`) nor another module's, as Postgres names it.

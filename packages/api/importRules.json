@@ -3,9 +3,11 @@
     "src/index": [
       "src/core/db",
       "src/core/env",
+      "src/core/files",
       "src/core/logger",
       "src/core/server",
-      "src/modules"
+      "src/modules",
+      "src/modules/modulePackages"
     ],
     "src/configureDevelopmentMail": [
       "src/core/db",
@@ -40,6 +42,8 @@
       "src/utils"
     ],
     "src/modules/bankHolidays": [],
+    "src/modules/modulePackages": ["src/modules/optionalModule"],
+    "src/modules/optionalModule": ["src/core/db", "src/modules/demo", "src/modules/imports"],
     "src/modules/company": [
       "src/core/*",
       "!src/core/server",

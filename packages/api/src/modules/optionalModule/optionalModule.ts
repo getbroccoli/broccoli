@@ -16,9 +16,9 @@ import type { RecordTypeRegistry, Records } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import type { Tasks } from "@broccoli/sdk/tasks";
 
-import type { MigrationJournal } from "../core/db";
-import type { DemoPart } from "./demo";
-import type { SetupPart } from "./imports";
+import type { MigrationJournal } from "../../core/db";
+import type { DemoPart } from "../demo";
+import type { SetupPart } from "../imports";
 
 /** A module a build may leave out, as the server lists it. */
 export interface OptionalModule {

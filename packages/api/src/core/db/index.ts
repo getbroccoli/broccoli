@@ -1,6 +1,6 @@
 // Public values.
 export { connectDatabase } from "./database";
-export { MIGRATION_LOCK_KEY, MigrationFailed } from "./migrationRun";
+export { CORE_JOURNAL_TABLE, MIGRATION_LOCK_KEY, MigrationFailed } from "./migrationRun";
 export { createBeforeCommitBus } from "./beforeCommitBus";
 export { transactor } from "./transaction";
 

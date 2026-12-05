@@ -26,5 +26,6 @@ export {
   transactor,
   type TestSeed,
 } from "@broccoli/api/testing";
+export { buildFleetPackage } from "./buildFleetPackage";
 export { seedJob, seedTruck } from "./seedFleet";
 export { fleetModule, jobRecordType, truckRecordType } from "../../src";

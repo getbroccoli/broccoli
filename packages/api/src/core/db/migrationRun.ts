@@ -18,6 +18,9 @@ export interface MigrationJournal {
   table: string;
 }
 
+/** The table, in the `drizzle` schema, that records core's own migrations. */
+export const CORE_JOURNAL_TABLE = "__drizzle_migrations";
+
 /** An optional module's journal with the module it belongs to, so a failure can name the module. */
 export interface ModuleJournal {
   moduleId: string;
@@ -60,7 +63,7 @@ export class MigrationFailed extends Error implements MigrationFailure {
 /** Core's own: `packages/api/drizzle` from both `src/core/db` and `dist/core/db`. */
 const CORE_JOURNAL: MigrationJournal = {
   folder: new URL("../../../drizzle", import.meta.url),
-  table: "__drizzle_migrations",
+  table: CORE_JOURNAL_TABLE,
 };
 
 /**

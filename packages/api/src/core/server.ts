@@ -61,12 +61,13 @@ export interface RunningServer {
  * Applies and checks the migrations, then listens; it waits while the database is unreachable or
  * another instance migrates, and rejects with `MigrationFailed` for a failing or incomplete journal.
  * Once listening it loads custom fields and starts the jobs; `/readyz` reports ready after them.
+ * `createModules` may load module packages first; if it throws, nothing listens.
  */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per part it starts, in order.
 export async function startServer(
   env: ServerEnv,
   logger: Logger,
-  createModules: (dependencies: ModuleDependencies) => Modules,
+  createModules: (dependencies: ModuleDependencies) => Modules | Promise<Modules>,
 ): Promise<RunningServer> {
   // Built first: a web app folder without `index.html` fails startup before anything opens.
   const webApp = env.webDir ? webAppRouter(env.webDir) : undefined;
@@ -101,7 +102,7 @@ export async function startServer(
       migrations,
       loadCustomFields: loadFields,
       publicProcesses: publicRoutes,
-    } = createModules({
+    } = await createModules({
       dataDir: env.dataDir,
       orm: database.orm,
       transact,
