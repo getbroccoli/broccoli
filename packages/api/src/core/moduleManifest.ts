@@ -6,7 +6,7 @@ import type { EmployeeDirectory, ProfileDefinitions } from "@broccoli/sdk/securi
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "./agentAccess";
-import type { ModuleJournal } from "./db";
+import { CORE_JOURNAL_TABLE, type ModuleJournal } from "./db";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
 import type { SecurityResolver } from "./security";
@@ -54,14 +54,12 @@ export interface Modules {
 
 /**
  * A build's optional modules, each after the modules it depends on; refuses a module whose id is
- * taken, one built for another SDK, one that depends on a module the build does not run, and
- * modules in a cycle.
+ * taken, one built for another SDK, one that depends on a module the build does not run, modules
+ * in a cycle, and a module whose journal table core or another module uses.
  */
-export function startOrder<Module extends { definition: ModuleDefinition<never, unknown> }>(
-  modules: readonly Module[],
-  sharedKeys: readonly string[],
-  builtInIds: readonly string[],
-) {
+export function startOrder<
+  Module extends { definition: ModuleDefinition<never, unknown>; migrations?: { table: string } },
+>(modules: readonly Module[], sharedKeys: readonly string[], builtInIds: readonly string[]) {
   const byId = new Map<string, Module>();
   for (const module of modules) {
     const { definition } = module;
@@ -104,5 +102,23 @@ export function startOrder<Module extends { definition: ModuleDefinition<never, 
     ordered.push(module);
   };
   modules.forEach(visit);
+  checkJournalTables(ordered);
   return ordered;
+}
+
+/** A module sharing a journal table would share that table's history and skip or rerun migrations. */
+function checkJournalTables(
+  modules: readonly { definition: { id: string }; migrations?: { table: string } }[],
+) {
+  const owners = new Map([[CORE_JOURNAL_TABLE, "core"]]);
+  for (const { definition, migrations } of modules) {
+    if (!migrations) continue;
+    const owner = owners.get(migrations.table);
+    if (owner !== undefined) {
+      throw new Error(
+        `Module ${definition.id} records its migrations in ${migrations.table}, which ${owner} already uses.`,
+      );
+    }
+    owners.set(migrations.table, `module ${definition.id}`);
+  }
 }
