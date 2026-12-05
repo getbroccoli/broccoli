@@ -4,7 +4,7 @@ A manual check that the self-hosted Compose stack starts a demo sandbox in the a
 
 ## Start the stack
 
-- [ ] `docker compose -p sandbox-qa up -d --build --wait` starts `broccoli`, `postgres`, `postgres-sandbox` and `sandbox-agent-slot`, all healthy, without an `.env`.
+- [ ] `docker compose -p sandbox-qa up -d --build --wait` starts `broccoli`, `postgres`, `postgres-sandbox` and `sandbox-agent-slot`, all healthy, without an `.env`. The one-shot `ready` service prints the address and exits, which can make `--wait` return 1; that is fine when `ready` exited 0 and every other service is healthy (`docker compose -p sandbox-qa ps -a`).
 - [ ] `docker compose -p sandbox-qa images` shows `broccoli` and `sandbox-agent-slot` on the same image ID, tagged `sandbox-qa-broccoli`; nothing was pulled for it.
 - [ ] On this stack at `http://localhost:8080`, hold setup and create the owner as in [QA setup](setup.md#hold-setup), so the instance has an owner.
 - [ ] With no run, a connection to `http://localhost:8082` closes without an answer.
@@ -23,7 +23,7 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 
 A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, prints a run's captured mail or logs as JSON, read as the owner through the agent connection that started the run, and `ticket` prints a one-time link for one of the sandbox's users. Run it like `startSandbox.mjs`, with the same `SELF_HOSTED_PUBLIC_URL`, mounted as `/app/server/readSandbox.mjs`. Never keep a printed ticket in evidence.
 
-- [ ] Find Priya Shah's sandbox user id read-only: the run's sandbox id is `select sandbox_id from sandbox_runs where id = '<run id>'` in live's `postgres`, and its database is `sbx_` and that id without dashes, so `docker compose -p sandbox-qa exec postgres-sandbox psql -U broccoli -d sbx_<id> -c "select id from \"user\" where name = 'Priya Shah'"`. Then `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
+- [ ] Find Priya Shah's sandbox user id read-only: the run's sandbox id is `select sandbox_id from sandbox_runs where id = '<run id>'` in live's `postgres`, and its database is `sbx_` and that id without dashes, so `docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -d sbx_<id> -c "select id from \"user\" where name = 'Priya Shah'"`. `postgres` is that server's admin role: use it only on this disposable QA stack, and only to read. Then `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
 - [ ] As Priya, request a day off in Time off; as Oliver, approve it in Tasks.
 - [ ] `… node readSandbox.mjs mail <run id>` lists the email to Oliver and the email to Priya, newest first, as plain text with no HTML.
 - [ ] `… node readSandbox.mjs logs <run id> info` shows a "Notification sent" entry per email, its `messageId` equal to the captured mail's id, and a "Mail captured" entry per email.
