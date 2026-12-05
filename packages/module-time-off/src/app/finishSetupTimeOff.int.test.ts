@@ -143,3 +143,42 @@ test("a refused time off choice rolls back the people and keeps setup unfinished
   expect(await readTimeOffTerms(orm)).toEqual(termsBefore);
   expect(await readTermsPolicies(orm, await seed.defaultTermsId())).toEqual([]);
 });
+
+test("finishing a fresh company with time off on puts the owner on the default terms with an allowance", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  await seed.setupStep("import");
+  const imports = importServices(orm);
+  await imports.approveImport(SETUP_HOLDER, (await imports.reads.readReview(SETUP_HOLDER)).version);
+
+  await finishSelfHostedSetup(orm, {
+    ownerName: { firstName: "First", lastName: "Last" },
+    moduleChoices: {
+      timeOff: {
+        terms: [
+          {
+            bankHolidayCalendar: "england_and_wales",
+            workingWeek: "monday_to_friday_7_5_hours",
+            annualLeavePolicyKey: "uk_statutory_minimum",
+          },
+        ],
+        locationTerms: [],
+      },
+    },
+  });
+
+  const { edges } = await employeeServices(orm).listEmployees(OWNER, {});
+  expect(edges).toHaveLength(1);
+  const ownerEmployee = edges[0]!.node;
+  const memberships = await transact((tx) =>
+    employeesHandle(orm).trusted(tx).readTermsMemberships([ownerEmployee.id]),
+  );
+  expect(memberships.get(ownerEmployee.id)).toEqual([
+    { termsId: await seed.defaultTermsId(), startDate: null, endDate: null },
+  ]);
+  expect(await readAllowances(orm, ownerEmployee.id)).toMatchObject([
+    expect.objectContaining({ typeKey: "annual_leave" }),
+  ]);
+});

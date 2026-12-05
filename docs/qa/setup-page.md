@@ -10,23 +10,23 @@ A manual check of a self-hosted setup held by one browser, with the owner accoun
 ## Holding setup
 
 - [ ] In A, `/people?q=a`, `/login` and `/nope` each land on `/setup/company`, without the app's navigation.
-- [ ] The sidebar shows "Your workspace", "Setup Company" as the current step, then "Add your people" and "Create your account".
+- [ ] The sidebar shows "Your workspace", "Setup Company" as the current step, then "How to start", "Setup AI", "Add your people", "Company defaults", "Who uses Broccoli" and "Create your account".
 - [ ] In devtools, A has a `broccoli_setup` cookie: HttpOnly, SameSite Lax, expiring in three days.
 - [ ] In B, any path lands on `/setup/in-progress`, titled "Setup is in progress on another device", with the `docker compose down --volumes && docker compose up` command. B sees no company name, step or people, and `/setup/company` goes back to it.
 - [ ] Closing and reopening A keeps it on its step.
 
 ## Owner form, the last step
 
-Name the company and skip the import in A ([QA setup](setup.md)); A lands on `/setup` with "Setup Company" and "Add your people" done and "Create your account" current.
+Name the company and start with just the owner in A ([QA setup](setup.md)): choose "Fresh company" on "How to start", then a choice on "Company defaults". A lands on `/setup` with "Setup Company", "How to start" and "Company defaults" done and "Create your account" current.
 
-- [ ] "Create account" stays disabled until the email is filled in and the password has 8 characters.
+- [ ] "Create account" stays disabled until the first and last name, the email and a password of at least 8 characters are filled in.
 - [ ] `bad` as the email with an 8-character password shows "Enter a valid email address." after submitting.
 - [ ] "Generate" fills a 20-character password, shows it in clear text and says "Save this password in your password manager."
 - [ ] "Hide" hides it; "Copy" shows "Copied"; typing brings back "Use at least 8 characters."
 
 ## After setup
 
-- [ ] Submitting `owner@acme-corp.example` ends on Today (`/`) with the app's navigation; the `broccoli_setup` cookie is gone.
+- [ ] Submitting `Avery`, `Stone`, `owner@acme-corp.example` and a password ends on Today (`/`) with the app's navigation; the `broccoli_setup` cookie is gone.
 - [ ] `/setup` and `/setup/company` both end on Today.
 - [ ] In B, any path now lands on `/login`; signing in as the owner ends on Today.
 

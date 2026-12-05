@@ -7,10 +7,6 @@ query AiStep {
       openRouterKey
     }
   }
-  import {
-    id
-    demoAvailable
-  }
 }
 
 mutation ChooseExternalAgent {

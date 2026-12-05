@@ -4,14 +4,14 @@ A manual check of bringing people in from Slack during setup, on a development s
 
 ## Setup
 
-1. Run `pnpm dev` and follow [setup](setup.md) up to and including naming the company.
+1. Run `pnpm dev` and follow [setup](setup.md) up to and including naming the company. Choose "Import your people" on "How to start" and "Continue"; on self-hosted, continue through Setup AI.
 2. Have a Slack workspace with a few members, including a bot and a guest, and an account that may install apps there.
 
 Instances connect through the relay at `SLACK_RELAY_URL`; the default needs no setting.
 
 ## Connect
 
-- [ ] The page is `/setup/import`, titled "Add your people", with "Setup Company" (and, self-hosted, "Setup AI") done and "Add your people" current.
+- [ ] The page is `/setup/import`, titled "Add your people", with "Setup Company" and "How to start" (and, self-hosted, "Setup AI") done and "Add your people" current.
 - [ ] The Slack row reads "Import the members of your Slack workspace." with "Connect Slack".
 - [ ] "Connect Slack" opens Slack's consent screen for the workspace.
 - [ ] Allowing it returns to `/setup/import`, which imports the members by itself: the row shows "Importing…", then "<workspace> · N people" with "Refresh", where N counts the members with an email, without bots, apps, guests or deactivated accounts.
@@ -59,11 +59,11 @@ With Broccoli AI, then again with OpenRouter, on a self-hosted instance:
 
 ## Leaving the step
 
-- [ ] Before Slack or a file is imported, the footer shows only "Explore the demo"; "Back" on the left opens `/setup/ai` (self-hosted) or `/setup/company` (managed), with the company name filled in.
-- [ ] Pressing Enter on the page never starts the demo.
-- [ ] While a just-connected Slack is being imported, "Explore the demo" is disabled and "Review your people" is not shown yet. If that first import fails, "Explore the demo" is available again.
-- [ ] With members imported, "Explore the demo" is disabled and hovering it shows "Not available while people are being gathered, or once they are.", and "Review your people" opens the [review](import-review.md).
-- [ ] On a fresh instance, "Explore the demo" shows "Opening the demo…" and opens `/people` with the demo people (self-hosted: signed in as the demo's owner, without an account).
+- [ ] Before Slack or a file is imported, the footer shows only "Back"; it opens `/setup/ai` (self-hosted) or `/setup/start` (managed), with the company name filled in.
+- [ ] The page has no "Explore the demo" button: the demo starts on How to start.
+- [ ] Pressing Enter on the page never leaves it.
+- [ ] While a just-connected Slack is being imported and no people are in yet, the footer still shows only "Back".
+- [ ] With members imported, "Review your people" opens the [review](import-review.md).
 
 ## Layout
 

@@ -140,6 +140,7 @@ export function authorName(author: HistoryLine["author"], readerId: string): str
 
 const KNOWN_CAUSES: Partial<Record<string, MessageKey>> = {
   ADDED_FROM_IMPORT: "records.history.cause.import",
+  ADDED_AS_OWNER_AT_SETUP: "records.history.cause.ownerAtSetup",
   ADDED_WITH_DEMO: "records.history.cause.demo",
   INVITE_SENT: "records.history.cause.inviteSent",
   INVITE_CANCELLED: "records.history.cause.inviteCancelled",

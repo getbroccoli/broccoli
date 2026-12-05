@@ -25,6 +25,8 @@ export interface OwnerUser {
 export interface OwnerService {
   /** The owner's id and sign-in email, or null before an owner exists. Trusted read: no `ctx`. */
   readOwner: (db: Orm | Tx) => Promise<{ userId: string; email: string } | null>;
+  /** Sets the owner user's display name, such as the name setup gives its first employee. */
+  setUserName: (ctx: SecurityContext, tx: Tx, userId: string, name: string) => Promise<void>;
   /**
    * Makes the user that `createOwner` creates the owner, once per instance, keeping the
    * setup step. The row lock makes a concurrent claim wait and then fail with
@@ -56,6 +58,10 @@ export function createOwnerService(): OwnerService {
   const setupSteps = createSetupStepService();
   return {
     readOwner: (db) => instanceRepository(db).readOwner(),
+    setUserName(ctx, tx, userId, name) {
+      ctx.requireSetupAccess("MANAGE_WORKSPACE");
+      return instanceRepository(tx).setUserName(userId, name);
+    },
     async claimOwner(ctx, tx, createOwner) {
       ctx.requireSystem();
       const current = await instanceRepository(tx).lockInstance();

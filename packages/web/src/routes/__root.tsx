@@ -20,7 +20,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const { me, setup, enabledModules: modules } = session;
     const enabledModules: ReadonlySet<string> = new Set(modules.map(({ id }) => id));
     const modulePages = setupParts.partsOf(enabledModules).map(({ page }) => page);
-    const setupFlow = { mode: setup.mode, hasOwner: !!me, modulePages };
+    // Before Approve the setup step is still IMPORT and the page itself decides the path; after it,
+    // no approved people means the owner starts alone.
+    const fresh = setup.approvedPeopleCount === 0 && setup.step !== "IMPORT";
+    const setupFlow = { mode: setup.mode, hasOwner: !!me, fresh, modulePages };
     // Another browser holds setup: this one sees only that, and only then.
     const heldElsewhere = setup.holder === "ANOTHER_DEVICE";
     if (heldElsewhere !== (location.pathname === SETUP_IN_PROGRESS)) {
@@ -87,6 +90,7 @@ const PUBLIC_SESSION: SessionQuery = {
     // Unread: a public page shows the same in both modes.
     mode: "SELF_HOSTED",
     holder: "NOBODY",
+    approvedPeopleCount: 0,
     demoExpiresAt: null,
     ownerSignInMethod: null,
     passwordResetByEmail: false,

@@ -221,6 +221,7 @@ const setup: SessionQuery["setup"] = {
   step: "DONE",
   mode: "SELF_HOSTED",
   holder: "NOBODY",
+  approvedPeopleCount: 0,
   demoExpiresAt: null,
   ownerSignInMethod: null,
   passwordResetByEmail: false,

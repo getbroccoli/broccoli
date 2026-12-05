@@ -117,7 +117,10 @@ withoutTimeOff(
       fieldErrors: [{ field: "timeOff", code: "not_offered" }],
     });
 
-    const completed = await browser.post("/api/auth/setup", TEST_OWNER);
+    const completed = await browser.post("/api/auth/setup", {
+      ...TEST_OWNER,
+      ownerName: { firstName: "First", lastName: "Last" },
+    });
 
     expect(completed.status).toBe(200);
     const setup = await browser.graphql("{ setup { step } }");

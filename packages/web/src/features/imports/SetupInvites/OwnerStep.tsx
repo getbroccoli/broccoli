@@ -1,9 +1,10 @@
 import { useQuery } from "@apollo/client/react";
+import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
 
-import { SetupOwnerPersonDocument } from "@/__generated__/graphql";
-import { OwnerSetupForm, SetupLayout } from "@/features/setup";
+import { type SetupOwnerNameInput, SetupOwnerPersonDocument } from "@/__generated__/graphql";
+import { BackFromSetup, OwnerSetupForm, SetupLayout, useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { ApprovedPeopleSummary } from "../ApprovedPeopleSummary";
@@ -22,6 +23,14 @@ type Props = {
  * the people its import adds and the invites the owner chose, which go out with the account.
  */
 export function OwnerStep({ search }: Props) {
+  const { setupFlow } = useRouteContext({ from: "__root__" });
+  // With no approved people, the owner names themselves here.
+  const asksOwnerName = setupFlow.fresh;
+  const { previous, reopensReview } = useSetupPages("owner");
+  const [ownerName, setOwnerName] = useState<SetupOwnerNameInput>({
+    firstName: "",
+    lastName: "",
+  });
   // The chosen person's work email as the review has it now, not as the import first read it.
   const chosen = useQuery(SetupOwnerPersonDocument, {
     variables: { me: search.me ?? "" },
@@ -39,12 +48,20 @@ export function OwnerStep({ search }: Props) {
     <SetupLayout step="owner" title={t("setup.owner.heading")} width="narrow">
       {ready && (
         <OwnerSetupForm
-          intro={<ApprovedPeopleSummary />}
-          secondaryAction={<BackToWho search={search} />}
+          intro={<ApprovedPeopleSummary ownerName={asksOwnerName ? ownerName : undefined} />}
+          secondaryAction={
+            asksOwnerName ? (
+              <BackFromSetup previous={previous} reopensReview={reopensReview} search={search} />
+            ) : (
+              <BackToWho search={search} />
+            )
+          }
           width="narrow"
           defaultEmail={workEmail}
           onEmailEntered={setEnteredEmail}
           choices={invites.choices}
+          ownerName={asksOwnerName ? ownerName : null}
+          onOwnerNameChange={setOwnerName}
           canSubmit={invites.loaded}
           onCreated={invites.finish}
           onNoteRefused={(codes) => setNoteHasLink(codes.includes("has_link"))}

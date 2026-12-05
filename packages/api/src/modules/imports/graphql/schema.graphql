@@ -395,10 +395,17 @@ type Mutation {
   imports: ImportsMutations!
 }
 
+extend type Setup {
+  "How many people the approved import would add: 0 before approval and after a reopen."
+  approvedPeopleCount: Int!
+}
+
 # Adds this module's cause of record changes to the shared enum; the server merges them.
 enum RecordChangeCauseKind {
   "People approved in the import, from a file or Slack, became employees."
   ADDED_FROM_IMPORT
+  "The setup owner became an employee when a fresh company finished setup."
+  ADDED_AS_OWNER_AT_SETUP
 }
 
 "A location the import adds people to, as Company defaults shows it."

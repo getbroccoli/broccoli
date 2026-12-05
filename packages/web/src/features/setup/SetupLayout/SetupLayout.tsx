@@ -17,6 +17,8 @@ interface SetupLayoutProps {
   title: string;
   description?: string;
   width?: SetupWidth;
+  /** The flow to show instead of the session's, such as the card chosen before Approve. */
+  fresh?: boolean;
   children?: ReactNode;
 }
 
@@ -29,11 +31,12 @@ export function SetupLayout({
   title,
   description,
   width = "default",
+  fresh,
   children,
 }: SetupLayoutProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { setupFlow } = useRouteContext({ from: "__root__" });
-  const steps = stepViews(step, setupFlow);
+  const steps = stepViews(step, fresh === undefined ? setupFlow : { ...setupFlow, fresh });
   // Shares the company's cache entry, so a saved name or logo shows here at once.
   const company = useQuery(SetupWorkspaceDocument).data?.company;
 

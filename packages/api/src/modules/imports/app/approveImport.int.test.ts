@@ -79,7 +79,7 @@ test("finishing an approved import adds exactly the ready import employees the r
   ]);
 });
 
-test("finishing an approved import keeps a record without a last name without creating an employee", async ({
+test("finishing an approved import whose only record is not ready adds just the owner and keeps the record", async ({
   orm,
   seed,
 }) => {
@@ -92,9 +92,18 @@ test("finishing an approved import keeps a record without a last name without cr
   const imports = importServices(orm);
 
   await imports.approveImport(owner, (await imports.reads.readReview(owner)).version);
-  await systemService(orm).completeSetup(owner, SETUP_WITHOUT_INVITES);
+  await systemService(orm).completeSetup(owner, {
+    ...SETUP_WITHOUT_INVITES,
+    ownerName: { firstName: "First", lastName: "Last" },
+  });
 
-  expect((await employeeServices(orm).listEmployees(OWNER, { first: 100 })).edges).toEqual([]);
+  const employees = await employeeServices(orm).listEmployees(OWNER, { first: 100 });
+  expect(employees.edges).toHaveLength(1);
+  expect(employees.edges[0]!.node).toMatchObject({
+    firstName: "First",
+    lastName: "Last",
+    email: owner.user!.email,
+  });
   expect(
     (await imports.reads.listEmployeeRecords(OWNER, { sourceId: source.id })).edges.map(
       ({ node }) => node,
