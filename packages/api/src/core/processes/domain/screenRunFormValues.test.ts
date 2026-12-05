@@ -65,7 +65,7 @@ it("allows Save to read a driver from a form step never visited", () => {
 
 it("refuses a blank required public input even when the step does not return it", () => {
   const result = sendPublicForm("   ");
-  expect(result).toMatchObject({ outcome: "value_missing", value: "/request/name" });
+  expect(result).toMatchObject({ outcome: "value_unfit", value: "/request/name" });
 });
 
 it("stores only the returned note when the visitor fills the required name", () => {
