@@ -58,8 +58,9 @@ it("retries when the connection drops while waiting for the migration lock", asy
   try {
     await expect.poll(() => lock.hasWaitingSession()).toBe(true);
     await proxy.disconnect();
-    await expect.soft(Promise.race([startup, Promise.resolve("pending")])).resolves.toBe("pending");
+    const stateAfterDisconnect = await Promise.race([startup, Promise.resolve("pending")]);
     proxy = await startDisconnectingProxy(database.url, port);
+    expect(stateAfterDisconnect).toBe("pending");
   } finally {
     await lock.release();
   }
@@ -106,18 +107,20 @@ it("starts listening once the database comes up", async () => {
   const databaseUrl = new URL(database.url);
   databaseUrl.host = `127.0.0.1:${databasePort}`;
   const port = await findFreePort();
+  let disconnectProxy: (() => Promise<void>) | undefined;
+  onTestFinished(() => disconnectProxy?.());
   const startup = startTestBroccoliServer(databaseUrl.href, { port });
   stopAfterTest(startup);
   try {
-    await firstConnection.promise;
+    await Promise.race([firstConnection.promise, startup]);
     await expect.soft(Promise.race([startup, Promise.resolve("pending")])).resolves.toBe("pending");
     await expect.soft(connectToPort(port)).rejects.toMatchObject({ code: "ECONNREFUSED" });
   } finally {
     await new Promise((resolve) => standIn.close(resolve));
+    const proxy = await startDisconnectingProxy(database.url, databasePort);
+    disconnectProxy = () => proxy.disconnect();
   }
 
-  const proxy = await startDisconnectingProxy(database.url, databasePort);
-  onTestFinished(() => proxy.disconnect());
   const server = await startup;
   await expect.poll(() => fetchReadiness(server), { timeout: 10_000 }).toEqual(READY);
 });
@@ -247,8 +250,9 @@ async function connectToPort(port: number): Promise<void> {
 }
 
 function stopAfterTest(startup: Promise<RunningServer>): void {
-  void startup.then(
-    (server) => onTestFinished(() => server.stop()),
-    () => undefined,
-  );
+  const started = startup.catch(() => undefined);
+  onTestFinished(async () => {
+    const server = await started;
+    await server?.stop();
+  });
 }

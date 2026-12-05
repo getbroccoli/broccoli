@@ -24,6 +24,25 @@ it("names core when a core migration fails to apply", async () => {
   });
 });
 
+it("names the module when its journal cannot be read", async () => {
+  const database = await emptyDatabase();
+
+  const migration = database.migrate([
+    {
+      moduleId: "acme.broken",
+      journal: { folder: new URL("https://example.com/drizzle"), table: "__broken_migrations" },
+    },
+  ]);
+
+  await expect(migration).rejects.toBeInstanceOf(MigrationFailed);
+  await expect(migration).rejects.toMatchObject({
+    journal: "__broken_migrations",
+    moduleId: "acme.broken",
+    reason: "JOURNAL_APPLY_FAILED",
+    message: "Migrations of module acme.broken failed",
+  });
+});
+
 it("names the missing core migration when its journal history is incomplete", async () => {
   const database = await emptyDatabase();
   await database.migrate([]);
