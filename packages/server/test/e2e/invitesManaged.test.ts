@@ -49,7 +49,11 @@ test("a managed invitee can sign out and sign in again with their password", asy
     data: { imports: { approve: { error: null } } },
   });
   expect(
-    await (await owner.graphql("mutation { system { completeSetup { setup { step } } } }")).json(),
+    await (
+      await owner.graphql(
+        'mutation { system { completeSetup(input: { ownerName: { firstName: "Avery", lastName: "Stone" } }) { setup { step } } } }',
+      )
+    ).json(),
   ).toMatchObject({ data: { system: { completeSetup: { setup: { step: "DONE" } } } } });
   const employee = await env.seed.employee();
   const token = await copyInvite(owner, employee.id);

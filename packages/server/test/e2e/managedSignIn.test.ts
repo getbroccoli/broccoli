@@ -128,7 +128,7 @@ test("a managed owner completes setup from the ready step over GraphQL", async (
   });
 
   const response = await browser.graphql(
-    "mutation { system { completeSetup { setup { id step } } } }",
+    'mutation { system { completeSetup(input: { ownerName: { firstName: "Avery", lastName: "Stone" } }) { setup { id step } } } }',
   );
 
   expect(response.status).toBe(200);

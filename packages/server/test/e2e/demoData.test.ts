@@ -138,10 +138,20 @@ test("finishing setup by approving an empty import leaves the directory without 
   expect(await approved.json()).toEqual({
     data: { imports: { approve: { import: { id: "import" }, error: null } } },
   });
-  expect((await browser.post("/api/auth/setup", TEST_OWNER)).status).toBe(200);
+  expect(
+    (
+      await browser.post("/api/auth/setup", {
+        ...TEST_OWNER,
+        ownerName: { firstName: "First", lastName: "Last" },
+      })
+    ).status,
+  ).toBe(200);
 
   expect(await (await browser.graphql(demoQuery)).json()).toEqual({
-    data: { employees: { edges: [] }, demo: { id: "demoData", isPresent: false } },
+    data: {
+      employees: { edges: [{ node: { avatarUrl: null } }] },
+      demo: { id: "demoData", isPresent: false },
+    },
   });
 });
 
