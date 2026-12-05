@@ -1,12 +1,18 @@
+import type { WebModuleDefinition } from "@broccoli/web-sdk/module";
+
 import { addWebModules } from "@/addWebModules";
 import { timeOffWebModule } from "@broccoli/module-time-off/web";
 import { mountModulePages } from "@/mountModulePages";
 
-const webModules = [timeOffWebModule];
-
-// Every web module adds its parts and pages once at page load, before the router reads them.
-addWebModules(webModules);
-
-export const routeTree = mountModulePages(webModules);
-
-export const moduleCaches = webModules.flatMap(({ cache }) => cache ?? []);
+/**
+ * Adds every web module's parts and pages once at page load, before the router reads them: the
+ * built-in modules, then the packaged ones the server loaded.
+ */
+export function composeWebModules(packaged: readonly WebModuleDefinition[]) {
+  const webModules = [timeOffWebModule, ...packaged] as const;
+  addWebModules(webModules);
+  return {
+    routeTree: mountModulePages(webModules),
+    moduleCaches: webModules.flatMap(({ cache }) => cache ?? []),
+  };
+}

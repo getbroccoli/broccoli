@@ -42,8 +42,13 @@
       "src/utils"
     ],
     "src/modules/bankHolidays": [],
-    "src/modules/modulePackages": ["src/modules/optionalModule"],
-    "src/modules/optionalModule": ["src/core/db", "src/modules/demo", "src/modules/imports"],
+    "src/modules/modulePackages": ["src/core/modulePackageWeb", "src/modules/optionalModule"],
+    "src/modules/optionalModule": [
+      "src/core/db",
+      "src/core/moduleManifest",
+      "src/modules/demo",
+      "src/modules/imports"
+    ],
     "src/modules/company": [
       "src/core/*",
       "!src/core/server",
@@ -175,7 +180,9 @@
       "src/core/records",
       "src/core/tasks"
     ],
-    "src/core/customFields": ["src/core/graphql", "src/core/records", "src/core/security"]
+    "src/core/customFields": ["src/core/graphql", "src/core/records", "src/core/security"],
+    "src/core/modulePackageWeb": ["src/core/moduleManifest"],
+    "src/core/webApp": ["src/core/moduleManifest", "src/core/modulePackageWeb"]
   },
   "layers": {
     "domain": ["helpers"],

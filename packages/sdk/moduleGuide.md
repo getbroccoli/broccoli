@@ -72,7 +72,18 @@ The exact types of what `create` returns, unrelated to `broccoli-module.json`, a
 - `cache`, optional: its Apollo cache settings.
 - `pages`, optional: pages under the `app`, `settings` or `setup` frame (`WebModulePage`); a `setup` page needs the module's `setup` part.
 
-The entry's default export is the `defineWebModule` value.
+The entry's default export is the `defineWebModule` value. An `appMenu` entry (`{ to: "/parking", label: "Parking" }`) opens an `app` page at the same path; load the page's component with `lazyRouteComponent` from `@broccoli/web-sdk/router`, so its code loads only when the page opens. Give the page's `h1` `tabIndex={-1}`: the app moves focus to it after each navigation.
+
+The web entry and its chunks import only these by name, which the app shares with them, and contain everything else they use:
+
+- `react` and `react/jsx-runtime`;
+- `@apollo/client` and `@apollo/client/react`;
+- `@tanstack/react-router`;
+- `@broccoli/web-sdk/…`, any of its subpaths but `codegen`, `package.json` and `styles.css`, which are for builds.
+
+## The module stylesheet
+
+A module styles its own screens with Tailwind classes under its own prefix, such as `acmeparking:text-sm` or `acmeparking:md:flex-row`, so they never change the app's classes of the same name; the web SDK's components keep their classes. The prefix is lowercase ASCII letters, your publisher's name and the module's together, and no other module on the installation may use it. Its own stylesheet, `web/styles.css` in the package, holds only those prefixed utilities, built against the web SDK's theme so they use the app's colours and sizes. It holds no reset, no base styles and no theme of its own; the only rule for every element is Tailwind's fallback for older browsers, in `@layer properties`, which sets `--tw-…` properties alone. A module without screens leaves it out.
 
 ## Migrations
 
@@ -84,14 +95,14 @@ The package is one gzip-compressed tar file, `dist/broccoli-module.tgz`, with th
 
 - `broccoli-module.json`, the manifest.
 - `server/index.mjs`, the built server entry.
-- `web/index.js`, the built web entry.
+- `web/index.js`, the built web entry, with any chunks it loads beside it and the module stylesheet `web/styles.css` when the module has screens.
 - `drizzle/`, the journal `meta/_journal.json` and the SQL files it lists.
 
-The built entries import `@broccoli/sdk`, `@broccoli/web-sdk` and `zod`, where they use them, by name instead of containing them. The build prints the file's path and its digest, `sha256:` and the lowercase hex SHA-256 of the file's bytes. The same sources give the same bytes, so building needs GNU tar as `tar`.
+The built server entry imports `@broccoli/sdk` and `zod`, and the web entry the libraries the app shares, where they use them, by name instead of containing them. The build prints the file's path and its digest, `sha256:` and the lowercase hex SHA-256 of the file's bytes. The same sources give the same bytes, so building needs GNU tar as `tar`.
 
 ## Example: a parking module
 
-A module with one table of parking spaces, one migration, and a web entry with no parts. Write these files in `packages/module-parking/`.
+A module with one table of parking spaces, one migration, and a web entry with one page that its menu entry opens. Write these files in `packages/module-parking/`.
 
 `package.json`; replace each `<version>` with the version `packages/module-time-off/package.json` pins for that package:
 
@@ -110,6 +121,7 @@ A module with one table of parking spaces, one migration, and a web entry with n
   },
   "devDependencies": {
     "@broccoli/web-sdk": "workspace:*",
+    "@tailwindcss/cli": "4.3.3",
     "tsdown": "<version>",
     "typescript": "<version>"
   }
@@ -186,11 +198,48 @@ CREATE TABLE "parking_spaces" (
 
 ```ts
 import { defineWebModule } from "@broccoli/web-sdk/module";
+import { lazyRouteComponent } from "@broccoli/web-sdk/router";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
 
-/** Parking's web entry, which adds nothing to the app yet. */
-export default defineWebModule({ id: manifest.id, webSdkRange: manifest.webSdk, parts: {} });
+/** Parking's web entry: its page, opened from the app menu. */
+export default defineWebModule({
+  id: manifest.id,
+  webSdkRange: manifest.webSdk,
+  parts: { appMenu: [{ to: "/parking", label: "Parking" }] },
+  pages: [
+    {
+      frame: "app",
+      path: "/parking",
+      component: lazyRouteComponent(() => import("./ParkingPage"), "ParkingPage"),
+    },
+  ],
+});
+```
+
+`web/ParkingPage.tsx`:
+
+```tsx
+/** The parking page. */
+export function ParkingPage() {
+  return (
+    <h1
+      tabIndex={-1}
+      className="acmeparking:text-[26px] acmeparking:font-semibold acmeparking:decoration-dotted acmeparking:outline-none"
+    >
+      Parking
+    </h1>
+  );
+}
+```
+
+`web/styles.css`, the module stylesheet's source:
+
+```css
+@import "tailwindcss/theme.css" theme(reference inline) prefix(acmeparking);
+@import "@broccoli/web-sdk/styles.css" reference;
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./";
 ```
 
 `web/tsconfig.json`:
@@ -232,8 +281,10 @@ export default defineConfig([
     tsconfig: "web/tsconfig.json",
     fixedExtension: false,
     dts: false,
-    // The app provides the web SDK, so the module shares its copy.
-    deps: { neverBundle: [/^@broccoli\/web-sdk(\/|$)/] },
+    // The app shares these, so the module uses its copies.
+    deps: {
+      neverBundle: [/^(react|@apollo\/client|@tanstack\/react-router|@broccoli\/web-sdk)(\/|$)/],
+    },
   },
 ]);
 ```
@@ -249,6 +300,7 @@ stage=dist/package
 archive="$PWD/dist/broccoli-module.tgz"
 rm -rf "$stage" "$archive" "$archive.part"
 pnpm exec tsdown >&2
+pnpm exec tailwindcss -i web/styles.css -o "$stage/web/styles.css" --minify >&2
 mkdir -p "$stage/drizzle/meta"
 cp broccoli-module.json "$stage/"
 cp drizzle/meta/_journal.json "$stage/drizzle/meta/"
@@ -276,12 +328,15 @@ Then, from the checkout's root:
 
 ## Check the package
 
-- `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
+- `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `web/styles.css`, the page's chunk `web/ParkingPage-<hash>.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz broccoli-module.json` shows the manifest.
-- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@broccoli/sdk/…`, `@broccoli/web-sdk/…` and any `zod` by name instead of containing them.
+- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@broccoli/sdk/…`, `@broccoli/web-sdk/…` and any `zod` by name instead of containing them; the web files import nothing else by name but the libraries the app shares.
+- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz web/styles.css` shows `.acmeparking\:decoration-dotted`, every other class selector also starts with `.acmeparking\:`, and there is no `:root`, `html` or `body` rule; a rule for every element (`*`) appears only inside `@layer properties` and sets only `--tw-…` properties.
 - `sha256sum packages/module-parking/dist/broccoli-module.tgz` (or `shasum -a 256`) prints the digest the build printed; building again prints the same line.
 
-Broccoli given this package at start first checks its bytes against its digest, then its archive, manifest and server entry, and refuses one that differs from what this guide builds: "Module package `<id>` `<version>` (`<digest>`) was refused: <reason>."
+Broccoli given this package at start first checks its bytes against its digest, then its archive, manifest and server entry, and refuses one that breaks the rules of this guide: "Module package `<id>` `<version>` (`<digest>`) was refused: <reason>." Among them, a manifest whose `web` is not a `.js` file under `web/` is invalid, and a `webSdk` range without this Broccoli's web SDK is refused with "its web SDK range doesn't include this server's web SDK `{{webSdkVersion}}`".
+
+The `pnpm dev` app loads no packages. Check the page on a built Broccoli started with the package, as `docs/qa/module-packages.md` does: open it from its menu and see its own classes applied.
 
 When Broccoli starts with a module, it refuses one that breaks these rules, with these messages:
 
@@ -295,3 +350,4 @@ The web app refuses a web entry the same way at its start:
 
 - Its id is unique: "The web module `<id>` is defined twice"
 - Its `webSdkRange` includes this web SDK: "The web module `<id>` was built for web SDK `<range>`, but this app has web SDK `<version>`."
+- A package's web entry exports a valid web module of the package's id: "The module package `<id>` has no valid web module of that id."

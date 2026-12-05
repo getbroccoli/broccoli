@@ -1,3 +1,5 @@
+import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
+
 /** One module package of a build, as the source Broccoli trusts names it. */
 export interface BuildPackage {
   moduleId: string;
@@ -15,7 +17,8 @@ export type ModulePackageRefusal =
   | "MANIFEST_INVALID"
   | "MANIFEST_DIFFERS_FROM_BUILD"
   | "MANIFEST_DIFFERS_FROM_DEFINITION"
-  | "SERVER_ENTRY_INVALID";
+  | "SERVER_ENTRY_INVALID"
+  | "WEB_SDK_RANGE_UNMET";
 
 /**
  * A selected module package that start refuses. The message names only the trusted selection,
@@ -72,4 +75,5 @@ const REFUSAL_PHRASES: Record<ModulePackageRefusal, string> = {
   MANIFEST_DIFFERS_FROM_BUILD: "its manifest differs from the build",
   MANIFEST_DIFFERS_FROM_DEFINITION: "its manifest differs from its server definition",
   SERVER_ENTRY_INVALID: "its server entry is invalid",
+  WEB_SDK_RANGE_UNMET: `its web SDK range doesn't include this server's web SDK ${WEB_SDK_VERSION}`,
 };

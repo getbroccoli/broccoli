@@ -6,7 +6,7 @@
   },
   "allowedPackages": {
     "src": ["@broccoli/sdk", "@broccoli/sdk/*", "zod"],
-    "web": ["@broccoli/web-sdk"]
+    "web": ["@apollo/client", "@broccoli/web-sdk"]
   },
   "allowedTestPackages": {
     "src": ["vitest"]

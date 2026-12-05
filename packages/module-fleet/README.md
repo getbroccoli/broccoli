@@ -10,10 +10,11 @@ The file is a gzip-compressed tar with these entries at its root:
 
 - `broccoli-module.json`, the manifest, copied from this folder.
 - `server/index.mjs`, the built server code. Its default export is `{ definition, migrations }`: the module's definition and its migration journal, whose folder is the package's `drizzle/`.
-- `web/index.js`, the built web code. Its default export is the module's `defineWebModule` value.
+- `web/index.js`, the built web code. Its default export is the module's `defineWebModule` value: a **Fleet** entry in the app menu that opens the trucks page, `/fleet`, whose code is the chunk `web/FleetPage-<hash>.js` beside it.
+- `web/styles.css`, the module stylesheet: only the utilities Fleet's screens use, under the prefix `acmefleet:` so they never change the app's classes, built by the Tailwind CLI from `web/styles.css` in this folder against the web SDK's theme. Its only rule for every element is Tailwind's `@layer properties` fallback, which sets `--tw-…` properties alone.
 - `drizzle/`, the module's migration journal, `meta/_journal.json`, and the SQL files it lists.
 
-The built code imports `@broccoli/sdk`, `@broccoli/web-sdk` and `zod` without bundling them, so it shares Broccoli's own copies.
+The built server code imports `@broccoli/sdk` and `zod`, and the web code `react`, `@apollo/client`, `@tanstack/react-router` and `@broccoli/web-sdk`, without bundling them, so they share Broccoli's own copies.
 
 The manifest describes the module without running its code:
 
@@ -44,8 +45,11 @@ Broccoli refuses to start with a module package it is given, naming the package'
 - the file is at most 16 MiB, unpacks to at most 64 MiB, and a start's packages unpack to at most 256 MiB together;
 - the archive holds at most 1,000 entries, each a regular file or a directory, with GNU tar headers as `package.sh` writes them;
 - every path is relative, at most 100 bytes and 16 segments, made of letters, digits, `_`, `-` and `.` (no segment starts with `.`), and is `broccoli-module.json` or under `server/`, `web/` or `drizzle/`;
-- the manifest is valid JSON of at most 64 KiB, its `server` and `web` name files in the package, and `server` ends in `.mjs`;
+- the manifest is valid JSON of at most 64 KiB, its `server` and `web` name files in the package, `server` ends in `.mjs`, and `web` is a `.js` file under `web/`;
+- its `webSdk` range includes the server's web SDK version;
 - its `id` and `version` are the ones Broccoli was given;
 - the server entry's default export has a definition whose `id`, `version`, `sdkRange` and `dependsOn` equal the manifest's, and migrations, if any, whose folder is inside the package.
+
+Broccoli serves the package's `.js` and `.css` files under `web/`, and nothing else from it, at `/module-packages/<digest hex>/<path>`, and the web app loads the web entry and its stylesheet before it starts; it refuses a web entry whose module has another id.
 
 The module then passes the checks every module passes, which name the module only: a free id, a matching SDK range, its dependencies without a cycle, and a journal table that is neither core's (`__drizzle_migrations`) nor another module's, as Postgres names it.

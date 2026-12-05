@@ -99,6 +99,29 @@ it("opens the core People route alongside module pages", async () => {
   expect(matches.at(-1)).toMatchObject({ routeId: "/_authenticated/people", status: "success" });
 });
 
+it("names the module and its unknown page frame when mounting fails", async () => {
+  // The shared Reports route tree has already mounted; a new app mounts its pages once.
+  vi.resetModules();
+  const { mountModulePages } = await import("./mountModulePages");
+  const expenses = defineWebModule({
+    id: "expenses",
+    webSdkRange: "^0.1.0",
+    parts: {},
+    pages: [
+      {
+        // @ts-expect-error A packaged JavaScript module can supply an unknown frame.
+        frame: "setting",
+        path: "/expenses",
+        component: () => null,
+      },
+    ],
+  });
+
+  expect(() => mountModulePages([expenses])).toThrow(
+    "The web module expenses has a page in the unknown frame setting",
+  );
+});
+
 it("refuses a module that declares a setup page without a setup step", () => {
   const expenses = defineWebModule({
     id: "expenses",

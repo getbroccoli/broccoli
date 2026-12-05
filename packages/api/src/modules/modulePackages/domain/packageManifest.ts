@@ -27,7 +27,7 @@ const manifestSchema = z.object({
   webSdk: semverRange,
   dependsOn: z.array(z.string()),
   server: z.string().endsWith(".mjs"),
-  web: z.string(),
+  web: z.string().startsWith("web/").endsWith(".js"),
 });
 
 function parseFields(content: Buffer | undefined): PackageManifest {

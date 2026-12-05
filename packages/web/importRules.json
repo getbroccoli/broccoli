@@ -1,7 +1,14 @@
 {
   "refusedPackages": ["@broccoli/module-*", "@broccoli/module-*/**"],
   "elements": {
-    "src/main": ["src/apollo", "src/features/tasks", "src/modules", "src/styles.css"],
+    "src/main": [
+      "src/apollo",
+      "src/features/tasks",
+      "src/modulePackages",
+      "src/modules",
+      "src/styles.css"
+    ],
+    "src/modulePackages": [],
     "src/modules": ["src/addWebModules", "src/mountModulePages"],
     "src/mountModulePages": [
       "src/features/setup",
@@ -188,6 +195,6 @@
     "src/mountModulePages": ["src/addWebModules", "src/__generated__"]
   },
   "allowedPackages": {
-    "src/modules": ["@broccoli/module-*"]
+    "src/modules": ["@broccoli/module-*", "@broccoli/web-sdk"]
   }
 }

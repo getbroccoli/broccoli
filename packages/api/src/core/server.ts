@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import express from "express";
@@ -41,8 +39,10 @@ import {
   selfHostedServer,
 } from "./instance";
 import { managedServer } from "./managedSignIn";
-import type { BuiltInModuleManifest, Modules } from "./moduleManifest";
+import type { BuiltInModuleManifest, ModulePackageWeb, Modules } from "./moduleManifest";
+import { packageWebRouter } from "./modulePackageWeb";
 import { Readiness } from "./readiness";
+import { readWebShell, webAppRouter } from "./webApp";
 import { createSecretBox, ensureSecret } from "./secrets";
 import type { SecurityResolver } from "./security";
 
@@ -69,8 +69,8 @@ export async function startServer(
   logger: Logger,
   createModules: (dependencies: ModuleDependencies) => Modules | Promise<Modules>,
 ): Promise<RunningServer> {
-  // Built first: a web app folder without `index.html` fails startup before anything opens.
-  const webApp = env.webDir ? webAppRouter(env.webDir) : undefined;
+  // Read first: a web app folder without `index.html` fails startup before anything opens.
+  const webShell = env.webDir ? readWebShell(env.webDir) : undefined;
   const authSecret = await ensureSecret(env.dataDir, "auth-secret");
   const secretBox = createSecretBox(await ensureSecret(env.dataDir, "encryption-key"));
   const database = connectDatabase(env.databaseUrl, logger);
@@ -85,6 +85,7 @@ export async function startServer(
   let modules: readonly BuiltInModuleManifest[];
   let loadCustomFields: () => Promise<void>;
   let publicProcesses: express.RequestHandler;
+  let packageWeb: readonly ModulePackageWeb[];
   let deployment: DeploymentServer;
   let resolveSecurity: SecurityResolver;
   let resolveAgentSecurity: AgentSecurityResolver;
@@ -102,6 +103,7 @@ export async function startServer(
       migrations,
       loadCustomFields: loadFields,
       publicProcesses: publicRoutes,
+      packageWeb: loadedPackageWeb,
     } = await createModules({
       dataDir: env.dataDir,
       orm: database.orm,
@@ -114,6 +116,7 @@ export async function startServer(
     modules = manifests;
     loadCustomFields = loadFields;
     publicProcesses = publicRoutes;
+    packageWeb = loadedPackageWeb;
     const permissions = { directory: employeeDirectory, profiles };
     const people = {
       ...permissions,
@@ -184,8 +187,13 @@ export async function startServer(
     app.use(graphql.router);
     // Before the web app, so a public link gets its frame policy with the page.
     app.use(publicProcesses);
-    if (webApp) {
-      app.use(webApp);
+    // Before the web app, so a missing module file is a 404, never the app's page.
+    app.use(packageWebRouter(packageWeb));
+    for (const { moduleId, web } of packageWeb) {
+      logger.debug({ moduleId, digest: web.digest }, "Module package web served");
+    }
+    if (webShell) {
+      app.use(webAppRouter(webShell, packageWeb));
     }
     await listen(httpServer, env.port);
   } catch (error) {
@@ -290,20 +298,6 @@ async function finishStart(
     }
     await delay(MIGRATION_RETRY_MS, undefined, { signal: stopped }).catch(() => {});
   }
-}
-
-/** Serves the built web app; other GET paths outside `/api` get `index.html` so router links load. */
-function webAppRouter(webDir: string): express.Router {
-  // `resolve` lets the folder be relative and sit inside hidden parent folders.
-  const root = resolve(webDir);
-  // Read once, so a page link costs no file system access.
-  const indexHtml = readFileSync(join(root, "index.html"), "utf8");
-  const router = express.Router().use(express.static(root));
-  // API paths never get the web app, so an unknown one answers 404.
-  router.use("/api", (_request, _response, next) => next("router"));
-  return router.get("/{*path}", (_request, response) => {
-    response.type("html").send(indexHtml);
-  });
 }
 
 function listen(server: Server, port: number): Promise<void> {

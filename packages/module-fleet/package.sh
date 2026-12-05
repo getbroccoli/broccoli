@@ -6,6 +6,7 @@ stage=dist/package
 archive="$PWD/dist/broccoli-module.tgz"
 rm -rf "$stage" "$archive" "$archive.part"
 pnpm exec tsdown >&2
+pnpm exec tailwindcss -i web/styles.css -o "$stage/web/styles.css" --minify >&2
 mkdir -p "$stage/drizzle/meta"
 cp broccoli-module.json "$stage/"
 cp drizzle/meta/_journal.json "$stage/drizzle/meta/"
