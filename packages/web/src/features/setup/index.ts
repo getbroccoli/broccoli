@@ -1,9 +1,12 @@
 export { CompanyStepForm } from "./CompanyStepForm";
 export { NewPasswordField } from "./NewPasswordField";
+export { OwnerNameFields } from "./OwnerNameFields";
+export { ownerNameComplete } from "./ownerName";
 export { OwnerSetupForm } from "./OwnerSetupForm";
 export { readSession } from "./readSession";
 export { SetupInProgress } from "./SetupInProgress";
 export { requireFinishedSetup, requireSetupPage, SetupLayout, setupStepPage } from "./SetupLayout";
+export { StartStep } from "./StartStep";
 export { useSetupPages } from "./useSetupPages";
 export { finishInputOf, setupParts } from "./setupParts";
 export { moduleSetupPage } from "./moduleSetupPage";
