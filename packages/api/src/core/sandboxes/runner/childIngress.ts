@@ -84,7 +84,9 @@ const HOP_BY_HOP = new Set([
 const CHILD_READOUT_PATH = /^\/+sandbox-readout(?:[/?]|$)/i;
 
 function forward(browser: IncomingMessage, answer: ServerResponse, childPort: number): void {
-  if (CHILD_READOUT_PATH.test(browser.url ?? "")) {
+  const target = browser.url ?? "";
+  // Only origin-form targets pass: Express also routes `http://host/path`, past the path check.
+  if (!target.startsWith("/") || CHILD_READOUT_PATH.test(target)) {
     answer.writeHead(404, { "content-type": "application/json" }).end("{}");
     browser.resume();
     return;

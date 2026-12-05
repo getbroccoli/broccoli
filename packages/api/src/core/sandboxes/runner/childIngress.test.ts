@@ -125,6 +125,19 @@ it.each([
   expect(seen).toEqual([]);
 });
 
+it("refuses a server-wide OPTIONS request before it reaches the child", async () => {
+  const { ingress, socketPath, child } = await echoServer();
+  const seen: string[] = [];
+  child.on("request", (req) => seen.push(req.url!));
+  ingress.open();
+
+  const response = await send(socketPath, { method: "OPTIONS", path: "*" });
+
+  expect(seen).toEqual([]);
+  expect(response.status).toBe(404);
+  expect(response.echo).toEqual({});
+});
+
 async function echoServer(status = 200, headers: Record<string, string | string[]> = {}) {
   const child = createServer((req, res) => {
     void text(req).then((body) => {
