@@ -1,4 +1,3 @@
-import { rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Logger } from "@broccoli/sdk";
 
@@ -17,7 +16,7 @@ import { getJson } from "../helpers";
 import { bearerOf, sameSecret } from "../http";
 import type { StartedChild } from "./childLauncher";
 import { createLogBuffer, type LogBuffer } from "./logBuffer";
-import { groupReadable } from "./slotFiles";
+import { listenOnSlotSocket } from "./slotFiles";
 
 /** The run a runner serves, as its readouts see it. */
 export interface ReadoutRun {
@@ -66,14 +65,7 @@ export async function startRunReadout({
       })
       .then(({ status, body }) => reply(response, status, body));
   });
-  await rm(socketPath, { force: true });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject).listen(socketPath, () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
-  await groupReadable(socketPath, 0o660, socketGroup);
+  await listenOnSlotSocket(server, socketPath, socketGroup);
   return {
     serve: (run) => {
       served = run;

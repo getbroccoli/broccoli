@@ -1,9 +1,8 @@
-import { rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, request, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 
 import { keepSandboxCookies, setsSandboxCookie } from "../domain";
-import { groupReadable } from "./slotFiles";
+import { listenOnSlotSocket } from "./slotFiles";
 
 /** The runner parent's door to its child, which browsers reach through live's 8082 pipe. */
 export interface ChildIngress {
@@ -47,14 +46,7 @@ export async function startChildIngress({
     for (const socket of connections) socket.destroy();
   };
 
-  await rm(socketPath, { force: true });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject).listen(socketPath, () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
-  await groupReadable(socketPath, 0o660, socketGroup);
+  await listenOnSlotSocket(server, socketPath, socketGroup);
 
   return {
     open: () => {
