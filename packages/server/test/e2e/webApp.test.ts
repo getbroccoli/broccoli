@@ -2,14 +2,25 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, onTestFinished } from "vitest";
 
-import { type RunningServer, startTestBroccoliServer } from "#test/support";
+import {
+  createTestDatabase,
+  type RunningServer,
+  startTestBroccoliServer,
+  type TestDatabase,
+} from "#test/support";
 
-// The web app needs no database, so these servers never become ready.
-const UNREACHABLE_DATABASE_URL = "postgres://broccoli@127.0.0.1:1/broccoli_test_unreachable";
+const run = inject("testRun");
+let database: TestDatabase;
 const INDEX_HTML = "<!doctype html><title>Broccoli</title>";
 const ASSET = "console.log('app');";
+
+beforeAll(async () => {
+  database = await createTestDatabase(run);
+});
+
+afterAll(() => database.drop());
 
 describe("with a web app folder", () => {
   let webDir: string;
@@ -19,7 +30,7 @@ describe("with a web app folder", () => {
     webDir = await mkdtemp(join(tmpdir(), "broccoli-web-"));
     await writeFile(join(webDir, "index.html"), INDEX_HTML);
     await writeFile(join(webDir, "app.js"), ASSET);
-    server = await startTestBroccoliServer(UNREACHABLE_DATABASE_URL, { webDir });
+    server = await startTestBroccoliServer(database.url, { webDir });
   });
 
   afterAll(async () => {
@@ -66,7 +77,7 @@ it("serves page links from a relative web app folder inside a hidden folder", as
   const webDir = await mkdtemp(join(tmpdir(), ".broccoli-web-"));
   onTestFinished(() => rm(webDir, { recursive: true, force: true }));
   await writeFile(join(webDir, "index.html"), INDEX_HTML);
-  const server = await startTestBroccoliServer(UNREACHABLE_DATABASE_URL, {
+  const server = await startTestBroccoliServer(database.url, {
     webDir: relative(process.cwd(), webDir),
   });
   onTestFinished(() => server.stop());
@@ -75,7 +86,7 @@ it("serves page links from a relative web app folder inside a hidden folder", as
 });
 
 it("serves no web app without a web app folder", async () => {
-  const server = await startTestBroccoliServer(UNREACHABLE_DATABASE_URL);
+  const server = await startTestBroccoliServer(database.url);
   onTestFinished(() => server.stop());
 
   expect((await fetch(`${server.url}/`)).status).toBe(404);

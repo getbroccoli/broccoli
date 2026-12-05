@@ -1,8 +1,13 @@
 import { onTestFinished } from "vitest";
 
-import { expect, startTestBroccoliServer, test, waitForStartup } from "#test/support";
-
-const UNREACHABLE_DATABASE_URL = "postgres://broccoli@127.0.0.1:1/broccoli_test_unreachable";
+import {
+  expect,
+  fetchReadiness,
+  startDisconnectingProxy,
+  startTestBroccoliServer,
+  test,
+  waitForStartup,
+} from "#test/support";
 
 test("reports the process as alive", async ({ env }) => {
   const response = await fetch(`${env.url}/healthz`);
@@ -18,9 +23,15 @@ test("reports ready once startup has finished", async ({ env }) => {
   expect(await response.json()).toEqual({ status: "ready" });
 });
 
-test("reports unavailable when the database cannot be reached", async () => {
-  const server = await startTestBroccoliServer(UNREACHABLE_DATABASE_URL);
+test("reports unavailable when the database cannot be reached", async ({ databaseUrl }) => {
+  const proxy = await startDisconnectingProxy(databaseUrl);
+  onTestFinished(() => proxy.disconnect());
+  const server = await startTestBroccoliServer(proxy.url);
   onTestFinished(() => server.stop());
 
-  expect(await waitForStartup(server)).toEqual({ httpStatus: 503, status: "unavailable" });
+  expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
+
+  await proxy.disconnect();
+
+  expect(await fetchReadiness(server)).toEqual({ httpStatus: 503, status: "unavailable" });
 });
