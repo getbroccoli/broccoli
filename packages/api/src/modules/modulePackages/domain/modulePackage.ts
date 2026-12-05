@@ -1,0 +1,75 @@
+/** One module package of a build, as the source Broccoli trusts names it. */
+export interface BuildPackage {
+  moduleId: string;
+  version: string;
+  /** `sha256:` and the lowercase hex SHA-256 of the package's bytes. */
+  digest: string;
+  /** The file in the file store that holds the package's bytes. */
+  fileId: string;
+}
+
+export type ModulePackageRefusal =
+  | "PACKAGE_FILE_MISSING"
+  | "DIGEST_MISMATCH"
+  | "ARCHIVE_INVALID"
+  | "MANIFEST_INVALID"
+  | "MANIFEST_DIFFERS_FROM_BUILD"
+  | "MANIFEST_DIFFERS_FROM_DEFINITION"
+  | "SERVER_ENTRY_INVALID";
+
+/**
+ * A selected module package that start refuses. The message names only the trusted selection,
+ * never text from the archive; any `cause` stays in the process.
+ */
+export class ModulePackageRefused extends Error {
+  readonly moduleId: string;
+  readonly version: string;
+  readonly digest: string;
+  readonly fileId: string;
+
+  constructor(
+    { moduleId, version, digest, fileId }: BuildPackage,
+    readonly reason: ModulePackageRefusal,
+    options?: { cause: unknown },
+  ) {
+    super(
+      `Module package ${moduleId} ${version} (${digest}) was refused: ${REFUSAL_PHRASES[reason]}.`,
+      options,
+    );
+    this.name = "ModulePackageRefused";
+    this.moduleId = moduleId;
+    this.version = version;
+    this.digest = digest;
+    this.fileId = fileId;
+  }
+}
+
+/** The manifest's path inside a package. */
+export const MANIFEST_PATH = "broccoli-module.json";
+/** The folders a package may hold beside its manifest. */
+export const PACKAGE_ROOTS: readonly string[] = ["server", "web", "drizzle"];
+
+/** A package's file is several times its compressed code; upload checks use the same bound. */
+export const MAX_PACKAGE_BYTES = 16 * 1024 * 1024;
+/** As for workbooks: a few megabytes of gzip can expand to gigabytes. */
+export const MAX_UNPACKED_BYTES = 64 * 1024 * 1024;
+/** What one start may unpack and write for all of its packages together. */
+export const MAX_BUILD_UNPACKED_BYTES = 256 * 1024 * 1024;
+/** A module's code, web files and migrations take tens of entries; this leaves room without unbounded headers. */
+export const MAX_ENTRIES = 1000;
+/** The tar name field, as the prefix field is never read. */
+export const MAX_PATH_BYTES = 100;
+/** Deep enough for any module's folders, shallow enough to keep staging paths short. */
+export const MAX_PATH_DEPTH = 16;
+/** A manifest is a few hundred bytes of JSON. */
+export const MAX_MANIFEST_BYTES = 64 * 1024;
+
+const REFUSAL_PHRASES: Record<ModulePackageRefusal, string> = {
+  PACKAGE_FILE_MISSING: "its file is missing",
+  DIGEST_MISMATCH: "its bytes differ from its digest",
+  ARCHIVE_INVALID: "its archive is not a valid module package",
+  MANIFEST_INVALID: "its manifest is invalid",
+  MANIFEST_DIFFERS_FROM_BUILD: "its manifest differs from the build",
+  MANIFEST_DIFFERS_FROM_DEFINITION: "its manifest differs from its server definition",
+  SERVER_ENTRY_INVALID: "its server entry is invalid",
+};

@@ -5,9 +5,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@broccoli/sdk";
 
 import type { Deployment } from "../../src/core/env";
+import { createFileStorageService } from "../../src/core/files";
 import { createLogger } from "../../src/core/logger";
 import { startServer, type RunningServer } from "../../src/core/server";
 import { createModules, type OptionalModule } from "../../src/modules";
+import { createModulePackageLoader, type BuildPackage } from "../../src/modules/modulePackages";
 
 export interface Readiness {
   httpStatus: number;
@@ -15,6 +17,7 @@ export interface Readiness {
 }
 
 const STARTUP_TIMEOUT_MS = 10_000;
+const fileStorage = createFileStorageService();
 let runModules: readonly OptionalModule[] = [];
 
 /** Sets the optional modules a test server of this run starts with when its caller names none, as a composition package lists them. */
@@ -27,6 +30,8 @@ export interface TestBroccoliServerOptions {
   port?: number;
   /** The optional modules this build runs; those of `startServersWith` by default. */
   modules?: readonly OptionalModule[];
+  /** Module packages from the server's file store, started after `modules`. */
+  modulePackages?: readonly BuildPackage[];
   /** Captures application logs when a test checks what a failure exposes. */
   logger?: Logger;
   webDir?: string;
@@ -52,6 +57,7 @@ export async function startTestBroccoliServer(
   {
     port = 0,
     modules = runModules,
+    modulePackages = [],
     logger = createLogger("silent"),
     webDir,
     dataDir,
@@ -75,6 +81,7 @@ export async function startTestBroccoliServer(
         mailRelayUrl: managed.mailRelayUrl ?? "http://127.0.0.1:9",
       }
     : { mode: "self_hosted", publicUrl };
+  let removeStaging = async () => {};
   const startup = startServer(
     {
       databaseUrl,
@@ -84,9 +91,15 @@ export async function startTestBroccoliServer(
       dataDir: folder,
     },
     logger,
-    (core) =>
-      createModules(core, {
-        modules,
+    async (core) => {
+      const loaded = await createModulePackageLoader({
+        dataDir: folder,
+        readFile: (id) => fileStorage.readFile(core.orm, id).then((file) => file?.content ?? null),
+        logger,
+      }).load(modulePackages);
+      removeStaging = loaded.removeStaging;
+      return createModules(core, {
+        modules: [...modules, ...loaded.modules],
         deployment,
         brandLookupUrl,
         broccoliAiUrl,
@@ -96,10 +109,12 @@ export async function startTestBroccoliServer(
           url: decisionsUrl,
           key: openRouterKey ?? null,
         },
-      }),
+      });
+    },
   );
-  // A refused start returns no `stop`, so the folder it made goes now.
+  // A refused start returns no `stop`, so the folder it made and any staging go now.
   const server = await startup.catch(async (error: unknown) => {
+    await removeStaging();
     if (ownsDataDir) await rm(folder, { recursive: true, force: true });
     throw error;
   });
@@ -107,6 +122,7 @@ export async function startTestBroccoliServer(
     url: server.url,
     stop: async () => {
       await server.stop();
+      await removeStaging();
       if (ownsDataDir) {
         await rm(folder, { recursive: true, force: true });
       }
