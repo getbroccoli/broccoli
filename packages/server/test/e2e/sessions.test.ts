@@ -86,7 +86,10 @@ test("masks a database failure while reading the session", async () => {
     `mutation { company { update(input: { name: "Acme Corp" }) { company { id } error { __typename } } } }`,
   );
   await browser.graphql("mutation { imports { startDemo { import { id } } } }");
-  const setupResponse = await browser.post("/api/auth/setup", TEST_OWNER);
+  const setupResponse = await browser.post("/api/auth/setup", {
+    ...TEST_OWNER,
+    ownerName: { firstName: "First", lastName: "Last" },
+  });
   expect(setupResponse.status).toBe(200);
 
   await proxy.disconnect();
