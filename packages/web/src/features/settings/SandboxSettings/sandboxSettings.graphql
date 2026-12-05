@@ -1,0 +1,101 @@
+query SandboxSettings {
+  sandboxes {
+    release
+    slots {
+      slot
+      url
+      readout
+    }
+    items {
+      id
+      name
+      slot
+      startingData
+      release
+      createdBy
+      createdByAgent
+      lastUsedAt
+      run {
+        id
+        state
+        endReason
+      }
+    }
+  }
+}
+
+query StoredSandbox($id: ID!) {
+  storedSandbox(id: $id) {
+    id
+    name
+    slot
+    startingData
+    release
+    createdBy
+    createdByAgent
+    lastUsedAt
+    run {
+      id
+      state
+      endReason
+    }
+  }
+}
+
+mutation CreateSandbox($input: CreateSandboxInput!) {
+  sandboxes {
+    createSandbox(input: $input) {
+      sandbox {
+        id
+        lastUsedAt
+        run {
+          id
+          state
+          endReason
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StopSandbox($id: ID!) {
+  sandboxes {
+    stopSandbox(id: $id) {
+      sandbox {
+        id
+        lastUsedAt
+        run {
+          id
+          state
+          endReason
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation OpenSandbox($id: ID!) {
+  sandboxes {
+    openSandbox(id: $id) {
+      url
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
