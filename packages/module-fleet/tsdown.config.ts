@@ -15,7 +15,9 @@ export default defineConfig([
     tsconfig: "web/tsconfig.json",
     fixedExtension: false,
     dts: false,
-    // The app provides the web SDK, so the module shares its React, router and Apollo client.
-    deps: { neverBundle: [/^@broccoli\/web-sdk(\/|$)/] },
+    // The app's import map provides these, so the module shares its React, router, Apollo client and web SDK.
+    deps: {
+      neverBundle: [/^(react|@apollo\/client|@tanstack\/react-router|@broccoli\/web-sdk)(\/|$)/],
+    },
   },
 ]);

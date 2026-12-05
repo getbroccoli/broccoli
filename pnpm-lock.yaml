@@ -209,6 +209,9 @@ importers:
         specifier: 4.6.5
         version: 4.6.5
     devDependencies:
+      '@apollo/client':
+        specifier: 4.3.3
+        version: 4.3.3(graphql-ws@6.3.0(graphql@16.14.2)(ws@8.22.0))(graphql@16.14.2)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(rxjs@7.8.2)
       '@broccoli/api':
         specifier: workspace:*
         version: link:../api
@@ -224,6 +227,9 @@ importers:
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
