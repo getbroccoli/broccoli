@@ -105,7 +105,7 @@ Most behavior is tested at the use-case boundary against real Postgres, with a d
 
 ## 10. Tooling and layout
 
-pnpm workspaces and Turborepo coordinate builds. Vite builds the web app and tsdown builds the server packages. CI checks import boundaries and compares both SDKs’ exported signatures with their checked-in API reports so contract changes are visible in review.
+pnpm workspaces and Turborepo coordinate builds. Vite builds the web app and tsdown builds the server packages. A module also builds into one package file: a gzip tar of a static manifest, its built server and web code and its migrations. The built code leaves the SDKs and Zod unbundled, so it shares Broccoli's copies and their types. [Module package](../packages/module-fleet/README.md#module-package) CI checks import boundaries and compares both SDKs’ exported signatures with their checked-in API reports so contract changes are visible in review.
 
 ## 11. Development environment
 

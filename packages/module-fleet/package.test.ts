@@ -1,0 +1,99 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, expect, it } from "vitest";
+
+import fleetJournal from "./drizzle/meta/_journal.json";
+import { type fleetMigrations, fleetModule } from "./src";
+
+const dist = join(import.meta.dirname, "dist");
+const archive = join(dist, "broccoli-module.tgz");
+let stdout: string;
+let unpacked: string;
+let manifest: { server: string; web: string };
+
+beforeAll(() => {
+  stdout = execFileSync("./package.sh", { cwd: import.meta.dirname, encoding: "utf8" });
+  unpacked = mkdtempSync(join(dist, "unpacked-"));
+  execFileSync("tar", ["-xzf", archive, "-C", unpacked]);
+  manifest = JSON.parse(
+    readFileSync(join(unpacked, "broccoli-module.json"), "utf8"),
+  ) as typeof manifest;
+}, 60_000);
+
+afterAll(() => {
+  if (unpacked) rmSync(unpacked, { recursive: true, force: true });
+});
+
+it("names Fleet, its SDK ranges, dependencies and entries in the packed manifest", () => {
+  expect(manifest).toEqual({
+    id: "acme.fleet",
+    version: "0.1.0",
+    sdk: "^0.1.0",
+    webSdk: "^0.1.0",
+    dependsOn: [],
+    server: "server/index.mjs",
+    web: "web/index.js",
+  });
+});
+
+it("packs a manifest that matches the Fleet module definition", () => {
+  expect(manifest).toMatchObject({
+    id: fleetModule.id,
+    version: fleetModule.version,
+    sdk: fleetModule.sdkRange,
+    dependsOn: fleetModule.dependsOn,
+  });
+});
+
+it("holds only the manifest, server, web and migrations at the archive root", () => {
+  const listing = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" });
+  const roots = listing
+    .trimEnd()
+    .split("\n")
+    .map((entry) => entry.replace(/^\.\//, "").split("/")[0]);
+
+  expect(new Set(roots.filter(Boolean))).toEqual(
+    new Set(["broccoli-module.json", "server", "web", "drizzle"]),
+  );
+});
+
+it("exports the Fleet definition and its migrations from the packed server entry", async () => {
+  const { default: server } = (await import(join(unpacked, manifest.server))) as {
+    default: unknown;
+  };
+
+  expect(server).toMatchObject({
+    definition: { id: "acme.fleet" },
+    migrations: { table: "__fleet_migrations" },
+  });
+});
+
+it("ships the Fleet migration journal and every SQL file it lists", async () => {
+  const { default: server } = (await import(join(unpacked, manifest.server))) as {
+    default: { migrations: typeof fleetMigrations };
+  };
+  expect(server.migrations.folder).toBeInstanceOf(URL);
+  const folder = resolve(fileURLToPath(server.migrations.folder));
+  expect(folder).toBe(join(unpacked, "drizzle"));
+
+  const journal: unknown = JSON.parse(readFileSync(join(folder, "meta", "_journal.json"), "utf8"));
+  expect(journal).toEqual(fleetJournal);
+  for (const { tag } of fleetJournal.entries) {
+    expect(statSync(join(folder, `${tag}.sql`)).isFile()).toBe(true);
+  }
+});
+
+it("exports the Fleet web module from the packed web entry", async () => {
+  const { default: web } = (await import(join(unpacked, manifest.web))) as { default: unknown };
+
+  expect(web).toMatchObject({ id: "acme.fleet", webSdkRange: "^0.1.0" });
+});
+
+it("prints the absolute archive path and the SHA-256 of its bytes", () => {
+  const digest = createHash("sha256").update(readFileSync(archive)).digest("hex");
+
+  expect(stdout).toBe(`${archive} sha256:${digest}\n`);
+});

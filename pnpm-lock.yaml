@@ -215,6 +215,9 @@ importers:
       '@broccoli/config':
         specifier: workspace:*
         version: link:../config
+      '@broccoli/web-sdk':
+        specifier: workspace:*
+        version: link:../web-sdk
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
@@ -224,6 +227,9 @@ importers:
       eslint:
         specifier: 10.12.0
         version: 10.12.0(jiti@2.7.0)(supports-color@8.1.1)
+      tsdown:
+        specifier: 0.23.0
+        version: 0.23.0(tsx@4.23.15)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3

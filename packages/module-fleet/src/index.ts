@@ -1,5 +1,5 @@
 import type { Employees } from "@broccoli/sdk/employees";
-import { defineModule, type ModuleDependencies, SDK_VERSION } from "@broccoli/sdk/module";
+import { defineModule, type ModuleDependencies } from "@broccoli/sdk/module";
 import type { Records } from "@broccoli/sdk/records";
 import type { ModulePermissions } from "@broccoli/sdk/security";
 
@@ -20,13 +20,16 @@ import {
   setJobStatus,
   truckRecordType,
 } from "./app";
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own manifest, outside its source folders.
+import manifest from "../broccoli-module.json" with { type: "json" };
+import { fleetMigrations } from "./migrations";
 
 // Public values.
 export { jobRecordType, truckRecordType } from "./app";
 export { fleetMigrations } from "./migrations";
 
 /** The module's id, which namespaces its record types, permission objects, grants and profiles. */
-const FLEET = "acme.fleet";
+const FLEET = manifest.id;
 
 /**
  * The fleet: trucks and the jobs drivers drive, in the module's own tables, which screens list and
@@ -37,9 +40,9 @@ const FLEET = "acme.fleet";
  */
 export const fleetModule = defineModule({
   id: FLEET,
-  version: "0.1.0",
-  sdkRange: SDK_VERSION,
-  dependsOn: [],
+  version: manifest.version,
+  sdkRange: manifest.sdk,
+  dependsOn: manifest.dependsOn,
   create: ({
     orm,
     employees,
@@ -62,6 +65,9 @@ export const fleetModule = defineModule({
     pages: [boardPage, jobPage, reassignPage, journeyPage, serviceRequestPage],
   }),
 });
+
+/** The package's server entry: the module and its migrations, as a server composes them. */
+export default { definition: fleetModule, migrations: fleetMigrations };
 
 const FLEET_PERMISSIONS: ModulePermissions = {
   grants: {
