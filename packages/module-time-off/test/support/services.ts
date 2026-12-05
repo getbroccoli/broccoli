@@ -5,7 +5,7 @@ import {
   finishSelfHostedSetup as coreFinishSelfHostedSetup,
   importServices as coreImportServices,
   type ModuleTestParts,
-  type SetupChoices,
+  type SetupFinish,
   systemService as coreSystemService,
 } from "@broccoli/api/testing";
 
@@ -47,6 +47,6 @@ export function demoService(orm: Orm) {
 }
 
 /** Finishes the account step with the real owner and import operations, turning time off on as chosen. */
-export function finishSelfHostedSetup(orm: Orm, choices: Partial<SetupChoices> = {}) {
+export function finishSelfHostedSetup(orm: Orm, choices: Partial<SetupFinish> = {}) {
   return coreFinishSelfHostedSetup(orm, choices, timeOffModuleParts(orm));
 }
