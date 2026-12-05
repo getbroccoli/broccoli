@@ -9,6 +9,7 @@ import {
   expect,
   sandboxTest as test,
   SYSTEM,
+  user,
 } from "#test/support";
 import { createSandboxService, createSlotControlService } from "../app";
 import { sandboxRuns } from "../db";
@@ -96,6 +97,18 @@ test("the owner sees every stored sandbox newest first with only its public fiel
   expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, second.runId))).toEqual(
     before,
   );
+});
+
+test("a creator without a name is listed by email", async ({ live, orm }) => {
+  const { userId, email } = live.owner.user!;
+  await orm.update(user).set({ name: "" }).where(eq(user.id, userId));
+  const { sandboxId } = await live.service.start(live.owner, people);
+
+  const { items } = await live.service.overview(live.owner, liveOrigin);
+  const stored = await live.service.read(live.owner, sandboxId);
+
+  expect(items[0]?.createdBy).toBe(email);
+  expect(stored.createdBy).toBe(email);
 });
 
 test("reading or stopping a missing sandbox reports the same missing record", async ({ live }) => {

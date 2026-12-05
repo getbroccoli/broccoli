@@ -9,10 +9,11 @@ import { sandboxes } from "./sandboxesTable";
 export type StoredSandbox = typeof sandboxes.$inferSelect;
 export type StoredSandboxRun = typeof sandboxRuns.$inferSelect;
 
-/** A sandbox with its creator's name and its latest run, for the owner's list. */
+/** A sandbox with its creator's name and email and its latest run, for the owner's list. */
 export interface ListedSandbox {
   sandbox: StoredSandbox;
   creatorName: string | null;
+  creatorEmail: string | null;
   latestRun: StoredSandboxRun | null;
 }
 
@@ -164,7 +165,7 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
 
 async function listed(orm: Orm, where?: SQL): Promise<ListedSandbox[]> {
   const rows = await orm
-    .select({ sandbox: sandboxes, creatorName: user.name })
+    .select({ sandbox: sandboxes, creatorName: user.name, creatorEmail: user.email })
     .from(sandboxes)
     .leftJoin(user, eq(user.id, sandboxes.createdBy))
     .where(where)

@@ -21,7 +21,7 @@ export interface SandboxSummary {
   slot: SandboxSlot;
   startingData: StartingData;
   release: string;
-  /** The name of the person who created it, themselves or through their agent. */
+  /** Who created it, themselves or through their agent: their name, or their email when they have none. */
   createdBy: string;
   createdByAgent: boolean;
   lastUsedAt: Date;
@@ -35,14 +35,19 @@ export interface SandboxSummary {
 }
 
 /** A listed sandbox without its secrets, as the owner sees it. */
-export function summaryOf({ sandbox, creatorName, latestRun }: ListedSandbox): SandboxSummary {
+export function summaryOf({
+  sandbox,
+  creatorName,
+  creatorEmail,
+  latestRun,
+}: ListedSandbox): SandboxSummary {
   return {
     id: sandbox.id,
     name: sandbox.name,
     slot: sandbox.slot,
     startingData: sandbox.startingData,
     release: sandbox.build.release,
-    createdBy: creatorName ?? "",
+    createdBy: creatorName || (creatorEmail ?? ""),
     // Only agents start sandboxes in the agent slot.
     createdByAgent: sandbox.slot === "AGENT",
     lastUsedAt: sandbox.lastUsedAt,

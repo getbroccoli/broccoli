@@ -11,7 +11,7 @@ import { NewSandboxDialog } from "./NewSandboxDialog";
 import { SandboxTable } from "./SandboxTable";
 import { sandboxState } from "./sandboxText";
 
-/** How often the list reloads while a sandbox starts, or while the dialog waits for a free slot. */
+/** How often the list reloads while a sandbox starts, or while the dialog shows the slot's state. */
 const POLL_MS = 2_000;
 
 /** Settings › Sandboxes: the release live runs, and every sandbox with its state; the owner only. */
@@ -23,11 +23,9 @@ export function SandboxSettings() {
   const overview = data?.sandboxes;
   const liveRelease = overview && t("sandboxes.release", { release: overview.release });
   const peopleSlot = overview?.slots.find(({ slot }) => slot === "PEOPLE");
-  // Runs start and runners connect outside the page: poll while the owner waits for either.
-  const waiting = Boolean(
-    overview?.items.some(({ run }) => sandboxState(run) === "starting") ||
-    (creating && peopleSlot && peopleSlot.readout !== "SLOT_FREE"),
-  );
+  // Runs start and runners come and go outside the page: poll while the owner watches either.
+  const waiting =
+    creating || Boolean(overview?.items.some(({ run }) => sandboxState(run) === "starting"));
   useEffect(() => {
     if (!waiting) return;
     startPolling(POLL_MS);
