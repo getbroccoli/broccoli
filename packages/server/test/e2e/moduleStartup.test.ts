@@ -166,6 +166,27 @@ it("refuses two modules that share one journal table", async () => {
   expect(await journalTable(url, migrations.table)).toBeNull();
 });
 
+it("refuses two modules whose journal tables Postgres names alike", async () => {
+  const { url } = await emptyDatabase();
+  const { employeeLookup, employeeSummary } = employeeModules();
+  const folder = new URL(".", import.meta.url);
+  const prefix = "j".repeat(63);
+  const first = prefix + "a";
+  const second = prefix + "b";
+
+  const startup = startWith(url, [
+    { definition: employeeLookup, migrations: { folder, table: first } },
+    { definition: { ...employeeSummary, dependsOn: [] }, migrations: { folder, table: second } },
+  ]);
+
+  await expect(startup).rejects.toEqual(
+    new Error(
+      `Module employeeSummary records its migrations in ${second}, which module employeeLookup already uses.`,
+    ),
+  );
+  expect(await journalTable(url, first)).toBeNull();
+});
+
 async function journalTable(url: string, table: string) {
   const database = connectDatabase(url, createLogger("silent"));
   try {
