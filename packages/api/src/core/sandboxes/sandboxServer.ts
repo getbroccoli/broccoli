@@ -7,7 +7,7 @@ import type { SandboxDeployment } from "../env";
 import { sandboxSignInPlugin } from "./betterAuth";
 import { capturedMailRepository } from "./db";
 import { childMailReadout } from "./http";
-import { SANDBOX_COOKIE_PREFIX } from "./domain";
+import { sandboxCookiePrefix } from "./domain";
 
 export interface SandboxServerOptions {
   deployment: SandboxDeployment;
@@ -24,12 +24,13 @@ export interface SandboxServerOptions {
 }
 
 /**
- * Wires a sandbox: no setup and no password, only one-time tickets from live, under cookie names of
- * its own. Browsers reach it through live's slot port, so its origin comes from each request. Its
- * captured mail is served only to its runner, under the readout token.
+ * Wires a sandbox: no setup and no password, only one-time tickets from live, under its run's own
+ * cookie names. On its own HTTPS host its origin is fixed and its cookies are `__Host-` and Strict;
+ * on the slot port its origin comes from each request. Its captured mail is served only to its
+ * runner, under the readout token.
  */
 export function sandboxServer({
-  deployment: { sandboxId, runId, readoutToken },
+  deployment: { sandboxId, runId, readoutToken, slot, publicUrl },
   transact,
   sandboxKey,
   plugins,
@@ -40,8 +41,10 @@ export function sandboxServer({
     auth: fixedAuth(
       createBetterAuth({
         ...options,
+        publicUrl,
         passwordSignIn: false,
-        cookiePrefix: SANDBOX_COOKIE_PREFIX,
+        cookiePrefix: sandboxCookiePrefix(slot, runId, publicUrl !== undefined),
+        strictHostCookies: publicUrl !== undefined,
         plugins: [
           sandboxSignInPlugin({ transact, run: { sandboxId, runId }, sandboxKey, clock }),
           ...plugins,
@@ -52,6 +55,9 @@ export function sandboxServer({
       token: readoutToken,
       listMail: (query) => capturedMailRepository(transact).listForRun(runId, query),
     }),
-    publicOrigin: (request) => Promise.resolve(`${request.protocol}://${request.host}`),
+    publicOrigin: (request) =>
+      Promise.resolve(
+        publicUrl ? new URL(publicUrl).origin : `${request.protocol}://${request.host}`,
+      ),
   };
 }

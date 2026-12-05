@@ -11,6 +11,7 @@ import {
   sandboxHost,
   sandboxRows,
   sandboxSignIn,
+  sessionCookieOf,
   signSandboxTicket,
   startFakeResend,
   TestSeed,
@@ -229,4 +230,44 @@ test("the child pages all 50 maximum-sized mails without exceeding the wire limi
     before = page.nextBefore;
   } while (before !== null);
   expect(received).toEqual(ids.map((row) => row.id));
+});
+
+test("serves 30 concurrent employee details requests within the sandbox role's connection limit", async ({
+  live,
+  prepared,
+}) => {
+  const host = await sandboxHost(live, prepared);
+  const ticket = signSandboxTicket(
+    { ...prepared, userId: live.owner.user!.userId },
+    host.sandboxKey,
+    new Date(),
+  );
+  const signedIn = await sandboxSignIn(host.url, ticket);
+  expect(signedIn.status).toBe(303);
+  const cookie = sessionCookieOf(signedIn);
+  expect(cookie).toBeDefined();
+  const [employee] = await sandboxRows<{
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  }>(
+    host.databaseUrl,
+    'select id, first_name as "firstName", last_name as "lastName", email from employees where is_demo order by id limit 1',
+  );
+  expect(employee).toBeDefined();
+  const query = `{ employee(id:"${employee!.id}") {
+    id firstName lastName email jobTitle startDate managerId avatarUrl permissionProfiles canActAs
+    manager { id firstName lastName } location { id name }
+    signInStatus { state isWorkspaceOwner expiresAt notSent emailHasAccount canBeInvited }
+    access { canDelete editableFields }
+    fields { field { id label type options { id label active } } valueJson }
+    employmentTerms { periods { termsId termsName startDate endDate } }
+  } }`;
+  const answers = await Promise.all(
+    Array.from({ length: 30 }, () => sandboxGraphql(host.url, query, cookie)),
+  );
+  for (const answer of answers) {
+    expect(answer).toEqual({ data: { employee: expect.objectContaining(employee!) as unknown } });
+  }
 });

@@ -14,12 +14,14 @@ import {
 } from "../db";
 import {
   buildDigest,
+  runOrigin,
+  SANDBOX_DATABASE_SIZE_LIMIT,
+  SANDBOX_SLOTS,
   type SandboxBuild,
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxSlot,
   signSandboxTicket,
-  slotOrigin,
   type StartingData,
 } from "../domain";
 import type { PrepareLauncher, SandboxDatabases } from "../ports";
@@ -50,6 +52,8 @@ export interface SandboxService {
   prepareRun(ctx: SecurityContext, runId: string): Promise<void>;
   /** Job `sandboxes.endLogin`; system context only. */
   endLogin(ctx: SecurityContext, sandboxId: string): Promise<void>;
+  /** Job `sandboxes.checkSizes`: ends each released run whose database is above the limit; system only. */
+  checkSizes(ctx: SecurityContext): Promise<void>;
 }
 
 export function createSandboxService({
@@ -61,6 +65,8 @@ export function createSandboxService({
   release,
   databases,
   prepareLauncher,
+  runUrl,
+  sizeLimit = SANDBOX_DATABASE_SIZE_LIMIT,
   clock = () => new Date(),
 }: {
   orm: Orm;
@@ -72,6 +78,10 @@ export function createSandboxService({
   release: string;
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
+  /** The agent slot's run URL, `https://*.<parent>`; unset opens runs on the slot port. */
+  runUrl?: string;
+  /** The most a sandbox database may hold; tests pass a small one. */
+  sizeLimit?: number;
   /** Now; tests pass their own. */
   clock?: () => Date;
 }): SandboxService {
@@ -84,6 +94,7 @@ export function createSandboxService({
     logger,
     clock,
     endRun,
+    sizeLimit,
   });
 
   return {
@@ -130,7 +141,9 @@ export function createSandboxService({
         readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
         clock(),
       );
-      return { url: `${slotOrigin(await liveOrigin(), run.slot)}/sign-in#${ticket}` };
+      return {
+        url: `${runOrigin({ id: run.id, slot: run.slot }, await liveOrigin(), runUrl)}/sign-in#${ticket}`,
+      };
     },
 
     end: async (ctx, { runId, reason }) => {
@@ -148,7 +161,7 @@ export function createSandboxService({
       return {
         state: run.state,
         endReason: run.endReason,
-        slotUrl: slotOrigin(await liveOrigin(), run.slot),
+        slotUrl: runOrigin({ id: run.id, slot: run.slot }, await liveOrigin(), runUrl),
       };
     },
 
@@ -160,6 +173,24 @@ export function createSandboxService({
     endLogin: async (ctx, sandboxId) => {
       ctx.requireSystem();
       await preparation.endLogin(sandboxId);
+    },
+
+    async checkSizes(ctx) {
+      ctx.requireSystem();
+      const runs = sandboxRepository(orm);
+      for (const slot of SANDBOX_SLOTS) {
+        const run = await runs.findSlotRun(slot);
+        // A preparing run's database is being built; prepare checks it.
+        if (!run || run.state === "PREPARING") continue;
+        const sizeBytes = await databases.sizeBytes(run.sandboxId);
+        if (sizeBytes !== null && sizeBytes > sizeLimit) {
+          logger.warn(
+            { runId: run.id, sandboxId: run.sandboxId, sizeBytes, limitBytes: sizeLimit },
+            "Sandbox database above its size limit",
+          );
+          await endRun(run.id, "FAILED", ["RELEASING", "READY"]);
+        }
+      }
     },
   };
 }

@@ -32,60 +32,66 @@ sandboxTest(
   },
 );
 
-test("writes a private run key and starts a ready child with only its run environment", async ({
-  prepared,
-  live,
-}) => {
-  const slot = await runnerSlot(live);
-  let childEnv: Record<string, string> = {};
-  let sandboxKey = "";
-  await slot.start({
-    control: {
-      ...slot.control,
-      send: async (request) => {
-        const response = await slot.control.send(request);
-        if (request.path === "/v1/run/secrets" && response.status === 200)
-          sandboxKey = (response.body as { sandboxKey: string }).sandboxKey;
-        return response;
+test.for([false, true])(
+  "writes a private key and passes only the run environment (dedicated host %s)",
+  async (dedicated, { prepared, live }) => {
+    const slot = await runnerSlot(live, dedicated);
+    let childEnv: Record<string, string> = {};
+    let sandboxKey = "";
+    await slot.start({
+      control: {
+        ...slot.control,
+        send: async (request) => {
+          const response = await slot.control.send(request);
+          if (request.path === "/v1/run/secrets" && response.status === 200)
+            sandboxKey = (response.body as { sandboxKey: string }).sandboxKey;
+          return response;
+        },
       },
-    },
-    launcher: {
-      ...slot.launcher,
-      start: (env, cwd) => {
-        childEnv = env;
-        return slot.launcher.start(env, cwd);
+      launcher: {
+        ...slot.launcher,
+        start: (env, cwd) => {
+          childEnv = env;
+          return slot.launcher.start(env, cwd);
+        },
       },
-    },
-  });
-  await waitForRun(live, prepared.runId, "READY");
-  const folder = join(slot.runsFolder, prepared.runId);
-  const key = join(folder, "secrets", "encryption-key");
-  expect((await stat(key)).mode & 0o777).toBe(0o600);
-  expect((await stat(slot.ingress)).mode & 0o777).toBe(0o660);
-  expect((await stat(join(slot.slotFolder, "slot-credential"))).mode & 0o777).toBe(0o640);
-  expect(Object.keys(childEnv).sort()).toEqual(
-    [
-      "BROCCOLI_MODE",
-      "SANDBOX_ID",
-      "SANDBOX_RUN_ID",
-      "SANDBOX_READOUT_TOKEN",
-      "SANDBOX_NAME",
-      "SANDBOX_RELEASE",
-      "DATABASE_URL",
-      "DATA_DIR",
-      "PORT",
-      "NODE_ENV",
-      "LOG_LEVEL",
-    ].sort(),
-  );
-  expect(childEnv.DATA_DIR).toBe(folder);
-  expect(childEnv.BROCCOLI_MODE).toBe("sandbox");
-  expect(childEnv.SANDBOX_ID).toBe(prepared.sandboxId);
-  expect(childEnv.SANDBOX_RUN_ID).toBe(prepared.runId);
-  expect(Buffer.from(sandboxKey, "base64url").length).toBe(32);
-  expect((await readFile(key, "utf8")).trim() === sandboxKey).toBe(true);
-  expect(await slot.launcher.remaining()).toBeGreaterThan(0);
-});
+    });
+    await waitForRun(live, prepared.runId, "READY");
+    const folder = join(slot.runsFolder, prepared.runId);
+    const key = join(folder, "secrets", "encryption-key");
+    expect((await stat(key)).mode & 0o777).toBe(0o600);
+    expect((await stat(slot.ingress)).mode & 0o777).toBe(0o660);
+    expect((await stat(join(slot.slotFolder, "slot-credential"))).mode & 0o777).toBe(0o640);
+    expect(Object.keys(childEnv).sort()).toEqual(
+      [
+        "BROCCOLI_MODE",
+        "SANDBOX_ID",
+        "SANDBOX_RUN_ID",
+        "SANDBOX_SLOT",
+        ...(dedicated ? ["SANDBOX_PUBLIC_URL"] : []),
+        "SANDBOX_READOUT_TOKEN",
+        "SANDBOX_NAME",
+        "SANDBOX_RELEASE",
+        "DATABASE_URL",
+        "DATA_DIR",
+        "PORT",
+        "NODE_ENV",
+        "LOG_LEVEL",
+      ].sort(),
+    );
+    expect(childEnv.DATA_DIR).toBe(folder);
+    expect(childEnv.BROCCOLI_MODE).toBe("sandbox");
+    expect(childEnv.SANDBOX_SLOT).toBe("AGENT");
+    expect(childEnv.SANDBOX_PUBLIC_URL).toBe(
+      dedicated ? `https://${prepared.runId}.runs.test` : undefined,
+    );
+    expect(childEnv.SANDBOX_ID).toBe(prepared.sandboxId);
+    expect(childEnv.SANDBOX_RUN_ID).toBe(prepared.runId);
+    expect(Buffer.from(sandboxKey, "base64url").length).toBe(32);
+    expect((await readFile(key, "utf8")).trim() === sandboxKey).toBe(true);
+    expect(await slot.launcher.remaining()).toBeGreaterThan(0);
+  },
+);
 
 test("a child that cannot start fails its run and leaves no run folder", async ({
   live,

@@ -75,7 +75,15 @@ export async function prepareSandbox({
 function sandboxSettings(release: string, modules: readonly OptionalModule[]): ModuleSettings {
   return {
     // Only its mode and release matter here.
-    deployment: { mode: "sandbox", sandboxId: "", runId: "", readoutToken: "", name: "", release },
+    deployment: {
+      mode: "sandbox",
+      sandboxId: "",
+      runId: "",
+      readoutToken: "",
+      name: "",
+      release,
+      slot: "AGENT",
+    },
     brandLookupUrl: null,
     slack: null,
     openRouter: { url: UNREACHED, key: null },

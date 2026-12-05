@@ -235,9 +235,10 @@ export { createLogger } from "../../src/core/logger";
 export { connectDatabase } from "../../src/core/db";
 export { startServer, type RunningServer } from "../../src/core/server";
 export { assembleProfiles } from "../../src/core/security";
-export { demoSandbox, sandboxTest, testSandboxDatabases } from "./sandboxes";
+export { demoSandbox, nextSandboxRun, sandboxTest, testSandboxDatabases } from "./sandboxes";
 export {
   createProcessPrepareLauncher,
+  createSlotControlService,
   createSandboxService,
   readRunnerHealth,
   startSlotControl,

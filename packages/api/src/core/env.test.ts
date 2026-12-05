@@ -10,6 +10,7 @@ const MANAGED = {
 };
 
 const sandboxSettings = {
+  SANDBOX_SLOT: "AGENT",
   SANDBOX_ID: "a0023842-25ff-4ad0-b39c-f393a7ab378b",
   SANDBOX_RUN_ID: "bbaf6155-ccc6-4954-aaca-fc864ca164c8",
   SANDBOX_READOUT_TOKEN: "sandbox-readout-test-token",
@@ -21,6 +22,7 @@ it("reads the sandbox run and disables external integrations", () => {
   expect(loadEnv(sandboxEnv)).toMatchObject({
     deployment: {
       mode: "sandbox",
+      slot: "AGENT",
       sandboxId: sandboxSettings.SANDBOX_ID,
       runId: sandboxSettings.SANDBOX_RUN_ID,
       readoutToken: sandboxSettings.SANDBOX_READOUT_TOKEN,
@@ -170,4 +172,56 @@ it("refuses an accounts URL with a path", () => {
       MANAGED_ACCOUNTS_URL: "https://accounts.example.com/x",
     }),
   ).toThrow(/MANAGED_ACCOUNTS_URL/);
+});
+
+it("names the agent run URL and its site problem at startup", () => {
+  const read = () =>
+    loadEnv({
+      ...DATABASE,
+      SELF_HOSTED_AGENT_SANDBOX_RUN_URL: "https://*.example.com",
+      SELF_HOSTED_PUBLIC_URL: "https://live.example",
+    });
+  expect(read).toThrow("SELF_HOSTED_AGENT_SANDBOX_RUN_URL");
+  expect(read).toThrow("example.com isn't a private public suffix");
+});
+
+it("stores the normalized wildcard in self-hosted mode", () => {
+  expect(
+    loadEnv({
+      ...DATABASE,
+      SELF_HOSTED_PUBLIC_URL: "https://live.test",
+      SELF_HOSTED_AGENT_SANDBOX_RUN_URL: "https://*.PAGES.DEV:443/",
+    }).deployment,
+  ).toMatchObject({ agentSandboxRunUrl: "https://*.pages.dev" });
+});
+
+it.each([MANAGED, sandboxEnv])("restricts the wildcard to self-hosted mode", (env) => {
+  expect(() =>
+    loadEnv({ ...env, SELF_HOSTED_AGENT_SANDBOX_RUN_URL: "https://*.pages.dev" }),
+  ).toThrow("Only for BROCCOLI_MODE=self_hosted");
+});
+
+it.each([DATABASE, MANAGED])("restricts the sandbox public URL to sandbox mode", (env) => {
+  expect(() => loadEnv({ ...env, SANDBOX_PUBLIC_URL: "https://current.runs.test" })).toThrow(
+    "Only for BROCCOLI_MODE=sandbox",
+  );
+});
+
+it("requires HTTPS for the sandbox public URL", () => {
+  expect(() => loadEnv({ ...sandboxEnv, SANDBOX_PUBLIC_URL: "http://current.runs.test" })).toThrow(
+    "SANDBOX_PUBLIC_URL",
+  );
+});
+
+it("refuses a sandbox public URL with a path", () => {
+  const read = () =>
+    loadEnv({ ...sandboxEnv, SANDBOX_PUBLIC_URL: "https://current.runs.test/prefix" });
+  expect(read).toThrow("SANDBOX_PUBLIC_URL");
+  expect(read).toThrow("Must be an https origin without a path");
+});
+
+it("stores the sandbox public origin without a trailing slash", () => {
+  expect(
+    loadEnv({ ...sandboxEnv, SANDBOX_PUBLIC_URL: "https://current.runs.test/" }).deployment,
+  ).toMatchObject({ publicUrl: "https://current.runs.test" });
 });

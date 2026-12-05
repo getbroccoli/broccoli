@@ -24,6 +24,8 @@ interface PreparationDependencies {
   logger: Logger;
   clock: () => Date;
   endRun: EndRun;
+  /** The most a sandbox database may hold, and the room a new one needs. */
+  sizeLimit: number;
 }
 
 export function createSandboxPreparation(
@@ -63,7 +65,11 @@ export function createSandboxPreparation(
 async function prepare(dependencies: PreparationDependencies, runId: string): Promise<void> {
   const { databases, prepareLauncher, logger, endRun } = dependencies;
   const opened = await openDatabase(dependencies, runId);
-  if (!opened) {
+  if (opened === null) {
+    return;
+  }
+  if (opened === "OVER_SIZE_LIMIT") {
+    await endRun(runId, "FAILED", ["PREPARING"]);
     return;
   }
   const { sandbox, password } = opened;
@@ -83,9 +89,11 @@ async function prepare(dependencies: PreparationDependencies, runId: string): Pr
 
 /**
  * Under the sandbox lock: rebuilds an unprepared database, or reopens a prepared one, with a fresh
- * password. Null when the run no longer waits for prepare.
+ * password. Null when the run no longer waits for prepare; `OVER_SIZE_LIMIT` when the server has
+ * no room for a new database, or the prepared one is above the limit.
  */
-function openDatabase({ transact, databases, secretBox }: PreparationDependencies, runId: string) {
+function openDatabase(dependencies: PreparationDependencies, runId: string) {
+  const { transact, databases, secretBox, logger, sizeLimit } = dependencies;
   return transact(async (tx) => {
     const runs = sandboxRepository(tx);
     const run = await runs.findRun(runId);
@@ -97,6 +105,22 @@ function openDatabase({ transact, databases, secretBox }: PreparationDependencie
     const current = await runs.findRun(runId);
     if (!sandbox || !current || current.endedAt || current.state !== "PREPARING") {
       return null;
+    }
+    const sizes = { runId, sandboxId: sandbox.id, limitBytes: sizeLimit };
+    if (!sandbox.preparedAt) {
+      // A failed attempt's database is rebuilt, so its room counts; a refusal drops nothing.
+      const leftoverBytes = (await databases.sizeBytes(sandbox.id)) ?? 0;
+      const freeBytes = await databases.freeBytes();
+      if (freeBytes + leftoverBytes < sizeLimit) {
+        logger.warn({ ...sizes, freeBytes, leftoverBytes }, "No room for a new sandbox database");
+        return "OVER_SIZE_LIMIT" as const;
+      }
+    } else {
+      const sizeBytes = await databases.sizeBytes(sandbox.id);
+      if (sizeBytes !== null && sizeBytes > sizeLimit) {
+        logger.warn({ ...sizes, sizeBytes }, "Sandbox database above its size limit");
+        return "OVER_SIZE_LIMIT" as const;
+      }
     }
     const password = randomSecret();
     if (!sandbox.preparedAt) {

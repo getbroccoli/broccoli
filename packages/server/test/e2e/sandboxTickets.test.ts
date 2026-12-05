@@ -19,7 +19,7 @@ test("the live owner's link signs in to the sandbox as its owner", async ({ prep
   const response = await sandboxSignIn(host.url, link.hash.slice(1));
   expect(response.status).toBe(303);
   expect(response.headers.get("location")).toBe("/");
-  const cookie = sessionCookie(response);
+  const cookie = sessionCookie(response, prepared.runId);
   expect(await sandboxGraphql(host.url, "{ me { id isOwner } }", cookie)).toEqual({
     data: { me: { id: live.owner.user!.userId, isOwner: true } },
   });
@@ -39,7 +39,13 @@ test("a demo person's ticket signs in as that person", async ({ prepared, live }
   );
   const response = await sandboxSignIn(host.url, ticket);
   expect(response.status).toBe(303);
-  expect(await sandboxGraphql(host.url, "{ me { id isOwner } }", sessionCookie(response))).toEqual({
+  expect(
+    await sandboxGraphql(
+      host.url,
+      "{ me { id isOwner } }",
+      sessionCookie(response, prepared.runId),
+    ),
+  ).toEqual({
     data: { me: { id: person!.user_id, isOwner: false } },
   });
 });
@@ -90,10 +96,36 @@ test.for(["another key", "another run", "a missing user", "an oversized ticket"]
   },
 );
 
-function sessionCookie(response: Response) {
+test("the HTTPS run cookie signs in the owner and is restricted to that host", async ({
+  live,
+  prepared,
+}) => {
+  const publicUrl = `https://${prepared.runId}.pages.dev`;
+  const host = await sandboxHost(live, prepared, { publicUrl });
+  const ticket = signSandboxTicket(
+    { ...prepared, userId: live.owner.user!.userId },
+    host.sandboxKey,
+    new Date(),
+  );
+  const response = await sandboxSignIn(host.url, ticket, publicUrl);
+  expect(response.status).toBe(303);
+  const name = `__Host-broccoli-sandbox-agent-${prepared.runId}.session_token`;
+  const cookies = response.headers.getSetCookie().filter((value) => value.startsWith(name + "="));
+  expect(cookies).toHaveLength(1);
+  const [cookie, ...attributes] = cookies[0]!.split(/;\s*/);
+  expect(attributes.map((value) => value.toLowerCase())).toEqual(
+    expect.arrayContaining(["secure", "httponly", "samesite=strict", "path=/"]),
+  );
+  expect(attributes.some((value) => /^domain=/i.test(value))).toBe(false);
+  expect(await sandboxGraphql(host.url, "{ me { id } }", cookie)).toEqual({
+    data: { me: { id: live.owner.user!.userId } },
+  });
+});
+
+function sessionCookie(response: Response, runId: string) {
   const cookie = response.headers
     .getSetCookie()
-    .find((value) => value.startsWith("broccoli-sandbox.session_token="));
+    .find((value) => value.startsWith(`broccoli-sandbox-agent-${runId}.session_token=`));
   expect(Boolean(cookie)).toBe(true);
   return cookie!.split(";", 1)[0]!;
 }

@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
 import pg from "pg";
 import { sql } from "drizzle-orm";
 
-import { expect, test, testSandboxDatabases } from "#test/support";
+import { expect, sandboxRows, test, testSandboxDatabases } from "#test/support";
+import { createPostgresSandboxDatabases } from "../adapters";
 import { sandboxDatabaseName } from "../domain";
 
 test("creates one login with bounded privileges when creation is repeated", async ({
@@ -70,6 +72,9 @@ test("ending login disables the role and closes its sessions", async ({ orm, dat
     expect((await client.query("select current_user")).rows).toEqual([{ current_user: role }]);
     await databases.endLogin(id);
     await databases.endLogin(id);
+    await expect(
+      sandboxRows(databases.roleUrl(id, "next-password"), "select 1"),
+    ).rejects.toMatchObject({ code: "28000" });
     expect(
       (await orm.execute(sql`select rolcanlogin from pg_roles where rolname=${role}`)).rows,
     ).toEqual([{ rolcanlogin: false }]);
@@ -98,4 +103,18 @@ test("dropping a sandbox twice removes its database and login", async ({ databas
   expect((await orm.execute(sql`select rolname from pg_roles where rolname=${name}`)).rows).toEqual(
     [],
   );
+});
+
+test("reports free bytes on the filesystem holding its data folder", async ({ databaseUrl }) => {
+  const url = new URL(databaseUrl);
+  const databases = createPostgresSandboxDatabases({
+    dataFolder: tmpdir(),
+    server: { host: url.hostname, port: Number(url.port || 5432) },
+    admin: () =>
+      Promise.resolve({
+        user: decodeURIComponent(url.username),
+        password: decodeURIComponent(url.password),
+      }),
+  });
+  expect(await databases.freeBytes()).toBeGreaterThan(0);
 });

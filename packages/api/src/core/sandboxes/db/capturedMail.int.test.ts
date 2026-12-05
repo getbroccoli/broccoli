@@ -167,6 +167,7 @@ test("a sandbox captures mail without constructing a provider or relay transport
       name: "Demo",
       release: "1.0",
       readoutToken: "test-readout-token",
+      slot: "AGENT",
     },
     mail: external,
     resendApiUrl: "http://127.0.0.1:9",

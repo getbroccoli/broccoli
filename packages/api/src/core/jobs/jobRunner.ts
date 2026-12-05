@@ -16,6 +16,9 @@ export interface JobRunner {
   stop(): Promise<void>;
 }
 
+/** The job runner's own connections to the database. */
+export const JOB_RUNNER_CONNECTIONS = 2;
+
 export function createJobRunner(
   databaseUrl: string,
   logger: Logger,
@@ -26,7 +29,7 @@ export function createJobRunner(
 ): JobRunner {
   const boss = new PgBoss({
     connectionString: databaseUrl,
-    max: 2,
+    max: JOB_RUNNER_CONNECTIONS,
     schedule: true,
     cronMonitorIntervalSeconds,
   });

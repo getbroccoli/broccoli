@@ -29,5 +29,14 @@ export function sandboxJobs({
         return Promise.resolve();
       },
     },
+    "sandboxes.checkSizes": {
+      // Every minute: a database above its limit ends its run soon after.
+      schedule: { cron: "* * * * *", timeZone: "UTC", payload: {} },
+      run: () => sandboxes.checkSizes(PrincipalSecurityContext.system()),
+      onFailed: () => {
+        logger.error("Sandbox sizes not checked: every attempt failed");
+        return Promise.resolve();
+      },
+    },
   };
 }

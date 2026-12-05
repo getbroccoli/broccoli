@@ -1,7 +1,3 @@
-/** The slots a sandbox runs in: one for agents, one for people (not available yet). */
-export const SANDBOX_SLOTS = ["AGENT", "PEOPLE"] as const;
-export type SandboxSlot = (typeof SANDBOX_SLOTS)[number];
-
 /** What a new sandbox's database starts with; only demo data exists so far. */
 export const STARTING_DATA = [
   "DEMO_DATA",
@@ -33,3 +29,12 @@ export interface SandboxBuild {
   release: string;
   packages: readonly string[];
 }
+
+/**
+ * The most a sandbox database may hold, and the free room on the sandbox server a new one needs:
+ * a run above it ends, and a sandbox above it doesn't start again.
+ */
+/** Few connections per sandbox role: one child and its job runner need only a handful. */
+export const SANDBOX_ROLE_CONNECTION_LIMIT = 10;
+
+export const SANDBOX_DATABASE_SIZE_LIMIT = 1024 ** 3;

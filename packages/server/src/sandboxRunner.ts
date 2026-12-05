@@ -1,10 +1,12 @@
 // The trusted parent of a sandbox slot, run as root in its own container: `agent` runs the agent
 // slot, `health` answers its Compose healthcheck.
+import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
   createLogger,
+  importMapHash,
   readRunnerHealth,
   startSlotRunner,
   uidChildLauncher,
@@ -27,7 +29,23 @@ if (command === "health") {
 } else if (command === "agent") {
   const slotFolder = join(SLOTS_FOLDER, command);
   const logger = createLogger("info");
+  // The runner's own copy of the web shell, never the child's; without exactly one import map it
+  // stops before it claims a run.
+  const shellHash = await readFile(join(process.env.WEB_DIR ?? "", "index.html"), "utf8")
+    .then(importMapHash)
+    .catch((error: unknown) => {
+      logger.fatal(
+        {
+          file: "index.html",
+          code: (error as NodeJS.ErrnoException).code ?? "NO_SINGLE_IMPORT_MAP",
+        },
+        "Runner stopped: the web shell can't be read or lacks exactly one import map",
+      );
+      process.exit(1);
+    });
   const runner = await startSlotRunner({
+    slot: "AGENT",
+    importMapHash: shellHash,
     slotFolder,
     runsFolder: join(RUNNER_FOLDER, "runs"),
     statusFile: STATUS_FILE,
