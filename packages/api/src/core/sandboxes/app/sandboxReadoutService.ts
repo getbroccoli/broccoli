@@ -8,13 +8,14 @@ import { sandboxRepository, type StoredSandboxRun } from "../db";
 import {
   type CapturedMail,
   inertText,
+  LOG_LEVELS,
   type LogEntry,
   type LogPage,
   logPageSchema,
   type LogQuery,
   logQueryParams,
   type MailPage,
-  mailPageSchema,
+  mailPageAfter,
   type MailQuery,
   mailQueryParams,
   MAX_LOG_ENTRIES_PER_READ,
@@ -74,15 +75,18 @@ export function createSandboxReadoutService({
     schema: z.ZodType<Page>,
   ): Promise<Page> => {
     const { run, transport } = await readableRun(ctx, runId, { orm, readouts });
-    const reply = await transport.get(`/v1/runs/${runId}/${path}`).catch(() => null);
+    const reply = await transport.get(`/v1/runs/${run.id}/${path}`).catch(() => null);
     // Rechecked once the runner answered: a run whose end has committed by now releases no page,
     // and a failed read says the run ended rather than blaming the slot.
-    const now = await sandboxRepository(orm).findRun(runId);
+    const now = await sandboxRepository(orm).findRun(run.id);
     if (!now || now.endedAt || now.state !== "READY") throw new SandboxReadoutRefused("RUN_ENDED");
     const page = reply?.status === 200 ? schema.safeParse(reply.body) : null;
     if (!page?.success) {
       const refusal = reply?.status === 404 ? "RUN_NOT_SERVED" : "SLOT_UNREACHABLE";
-      logger.warn({ runId: run.id, reason: refusal }, "Sandbox readout unavailable");
+      logger.warn(
+        { runId: run.id, reason: refusal, status: reply?.status ?? null },
+        "Sandbox readout unavailable",
+      );
       throw new SandboxReadoutRefused(refusal);
     }
     return page.data;
@@ -94,6 +98,9 @@ export function createSandboxReadoutService({
       requireLimit(query.limit, MAX_LOG_ENTRIES_PER_READ);
       if (query.before !== null && !(Number.isInteger(query.before) && query.before > 0)) {
         throw invalidInput([{ field: "before", code: "invalid" }]);
+      }
+      if (query.minLevel !== null && !Object.hasOwn(LOG_LEVELS, query.minLevel)) {
+        throw invalidInput([{ field: "minLevel", code: "invalid" }]);
       }
       const page = await readPage(
         ctx,
@@ -114,7 +121,7 @@ export function createSandboxReadoutService({
         ctx,
         runId,
         `mail?${mailQueryParams(query).toString()}`,
-        mailPageSchema,
+        mailPageAfter(query.before),
       );
       return { ...page, mail: page.mail.map(inertMail) };
     },
@@ -125,8 +132,10 @@ const REFUSALS: Record<SandboxReadoutRefusal, [ApplicationError["code"], string]
   RUN_ENDED: ["CONFLICT", "This sandbox run has ended."],
   RUN_NOT_READY: ["CONFLICT", "This sandbox run isn't ready yet."],
   RUN_NOT_SERVED: ["CONFLICT", "The sandbox slot isn't serving this run."],
-  SLOT_UNREACHABLE: ["UNAVAILABLE", "The sandbox slot can't be reached; try again shortly."],
+  SLOT_UNREACHABLE: ["UNAVAILABLE", "The sandbox slot can't serve this read; try again shortly."],
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function requireReader(ctx: SecurityContext): void {
   ctx.requireOwnIdentity();
@@ -148,7 +157,8 @@ async function readableRun(
   runId: string,
   { orm, readouts }: { orm: Orm; readouts: SlotReadouts },
 ): Promise<{ run: StoredSandboxRun; transport: ReadoutTransport }> {
-  const run = await sandboxRepository(orm).findRun(runId);
+  // A malformed id would fail Postgres's uuid cast; it names no run either.
+  const run = UUID.test(runId) ? await sandboxRepository(orm).findRun(runId) : null;
   const transport = run ? readouts.transportFor(run.slot) : null;
   if (!run || !transport || !isBoundTo(ctx, run)) {
     throw new ApplicationError("NOT_FOUND", "This sandbox run doesn't exist.");

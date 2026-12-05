@@ -81,6 +81,8 @@ export function captureMailFor(
   };
 }
 
+const newestCaptureTime = sql`greatest(clock_timestamp(), (select max(captured_at) + interval '1 microsecond' from ${sandboxCapturedMail}))`;
+
 /** Serializes captures in one sandbox database; any fixed key works, as only captures take it. */
 const CAPTURE_LOCK_KEY = "broccoli.sandbox.captured_mail";
 
@@ -93,8 +95,9 @@ export function capturedMailRepository(transact: Transact): CapturedMailReposito
         await db.execute(sql`select pg_advisory_xact_lock(hashtext(${CAPTURE_LOCK_KEY}))`);
         const [inserted] = await db
           .insert(sandboxCapturedMail)
-          // The clock after the lock, so newer captures order after older ones.
-          .values({ id: randomUUID(), runId, ...row, capturedAt: sql`clock_timestamp()` })
+          // The clock after the lock, and never behind the newest mail even if the clock steps
+          // back, so a capture is always the newest and survives the trim below.
+          .values({ id: randomUUID(), runId, ...row, capturedAt: newestCaptureTime })
           .onConflictDoNothing({ target: sandboxCapturedMail.idempotencyKey })
           .returning({ id: sandboxCapturedMail.id });
         const id = inserted?.id ?? (await keptId(tx, row.idempotencyKey));

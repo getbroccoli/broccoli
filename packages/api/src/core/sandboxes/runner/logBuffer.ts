@@ -149,7 +149,10 @@ const LABELS_BY_NUMBER = new Map<number, LogLevelLabel>(
   Object.entries(LOG_LEVELS).map(([label, number]) => [number, label as LogLevelLabel]),
 );
 
-/** Pino's label when the line is a JSON object with a known numeric level. */
+/**
+ * Pino's label when the line is a JSON object with a known numeric level. A line cut at the bound
+ * is no longer JSON, so Pino's leading `{"level":<n>` still names its level.
+ */
 function levelOf(text: string): LogLevelLabel | null {
   if (!text.startsWith("{")) return null;
   try {
@@ -157,9 +160,12 @@ function levelOf(text: string): LogLevelLabel | null {
     const level = (parsed as { level?: unknown } | null)?.level;
     return typeof level === "number" ? (LABELS_BY_NUMBER.get(level) ?? null) : null;
   } catch {
-    return null;
+    const leading = PINO_LEVEL_PREFIX.exec(text);
+    return leading ? (LABELS_BY_NUMBER.get(Number(leading[1])) ?? null) : null;
   }
 }
+
+const PINO_LEVEL_PREFIX = /^\{"level":(\d+)[,}]/;
 
 /** An entry without a level always matches; otherwise its level is `minLevel` or above. */
 function atLeast(level: LogLevelLabel | null, minLevel: LogLevelLabel | null): boolean {

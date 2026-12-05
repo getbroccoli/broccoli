@@ -15,6 +15,7 @@ export {
   logPageSchema,
   logQueryParams,
   mailCursor,
+  mailPageAfter,
   mailPageSchema,
   mailQueryParams,
   MAX_CAPTURED_NAME_CHARS,

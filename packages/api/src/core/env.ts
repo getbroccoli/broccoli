@@ -44,7 +44,7 @@ export interface SandboxDeployment {
   mode: "sandbox";
   sandboxId: string;
   runId: string;
-  /** Guards the child's loopback mail readout so only its runner parent reads it; grants nothing. */
+  /** The bearer token of the child's loopback mail readout, which only its runner holds; it grants nothing else. */
   readoutToken: string;
   name: string;
   /** The release this sandbox runs, shown on its banner. */

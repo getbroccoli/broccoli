@@ -16,6 +16,7 @@ import {
   unixSocketReadoutTransport,
 } from "#test/support";
 import { sandboxRuns } from "../db";
+import { mailCursor, type LogLevelLabel } from "../domain";
 import type { ReadoutTransport } from "../ports";
 import { createSandboxReadoutService } from "./sandboxReadoutService";
 
@@ -126,6 +127,22 @@ test("hides an unknown run before calling its slot", async ({ live }) => {
   expect(calls).toEqual([]);
 });
 
+test("hides a malformed run id before calling its slot", async ({ live }) => {
+  const { service, calls } = recordedReadout(live);
+  await expect(
+    service.readMail(live.owner, { ...read, runId: "not-a-uuid" }),
+  ).rejects.toMatchObject(missing);
+  expect(calls).toEqual([]);
+});
+
+test("reads an uppercase run id through the canonical slot path", async ({ live, runId }) => {
+  const { service, calls } = recordedReadout(live);
+  expect(await service.readMail(live.agent, { ...read, runId: runId.toUpperCase() })).toEqual(
+    mailPage,
+  );
+  expect(calls).toEqual([`/v1/runs/${runId}/mail?limit=${read.limit}`]);
+});
+
 test("refuses an ended run before calling its slot", async ({ live, runId }) => {
   const { service, calls } = recordedReadout(live);
   await live.end(runId);
@@ -185,6 +202,23 @@ test("refuses an out-of-range limit before calling the slot", async ({ live, run
     code: "INVALID_INPUT",
   });
   expect(calls).toEqual([]);
+});
+
+test("refuses an unknown minimum log level before calling the slot", async ({ live, runId }) => {
+  const { service, calls } = recordedReadout(live);
+  await expect(
+    service.readLogs(live.agent, { ...logQuery, runId, minLevel: "warning" as LogLevelLabel }),
+  ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  expect(calls).toEqual([]);
+});
+
+test("refuses a slot mail page that repeats the requested cursor row", async ({ live, runId }) => {
+  const before = mailCursor(captured);
+  const body = { mail: [captured], nextBefore: before };
+  const service = readout(live, { get: () => Promise.resolve({ status: 200, body }) });
+  await expect(service.readMail(live.agent, { ...read, runId, before })).rejects.toMatchObject(
+    unavailable,
+  );
 });
 
 test.for([401, 502, 503, 404])(

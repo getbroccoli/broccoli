@@ -103,8 +103,11 @@ const MAIL_CURSOR =
 /** Whether a UTC timestamp names a real instant: `Date` rolls February 30 or 24:00 over, so its seconds must read back unchanged. */
 function isRealInstant(timestamp: string): boolean {
   const date = new Date(timestamp);
+  // Year 0 parses in JavaScript but not in Postgres.
   return (
-    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 19) === timestamp.slice(0, 19)
+    !timestamp.startsWith("0000") &&
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 19) === timestamp.slice(0, 19)
   );
 }
 
@@ -146,6 +149,14 @@ export const mailPageSchema: z.ZodType<MailPage> = z.strictObject({
   mail: z.array(capturedMailSchema).max(MAX_MAILS_PER_READ),
   nextBefore: mailCursorSchema.nullable(),
 });
+
+/**
+ * A mail page that continues from `before`: rows newest first, all older than `before`, and a
+ * continuation only from its last row, so a caller following `nextBefore` always moves on.
+ */
+export function mailPageAfter(before: string | null): z.ZodType<MailPage> {
+  return mailPageSchema.refine((page) => followsCursor(page, before));
+}
 
 /** Room for a page's `nextBefore`, whose size is known only once the page is cut. */
 const NEXT_BEFORE_ALLOWANCE_BYTES = 256;
@@ -230,4 +241,22 @@ export function logQueryParams({ minLevel, since, before, limit }: LogQuery): UR
 /** The URL query of a mail read, the inverse of `readMailQuery`. */
 export function mailQueryParams({ before, limit }: MailQuery): URLSearchParams {
   return new URLSearchParams({ ...(before === null ? {} : { before }), limit: String(limit) });
+}
+
+function followsCursor({ mail, nextBefore }: MailPage, before: string | null): boolean {
+  const cursors = [...(before === null ? [] : [before]), ...mail.map(mailCursor)];
+  const keys = cursors.map(orderKey);
+  const descending = keys.every((key, i) => key !== null && (i === 0 || key < keys[i - 1]!));
+  const last = mail.at(-1);
+  return (
+    descending && (nextBefore === null || (last !== undefined && nextBefore === mailCursor(last)))
+  );
+}
+
+/** A cursor as text that sorts like its (capturedAt, id), with six fractional digits; null if invalid. */
+function orderKey(cursor: string): string | null {
+  const parsed = readMailCursor(cursor);
+  if (!parsed) return null;
+  const [seconds, fraction = ""] = parsed.capturedAt.slice(0, -1).split(".");
+  return `${seconds}.${fraction.padEnd(6, "0")}_${parsed.id}`;
 }

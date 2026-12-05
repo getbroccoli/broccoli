@@ -135,7 +135,7 @@ function checkJournalTables(
   // The sandbox journal is reserved in every mode, so no package records into a sandbox's own tables.
   const owners = new Map([
     [postgresName(CORE_JOURNAL_TABLE), "core"],
-    [postgresName(SANDBOX_JOURNAL_TABLE), "the sandbox journal"],
+    [postgresName(SANDBOX_JOURNAL_TABLE), "the sandbox journal, reserved in every mode,"],
   ]);
   for (const { definition, migrations } of modules) {
     if (!migrations) continue;

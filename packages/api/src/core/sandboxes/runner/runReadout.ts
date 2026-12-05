@@ -6,7 +6,7 @@ import {
   fitMailPage,
   type LogPage,
   type MailPage,
-  mailPageSchema,
+  mailPageAfter,
   type MailQuery,
   mailQueryParams,
   MAX_READOUT_PAGE_BYTES,
@@ -43,7 +43,7 @@ export interface RunReadout {
 /**
  * Listens on `socketPath` (0660, live's group) for live's reads. The slot credential only shows
  * the caller is live; each read also needs live to accept the run's own credential, checked after
- * the page is gathered, so no page leaves once the run has ended.
+ * the page is gathered, and live rechecks the run once the page arrives.
  */
 export async function startRunReadout({
   socketPath,
@@ -143,7 +143,7 @@ async function readChildMail(
     maxBytes: MAX_CHILD_REPLY_BYTES,
   });
   if (status !== 200) throw new Error(`The child answered ${status}`);
-  return mailPageSchema.parse(body);
+  return mailPageAfter(query.before).parse(body);
 }
 
 /** The child's mail route, which its ingress refuses to browsers. */

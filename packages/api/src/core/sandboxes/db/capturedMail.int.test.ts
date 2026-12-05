@@ -85,6 +85,20 @@ test("concurrent captures leave exactly the newest 200 mails", async ({ database
   ).toEqual(ids.sort());
 });
 
+test("a new capture is the newest retained mail after the database clock steps back", async ({
+  databaseUrl,
+}) => {
+  const { store, db, runId } = await sandboxStore(databaseUrl);
+  await fillStore(db, runId);
+  await db.orm.execute(
+    sql`update sandbox_captured_mail set captured_at = now() + interval '1 day'`,
+  );
+
+  const id = await store.capture(runId, mail);
+
+  expect((await store.listForRun(runId, { before: null, limit: 1 })).mail).toMatchObject([{ id }]);
+});
+
 test("a retry after eviction captures a new mail", async ({ databaseUrl }) => {
   const { store, db, runId } = await sandboxStore(databaseUrl);
   await fillStore(db, runId);

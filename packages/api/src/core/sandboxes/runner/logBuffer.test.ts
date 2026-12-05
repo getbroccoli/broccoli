@@ -59,6 +59,17 @@ it.each([16 * 1024, 6000])(
   },
 );
 
+it("keeps a truncated Pino debug record out of an error-level read", () => {
+  const logs = createLogBuffer(() => at);
+  const record = { level: 20, time: at.getTime(), msg: "x".repeat(20 * 1024) };
+  logs.write("stdout", Buffer.from(JSON.stringify(record) + "\n"));
+
+  expect(logs.read(query).entries.map(({ level, truncated }) => ({ level, truncated }))).toEqual([
+    { level: "debug", truncated: true },
+  ]);
+  expect(logs.read({ ...query, minLevel: "error" }).entries).toEqual([]);
+});
+
 it("drops empty lines without consuming sequence numbers or capacity", () => {
   const logs = createLogBuffer();
   logs.write("stderr", Buffer.from("\n".repeat(100_000) + "last\n"));
