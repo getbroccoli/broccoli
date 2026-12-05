@@ -7,7 +7,7 @@ import * as schema from "./schema";
 
 export const PASSWORD_LENGTH = { min: 8, max: 128 } as const;
 
-/** Better Auth's password endpoints, which answer 404 when password sign-in is off. */
+/** The auth endpoints that take a password, which answer 404 when password sign-in is off. */
 const PASSWORD_PATHS = [
   "/sign-in/email",
   "/sign-up/email",
@@ -15,6 +15,8 @@ const PASSWORD_PATHS = [
   "/reset-password",
   "/change-password",
   "/verify-password",
+  // The invite plugin's acceptance sets a password and signs in.
+  "/invite/accept",
 ];
 
 /** How long a password reset link works. */

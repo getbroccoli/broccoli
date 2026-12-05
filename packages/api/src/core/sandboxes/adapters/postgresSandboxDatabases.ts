@@ -42,7 +42,11 @@ export function createPostgresSandboxDatabases({
     create: (sandboxId, password) =>
       asAdmin(async (client) => {
         const name = sandboxDatabaseName(sandboxId);
-        await ignoreCode(DUPLICATE_OBJECT, () => client.query(createRole(name, password)));
+        // Checked first: Postgres logs a failed statement's text, and this one holds the password.
+        const role = await client.query("select 1 from pg_roles where rolname = $1", [name]);
+        if (role.rowCount === 0) {
+          await client.query(createRole(name, password));
+        }
         await ignoreCode(DUPLICATE_DATABASE, () =>
           client.query(`create database ${quoted(name)} owner ${quoted(name)}`),
         );
@@ -98,7 +102,6 @@ export function selfHostedSandboxDatabases(): SandboxDatabases {
 }
 
 /** Postgres error codes a retried step meets when an earlier attempt already got that far. */
-const DUPLICATE_OBJECT = "42710";
 const DUPLICATE_DATABASE = "42P04";
 const UNDEFINED_OBJECT = "42704";
 

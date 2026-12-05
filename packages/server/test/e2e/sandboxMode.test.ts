@@ -17,10 +17,14 @@ import {
   testTransactor,
 } from "#test/support";
 
-test("disables password sign-in and the setup routes", async ({ live, prepared }) => {
+test("disables password sign-in, invite acceptance and the setup routes", async ({
+  live,
+  prepared,
+}) => {
   const host = await sandboxHost(live, prepared);
   for (const path of [
     "/api/auth/sign-in/email",
+    "/api/auth/invite/accept",
     "/api/auth/setup",
     "/api/auth/setup/start",
     "/api/auth/setup/demo",

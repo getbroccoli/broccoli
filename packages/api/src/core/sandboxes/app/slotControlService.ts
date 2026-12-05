@@ -18,7 +18,7 @@ export interface SlotControlService {
     ctx: SecurityContext,
     credential: string,
   ): Promise<{ databaseUrl: string; sandboxKey: string } | null>;
-  /** False when the credential names no live run. */
+  /** False when the credential names no live run, or the run ended before the report. */
   reportRunState(
     ctx: SecurityContext,
     credential: string,
@@ -92,8 +92,8 @@ export function createSlotControlService({
       }
       const runId = found.run.id;
       if (report.state === "READY") {
-        await runs.moveRun(runId, ["RELEASING", "READY"], "READY");
-        return true;
+        // False when an end came first, so the runner never opens an ended run.
+        return runs.moveRun(runId, ["RELEASING", "READY"], "READY");
       }
       logger.warn({ runId, failure: report.failure }, "Sandbox run failed");
       await sandboxes.end(PrincipalSecurityContext.system(), { runId, reason: "FAILED" });

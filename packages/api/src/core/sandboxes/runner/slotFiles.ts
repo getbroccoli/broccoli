@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { chmod, chown, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, chown, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { ChildLauncher } from "./childLauncher";
@@ -31,8 +31,11 @@ export async function readRunnerHealth(
   return now.getTime() - last <= HEALTHY_WITHIN_MS ? "HEALTHY" : "STALE";
 }
 
+/** Written aside and renamed, so the health check never reads a half-written file. */
 export async function writeStatus(statusFile: string, at: Date): Promise<void> {
-  await writeFile(statusFile, JSON.stringify({ at: at.toISOString() }), { mode: 0o600 });
+  const next = `${statusFile}.next`;
+  await writeFile(next, JSON.stringify({ at: at.toISOString() }), { mode: 0o600 });
+  await rename(next, statusFile);
 }
 
 /** Creates the slot credential once, exclusively, so a restart keeps the one live reads. */

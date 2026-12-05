@@ -3,6 +3,8 @@ import { once } from "node:events";
 import { chown, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
+import type { ClaimedRun } from "../app";
+
 /** The uid and gid every sandbox child runs as: no passwd entry, no supplementary groups. */
 export const SANDBOX_CHILD_UID = 10001;
 
@@ -76,6 +78,29 @@ export function uidChildLauncher(command: readonly string[]): ChildLauncher {
       }
       return count;
     },
+  };
+}
+
+/** The child's whole environment: its run, its database and folder, its port, and `extra`. */
+export function childEnvironment(
+  run: ClaimedRun,
+  {
+    databaseUrl,
+    folder,
+    childPort,
+    extra,
+  }: { databaseUrl: string; folder: string; childPort: number; extra?: Record<string, string> },
+): Record<string, string> {
+  return {
+    BROCCOLI_MODE: "sandbox",
+    SANDBOX_ID: run.sandboxId,
+    SANDBOX_RUN_ID: run.id,
+    SANDBOX_NAME: run.name,
+    SANDBOX_RELEASE: run.build.release,
+    DATABASE_URL: databaseUrl,
+    DATA_DIR: folder,
+    PORT: String(childPort),
+    ...extra,
   };
 }
 

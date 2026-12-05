@@ -14,6 +14,9 @@ export interface ControlRequest {
   body?: unknown;
 }
 
+/** A control call live has not answered within this long counts as live unreachable, so a stalled live never holds up the runner. */
+const SEND_TIMEOUT_MS = 10_000;
+
 /** Serves on a Unix socket: removes a stale file first, then mode 0660 for the runner's group. */
 export function unixSocketControlTransport(socketPath: string): ControlTransport {
   return {
@@ -43,6 +46,7 @@ export function unixSocketControlTransport(socketPath: string): ControlTransport
             socketPath,
             method,
             path,
+            timeout: SEND_TIMEOUT_MS,
             headers: {
               ...(credential ? { authorization: `Bearer ${credential}` } : {}),
               ...(payload ? { "content-type": "application/json" } : {}),
@@ -53,11 +57,16 @@ export function unixSocketControlTransport(socketPath: string): ControlTransport
             response.on("data", (chunk: Buffer) => chunks.push(chunk));
             response.on("error", reject);
             response.on("end", () => {
-              const text = Buffer.concat(chunks).toString("utf8");
-              resolve({ status: response.statusCode ?? 0, body: text ? JSON.parse(text) : null });
+              try {
+                const text = Buffer.concat(chunks).toString("utf8");
+                resolve({ status: response.statusCode ?? 0, body: text ? JSON.parse(text) : null });
+              } catch (error) {
+                reject(new Error("Live's control answer is not JSON", { cause: error }));
+              }
             });
           },
         );
+        call.on("timeout", () => call.destroy(new Error("Live did not answer in time")));
         call.on("error", reject);
         call.end(payload);
       }),

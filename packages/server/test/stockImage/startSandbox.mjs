@@ -38,6 +38,8 @@ const sandboxes = createSandboxService({
   // Live's own server prepares the run; this script never does.
   prepareLauncher: { run: () => Promise.reject(new Error("Not prepared here")) },
 });
+// Live created the queues and works them; this script only sends to them.
+await jobRunner.start([], { work: false });
 try {
   const owner = await ownerContext();
   const [command, runId] = process.argv.slice(2);
@@ -61,6 +63,7 @@ try {
     process.stdout.write(`${url}\n`);
   }
 } finally {
+  await jobRunner.stop();
   await database.close();
 }
 

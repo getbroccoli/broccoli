@@ -9,7 +9,7 @@ import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE } from "../../db";
 import type { ClaimedRun } from "../app";
 import type { SandboxRunFailure } from "../domain";
 import { type ControlRequest, type ControlTransport, pipeBothWays } from "../http";
-import type { ChildExit, ChildLauncher } from "./childLauncher";
+import { type ChildExit, type ChildLauncher, childEnvironment } from "./childLauncher";
 import {
   createRunFolder,
   ensureSlotCredential,
@@ -67,22 +67,21 @@ export async function startSlotRunner(
 
   /** Live's answer, or null while live is unreachable; logs an outage once. */
   const send: Send = async (request) => {
-    try {
-      const response = await control.send(request);
-      unreachable = false;
-      if (response.status === 200) {
-        await writeStatus(statusFile, new Date());
-      } else {
-        logger.warn({ route: request.path, status: response.status }, "Live refused the runner");
-      }
-      return response;
-    } catch {
+    const response = await control.send(request).catch(() => null);
+    if (!response) {
       if (!unreachable) {
         logger.warn({ route: request.path }, "Live unreachable from the runner");
       }
       unreachable = true;
       return null;
     }
+    unreachable = false;
+    if (response.status === 200) {
+      await writeStatus(statusFile, new Date());
+    } else {
+      logger.warn({ route: request.path, status: response.status }, "Live refused the runner");
+    }
+    return response;
   };
 
   const closeIngress = () => {
@@ -94,8 +93,7 @@ export async function startSlotRunner(
   };
 
   const killAndRemove = async (runId?: string) => {
-    await launcher.killAll();
-    await waitUntilNoneRemain(launcher);
+    await killUntilNoneRemain(launcher);
     const leftovers = runId ? [runId] : await readdir(runsFolder);
     for (const name of leftovers) {
       await rm(join(runsFolder, name), { recursive: true, force: true });
@@ -118,15 +116,17 @@ export async function startSlotRunner(
     );
     logger.info({ runId: run.id, pid: child.pid }, "Sandbox child started");
     serving = { ready: false, connections: new Set() };
-    let exit: ChildExit | undefined;
-    const ended: Promise<RunEnd> = Promise.race([
-      child.exited.then((value) => {
-        exit = value;
-        return "exited" as const;
-      }),
-      halted,
-    ]);
-    const end = await superviseChild({ run, serving, ended, send, childPort, logger });
+    const watched = watchRunEnd(child.exited, halted);
+    const end = await superviseChild({
+      run,
+      serving,
+      endOf: () => watched.end,
+      ended: watched.signal,
+      send,
+      childPort,
+      logger,
+    });
+    const exit = watched.exit;
     if (isAbandoned()) {
       return;
     }
@@ -188,7 +188,7 @@ export async function startSlotRunner(
         logger.info({ runId: run.id, sandboxId: run.sandboxId }, "Sandbox run claimed");
         await serveRun(run);
       } else {
-        await Promise.race([halted, delay(CLAIM_INTERVAL_MS, null, { ref: false })]);
+        await sleep(CLAIM_INTERVAL_MS, halt.signal);
       }
     }
   })();
@@ -229,6 +229,7 @@ type Send = (request: ControlRequest) => Promise<{ status: number; body: unknown
 async function superviseChild({
   run,
   serving,
+  endOf,
   ended,
   send,
   childPort,
@@ -236,7 +237,10 @@ async function superviseChild({
 }: {
   run: ClaimedRun;
   serving: { ready: boolean };
-  ended: Promise<RunEnd>;
+  /** Why the run ended, once it has. */
+  endOf: () => RunEnd | undefined;
+  /** Aborted when the run ends, which wakes the loop. */
+  ended: AbortSignal;
   send: Send;
   childPort: number;
   logger: Logger;
@@ -263,41 +267,46 @@ async function superviseChild({
         return "revoked";
       }
     }
-    const end = await Promise.race([
-      ended,
-      delay(serving.ready ? HEARTBEAT_INTERVAL_MS : READY_POLL_MS, null, { ref: false }),
-    ]);
+    await sleep(serving.ready ? HEARTBEAT_INTERVAL_MS : READY_POLL_MS, ended);
+    const end = endOf();
     if (end) return end;
   }
 }
 
-/** The child's whole environment: its run, its database and folder, its port, and `extra`. */
-function childEnvironment(
-  run: ClaimedRun,
-  {
-    databaseUrl,
-    folder,
-    childPort,
-    extra,
-  }: { databaseUrl: string; folder: string; childPort: number; extra?: Record<string, string> },
-): Record<string, string> {
-  return {
-    BROCCOLI_MODE: "sandbox",
-    SANDBOX_ID: run.sandboxId,
-    SANDBOX_RUN_ID: run.id,
-    SANDBOX_NAME: run.name,
-    SANDBOX_RELEASE: run.build.release,
-    DATABASE_URL: databaseUrl,
-    DATA_DIR: folder,
-    PORT: String(childPort),
-    ...extra,
+/** How the run ends, its child's exit or the runner's halt; `signal` aborts when it does. */
+function watchRunEnd(
+  exited: Promise<ChildExit>,
+  halted: Promise<"halted">,
+): { end?: RunEnd; exit?: ChildExit; signal: AbortSignal } {
+  const ended = new AbortController();
+  const watched: { end?: RunEnd; exit?: ChildExit; signal: AbortSignal } = {
+    signal: ended.signal,
   };
+  void Promise.race([
+    exited.then((exit) => {
+      watched.exit = exit;
+      return "exited" as const;
+    }),
+    halted,
+  ]).then((end) => {
+    watched.end = end;
+    ended.abort();
+  });
+  return watched;
 }
 
-async function waitUntilNoneRemain(launcher: ChildLauncher): Promise<void> {
+/** Kills again on every pass, so a kill that failed to start is retried. */
+async function killUntilNoneRemain(launcher: ChildLauncher): Promise<void> {
+  await launcher.killAll();
   while ((await launcher.remaining()) > 0) {
     await delay(50);
+    await launcher.killAll();
   }
+}
+
+/** Waits `ms`, or less once `signal` aborts; an abortable timer leaves nothing behind. */
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return delay(ms, undefined, { ref: false, signal }).catch(() => {});
 }
 
 function isReady(port: number): Promise<boolean> {

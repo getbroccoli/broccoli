@@ -6,7 +6,7 @@ A manual check that the self-hosted Compose stack starts a demo sandbox in the a
 
 - [ ] `docker compose -p sandbox-qa up -d --build --wait` starts `broccoli`, `postgres`, `postgres-sandbox` and `sandbox-agent-slot`, all healthy, without an `.env`.
 - [ ] `docker compose -p sandbox-qa images` shows `broccoli` and `sandbox-agent-slot` on the same image ID, tagged `sandbox-qa-broccoli`; nothing was pulled for it.
-- [ ] Hold setup as in [QA setup](setup.md) and finish it, so the instance has an owner.
+- [ ] On this stack at `http://localhost:8080`, hold setup and create the owner as in [QA setup](setup.md#hold-setup), so the instance has an owner.
 - [ ] With no run, a connection to `http://localhost:8082` closes without an answer.
 
 ## Start and open a sandbox
@@ -27,6 +27,6 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 
 ## End and clean up
 
+- [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; once it is ready again, reloading the signed-in sandbox tab lands on its `/login`.
 - [ ] `… node startSandbox.mjs stop <run id>` ends the run: the open sandbox tab stops answering, port 8082 closes connections again, no process of uid 10001 remains in the runner, and its run folder is gone.
-- [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; the old sandbox session no longer signs in.
 - [ ] `docker compose -p sandbox-qa down --volumes` removes every container, network and volume of the project.
