@@ -31,3 +31,23 @@ On a built server or the Compose image, with the SDK versions from `packages/sdk
 - [ ] `curl -i <address>/api/module-guide`, without signing in, answers 200 with `text/markdown`, `Cache-Control: no-store`, and a guide that names `@broccoli/sdk <SDK version>` and `@broccoli/web-sdk <web SDK version>` and holds no `{{`.
 - [ ] A connected agent, even one with read access only, gets the same text from its `sandbox_module_guide` tool, and its instructions name that tool.
 - [ ] Following the guide in a checkout without `packages/module-fleet`, and without its dev dependency in `packages/server/package.json`, builds the example module into a package that passes the guide's own checks.
+
+## Run a package on the stock image
+
+Continue with the `package-qa` project of "An ordinary Broccoli", after setup. The image has no Fleet in it; a test-only entry, `packages/server/test/stockImage/startWithPackage.mjs`, starts its server with one package from the file store.
+
+- [ ] Stop the server: `docker compose -p package-qa stop broccoli`.
+- [ ] Store the package: `docker compose -p package-qa exec -T postgres psql -U broccoli -v hex="$(xxd -p packages/module-fleet/dist/broccoli-module.tgz | tr -d '\n')" -c "insert into files (content, mime_type) values (decode(:'hex', 'hex'), 'application/gzip') returning id"` prints the new file's id.
+- [ ] Run it: `docker compose -p package-qa run --rm --service-ports -v "$PWD/packages/server/test/stockImage/startWithPackage.mjs:/app/server/startWithPackage.mjs:ro" broccoli node startWithPackage.mjs acme.fleet 0.1.0 <file id> <digest>`. The log has one "Module package loaded" line with the id, version and digest and nothing from the archive.
+- [ ] `/readyz` answers ready, and as the owner GraphQL `recordTypes` lists `acme.fleet.Job` and `acme.fleet.Truck`, and `records(recordType: "acme.fleet.Truck")` answers.
+- [ ] `select count(*) from drizzle.__fleet_migrations` counts one row per Fleet journal entry, and Time off still opens.
+- [ ] Stopped with Ctrl-C, `docker compose -p package-qa run --rm broccoli sh -c 'ls /data/module-packages'` lists no `load-` folder.
+
+## A changed byte stops start
+
+- [ ] Store a copy with one changed byte: `insert into files (content, mime_type) select set_byte(content, 200, get_byte(content, 200) # 1), mime_type from files where id = '<file id>' returning id`.
+- [ ] Running the package with the copy's id and the original digest exits with code 1 before the port opens, and stderr holds only `Module package acme.fleet 0.1.0 (<digest>) was refused: its bytes differ from its digest.`, with no stack, SQL, host or credentials.
+- [ ] `/data/module-packages` holds no `load-` folder from that attempt, and running with the original id still loads.
+- [ ] A file id that does not exist (any other UUID) is refused: `its file is missing`.
+- [ ] Version `0.1.1` with the original id is refused: `its manifest differs from the build`.
+- [ ] `docker compose -p package-qa start broccoli` starts the ordinary server: Time off runs and `recordTypes` has no Fleet record types.
