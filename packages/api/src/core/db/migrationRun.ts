@@ -1,15 +1,60 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { bigint, pgSchema } from "drizzle-orm/pg-core";
 import pg from "pg";
 
 export const MIGRATION_LOCK_KEY = "broccoli.migrations";
+
+/** The schema drizzle keeps its journal tables in. */
+const MIGRATIONS_SCHEMA = "drizzle";
 
 /** A module's own migrations: the folder drizzle-kit writes them to and the journal table, in the `drizzle` schema, that records them. */
 export interface MigrationJournal {
   folder: URL;
   table: string;
+}
+
+/** An optional module's journal with the module it belongs to, so a failure can name the module. */
+export interface ModuleJournal {
+  moduleId: string;
+  journal: MigrationJournal;
+}
+
+/** Why a journal stopped start. */
+export type MigrationFailureReason = "JOURNAL_APPLY_FAILED" | "KNOWN_MIGRATION_NOT_APPLIED";
+
+/** What `MigrationFailed` reports; core's journal has no `moduleId`. */
+export interface MigrationFailure {
+  journal: string;
+  moduleId: string | undefined;
+  reason: MigrationFailureReason;
+  /** The Postgres SQLSTATE of a failed apply, when the database reported one. */
+  sqlState?: string;
+  /** The first known entry an incomplete journal has not recorded. */
+  missingTag?: string;
+}
+
+/** A journal that failed or stayed incomplete: this start stops without retrying, naming its module. */
+export class MigrationFailed extends Error implements MigrationFailure {
+  readonly journal: string;
+  readonly moduleId: string | undefined;
+  readonly reason: MigrationFailureReason;
+  readonly sqlState: string | undefined;
+  readonly missingTag: string | undefined;
+
+  constructor(failure: MigrationFailure, cause?: unknown) {
+    super(failureMessage(failure), cause === undefined ? undefined : { cause });
+    this.name = "MigrationFailed";
+    this.journal = failure.journal;
+    this.moduleId = failure.moduleId;
+    this.reason = failure.reason;
+    this.sqlState = failure.sqlState;
+    this.missingTag = failure.missingTag;
+  }
 }
 
 /** Core's own: `packages/api/drizzle` from both `src/core/db` and `dist/core/db`. */
@@ -32,24 +77,22 @@ export class MigrationRun {
     // Do not remove: without a listener, node-postgres emits an unhandled `error`
     // event when the connection drops mid-migration, and Node exits. The pending
     // query rejects as well, so `apply()` still reports the failure. Covered by the
-    // "connection drops during migration" e2e test.
+    // "retries when the connection drops while waiting for the migration lock" e2e test.
     this.#client.on("error", () => {});
     this.#connected = this.#client.connect();
   }
 
-  /** Applies core's migrations, then each module journal's, in order. */
-  async apply(journals: readonly MigrationJournal[]): Promise<void> {
+  /**
+   * Applies core's migrations, then each module journal's, in order, and checks each history is
+   * complete before the next; a journal that fails or stays incomplete throws `MigrationFailed`.
+   */
+  async apply(journals: readonly ModuleJournal[]): Promise<void> {
     try {
       await this.#connected;
       await this.#client.query("select pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
       const db = drizzle({ client: this.#client });
-      for (const { folder, table } of [CORE_JOURNAL, ...journals]) {
-        await migrate(db, {
-          migrationsFolder: fileURLToPath(folder),
-          migrationsTable: table,
-        }).catch((error: unknown) => {
-          throw new Error(`Migrations of journal ${table} failed`, { cause: error });
-        });
+      for (const owned of [{ moduleId: undefined, journal: CORE_JOURNAL }, ...journals]) {
+        await migrateJournal(db, owned);
       }
     } finally {
       await this.#client.end();
@@ -62,4 +105,78 @@ export class MigrationRun {
     await this.#connected.catch(() => {});
     await this.#client.end();
   }
+}
+
+/** A journal and its module; core's has none. */
+interface OwnedJournal {
+  moduleId: string | undefined;
+  journal: MigrationJournal;
+}
+
+/** Applies one journal and checks it is complete; any error in between stops start, naming its module. */
+async function migrateJournal(db: NodePgDatabase, owned: OwnedJournal): Promise<void> {
+  try {
+    const folder = fileURLToPath(owned.journal.folder);
+    await migrate(db, { migrationsFolder: folder, migrationsTable: owned.journal.table });
+    await checkComplete(db, folder, owned);
+  } catch (error) {
+    if (error instanceof MigrationFailed) {
+      throw error;
+    }
+    const { moduleId, journal } = owned;
+    const sqlState = sqlStateOf(error);
+    const failure: MigrationFailure = {
+      journal: journal.table,
+      moduleId,
+      reason: "JOURNAL_APPLY_FAILED",
+      sqlState,
+    };
+    throw new MigrationFailed(failure, error);
+  }
+}
+
+/**
+ * Throws for the first known entry the journal table has not recorded. Drizzle compares only with
+ * the latest recorded row, so an earlier entry can be missing after a run that succeeded.
+ */
+async function checkComplete(
+  db: NodePgDatabase,
+  folder: string,
+  { moduleId, journal }: OwnedJournal,
+): Promise<void> {
+  const file = join(folder, "meta", "_journal.json");
+  const { entries } = JSON.parse(await readFile(file, "utf8")) as {
+    entries: { tag: string; when: number }[];
+  };
+  const recorded = pgSchema(MIGRATIONS_SCHEMA).table(journal.table, {
+    createdAt: bigint("created_at", { mode: "number" }),
+  });
+  const rows = await db.select({ createdAt: recorded.createdAt }).from(recorded);
+  const applied = new Set(rows.map(({ createdAt }) => createdAt));
+  const missing = entries.find(({ when }) => !applied.has(when));
+  if (missing) {
+    throw new MigrationFailed({
+      journal: journal.table,
+      moduleId,
+      reason: "KNOWN_MIGRATION_NOT_APPLIED",
+      missingTag: missing.tag,
+    });
+  }
+}
+
+/** The SQLSTATE Postgres reported, wherever it sits in the cause chain. */
+function sqlStateOf(error: unknown): string | undefined {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    if (cause instanceof pg.DatabaseError) {
+      return cause.code;
+    }
+  }
+  return undefined;
+}
+
+function failureMessage({ moduleId, reason, missingTag }: MigrationFailure): string {
+  const subject = moduleId === undefined ? "Core migrations" : `Migrations of module ${moduleId}`;
+  return reason === "JOURNAL_APPLY_FAILED"
+    ? `${subject} failed`
+    : `${subject} are incomplete; ${missingTag} is not applied`;
 }

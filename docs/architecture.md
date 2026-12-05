@@ -56,7 +56,7 @@ Agent activity records the tool and outcome and excludes request and record cont
 
 ## 4. Data access
 
-Drizzle’s TypeScript schema generates reviewed Postgres migrations. Startup serializes migrations with an advisory lock, applies core first, then each enabled module’s migrations in dependency order. Each has its own journal. Readiness waits for success.
+Drizzle’s TypeScript schema generates reviewed Postgres migrations. Startup serializes migrations with an advisory lock, applies core first, then each enabled module’s migrations in dependency order. Each has its own journal. They are applied and checked complete before the server listens; a failing or incomplete journal stops start, naming core or its module.
 
 Composed operations join the caller’s transaction explicitly. External calls run outside database locks. Immutable files live in Postgres so their bytes commit, roll back and back up with the records that reference them. The referencing module controls access and lifetime.
 
@@ -115,7 +115,7 @@ Each checkout runs its own Compose stack with dynamic ports and persistent devel
 
 ## 12. Configuration, secrets, observability and self-hosting
 
-- **Deployment.** Startup validates the environment and fixes the deployment mode. Secure cookies require a configured HTTPS public origin. Liveness reports whether the process runs. Readiness waits for migrations and required services. Structured logs carry identifiers and outcomes and exclude record contents.
+- **Deployment.** Startup validates the environment and fixes the deployment mode. Secure cookies require a configured HTTPS public origin. Liveness reports whether the server listens, which it does once migrations are applied. Readiness then waits for custom fields to load and jobs to start, and requires the database to respond. Structured logs carry identifiers and outcomes and exclude record contents.
 - **Secrets and backups.** Encryption keys and cookie secrets live in restricted files outside Postgres. Backups must include both the database and the secrets volume to restore encrypted credentials.
 - **External services.** An OAuth relay holds the Slack app secret. Self-hosted admins choose SMTP, Resend or no email. Managed instances use an authenticated mail relay that restricts links to their own origin.
 - **AI and personal data.** One integration owns model access and requires zero-retention providers. Import mapping masks identifying values. The bank holiday lookup sends only location names. Sending an original file requires the owner’s consent for that file and AI source. Selecting an external agent leaves model calls to that agent.

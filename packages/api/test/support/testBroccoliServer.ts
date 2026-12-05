@@ -24,6 +24,7 @@ export function startServersWith(modules: readonly OptionalModule[]): void {
 const POLL_INTERVAL_MS = 25;
 
 export interface TestBroccoliServerOptions {
+  port?: number;
   /** The optional modules this build runs; those of `startServersWith` by default. */
   modules?: readonly OptionalModule[];
   /** Captures application logs when a test checks what a failure exposes. */
@@ -49,6 +50,7 @@ export interface TestBroccoliServerOptions {
 export async function startTestBroccoliServer(
   databaseUrl: string,
   {
+    port = 0,
     modules = runModules,
     logger = createLogger("silent"),
     webDir,
@@ -76,7 +78,7 @@ export async function startTestBroccoliServer(
   const startup = startServer(
     {
       databaseUrl,
-      port: 0,
+      port,
       webDir,
       deployment,
       dataDir: folder,

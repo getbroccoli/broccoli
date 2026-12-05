@@ -1,4 +1,4 @@
-import { createLogger, createModules, loadEnv, startServer } from "@broccoli/api";
+import { createLogger, createModules, loadEnv, MigrationFailed, startServer } from "@broccoli/api";
 
 import { ENABLED_MODULES } from "./enabledModules";
 import { optionalModules } from "./modules";
@@ -15,15 +15,31 @@ const server = await startServer(env, logger, (core) =>
     resendApiUrl: "https://api.resend.com",
     modules: optionalModules(ENABLED_MODULES),
   }),
-);
-logger.info({ url: server.url }, "Broccoli API listening");
+).catch(stopOnFailedMigrations);
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => {
-    logger.info({ signal }, "Shutting down");
-    server.stop().catch((error: unknown) => {
-      logger.error({ err: error }, "Shutdown failed");
-      process.exitCode = 1;
+if (server) {
+  logger.info({ url: server.url }, "Broccoli API listening");
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      logger.info({ signal }, "Shutting down");
+      server.stop().catch((error: unknown) => {
+        logger.error({ err: error }, "Shutdown failed");
+        process.exitCode = 1;
+      });
     });
-  });
+  }
+}
+
+/** Ends the process with code 1 for a failing or incomplete journal; other start errors stay unhandled. */
+function stopOnFailedMigrations(error: unknown): undefined {
+  if (!(error instanceof MigrationFailed)) {
+    throw error;
+  }
+  const { journal, moduleId, reason, sqlState, missingTag } = error;
+  logger.fatal(
+    { journal, moduleId, reason, sqlState, missingTag },
+    "Start stopped; migrations failed",
+  );
+  process.exitCode = 1;
+  return undefined;
 }

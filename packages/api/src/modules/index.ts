@@ -255,10 +255,7 @@ export function createModules(
     slack: slackConnection,
     decisions: aiSettings.decisions,
     originalFileReader: aiSettings.originalFileReader,
-    prepareDemoFill: createDemoFillService({
-      demoParts: partsOf("demo"),
-      tasks,
-    }).prepareDemoFill,
+    prepareDemoFill: createDemoFillService({ demoParts: partsOf("demo"), tasks }).prepareDemoFill,
     invites,
     setupParts: partsOf("setup"),
     deleteAllEmployees,
@@ -319,7 +316,9 @@ export function createModules(
     employeeDirectory: employeeDirectory(core.orm),
     profiles,
     passwordResetEmail,
-    migrations: ordered.flatMap(({ migrations }) => (migrations ? [migrations] : [])),
+    migrations: ordered.flatMap(({ definition, migrations }) =>
+      migrations ? [{ moduleId: definition.id, journal: migrations }] : [],
+    ),
     loadCustomFields: customFields.load,
     publicProcesses: publicProcessRouter({
       manualProcesses,

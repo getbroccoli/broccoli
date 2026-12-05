@@ -17,9 +17,10 @@ const run = inject("testRun");
 const READY = { httpStatus: 200, status: "ready" };
 const withoutTimeOff = { modules: optionalModules({ timeOff: false }) };
 
-it("a build with time off records its migrations in their own journal", async () => {
+it("a build with time off has recorded both journals when startup resolves", async () => {
   const { url, orm } = await emptyDatabase();
-  await expectReady(await startTestBroccoliServer(url));
+  const server = await startTestBroccoliServer(url);
+  onTestFinished(() => server.stop());
 
   const counts = await orm.execute(sql`
     select (select count(*)::int from drizzle.__drizzle_migrations) as core,
