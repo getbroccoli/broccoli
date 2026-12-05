@@ -112,7 +112,7 @@ function parseElement(key: string, element: unknown): PageElement | string {
   const component = PAGE_CATALOG[type];
   const parsedProps = component.props.safeParse(props);
   if (!parsedProps.success) {
-    const path = firstIssuePath(parsedProps.error.issues);
+    const path = parsedProps.error.issues[0]?.path.join(".");
     return path ? `has invalid props at ${path}.` : "has invalid props.";
   }
   if (!component.takesChildren && children.length > 0) {
@@ -173,7 +173,7 @@ function writtenPaths(element: PageElement): string[] {
   const selection =
     element.type === "RecordList"
       ? element.props.selection?.$bindState
-      : element.type === "RecordForm"
+      : element.type === "RecordForm" || element.type === "InputForm"
         ? element.props.state.$bindState
         : undefined;
   const actionPaths = Object.values(element.on ?? {}).flatMap(({ action, params }) =>
@@ -246,16 +246,4 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function refused(problem: string): PageSpecParse {
   return { spec: null, problem };
-}
-
-/**
- * The first issue's path; for props in none of a component's shapes, its path in the shape they
- * came closest to, with the fewest issues, so a record form missing its fields says so.
- */
-function firstIssuePath(issues: readonly z.core.$ZodIssue[]): string {
-  const [issue] = issues;
-  if (!issue) return "";
-  if (issue.code !== "invalid_union" || issue.errors.length === 0) return issue.path.join(".");
-  const closest = issue.errors.reduce((best, each) => (each.length < best.length ? each : best));
-  return [...issue.path, firstIssuePath(closest)].filter(Boolean).join(".");
 }

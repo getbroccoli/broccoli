@@ -8,6 +8,15 @@ import { VisibilityCondition } from '@json-render/core';
 import { z } from 'zod';
 
 // @public
+const INPUT_KINDS: readonly ["text", "email", "long_text"];
+
+// @public
+export type InputFormProps = z.infer<(typeof PAGE_CATALOG)["InputForm"]["props"]>;
+
+// @public
+export type InputKind = (typeof INPUT_KINDS)[number];
+
+// @public
 export const MAX_INPUT_LENGTHS: {
     readonly text: 200;
     readonly email: 254;
@@ -140,7 +149,7 @@ export const PAGE_CATALOG: {
         readonly description: "A record's choice field as a status badge.";
     };
     readonly RecordForm: {
-        readonly props: z.ZodUnion<readonly [z.ZodObject<{
+        readonly props: z.ZodObject<{
             recordType: z.ZodString;
             recordId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
                 $state: z.ZodString;
@@ -153,7 +162,13 @@ export const PAGE_CATALOG: {
             state: z.ZodObject<{
                 $bindState: z.ZodString;
             }, z.core.$strict>;
-        }, z.core.$strict>, z.ZodObject<{
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.";
+    };
+    readonly InputForm: {
+        readonly props: z.ZodObject<{
             inputs: z.ZodArray<z.ZodObject<{
                 name: z.ZodString;
                 label: z.ZodString;
@@ -167,10 +182,10 @@ export const PAGE_CATALOG: {
             state: z.ZodObject<{
                 $bindState: z.ZodString;
             }, z.core.$strict>;
-        }, z.core.$strict>]>;
+        }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; or, with `inputs` instead, text, email and long text inputs that read no record, each writing `<state>/<name>`. It saves nothing, a step's action does.";
+        readonly description: "Text, email and long text `inputs` that read no record, each writing `<state>/<name>`; it saves nothing, a step's action does.";
     };
     readonly TaskList: {
         readonly props: z.ZodObject<{}, z.core.$strict>;
@@ -283,29 +298,6 @@ export interface PortFilter {
 
 // @public
 export function portFilterOf(input: RecordListFilter): PortFilter;
-
-// @public
-export const RECORD_FORM_INPUT_KINDS: readonly ["text", "email", "long_text"];
-
-// @public (undocumented)
-export type RecordFormInputKind = (typeof RECORD_FORM_INPUT_KINDS)[number];
-
-// @public
-export const recordFormInputsSchema: z.ZodObject<{
-    inputs: z.ZodArray<z.ZodObject<{
-        name: z.ZodString;
-        label: z.ZodString;
-        kind: z.ZodEnum<{
-            text: "text";
-            email: "email";
-            long_text: "long_text";
-        }>;
-        required: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>>;
-    state: z.ZodObject<{
-        $bindState: z.ZodString;
-    }, z.core.$strict>;
-}, z.core.$strict>;
 
 // @public
 export type RecordFormProps = z.infer<(typeof PAGE_CATALOG)["RecordForm"]["props"]>;

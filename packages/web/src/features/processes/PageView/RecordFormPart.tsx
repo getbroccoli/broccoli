@@ -7,7 +7,6 @@ import { t } from "@/i18n";
 
 import type { ListField } from "./FieldValue";
 import { idOf } from "./idOf";
-import { RecordFormInputsPart } from "./RecordFormInputsPart";
 import { RecordUnavailable } from "./RecordUnavailable";
 import { usePageRecord } from "./usePageRecord";
 
@@ -16,23 +15,12 @@ type FormValues = Record<string, string | null>;
 
 type Props = { recordType: string; recordId?: unknown; fields: string[]; state?: FormValues };
 
-/** A record form: of a record's person fields, or of inputs only, which read no record. */
-export function RecordFormPart(props: ComponentRenderProps<Props | InputsProps>) {
-  return "inputs" in props.element.props ? (
-    <RecordFormInputsPart {...(props as ComponentRenderProps<InputsProps>)} />
-  ) : (
-    <RecordBackedForm {...(props as ComponentRenderProps<Props>)} />
-  );
-}
-
-type InputsProps = Parameters<typeof RecordFormInputsPart>[0]["element"]["props"];
-
 /**
  * Inputs for a record's person fields, showing its values: the first pick writes every field to
  * `<state>`, the record's values with the pick, and saves nothing, as a step's action does. Until
  * then `<state>` stays empty, so a page shows Save only after a deliberate pick for this record.
  */
-function RecordBackedForm({ element, bindings }: ComponentRenderProps<Props>) {
+export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props>) {
   const { recordType, recordId, fields, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
   const id = idOf(recordId);

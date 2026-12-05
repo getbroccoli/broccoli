@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
-import { recordFormInputsSchema } from "./recordFormInputs";
+import { inputFormPropsSchema } from "./inputForm";
 
 /** The page catalog's version: the web SDK's, since the catalog ships with it. A page names the range it was written for. */
 export const PAGE_CATALOG_VERSION: string = packageJson.version;
@@ -105,21 +105,25 @@ export const PAGE_CATALOG = {
     description: "A record's choice field as a status badge.",
   },
   RecordForm: {
-    props: z.union([
-      z
-        .object({
-          recordType: z.string().min(1),
-          recordId: dynamicTextSchema.optional(),
-          fields: fieldNamesSchema,
-          state: z.object({ $bindState: z.string() }).strict(),
-        })
-        .strict(),
-      recordFormInputsSchema,
-    ]),
+    props: z
+      .object({
+        recordType: z.string().min(1),
+        recordId: dynamicTextSchema.optional(),
+        fields: fieldNamesSchema,
+        state: z.object({ $bindState: z.string() }).strict(),
+      })
+      .strict(),
     takesChildren: false,
     events: [],
     description:
-      "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; or, with `inputs` instead, text, email and long text inputs that read no record, each writing `<state>/<name>`. It saves nothing, a step's action does.",
+      "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.",
+  },
+  InputForm: {
+    props: inputFormPropsSchema,
+    takesChildren: false,
+    events: [],
+    description:
+      "Text, email and long text `inputs` that read no record, each writing `<state>/<name>`; it saves nothing, a step's action does.",
   },
   TaskList: {
     props: z.object({}).strict(),
@@ -163,11 +167,11 @@ export const PAGE_ACTIONS = {
 /** The name of a component the page catalog offers. */
 export type PageComponent = keyof typeof PAGE_CATALOG;
 
-/**
- * A `RecordForm`'s props: the record type, its record, the fields it takes and the state it
- * writes; or its inputs, reading no record, and the state they write.
- */
+/** A `RecordForm`'s props: the record type, its record, the fields it takes and the state it writes. */
 export type RecordFormProps = z.infer<(typeof PAGE_CATALOG)["RecordForm"]["props"]>;
+
+/** An `InputForm`'s props: its inputs, reading no record, and the state they write. */
+export type InputFormProps = z.infer<(typeof PAGE_CATALOG)["InputForm"]["props"]>;
 
 /** A `RecordList`'s props: the record type, the fields it shows, its conditions and its selection. */
 export type RecordListProps = z.infer<(typeof PAGE_CATALOG)["RecordList"]["props"]>;

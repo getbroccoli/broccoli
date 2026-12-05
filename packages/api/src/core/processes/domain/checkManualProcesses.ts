@@ -257,7 +257,6 @@ function recordReadProblem(
     case "Field":
       return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
     case "RecordForm": {
-      if ("inputs" in element.props) return null;
       const { recordType, fields } = element.props;
       const problem = recordFieldsProblem(recordType, fields, portOf);
       if (problem) return problem;

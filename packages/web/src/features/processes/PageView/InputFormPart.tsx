@@ -1,22 +1,19 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { useId } from "react";
 import { Input, Label } from "@broccoli/web-sdk/ui";
-import { MAX_INPUT_LENGTHS, type RecordFormInputKind } from "@broccoli/web-sdk/pages";
+import { type InputFormProps, MAX_INPUT_LENGTHS } from "@broccoli/web-sdk/pages";
 
 /** Each input's text, as the form writes it into its state. */
 type FormValues = Record<string, string>;
 
-type Props = {
-  inputs: { name: string; label: string; kind: RecordFormInputKind; required?: boolean }[];
-  state?: FormValues;
-};
+type Props = Pick<InputFormProps, "inputs"> & { state?: FormValues };
 
 /**
  * A form of inputs that reads no record, each writing `<state>/<name>`: what a public page asks a
  * visitor. It saves nothing itself; the server checks each value against its kind when the step's
  * result comes.
  */
-export function RecordFormInputsPart({ element, bindings }: ComponentRenderProps<Props>) {
+export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>) {
   const { inputs, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
   // Per form, so two forms on a page with an input of the same name keep their labels apart.

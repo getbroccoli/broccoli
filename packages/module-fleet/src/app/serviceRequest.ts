@@ -53,7 +53,7 @@ export const serviceRequestPage: PageDeclaration = {
         props: { text: "Tell us what your truck needs and how to reach you." },
       },
       form: {
-        type: "RecordForm",
+        type: "InputForm",
         props: {
           inputs: [
             { name: "name", label: "Your name", kind: "text", required: true },

@@ -4,7 +4,7 @@ import type {
   PageStepAfter,
   ProcessDeclaration,
 } from "@broccoli/sdk/processes";
-import type { PageSpec, RecordFormInputKind } from "@broccoli/web-sdk/pages";
+import type { InputKind, PageSpec } from "@broccoli/web-sdk/pages";
 
 import { stepsOnCycle } from "./processDefinition";
 
@@ -45,7 +45,7 @@ export interface CheckedValue {
   /** Filled by a form's field, which holds nothing until the form loads. */
   form?: boolean;
   /** Filled by a form's input, of this kind, which a person must fill when it is required. */
-  input?: { kind: RecordFormInputKind; required: boolean };
+  input?: { kind: InputKind; required: boolean };
 }
 
 /** An action step as startup checked it: its action with params as declared, and the step after it. */
@@ -254,15 +254,16 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
         selected: true,
       });
     }
-    if (element.type !== "RecordForm") continue;
-    const { props } = element;
-    if ("inputs" in props) {
-      for (const { name, kind, required = false } of props.inputs) {
-        add(`${props.state.$bindState}/${name}`, { recordType: null, input: { kind, required } });
+    if (element.type === "InputForm") {
+      const { inputs, state } = element.props;
+      for (const { name, kind, required = false } of inputs) {
+        add(`${state.$bindState}/${name}`, { recordType: null, input: { kind, required } });
       }
-    } else {
-      for (const field of props.fields) {
-        add(`${props.state.$bindState}/${field}`, { recordType: PERSON_RECORD_TYPE, form: true });
+    }
+    if (element.type === "RecordForm") {
+      const { fields, state } = element.props;
+      for (const field of fields) {
+        add(`${state.$bindState}/${field}`, { recordType: PERSON_RECORD_TYPE, form: true });
       }
     }
   }
