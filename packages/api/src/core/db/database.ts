@@ -31,12 +31,17 @@ export interface Database {
   close(): Promise<void>;
 }
 
-export function connectDatabase(url: string, logger: Logger): Database {
+/** `maxConnections` caps the application pool; node-postgres's default is 10. */
+export function connectDatabase(
+  url: string,
+  logger: Logger,
+  { maxConnections }: { maxConnections?: number } = {},
+): Database {
   const connection = {
     connectionString: url,
     connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
   };
-  const pool = new pg.Pool(connection);
+  const pool = new pg.Pool({ ...connection, max: maxConnections });
   pool.on("error", (error) => {
     logger.warn({ err: error }, "Idle database connection failed");
   });

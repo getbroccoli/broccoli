@@ -4,7 +4,7 @@ import { readFile, statfs } from "node:fs/promises";
 import pg from "pg";
 import { ApplicationError } from "@broccoli/sdk";
 
-import { sandboxDatabaseName } from "../domain";
+import { SANDBOX_ROLE_CONNECTION_LIMIT, sandboxDatabaseName } from "../domain";
 import type { SandboxDatabases } from "../ports";
 
 /** Where self-hosted Compose runs the sandbox server: the `postgres-sandbox` service. */
@@ -18,9 +18,6 @@ const SELF_HOSTED_ADMIN_PASSWORD_FILE = "/run/broccoli/sandbox-postgres/admin-pa
 
 /** The sandbox server's built-in superuser. */
 const SELF_HOSTED_ADMIN_USER = "postgres";
-
-/** Few connections per sandbox: one child and its job runner need only a handful. */
-const ROLE_CONNECTION_LIMIT = 10;
 
 /** Admin work on the maintenance database: databases always target `postgres`, never a sandbox's. */
 export function createPostgresSandboxDatabases({
@@ -128,7 +125,7 @@ function createRole(name: string, password: string): string {
   return (
     `create role ${quoted(name)} login password ${pg.escapeLiteral(scramVerifier(password))} ` +
     "nosuperuser nocreatedb nocreaterole noinherit noreplication nobypassrls " +
-    `connection limit ${ROLE_CONNECTION_LIMIT}`
+    `connection limit ${SANDBOX_ROLE_CONNECTION_LIMIT}`
   );
 }
 

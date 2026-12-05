@@ -1,5 +1,5 @@
 // Public values.
-export { createJobRunner } from "./jobRunner";
+export { createJobRunner, JOB_RUNNER_CONNECTIONS } from "./jobRunner";
 export { findPendingJobValues } from "./findPendingJobValues";
 
 // Public types.
