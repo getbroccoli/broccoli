@@ -4,6 +4,7 @@ import { ViewerProvider } from "@broccoli/web-sdk/people";
 
 import type { SessionQuery } from "@/__generated__/graphql";
 import { AgentCallBubbles } from "@/features/mcpAgents";
+import { SandboxBanner } from "@/features/sandbox";
 import { readSession, setupParts, setupStepPage } from "@/features/setup";
 import { AppShell, NotFoundPage, UnreachablePage } from "@/shell";
 
@@ -40,11 +41,12 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       demoExpiresAt: setup.demoExpiresAt ?? null,
       ownerSignInMethod: setup.ownerSignInMethod ?? null,
       passwordResetByEmail: setup.passwordResetByEmail,
+      sandbox: setup.sandbox ?? null,
     };
   },
   component: function RootLayout() {
     // Modules' screens read the signed-in user through the web SDK.
-    const { me } = Route.useRouteContext();
+    const { me, sandbox } = Route.useRouteContext();
     // One app shell for the app's pages and a process or task page shown with navigation, so moving between
     // them keeps the menu and its live agent stream; the routes below them check who may enter.
     const app = useMatch({ from: "/_authenticated", shouldThrow: false });
@@ -58,6 +60,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const withAppShell = !!me && (!!app || layout === "WITH_NAVIGATION");
     return (
       <ViewerProvider value={me}>
+        {sandbox && <SandboxBanner name={sandbox.name} release={sandbox.release} />}
         {withAppShell ? (
           <AppShell agentActivity={<AgentCallBubbles />}>
             <Outlet />
@@ -90,5 +93,6 @@ const PUBLIC_SESSION: SessionQuery = {
     demoExpiresAt: null,
     ownerSignInMethod: null,
     passwordResetByEmail: false,
+    sandbox: null,
   },
 };
