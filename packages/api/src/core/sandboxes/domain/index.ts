@@ -9,7 +9,6 @@ export {
 export { keepSandboxCookies, SANDBOX_COOKIE_PREFIX, setsSandboxCookie } from "./sandboxCookies";
 export { inertText } from "./inertText";
 export {
-  DEFAULT_LOG_ENTRIES_PER_READ,
   fitMailPage,
   itemsThatFit,
   LOG_LEVELS,

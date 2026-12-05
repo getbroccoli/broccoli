@@ -18,11 +18,11 @@ export interface LogBuffer {
 }
 
 /** The buffer's memory bound, so a noisy child cannot grow the runner without limit. */
-export const MAX_LOG_BUFFER_BYTES = 16 * 1024 * 1024;
+const MAX_LOG_BUFFER_BYTES = 16 * 1024 * 1024;
 /** Charged per entry beside its text, so many tiny lines also reach the memory bound. */
-export const LOG_ENTRY_OVERHEAD_BYTES = 128;
+const LOG_ENTRY_OVERHEAD_BYTES = 128;
 /** The entry bound, which tiny lines reach before the byte bound. */
-export const MAX_LOG_ENTRIES = 50_000;
+const MAX_LOG_ENTRIES = 50_000;
 
 const NEWLINE = 0x0a;
 

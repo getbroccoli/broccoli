@@ -23,7 +23,7 @@ export const MAX_CAPTURED_TEXT_BYTES = 64 * 1024;
 
 /** Log entries one read returns at most, and by default. */
 export const MAX_LOG_ENTRIES_PER_READ = 200;
-export const DEFAULT_LOG_ENTRIES_PER_READ = 100;
+const DEFAULT_LOG_ENTRIES_PER_READ = 100;
 /** Captured mails one read returns at most, and by default. */
 export const MAX_MAILS_PER_READ = 50;
 

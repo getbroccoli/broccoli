@@ -21,7 +21,7 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 
 ## Mail and logs
 
-A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, prints a run's captured mail or logs as JSON, read as the owner through the agent connection that started the run, and `ticket` prints a one-time link for one of the sandbox's users. Run it like `startSandbox.mjs`, mounted as `/app/server/readSandbox.mjs`.
+A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, prints a run's captured mail or logs as JSON, read as the owner through the agent connection that started the run, and `ticket` prints a one-time link for one of the sandbox's users. Run it like `startSandbox.mjs`, with the same `SELF_HOSTED_PUBLIC_URL`, mounted as `/app/server/readSandbox.mjs`. Never keep a printed ticket in evidence.
 
 - [ ] Find Priya Shah's sandbox user id read-only in `postgres-sandbox` (`select id from "user" where name = 'Priya Shah'`); `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
 - [ ] As Priya, request a day off in Time off; as Oliver, approve it in Tasks.

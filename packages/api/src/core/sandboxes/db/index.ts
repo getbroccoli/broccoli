@@ -1,5 +1,5 @@
 // Public values.
-export { capturedMailRepository, captureMailFor, MAX_CAPTURED_MAILS } from "./capturedMail";
+export { capturedMailRepository, captureMailFor } from "./capturedMail";
 export { sandboxRepository } from "./sandboxRepository";
 export { ONE_LIVE_RUN_PER_SLOT, sandboxRuns } from "./sandboxRunsTable";
 export { sandboxes } from "./sandboxesTable";

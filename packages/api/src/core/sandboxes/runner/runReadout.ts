@@ -147,7 +147,7 @@ async function readChildMail(
 }
 
 /** The child's mail route, which its ingress refuses to browsers. */
-export const CHILD_MAIL_PATH = "/sandbox-readout/v1/mail";
+const CHILD_MAIL_PATH = "/sandbox-readout/v1/mail";
 /** A child that takes longer is treated as failed, well inside live's own wait. */
 const CHILD_MAIL_TIMEOUT_MS = 5_000;
 /** A full page plus room; the runner re-pages a valid reply larger than its own page. */

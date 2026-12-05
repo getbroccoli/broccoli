@@ -1,19 +1,20 @@
 // Reads a sandbox run's captured mail or logs as live's owner, through the agent connection that
-// started the run, and prints the page as JSON; `ticket` prints a one-time sign-in link for one of
-// the sandbox's users. A QA fixture, never shipped. Run it in live's container, as
-// `startSandbox.mjs`; `--as-another-agent` reads through a fresh connection instead.
+// started the run, and prints the page as JSON; `--as-another-agent` reads through a fresh one.
+// `ticket` prints a one-time sign-in link for one of the sandbox's demo users, through the owner's
+// own `openTicket` with that user's id. A QA fixture, never shipped; run it as `startSandbox.mjs`.
 import { randomUUID } from "node:crypto";
 
 import {
   connectDatabase,
   createEventBus,
   createLogger,
+  createSandboxService,
   createSecretBox,
   ensureSecret,
   loadEnv,
   PrincipalSecurityContext,
   selfHostedAgentSlot,
-  signSandboxTicket,
+  selfHostedSandboxDatabases,
   transactor,
 } from "@broccoli/api";
 
@@ -27,9 +28,9 @@ if (!["mail", "logs", "ticket"].includes(command) || !runId) {
   process.exit(2);
 }
 const env = loadEnv();
-const slotFolder = env.deployment.mode === "self_hosted" ? env.deployment.agentSlotFolder : null;
-if (!slotFolder) {
-  process.stderr.write("Run it in live's container, which has the agent slot folder.\n");
+const { agentSlotFolder, publicUrl } = env.deployment.mode === "self_hosted" ? env.deployment : {};
+if (!agentSlotFolder || !publicUrl) {
+  process.stderr.write("Run it in live's container with SELF_HOSTED_PUBLIC_URL set.\n");
   process.exit(2);
 }
 const logger = createLogger("warn");
@@ -38,18 +39,19 @@ const pool = database.orm.$client;
 const secretBox = createSecretBox(await ensureSecret(env.dataDir, "encryption-key"));
 try {
   const { rows } = await pool.query(
-    "select r.sandbox_id, r.via_agent_connection, s.secrets from sandbox_runs r join sandboxes s on s.id = r.sandbox_id where r.id = $1",
+    "select sandbox_id, via_agent_connection from sandbox_runs where id = $1",
     [runId],
   );
   if (!rows[0]) throw new Error("No such run");
   if (command === "ticket") {
-    const { sandboxKey } = JSON.parse(secretBox.decrypt(rows[0].secrets));
-    const ticket = signSandboxTicket(
-      { sandboxId: rows[0].sandbox_id, runId, userId: extra },
-      sandboxKey,
-      new Date(),
+    // openTicket signs for the context's user, so the demo user's id stands in for the owner's.
+    const asDemoUser = await ownerContext(rows[0].via_agent_connection, extra);
+    const { url } = await sandboxes().openTicket(
+      asDemoUser,
+      { sandboxId: rows[0].sandbox_id },
+      () => Promise.resolve(new URL(publicUrl).origin),
     );
-    process.stdout.write(`http://localhost:8082/sign-in#${ticket}\n`);
+    process.stdout.write(`${url}\n`);
   } else {
     const owner = await ownerContext(
       asAnotherAgent ? await seedConnection() : rows[0].via_agent_connection,
@@ -72,15 +74,33 @@ try {
 
 /** Live's readout service for the agent slot; nothing here listens or works jobs. */
 function readouts() {
-  const slot = selfHostedAgentSlot({ slotFolder, release: "qa", prepareCommand: [] });
-  return slot({
+  const slot = selfHostedAgentSlot({
+    slotFolder: agentSlotFolder,
+    release: "qa",
+    prepareCommand: [],
+  });
+  return slot(core()).readouts;
+}
+
+/** Live's sandbox service, only to sign tickets; it starts and prepares nothing here. */
+function sandboxes() {
+  return createSandboxService({
+    ...core(),
+    release: "qa",
+    databases: selfHostedSandboxDatabases(),
+    prepareLauncher: { run: () => Promise.reject(new Error("Not prepared here")) },
+  });
+}
+
+function core() {
+  return {
     orm: database.orm,
     transact: transactor(database.orm, createEventBus(logger)),
     secretBox,
-    // Reads send no job.
+    // Reads and tickets send no job.
     jobs: { send: () => Promise.reject(new Error("No jobs here")) },
     logger,
-  }).readouts;
+  };
 }
 
 /** A new QA agent connection of live's owner, as `startSandbox.mjs` seeds one. */
@@ -98,14 +118,14 @@ async function seedConnection() {
   return connectionId;
 }
 
-/** Live's owner, acting through the agent connection `connectionId`. */
-async function ownerContext(connectionId) {
+/** Live's owner, acting through the agent connection `connectionId`, as `userId` when given. */
+async function ownerContext(connectionId, userId) {
   const { rows } = await pool.query(
     'select u.id, u.email from instance i join "user" u on u.id = i.owner_user_id',
   );
   if (!rows[0]) throw new Error("Finish setup first: the instance has no owner");
   const user = {
-    userId: rows[0].id,
+    userId: userId ?? rows[0].id,
     email: rows[0].email,
     isOwner: true,
     permissionProfiles: ["EMPLOYEE", "OWNER"],

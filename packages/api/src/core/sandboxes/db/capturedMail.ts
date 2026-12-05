@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, notInArray, sql } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
 import type { Logger } from "@broccoli/sdk";
@@ -44,7 +44,7 @@ export const sandboxCapturedMail = pgTable(
 );
 
 /** A sandbox database keeps this many captured mails, the newest; older ones go on each capture. */
-export const MAX_CAPTURED_MAILS = 200;
+const MAX_CAPTURED_MAILS = 200;
 
 /** One rendered email before it is bounded and stored. */
 export interface MailToCapture {
@@ -96,8 +96,12 @@ export function capturedMailRepository(transact: Transact): CapturedMailReposito
           .onConflictDoNothing({ target: sandboxCapturedMail.idempotencyKey })
           .returning({ id: sandboxCapturedMail.id });
         const id = inserted?.id ?? (await keptId(tx, mail.idempotencyKey));
-        await db.execute(sql`delete from ${sandboxCapturedMail} where id not in (
-          select id from ${sandboxCapturedMail} order by captured_at desc, id desc limit ${MAX_CAPTURED_MAILS})`);
+        const newest = db
+          .select({ id: sandboxCapturedMail.id })
+          .from(sandboxCapturedMail)
+          .orderBy(desc(sandboxCapturedMail.capturedAt), desc(sandboxCapturedMail.id))
+          .limit(MAX_CAPTURED_MAILS);
+        await db.delete(sandboxCapturedMail).where(notInArray(sandboxCapturedMail.id, newest));
         return id;
       }),
 
