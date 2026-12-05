@@ -21,7 +21,7 @@ export interface PageInput {
   path: string;
   kind: InputKind;
   required: boolean;
-  /** Its `InputForm` or an element above it has a `visible` condition. */
+  /** Its `InputForm` or an element above it has a `visible` condition or a `repeat`. */
   mayBeHidden: boolean;
 }
 
@@ -35,7 +35,11 @@ export function pageInputsOf({ root, elements }: PageSpec): PageInput[] {
   const walk = (key: string, hidden: boolean) => {
     const element = elements[key];
     if (!element) return;
-    const mayBeHidden = hidden || element.visible !== undefined;
+    // A condition other than a literal `true` may hide it, and a repeat may show it no times.
+    const mayBeHidden =
+      hidden ||
+      (element.visible !== undefined && element.visible !== true) ||
+      element.repeat !== undefined;
     hiddenByKey.set(key, (hiddenByKey.get(key) ?? false) || mayBeHidden);
     for (const child of element.children) walk(child, mayBeHidden);
   };
