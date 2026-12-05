@@ -138,10 +138,24 @@ describe("packaging with changed inputs", () => {
   }, 60_000);
 
   it("prints the same digest when TAR_OPTIONS asks for another archive format", () => {
+    const tarDir = mkdtempSync(join(tmpdir(), "fleet-tar-"));
+    onTestFinished(() => rmSync(tarDir, { recursive: true, force: true }));
+    // Give real tar a ustar default so a missing format pin is visible even on GNU-default hosts.
+    writeFileSync(
+      join(tarDir, "tar"),
+      '#!/bin/sh\nPATH=${PATH#*:} exec tar --format=ustar "$@"\n',
+      {
+        mode: 0o755,
+      },
+    );
     const rebuilt = execFileSync("./package.sh", {
       cwd: import.meta.dirname,
       encoding: "utf8",
-      env: { ...process.env, TAR_OPTIONS: "--format=ustar" },
+      env: {
+        ...process.env,
+        TAR_OPTIONS: "--format=ustar --exclude=drizzle",
+        PATH: `${tarDir}:${process.env.PATH}`,
+      },
     });
 
     expect(rebuilt).toBe(`${built.path} ${built.digest}\n`);

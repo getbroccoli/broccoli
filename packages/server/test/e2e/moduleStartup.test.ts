@@ -170,9 +170,9 @@ it("refuses two modules whose journal tables Postgres names alike", async () => 
   const { url } = await emptyDatabase();
   const { employeeLookup, employeeSummary } = employeeModules();
   const folder = new URL(".", import.meta.url);
-  const prefix = "j".repeat(63);
-  const first = prefix + "a";
-  const second = prefix + "b";
+  const prefix = "j".repeat(62);
+  const first = prefix + "é";
+  const second = prefix + "ā";
 
   const startup = startWith(url, [
     { definition: employeeLookup, migrations: { folder, table: first } },
