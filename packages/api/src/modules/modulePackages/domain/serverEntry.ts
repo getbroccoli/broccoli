@@ -16,12 +16,15 @@ export function parseServerEntry(exported: unknown, packageFolder: string): Opti
   if (!parsed.success) {
     throw new Error("The server entry does not export a module definition and its migrations.");
   }
-  const { migrations } = parsed.data;
-  if (migrations && !isInside(migrations.folder, packageFolder)) {
+  // The shape is checked; what `create` takes and returns, only running it shows.
+  const { definition, migrations } = parsed.data as OptionalModule;
+  if (!migrations) return { definition };
+  // A copy, so the folder checked is the folder used even if the package changes its URL later.
+  const folder = new URL(migrations.folder.href);
+  if (!isInside(folder, packageFolder)) {
     throw new Error("The server entry's migrations are outside its package.");
   }
-  // The shape is checked; what `create` takes and returns, only running it shows.
-  return parsed.data as OptionalModule;
+  return { definition, migrations: { folder, table: migrations.table } };
 }
 
 /** Refuses a definition whose id, version, SDK range or dependencies differ from its manifest's. */

@@ -8,6 +8,12 @@ test.each(["1", "2", "3", "4", "6", "x", "g", "L", "K"])("refuses tar entry type
   );
 });
 
+test("refuses a directory entry with a nonzero size", () => {
+  expect(() => checkTarEntries([{ path: "server", type: "5", size: 512 }])).toThrow(
+    new Error("A directory entry holds data."),
+  );
+});
+
 test.each([
   "/a",
   "server/../a",

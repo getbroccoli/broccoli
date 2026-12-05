@@ -58,8 +58,8 @@ export function readTarHeader(block: Buffer): TarHeader {
 }
 
 /**
- * Refuses more than `MAX_ENTRIES` entries, any type but a regular file or a directory, a path
- * outside the package roots, and paths that are ambiguous together.
+ * Refuses more than `MAX_ENTRIES` entries, any type but a regular file or a directory, a directory
+ * with data, a path outside the package roots, and paths that are ambiguous together.
  */
 export function checkTarEntries(headers: readonly TarHeader[]): void {
   if (headers.length > MAX_ENTRIES) {
@@ -120,6 +120,9 @@ function checkEnding(tar: Buffer, end: number): void {
 function checkEntry(header: TarHeader): void {
   if (header.type !== FILE && header.type !== DIRECTORY) {
     throw new Error("An entry is neither a regular file nor a directory.");
+  }
+  if (header.type === DIRECTORY && header.size !== 0) {
+    throw new Error("A directory entry holds data.");
   }
   if (!isAllowedPath(entryPath(header), header.type)) {
     throw new Error("An entry's path is not allowed.");

@@ -60,6 +60,17 @@ test("returns the definition and its migrations inside the package", () => {
   });
 });
 
+test("keeps the parsed migrations folder when the exported URL changes", () => {
+  const folder = new URL("file:///packages/fleet/drizzle");
+  const originalHref = folder.href;
+  const migrations = { folder, table: "__fleet_migrations" };
+
+  const parsed = parseServerEntry({ definition, migrations }, packageFolder);
+  folder.pathname = "/elsewhere";
+
+  expect(parsed.migrations?.folder.href).toBe(originalHref);
+});
+
 test.each([
   ["version", { version: "0.1.1" }],
   ["SDK range", { sdkRange: "^0.2.0" }],
