@@ -7,11 +7,16 @@ import { usePayloadMutation } from "../data";
 import { useRouteAction } from "../router";
 import { Button } from "../ui";
 
+type Props = {
+  /** The setup page before this one, where Back lands after reopening the review. */
+  to: string;
+};
+
 /**
  * "Back" on setup's last step: reopens the review, where the owner can change who is added
  * and approve again. Nobody is added before setup completes, so nothing is lost.
  */
-export function BackToReview() {
+export function BackToReview({ to }: Props) {
   const [reopenReview, { error }] = usePayloadMutation(ReopenReviewDocument);
   const [run, reopening] = useRouteAction();
   const navigate = useNavigate();
@@ -20,7 +25,7 @@ export function BackToReview() {
   const back = () =>
     run(
       () => reopenReview(),
-      () => navigate({ to: "/setup/import/review" }),
+      () => navigate({ to }),
     );
 
   return (
