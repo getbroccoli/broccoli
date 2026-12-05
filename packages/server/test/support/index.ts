@@ -197,6 +197,7 @@ export {
   sandboxHost,
   sandboxSignIn,
   sandboxGraphql,
+  tempSandboxFolder,
 } from "./sandboxHost";
 export { sandboxControlSocket } from "./sandboxControlSocket";
-export { runnerSlot, waitForRun } from "./runnerSlot";
+export { freePort, runnerSlot, waitForRun } from "./runnerSlot";

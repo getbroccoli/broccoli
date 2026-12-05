@@ -7,7 +7,7 @@ import type { Logger } from "@broccoli/sdk";
 import type { Deployment } from "../../src/core/env";
 import { createFileStorageService } from "../../src/core/files";
 import { createLogger } from "../../src/core/logger";
-import { startServer, type RunningServer } from "../../src/core/server";
+import { startServer, type RunningServer, type StartOptions } from "../../src/core/server";
 import { createModules, type OptionalModule } from "../../src/modules";
 import { createModulePackageLoader, type BuildPackage } from "../../src/modules/modulePackages";
 
@@ -28,6 +28,7 @@ const POLL_INTERVAL_MS = 25;
 
 export interface TestBroccoliServerOptions {
   port?: number;
+  slots?: StartOptions["slots"];
   /** The optional modules this build runs; those of `startServersWith` by default. */
   modules?: readonly OptionalModule[];
   /** Module packages from the server's file store, started after `modules`. */
@@ -57,6 +58,7 @@ export async function startTestBroccoliServer(
   databaseUrl: string,
   {
     port = 0,
+    slots,
     modules = runModules,
     modulePackages = [],
     logger = createLogger("silent"),
@@ -121,7 +123,7 @@ export async function startTestBroccoliServer(
         },
       });
     },
-    { clock: sandbox?.clock },
+    { clock: sandbox?.clock, slots },
   );
   // A refused start returns no `stop`, so the folder it made and any staging go now.
   const server = await startup.catch(async (error: unknown) => {

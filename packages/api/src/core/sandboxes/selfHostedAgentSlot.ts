@@ -24,12 +24,15 @@ export function selfHostedAgentSlot({
   slotFolder,
   release,
   prepareCommand,
+  port = AGENT_SLOT_PORT,
 }: {
   slotFolder: string;
   /** Live's release, which every new sandbox runs. */
   release: string;
   /** Runs prepare, the release's own entry, in a process of its own. */
   prepareCommand: readonly string[];
+  /** The browser port; tests pass a free one. */
+  port?: number;
 }) {
   return (
     core: ModuleDependencies,
@@ -67,7 +70,7 @@ export function selfHostedAgentSlot({
           logger: core.logger,
         });
         const relay = await startSlotIngress({
-          port: AGENT_SLOT_PORT,
+          port,
           socketPath: join(slotFolder, "ingress.sock"),
           isReady: () => control.isSlotReady(PrincipalSecurityContext.system(), "AGENT"),
         });

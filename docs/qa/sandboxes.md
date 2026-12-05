@@ -28,5 +28,5 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 ## End and clean up
 
 - [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; once it is ready again, reloading the signed-in sandbox tab lands on its `/login`.
-- [ ] `… node startSandbox.mjs stop <run id>` ends the run: the open sandbox tab stops answering, port 8082 closes connections again at once, and the runner container restarts with no process of uid 10001 and no run folder.
+- [ ] `… node startSandbox.mjs stop <run id>` ends the run: the open sandbox tab stops answering, port 8082 closes connections again within the runner's heartbeat, and the runner container restarts with no process of uid 10001 and no run folder. The script ends the run in its own process, so live's immediate close on an end is not exercised here; an end-to-end test covers it.
 - [ ] `docker compose -p sandbox-qa down --volumes` removes every container, network and volume of the project.

@@ -75,7 +75,7 @@ export async function waitForRun(live: SandboxLive, runId: string, state: "READY
     .toBe(state);
 }
 
-async function freePort() {
+export async function freePort() {
   const server = createServer();
   await new Promise<void>((resolve, reject) =>
     server.once("error", reject).listen(0, "127.0.0.1", resolve),
