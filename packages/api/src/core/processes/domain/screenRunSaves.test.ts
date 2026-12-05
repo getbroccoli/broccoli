@@ -41,13 +41,24 @@ it("refuses a new public run when every run is stored or saving", () => {
   );
 });
 
-it("reports that a visit is saving when its result is given again", () => {
+it("reports that a visitor's current visit is saving when its result is given again", () => {
   const runs = runsWithSequentialIds();
-  const change = planSave(runs, ana);
+  const starter = visitor("first");
+  const change = planSave(runs, starter);
 
-  expect(runs.giveResult(ownerOf(ana), change.screenRunId, saveAnswer).outcome).toBe(
+  expect(runs.giveResult(ownerOf(starter), change.screenRunId, saveAnswer).outcome).toBe(
     "visit_saving",
   );
+});
+
+it("refuses a different visit number while the visitor's current visit is saving", () => {
+  const runs = runsWithSequentialIds();
+  const starter = visitor("first");
+  const change = planSave(runs, starter);
+
+  expect(
+    runs.giveResult(ownerOf(starter), change.screenRunId, { ...saveAnswer, visit: 2 }).outcome,
+  ).toBe("visit_not_open");
 });
 
 it("opens the next page when the oldest run commits after the user opens 20 more runs", () => {

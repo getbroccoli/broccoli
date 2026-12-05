@@ -82,6 +82,35 @@ test.for([
   expect((await recordHistory.read(orm, "example", EXAMPLE_RECORD.recordId, {})).edges).toEqual([]);
 });
 
+test("asks a visitor to retry the same answer while its save is pending", async ({
+  orm,
+  transact,
+}) => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const { manualProcesses } = publicProcessFixture(orm, {
+    transact: async (work) => {
+      entered.resolve();
+      await release.promise;
+      return transact(work);
+    },
+  });
+  const ctx = visitor();
+  const { id } = (await manualProcesses.startScreenRun(ctx, start)).screenRun!;
+  const submit = () => manualProcesses.submitScreenRunResult(ctx, answer(id));
+  const save = submit();
+  try {
+    await expect(Promise.race([entered.promise, save])).resolves.toBeUndefined();
+    await expect(submit()).rejects.toMatchObject({
+      code: "UNAVAILABLE",
+      message: "Your last answer is still being saved: try again shortly.",
+    });
+  } finally {
+    release.resolve();
+    await save;
+  }
+});
+
 test("finishes the run with the public visitor as its starter", async ({ orm }) => {
   const { manualProcesses } = publicProcessFixture(orm);
   const ctx = visitor();

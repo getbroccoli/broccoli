@@ -1,4 +1,4 @@
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm, Transact } from "@broccoli/sdk/db";
 import type {
   ManualProcessDeclaration,
   ManualTrigger,
@@ -29,7 +29,8 @@ export function publicProcessFixture(
   {
     beforeFrame,
     limits = publicLimits,
-  }: { beforeFrame?: () => Promise<void>; limits?: typeof publicLimits } = {},
+    transact = testTransactor(orm),
+  }: { beforeFrame?: () => Promise<void>; limits?: typeof publicLimits; transact?: Transact } = {},
 ) {
   const logger = createLogger("silent");
   const company = companyService(orm);
@@ -60,7 +61,6 @@ export function publicProcessFixture(
     ],
     actions,
   );
-  const transact = testTransactor(orm);
   const manualProcesses = createManualProcessService({
     orm,
     processes,
