@@ -45,7 +45,16 @@ export function publicLinkOf({
   embedFrom = [],
   publicLimits,
 }: Pick<ManualTrigger, "embedFrom" | "publicLimits">): PublicLink {
-  return { embedFrom: [...embedFrom], publicLimits: { ...BASELINES, ...publicLimits } };
+  return {
+    embedFrom: [...embedFrom],
+    // Each by itself: a spread would let a limit set to undefined replace its baseline.
+    publicLimits: {
+      requestsPerAddressPerMinute:
+        publicLimits?.requestsPerAddressPerMinute ?? BASELINES.requestsPerAddressPerMinute,
+      requestsPerProcessPerMinute:
+        publicLimits?.requestsPerProcessPerMinute ?? BASELINES.requestsPerProcessPerMinute,
+    },
+  };
 }
 
 /**
