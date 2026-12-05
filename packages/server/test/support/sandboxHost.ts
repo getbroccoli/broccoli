@@ -74,7 +74,7 @@ export async function sandboxGraphql(url: string, query: string, cookie?: string
     headers: { "content-type": "application/json", origin: url, cookie: cookie ?? "" },
     body: JSON.stringify({ query }),
   });
-  return response.json() as Promise<unknown>;
+  return response.json();
 }
 
 async function prepare(live: SandboxLive) {

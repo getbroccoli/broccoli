@@ -23,9 +23,7 @@ import {
   connectDatabase,
   createBeforeCommitBus,
   type Database,
-  MigrationFailed,
-  type MigrationOptions,
-  type ModuleJournal,
+  migrateBeforeServing,
   transactor,
 } from "./db";
 import type { Env } from "./env";
@@ -49,8 +47,8 @@ import { readWebShell, webAppRouter } from "./webApp";
 import { createSecretBox, ensureSecret } from "./secrets";
 import type { SecurityResolver } from "./security";
 
-/** How long to wait before retrying a start that could not reach the database, e.g. while Postgres boots. */
-const MIGRATION_RETRY_MS = 1_000;
+/** How long to wait before retrying a start step that failed. */
+const RETRY_MS = 1_000;
 
 export type ServerEnv = Pick<Env, "databaseUrl" | "port" | "webDir" | "deployment" | "dataDir">;
 
@@ -283,38 +281,6 @@ async function closeAfterFailedStart(graphql: GraphqlApi, database: Database): P
   }
 }
 
-/** Waits for the database and the migration lock; only a failing or incomplete journal stops start. */
-async function migrateBeforeServing(
-  database: Database,
-  journals: readonly ModuleJournal[],
-  logger: Logger,
-  options: MigrationOptions,
-): Promise<void> {
-  const moduleIds = journals.map(({ moduleId }) => moduleId);
-  logger.info({ moduleIds }, "Migrating the database before serving");
-  for (;;) {
-    try {
-      await database.migrate(journals, options);
-      logger.info("Database migrations applied");
-      return;
-    } catch (error) {
-      if (error instanceof MigrationFailed) {
-        throw error;
-      }
-      logger.warn(
-        { code: errorCode(error) },
-        "Migrations could not connect or take their lock; retrying",
-      );
-    }
-    await delay(MIGRATION_RETRY_MS);
-  }
-}
-
-/** A connection error's code, such as `ECONNREFUSED` or a SQLSTATE; never its message, which can name the host. */
-function errorCode(error: unknown): unknown {
-  return error instanceof Error && "code" in error ? error.code : undefined;
-}
-
 /**
  * Loads custom fields and starts the jobs, which need the migrated database, retrying until they
  * succeed; ready after both. Custom fields that would lose data stop the start for good: retrying cannot help.
@@ -345,7 +311,7 @@ async function finishStart(
       }
       logger.error({ err: error }, "Start failed; not ready, retrying");
     }
-    await delay(MIGRATION_RETRY_MS, undefined, { signal: stopped }).catch(() => {});
+    await delay(RETRY_MS, undefined, { signal: stopped }).catch(() => {});
   }
 }
 

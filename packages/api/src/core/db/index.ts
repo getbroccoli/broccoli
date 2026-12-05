@@ -1,5 +1,6 @@
 // Public values.
 export { connectDatabase } from "./database";
+export { migrateBeforeServing } from "./migrateBeforeServing";
 export { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, migrationExitCode } from "./migrationExitCode";
 export { CORE_JOURNAL_TABLE, MIGRATION_LOCK_KEY, MigrationFailed } from "./migrationRun";
 export { createBeforeCommitBus } from "./beforeCommitBus";

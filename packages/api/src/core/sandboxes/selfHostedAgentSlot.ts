@@ -23,7 +23,9 @@ export function selfHostedAgentSlot({
   /** Runs prepare, the release's own entry, in a process of its own. */
   prepareCommand: readonly string[];
 }) {
-  return (core: ModuleDependencies): { jobs: JobHandlers; listen(): Promise<{ close(): Promise<void> }> } => {
+  return (
+    core: ModuleDependencies,
+  ): { jobs: JobHandlers; listen(): Promise<{ close(): Promise<void> }> } => {
     const databases = selfHostedSandboxDatabases();
     const sandboxes = createSandboxService({
       ...core,

@@ -26,9 +26,10 @@ const server = await startServer(
     createModules(core, {
       deployment,
       brandLookupUrl: env.brandLookupUrl,
-      slack: env.slackRelayUrl === null
-        ? null
-        : { relayUrl: env.slackRelayUrl, apiUrl: "https://slack.com/api" },
+      slack:
+        env.slackRelayUrl === null
+          ? null
+          : { relayUrl: env.slackRelayUrl, apiUrl: "https://slack.com/api" },
       openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
       broccoliAiUrl: env.broccoliAiUrl,
       resendApiUrl: "https://api.resend.com",

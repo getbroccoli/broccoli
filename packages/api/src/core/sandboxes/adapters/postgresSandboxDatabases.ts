@@ -97,6 +97,7 @@ export function selfHostedSandboxDatabases(): SandboxDatabases {
   });
 }
 
+/** Postgres error codes a retried step meets when an earlier attempt already got that far. */
 const DUPLICATE_OBJECT = "42710";
 const DUPLICATE_DATABASE = "42P04";
 const UNDEFINED_OBJECT = "42704";

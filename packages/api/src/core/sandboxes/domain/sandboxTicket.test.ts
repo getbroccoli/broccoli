@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readSandboxTicket, signSandboxTicket } from "../index";
+import { readSandboxTicket, signSandboxTicket } from "../domain";
 
 const subject = {
   sandboxId: "a0023842-25ff-4ad0-b39c-f393a7ab378b",

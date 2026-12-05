@@ -3,7 +3,7 @@ import pg from "pg";
 import { sql } from "drizzle-orm";
 
 import { expect, test, testSandboxDatabases } from "#test/support";
-import { sandboxDatabaseName } from "../index";
+import { sandboxDatabaseName } from "../domain";
 
 test("creates one login with bounded privileges when creation is repeated", async ({
   databaseUrl,

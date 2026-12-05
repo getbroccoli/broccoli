@@ -17,9 +17,11 @@ await prepareSandbox({
   databaseUrl: DATABASE_URL,
   dataDir: DATA_DIR,
   ownerUserId: PREPARE_OWNER_USER_ID,
-  release: (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
-    version: string;
-  }).version,
+  release: (
+    JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version: string;
+    }
+  ).version,
   modules: optionalModules(ENABLED_MODULES),
   logger,
 });

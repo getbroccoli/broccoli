@@ -83,17 +83,20 @@ async function startWorking(
       JobName,
       JobHandler<JobName>,
     ][]) {
-      await workQueue(boss, name, handler, options, logger);
+      await createQueues(boss, name, handler, options.retryDelaySeconds);
+      if (options.work) {
+        await workQueue(boss, name, handler, logger);
+      }
     }
   }
 }
 
-async function workQueue(
+/** The job's queue and the queue its terminal failures go to. */
+async function createQueues(
   boss: PgBoss,
   name: JobName,
   handler: JobHandler<JobName>,
-  { retryDelaySeconds, work }: { retryDelaySeconds: number; work: boolean },
-  logger: Logger,
+  retryDelaySeconds: number,
 ): Promise<void> {
   const failedName = `${name}.failed`;
   await boss.createQueue(failedName);
@@ -104,9 +107,15 @@ async function workQueue(
     expireInSeconds: handler.expireInSeconds ?? EXPIRE_IN_SECONDS,
     deadLetter: failedName,
   });
-  if (!work) {
-    return;
-  }
+}
+
+async function workQueue(
+  boss: PgBoss,
+  name: JobName,
+  handler: JobHandler<JobName>,
+  logger: Logger,
+): Promise<void> {
+  const failedName = `${name}.failed`;
   if (handler.schedule) {
     const { cron, timeZone, payload } = handler.schedule;
     await boss.schedule(name, cron, payload, { tz: timeZone, missed: "once" });

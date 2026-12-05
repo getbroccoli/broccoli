@@ -1,12 +1,17 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { ApplicationError } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
-import { isUniqueViolation, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
+import { isUniqueViolation, type Orm, type Transact } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
 import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
 
-import { ONE_LIVE_RUN_PER_SLOT, sandboxRepository, type StoredSandbox } from "../db";
+import {
+  ONE_LIVE_RUN_PER_SLOT,
+  sandboxRepository,
+  type StoredSandbox,
+  type StoredSandboxRun,
+} from "../db";
 import {
   buildDigest,
   type SandboxBuild,
@@ -18,6 +23,9 @@ import {
   type StartingData,
 } from "../domain";
 import type { PrepareLauncher, SandboxDatabases } from "../ports";
+import { createSandboxPreparation } from "./sandboxPreparation";
+import { createRunEnding } from "./sandboxRunEnding";
+import { randomSecret, readSandboxSecrets, sealSandboxSecrets } from "./sandboxSecrets";
 
 /** Live's side of sandboxes: starting, opening and ending runs, and preparing their databases. */
 export interface SandboxService {
@@ -44,12 +52,6 @@ export interface SandboxService {
   endLogin(ctx: SecurityContext, sandboxId: string): Promise<void>;
 }
 
-/** What live keeps encrypted for a sandbox. */
-interface SandboxSecrets {
-  databasePassword: string;
-  sandboxKey: string;
-}
-
 export function createSandboxService({
   orm,
   transact,
@@ -73,163 +75,34 @@ export function createSandboxService({
   /** Now; tests pass their own. */
   clock?: () => Date;
 }): SandboxService {
-  const readSecrets = (sandbox: StoredSandbox): SandboxSecrets =>
-    JSON.parse(secretBox.decrypt(sandbox.secrets)) as SandboxSecrets;
-  const sealSecrets = (secrets: SandboxSecrets) => secretBox.encrypt(JSON.stringify(secrets));
-
-  /** Ends the run inside `tx` when it is in one of `from` (any live state when absent); true when it ended now. */
-  const endRunIn = async (
-    tx: Tx,
-    runId: string,
-    reason: SandboxEndReason,
-    from?: readonly SandboxRunState[],
-  ): Promise<boolean> => {
-    const runs = sandboxRepository(tx);
-    const run = await runs.findRun(runId);
-    if (!run) {
-      throw new ApplicationError("NOT_FOUND", "This sandbox run doesn't exist.");
-    }
-    await runs.lock(run.sandboxId);
-    const current = await runs.findRun(runId);
-    if (from && !from.includes(current!.state)) {
-      return false;
-    }
-    if (!(await runs.endRun(runId, reason, clock()))) {
-      return false;
-    }
-    await jobs.send(tx, "sandboxes.endLogin", { sandboxId: run.sandboxId });
-    return true;
-  };
-
-  const endRun = async (
-    runId: string,
-    reason: SandboxEndReason,
-    from?: readonly SandboxRunState[],
-  ): Promise<void> => {
-    if (await transact((tx) => endRunIn(tx, runId, reason, from))) {
-      logger.info({ runId, reason }, "Sandbox run ended");
-    }
-  };
-
-  /**
-   * Under the sandbox lock: rebuilds an unprepared database, or reopens a prepared one, with a fresh
-   * password. Null when the run is no longer waiting for prepare.
-   */
-  const openDatabase = (runId: string) =>
-    transact(async (tx) => {
-      const runs = sandboxRepository(tx);
-      const run = await runs.findRun(runId);
-      if (!run) {
-        return null;
-      }
-      const sandbox = (await runs.lock(run.sandboxId))!;
-      const current = (await runs.findRun(runId))!;
-      if (current.endedAt || current.state !== "PREPARING") {
-        return null;
-      }
-      const password = randomSecret();
-      if (!sandbox.preparedAt) {
-        await databases.drop(sandbox.id);
-        await databases.create(sandbox.id, password);
-      }
-      await databases.allowLogin(sandbox.id, password);
-      await runs.saveSecrets(
-        sandbox.id,
-        sealSecrets({ ...readSecrets(sandbox), databasePassword: password }),
-      );
-      return { sandbox, password };
-    });
-
-  const prepare = async (runId: string): Promise<void> => {
-    const opened = await openDatabase(runId);
-    if (!opened) {
-      return;
-    }
-    const { sandbox, password } = opened;
-    const prepared = sandbox.preparedAt !== null;
-    if (!prepared) {
-      const exit = await prepareLauncher.run({
-        databaseUrl: databases.roleUrl(sandbox.id, password),
-        ownerUserId: sandbox.createdBy,
-      });
-      if (exit.code !== 0) {
-        logger.warn({ runId, code: exit.code, signal: exit.signal }, "Sandbox prepare exited");
-        await endRun(runId, "FAILED", ["PREPARING"]);
-        return;
-      }
-    }
-    const released = await transact(async (tx) => {
-      const runs = sandboxRepository(tx);
-      await runs.lock(sandbox.id);
-      // An end or a newer prepare attempt during prepare wins: this one changes nothing.
-      if (!(await runs.moveRun(runId, ["PREPARING"], "RELEASING"))) {
-        return false;
-      }
-      if (!prepared) {
-        await runs.setPreparedAt(sandbox.id, clock());
-      }
-      return true;
-    });
-    if (released) {
-      logger.info({ runId, sandboxId: sandbox.id }, "Sandbox run prepared");
-    }
-  };
+  const endRun = createRunEnding({ transact, jobs, logger, clock });
+  const preparation = createSandboxPreparation({
+    transact,
+    secretBox,
+    databases,
+    prepareLauncher,
+    logger,
+    clock,
+    endRun,
+  });
 
   return {
     async start(ctx, { name, slot, startingData }) {
-      ctx.requireOwnIdentity();
-      ctx.require("DEVELOP_MODULES");
-      if (slot === "PEOPLE") {
-        throw new ApplicationError("UNAVAILABLE", "The people slot isn't available yet.");
-      }
-      if (!ctx.user || !ctx.agentConnection) {
-        throw new ApplicationError(
-          "FORBIDDEN",
-          "Only an agent can start a sandbox in the agent slot.",
-        );
-      }
-      requireAgentWriteScope(ctx);
-      if (startingData !== "DEMO_DATA") {
-        throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
-      }
-      const userId = ctx.user.userId;
-      const build: SandboxBuild = { release, packages: [] };
-      const digest = buildDigest(build);
-      const now = clock();
-      const sandboxId = randomUUID();
-      const runId = randomUUID();
+      const { userId, agentConnectionId } = requireAgentStart(ctx, { slot, startingData });
+      const rows = newSandbox(
+        { name, slot, startingData, release, userId, agentConnectionId },
+        {
+          secrets: sealSandboxSecrets(secretBox, {
+            databasePassword: randomSecret(),
+            sandboxKey: randomSecret(),
+          }),
+          now: clock(),
+        },
+      );
       try {
         await transact(async (tx) => {
-          await sandboxRepository(tx).insert(
-            {
-              id: sandboxId,
-              name,
-              createdBy: userId,
-              slot,
-              build,
-              buildDigest: digest,
-              startingData,
-              secrets: sealSecrets({ databasePassword: randomSecret(), sandboxKey: randomSecret() }),
-              preparedAt: null,
-              lastUsedAt: now,
-            },
-            {
-              id: runId,
-              sandboxId,
-              slot,
-              startedBy: userId,
-              viaAgentConnection: ctx.agentConnection!.id,
-              build,
-              buildDigest: digest,
-              state: "PREPARING",
-              credentialHash: null,
-              migrations: null,
-              startedAt: now,
-              endedAt: null,
-              endReason: null,
-            },
-          );
-          await jobs.send(tx, "sandboxes.prepareRun", { runId });
+          await sandboxRepository(tx).insert(rows.sandbox, rows.run);
+          await jobs.send(tx, "sandboxes.prepareRun", { runId: rows.run.id });
         });
       } catch (error) {
         if (isUniqueViolation(error, ONE_LIVE_RUN_PER_SLOT)) {
@@ -237,7 +110,7 @@ export function createSandboxService({
         }
         throw error;
       }
-      return { sandboxId, runId };
+      return { sandboxId: rows.sandbox.id, runId: rows.run.id };
     },
 
     async openTicket(ctx, { sandboxId }, liveOrigin) {
@@ -254,7 +127,7 @@ export function createSandboxService({
       }
       const ticket = signSandboxTicket(
         { sandboxId, runId: run.id, userId: ctx.user.userId },
-        readSecrets(sandbox).sandboxKey,
+        readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
         clock(),
       );
       return { url: `${slotOrigin(await liveOrigin(), run.slot)}/sign-in#${ticket}` };
@@ -279,41 +152,80 @@ export function createSandboxService({
       };
     },
 
-    async prepareRun(ctx, runId) {
+    prepareRun: async (ctx, runId) => {
       ctx.requireSystem();
-      try {
-        await prepare(runId);
-      } catch (error) {
-        // A SQLSTATE or system code only; a message can name the sandbox server.
-        logger.warn({ runId, code: errorCode(error) }, "Sandbox prepare failed");
-        // Fails only a run still waiting for prepare; a throw here retries the job.
-        await endRun(runId, "FAILED", ["PREPARING"]);
-      }
+      await preparation.prepareRun(runId);
     },
 
-    async endLogin(ctx, sandboxId) {
+    endLogin: async (ctx, sandboxId) => {
       ctx.requireSystem();
-      const ended = await transact(async (tx) => {
-        const runs = sandboxRepository(tx);
-        await runs.lock(sandboxId);
-        // A live run's prepare job owns the login now.
-        if (await runs.findLiveRun(sandboxId)) {
-          return false;
-        }
-        await databases.endLogin(sandboxId);
-        return true;
-      });
-      if (ended) {
-        logger.info({ sandboxId }, "Sandbox login ended");
-      }
+      await preparation.endLogin(sandboxId);
     },
   };
 }
 
-function errorCode(error: unknown): unknown {
-  return error instanceof Error && "code" in error ? error.code : undefined;
+/** The refusals of a start, in order; the starting user and their agent connection when it may start. */
+function requireAgentStart(
+  ctx: SecurityContext,
+  { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
+): { userId: string; agentConnectionId: string } {
+  ctx.requireOwnIdentity();
+  ctx.require("DEVELOP_MODULES");
+  if (slot === "PEOPLE") {
+    throw new ApplicationError("UNAVAILABLE", "The people slot isn't available yet.");
+  }
+  if (!ctx.user || !ctx.agentConnection) {
+    throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
+  }
+  requireAgentWriteScope(ctx);
+  if (startingData !== "DEMO_DATA") {
+    throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
+  }
+  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection.id };
 }
 
-function randomSecret(): string {
-  return randomBytes(32).toString("base64url");
+/** A new sandbox on live's release, and its first run, waiting for prepare. */
+function newSandbox(
+  input: {
+    name: string;
+    slot: SandboxSlot;
+    startingData: StartingData;
+    release: string;
+    userId: string;
+    agentConnectionId: string;
+  },
+  { secrets, now }: { secrets: string; now: Date },
+): { sandbox: StoredSandbox; run: StoredSandboxRun } {
+  const build: SandboxBuild = { release: input.release, packages: [] };
+  const digest = buildDigest(build);
+  const sandboxId = randomUUID();
+  return {
+    sandbox: {
+      id: sandboxId,
+      name: input.name,
+      createdBy: input.userId,
+      slot: input.slot,
+      build,
+      buildDigest: digest,
+      startingData: input.startingData,
+      secrets,
+      preparedAt: null,
+      lastUsedAt: now,
+    },
+    run: {
+      id: randomUUID(),
+      sandboxId,
+      slot: input.slot,
+      startedBy: input.userId,
+      viaAgentConnection: input.agentConnectionId,
+      build,
+      buildDigest: digest,
+      state: "PREPARING",
+      credentialHash: null,
+      migrations: null,
+      startedAt: now,
+      endedAt: null,
+      endReason: null,
+    },
+  };
 }

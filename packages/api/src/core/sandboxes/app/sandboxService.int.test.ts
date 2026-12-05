@@ -9,7 +9,9 @@ import {
   SYSTEM,
   TEST_SECRET_BOX,
 } from "#test/support";
-import { buildDigest, createSandboxService, sandboxRuns, sandboxes } from "../index";
+import { createSandboxService } from "../app";
+import { sandboxes, sandboxRuns } from "../db";
+import { buildDigest } from "../domain";
 
 test("reserves sandbox development for the owner", async ({ live }) => {
   await expect(live.service.start(ADMIN, demoSandbox)).rejects.toMatchObject({

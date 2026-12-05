@@ -7,7 +7,7 @@ import { createEventBus } from "./core/events";
 import { createSetupDemoService } from "./core/instance";
 import { createJobRunner } from "./core/jobs";
 import { createSecretBox, ensureSecret } from "./core/secrets";
-import { createModules, type OptionalModule } from "./modules";
+import { createModules, type ModuleSettings, type OptionalModule } from "./modules";
 import { demoPeople } from "./modules/demo";
 import { createEmployeeSetupService } from "./modules/employees";
 
@@ -40,7 +40,7 @@ export async function prepareSandbox({
   const transact = transactor(database.orm, createEventBus(logger), beforeCommit);
   const jobRunner = createJobRunner(databaseUrl, logger);
   try {
-    const created = await createModules(
+    const created = createModules(
       {
         dataDir,
         orm: database.orm,
@@ -49,16 +49,7 @@ export async function prepareSandbox({
         secretBox: createSecretBox(await ensureSecret(dataDir, "encryption-key")),
         jobs: jobRunner.queue,
       },
-      {
-        // Only its mode matters here: it composes no integration.
-        deployment: { mode: "sandbox", sandboxId: "", runId: "", name: "", release },
-        brandLookupUrl: null,
-        slack: null,
-        openRouter: { url: UNREACHED, key: null },
-        broccoliAiUrl: null,
-        resendApiUrl: UNREACHED,
-        modules: [...modules],
-      },
+      sandboxSettings(release, modules),
     );
     await database.migrate(created.migrations);
     // Demo changes start processes and approvals as they do in setup; the child works their jobs.
@@ -69,25 +60,35 @@ export async function prepareSandbox({
       created.manifests.flatMap(({ jobs }) => (jobs ? [jobs] : [])),
       { work: false },
     );
-    const owner = demoPeople(todayInUtc()).find(({ isOwner }) => isOwner)!.employee;
     const startDemo = await created.setupDemo.prepareStart();
     await transact(async (tx) => {
-      await createSetupDemoService().startSandboxDemo(
-        system,
-        tx,
-        {
-          id: ownerUserId,
-          name: `${owner.firstName} ${owner.lastName}`,
-          email: sandboxEmail(ownerUserId),
-        },
-        startDemo,
-      );
+      await createSetupDemoService().startSandboxDemo(system, tx, ownerOf(ownerUserId), startDemo);
       await createEmployeeSetupService().linkDemoPeopleToUsers(system, tx, sandboxEmail);
     });
   } finally {
     await jobRunner.stop();
     await database.close();
   }
+}
+
+/** What prepare composes: a sandbox, which reaches no integration, running `modules`. */
+function sandboxSettings(release: string, modules: readonly OptionalModule[]): ModuleSettings {
+  return {
+    // Only its mode and release matter here.
+    deployment: { mode: "sandbox", sandboxId: "", runId: "", name: "", release },
+    brandLookupUrl: null,
+    slack: null,
+    openRouter: { url: UNREACHED, key: null },
+    broccoliAiUrl: null,
+    resendApiUrl: UNREACHED,
+    modules: [...modules],
+  };
+}
+
+/** The sandbox's owner: live's owner id, named as the demo company's owner person. */
+function ownerOf(userId: string): { id: string; name: string; email: string } {
+  const { firstName, lastName } = demoPeople(todayInUtc()).find(({ isOwner }) => isOwner)!.employee;
+  return { id: userId, name: `${firstName} ${lastName}`, email: sandboxEmail(userId) };
 }
 
 function sandboxEmail(userId: string): string {

@@ -267,10 +267,7 @@ export function createModules(
     systemModule({
       ...core,
       mode: deployment.mode,
-      sandbox:
-        deployment.mode === "sandbox"
-          ? { name: deployment.name, release: deployment.release }
-          : null,
+      sandbox: deployment.mode === "sandbox" ? deployment : null,
       aiSettings,
       mailSettings,
       passwordResetEmail,

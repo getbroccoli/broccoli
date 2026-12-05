@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 import type { SecretBox } from "@broccoli/sdk/module";
@@ -7,6 +7,7 @@ import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/se
 import { sandboxRepository } from "../db";
 import type { SandboxBuild, SandboxRunFailure, SandboxRunState } from "../domain";
 import type { SandboxDatabases } from "../ports";
+import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 import type { SandboxService } from "./sandboxService";
 
 /** What live tells a slot's runner over the control channel; system context only. */
@@ -23,7 +24,10 @@ export interface SlotControlService {
     credential: string,
     report: { state: "READY" } | { state: "FAILED"; failure: SandboxRunFailure },
   ): Promise<boolean>;
-  readRunState(ctx: SecurityContext, credential: string): Promise<{ state: SandboxRunState } | null>;
+  readRunState(
+    ctx: SecurityContext,
+    credential: string,
+  ): Promise<{ state: SandboxRunState } | null>;
 }
 
 /** A run handed to a runner, with the credential it uses for every later call. */
@@ -57,13 +61,19 @@ export function createSlotControlService({
   return {
     async claim(ctx, slot) {
       ctx.requireSystem();
-      const credential = randomBytes(32).toString("base64url");
+      const credential = randomSecret();
       const claimed = await runs.claimRun(slot, credentialHash(credential));
       if (!claimed) {
         return null;
       }
       const { run, sandbox } = claimed;
-      return { id: run.id, sandboxId: sandbox.id, name: sandbox.name, build: run.build, credential };
+      return {
+        id: run.id,
+        sandboxId: sandbox.id,
+        name: sandbox.name,
+        build: run.build,
+        credential,
+      };
     },
 
     async readRunSecrets(ctx, credential) {
@@ -71,9 +81,7 @@ export function createSlotControlService({
       if (!found) {
         return null;
       }
-      const { databasePassword, sandboxKey } = JSON.parse(
-        secretBox.decrypt(found.sandbox.secrets),
-      ) as { databasePassword: string; sandboxKey: string };
+      const { databasePassword, sandboxKey } = readSandboxSecrets(secretBox, found.sandbox.secrets);
       return { databaseUrl: databases.roleUrl(found.sandbox.id, databasePassword), sandboxKey };
     },
 

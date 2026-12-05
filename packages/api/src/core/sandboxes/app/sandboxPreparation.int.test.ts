@@ -3,7 +3,9 @@ import { eq, sql } from "drizzle-orm";
 import type { Orm } from "@broccoli/sdk/db";
 
 import { expect, sandboxRows, sandboxTest as test, SYSTEM } from "#test/support";
-import { createSandboxService, sandboxDatabaseName, sandboxes, sandboxRuns } from "../index";
+import { createSandboxService } from "../app";
+import { sandboxes, sandboxRuns } from "../db";
+import { sandboxDatabaseName } from "../domain";
 
 test.for([
   { code: 1, signal: null },

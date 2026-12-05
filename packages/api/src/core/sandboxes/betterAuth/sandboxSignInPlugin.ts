@@ -9,6 +9,7 @@ import { ormOf, type Transact } from "@broccoli/sdk/db";
 import { authDatabase, managedTicketRepository } from "../../auth";
 import { readSandboxTicket, type SandboxTicket } from "../domain";
 
+/** One answer for every refused ticket, so a caller learns nothing about why. */
 const REFUSAL = "This sign-in link has expired or was already used.";
 
 export interface SandboxSignInOptions {
@@ -88,5 +89,8 @@ function signIn(
 }
 
 function refused(): Response {
-  return Response.json({ message: REFUSAL }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  return Response.json(
+    { message: REFUSAL },
+    { status: 401, headers: { "Cache-Control": "no-store" } },
+  );
 }

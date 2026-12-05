@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 
-import { buildDigest, sandboxDatabaseName, slotOrigin } from "../index";
+import { buildDigest, sandboxDatabaseName, slotOrigin } from "../domain";
 
 it.each([
   ["http://localhost:8080", "http://localhost:8082"],

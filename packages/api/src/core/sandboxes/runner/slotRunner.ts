@@ -1,5 +1,4 @@
-import { randomBytes } from "node:crypto";
-import { chmod, chown, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { get } from "node:http";
 import { connect, createServer, type Socket } from "node:net";
 import { join } from "node:path";
@@ -11,12 +10,20 @@ import type { ClaimedRun } from "../app";
 import type { SandboxRunFailure } from "../domain";
 import { type ControlRequest, type ControlTransport, pipeBothWays } from "../http";
 import type { ChildExit, ChildLauncher } from "./childLauncher";
+import {
+  createRunFolder,
+  ensureSlotCredential,
+  groupReadable,
+  readSlotCredential,
+  writeStatus,
+} from "./slotFiles";
 
+/** How often an idle runner asks live for a run: a started sandbox opens within seconds. */
 const CLAIM_INTERVAL_MS = 2_000;
+/** Well inside live's 15-second health threshold, so one late beat never marks the slot down. */
 const HEARTBEAT_INTERVAL_MS = 5_000;
+/** How often a starting child is asked for `/readyz`, so the run turns ready soon after it is. */
 const READY_POLL_MS = 500;
-/** The runner is healthy while its last claim or heartbeat succeeded within this long. */
-const HEALTHY_WITHIN_MS = 15_000;
 
 export interface SlotRunnerOptions {
   /** Holds `slot-credential` (created 0640 if missing) and `ingress.sock` (0660). */
@@ -59,7 +66,7 @@ export async function startSlotRunner(
   let serving: { ready: boolean; connections: Set<Socket> } | null = null;
 
   /** Live's answer, or null while live is unreachable; logs an outage once. */
-  const send = async (request: ControlRequest) => {
+  const send: Send = async (request) => {
     try {
       const response = await control.send(request);
       unreachable = false;
@@ -104,22 +111,9 @@ export async function startSlotRunner(
       return;
     }
     const { databaseUrl, sandboxKey } = secrets.body as { databaseUrl: string; sandboxKey: string };
-    const folder = join(runsFolder, run.id);
-    await mkdir(join(folder, "secrets"), { recursive: true, mode: 0o700 });
-    await writeFile(join(folder, "secrets", "encryption-key"), sandboxKey, { mode: 0o600 });
-    await launcher.handOver(folder);
+    const folder = await createRunFolder(runsFolder, run.id, sandboxKey, launcher);
     const child = launcher.start(
-      {
-        BROCCOLI_MODE: "sandbox",
-        SANDBOX_ID: run.sandboxId,
-        SANDBOX_RUN_ID: run.id,
-        SANDBOX_NAME: run.name,
-        SANDBOX_RELEASE: run.build.release,
-        DATABASE_URL: databaseUrl,
-        DATA_DIR: folder,
-        PORT: String(childPort),
-        ...options.childCommandEnv,
-      },
+      childEnvironment(run, { databaseUrl, folder, childPort, extra: options.childCommandEnv }),
       folder,
     );
     logger.info({ runId: run.id, pid: child.pid }, "Sandbox child started");
@@ -132,44 +126,17 @@ export async function startSlotRunner(
       }),
       halted,
     ]);
-    let end: RunEnd | null = null;
-    let lastHeartbeat = Date.now();
-    while (!end) {
-      if (!serving.ready && (await isReady(childPort))) {
-        const response = await send({
-          method: "POST",
-          path: "/v1/run/state",
-          credential,
-          body: { state: "READY" },
-        });
-        if (response?.status === 401) {
-          end = "revoked";
-          break;
-        }
-        if (response?.status === 200) {
-          serving.ready = true;
-          logger.info({ runId: run.id }, "Sandbox child ready");
-        }
-      }
-      if (Date.now() - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) {
-        lastHeartbeat = Date.now();
-        if ((await send({ method: "GET", path: "/v1/run", credential }))?.status === 401) {
-          end = "revoked";
-          break;
-        }
-      }
-      end = await Promise.race([
-        ended,
-        delay(serving.ready ? HEARTBEAT_INTERVAL_MS : READY_POLL_MS, null, { ref: false }),
-      ]);
-    }
+    const end = await superviseChild({ run, serving, ended, send, childPort, logger });
     if (isAbandoned()) {
       return;
     }
     const wasReady = serving.ready;
     closeIngress();
     if (end === "exited") {
-      logger.info({ runId: run.id, code: exit?.code, signal: exit?.signal }, "Sandbox child exited");
+      logger.info(
+        { runId: run.id, code: exit?.code, signal: exit?.signal },
+        "Sandbox child exited",
+      );
       if (!wasReady) {
         await send({
           method: "POST",
@@ -211,7 +178,11 @@ export async function startSlotRunner(
 
   const loop = (async () => {
     while (!halt.signal.aborted) {
-      const claimed = await send({ method: "POST", path: "/v1/claim" , credential: await readSlotCredential(slotFolder) });
+      const claimed = await send({
+        method: "POST",
+        path: "/v1/claim",
+        credential: await readSlotCredential(slotFolder),
+      });
       const run = claimed?.status === 200 ? (claimed.body as { run: ClaimedRun | null }).run : null;
       if (run) {
         logger.info({ runId: run.id, sandboxId: run.sandboxId }, "Sandbox run claimed");
@@ -249,39 +220,78 @@ export async function startSlotRunner(
   };
 }
 
-/** "HEALTHY" when the last claim or heartbeat succeeded within 15 s of `now`, else "STALE". */
-export async function readRunnerHealth(statusFile: string, now: Date): Promise<"HEALTHY" | "STALE"> {
-  const status = await readFile(statusFile, "utf8").catch(() => null);
-  const last = status === null ? NaN : Date.parse((JSON.parse(status) as { at: string }).at);
-  return now.getTime() - last <= HEALTHY_WITHIN_MS ? "HEALTHY" : "STALE";
-}
+type Send = (request: ControlRequest) => Promise<{ status: number; body: unknown } | null>;
 
-async function writeStatus(statusFile: string, at: Date): Promise<void> {
-  await writeFile(statusFile, JSON.stringify({ at: at.toISOString() }), { mode: 0o600 });
-}
-
-/** Creates the slot credential once, exclusively, so a restart keeps the one live reads. */
-async function ensureSlotCredential(slotFolder: string, group?: number): Promise<void> {
-  const path = join(slotFolder, "slot-credential");
-  try {
-    await writeFile(path, randomBytes(32).toString("base64url"), { flag: "wx", mode: 0o600 });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return;
-    throw error;
+/**
+ * Reports the child ready once it answers, and sends the heartbeat, until the run is revoked, the
+ * child exits or the runner halts.
+ */
+async function superviseChild({
+  run,
+  serving,
+  ended,
+  send,
+  childPort,
+  logger,
+}: {
+  run: ClaimedRun;
+  serving: { ready: boolean };
+  ended: Promise<RunEnd>;
+  send: Send;
+  childPort: number;
+  logger: Logger;
+}): Promise<RunEnd> {
+  const credential = run.credential;
+  let lastHeartbeat = Date.now();
+  for (;;) {
+    if (!serving.ready && (await isReady(childPort))) {
+      const response = await send({
+        method: "POST",
+        path: "/v1/run/state",
+        credential,
+        body: { state: "READY" },
+      });
+      if (response?.status === 401) return "revoked";
+      if (response?.status === 200) {
+        serving.ready = true;
+        logger.info({ runId: run.id }, "Sandbox child ready");
+      }
+    }
+    if (Date.now() - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) {
+      lastHeartbeat = Date.now();
+      if ((await send({ method: "GET", path: "/v1/run", credential }))?.status === 401) {
+        return "revoked";
+      }
+    }
+    const end = await Promise.race([
+      ended,
+      delay(serving.ready ? HEARTBEAT_INTERVAL_MS : READY_POLL_MS, null, { ref: false }),
+    ]);
+    if (end) return end;
   }
-  await groupReadable(path, 0o640, group);
 }
 
-async function readSlotCredential(slotFolder: string): Promise<string> {
-  return (await readFile(join(slotFolder, "slot-credential"), "utf8")).trim();
-}
-
-/** Mode first, then the group: the runner holds no capability to change modes of files it gave away. */
-async function groupReadable(path: string, mode: number, group?: number): Promise<void> {
-  await chmod(path, mode);
-  if (group !== undefined) {
-    await chown(path, 0, group);
-  }
+/** The child's whole environment: its run, its database and folder, its port, and `extra`. */
+function childEnvironment(
+  run: ClaimedRun,
+  {
+    databaseUrl,
+    folder,
+    childPort,
+    extra,
+  }: { databaseUrl: string; folder: string; childPort: number; extra?: Record<string, string> },
+): Record<string, string> {
+  return {
+    BROCCOLI_MODE: "sandbox",
+    SANDBOX_ID: run.sandboxId,
+    SANDBOX_RUN_ID: run.id,
+    SANDBOX_NAME: run.name,
+    SANDBOX_RELEASE: run.build.release,
+    DATABASE_URL: databaseUrl,
+    DATA_DIR: folder,
+    PORT: String(childPort),
+    ...extra,
+  };
 }
 
 async function waitUntilNoneRemain(launcher: ChildLauncher): Promise<void> {
@@ -292,10 +302,13 @@ async function waitUntilNoneRemain(launcher: ChildLauncher): Promise<void> {
 
 function isReady(port: number): Promise<boolean> {
   return new Promise((resolve) => {
-    const request = get({ host: "127.0.0.1", port, path: "/readyz", timeout: 2_000 }, (response) => {
-      response.resume();
-      resolve(response.statusCode === 200);
-    });
+    const request = get(
+      { host: "127.0.0.1", port, path: "/readyz", timeout: 2_000 },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode === 200);
+      },
+    );
     request.on("timeout", () => request.destroy());
     request.on("error", () => resolve(false));
   });
