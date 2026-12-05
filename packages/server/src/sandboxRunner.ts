@@ -43,12 +43,15 @@ if (command === "health") {
     socketGroup: NODE_GID,
     logger,
   });
-  process.once("SIGTERM", () => {
-    runner.stop().catch((error: unknown) => {
-      logger.error({ err: (error as Error).name }, "Runner stop failed");
-      process.exitCode = 1;
-    });
-  });
+  process.once("SIGTERM", () => void runner.stop());
+  // One run per process: exiting ends the container's whole process tree, and Compose restarts it.
+  runner.retired.then(
+    () => process.exit(0),
+    (error: unknown) => {
+      logger.error({ err: (error as Error).name }, "Runner failed");
+      process.exit(1);
+    },
+  );
 } else {
   process.stderr.write("Usage: node sandboxRunner.js agent|health\n");
   process.exitCode = 2;

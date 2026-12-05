@@ -1,7 +1,7 @@
 import { PgBoss } from "pg-boss";
 import { inject, onTestFinished } from "vitest";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Orm } from "@broccoli/sdk/db";
 
 import { createJobRunner } from "../../src/core/jobs";
 import { createLogger } from "../../src/core/logger";
@@ -13,6 +13,7 @@ import {
   type SandboxDatabases,
 } from "../../src/core/sandboxes";
 import { test } from "./fixture";
+import { domainEvents } from "./domainEvents";
 import { createTestDatabase } from "./testDatabases";
 import { connectDatabase } from "../../src/core/db";
 import { seedAgentConnection } from "./seedAgentConnection";
@@ -38,8 +39,8 @@ export const sandboxTest = test.extend<{ live: SandboxLive; databaseUrl: string;
     onTestFinished(() => db.close());
     await use(db.orm);
   },
-  live: async ({ orm, transact, databaseUrl }, use) => {
-    await use(await sandboxLive(orm, transact, databaseUrl));
+  live: async ({ orm, databaseUrl }, use) => {
+    await use(await sandboxLive(orm, databaseUrl));
   },
 });
 
@@ -66,7 +67,8 @@ export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabase
   };
 }
 
-async function sandboxLive(orm: Orm, transact: Transact, databaseUrl: string) {
+async function sandboxLive(orm: Orm, databaseUrl: string) {
+  const { transact, events } = domainEvents(orm);
   const owner = await new TestSeed(orm).owner();
   const { connectionId } = await seedAgentConnection(orm, { userId: owner.user!.userId });
   const agent = PrincipalSecurityContext.user(owner.user!, emptyEmployeeDirectory, {
@@ -92,6 +94,7 @@ async function sandboxLive(orm: Orm, transact: Transact, databaseUrl: string) {
   return {
     owner,
     agent,
+    events,
     service,
     dependencies,
     control,

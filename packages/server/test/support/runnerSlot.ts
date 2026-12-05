@@ -56,7 +56,7 @@ export async function runnerSlot(live: SandboxLive) {
         }
       }
       onTestFinished(stop);
-      return { stop };
+      return { stop, retired: runner.retired };
     },
   };
 }

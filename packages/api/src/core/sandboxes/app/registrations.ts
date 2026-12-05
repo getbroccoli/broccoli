@@ -1,5 +1,16 @@
 // What sandboxes add to core's shared registries.
 
+import type { SandboxSlot } from "../domain";
+
+declare module "@broccoli/sdk/events" {
+  interface DomainEvents {
+    /** Live recorded the run's child as ready; the slot's browser port opens. */
+    "sandboxes.run_ready": { runId: string; slot: SandboxSlot };
+    /** The run ended; the slot's browser port closes its connections. */
+    "sandboxes.run_ended": { runId: string; slot: SandboxSlot };
+  }
+}
+
 declare module "@broccoli/sdk/jobs" {
   interface Jobs {
     /** Builds or reopens the run's sandbox database, then hands the run to its slot's runner. */

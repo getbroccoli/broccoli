@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import type { Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { SecretBox } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
 import { sandboxRepository } from "../db";
-import type { SandboxBuild, SandboxRunFailure, SandboxRunState } from "../domain";
+import type { SandboxBuild, SandboxRunFailure, SandboxRunState, SandboxSlot } from "../domain";
 import type { SandboxDatabases } from "../ports";
 import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 import type { SandboxService } from "./sandboxService";
@@ -28,6 +28,8 @@ export interface SlotControlService {
     ctx: SecurityContext,
     credential: string,
   ): Promise<{ state: SandboxRunState } | null>;
+  /** True when the slot's live run is ready, so its browser port may open. */
+  isSlotReady(ctx: SecurityContext, slot: SandboxSlot): Promise<boolean>;
 }
 
 /** A run handed to a runner, with the credential it uses for every later call. */
@@ -41,12 +43,14 @@ export interface ClaimedRun {
 
 export function createSlotControlService({
   orm,
+  transact,
   secretBox,
   databases,
   sandboxes,
   logger,
 }: {
   orm: Orm;
+  transact: Transact;
   secretBox: SecretBox;
   databases: SandboxDatabases;
   sandboxes: Pick<SandboxService, "end">;
@@ -93,7 +97,11 @@ export function createSlotControlService({
       const runId = found.run.id;
       if (report.state === "READY") {
         // False when an end came first, so the runner never opens an ended run.
-        return runs.moveRun(runId, ["RELEASING", "READY"], "READY");
+        return transact(async (tx) => {
+          const moved = await sandboxRepository(tx).moveRun(runId, ["RELEASING", "READY"], "READY");
+          if (moved) tx.publish("sandboxes.run_ready", { runId, slot: found.run.slot });
+          return moved;
+        });
       }
       logger.warn({ runId, failure: report.failure }, "Sandbox run failed");
       await sandboxes.end(PrincipalSecurityContext.system(), { runId, reason: "FAILED" });
@@ -103,6 +111,11 @@ export function createSlotControlService({
     async readRunState(ctx, credential) {
       const found = await runOf(ctx, credential);
       return found && { state: found.run.state };
+    },
+
+    async isSlotReady(ctx, slot) {
+      ctx.requireSystem();
+      return (await runs.findSlotRun(slot))?.state === "READY";
     },
   };
 }

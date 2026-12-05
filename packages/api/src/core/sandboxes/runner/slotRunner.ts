@@ -46,15 +46,17 @@ export interface SlotRunnerOptions {
 type RunEnd = "revoked" | "exited" | "halted";
 
 /**
- * The trusted parent of a slot: sweeps leftovers, then claims runs from live one at a time, starts
- * each run's child and is its only way in. `stop()` is SIGTERM: kill, wait, remove the run folder.
- * Aborting `abandon` stops at once with no cleanup, as a crash would.
+ * The trusted parent of a slot: removes leftover run folders, claims one run from live, starts its
+ * child and is its only way in. After that run it retires: the process exits, so the container's
+ * init ends every process the child left and the restart brings fresh scratch space.
+ * `stop()` is SIGTERM: end the run in progress, then retire. Aborting `abandon` stops at once with
+ * no cleanup, as a crash would.
  */
 // eslint-disable-next-line broccoli/max-lines-per-function -- one run's life, step by step, around shared state.
 export async function startSlotRunner(
   options: SlotRunnerOptions,
   abandon?: AbortSignal,
-): Promise<{ stop(): Promise<void> }> {
+): Promise<{ stop(): Promise<void>; retired: Promise<void> }> {
   const { slotFolder, runsFolder, statusFile, control, launcher, childPort, logger } = options;
   const halt = new AbortController();
   const halted = new Promise<"halted">((resolve) =>
@@ -83,14 +85,8 @@ export async function startSlotRunner(
     return response;
   };
 
-  const killAndRemove = async (runId?: string) => {
-    await killUntilNoneRemain(launcher);
-    const leftovers = runId ? [runId] : await readdir(runsFolder);
-    for (const name of leftovers) {
-      await rm(join(runsFolder, name), { recursive: true, force: true });
-    }
-    return leftovers.length;
-  };
+  const removeRunFolder = (name: string) =>
+    rm(join(runsFolder, name), { recursive: true, force: true });
 
   /** Writes the run folder and starts the child in it. */
   const launch = async (run: ClaimedRun, { databaseUrl, sandboxKey }: RunSecrets) => {
@@ -115,7 +111,7 @@ export async function startSlotRunner(
     if (!child) {
       logger.warn({ runId: run.id }, "Sandbox child did not start");
       await reportFailure(credential, "START_FAILED");
-      await killAndRemove(run.id);
+      await removeRunFolder(run.id);
       return;
     }
     logger.info({ runId: run.id, pid: child.pid }, "Sandbox child started");
@@ -146,14 +142,17 @@ export async function startSlotRunner(
         await reportFailure(credential, failureOf(exit));
       }
     }
-    await killAndRemove(run.id);
+    child.stop();
+    await child.exited;
+    await removeRunFolder(run.id);
     logger.info({ runId: run.id }, "Sandbox run folder removed");
   };
 
-  // The sweep comes first, so nothing of an earlier parent outlives a crash or restart.
+  // An earlier parent's processes died with its container; only its run folders may remain.
   await mkdir(runsFolder, { recursive: true, mode: 0o711 });
-  const swept = await killAndRemove();
-  logger.info({ count: swept }, "Sandbox leftovers swept");
+  const leftovers = await readdir(runsFolder);
+  for (const name of leftovers) await removeRunFolder(name);
+  logger.info({ count: leftovers.length }, "Sandbox leftovers swept");
   await ensureSlotCredential(slotFolder, options.socketGroup);
 
   const ingress = await startChildIngress({
@@ -162,7 +161,16 @@ export async function startSlotRunner(
     socketGroup: options.socketGroup,
   });
 
-  const loop = (async () => {
+  abandon?.addEventListener(
+    "abort",
+    () => {
+      halt.abort();
+      void ingress.stop();
+    },
+    { once: true },
+  );
+
+  const retired = (async () => {
     while (!halt.signal.aborted) {
       const claimed = await send({
         method: "POST",
@@ -173,32 +181,21 @@ export async function startSlotRunner(
       if (run) {
         logger.info({ runId: run.id, sandboxId: run.sandboxId }, "Sandbox run claimed");
         await serveRun(run);
-      } else {
-        await sleep(CLAIM_INTERVAL_MS, halt.signal);
+        break;
       }
+      await sleep(CLAIM_INTERVAL_MS, halt.signal);
     }
+    if (isAbandoned()) return;
+    await ingress.stop();
+    logger.info("Sandbox runner retired");
   })();
 
-  const closeServer = () => ingress.stop();
-  abandon?.addEventListener(
-    "abort",
-    () => {
-      halt.abort();
-      void closeServer();
-    },
-    { once: true },
-  );
-
-  let stopping: Promise<void> | undefined;
   return {
     stop: () => {
-      stopping ??= (async () => {
-        halt.abort();
-        await loop;
-        await closeServer();
-      })();
-      return stopping;
+      halt.abort();
+      return retired;
     },
+    retired,
   };
 }
 
@@ -281,15 +278,6 @@ function watchRunEnd(
     ended.abort();
   });
   return watched;
-}
-
-/** Kills again on every pass, so a kill that failed to start is retried. */
-async function killUntilNoneRemain(launcher: ChildLauncher): Promise<void> {
-  await launcher.killAll();
-  while ((await launcher.remaining()) > 0) {
-    await delay(50);
-    await launcher.killAll();
-  }
 }
 
 /** Waits `ms`, or less once `signal` aborts; an abortable timer leaves nothing behind. */

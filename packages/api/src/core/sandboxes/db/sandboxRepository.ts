@@ -24,6 +24,8 @@ export interface SandboxRepository {
   setPreparedAt(sandboxId: string, preparedAt: Date): Promise<void>;
   /** Ends the run and clears its credential, unless it has ended; true when it ended now. */
   endRun(runId: string, reason: SandboxEndReason, endedAt: Date): Promise<boolean>;
+  /** The slot's run that has not ended, if any. */
+  findSlotRun(slot: SandboxSlot): Promise<StoredSandboxRun | null>;
   /** Moves a live run from one of `from` to `to`; true when it moved. */
   moveRun(runId: string, from: readonly SandboxRunState[], to: SandboxRunState): Promise<boolean>;
   /** Gives the slot's live RELEASING or READY run a new credential hash; returns it with its sandbox. */
@@ -71,6 +73,13 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .select()
         .from(sandboxRuns)
         .where(and(eq(sandboxRuns.sandboxId, sandboxId), isNull(sandboxRuns.endedAt)));
+      return row ?? null;
+    },
+    async findSlotRun(slot) {
+      const [row] = await orm()
+        .select()
+        .from(sandboxRuns)
+        .where(and(eq(sandboxRuns.slot, slot), isNull(sandboxRuns.endedAt)));
       return row ?? null;
     },
     async saveSecrets(sandboxId, secrets) {

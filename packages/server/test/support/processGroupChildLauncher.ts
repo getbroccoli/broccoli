@@ -4,7 +4,10 @@ import { promisify } from "node:util";
 import type { ChildLauncher } from "@broccoli/api/testing";
 
 /** Tracks only the detached groups this test started, even when two runners use the same launcher. */
-export function processGroupChildLauncher(command: readonly string[]): ChildLauncher {
+export function processGroupChildLauncher(command: readonly string[]): ChildLauncher & {
+  killAll(): Promise<void>;
+  remaining(): Promise<number>;
+} {
   const groups = new Set<number>();
   return {
     handOver: () => Promise.resolve(),
@@ -25,16 +28,16 @@ export function processGroupChildLauncher(command: readonly string[]): ChildLaun
         throw new Error("Sandbox child did not start");
       }
       groups.add(pid);
-      return { pid, exited };
+      return {
+        pid,
+        exited,
+        stop: () => {
+          if (child.exitCode === null && child.signalCode === null) killGroup(pid);
+        },
+      };
     },
     killAll: () => {
-      for (const pid of groups) {
-        try {
-          process.kill(-pid, "SIGKILL");
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
-        }
-      }
+      for (const pid of groups) killGroup(pid);
       return Promise.resolve();
     },
     remaining: async () => {
@@ -50,4 +53,12 @@ export function processGroupChildLauncher(command: readonly string[]): ChildLaun
       return live.length;
     },
   };
+}
+
+function killGroup(pid: number) {
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
 }

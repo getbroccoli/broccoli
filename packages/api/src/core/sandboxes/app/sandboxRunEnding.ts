@@ -43,6 +43,7 @@ export function createRunEnding({
         return false;
       }
       await jobs.send(tx, "sandboxes.endLogin", { sandboxId: run.sandboxId });
+      tx.publish("sandboxes.run_ended", { runId, slot: run.slot });
       return true;
     });
     if (ended) {

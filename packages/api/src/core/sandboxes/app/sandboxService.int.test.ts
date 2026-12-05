@@ -178,6 +178,48 @@ test("opens only a ready sandbox", async ({ live }) => {
   ).rejects.toMatchObject({ code: "CONFLICT", message: "The sandbox isn't running yet." });
 });
 
+test("ending a run announces run_ended after commit", async ({ live }) => {
+  const { runId } = await live.start();
+
+  await live.end(runId);
+
+  expect(live.events).toEqual([{ type: "sandboxes.run_ended", payload: { runId, slot: "AGENT" } }]);
+});
+
+test("ending an ended run announces nothing", async ({ live }) => {
+  const { runId } = await live.start();
+  await live.end(runId);
+  const before = [...live.events];
+
+  await live.end(runId);
+
+  expect(live.events).toEqual(before);
+});
+
+test("a READY report announces run_ready", async ({ live }) => {
+  const { runId } = await live.start();
+  await live.prepare(runId);
+  const run = await live.control.claim(SYSTEM, "AGENT");
+
+  const accepted = await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" });
+
+  expect(accepted).toBe(true);
+  expect(live.events).toEqual([{ type: "sandboxes.run_ready", payload: { runId, slot: "AGENT" } }]);
+});
+
+test("a READY report for an ended run announces nothing", async ({ live }) => {
+  const { runId } = await live.start();
+  await live.prepare(runId);
+  const run = await live.control.claim(SYSTEM, "AGENT");
+  await live.end(runId);
+  const before = [...live.events];
+
+  const accepted = await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" });
+
+  expect(accepted).toBe(false);
+  expect(live.events).toEqual(before);
+});
+
 test("only the owner can open a ready sandbox", async ({ live }) => {
   const { sandboxId, runId } = await live.start();
   await live.prepare(runId);

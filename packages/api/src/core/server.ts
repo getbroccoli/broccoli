@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import express from "express";
 import type { Logger } from "@broccoli/sdk";
+import type { EventHandlers } from "@broccoli/sdk/events";
 import type { JobHandlers } from "@broccoli/sdk/jobs";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 
@@ -62,6 +63,8 @@ export interface StartOptions {
 
 export interface SlotServers {
   jobs: JobHandlers;
+  /** Delivered after commit, like the modules' events. */
+  events: EventHandlers;
   listen(): Promise<{ close(): Promise<void> }>;
 }
 
@@ -132,6 +135,7 @@ export async function startServer(
       packageWeb: loadedPackageWeb,
     } = await createModules(moduleDependencies);
     slotServers = slots?.(moduleDependencies);
+    if (slotServers) eventBus.subscribe(slotServers.events);
     await migrateBeforeServing(database, migrations, logger, {
       checkLineage: env.deployment.mode === "sandbox",
     });

@@ -93,7 +93,7 @@ test("a child that cannot start fails its run and leaves no run folder", async (
   const slot = await runnerSlot(live);
   const folder = join(slot.runsFolder, prepared.runId);
 
-  await slot.start({
+  const runner = await slot.start({
     launcher: {
       ...slot.launcher,
       start: () => {
@@ -103,7 +103,8 @@ test("a child that cannot start fails its run and leaves no run folder", async (
   });
 
   await waitForRun(live, prepared.runId, "FAILED");
-  await expect.poll(() => exists(folder)).toBe(false);
+  await runner.retired;
+  expect(await exists(folder)).toBe(false);
 });
 
 test("forwards the shell asset bytes and the unselected package's 404 through ingress", async ({
@@ -131,25 +132,21 @@ test("forwards the shell asset bytes and the unselected package's 404 through in
   });
 });
 
-test("ending a run closes open ingress and cleans up before the next claim", async ({
+test("ending a run closes open ingress, stops its child, removes its folder and retires the runner", async ({
   prepared,
   live,
 }) => {
   const slot = await runnerSlot(live);
   const folder = join(slot.runsFolder, prepared.runId);
-  const claims: { processes: number; folderExists: boolean }[] = [];
+  let claims = 0;
   const control: ControlTransport = {
     ...slot.control,
-    send: async (request) => {
-      if (request.path === "/v1/claim")
-        claims.push({
-          processes: await slot.launcher.remaining(),
-          folderExists: await exists(folder),
-        });
+    send: (request) => {
+      if (request.path === "/v1/claim") claims++;
       return slot.control.send(request);
     },
   };
-  await slot.start({ control });
+  const runner = await slot.start({ control });
   await waitForRun(live, prepared.runId, "READY");
   const socket = connect(slot.ingress);
   onTestFinished(() => {
@@ -162,12 +159,12 @@ test("ending a run closes open ingress and cleans up before the next claim", asy
   expect(String(data)).toContain("200 OK");
   // Keep a request open while the next heartbeat observes the end.
   socket.write("GET /readyz HTTP/1.1\r\nHost: localhost\r\n");
-  const before = claims.length;
+  const before = claims;
   await live.end(prepared.runId);
-  await closed;
-  await expect
-    .poll(() => claims[before], { timeout: 15_000 })
-    .toEqual({ processes: 0, folderExists: false });
+  await Promise.all([closed, runner.retired]);
+  expect(claims).toBe(before);
+  expect(await slot.launcher.remaining()).toBe(0);
+  expect(await exists(folder)).toBe(false);
 });
 
 test("stopping the runner waits for its child and removes the private folder", async ({
@@ -182,7 +179,7 @@ test("stopping the runner waits for its child and removes the private folder", a
   expect(await exists(join(slot.runsFolder, prepared.runId))).toBe(false);
 });
 
-test("a replacement runner sweeps the abandoned child and folder before reclaiming the run", async ({
+test("a replacement runner removes the abandoned run folder before reclaiming the run", async ({
   prepared,
   live,
   orm,
@@ -210,15 +207,16 @@ test("a replacement runner sweeps the abandoned child and folder before reclaimi
   await writeFile(join(folder, "previous-run"), "before restart");
   abandon.abort();
   expect(await exists(folder)).toBe(true);
-  expect(await slot.launcher.remaining()).toBeGreaterThan(0);
-  const claims: { processes: number; folder: boolean }[] = [];
+  // The container would end the old child when its runner exits.
+  await slot.launcher.killAll();
+  await expect.poll(() => slot.launcher.remaining()).toBe(0);
+  const foldersAtClaim: boolean[] = [];
   let ready = false;
   await slot.start({
     control: {
       ...slot.control,
       send: async (request) => {
-        if (request.path === "/v1/claim")
-          claims.push({ processes: await slot.launcher.remaining(), folder: await exists(folder) });
+        if (request.path === "/v1/claim") foldersAtClaim.push(await exists(folder));
         const response = await slot.control.send(request);
         if (
           request.path === "/v1/run/state" &&
@@ -231,7 +229,7 @@ test("a replacement runner sweeps the abandoned child and folder before reclaimi
     },
   });
   await expect.poll(() => ready, { timeout: 30_000 }).toBe(true);
-  expect(claims[0]).toEqual({ processes: 0, folder: false });
+  expect(foldersAtClaim[0]).toBe(false);
   expect(await exists(join(folder, "previous-run"))).toBe(false);
   expect(previous.length).toBeGreaterThan(0);
   expect(await slot.control.send({ method: "GET", path: "/v1/run", credential: previous })).toEqual(
