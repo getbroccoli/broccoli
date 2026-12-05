@@ -262,5 +262,3 @@ export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";
 export type { SandboxLive } from "./sandboxes";
 export { createSecretBox } from "../../src/core/secrets";
-
-export { runUrlProblems } from "./runUrlProblems";

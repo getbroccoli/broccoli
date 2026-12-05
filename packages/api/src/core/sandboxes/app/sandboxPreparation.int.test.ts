@@ -4,7 +4,7 @@ import type { Orm } from "@broccoli/sdk/db";
 import { expect, nextSandboxRun, sandboxRows, sandboxTest as test, SYSTEM } from "#test/support";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
-import { sandboxDatabaseName } from "../domain";
+import { SANDBOX_DATABASE_SIZE_LIMIT, sandboxDatabaseName } from "../domain";
 
 test.for([
   { code: 1, signal: null },
@@ -51,10 +51,14 @@ test.for([
   },
 );
 
-test("a retry can use the space freed by its failed preparation's database", async ({
-  live,
-  orm,
-}) => {
+test.for([
+  [
+    "a retry can use the space freed by its failed preparation's database",
+    (bytes: number) => SANDBOX_DATABASE_SIZE_LIMIT - bytes,
+    "RELEASING",
+  ],
+  ["a retry refused for room keeps its failed preparation's database", () => 0, "FAILED"],
+] as const)("%s", async ([, freeAfterFailure, expected], { live, orm }) => {
   const { runId, sandboxId } = await live.start();
   const first = createSandboxService({
     ...live.dependencies,
@@ -63,19 +67,18 @@ test("a retry can use the space freed by its failed preparation's database", asy
   await first.prepareRun(SYSTEM, runId);
   expect(await state(orm, runId)).toMatchObject({ state: "FAILED", preparedAt: null });
   const databases = live.dependencies.databases;
-  expect(await databases.sizeBytes(sandboxId)).toBeGreaterThan(0);
-
-  const next = await nextSandboxRun(orm, runId);
+  const leftover = await databases.sizeBytes(sandboxId);
+  expect(leftover).toBeGreaterThan(0);
+  expect(leftover).toBeLessThan(SANDBOX_DATABASE_SIZE_LIMIT);
+  const free = freeAfterFailure(leftover!);
   const retry = createSandboxService({
     ...live.dependencies,
-    databases: {
-      ...databases,
-      freeBytes: async () =>
-        (await databases.sizeBytes(sandboxId)) === null ? Number.MAX_SAFE_INTEGER : 0,
-    },
+    databases: { ...databases, freeBytes: () => Promise.resolve(free) },
   });
+  const next = await nextSandboxRun(orm, runId);
   await retry.prepareRun(SYSTEM, next);
-  expect(await state(orm, next)).toMatchObject({ state: "RELEASING" });
+  expect(await state(orm, next)).toMatchObject({ state: expected });
+  expect(await databases.sizeBytes(sandboxId)).toBeGreaterThan(0);
 });
 
 test("rerunning an interrupted prepare rebuilds the unfinished database", async ({ live, orm }) => {
@@ -212,13 +215,7 @@ test("an earlier end-login job leaves the next run's login enabled", async ({ li
   const next = await nextSandboxRun(orm, runId);
   await live.prepare(next);
   await live.service.endLogin(SYSTEM, sandboxId);
-  expect(
-    (
-      await orm.execute(
-        sql`select rolcanlogin from pg_roles where rolname=${sandboxDatabaseName(sandboxId)}`,
-      )
-    ).rows,
-  ).toEqual([{ rolcanlogin: true }]);
+  expect(await roleCanLogin(orm, sandboxId)).toBe(true);
 });
 
 test("when a drop fails, the next prepare retries the drop before reuse", async ({ live, orm }) => {
@@ -282,20 +279,22 @@ test("leaves login disabled when restarting an oversized database", async ({ liv
   const { runId, sandboxId } = await live.start();
   await live.prepare(runId);
   expect(await state(orm, runId)).toMatchObject({ state: "RELEASING" });
+  expect(await live.dependencies.databases.sizeBytes(sandboxId)).toBeGreaterThan(1);
   await live.end(runId);
   await live.service.endLogin(SYSTEM, sandboxId);
   const next = await nextSandboxRun(orm, runId);
   const service = createSandboxService({ ...live.dependencies, sizeLimit: 1 });
   await service.prepareRun(SYSTEM, next);
   expect(await state(orm, next)).toMatchObject({ state: "FAILED", endReason: "FAILED" });
-  expect(
-    (
-      await orm.execute(
-        sql`select rolcanlogin from pg_roles where rolname=${sandboxDatabaseName(sandboxId)}`,
-      )
-    ).rows,
-  ).toEqual([{ rolcanlogin: false }]);
+  expect(await roleCanLogin(orm, sandboxId)).toBe(false);
 });
+
+async function roleCanLogin(orm: Orm, sandboxId: string) {
+  const { rows } = await orm.execute<{ rolcanlogin: boolean }>(
+    sql`select rolcanlogin from pg_roles where rolname=${sandboxDatabaseName(sandboxId)}`,
+  );
+  return rows[0]?.rolcanlogin;
+}
 
 async function state(orm: Orm, runId: string) {
   const [row] = await orm

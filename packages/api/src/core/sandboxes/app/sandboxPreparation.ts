@@ -108,11 +108,11 @@ function openDatabase(dependencies: PreparationDependencies, runId: string) {
     }
     const sizes = { runId, sandboxId: sandbox.id, limitBytes: sizeLimit };
     if (!sandbox.preparedAt) {
-      // A failed attempt's database is rebuilt anyway; dropping it first frees its room.
-      await databases.drop(sandbox.id);
+      // A failed attempt's database is rebuilt, so its room counts; a refusal drops nothing.
+      const leftoverBytes = (await databases.sizeBytes(sandbox.id)) ?? 0;
       const freeBytes = await databases.freeBytes();
-      if (freeBytes < sizeLimit) {
-        logger.warn({ ...sizes, freeBytes }, "No room for a new sandbox database");
+      if (freeBytes + leftoverBytes < sizeLimit) {
+        logger.warn({ ...sizes, freeBytes, leftoverBytes }, "No room for a new sandbox database");
         return "OVER_SIZE_LIMIT" as const;
       }
     } else {
@@ -124,6 +124,7 @@ function openDatabase(dependencies: PreparationDependencies, runId: string) {
     }
     const password = randomSecret();
     if (!sandbox.preparedAt) {
+      await databases.drop(sandbox.id);
       await databases.create(sandbox.id, password);
     }
     await databases.allowLogin(sandbox.id, password);
