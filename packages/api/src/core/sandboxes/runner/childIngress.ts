@@ -90,12 +90,14 @@ function forward(browser: IncomingMessage, answer: ServerResponse, childPort: nu
       headers: requestHeaders(browser.rawHeaders),
     },
     (fromChild) => {
-      answer.writeHead(
-        fromChild.statusCode ?? 502,
-        fromChild.statusMessage,
-        responseHeaders(fromChild.rawHeaders),
-      );
-      fromChild.pipe(answer);
+      // The child is untrusted: an answer Node refuses to pass on closes only this connection.
+      try {
+        answer.writeHead(fromChild.statusCode ?? 502, responseHeaders(fromChild.rawHeaders));
+        fromChild.pipe(answer);
+      } catch {
+        fromChild.destroy();
+        answer.destroy();
+      }
     },
   );
   // The child stopped answering: the browser's connection closes, as a plain pipe's would.

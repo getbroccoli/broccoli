@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { chown, readdir, stat } from "node:fs/promises";
+import { chown, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { ClaimedRun } from "../app";
@@ -83,13 +83,11 @@ export function uidChildLauncher(command: readonly string[]): ChildLauncher {
     async remaining() {
       let count = 0;
       for (const name of await readdir("/proc")) {
-        if (/^\d+$/.test(name)) {
-          const owner = await stat(join("/proc", name)).then(
-            ({ uid }) => uid,
-            () => null,
-          );
-          if (owner === SANDBOX_CHILD_UID) count++;
-        }
+        // The status file's real uid, since a non-dumpable process's folder shows as root's.
+        const status = /^\d+$/.test(name)
+          ? await readFile(join("/proc", name, "status"), "utf8").catch(() => "")
+          : "";
+        if (Number(/^Uid:\s+(\d+)/m.exec(status)?.[1]) === SANDBOX_CHILD_UID) count++;
       }
       return count;
     },
