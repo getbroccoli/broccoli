@@ -16,6 +16,7 @@ export {
   SLOT_NAMES,
   SLOT_PORTS,
   slotOrigin,
+  slotAddress,
   slotUrl,
 } from "./sandboxNames";
 export { parseSandboxName } from "./sandboxName";

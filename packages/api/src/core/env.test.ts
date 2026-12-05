@@ -268,3 +268,17 @@ it("requires the agent and people sandbox origins to differ", () => {
   expect(read).toThrow(agentUrl);
   expect(read).toThrow("Must differ from SELF_HOSTED_SANDBOX_URL");
 });
+
+it.each(["/run/broccoli/slots/agent", "/run/broccoli/slots/agent/"])(
+  "refuses %s as the people folder when it names the agent folder",
+  (peopleFolder) => {
+    const read = () =>
+      loadEnv({
+        ...DATABASE,
+        SELF_HOSTED_AGENT_SLOT_FOLDER: "/run/broccoli/slots/agent",
+        SELF_HOSTED_PEOPLE_SLOT_FOLDER: peopleFolder,
+      });
+    expect(read).toThrow("SELF_HOSTED_PEOPLE_SLOT_FOLDER");
+    expect(read).toThrow("Must differ from SELF_HOSTED_AGENT_SLOT_FOLDER");
+  },
+);

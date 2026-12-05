@@ -46,6 +46,19 @@ it("returns only sandbox Set-Cookie headers with their attributes intact", async
   expect(response.headers["set-cookie"]).toEqual([sandboxCookie]);
 });
 
+it("drops Clear-Site-Data from the child's response", async () => {
+  const { ingress, socketPath } = await echoServer(200, {
+    "Clear-Site-Data": '"cookies"',
+    "Cache-Control": "no-store",
+  });
+  ingress.open();
+
+  const response = await send(socketPath);
+
+  expect(response.headers["clear-site-data"]).toBeUndefined();
+  expect(response.headers["cache-control"]).toBe("no-store");
+});
+
 it("forwards the sign-in POST and the child's redirect unchanged", async () => {
   const { ingress, socketPath } = await echoServer(303, { Location: "/" });
   ingress.open();

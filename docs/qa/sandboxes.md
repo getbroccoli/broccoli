@@ -18,9 +18,9 @@ A manual check that the self-hosted Compose stack starts demo sandboxes in both 
 - [ ] Creating "QA people" on demo data opens its panel, which shows Starting, then Running; the list shows it in the People slot.
 - [ ] Open opens a new tab at `http://localhost:8081/sign-in`, signed in as the owner, with the sandbox banner; live's tab stays signed in and unchanged.
 - [ ] With pop-ups blocked for live's address, Open shows "Your browser blocked the new tab. Allow pop-ups for this site, then select Open again." and no new tab opens.
-- [ ] With a sandbox also running in the agent slot (below), live, the agent slot and the people slot all stay signed in, each after reloading.
+- [ ] Do the first two checks of [Start and open a sandbox](#start-and-open-a-sandbox) now, then live, the agent slot and the people slot all stay signed in, each after reloading.
 - [ ] Stop in the panel shows Stopped; `http://localhost:8081` closes connections at once.
-- [ ] `docker compose -p sandbox-qa stop sandbox-people-slot` makes New sandbox say "Its runner isn't answering; check the sandbox-people-slot service." within 15 seconds; `start` brings back "It's free now.".
+- [ ] `docker compose -p sandbox-qa stop sandbox-people-slot` makes New sandbox say "Its runner isn't answering; check the sandbox-people-slot service." within 15 seconds, plus up to 2 while the dialog stays open and reloads; `start` brings back "It's free now.".
 
 ## Start and open a sandbox
 

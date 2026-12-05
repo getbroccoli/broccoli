@@ -82,7 +82,8 @@ export function selfHostedSlots({
     const ingresses = new Map<SandboxSlot, SlotIngress>();
     return {
       sandboxes,
-      jobs: sandboxJobs({ sandboxes, logger: core.logger }),
+      // With no slot no sandbox can start, so there is no job to run.
+      jobs: slots.length > 0 ? sandboxJobs({ sandboxes, logger: core.logger }) : {},
       events: {
         // Events may arrive late or out of order: ready rereads live's state, and an end wins.
         "sandboxes.run_ready": async ({ slot }) => {

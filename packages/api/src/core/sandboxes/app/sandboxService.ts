@@ -16,6 +16,7 @@ import {
   signSandboxTicket,
   SLOT_NAMES,
   slotReadout,
+  slotAddress,
   slotUrl,
   type StartingData,
 } from "../domain";
@@ -188,6 +189,7 @@ export function createSandboxService({
       ctx.require("DEVELOP_MODULES");
       const sandboxesRead = sandboxRepository(orm);
       const now = clock();
+      const addresses = { liveOrigin: await liveOrigin(), overrides: sandboxUrls };
       const slots = [];
       for (const slot of SANDBOX_SLOTS) {
         const readout = slotReadout({
@@ -196,7 +198,7 @@ export function createSandboxService({
           lastContactAt: runners.lastContactAt(slot),
           now,
         });
-        slots.push({ slot, url: await urlOf(slot, liveOrigin), readout });
+        slots.push({ slot, url: slotAddress(slot, addresses), readout });
       }
       return { release, slots, items: (await sandboxesRead.list()).map(summaryOf) };
     },

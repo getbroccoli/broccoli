@@ -99,6 +99,24 @@ test("the owner sees every stored sandbox newest first with only its public fiel
   );
 });
 
+test("the overview lists slots when live uses an unconfigured slot's port", async ({ live }) => {
+  const now = new Date("2026-02-01T10:00:00Z");
+  const service = createSandboxService({
+    ...live.dependencies,
+    clock: () => now,
+    runners: { composed: ["PEOPLE"], lastContactAt: () => now },
+  });
+
+  const { slots } = await service.overview(live.owner, () =>
+    Promise.resolve("https://hr.example.com:8082"),
+  );
+
+  expect(slots).toMatchObject([
+    { slot: "AGENT", readout: "SLOT_NOT_SET_UP" },
+    { slot: "PEOPLE", url: "https://hr.example.com:8081" },
+  ]);
+});
+
 test("a creator without a name is listed by email", async ({ live, orm }) => {
   const { userId, email } = live.owner.user!;
   await orm.update(user).set({ name: "" }).where(eq(user.id, userId));

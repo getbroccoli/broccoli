@@ -128,12 +128,16 @@ function requestHeaders(raw: string[], slot: SandboxSlot): string[] {
   return headers.flat();
 }
 
-/** The child's headers for the browser: only `Set-Cookie`s of the slot's own cookies. */
+/**
+ * The child's headers for the browser: only `Set-Cookie`s of the slot's own cookies, and no
+ * `Clear-Site-Data`, which would clear the cookies of live and the other slot on the same site.
+ */
 function responseHeaders(raw: string[], slot: SandboxSlot): string[] {
   return pairs(raw)
     .filter(([name, value]) => {
       const key = name.toLowerCase();
-      return !HOP_BY_HOP.has(key) && (key !== "set-cookie" || setsSandboxCookie(value, slot));
+      if (HOP_BY_HOP.has(key) || key === "clear-site-data") return false;
+      return key !== "set-cookie" || setsSandboxCookie(value, slot);
     })
     .flat();
 }

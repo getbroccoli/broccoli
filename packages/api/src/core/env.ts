@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { z } from "zod";
 
 import { parseHttpOrigin, parseOrigin } from "../utils";
@@ -186,6 +187,14 @@ const envSchema = variablesSchema
       if (value !== undefined && parseHttpOrigin(value) === null) refuse(name, NOT_AN_ORIGIN);
     }
     refuseLiveAddressForSlots(variables, refuse);
+    const {
+      SELF_HOSTED_AGENT_SLOT_FOLDER: agentFolder,
+      SELF_HOSTED_PEOPLE_SLOT_FOLDER: peopleFolder,
+    } = variables;
+    // One folder would put both control sockets on one path, so one runner would claim the other slot's runs.
+    if (agentFolder && peopleFolder && resolve(agentFolder) === resolve(peopleFolder)) {
+      refuse("SELF_HOSTED_PEOPLE_SLOT_FOLDER", "Must differ from SELF_HOSTED_AGENT_SLOT_FOLDER");
+    }
     if (variables.BROCCOLI_MODE === "managed") {
       // A managed instance asks Broccoli AI with its instance credential, never a key of its own.
       refuseSet(["OPENROUTER_API_KEY"], "Only for BROCCOLI_MODE=self_hosted");

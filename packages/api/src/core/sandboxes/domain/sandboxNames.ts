@@ -28,22 +28,37 @@ export function slotOrigin(liveOrigin: string, slot: SandboxSlot): string {
   return url.origin;
 }
 
-/**
- * The slot's address for browsers: the admin's, else live's host on the slot's port. Never live's
- * own origin, which live's request-derived origin can make it.
- */
-export function slotUrl(
+/** The slot's address as set: the admin's, else live's host on the slot's port; for display. */
+export function slotAddress(
   slot: SandboxSlot,
   { liveOrigin, overrides }: { liveOrigin: string; overrides: SandboxUrls },
 ): string {
-  const url = overrides[slot] ?? slotOrigin(liveOrigin, slot);
-  if (new URL(url).origin === new URL(liveOrigin).origin) {
-    throw new ApplicationError(
-      "UNAVAILABLE",
-      `The ${SLOT_NAMES[slot]} slot can't use live's address.`,
+  return overrides[slot] ?? slotOrigin(liveOrigin, slot);
+}
+
+/**
+ * The slot's address a sign-in link may go to: never live's origin or the other slot's, which would
+ * hand the ticket to another server, and never http under an https live.
+ */
+export function slotUrl(
+  slot: SandboxSlot,
+  addresses: { liveOrigin: string; overrides: SandboxUrls },
+): string {
+  const url = new URL(slotAddress(slot, addresses));
+  const live = new URL(addresses.liveOrigin);
+  const other = slot === "AGENT" ? "PEOPLE" : "AGENT";
+  if (url.origin === live.origin) {
+    throw unavailable(`The ${SLOT_NAMES[slot]} slot can't use live's address.`);
+  }
+  if (url.origin === new URL(slotAddress(other, addresses)).origin) {
+    throw unavailable(
+      `The ${SLOT_NAMES[slot]} slot can't use the ${SLOT_NAMES[other]} slot's address.`,
     );
   }
-  return url;
+  if (live.protocol === "https:" && url.protocol !== "https:") {
+    throw unavailable(`The ${SLOT_NAMES[slot]} slot needs an https address, as live has.`);
+  }
+  return url.origin;
 }
 
 /** "sha256:" and the hex SHA-256 of the build's canonical JSON, keys sorted. */
@@ -66,4 +81,8 @@ function canonicalJson(value: unknown): string {
     return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
   }
   return JSON.stringify(value);
+}
+
+function unavailable(message: string): ApplicationError {
+  return new ApplicationError("UNAVAILABLE", message);
 }

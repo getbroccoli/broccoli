@@ -68,6 +68,41 @@ it.each([
 });
 
 it.each([
+  [
+    "PEOPLE",
+    { PEOPLE: "https://hr.example.com:8082" },
+    "The people slot can't use the agent slot's address.",
+  ],
+  [
+    "AGENT",
+    { PEOPLE: "https://sbx.example.com", AGENT: "https://sbx.example.com" },
+    "The agent slot can't use the people slot's address.",
+  ],
+] as const)("refuses the other slot's address for the %s slot", (slot, overrides, message) => {
+  expect(() => slotUrl(slot, { liveOrigin: "https://hr.example.com", overrides })).toThrow(
+    expect.objectContaining({ name: "ApplicationError", code: "UNAVAILABLE", message }),
+  );
+});
+
+it("requires an HTTPS people slot address when live uses HTTPS", () => {
+  const overrides = { PEOPLE: "http://people.example.com" };
+  expect(() => slotUrl("PEOPLE", { liveOrigin: "https://hr.example.com", overrides })).toThrow(
+    expect.objectContaining({
+      name: "ApplicationError",
+      code: "UNAVAILABLE",
+      message: "The people slot needs an https address, as live has.",
+    }),
+  );
+});
+
+it("accepts an HTTP people slot address when live uses HTTP", () => {
+  const overrides = { PEOPLE: "http://people.example.com" };
+  expect(slotUrl("PEOPLE", { liveOrigin: "http://hr.example.com", overrides })).toBe(
+    overrides.PEOPLE,
+  );
+});
+
+it.each([
   ["AGENT", "broccoli-sandbox", "broccoli-people-sandbox"],
   ["PEOPLE", "broccoli-people-sandbox", "broccoli-sandbox"],
 ] as const)("keeps only the %s slot's own cookies", (slot, prefix, other) => {

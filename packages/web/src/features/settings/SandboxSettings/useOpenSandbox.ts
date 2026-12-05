@@ -1,4 +1,4 @@
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import { useState } from "react";
 
 import { OpenSandboxDocument } from "@/__generated__/graphql";
@@ -10,31 +10,22 @@ import { t } from "@/i18n";
  * never enters this page's history.
  */
 export function useOpenSandbox() {
-  const [openSandbox, { loading }] = usePayloadMutation(OpenSandboxDocument);
-  const [error, setError] = useState<string | null>(null);
+  const [openSandbox, opening] = usePayloadMutation(OpenSandboxDocument);
+  const [blocked, setBlocked] = useState(false);
 
   const open = async (id: string) => {
-    setError(null);
     const tab = window.open("", "_blank");
-    if (!tab) {
-      setError(t("sandboxes.openBlocked"));
-      return;
-    }
+    setBlocked(!tab);
+    if (!tab) return;
     tab.opener = null;
-    try {
-      const { url } = await openSandbox({ variables: { id } });
-      if (url) goWithoutReferrer(tab, url);
-    } catch (failure) {
-      tab.close();
-      setError(
-        failure instanceof PayloadFailure
-          ? (failure.payloadError as { message: string }).message
-          : t("sandboxes.actionFailed"),
-      );
-    }
+    const opened = await openSandbox({ variables: { id } }).catch(() => null);
+    if (opened?.url) goWithoutReferrer(tab, opened.url);
+    else tab.close();
   };
 
-  return { open, opening: loading, error };
+  const failed = opening.payloadError?.message ?? (opening.error && t("sandboxes.actionFailed"));
+  const error = blocked ? t("sandboxes.openBlocked") : failed || null;
+  return { open, opening: opening.loading, error };
 }
 
 /** Navigates from inside the tab's own blank page, so the tab's policy, not this page's, sends no referrer. */
