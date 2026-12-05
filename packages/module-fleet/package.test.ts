@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -125,6 +125,16 @@ describe("packaging with changed inputs", () => {
     execFileSync("./package.sh", { cwd: import.meta.dirname });
   }, 60_000);
 
+  it("prints the same digest when GZIP asks for another compression level", () => {
+    const rebuilt = execFileSync("./package.sh", {
+      cwd: import.meta.dirname,
+      encoding: "utf8",
+      env: { ...process.env, GZIP: "-1" },
+    });
+
+    expect(rebuilt).toBe(stdout);
+  }, 60_000);
+
   it("fails without printing a digest when tar fails", () => {
     const stubDir = mkdtempSync(join(tmpdir(), "fleet-tar-"));
     onTestFinished(() => rmSync(stubDir, { recursive: true, force: true }));
@@ -151,5 +161,50 @@ describe("packaging with changed inputs", () => {
     } finally {
       rmSync(file);
     }
+  }, 60_000);
+
+  it("fails without printing a digest when the migration journal is invalid JSON", () => {
+    const journal = join(import.meta.dirname, "drizzle/meta/_journal.json");
+    const original = readFileSync(journal, "utf8");
+    try {
+      writeFileSync(journal, "{");
+
+      expect(() =>
+        execFileSync("./package.sh", { cwd: import.meta.dirname, encoding: "utf8" }),
+      ).toThrow(expect.objectContaining({ stdout: "" }));
+    } finally {
+      writeFileSync(journal, original);
+    }
+  }, 60_000);
+
+  it("leaves no upload-ready archive when tar fails partway through writing", () => {
+    const stubDir = mkdtempSync(join(tmpdir(), "fleet-tar-"));
+    onTestFinished(() => rmSync(stubDir, { recursive: true, force: true }));
+    writeFileSync(
+      join(stubDir, "tar"),
+      `#!/bin/sh
+while [ "$#" -gt 1 ]; do
+  case "$1" in
+    -*f)
+      if [ "$2" != "-" ]; then exec > "$2"; fi
+      break
+      ;;
+  esac
+  shift
+done
+printf partial
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    rmSync(archive);
+
+    expect(() =>
+      execFileSync("./package.sh", {
+        cwd: import.meta.dirname,
+        env: { ...process.env, PATH: `${stubDir}:${process.env.PATH}` },
+      }),
+    ).toThrow();
+    expect(existsSync(archive)).toBe(false);
   }, 60_000);
 });

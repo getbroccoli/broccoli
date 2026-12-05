@@ -4,18 +4,23 @@ set -eu
 cd "$(dirname "$0")"
 stage=dist/package
 archive="$PWD/dist/broccoli-module.tgz"
-rm -rf "$stage" "$archive"
+rm -rf "$stage" "$archive" "$archive.part"
 pnpm exec tsdown >&2
 mkdir -p "$stage/drizzle/meta"
 cp broccoli-module.json "$stage/"
 cp drizzle/meta/_journal.json "$stage/drizzle/meta/"
-for tag in $(node -p 'require("./drizzle/meta/_journal.json").entries.map((entry) => entry.tag).join(" ")'); do
+# An assignment, so set -e stops on a journal that does not parse.
+tags=$(node -p 'require("./drizzle/meta/_journal.json").entries.map((entry) => entry.tag).join(" ")')
+for tag in $tags; do
   cp "drizzle/$tag.sql" "$stage/drizzle/"
 done
-# Same sources, same bytes, so a recorded digest still names a rebuilt archive (GNU tar). No pipe:
-# sh has no pipefail, and a failed tar must fail the command.
-tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=a+rX,go-w \
-  --use-compress-program="gzip -n" -cf "$archive" -C "$stage" broccoli-module.json server web drizzle
+# Same sources, same bytes, so a recorded digest still names a rebuilt archive (GNU tar). No pipe,
+# as sh has no pipefail; GZIP from the environment would change the bytes; the archive gets its
+# name only once whole.
+env -u GZIP tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=a+rX,go-w \
+  --use-compress-program="gzip -n" -cf "$archive.part" -C "$stage" \
+  broccoli-module.json server web drizzle
+mv "$archive.part" "$archive"
 node -e '
 const bytes = require("node:fs").readFileSync(process.argv[1]);
 const digest = require("node:crypto").createHash("sha256").update(bytes).digest("hex");

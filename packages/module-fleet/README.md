@@ -4,7 +4,7 @@ An example optional module with its own tables: trucks and the jobs they drive. 
 
 ## Module package
 
-`pnpm --filter @broccoli/module-fleet package` builds the module into one upload-ready file, `dist/broccoli-module.tgz`, and prints its path and digest, `sha256:` and the lowercase hex SHA-256 of the file's bytes. The same sources give the same bytes, so the digest names the build; the command needs GNU tar. Building a package changes nothing in a running Broccoli.
+`pnpm --filter @broccoli/module-fleet package` builds the module into one upload-ready file, `dist/broccoli-module.tgz`, and prints its path and digest, `sha256:` and the lowercase hex SHA-256 of the file's bytes. The same sources give the same bytes, so the digest names the build; the command needs GNU tar as `tar`. Building a package changes nothing in a running Broccoli.
 
 The file is a gzip-compressed tar with these entries at its root:
 

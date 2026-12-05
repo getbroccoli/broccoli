@@ -6,7 +6,7 @@ A manual check that the example Fleet module builds into one package file, and t
 
 - [ ] `pnpm --filter @broccoli/module-fleet package` ends with one line: the path of `packages/module-fleet/dist/broccoli-module.tgz` and `sha256:` with 64 lowercase hex characters.
 - [ ] `sha256sum packages/module-fleet/dist/broccoli-module.tgz` prints the same hex digest.
-- [ ] Running the command again prints the same line.
+- [ ] Running the package command again, with no source changed, ends with the same line.
 
 ## Inspect the archive
 
