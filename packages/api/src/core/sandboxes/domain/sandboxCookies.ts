@@ -1,4 +1,4 @@
-import type { SandboxSlot } from "./sandboxValues";
+import type { SandboxSlot } from "../../sandboxSites";
 
 /**
  * The cookie prefix of one run in its slot: `broccoli-sandbox-<slot>-<run id>`, with `__Host-` on

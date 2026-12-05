@@ -1,7 +1,3 @@
-/** The slots a sandbox runs in: one for agents, one for people (not available yet). */
-export const SANDBOX_SLOTS = ["AGENT", "PEOPLE"] as const;
-export type SandboxSlot = (typeof SANDBOX_SLOTS)[number];
-
 /** What a new sandbox's database starts with; only demo data exists so far. */
 export const STARTING_DATA = [
   "DEMO_DATA",

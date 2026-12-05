@@ -6,7 +6,7 @@ import {
   sandboxCookiePrefix,
   setsRunCookie,
 } from "./sandboxCookies";
-import type { SandboxSlot } from "./sandboxValues";
+import type { SandboxSlot } from "../../sandboxSites";
 
 /** What the runner parent knows of its one run, fixed for the runner's life. */
 export interface BrowserAdmission {

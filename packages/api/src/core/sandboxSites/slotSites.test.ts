@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isOwnSite, PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin } from "../domain";
+import { isOwnSite, PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin } from ".";
 
 import { runUrlProblems } from "#test/support";
 

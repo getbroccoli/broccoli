@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { runHostOrigin } from "./slotSites";
+import { runHostOrigin } from "../../sandboxSites";
 import type { SandboxBuild } from "./sandboxValues";
 
 /** Browsers reach the agent slot on live's host at this port, which live publishes. */

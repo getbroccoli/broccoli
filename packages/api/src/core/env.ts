@@ -1,12 +1,7 @@
 import { z } from "zod";
 
 import { parseOrigin } from "../utils";
-import {
-  PUBLIC_SUFFIX_SITES,
-  readRunUrl,
-  SANDBOX_SLOTS,
-  type SandboxSlot,
-} from "./sandboxes/domain";
+import { PUBLIC_SUFFIX_SITES, readRunUrl, SANDBOX_SLOTS, type SandboxSlot } from "./sandboxSites";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 

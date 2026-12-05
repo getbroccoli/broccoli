@@ -5,7 +5,6 @@ export {
   SANDBOX_ROLE_CONNECTION_LIMIT,
   SANDBOX_RUN_FAILURES,
   SANDBOX_RUN_STATES,
-  SANDBOX_SLOTS,
   STARTING_DATA,
 } from "./sandboxValues";
 export {
@@ -46,7 +45,14 @@ export {
   sandboxDatabaseName,
   slotOrigin,
 } from "./sandboxNames";
-export { isOwnSite, PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin } from "./slotSites";
+// The slots and their run sites, shared with the environment.
+export {
+  isOwnSite,
+  PUBLIC_SUFFIX_SITES,
+  readRunUrl,
+  runHostOrigin,
+  SANDBOX_SLOTS,
+} from "../../sandboxSites";
 export {
   MAX_SANDBOX_TICKET_LENGTH,
   readSandboxTicket,
@@ -60,7 +66,6 @@ export type {
   SandboxEndReason,
   SandboxRunFailure,
   SandboxRunState,
-  SandboxSlot,
   StartingData,
 } from "./sandboxValues";
 export type {
@@ -74,4 +79,4 @@ export type {
 } from "./sandboxReadout";
 export type { SandboxTicket } from "./sandboxTicket";
 export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
-export type { SitePolicy } from "./slotSites";
+export type { SandboxSlot, SitePolicy } from "../../sandboxSites";
