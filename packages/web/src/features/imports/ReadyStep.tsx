@@ -13,7 +13,13 @@ import {
   ReadyStepDocument,
   type SetupOwnerNameInput,
 } from "@/__generated__/graphql";
-import { OwnerNameFields, isOwnerNameComplete, SetupLayout } from "@/features/setup";
+import {
+  BackFromSetup,
+  OwnerNameFields,
+  isOwnerNameComplete,
+  SetupLayout,
+  useSetupPages,
+} from "@/features/setup";
 import { t } from "@/i18n";
 
 import { ApprovedPeopleSummary } from "./ApprovedPeopleSummary";
@@ -30,12 +36,14 @@ type Props = {
 /**
  * The last step with an existing owner: the people it adds, and the invites the owner chose. Start
  * adds the people, links the owner, sends the invites and completes setup, which routing follows
- * into the app once any links are copied; Back returns to "Who uses Broccoli".
+ * into the app once any links are copied; Back returns to the page before, which is
+ * "Who uses Broccoli" unless the Fresh company path has no Who page.
  */
 export function ReadyStep({ search }: Props) {
   const { setupFlow } = useRouteContext({ from: "__root__" });
   // With no approved people, the owner names themselves here.
   const asksOwnerName = setupFlow.fresh;
+  const { previous, reopensReview } = useSetupPages("ready");
   const [ownerName, setOwnerName] = useState<SetupOwnerNameInput>({
     firstName: "",
     lastName: "",
@@ -77,7 +85,11 @@ export function ReadyStep({ search }: Props) {
         onSubmit={start}
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <BackToWho search={search} disabled={starting} />
+            {setupFlow.fresh ? (
+              <BackFromSetup previous={previous} reopensReview={reopensReview} />
+            ) : (
+              <BackToWho search={search} disabled={starting} />
+            )}
             <Button
               type="submit"
               size="lg"
