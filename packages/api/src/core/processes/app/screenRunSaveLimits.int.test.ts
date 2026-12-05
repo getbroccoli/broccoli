@@ -72,6 +72,35 @@ test.for(["terminal", "continuing"] as const)(
   },
 );
 
+test("asks the person to retry an answer while its save is pending", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const person = await screenRunPerson(orm, seed);
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const run = screenRunProcess(orm, person, {
+    transact: async (work) => {
+      entered.resolve();
+      await release.promise;
+      return transact(work);
+    },
+  });
+  const id = await run.openReview();
+  const save = run.answer(id, 2, "save");
+  try {
+    await Promise.race([entered.promise, save]);
+    await expect(run.answer(id, 2, "save")).rejects.toMatchObject({
+      code: "UNAVAILABLE",
+      message: "Your last answer is still being saved: try again shortly.",
+    });
+  } finally {
+    release.resolve();
+    await save;
+  }
+});
+
 test.for(["a screen run start", "a task answer", "an assigned start"] as const)(
   "asks the person to retry %s when twenty saves are pending",
   async (operation, { orm, seed, transact }) => {

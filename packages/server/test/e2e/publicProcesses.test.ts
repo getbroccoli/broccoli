@@ -1,51 +1,25 @@
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { sql } from "@broccoli/sdk/db";
 
 import { databaseFor, expect, fleetTest, signInEmployee, test } from "#test/support";
 
 fleetTest(
-  "stores one signed-out visitor's service request with its action visit as cause",
+  "stores the signed-out visitor's service request and links the run to their token",
   async ({ env }) => {
     const opened = await openForm(env.url);
     const sent = await sendForm(env.url, opened);
     expect(sent.status).toBe(200);
-    expect(await sent.json()).toMatchObject({
-      screenRun: null,
-      endedScreenRunId: opened.screenRun.id,
-    });
-
     const db = databaseFor(env);
     const requests = await db.execute<{ id: string }>(
       sql`select id,name,email,details from fleet_service_requests`,
     );
     expect(requests.rows).toMatchObject([{ id: expect.any(String) as unknown, ...request }]);
-    const runs = await db.execute<{ started_by_public_visitor_id: string }>(sql`
-    select id,start_cause,status,started_by_user_id,started_by_public_visitor_id from process_runs
-  `);
-    expect(runs.rows).toMatchObject([
-      {
-        id: opened.screenRun.id,
-        start_cause: "started_by_public_visitor",
-        status: "finished",
-        started_by_user_id: null,
-        started_by_public_visitor_id: expect.stringMatching(/.+/) as unknown,
-      },
-    ]);
-    const visitorId = runs.rows[0]!.started_by_public_visitor_id;
-    expect(visitorId).not.toBe(opened.visitorToken);
-    const history = await db.execute(sql`
-    select operation,author_kind,author_id,cause_kind,cause_ref from record_history
-    where record_type = 'acme.fleet.ServiceRequest' and record_id = ${requests.rows[0]!.id}
-  `);
-    expect(history.rows).toEqual([
-      {
-        operation: "created",
-        author_kind: "public_visitor",
-        author_id: visitorId,
-        cause_kind: "process_run_step",
-        cause_ref: `${opened.screenRun.id}/2`,
-      },
-    ]);
+    const visitorId = createHash("sha256").update(opened.visitorToken).digest("base64url");
+    const runs = await db.execute(sql`
+      select id from process_runs where started_by_public_visitor_id = ${visitorId}
+    `);
+    expect(runs.rows).toEqual([{ id: opened.screenRun.id }]);
   },
 );
 

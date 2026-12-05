@@ -44,34 +44,62 @@ it("accepts a module without processes or pages", () => {
 });
 
 it("refuses an input whose state path lies inside another input on the same page", () => {
-  const page = {
-    ...board(),
-    spec: {
-      root: "section",
-      elements: {
-        section: { type: "Section", props: {}, children: ["contact", "givenName"] },
-        contact: {
-          type: "InputForm",
-          props: {
-            state: { $bindState: "/request" },
-            inputs: [{ name: "name", label: "Name", kind: "text" }],
-          },
-        },
-        givenName: {
-          type: "InputForm",
-          props: {
-            state: { $bindState: "/request/name" },
-            inputs: [{ name: "first", label: "First name", kind: "text" }],
-          },
-        },
-      },
+  const givenName = {
+    type: "InputForm",
+    props: {
+      state: { $bindState: "/request/name" },
+      inputs: [{ name: "first", label: "First name", kind: "text" }],
     },
   };
-  const process = { ...dispatch, steps: [{ kind: "page", key: "board", page: "board" }] as const };
-
-  expect(() => checkManualProcesses([fleet({ pages: [page], processes: [process] })])).toThrow(
+  expect(() => checkInputs({ contact: nameForm, givenName })).toThrow(
     new Error(
       "Module acme.fleet: process dispatch step board shows page board, whose input at /request/name/first lies inside the input at /request/name.",
+    ),
+  );
+});
+
+it("refuses two shown inputs that write the same path even when the step does not return it", () => {
+  expect(() => checkInputs({ first: nameForm, second: nameForm })).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step board shows page board, whose two inputs write /request/name.",
+    ),
+  );
+});
+
+it.for(["form", "parent"])("refuses a required input when its %s may be hidden", (hidden) => {
+  const visible = { $state: "/showForm" };
+  const form = {
+    ...nameForm,
+    props: { ...nameForm.props, inputs: [{ ...nameForm.props.inputs[0], required: true }] },
+    ...(hidden === "form" && { visible }),
+  };
+  const parent = {
+    type: "Section",
+    props: {},
+    children: ["form"],
+    ...(hidden === "parent" && { visible }),
+  };
+  expect(() => checkInputs({ form, parent }, {}, ["parent"])).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step board shows page board, whose required input at /request/name may be hidden.",
+    ),
+  );
+});
+
+it("accepts an optional input when its form may be hidden", () => {
+  expect(() =>
+    checkInputs({ form: { ...nameForm, visible: { $state: "/showForm" } } }),
+  ).not.toThrow();
+});
+
+it("refuses a returned path filled by both an input and a list selection", () => {
+  const list = {
+    ...jobList,
+    props: { ...jobList.props, selection: { $bindState: "/request/name" } },
+  };
+  expect(() => checkInputs({ form: nameForm, list }, { name: "/request/name" })).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step board returns value name from /request/name, which two elements fill.",
     ),
   );
 });
@@ -280,3 +308,30 @@ it("refuses a status field that is not a choice", () => {
     ),
   );
 });
+
+const nameForm = {
+  type: "InputForm",
+  props: {
+    state: { $bindState: "/request" },
+    inputs: [{ name: "name", label: "Name", kind: "text" }],
+  },
+};
+
+function checkInputs(
+  elements: Record<string, unknown>,
+  values: Record<string, string> = {},
+  children = Object.keys(elements),
+) {
+  const page = {
+    ...board(),
+    spec: {
+      root: "section",
+      elements: { section: { type: "Section", props: {}, children }, ...elements },
+    },
+  };
+  const process = {
+    ...dispatch,
+    steps: [{ kind: "page", key: "board", page: "board", values }] as const,
+  };
+  return checkManualProcesses([fleet({ pages: [page], processes: [process] })]);
+}

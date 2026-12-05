@@ -79,13 +79,27 @@ it("refuses a returned value whose state path two inputs fill", () => {
   };
 
   expect(() => checkForms(["public"], forms, { name: "/request/name" })).toThrow(
-    refusal("step board returns value name from /request/name, which two inputs fill"),
+    refusal("step board shows page board, whose two inputs write /request/name"),
   );
+});
+
+it("counts only shown inputs toward the public request size", () => {
+  const form = inputForm("/request", [{ name: "name", label: "Name", kind: "text" }]);
+  expect(() => checkForms(["public"], { form, ...longTextForms() }, {}, ["form"])).not.toThrow();
+});
+
+it("accepts a shown input when an orphan input writes the same path", () => {
+  const form = inputForm("/request", [{ name: "name", label: "Name", kind: "text" }]);
+  expect(() =>
+    checkForms(["public"], { form, orphan: form }, { name: "/request/name" }, ["form"]),
+  ).not.toThrow();
 });
 
 it("refuses public inputs that at their longest do not fit one request", () => {
   expect(() => checkForms(["public"], longTextForms())).toThrow(
-    refusal("has inputs that at their longest do not fit one public request"),
+    refusal(
+      "step board shows page board, whose inputs at their longest do not fit one public request of 32 KiB",
+    ),
   );
 });
 
@@ -138,6 +152,21 @@ it("accepts the same long text inputs on an in-app-only process", () => {
 
 it("keeps a record list available to an in-app process", () => {
   expect(check({ visibility: ["in_app"] }, jobList)).toMatchObject([{ key: "dispatch" }]);
+});
+
+it("refuses a result code longer than a public request carries", () => {
+  const pageStep = { ...step, results: [longCode] };
+  expect(() => check({ visibility: ["public"] }, longResultButton, pageStep)).toThrow(
+    refusal(
+      `step board gives result ${longCode}, longer than the 100 characters a public request carries`,
+    ),
+  );
+});
+
+it("accepts a 101-character result code on an in-app-only page", () => {
+  expect(() =>
+    check({ visibility: ["in_app"] }, longResultButton, { ...step, results: [longCode] }),
+  ).not.toThrow();
 });
 
 it("refuses an unknown visibility even alongside in_app", () => {
@@ -209,6 +238,12 @@ it.for([
   );
 });
 
+const longCode = "x".repeat(101);
+const longResultButton = {
+  type: "Button",
+  props: { label: "Send" },
+  on: { press: { action: "result", params: { code: longCode } } },
+};
 const step = { key: "board", kind: "page", page: "board" } as const;
 
 function check(
@@ -232,13 +267,14 @@ function checkForms(
   visibility: ManualTrigger["visibility"],
   forms: Record<string, unknown>,
   values: Record<string, string> = {},
+  children = Object.keys(forms),
 ) {
   const page = {
     ...board(),
     spec: {
       root: "page",
       elements: {
-        page: { type: "Page", props: { title: "Jobs today" }, children: Object.keys(forms) },
+        page: { type: "Page", props: { title: "Jobs today" }, children },
         ...forms,
       },
     },

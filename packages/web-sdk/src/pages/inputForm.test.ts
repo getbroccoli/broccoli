@@ -20,6 +20,15 @@ it("leaves out an input that is missing from the state", () => {
   });
 });
 
+it("leaves out the state of a form outside the page's shown elements", () => {
+  const spec = {
+    root: "copy",
+    elements: { ...page.elements, copy: { type: "Text", props: { text: "Hello" }, children: [] } },
+  } satisfies PageSpec;
+
+  expect(inputStateOf(spec, { request: { name: "Ana" } })).toStrictEqual({});
+});
+
 const page: PageSpec = {
   root: "form",
   elements: {

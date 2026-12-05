@@ -113,6 +113,46 @@ test("lets a visitor send after starting and reading the company logo", async ({
   expect(sent.status).toBe(200);
 });
 
+test.for([
+  { limit: "process", held: ["request", "request", "request"], next: "request" },
+  { limit: "shared", held: ["request", "request", "request", "shared", "shared"], next: "shared" },
+])(
+  "refuses a start beyond the $limit limit while requests are in flight",
+  async ({ limit, held, next }, { orm }) => {
+    const gates = held.map(() => Promise.withResolvers<void>());
+    const entered = Promise.withResolvers<void>();
+    let count = 0;
+    const api = await serve(orm, "managed", {
+      limits: { requestsPerAddressPerMinute: 30, requestsPerProcessPerMinute: 300 },
+      beforeFrame: async () => {
+        const gate = gates[count++];
+        if (count === held.length) entered.resolve();
+        await gate?.promise;
+      },
+    });
+    const starts = held.map((key) => api.start(undefined, key));
+    try {
+      await Promise.race([entered.promise, ...starts]);
+      expect(count).toBe(held.length);
+      const response = await api.start(undefined, next);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({
+        error: { code: "UNAVAILABLE", message: "Too many requests are going: try again shortly." },
+      });
+      if (limit === "process") {
+        expect((await api.start(undefined, "shared")).status).toBe(201);
+      } else {
+        gates[0]!.resolve();
+        expect((await Promise.race(starts)).status).toBe(201);
+        expect((await api.start(undefined, next)).status).toBe(201);
+      }
+    } finally {
+      for (const gate of gates) gate.resolve();
+      await Promise.all(starts);
+    }
+  },
+);
+
 test("limits the fourth managed request to one process across three addresses", async ({ orm }) => {
   const api = await serve(orm);
   expect((await api.start(first)).status).toBe(201);
@@ -151,6 +191,23 @@ test("counts self-hosted requests by socket address regardless of address header
   expect((await api.start(first, "request", first)).status).toBe(201);
   expect((await api.start(second, "request", second)).status).toBe(201);
   expect((await api.start(third, "request", third)).status).toBe(429);
+});
+
+test("refuses a result sent in an unsupported JSON charset", async ({ orm }) => {
+  const api = await serve(orm);
+  const { screenRun, visitorToken } = await opened(await api.start());
+  const response = await fetch(
+    `${api.url}/api/public-processes/example/request/screen-runs/${screenRun.id}/results`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json; charset=latin1" },
+      body: JSON.stringify({ ...result, visitorToken }),
+    },
+  );
+  expect(response.status).toBe(415);
+  expect(await response.json()).toEqual({
+    error: { code: "UNSUPPORTED_MEDIA_TYPE", message: "The form could not be sent." },
+  });
 });
 
 test("refuses a result body over 32 KiB", async ({ orm }) => {
@@ -216,13 +273,26 @@ test.for([
   },
 );
 
+test.for(["/f/example/request/extra", "/f/example"])(
+  "denies framing for %s",
+  async (path, { orm }) => {
+    const api = await serve(orm);
+    const response = await fetch(api.url + path);
+    expect(response.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+  },
+);
+
 const first = "192.0.2.1";
 const second = "192.0.2.2";
 const third = "192.0.2.3";
 const result = { visit: 1, result: "send", state: { request: requestValues }, website: "" };
 
-async function serve(orm: Orm, mode: "self_hosted" | "managed" = "managed") {
-  const { company, router } = publicProcessFixture(orm);
+async function serve(
+  orm: Orm,
+  mode: "self_hosted" | "managed" = "managed",
+  options?: Parameters<typeof publicProcessFixture>[1],
+) {
+  const { company, router } = publicProcessFixture(orm, options);
   const app = express()
     .use(router(mode))
     .use((_req, res) => res.sendStatus(204));

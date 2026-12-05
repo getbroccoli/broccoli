@@ -3,29 +3,51 @@ import { assert, expect, it } from "vitest";
 import type { CheckedPageStep } from "./checkManualProcesses";
 import { createScreenRuns, ownerOf, type ScreenRuns, type ScreenRunStarter } from "./index";
 
-it.for(["commit", "release"] as const)(
-  "limits a public process to five saves and accepts a retry after %s",
-  (settle) => {
-    const runs = runsWithSequentialIds();
-    const pending = fiveVisitorSaves(runs);
-    const sixth = visitor("6");
-    const { screenRunId } = runs.start(sixth, savingSteps, null);
-    const submit = () => runs.giveResult(ownerOf(sixth), screenRunId, saveAnswer);
-
-    expect(submit().outcome).toBe("save_limit_reached");
-    if (settle === "commit") runs.commit(pending[0]!, new Map(), "public_visitor");
-    else runs.release(pending[0]!);
-    expect(submit().outcome).toBe("change_planned");
-  },
-);
-
-it("allows a visitor to save while another public process has five pending saves", () => {
+it("keeps a stored visitor run and drops the least recently used unsaved run", () => {
   const runs = runsWithSequentialIds();
-  fiveVisitorSaves(runs);
-  const other = visitor("1", "example/other");
-  const { screenRunId } = runs.start(other, savingSteps, null);
+  const starter = visitor("first");
+  const owner = ownerOf(starter);
+  const stored = planSave(runs, starter);
+  runs.commit(stored, new Map(), "public_visitor");
+  const pending = planSave(runs, starter);
+  const older = runs.start(starter, savingSteps, null).screenRunId;
+  const newer = runs.start(starter, savingSteps, null).screenRunId;
+  for (let i = 4; i < 1000; i++) runs.start(starter, savingSteps, null);
+  runs.currentVisit(owner, older);
 
-  expect(runs.giveResult(ownerOf(other), screenRunId, saveAnswer).outcome).toBe("change_planned");
+  runs.start(starter, savingSteps, null);
+
+  expect(runs.currentVisit(owner, stored.screenRunId)).not.toBeNull();
+  expect(runs.currentVisit(owner, newer)).toBeNull();
+  expect(runs.currentVisit(owner, older)).not.toBeNull();
+  runs.release(pending);
+  expect(runs.currentVisit(owner, pending.screenRunId)).not.toBeNull();
+});
+
+it("refuses a new public run when every run is stored or saving", () => {
+  const runs = runsWithSequentialIds();
+  const starter = visitor("first");
+  for (let i = 1; i < 1000; i++) {
+    runs.commit(planSave(runs, starter), new Map(), "public_visitor");
+  }
+  planSave(runs, starter);
+
+  expect(() => runs.start(starter, savingSteps, null)).toThrowError(
+    expect.objectContaining({
+      name: "ApplicationError",
+      code: "UNAVAILABLE",
+      message: "This form is busy: try again shortly.",
+    }),
+  );
+});
+
+it("reports that a visit is saving when its result is given again", () => {
+  const runs = runsWithSequentialIds();
+  const change = planSave(runs, ana);
+
+  expect(runs.giveResult(ownerOf(ana), change.screenRunId, saveAnswer).outcome).toBe(
+    "visit_saving",
+  );
 });
 
 it("opens the next page when the oldest run commits after the user opens 20 more runs", () => {
@@ -99,8 +121,8 @@ function runsWithSequentialIds() {
   });
 }
 
-function visitor(visitorId: string, processId = "example/request") {
-  return { publicVisitor: { visitorId, processId } };
+function visitor(visitorId: string) {
+  return { publicVisitor: { visitorId, processId: "example/request" } };
 }
 
 function planSave(runs: ScreenRuns, starter: ScreenRunStarter) {
@@ -108,8 +130,4 @@ function planSave(runs: ScreenRuns, starter: ScreenRunStarter) {
   const plan = runs.giveResult(ownerOf(starter), screenRunId, saveAnswer);
   assert(plan.outcome === "change_planned");
   return plan.change;
-}
-
-function fiveVisitorSaves(runs: ScreenRuns) {
-  return Array.from({ length: 5 }, (_, i) => planSave(runs, visitor(String(i + 1))));
 }

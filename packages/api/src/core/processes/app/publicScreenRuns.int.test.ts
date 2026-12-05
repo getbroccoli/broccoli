@@ -189,7 +189,9 @@ test("evicts the oldest of 1001 open runs of the same public process", async ({ 
   );
 });
 
-test("cancels a stored visitor run as soon as a newer start evicts it", async ({ orm }) => {
+test("keeps a stored visitor run when newer starts fill its process's open runs", async ({
+  orm,
+}) => {
   const { manualProcesses } = publicProcessFixture(orm);
   const first = visitor("first", "follow-up");
   const { id } = (await manualProcesses.startScreenRun(first, followUp)).screenRun!;
@@ -200,9 +202,16 @@ test("cancels a stored visitor run as soon as a newer start evicts it", async ({
   }
 
   expect(await processRepository(orm).findRun(id)).toMatchObject({
-    status: "cancelled",
-    cancelCause: "cancelled_because_person_left",
+    status: "in_progress",
   });
+  expect(
+    await manualProcesses.submitScreenRunResult(first, {
+      screenRunId: id,
+      visit: 3,
+      result: "done",
+      state: {},
+    }),
+  ).toMatchObject({ endedScreenRunId: id });
 });
 
 const start = { moduleId: "example", processKey: "request", recordId: null };

@@ -24,7 +24,13 @@ import { testTransactor } from "./testTransactor";
 export const requestValues = { name: "Jo", email: "jo@example.com", details: "Service please" };
 
 /** A public form whose Send result writes one history line in the action's transaction. */
-export function publicProcessFixture(orm: Orm) {
+export function publicProcessFixture(
+  orm: Orm,
+  {
+    beforeFrame,
+    limits = publicLimits,
+  }: { beforeFrame?: () => Promise<void>; limits?: typeof publicLimits } = {},
+) {
   const logger = createLogger("silent");
   const company = companyService(orm);
   const actions = { "test.save": saveName(orm), "test.create": createExample };
@@ -40,9 +46,13 @@ export function publicProcessFixture(orm: Orm) {
             kind: "manual",
             visibility: ["public"],
             embedFrom: ["https://acme.example", "https://forms.acme.example"],
-            publicLimits,
+            publicLimits: limits,
           }),
-          declaration("shared", { kind: "manual", visibility: ["in_app", "public"], publicLimits }),
+          declaration("shared", {
+            kind: "manual",
+            visibility: ["in_app", "public"],
+            publicLimits: limits,
+          }),
           declaration("internal", { kind: "manual", visibility: ["in_app"] }),
           followUp,
         ],
@@ -82,7 +92,10 @@ export function publicProcessFixture(orm: Orm) {
         logger,
         mode,
         company: {
-          frame: () => company.readStoredCompany(SYSTEM),
+          frame: async () => {
+            await beforeFrame?.();
+            return company.readStoredCompany(SYSTEM);
+          },
           readLogo: (fileId: string) => company.readLogo(SYSTEM, fileId),
         },
       }),
