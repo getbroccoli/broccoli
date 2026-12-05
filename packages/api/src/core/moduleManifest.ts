@@ -50,6 +50,28 @@ export interface Modules {
   loadCustomFields: () => Promise<void>;
   /** The public processes' links and routes, for visitors who do not sign in; mounted before the web app. */
   publicProcesses: express.RequestHandler;
+  /** The web files of the module packages this start loaded, in composition order. */
+  packageWeb: readonly ModulePackageWeb[];
+}
+
+/** A loaded module package's browser side, as its archive held it and the loader staged it. */
+export interface PackageWeb {
+  /** The package's digest, `sha256:` and its lowercase hex SHA-256. */
+  digest: string;
+  /** The staged package folder the archive paths are relative to. */
+  folder: string;
+  /** The web entry's archive path, `web/….js`. */
+  entry: string;
+  /** `web/styles.css`, when the package has a module stylesheet. */
+  stylesheet?: string;
+  /** Every file path under `web/` the loader accepted. */
+  files: readonly string[];
+}
+
+/** A module's package web, which the server serves and names in the web app's shell. */
+export interface ModulePackageWeb {
+  moduleId: string;
+  web: PackageWeb;
 }
 
 /**

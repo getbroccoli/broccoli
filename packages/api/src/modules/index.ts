@@ -56,11 +56,12 @@ import {
 } from "../core/processes";
 import { createSlack, slackModule, type SlackUrls } from "./slack";
 import { systemModule } from "./system";
-import type {
-  ModuleParts,
-  OptionalModule,
-  OptionalModuleContribution,
-  OptionalModuleDependencies,
+import {
+  moduleFiles,
+  type ModuleParts,
+  type OptionalModule,
+  type OptionalModuleContribution,
+  type OptionalModuleDependencies,
 } from "./optionalModule";
 import {
   createTaskService,
@@ -316,9 +317,7 @@ export function createModules(
     employeeDirectory: employeeDirectory(core.orm),
     profiles,
     passwordResetEmail,
-    migrations: ordered.flatMap(({ definition, migrations }) =>
-      migrations ? [{ moduleId: definition.id, journal: migrations }] : [],
-    ),
+    ...moduleFiles(ordered),
     loadCustomFields: customFields.load,
     publicProcesses: publicProcessRouter({
       manualProcesses,

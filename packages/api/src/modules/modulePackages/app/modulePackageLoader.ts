@@ -4,6 +4,9 @@ import { findPackageJSON } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Logger } from "@broccoli/sdk";
+import { satisfies } from "semver";
+
+import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
 
 import type { OptionalModule } from "../../optionalModule";
 import {
@@ -73,6 +76,9 @@ export function createModulePackageLoader({
 }
 
 const STAGING_FOLDER = "module-packages";
+const WEB_ROOT = "web";
+/** A package's own built stylesheet, at a fixed path so the package format needs no key for it. */
+const MODULE_STYLESHEET = "web/styles.css";
 const PRIVATE_FOLDER = 0o700;
 const PRIVATE_FILE = 0o600;
 /** Shared with the running server, so a package's schemas and errors are the server's own classes. */
@@ -82,6 +88,8 @@ interface StagedPackage {
   selected: BuildPackage;
   folder: string;
   manifest: PackageManifest;
+  /** The archive's file paths under `web/`. */
+  webFiles: string[];
 }
 
 /** Stages every package, one at a time, before any import, then imports them in selection order. */
@@ -98,8 +106,7 @@ async function loadInto(
     if (bytes === null) throw new ModulePackageRefused(selected, "PACKAGE_FILE_MISSING");
     const unpacked = unpackChecked(selected, bytes, MAX_BUILD_UNPACKED_BYTES - unpackedBytes);
     unpackedBytes += unpacked.length;
-    const manifest = await stagePackage(selected, unpacked, folder);
-    staged.push({ selected, folder, manifest });
+    staged.push({ selected, folder, ...(await stagePackage(selected, unpacked, folder)) });
   }
   await linkSharedPackages(staging);
   const modules: OptionalModule[] = [];
@@ -118,12 +125,15 @@ function unpackChecked(selected: BuildPackage, bytes: Buffer, buildBytesLeft: nu
   );
 }
 
-/** Reads the tar and its manifest, checks the manifest names the selected module, and writes the entries. */
+/**
+ * Reads the tar and its manifest, checks the manifest names the selected module and accepts this
+ * server's web SDK, and writes the entries.
+ */
 async function stagePackage(
   selected: BuildPackage,
   tar: Buffer,
   folder: string,
-): Promise<PackageManifest> {
+): Promise<{ manifest: PackageManifest; webFiles: string[] }> {
   const entries = refuseOnError(selected, "ARCHIVE_INVALID", () => readTarArchive(tar));
   let manifest: PackageManifest;
   try {
@@ -134,8 +144,14 @@ async function stagePackage(
   if (manifest.id !== selected.moduleId || manifest.version !== selected.version) {
     throw new ModulePackageRefused(selected, "MANIFEST_DIFFERS_FROM_BUILD");
   }
+  if (!satisfies(WEB_SDK_VERSION, manifest.webSdk)) {
+    throw new ModulePackageRefused(selected, "WEB_SDK_RANGE_UNMET");
+  }
   await writeEntries(folder, entries);
-  return manifest;
+  const webFiles = entries
+    .filter(({ type, path }) => type === "file" && path.startsWith(`${WEB_ROOT}/`))
+    .map(({ path }) => path);
+  return { manifest, webFiles };
 }
 
 /** Writes the checked entries into the package's new folder, never over an existing file. */
@@ -167,6 +183,7 @@ async function importModule({
   selected,
   folder,
   manifest,
+  webFiles,
 }: StagedPackage): Promise<OptionalModule> {
   let module: OptionalModule;
   try {
@@ -183,7 +200,9 @@ async function importModule({
   } catch {
     throw new ModulePackageRefused(selected, "MANIFEST_DIFFERS_FROM_DEFINITION");
   }
-  return module;
+  const web = { digest: selected.digest, folder, entry: manifest.web, files: webFiles };
+  const stylesheet = webFiles.includes(MODULE_STYLESHEET) ? { stylesheet: MODULE_STYLESHEET } : {};
+  return { ...module, web: { ...web, ...stylesheet } };
 }
 
 function refuseOnError<Result>(
