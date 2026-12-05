@@ -27,6 +27,7 @@
     "@broccoli/api": "workspace:*",
     "@broccoli/config": "workspace:*",
     "@broccoli/web-sdk": "workspace:*",
+    "@tailwindcss/cli": "4.3.3",
     "@types/node": "24.19.1",
     "drizzle-kit": "0.31.11",
     "eslint": "10.12.0",

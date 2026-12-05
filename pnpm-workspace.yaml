@@ -8,5 +8,6 @@ supportedArchitectures:
   libc: [current, glibc]
 allowBuilds:
   "@apollo/protobufjs": false
+  "@parcel/watcher": false
   esbuild: false
   unrs-resolver: false
