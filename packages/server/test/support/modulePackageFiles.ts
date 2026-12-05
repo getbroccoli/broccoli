@@ -1,3 +1,4 @@
+import { type PassThrough, Readable } from "node:stream";
 import { sql } from "drizzle-orm";
 import type { Orm } from "@broccoli/sdk/db";
 import {
@@ -89,11 +90,29 @@ export function uploadPackage(
   ticket: string,
   body: Buffer<ArrayBuffer>,
   headers: Record<string, string> = {},
+  signal: AbortSignal = AbortSignal.timeout(10_000),
 ) {
   return fetch(url, {
     method: "POST",
     headers: { authorization: "Bearer " + ticket, "content-type": "application/gzip", ...headers },
     body,
-    signal: AbortSignal.timeout(10_000),
+    signal,
   });
+}
+
+/** Uploads what `stream` gives, as it arrives. */
+export function streamUpload(
+  url: string,
+  ticket: string,
+  stream: PassThrough,
+  signal = AbortSignal.timeout(10_000),
+) {
+  const init: RequestInit & { duplex: "half" } = {
+    method: "POST",
+    headers: { authorization: "Bearer " + ticket, "content-type": "application/gzip" },
+    body: Readable.toWeb(stream) as ReadableStream<Uint8Array<ArrayBuffer>>,
+    duplex: "half",
+    signal,
+  };
+  return fetch(url, init);
 }

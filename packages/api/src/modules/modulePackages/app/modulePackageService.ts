@@ -127,7 +127,10 @@ export function createModulePackageService({
     },
 
     async storeUpload(ctx, { ticket, bytes }) {
-      requireUploadingAgent(ctx);
+      const agent = requireUploadingAgent(ctx);
+      if (agent.userId !== ticket.userId || agent.connectionId !== ticket.connectionId) {
+        throw new UploadLinkRefused();
+      }
       const manifest = await readCheckedManifest(bytes);
       const digest = digestOf(bytes);
       const stored = await transact(async (tx) => {
@@ -139,7 +142,11 @@ export function createModulePackageService({
           connectionId,
         });
         if (!held?.scopes.includes(AGENT_WRITE_SCOPE)) throw new UploadLinkRefused();
-        if (!(await managedTicketRepository(tx).consume(ticket.jti, ticket.expiresAt))) {
+        // Expiry again, since reading the body and waiting for the lock take time.
+        if (
+          ticket.expiresAt <= clock() ||
+          !(await managedTicketRepository(tx).consume(ticket.jti, ticket.expiresAt))
+        ) {
           throw new UploadLinkRefused();
         }
         const packages = modulePackageRepository(tx);
@@ -160,7 +167,9 @@ export function createModulePackageService({
         return { row, created: true };
       });
       const uploaded = uploadedOf(stored.row);
-      if (stored.created) logger.info(uploaded, "Module package stored");
+      if (stored.created) {
+        logger.info({ packageId: uploaded.packageId, digest }, "Module package stored");
+      }
       return { uploaded, created: stored.created };
     },
   };

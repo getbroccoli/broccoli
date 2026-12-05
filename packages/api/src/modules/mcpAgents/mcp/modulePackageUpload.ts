@@ -53,6 +53,7 @@ const noStore: express.RequestHandler = (_request, response, next) => {
 interface UploadLocals {
   ctx: SecurityContext;
   ticket: NonNullable<Awaited<ReturnType<ModulePackageService["readUploadTicket"]>>>;
+  slot: UploadSlot;
 }
 
 const LINK_REFUSED = "This upload link has expired or was already used.";
@@ -85,9 +86,14 @@ function asTicketAgent(
   };
 }
 
-/** Admits at most `MAX_UPLOADS_IN_FLIGHT` uploads, from here to their answer or abort; no queue. */
+/**
+ * Admits at most `MAX_UPLOADS_IN_FLIGHT` uploads, each from here until its response closes and its
+ * storing settles, whichever is later; no queue.
+ */
 function holdUploadSlot(uploads: { inFlight: number }, logger: Logger): express.RequestHandler {
   return (_request, response, next) => {
+    // Gone while its link was checked: its "close" has passed, so it takes no slot.
+    if (response.closed) return;
     if (uploads.inFlight >= MAX_UPLOADS_IN_FLIGHT) {
       logger.warn("Module package upload busy");
       response
@@ -96,20 +102,47 @@ function holdUploadSlot(uploads: { inFlight: number }, logger: Logger): express.
       return;
     }
     uploads.inFlight++;
-    // "close" follows the answer and an aborted request alike.
-    response.once("close", () => {
-      uploads.inFlight--;
-    });
+    (response.locals as UploadLocals).slot = uploadSlot(uploads, response);
     next();
+  };
+}
+
+/** Runs the storing of an upload whose slot it keeps until that settles. */
+interface UploadSlot {
+  during<T>(work: () => Promise<T>): Promise<T>;
+}
+
+function uploadSlot(uploads: { inFlight: number }, response: express.Response): UploadSlot {
+  // The open response holds the slot, and so does storing; the last to finish frees it.
+  let holders = 1;
+  const leave = () => {
+    holders--;
+    if (holders === 0) uploads.inFlight--;
+  };
+  // "close" follows the answer and an aborted request alike.
+  response.once("close", leave);
+  return {
+    async during(work) {
+      holders++;
+      try {
+        return await work();
+      } finally {
+        leave();
+      }
+    },
   };
 }
 
 function storeUpload(packages: ModulePackageService, logger: Logger): express.RequestHandler {
   return async (request, response) => {
-    const { ctx, ticket } = response.locals as UploadLocals;
+    const { ctx, ticket, slot } = response.locals as UploadLocals;
+    // Gone once its body was read: nothing to answer, and its slot is already free.
+    if (response.closed) return;
     const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
     try {
-      const { uploaded, created } = await packages.storeUpload(ctx, { ticket, bytes });
+      const { uploaded, created } = await slot.during(() =>
+        packages.storeUpload(ctx, { ticket, bytes }),
+      );
       response.status(created ? 201 : 200).json(uploaded);
     } catch (error) {
       if (error instanceof UploadLinkRefused) {

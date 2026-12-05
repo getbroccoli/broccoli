@@ -200,6 +200,7 @@ export {
   archiveWithWebSdk,
   digestOf,
   loadFolders,
+  streamUpload,
 } from "./modulePackageFiles";
 export {
   preparedSandboxTest,

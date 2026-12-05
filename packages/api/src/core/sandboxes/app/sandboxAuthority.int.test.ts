@@ -115,6 +115,18 @@ test.for(["another identity", "non-owner", "read-only"] as const)(
   },
 );
 
+test("a write-scoped non-owner is refused review of an unknown sandbox", async ({
+  live,
+  transact,
+}) => {
+  const ctx = PrincipalSecurityContext.user(ADMIN.user!, emptyEmployeeDirectory, {
+    agentConnection: live.agent.agentConnection,
+  });
+  await expect(
+    transact((tx) => live.service.requestReview(ctx, tx, { sandboxId: randomUUID() })),
+  ).rejects.toMatchObject({ code: "FORBIDDEN", message: "Only the owner can develop modules." });
+});
+
 function useSandbox(
   action: (typeof actions)[number],
   live: SandboxLive,

@@ -130,19 +130,21 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     },
 
     async reset(ctx, { sandboxId }) {
-      const sandbox = await access.requireSandbox(ctx, sandboxId, "RESET");
-      const build = await builds.admitted(sandbox.slot, sandbox.build);
-      const run = newRun(sandbox, build, starterOf(ctx, sandbox), clock());
-      const ended = await occupation.inserting(() =>
+      await access.requireSandbox(ctx, sandboxId, "RESET");
+      const { run, ended } = await occupation.inserting(() =>
         transact(async (tx) => {
           const runs = sandboxRepository(tx);
-          if (!(await runs.lock(sandboxId))) throw notFound();
+          // The build as it is under the lock, so a concurrent update is never undone.
+          const sandbox = await runs.lock(sandboxId);
+          if (!sandbox) throw notFound();
+          const build = await builds.admitted(sandbox.slot, sandbox.build);
+          const next = newRun(sandbox, build, starterOf(ctx, sandbox), clock());
           const current = await runs.findLiveRun(sandboxId);
           const reset = current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
           // Committed with the new run, so its prepare drops and recreates the database.
           await runs.clearPreparedAt(sandboxId);
-          await startRunIn(live, tx, run);
-          return reset ?? null;
+          await startRunIn(live, tx, next);
+          return { run: next, ended: reset ?? null };
         }),
       );
       ending.logEnded([ended]);

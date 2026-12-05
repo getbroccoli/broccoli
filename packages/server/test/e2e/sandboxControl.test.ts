@@ -1,6 +1,7 @@
 import { request } from "node:http";
 import { createHash } from "node:crypto";
 import { stat } from "node:fs/promises";
+import { lockWait } from "@broccoli/api/testing";
 import { eq, sql } from "drizzle-orm";
 import {
   createSandboxService,
@@ -17,12 +18,8 @@ import {
 test("refuses missing, unknown and wrong-purpose control credentials uniformly", async ({
   live,
 }) => {
-  const channel = await sandboxControlSocket(live);
-  const slot = await channel.createSlotCredential();
-  const { runId } = await live.start();
-  await live.prepare(runId);
-  const run = await channel.claim(slot);
-  for (const credential of [undefined, "unknown", run!.credential]) {
+  const { channel, slot, run } = await claimPrepared(live);
+  for (const credential of [undefined, "unknown", run.credential]) {
     expect(await channel.transport.send({ method: "POST", path: "/v1/claim", credential })).toEqual(
       { status: 401, body: {} },
     );
@@ -97,14 +94,9 @@ test("a run credential reads only its own sandbox secrets", async ({ live, orm }
 });
 
 test("repeating a ready report keeps the run ready", async ({ live }) => {
-  const { channel, run } = await claimPrepared(live);
-  for (let report = 0; report < 2; report++) {
-    const ready = await channel.transport.send({
-      method: "POST",
-      path: "/v1/run/state",
-      credential: run.credential,
-      body: { state: "READY" },
-    });
+  const { channel, run, report } = await claimPrepared(live);
+  for (let i = 0; i < 2; i++) {
+    const ready = await report({ state: "READY" });
     expect(ready.status).toBe(200);
     expect(
       await channel.transport.send({ method: "GET", path: "/v1/run", credential: run.credential }),
@@ -116,21 +108,14 @@ test("ending a run revokes its secrets and heartbeat and prevents a late ready r
   live,
   orm,
 }) => {
-  const { channel, slot, run } = await claimPrepared(live);
+  const { channel, slot, run, report } = await claimPrepared(live);
   await live.end(run.id);
   for (const path of ["/v1/run", "/v1/run/secrets"]) {
     expect(
       await channel.transport.send({ method: "GET", path, credential: run.credential }),
     ).toEqual({ status: 401, body: {} });
   }
-  expect(
-    await channel.transport.send({
-      method: "POST",
-      path: "/v1/run/state",
-      credential: run.credential,
-      body: { state: "READY" },
-    }),
-  ).toEqual({ status: 401, body: {} });
+  expect(await report({ state: "READY" })).toEqual({ status: 401, body: {} });
   expect(await channel.claim(slot)).toBeNull();
   expect(
     await orm
@@ -180,7 +165,14 @@ async function claimPrepared(live: SandboxLive) {
   const run = await channel.claim(slot);
   if (run?.id !== runId || run.sandboxId !== sandboxId)
     throw new Error("Expected the prepared run");
-  return { channel, slot, run };
+  const report = (body: Record<string, unknown>) =>
+    channel.transport.send({
+      method: "POST",
+      path: "/v1/run/state",
+      credential: run.credential,
+      body,
+    });
+  return { channel, slot, run, report };
 }
 
 test.for([
@@ -198,14 +190,9 @@ test.for([
     { state: "FAILED", failure: "APPLIED_MIGRATION_DIFFERS", differs: "two words" },
   ],
 ] as const)("refuses %s without changing the run", async ([, fields], { live, orm }) => {
-  const { run, channel } = await claimPrepared(live);
+  const { report } = await claimPrepared(live);
   const before = await orm.select().from(sandboxRuns);
-  const response = await channel.transport.send({
-    method: "POST",
-    path: "/v1/run/state",
-    credential: run.credential,
-    body: { state: "READY", ...fields },
-  });
+  const response = await report({ state: "READY", ...fields });
   expect(response).toEqual({ status: 400, body: {} });
   expect(await orm.select().from(sandboxRuns)).toEqual(before);
 });
@@ -241,10 +228,29 @@ test("a claim keeps the smaller control body limit", async ({ live, orm }) => {
   expect(await orm.select().from(sandboxRuns)).toEqual(before);
 });
 
+test("a FAILED report waiting for an end that commits first gets 401", async ({
+  live,
+  orm,
+  transact,
+}) => {
+  const { report, run } = await claimPrepared(live);
+  const latch = lockWait(orm);
+  const ending = createSandboxService({
+    ...live.dependencies,
+    transact: latch.beforeCommit(transact),
+  });
+  const [end, late] = await latch.during(
+    ending.end(live.owner, { runId: run.id, reason: "STOPPED_BY_PERSON" }),
+    () => report({ state: "FAILED", failure: "START_FAILED" }),
+  );
+  if (end.status === "rejected") throw end.reason;
+  expect(late).toEqual({ status: "fulfilled", value: { status: 401, body: {} } });
+});
+
 test.for(["end", "update", "replace"] as const)(
   "late state reports after %s leave all runs unchanged",
   async (action, { live, orm }) => {
-    const { channel, run } = await claimPrepared(live);
+    const { report, run } = await claimPrepared(live);
     if (action === "end") await live.end(run.id);
     if (action === "update")
       await live.service.update(live.agent, { sandboxId: run.sandboxId, packageIds: [] });
@@ -253,12 +259,7 @@ test.for(["end", "update", "replace"] as const)(
     const read = () => orm.select().from(sandboxRuns).orderBy(sandboxRuns.id);
     const before = await read();
     for (const fields of [{ state: "READY" }, { state: "FAILED", failure: "START_FAILED" }]) {
-      const response = await channel.transport.send({
-        method: "POST",
-        path: "/v1/run/state",
-        credential: run.credential,
-        body: { ...fields, journals: [{ journal: "core", applied: 2 }] },
-      });
+      const response = await report({ ...fields, journals: [{ journal: "core", applied: 2 }] });
       expect(response).toEqual({ status: 401, body: {} });
       expect(await read()).toEqual(before);
     }
@@ -266,13 +267,13 @@ test.for(["end", "update", "replace"] as const)(
 );
 
 test("a changed applied migration appears in status with the reset guidance", async ({ live }) => {
-  const { channel, run } = await claimPrepared(live);
+  const { report, run } = await claimPrepared(live);
   const journals = [{ journal: "core", applied: 2 }];
-  const response = await channel.transport.send({
-    method: "POST",
-    path: "/v1/run/state",
-    credential: run.credential,
-    body: { state: "FAILED", failure: "APPLIED_MIGRATION_DIFFERS", journals, differs: "core" },
+  const response = await report({
+    state: "FAILED",
+    failure: "APPLIED_MIGRATION_DIFFERS",
+    journals,
+    differs: "core",
   });
   expect(response.status).toBe(200);
   expect(await live.service.status(live.agent, { sandboxId: run.sandboxId })).toMatchObject({

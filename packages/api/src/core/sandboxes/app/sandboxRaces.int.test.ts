@@ -1,6 +1,14 @@
 import { eq, sql } from "drizzle-orm";
-import { demoSandbox, expect, lockWait, sandboxTest as test, SYSTEM } from "#test/support";
-import { ormOf, type Transact } from "@broccoli/sdk/db";
+import {
+  demoSandbox,
+  expect,
+  lockWait,
+  sandboxRows,
+  type SandboxLive,
+  sandboxTest as test,
+  SYSTEM,
+} from "#test/support";
+import { ormOf } from "@broccoli/sdk/db";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
 import { sandboxDatabaseName } from "../domain";
@@ -12,7 +20,7 @@ test.for(["stop", "update"] as const)(
     const latch = lockWait(orm);
     const first = createSandboxService({
       ...live.dependencies,
-      transact: beforeCommit(live.dependencies.transact, latch),
+      transact: latch.beforeCommit(live.dependencies.transact),
     });
     const winner: Promise<unknown> =
       action === "stop"
@@ -30,6 +38,31 @@ test.for(["stop", "update"] as const)(
     expect(await orm.select().from(sandboxRuns)).toHaveLength(action === "stop" ? 1 : 2);
   },
 );
+
+test("reset uses the build committed by an update while it waits for the lock", async ({
+  live,
+  orm,
+}) => {
+  const { sandboxId } = await live.start();
+  const latch = lockWait(orm);
+  const updating = createSandboxService({
+    ...live.dependencies,
+    release: "2.0",
+    transact: latch.beforeCommit(live.dependencies.transact),
+  });
+  const [update, reset] = await latch.during(
+    updating.update(live.agent, { sandboxId, packageIds: [] }),
+    () => live.service.reset(live.agent, { sandboxId }),
+  );
+  if (update.status === "rejected") throw update.reason;
+  if (reset.status === "rejected") throw reset.reason;
+  expect(
+    await orm
+      .select({ build: sandboxRuns.build })
+      .from(sandboxRuns)
+      .where(eq(sandboxRuns.id, reset.value.runId)),
+  ).toEqual([{ build: { release: "2.0", packages: [] } }]);
+});
 
 test("a touch committed while idle stop waits preserves the live run", async ({
   live,
@@ -57,13 +90,18 @@ test("retention preserves a sandbox restarted while the sweep waits on its lock"
   orm,
 }) => {
   const { sandboxId, runId } = await live.start();
+  await live.prepare(runId);
+  const prepared = () => orm.select({ preparedAt: sandboxes.preparedAt }).from(sandboxes);
+  const before = await prepared();
+  expect(before[0]?.preparedAt).toBeInstanceOf(Date);
+  await sandboxRows(await claimDatabase(live, runId), "create table retention_marker(id int)");
   await live.end(runId);
   await orm.update(sandboxes).set({ lastUsedAt: new Date("2000-01-01T00:00:00Z") });
   const latch = lockWait(orm);
   const starting = createSandboxService({
     ...live.dependencies,
     clock: () => new Date("2000-01-01T00:00:00Z"),
-    transact: beforeCommit(live.dependencies.transact, latch),
+    transact: latch.beforeCommit(live.dependencies.transact),
   });
   const [started, swept] = await latch.during(starting.startStored(live.agent, { sandboxId }), () =>
     live.service.deleteUnusedAgentSandboxes(SYSTEM),
@@ -76,7 +114,22 @@ test("retention preserves a sandbox restarted while the sweep waits on its lock"
       .from(sandboxRuns)
       .where(eq(sandboxRuns.id, started.value.runId)),
   ).toEqual([{ state: "PREPARING" }]);
+  await live.prepare(started.value.runId);
+  expect(await prepared()).toEqual(before);
+  expect(
+    await sandboxRows(
+      await claimDatabase(live, started.value.runId),
+      "select to_regclass('retention_marker') as marker",
+    ),
+  ).toEqual([{ marker: "retention_marker" }]);
 });
+
+async function claimDatabase(live: SandboxLive, runId: string) {
+  const run = await live.control.claim(SYSTEM, "AGENT");
+  expect(run?.id).toBe(runId);
+  const secrets = await live.control.readRunSecrets(SYSTEM, run!.credential);
+  return secrets!.databaseUrl;
+}
 
 test("an update during prepare leaves the ended run unclaimable", async ({ live, orm }) => {
   const { sandboxId, runId } = await live.start();
@@ -118,7 +171,7 @@ test("an update during prepare leaves the ended run unclaimable", async ({ live,
 });
 
 test.for(["delete", "retention"] as const)(
-  "a restart between the two %s transactions preserves the sandbox",
+  "a restart after the first %s commit sees the committed sandbox state",
   async (action, { live, orm }) => {
     const { sandboxId, runId } = await live.start();
     await live.prepare(runId);
@@ -152,7 +205,10 @@ test.for(["delete", "retention"] as const)(
           throw new Error("Deletion already finished");
         }),
       ]);
-      await live.service.startStored(live.agent, { sandboxId });
+      const restart = live.service.startStored(live.agent, { sandboxId });
+      if (action === "retention")
+        await expect(restart).rejects.toMatchObject({ code: "NOT_FOUND" });
+      else await restart;
     } finally {
       restarted.resolve();
       if (action === "retention") await pending;
@@ -162,14 +218,16 @@ test.for(["delete", "retention"] as const)(
           message: "This sandbox is running again; stop it first.",
         });
     }
-    expect(await orm.select({ id: sandboxes.id }).from(sandboxes)).toEqual([{ id: sandboxId }]);
+    expect(await orm.select({ id: sandboxes.id }).from(sandboxes)).toEqual(
+      action === "retention" ? [] : [{ id: sandboxId }],
+    );
     expect(
       (
         await orm.execute(
           sql`select datname from pg_database where datname=${sandboxDatabaseName(sandboxId)}`,
         )
       ).rows,
-    ).toHaveLength(1);
+    ).toHaveLength(action === "retention" ? 0 : 1);
   },
 );
 
@@ -214,15 +272,6 @@ test.for(["interrupted after commit", "failed drop"] as const)(
   },
 );
 
-function beforeCommit(transact: Transact, latch: ReturnType<typeof lockWait>): Transact {
-  return (work) =>
-    transact(async (tx) => {
-      const value = await work(tx);
-      await latch.hold(tx);
-      return value;
-    });
-}
-
 test.for(["update", "replacement"] as const)(
   "a ready report waiting on a concurrent %s cannot change either run",
   async (action, { live, orm }) => {
@@ -232,7 +281,7 @@ test.for(["update", "replacement"] as const)(
     const latch = lockWait(orm);
     const service = createSandboxService({
       ...live.dependencies,
-      transact: beforeCommit(live.dependencies.transact, latch),
+      transact: latch.beforeCommit(live.dependencies.transact),
     });
     const change =
       action === "update"

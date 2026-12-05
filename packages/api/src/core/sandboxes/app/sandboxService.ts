@@ -170,15 +170,15 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     async status(ctx, { sandboxId }) {
       requireSandboxCaller(ctx);
       const runs = sandboxRepository(orm);
-      const visible = await runs.listSandboxes(ctx.agentConnection?.id);
-      const shown =
-        sandboxId === undefined ? visible : visible.filter(({ id }) => id === sandboxId);
+      const createdVia = ctx.agentConnection?.id;
+      const shown = await runs.listSandboxes({ createdVia, sandboxId });
       if (sandboxId !== undefined && shown.length === 0) throw notFound();
-      if (sandboxId !== undefined && ctx.agentConnection) await runs.touch(sandboxId, clock());
-      return { sandboxes: await Promise.all(shown.map((sandbox) => statusOf(live, sandbox))) };
+      if (sandboxId !== undefined && createdVia) await runs.touch(sandboxId, clock());
+      return { sandboxes: await statusesOf(live, shown) };
     },
 
     async requestReview(ctx, tx, { sandboxId }) {
+      requireSandboxCaller(ctx);
       const runs = sandboxRepository(tx);
       const sandbox = await runs.lock(sandboxId);
       if (!sandbox) throw notFound();
@@ -197,7 +197,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
         name: sandbox.name,
         build: {
           release: current.build.release,
-          packages: await builds.entriesOf(tx, current.build),
+          packages: await builds.entriesOf(tx, current.build.packages),
         },
       };
     },
@@ -254,28 +254,39 @@ function notFound(): ApplicationError {
   return new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
 }
 
-async function statusOf(
+/** The sandboxes as `status` shows them, in two reads for all of them. */
+async function statusesOf(
   { orm, builds }: { orm: Orm; builds: SandboxBuilds },
-  sandbox: StoredSandbox,
-): Promise<SandboxStatus> {
-  const run = await sandboxRepository(orm).findNewestRun(sandbox.id);
-  return {
-    sandboxId: sandbox.id,
-    name: sandbox.name,
-    lastUsedAt: sandbox.lastUsedAt,
-    build: {
-      release: sandbox.build.release,
-      packages: await builds.entriesOf(orm, sandbox.build),
-    },
-    buildDigest: sandbox.buildDigest,
-    run: run && {
-      runId: run.id,
-      state: run.state,
-      endReason: run.endReason,
-      startedAt: run.startedAt,
-      endedAt: run.endedAt,
-      migrations: run.migrations,
-      guidance: guidanceOf(run.migrations),
-    },
-  };
+  shown: readonly StoredSandbox[],
+): Promise<SandboxStatus[]> {
+  const runs = await sandboxRepository(orm).findCurrentRuns(shown.map(({ id }) => id));
+  const entries = await builds.entriesOf(orm, [
+    ...new Set(shown.flatMap(({ build }) => build.packages)),
+  ]);
+  return shown.map((sandbox) => {
+    const run = runs.find(({ sandboxId }) => sandboxId === sandbox.id);
+    return {
+      sandboxId: sandbox.id,
+      name: sandbox.name,
+      lastUsedAt: sandbox.lastUsedAt,
+      build: {
+        release: sandbox.build.release,
+        packages: sandbox.build.packages.map((digest) =>
+          entries.find((entry) => entry.digest === digest)!,
+        ),
+      },
+      buildDigest: sandbox.buildDigest,
+      run: run
+        ? {
+            runId: run.id,
+            state: run.state,
+            endReason: run.endReason,
+            startedAt: run.startedAt,
+            endedAt: run.endedAt,
+            migrations: run.migrations,
+            guidance: guidanceOf(run.migrations),
+          }
+        : null,
+    };
+  });
 }

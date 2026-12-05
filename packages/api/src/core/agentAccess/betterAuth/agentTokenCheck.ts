@@ -75,13 +75,8 @@ export function agentSecurityResolver(
         (scope) => granted.includes(scope),
       );
     },
-    async ofConnection({ userId, clientId, connectionId }) {
-      const agent = await asPerson(resolver, { userId, clientId }, () => true);
-      if ("security" in agent && agent.security.agentConnection?.id !== connectionId) {
-        return { refusal: "CONNECTION_ENDED" };
-      }
-      return agent;
-    },
+    ofConnection: ({ userId, clientId, connectionId }) =>
+      asPerson(resolver, { userId, clientId, connectionId }, () => true),
   };
 }
 
@@ -99,15 +94,15 @@ async function asPerson(
     permissions: Permissions;
     connections: Pick<AgentConnectionService, "useAgentConnection">;
   },
-  { userId, clientId }: { userId: string; clientId: string },
+  connection: { userId: string; clientId: string; connectionId?: string },
   allowedBy: (scope: string) => boolean,
 ): Promise<AgentSecurity> {
   // A token or link outlives its connection when the person allowed another agent, or left it
   // unused.
-  const person = await connections.useAgentConnection(PrincipalSecurityContext.system(), {
-    userId,
-    clientId,
-  });
+  const person = await connections.useAgentConnection(
+    PrincipalSecurityContext.system(),
+    connection,
+  );
   if (!person) {
     return { refusal: "CONNECTION_ENDED" };
   }
@@ -120,7 +115,7 @@ async function asPerson(
   if (!security) {
     return { refusal: "DEMO_ENDED" };
   }
-  return { security, clientId, scopes };
+  return { security, clientId: connection.clientId, scopes };
 }
 
 function bearerTokenOf(headers: IncomingHttpHeaders): string | null {

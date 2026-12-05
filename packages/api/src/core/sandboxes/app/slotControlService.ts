@@ -129,7 +129,8 @@ export function createSlotControlService({
         return ending.endIn(tx, { runId, reason: "FAILED", migrations });
       });
       ending.logEnded([ended]);
-      return true;
+      // False when an end came first, as for a late ready report.
+      return ended !== null;
     },
 
     async readRunState(ctx, credential) {

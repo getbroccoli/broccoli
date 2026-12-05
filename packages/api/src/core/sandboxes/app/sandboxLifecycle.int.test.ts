@@ -177,6 +177,19 @@ test("reset recreates the demo database and keeps the selected release", async (
   ).toEqual([{ marker: null }]);
 });
 
+test("status shows the live run even when an ended run started later", async ({ live, orm }) => {
+  const { sandboxId, runId } = await live.start();
+  await live.end(runId);
+  const next = await live.service.startStored(live.agent, { sandboxId });
+  await orm
+    .update(sandboxRuns)
+    .set({ startedAt: new Date("2000-01-01T00:00:00Z") })
+    .where(eq(sandboxRuns.id, next.runId));
+  expect(await live.service.status(live.agent, { sandboxId })).toMatchObject({
+    sandboxes: [{ sandboxId, run: { runId: next.runId, state: "PREPARING" } }],
+  });
+});
+
 test("the owner sees the latest run and may open its ready sandbox", async ({ live, orm }) => {
   const first = await live.start();
   await live.end(first.runId);

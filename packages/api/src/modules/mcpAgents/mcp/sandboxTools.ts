@@ -71,7 +71,7 @@ export function registerSandboxTools(
   );
 }
 
-/** A new sandbox from a name and packages, or a stored one by its id. */
+/** A new sandbox from a name and any packages, or a stored one by its id. */
 function startOf(
   sandboxes: SandboxService,
   ctx: AgentCaller["ctx"],
@@ -86,17 +86,13 @@ function startOf(
     if (name !== undefined) throw invalidInput([{ field: "name", code: "not_with_sandbox_id" }]);
     return sandboxes.startStored(ctx, { sandboxId, packageIds, replaceRunId });
   }
-  if (name === undefined || packageIds === undefined) {
-    throw invalidInput([
-      ...(name === undefined ? [{ field: "name", code: "required" }] : []),
-      ...(packageIds === undefined ? [{ field: "packageIds", code: "required" }] : []),
-    ]);
-  }
+  if (name === undefined) throw invalidInput([{ field: "name", code: "required" }]);
+  // Without packages, a new sandbox runs the demo build.
   return sandboxes.start(ctx, {
     name,
     slot: "AGENT",
     startingData: "DEMO_DATA",
-    packageIds,
+    packageIds: packageIds ?? [],
     replaceRunId,
   });
 }

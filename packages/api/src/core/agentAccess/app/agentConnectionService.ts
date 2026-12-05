@@ -24,12 +24,12 @@ export interface AgentConnectionService {
   ) => Promise<void>;
   /**
    * The person an agent's call acts for, their connection of this client and the scopes they allow
-   * it now, noting the use; null when the connection has ended, or ending it now when it went
-   * unused for 30 days.
+   * it now, noting the use; null when the connection has ended or is not `connectionId`, or ending
+   * it now when it went unused for 30 days.
    */
   useAgentConnection: (
     ctx: SecurityContext,
-    input: { userId: string; clientId: string },
+    input: { userId: string; clientId: string; connectionId?: string },
   ) => Promise<{ id: string; email: string; connectionId: string; scopes: string[] } | null>;
   /**
    * In the caller's transaction, locks the person so no connection of theirs ends before it
@@ -95,11 +95,11 @@ export function createAgentConnectionService({
         );
       }
     },
-    async useAgentConnection(ctx, { userId, clientId }) {
+    async useAgentConnection(ctx, { userId, clientId, connectionId }) {
       ctx.requireSystem();
       const connections = agentConnectionRepository(orm);
       const connection = await connections.findConnectionOf(userId, clientId);
-      if (!connection) {
+      if (!connection || (connectionId !== undefined && connection.id !== connectionId)) {
         return null;
       }
       const now = new Date();

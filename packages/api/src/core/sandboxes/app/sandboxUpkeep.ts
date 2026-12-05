@@ -3,7 +3,7 @@ import type { Logger } from "@broccoli/sdk";
 import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import { sandboxRepository, type StoredSandbox } from "../db";
+import { sandboxRepository } from "../db";
 import type { SandboxSlot } from "../domain";
 import type { SandboxDatabases } from "../ports";
 import type { SandboxAccess } from "./sandboxAccess";
@@ -41,7 +41,7 @@ export function createSandboxUpkeep(live: UpkeepDependencies): SandboxUpkeep {
   return {
     async delete(ctx, { sandboxId }) {
       await access.requireSandbox(ctx, sandboxId, "DELETE");
-      await deleteSandbox(live, sandboxId, { whenRunningAgain: "refuse" });
+      await deleteSandbox(live, sandboxId);
     },
 
     async stopIdleRuns(ctx) {
@@ -65,7 +65,7 @@ export function createSandboxUpkeep(live: UpkeepDependencies): SandboxUpkeep {
       const cutoff = new Date(clock().getTime() - UNUSED_AGENT_SANDBOX_MS);
       for (const sandboxId of await sandboxRepository(orm).findUnusedAgentSandboxes(cutoff)) {
         try {
-          await deleteSandbox(live, sandboxId, { whenRunningAgain: "skip", unusedBefore: cutoff });
+          await deleteUnusedSandbox(live, sandboxId, cutoff);
         } catch (error) {
           // One failing sandbox doesn't stop the rest; the next run retries it.
           logger.error({ sandboxId, err: (error as Error).name }, "Unused sandbox not deleted");
@@ -89,35 +89,49 @@ export function createSandboxUpkeep(live: UpkeepDependencies): SandboxUpkeep {
 async function deleteSandbox(
   { transact, databases, logger, ending }: UpkeepDependencies,
   sandboxId: string,
-  options: { whenRunningAgain: "refuse" | "skip"; unusedBefore?: Date },
 ): Promise<void> {
-  const stillUnused = (sandbox: StoredSandbox) =>
-    !options.unusedBefore || sandbox.lastUsedAt < options.unusedBefore;
-  const first = await transact(async (tx) => {
+  const ended = await transact(async (tx) => {
     const runs = sandboxRepository(tx);
-    const sandbox = await runs.lock(sandboxId);
-    if (!sandbox || !stillUnused(sandbox)) return { proceed: false, ended: null };
+    if (!(await runs.lock(sandboxId))) return null;
     const current = await runs.findLiveRun(sandboxId);
-    // Retention never ends a run: one started since its read keeps the sandbox.
-    if (current && options.whenRunningAgain === "skip") return { proceed: false, ended: null };
-    const ended =
+    const stopped =
       current && (await ending.endIn(tx, { runId: current.id, reason: "STOPPED_BY_PERSON" }));
     await runs.clearPreparedAt(sandboxId);
-    return { proceed: true, ended: ended ?? null };
+    return stopped ?? null;
   });
-  ending.logEnded([first.ended]);
-  if (!first.proceed) return;
+  ending.logEnded([ended]);
   const deleted = await transact(async (tx) => {
     const runs = sandboxRepository(tx);
-    const sandbox = await runs.lock(sandboxId);
-    if (!sandbox || !stillUnused(sandbox)) return false;
+    if (!(await runs.lock(sandboxId))) return false;
     if (await runs.findLiveRun(sandboxId)) {
-      if (options.whenRunningAgain === "skip") return false;
       throw new ApplicationError("CONFLICT", "This sandbox is running again; stop it first.");
     }
     // Under the lock, as every drop is, after `preparedAt` was cleared and committed.
     await databases.drop(sandboxId);
     await runs.deleteSandbox(sandboxId);
+    return true;
+  });
+  if (deleted) logger.info({ sandboxId }, "Sandbox deleted");
+}
+
+/**
+ * Deletes a sandbox with no live run, unused since before `cutoff`, in one transaction, so one
+ * started or used meanwhile keeps its rows and `preparedAt` untouched.
+ */
+async function deleteUnusedSandbox(
+  { transact, databases, logger }: UpkeepDependencies,
+  sandboxId: string,
+  cutoff: Date,
+): Promise<void> {
+  const deleted = await transact(async (tx) => {
+    const runs = sandboxRepository(tx);
+    const sandbox = await runs.lock(sandboxId);
+    if (!sandbox || sandbox.lastUsedAt >= cutoff || (await runs.findLiveRun(sandboxId))) {
+      return false;
+    }
+    await runs.deleteSandbox(sandboxId);
+    // Last under the lock: should the commit fail after it, the kept sandbox's reset prepares anew.
+    await databases.drop(sandboxId);
     return true;
   });
   if (deleted) logger.info({ sandboxId }, "Sandbox deleted");

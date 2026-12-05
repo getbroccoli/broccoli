@@ -260,4 +260,8 @@ export { sandboxRows } from "./sandboxRows";
 export type { SandboxLive } from "./sandboxes";
 export { createSecretBox } from "../../src/core/secrets";
 
-export { modulePackages } from "../../src/modules/modulePackages";
+export {
+  createModulePackageService,
+  modulePackages,
+  UploadLinkRefused,
+} from "../../src/modules/modulePackages";

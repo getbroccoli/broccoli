@@ -28,10 +28,13 @@ export interface SandboxRepository {
   lockInOrder(sandboxIds: readonly string[]): Promise<StoredSandbox[]>;
   /** The agent connection of the sandbox's first run; null when a person started it. */
   findCreatorConnection(sandboxId: string): Promise<string | null>;
-  /** Every sandbox, or only the agent-slot ones this connection created, newest use first. */
-  listSandboxes(createdVia?: string): Promise<StoredSandbox[]>;
-  /** The sandbox's most recent run. */
-  findNewestRun(sandboxId: string): Promise<StoredSandboxRun | null>;
+  /**
+   * Every sandbox, or only the agent-slot ones this connection created, newest use first; only
+   * `sandboxId` when given.
+   */
+  listSandboxes(filter: { createdVia?: string; sandboxId?: string }): Promise<StoredSandbox[]>;
+  /** Each sandbox's live run, else its most recent one; sandboxes without runs are missing. */
+  findCurrentRuns(sandboxIds: readonly string[]): Promise<StoredSandboxRun[]>;
   setBuild(sandboxId: string, build: SandboxBuild, buildDigest: string): Promise<void>;
   clearPreparedAt(sandboxId: string): Promise<void>;
   /** Moves `lastUsedAt` to `now` unless it is later already; takes no lock. */
@@ -108,7 +111,7 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .limit(1);
       return first?.via ?? null;
     },
-    async listSandboxes(createdVia) {
+    async listSandboxes({ createdVia, sandboxId }) {
       const firstRunVia = sql`(select ${sandboxRuns.viaAgentConnection} from ${sandboxRuns}
         where ${sandboxRuns.sandboxId} = ${sandboxes.id}
         order by ${sandboxRuns.startedAt}, ${sandboxRuns.id} limit 1)`;
@@ -116,20 +119,28 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .select()
         .from(sandboxes)
         .where(
-          createdVia === undefined
-            ? undefined
-            : and(eq(sandboxes.slot, "AGENT"), sql`${firstRunVia} = ${createdVia}`),
+          and(
+            sandboxId === undefined ? undefined : eq(sandboxes.id, sandboxId),
+            createdVia === undefined
+              ? undefined
+              : and(eq(sandboxes.slot, "AGENT"), sql`${firstRunVia} = ${createdVia}`),
+          ),
         )
         .orderBy(desc(sandboxes.lastUsedAt), asc(sandboxes.id));
     },
-    async findNewestRun(sandboxId) {
-      const [row] = await orm()
-        .select()
+    async findCurrentRuns(sandboxIds) {
+      if (sandboxIds.length === 0) return [];
+      // A run's start time is taken before it waits for the lock, so a live run may be the older.
+      return orm()
+        .selectDistinctOn([sandboxRuns.sandboxId])
         .from(sandboxRuns)
-        .where(eq(sandboxRuns.sandboxId, sandboxId))
-        .orderBy(desc(sandboxRuns.startedAt), desc(sandboxRuns.id))
-        .limit(1);
-      return row ?? null;
+        .where(inArray(sandboxRuns.sandboxId, [...sandboxIds]))
+        .orderBy(
+          sandboxRuns.sandboxId,
+          sql`${sandboxRuns.endedAt} is null desc`,
+          desc(sandboxRuns.startedAt),
+          desc(sandboxRuns.id),
+        );
     },
     async setBuild(sandboxId, build, buildDigest) {
       await orm().update(sandboxes).set({ build, buildDigest }).where(eq(sandboxes.id, sandboxId));

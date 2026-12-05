@@ -21,6 +21,7 @@ export {
   ModulePackageRefused,
 } from "./modules/modulePackages";
 export {
+  closedCandidateAdmission,
   createSandboxService,
   readRunnerHealth,
   selfHostedAgentSlot,

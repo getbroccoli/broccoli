@@ -1,16 +1,23 @@
-import { ormOf, sql, type Orm, type Tx } from "@broccoli/sdk/db";
+import { ormOf, sql, type Orm, type Tx, type Transact } from "@broccoli/sdk/db";
 import { expectBlockedBy } from "./expectBlockedBy";
 
 /** Holds the first transaction at the chosen lock until Postgres sees the second waiting on it. */
 export function lockWait(orm: Orm) {
   const locked = Promise.withResolvers<void>();
+  async function hold(tx: Tx) {
+    const { rows } = await ormOf(tx).execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+    locked.resolve();
+    await expectBlockedBy(orm, rows[0]!.pid);
+  }
   return {
-    async hold(tx: Tx) {
-      const { rows } = await ormOf(tx).execute<{ pid: number }>(
-        sql`select pg_backend_pid() as pid`,
-      );
-      locked.resolve();
-      await expectBlockedBy(orm, rows[0]!.pid);
+    hold,
+    beforeCommit(transact: Transact): Transact {
+      return (work) =>
+        transact(async (tx) => {
+          const value = await work(tx);
+          await hold(tx);
+          return value;
+        });
     },
     async during<A, B>(first: Promise<A>, second: () => Promise<B>) {
       await Promise.race([

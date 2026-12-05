@@ -78,6 +78,31 @@ sandboxAgentTest(
 );
 
 sandboxAgentTest(
+  "a name alone starts a demo sandbox with an empty build",
+  async ({ env, slotAgent }) => {
+    const response = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
+      name: "Demo",
+    });
+    const { result } = (await response.json()) as {
+      result: { structuredContent: { sandboxId: string; runId: string; state: string } };
+    };
+    expect(result.structuredContent).toMatchObject({
+      runId: expect.any(String) as string,
+      state: "PREPARING",
+    });
+    const { sandboxId } = result.structuredContent;
+    const status = await callMcpTool(env, slotAgent.accessToken, "sandbox_status", { sandboxId });
+    expect(await status.json()).toMatchObject({
+      result: {
+        structuredContent: {
+          sandboxes: [{ sandboxId, name: "Demo", build: { packages: [] } }],
+        },
+      },
+    });
+  },
+);
+
+sandboxAgentTest(
   "the agent can update, reset, stop and restart its stored demo sandbox",
   async ({ env, slotAgent }) => {
     const call = async (name: string, input: Record<string, unknown>) => {

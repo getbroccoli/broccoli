@@ -1,21 +1,18 @@
-import { channel } from "node:diagnostics_channel";
 import { readFileSync } from "node:fs";
-import type { IncomingMessage } from "node:http";
-import { PassThrough, Readable } from "node:stream";
-import { eq, sql } from "drizzle-orm";
+import { PassThrough } from "node:stream";
+import { sql } from "drizzle-orm";
 import { beforeAll } from "vitest";
 import { buildFleetVersion } from "@broccoli/module-fleet/testing";
 import {
+  streamUpload,
   expectEmptyUpload,
   uploadLink,
   uploadPackage,
   connectAgent,
   expect,
-  expectBlockedBy,
   modulePackages,
   sandboxAgentTest as test,
   storedFileIds,
-  user,
   type Browser,
 } from "#test/support";
 
@@ -52,11 +49,15 @@ test.for(["invalid", "ended", "reconnected", "read-only"] as const)(
     const link = await uploadLink(env, slotAgent.accessToken);
     const { browser, clientId } = slotAgent;
     if (kind === "ended" || kind === "reconnected") await disconnect(browser);
-    if (kind === "reconnected")
+    let lastUsedAt: Date | undefined;
+    if (kind === "reconnected") {
       await connectAgent(env, browser, {
         clientId,
         scope: "broccoli:read broccoli:write offline_access",
       });
+      await env.ageAgentConnection(slotAgent.user.id, 1);
+      lastUsedAt = await env.readAgentConnectionLastUsedAt(slotAgent.user.id);
+    }
     if (kind === "read-only")
       await orm.execute(
         sql`update oauth_consent set scopes=array['broccoli:read'] where client_id=${clientId}`,
@@ -72,6 +73,8 @@ test.for(["invalid", "ended", "reconnected", "read-only"] as const)(
         ? { error: "Allow your agent to change things in Broccoli first." }
         : expired,
     );
+    if (lastUsedAt)
+      expect(await env.readAgentConnectionLastUsedAt(slotAgent.user.id)).toEqual(lastUsedAt);
     await expectEmptyUpload(orm);
   },
 );
@@ -165,109 +168,6 @@ test("a connection ended while the package is arriving cannot commit it", async 
   await expectEmptyUpload(orm);
 });
 
-test("a third upload can retry once the two admitted uploads finish", async ({
-  env,
-  slotAgent,
-  orm,
-}) => {
-  const links = await Promise.all([1, 2, 3].map(() => uploadLink(env, slotAgent.accessToken)));
-  const uploads: Promise<Response>[] = [];
-  await orm
-    .transaction(async (tx) => {
-      await tx
-        .select({ id: user.id })
-        .from(user)
-        .where(eq(user.id, slotAgent.user.id))
-        .for("update");
-      const {
-        rows: [row],
-      } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
-      for (const link of links.slice(0, 2))
-        uploads.push(uploadPackage(link.url, link.ticket, bytes));
-      await expect
-        .poll(
-          async () =>
-            (
-              await orm.execute<{ n: number }>(
-                sql`select count(*)::int as n from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and query ilike '%for update%' and pid<>${row!.pid}`,
-              )
-            ).rows[0]!.n,
-        )
-        .toBe(2);
-      const third = links[2]!;
-      const busy = await uploadPackage(third.url, third.ticket, bytes);
-      expect(busy.status).toBe(503);
-      expect(await busy.json()).toEqual({
-        error: "Broccoli is reading other packages; try again in a minute.",
-      });
-    })
-    .finally(async () => {
-      await Promise.allSettled(uploads);
-    });
-  expect((await Promise.all(uploads)).map((r) => r.status).sort()).toEqual([200, 201]);
-  const third = links[2]!;
-  expect((await uploadPackage(third.url, third.ticket, bytes)).status).toBe(200);
-});
-
-test("aborting an admitted upload frees its slot while another upload is still active", async ({
-  env,
-  slotAgent,
-  orm,
-}) => {
-  const [active, cancelled, next] = await Promise.all(
-    [1, 2, 3].map(() => uploadLink(env, slotAgent.accessToken)),
-  );
-  let pending!: Promise<Response>;
-  await orm
-    .transaction(async (tx) => {
-      await tx
-        .select({ id: user.id })
-        .from(user)
-        .where(eq(user.id, slotAgent.user.id))
-        .for("update");
-      const {
-        rows: [row],
-      } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
-      pending = uploadPackage(active!.url, active!.ticket, bytes);
-      await expectBlockedBy(orm, row!.pid);
-      const tryNext = async () => {
-        const response = await uploadPackage(
-          next!.url,
-          next!.ticket,
-          Buffer.from("service request"),
-        );
-        await response.text();
-        return response.status;
-      };
-      const controller = new AbortController();
-      const body = new PassThrough();
-      const requests = channel("http.server.request.start");
-      let incoming: IncomingMessage | undefined;
-      const observe = (message: unknown) => {
-        const { request } = message as { request: IncomingMessage };
-        if (request.headers.authorization === `Bearer ${cancelled!.ticket}`) incoming = request;
-      };
-      requests.subscribe(observe);
-      const abort = streamUpload(cancelled!.url, cancelled!.ticket, body, controller.signal);
-      try {
-        body.write(bytes.subarray(0, 1));
-        // The server reads this byte only after the upload holds its slot.
-        await expect.poll(() => incoming?.readableDidRead).toBe(true);
-        expect(await tryNext()).toBe(503);
-      } finally {
-        requests.unsubscribe(observe);
-        controller.abort();
-        body.destroy();
-        await expect(abort).rejects.toMatchObject({ name: "AbortError" });
-      }
-      await expect.poll(tryNext).toBe(400);
-    })
-    .finally(async () => {
-      await Promise.allSettled([pending]);
-    });
-  expect((await pending).status).toBe(201);
-});
-
 async function disconnect(browser: Browser) {
   const response = await browser.graphql(
     "mutation { mcpAgents { disconnect { endedAgentConnection { id } } } }",
@@ -277,20 +177,4 @@ async function disconnect(browser: Browser) {
       mcpAgents: { disconnect: { endedAgentConnection: { id: expect.any(String) as string } } },
     },
   });
-}
-
-function streamUpload(
-  url: string,
-  ticket: string,
-  stream: PassThrough,
-  signal = AbortSignal.timeout(10_000),
-) {
-  const init: RequestInit & { duplex: "half" } = {
-    method: "POST",
-    headers: { authorization: "Bearer " + ticket, "content-type": "application/gzip" },
-    body: Readable.toWeb(stream) as ReadableStream<Uint8Array<ArrayBuffer>>,
-    duplex: "half",
-    signal,
-  };
-  return fetch(url, init);
 }

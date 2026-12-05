@@ -25,8 +25,8 @@ export interface SandboxBuilds {
   ): Promise<SandboxBuild>;
   /** The build once the slot may run it: only a build with packages asks the admission seam. */
   admitted(slot: SandboxSlot, build: SandboxBuild): Promise<SandboxBuild>;
-  /** The build's packages in build order, named from live's stored rows. */
-  entriesOf(db: Orm | Tx, build: SandboxBuild): Promise<BuildPackageEntry[]>;
+  /** The packages of these digests in their order, named from live's stored rows. */
+  entriesOf(db: Orm | Tx, digests: readonly string[]): Promise<BuildPackageEntry[]>;
 }
 
 export function createSandboxBuilds({
@@ -65,9 +65,9 @@ export function createSandboxBuilds({
       return build;
     },
 
-    async entriesOf(db, build) {
-      const rows = await packages.findByDigests(db, build.packages);
-      return build.packages.map((digest) => {
+    async entriesOf(db, digests) {
+      const rows = await packages.findByDigests(db, digests);
+      return digests.map((digest) => {
         // Package rows are never deleted, so every digest a build names has one.
         const { module, version } = rows.find((each) => each.digest === digest)!;
         return { module, version, digest };
