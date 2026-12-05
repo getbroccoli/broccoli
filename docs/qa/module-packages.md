@@ -38,7 +38,7 @@ Continue with the `package-qa` project of "An ordinary Broccoli", after setup. T
 
 - [ ] Stop the server: `docker compose -p package-qa stop broccoli`.
 - [ ] Store the package: `echo "insert into files (content, mime_type) values (decode(:'hex', 'hex'), 'application/gzip') returning id" | docker compose -p package-qa exec -T postgres psql -U broccoli -tA -v hex="$(xxd -p packages/module-fleet/dist/broccoli-module.tgz | tr -d '\n')"` prints the new file's id.
-- [ ] Run it: `docker compose -p package-qa run --rm --service-ports -v "$PWD/packages/server/test/stockImage/startWithPackage.mjs:/app/server/startWithPackage.mjs:ro" broccoli node startWithPackage.mjs acme.fleet 0.1.0 <file id> <digest>`. The log has one "Module package loaded" line with the id, version and digest and nothing from the archive.
+- [ ] Run it: `HOST_WEB_PORT=0 docker compose -p package-qa run --rm --name package-qa-run --service-ports -v "$PWD/packages/server/test/stockImage/startWithPackage.mjs:/app/server/startWithPackage.mjs:ro" broccoli node startWithPackage.mjs acme.fleet 0.1.0 <file id> <digest>`, and in a second terminal find its address with `docker port package-qa-run 3000`. The log has one "Module package loaded" line with the id, version and digest and nothing from the archive.
 - [ ] `/readyz` answers ready, and as the owner GraphQL `recordTypes` lists `acme.fleet.Job` and `acme.fleet.Truck`, and `records(recordType: "acme.fleet.Truck")` answers.
 - [ ] `select count(*) from drizzle.__fleet_migrations` counts one row per Fleet journal entry, and Time off still opens.
 - [ ] Stopped with Ctrl-C, `docker compose -p package-qa run --rm broccoli sh -c 'ls /data/module-packages'` lists no `load-` folder.

@@ -46,7 +46,6 @@ Broccoli refuses to start with a module package it is given, naming the package'
 - every path is relative, at most 100 bytes and 16 segments, made of letters, digits, `_`, `-` and `.` (no segment starts with `.`), and is `broccoli-module.json` or under `server/`, `web/` or `drizzle/`;
 - the manifest is valid JSON of at most 64 KiB, its `server` and `web` name files in the package, and `server` ends in `.mjs`;
 - its `id` and `version` are the ones Broccoli was given;
-- the server entry's default export has a definition whose `id`, `version`, `sdkRange` and `dependsOn` equal the manifest's, and migrations, if any, whose folder is inside the package;
-- its migrations' journal table is neither core's (`__drizzle_migrations`) nor another module's.
+- the server entry's default export has a definition whose `id`, `version`, `sdkRange` and `dependsOn` equal the manifest's, and migrations, if any, whose folder is inside the package.
 
-The module then passes the checks every module passes: a free id, a matching SDK range and its dependencies.
+The module then passes the checks every module passes, which name the module only: a free id, a matching SDK range, its dependencies, and a journal table that is neither core's (`__drizzle_migrations`) nor another module's, as Postgres names it.

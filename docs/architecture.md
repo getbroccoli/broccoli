@@ -19,7 +19,7 @@ Under `packages/api/src`, `core/` owns instance-wide services and shared HR prim
 
 ## 1. Shape of the system
 
-**Optional modules.** The server selects modules at build time, or loads a module package it is given at start. Startup checks module IDs, SDK compatibility, dependencies and journal tables, then creates modules in dependency order. A module uses SDK handles to reach services and declares what it exports or contributes to other modules. For example, employees owns employment terms, and time off contributes its policies so both can publish in one transaction. [Employment terms](../packages/api/src/modules/employees/module.md#terms)
+**Optional modules.** The server selects modules at build time, or loads the server code of a module package it is given at start. Startup checks module IDs, SDK compatibility, dependencies and journal tables, then creates modules in dependency order. A module uses SDK handles to reach services and declares what it exports or contributes to other modules. For example, employees owns employment terms, and time off contributes its policies so both can publish in one transaction. [Employment terms](../packages/api/src/modules/employees/module.md#terms)
 
 An omitted module still ships in the image. Its migrations, schema, jobs and agent tools stay unregistered. The web app reads `enabledModules` before sign-in to mount the matching pages and screen extensions. Switching a module off is supported only on fresh databases because existing runs, tasks and schedules can still refer to it.
 
