@@ -11,7 +11,7 @@ const offsetSchema = z.object({
   unit: z.enum(["calendar_days", "business_days"]),
 });
 
-const assigneeRuleSchema: z.ZodType<AssigneeRule> = z.lazy(() =>
+export const assigneeRuleSchema: z.ZodType<AssigneeRule> = z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.object({
       kind: z.enum(["subject", "subjects_manager", "workspace_owner"]),

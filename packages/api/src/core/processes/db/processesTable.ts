@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { ValueBindings } from "../domain";
 import {
   type AnyPgColumn,
   boolean,
@@ -65,6 +66,11 @@ export const processVersions = pgTable(
     /** The shape of `definition`, so a migration can find and move older ones. */
     definitionSchemaVersion: integer("definition_schema_version").notNull(),
     definition: jsonb("definition").notNull(),
+    /**
+     * A manual process's checked page values, by step key and value name, as its pages bound them;
+     * so a page changed without its declaration makes a new version. Null for others.
+     */
+    valueBindings: jsonb("value_bindings").$type<ValueBindings>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

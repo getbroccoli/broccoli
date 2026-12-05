@@ -65,6 +65,16 @@ export interface TaskService extends Tasks {
    * feature follows from the task's status change before the commit, in the same transaction.
    */
   markDone(ctx: SecurityContext, taskId: string, input?: MarkDoneInput): Promise<TaskChange>;
+  /**
+   * Trusted, for processes: Mark done in `tx`, as `markDone` checks it, locking the task first; the
+   * feature's change in the same transaction follows.
+   */
+  markDoneInTransaction(
+    ctx: SecurityContext,
+    tx: Tx,
+    taskId: string,
+    input?: MarkDoneInput,
+  ): Promise<TaskChange>;
   /** The person who asked deletes an open task; a feature's task has nobody who asked. */
   deleteTask(ctx: SecurityContext, taskId: string): Promise<{ deletedTaskId: string }>;
   /**
@@ -165,18 +175,8 @@ export function createTaskService({
         return { task: visible.task, ...(await issueDecisionToken(tx, ctx, visible)) };
       }),
 
-    async markDone(ctx, taskId, { result = null, decisionToken = null } = {}) {
-      const done = await transact(async (tx) => {
-        const { task, employeeId } = await lockVisible(ctx, tx, taskId);
-        // An agent decides only through a card a person pressed.
-        if (ctx.agentConnection) {
-          await redeemDecisionToken(tx, ctx, { taskId: task.id, token: decisionToken });
-        }
-        const saved = await taskRepository(tx).saveStatus(
-          task.markDone(employeeId, new Date(), result),
-        );
-        return { task: saved, historyLine: await appendStatusChange(ctx, tx, task, saved) };
-      });
+    async markDone(ctx, taskId, input) {
+      const done = await transact((tx) => markDoneIn(ctx, tx, taskId, input));
       logger.info(
         {
           taskId: done.task.id,
@@ -188,6 +188,8 @@ export function createTaskService({
       );
       return done;
     },
+
+    markDoneInTransaction: markDoneIn,
 
     async deleteTask(ctx, taskId) {
       const deleted = await transact(async (tx) => {
@@ -224,6 +226,22 @@ export function createTaskService({
       await history.purge(tx, "task");
     },
   };
+}
+
+/** The assignee finishes the task in `tx`, with a result when it has a form, and appends the change. */
+async function markDoneIn(
+  ctx: SecurityContext,
+  tx: Tx,
+  taskId: string,
+  { result = null, decisionToken = null }: MarkDoneInput = {},
+): Promise<TaskChange> {
+  const { task, employeeId } = await lockVisible(ctx, tx, taskId);
+  // An agent decides only through a card a person pressed.
+  if (ctx.agentConnection) {
+    await redeemDecisionToken(tx, ctx, { taskId: task.id, token: decisionToken });
+  }
+  const saved = await taskRepository(tx).saveStatus(task.markDone(employeeId, new Date(), result));
+  return { task: saved, historyLine: await appendStatusChange(ctx, tx, task, saved) };
 }
 
 /** The task, locked in `tx` so the first change wins, if the caller holds or asked for it. */

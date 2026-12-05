@@ -1,7 +1,8 @@
 import type {
   ActionStepDeclaration,
-  ManualProcessDeclaration,
+  AssigneeRule,
   PageStepAfter,
+  ProcessDeclaration,
 } from "@broccoli/sdk/processes";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
 
@@ -22,6 +23,18 @@ export interface CheckedPageStep {
    * for a form's.
    */
   values: Readonly<Record<string, CheckedValue>>;
+  /** Who gets its page as a task; null for the person running the run. */
+  assignee: AssigneeRule | null;
+}
+
+/** By step key, the values each page step returns, as a process version pins them. */
+export type ValueBindings = Readonly<Record<string, CheckedPageStep["values"]>>;
+
+/** The process's page values, by step key. */
+export function bindingsOf(steps: readonly CheckedStep[]): ValueBindings {
+  return Object.fromEntries(
+    steps.flatMap((step) => ("page" in step ? [[step.key, step.values]] : [])),
+  );
 }
 
 export interface CheckedValue {
@@ -40,7 +53,7 @@ export interface CheckedActionStep {
   next: string | null;
 }
 
-type DeclaredStep = ManualProcessDeclaration["steps"][number];
+type DeclaredStep = ProcessDeclaration["steps"][number];
 
 /**
  * Why a manual process's steps could not run one page at a time, worded to follow "process <key> ":
@@ -67,7 +80,7 @@ export function stepGraphProblem(steps: readonly DeclaredStep[]): string | null 
   if (first && first.kind !== "page") {
     return `step ${first.key} is an action step, but a manual process opens on a page step`;
   }
-  return followProblem(steps) ?? ambiguousFollower(steps);
+  return followProblem(steps) ?? ambiguousFollower(steps) ?? resultlessTaskPage(steps);
 }
 
 /**
@@ -78,6 +91,7 @@ export function checkedSteps(
   steps: readonly DeclaredStep[],
   pages: ReadonlyMap<string, CheckedPageStep["page"]>,
 ): CheckedStep[] | string {
+  const tasked = taskedKeys(steps);
   const checked: CheckedStep[] = [];
   for (const step of steps) {
     if (step.kind === "action") {
@@ -89,6 +103,9 @@ export function checkedSteps(
     const given = resultsGiven(page.spec).find(({ code }) => !results.includes(code));
     if (given) {
       return `step ${step.key} shows page ${step.page}, whose element ${given.element} gives result ${given.code}, which the step does not offer`;
+    }
+    if (tasked.has(step.key) && resultsGiven(page.spec).length === 0) {
+      return `step ${step.key}'s page gives none of its results, which its task needs to be done`;
     }
     const filled = pathsFilled(page.spec);
     // Entries, not assignments, so a value named `__proto__` stays an own property.
@@ -106,7 +123,13 @@ export function checkedSteps(
     const next = Object.fromEntries(
       results.map((result) => [result, nextOf(steps, step.key, result)]),
     );
-    checked.push({ key: step.key, page, next, values: Object.fromEntries(values) });
+    checked.push({
+      key: step.key,
+      page,
+      next,
+      values: Object.fromEntries(values),
+      assignee: step.assignee ?? null,
+    });
   }
   return checked;
 }
@@ -150,6 +173,32 @@ function ambiguousFollower(steps: readonly DeclaredStep[]): string | null {
     }
   }
   return null;
+}
+
+/** A page without results that becomes a task, its own assignee's or the starter's after one: nothing could mark it done. */
+function resultlessTaskPage(steps: readonly DeclaredStep[]): string | null {
+  const tasked = taskedKeys(steps);
+  const stuck = steps.find(
+    (step) => step.kind === "page" && tasked.has(step.key) && (step.results ?? []).length === 0,
+  );
+  return stuck ? `step ${stuck.key} has no result, which its task needs to be done` : null;
+}
+
+/** The pages that become tasks: assigned ones, and those after them, which go back to the starter as tasks. */
+function taskedKeys(steps: readonly DeclaredStep[]): Set<string> {
+  const tasked = new Set(
+    steps.filter((step) => step.kind === "page" && step.assignee).map(({ key }) => key),
+  );
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const { key, after } of steps) {
+      if (!tasked.has(key) && entriesOf(after).some(({ step }) => tasked.has(step))) {
+        tasked.add(key);
+        grew = true;
+      }
+    }
+  }
+  return tasked;
 }
 
 /** The steps that follow a step's result, or an action step when `result` is null, in declared order. */

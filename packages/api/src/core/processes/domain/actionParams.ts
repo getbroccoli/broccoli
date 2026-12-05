@@ -2,7 +2,7 @@ import type { ActionStepDeclaration, ManualProcessDeclaration } from "@broccoli/
 import { z } from "zod";
 
 import type { RegisteredActions } from "./checkManualProcesses";
-import type { StepValues } from "./screenRuns";
+import type { StepValues } from "./pageValues";
 import { type CheckedActionStep, type CheckedStep, isActionStep } from "./pageSteps";
 
 /**

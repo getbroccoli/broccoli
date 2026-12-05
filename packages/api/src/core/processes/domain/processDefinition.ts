@@ -1,8 +1,11 @@
 import { z } from "zod";
+import type { AssigneeRule } from "@broccoli/sdk/processes";
 import type { TaskResultForm } from "@broccoli/sdk/tasks";
 
 import { refuseUnlistedEmployeeFields } from "./recordFields";
 import { definitionSchema, STEP_JOINS } from "./definitionSchema";
+
+export type { AssigneeRule };
 
 /** The shape of `process_versions.definition` this code reads; a migration moves older shapes on. */
 export const PROCESS_DEFINITION_SCHEMA_VERSION = 1;
@@ -145,15 +148,6 @@ export interface DayOffset {
   amount: number;
   unit: keyof typeof OFFSET_LIMITS;
 }
-
-/**
- * Who will be a step task's assignee, and who covers when there is no one: a person the run names,
- * or the employee in one of its record's employee fields, such as a module's "Account owner".
- */
-export type AssigneeRule = (
-  | { kind: "subject" | "subjects_manager" | "workspace_owner" }
-  | { kind: "record_employee"; field: string }
-) & { otherwise?: AssigneeRule };
 
 /** Reads a stored definition, refusing a shape, trigger, record type or step this code cannot run. */
 export function parseProcessDefinition(

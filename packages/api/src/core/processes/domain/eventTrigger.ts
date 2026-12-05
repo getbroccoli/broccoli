@@ -1,17 +1,8 @@
+import type { EventProcessTrigger, TriggeringEventRegistration } from "@broccoli/sdk/processes";
+
 import { type EventTrigger, FROM_EVENT, type ProcessDefinition } from "./processDefinition";
 
-/**
- * What an event that may start a process means to processes, registered by the module that
- * publishes it: the record type it is about, the ids of those records in its payload (one run per
- * record), and the payload a run keeps for its own record.
- */
-export interface TriggeringEventRegistration {
-  /** The record type of its records, or `from_event` when each payload names it in `recordTypeField`. */
-  recordType: string;
-  recordTypeField?: string;
-  recordIds(payload: unknown): readonly string[];
-  payloadFor(payload: unknown, recordId: string): unknown;
-}
+export type { TriggeringEventRegistration };
 
 /** The events that may start a process, by type. */
 export type TriggeringEvents = Readonly<Record<string, TriggeringEventRegistration>>;
@@ -40,9 +31,36 @@ export function matchEventStarts<Event extends TriggerEvent>(
   events: readonly Event[],
   triggeringEvents: TriggeringEvents,
 ): EventStart<Event>[] {
+  return matchStarts(processes, events, triggeringEvents, false);
+}
+
+/**
+ * As `matchEventStarts`, for processes modules declare: a filter on a list field, such as an
+ * update's changed fields, matches when any of its items is listed.
+ */
+export function matchDeclaredEventStarts<Event extends TriggerEvent>(
+  processes: readonly {
+    processId: string;
+    trigger: ProcessDefinition["trigger"] | EventProcessTrigger;
+  }[],
+  events: readonly Event[],
+  triggeringEvents: TriggeringEvents,
+): EventStart<Event>[] {
+  return matchStarts(processes, events, triggeringEvents, true);
+}
+
+function matchStarts<Event extends TriggerEvent>(
+  processes: readonly {
+    processId: string;
+    trigger: ProcessDefinition["trigger"] | EventProcessTrigger;
+  }[],
+  events: readonly Event[],
+  triggeringEvents: TriggeringEvents,
+  listsMatchAnyItem: boolean,
+): EventStart<Event>[] {
   return events.flatMap((event) =>
     processes.flatMap(({ processId, trigger }) =>
-      trigger.kind === "on_event" && isTriggeredBy(trigger, event)
+      trigger.kind === "on_event" && isTriggeredBy(trigger, event, listsMatchAnyItem)
         ? startsOf(processId, event, triggeringEvents[event.type])
         : [],
     ),
@@ -58,14 +76,19 @@ export function eventAboutRecord(
   return { id, type, payload: triggeringEvents[type]!.payloadFor(payload, recordId) };
 }
 
-function isTriggeredBy(trigger: EventTrigger, { type, payload }: TriggerEvent): boolean {
+function isTriggeredBy(
+  trigger: Pick<EventTrigger, "event" | "when">,
+  { type, payload }: TriggerEvent,
+  listsMatchAnyItem: boolean,
+): boolean {
   if (type !== trigger.event) return false;
   if (!trigger.when) return true;
   const { when } = trigger;
   const value = (payload as Record<string, unknown>)[when.field] ?? null;
+  const values = (listsMatchAnyItem && Array.isArray(value) ? value : [value]) as (string | null)[];
   return "in" in when
-    ? when.in.includes(value as string | null)
-    : !when.notIn.includes(value as string | null);
+    ? values.some((item) => when.in.includes(item))
+    : !values.some((item) => when.notIn.includes(item));
 }
 
 function startsOf<Event extends TriggerEvent>(

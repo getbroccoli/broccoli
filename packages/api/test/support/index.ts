@@ -1,5 +1,10 @@
 export { expect } from "vitest";
-export { createEmployeeSetupService, employeeDirectory } from "../../src/modules/employees";
+export { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
+export {
+  createEmployeeSetupService,
+  createPeopleAdapter,
+  employeeDirectory,
+} from "../../src/modules/employees";
 // Raw employee writes, for tests that order them against another module's locks.
 export {
   employeeRepository,
@@ -130,6 +135,7 @@ export {
   afterCommitProcesses,
   approvalService,
   processService,
+  processServicesWithoutModules,
   transactWithApprovals,
   transactWithProcesses,
 } from "./processService";
@@ -153,6 +159,7 @@ export {
   setupSteps,
 } from "./statelessServices";
 export { actionProcess, testActions } from "./testActions";
+export { assignedPageProcess } from "./assignedPageProcess";
 export { createStep, saveStep, screenRunPerson, screenRunProcess } from "./screenRunActions";
 export { EXAMPLE_PROFILES } from "./exampleProfiles";
 export { EXAMPLE_PAYLOAD } from "./exampleEvent";
@@ -180,6 +187,10 @@ export {
   READABLE_EXAMPLE_REGISTRATION,
 } from "./exampleRecord";
 export { expectHistoryReplaysTo } from "./employeeHistory";
+export { noEmployeeHandOff } from "./returnedScreenRun";
+export { selectionTask } from "./selectionTask";
+export { eventPageProcess } from "./eventPageProcess";
+export { lockWait } from "./lockWait";
 export { expectBlockedBy } from "./expectBlockedBy";
 export { recordChangedEvents } from "./recordChangedEvents";
 export { actingAs, signedIn } from "./signedIn";

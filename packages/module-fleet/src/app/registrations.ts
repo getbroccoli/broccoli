@@ -13,6 +13,8 @@ declare module "@broccoli/sdk/processes" {
     "acme.fleet.reassignJob": { jobId: string; driverId: string | null };
     /** Adds a planned job; its record id goes to later steps. */
     "acme.fleet.createJob": { reference: string; date?: string; driverId?: string | null };
+    /** Sets a job's status, for an author who can read the job. */
+    "acme.fleet.setJobStatus": { jobId: string; status: "planned" | "driving" | "done" };
   }
 }
 

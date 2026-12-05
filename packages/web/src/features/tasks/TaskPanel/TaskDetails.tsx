@@ -1,10 +1,11 @@
 import { CheckSquare, DotsThree } from "@phosphor-icons/react";
-import { useRouteContext } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { Avatar } from "@broccoli/web-sdk/people";
 import { SECTION_LABEL, TaskResultButtons, TaskResultForm } from "@broccoli/web-sdk/tasks";
 import {
   Button,
+  buttonVariants,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -79,13 +80,11 @@ export function TaskDetails({ task, onDeleted }: Props) {
           )}
         </div>
         {canFinish && !form && (
-          <Button
-            size="sm"
-            disabled={actions.isPending}
-            onClick={() => void actions.markDone(task.id)}
-          >
-            {t("tasks.markDone")}
-          </Button>
+          <FinishControl
+            task={task}
+            pending={actions.isPending}
+            onMarkDone={() => void actions.markDone(task.id)}
+          />
         )}
         {canFinish && form?.display === "BUTTONS" && (
           <TaskResultButtons
@@ -218,4 +217,30 @@ function originLine(task: TaskRow, asked: boolean): string {
   const date = formatTaskDay(task.createdAt);
   if (asked) return t("tasks.panel.youAsked", { name: task.assignee.firstName, date });
   return t("tasks.panel.askedBy", { name: personName(task.askedBy), date });
+}
+
+/** How the holder finishes a task without a form: its page for a process's page task, else Mark done. */
+function FinishControl({
+  task,
+  pending,
+  onMarkDone,
+}: {
+  task: TaskRow;
+  pending: boolean;
+  onMarkDone: () => void;
+}) {
+  // A page task is done only by giving its page a result.
+  return task.type === "PROCESS_PAGE_TO_DO" ? (
+    <Link
+      to="/tasks/$taskId/page"
+      params={{ taskId: task.id }}
+      className={buttonVariants({ size: "sm" })}
+    >
+      {t("tasks.openPage")}
+    </Link>
+  ) : (
+    <Button size="sm" disabled={pending} onClick={onMarkDone}>
+      {t("tasks.markDone")}
+    </Button>
+  );
 }

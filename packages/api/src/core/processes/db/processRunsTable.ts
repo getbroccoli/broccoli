@@ -1,5 +1,7 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
+  boolean,
   check,
   date,
   foreignKey,
@@ -43,6 +45,8 @@ export const processRuns = pgTable(
     recordId: text("record_id").notNull(),
     /** No foreign key: a run must still see that its subject was removed. */
     subjectEmployeeId: uuid("subject_employee_id"),
+    /** A manual run opened without a record, kept about the person who started it. */
+    subjectIsStarter: boolean("subject_is_starter").notNull().default(false),
     startCause: text("start_cause", { enum: START_CAUSES }).notNull(),
     startedByEmployeeId: uuid("started_by_employee_id"),
     /** No foreign key, as for the subject: a manual run keeps who started it. */
@@ -100,7 +104,7 @@ export const processRuns = pgTable(
     ),
     check(
       "process_runs_cancel_cause_known",
-      sql`${table.cancelCause} in ('cancelled_because_step_assignee_was_removed', 'cancelled_because_subject_was_removed', 'cancelled_because_record_was_withdrawn', 'cancelled_because_person_left')`,
+      sql`${table.cancelCause} in ('cancelled_because_step_assignee_was_removed', 'cancelled_because_subject_was_removed', 'cancelled_because_record_was_withdrawn', 'cancelled_because_person_left', 'cancelled_because_process_changed')`,
     ),
     check(
       "process_runs_columns_follow_status",
@@ -164,9 +168,10 @@ export const runStepProgress = pgTable(
 );
 
 /**
- * One visit of a manual process's run to a step, in order from 1: a page step's result and values,
+ * One visit of a module process's run to a step, in order from 1: a page step's result and values,
  * none while open; an action step's `recordId` when its action created a record. The run and visit
- * number keep a result or action from being stored twice.
+ * number keep a result or action from being stored twice. A run keeps its steps here, never in
+ * step progress.
  */
 export const runVisits = pgTable(
   "process_run_visits",
@@ -177,6 +182,8 @@ export const runVisits = pgTable(
     result: text("result"),
     values: jsonb("values").$type<Record<string, string | null>>().notNull(),
     visitedAt: timestamp("visited_at", { withTimezone: true }).notNull(),
+    /** The task giving a page visit to its assignee; none for a page the person running the run sees at once. */
+    taskId: uuid("task_id").unique(),
   },
   (table) => [
     primaryKey({ columns: [table.runId, table.visit] }),
@@ -204,4 +211,9 @@ export function toRunStep({
 /** A step's result as its columns. */
 export function resultColumnsOf({ result }: Pick<RunStep, "result">) {
   return { resultCode: result?.code ?? null, resultComment: result?.comment ?? null };
+}
+
+/** Whether the run keeps its steps as visits, as a module process's run does from its first store; other runs keep step progress. */
+export function keepsVisits(runId: AnyPgColumn): SQL {
+  return sql`exists (select 1 from ${runVisits} where ${runVisits.runId} = ${runId})`;
 }

@@ -5,11 +5,13 @@ import { createScreenRuns } from "./index";
 
 it("opens the first visit with the run id, subject and viewer", () => {
   const runs = createScreenRuns(clock);
-  expect(runs.start(ana, steps, "subject-1")).toEqual({
+  const subject = { recordType: "example", recordId: "subject-1" };
+  expect(runs.start(ana, steps, subject)).toEqual({
     screenRunId: "run-1",
     number: 1,
     step: board,
     state: { run: { subject: "subject-1" }, me: "employee-ana", steps: {} },
+    subjectRecordType: "example",
   });
 });
 
@@ -93,6 +95,7 @@ it("opens the second visit with the selected job id in canonical form", () => {
         me: "employee-ana",
         steps: { board: { values: { jobId: "job-a" } } },
       },
+      subjectRecordType: null,
     },
   });
 });
@@ -298,6 +301,7 @@ const openJob = { visit: 1, result: "open", state: { selected: { jobId: "JOB-A" 
 const back = { visit: 2, result: "back", state: {} };
 const board: CheckedPageStep = {
   key: "board",
+  assignee: null,
   page: {
     title: "Jobs",
     spec: {
@@ -310,6 +314,7 @@ const board: CheckedPageStep = {
 };
 const job: CheckedPageStep = {
   key: "job",
+  assignee: null,
   page: {
     title: "Job",
     spec: {

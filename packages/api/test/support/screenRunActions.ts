@@ -1,12 +1,24 @@
+import { assert } from "vitest";
 import { z } from "zod";
+import { todayInUtc } from "@broccoli/sdk/dates";
 import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { ManualProcessDeclaration, ProcessActionRegistration } from "@broccoli/sdk/processes";
+import type {
+  ManualProcessDeclaration,
+  PageDeclaration,
+  ProcessActionRegistration,
+  ProcessDeclaration,
+  TriggeringEventRegistration,
+} from "@broccoli/sdk/processes";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
 import { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
 import { board, boardStep, dispatch } from "./manualProcessFixtures";
-import { employeeDirectory, employeeRecordType } from "../../src/modules/employees";
+import {
+  createPeopleAdapter,
+  employeeDirectory,
+  employeeRecordType,
+} from "../../src/modules/employees";
 import { employeeRepository } from "../../src/modules/employees/db";
 import { createLogger } from "../../src/core/logger";
 import { EXAMPLE_RECORD } from "./exampleRecord";
@@ -38,8 +50,8 @@ const review = {
 } as const;
 export const createStep = { ...saveStep, action: { name: "test.create", params: {} } };
 
-export async function screenRunPerson(orm: Orm, seed: TestSeed) {
-  const user = await seed.user({ email: "person@example.com" });
+export async function screenRunPerson(orm: Orm, seed: TestSeed, email = "person@example.com") {
+  const user = await seed.user({ email });
   const employee = await seed.employee({ userId: user.id });
   return PrincipalSecurityContext.user(
     {
@@ -58,27 +70,50 @@ export function screenRunProcess(
   orm: Orm,
   ctx: SecurityContext,
   {
+    processes,
+    pages,
+    triggeringEvents = {},
     changes = [saveStep],
     actions = {},
     now,
     transact = testTransactor(orm),
   }: {
+    processes?: readonly ProcessDeclaration[];
+    pages?: readonly PageDeclaration[];
+    triggeringEvents?: Record<string, TriggeringEventRegistration>;
     changes?: ManualProcessDeclaration["steps"];
     actions?: Readonly<Record<string, ProcessActionRegistration<unknown>>>;
     now?: () => Date;
     transact?: Transact;
   } = {},
 ) {
-  const recordTypes: RecordTypeRegistry = {
+  const employees = employeesHandle(orm);
+  const people = createPeopleAdapter({ employees });
+  const employee = employeeRecordType(orm);
+  const types = {
     task: taskRecordType(orm),
     example: {
-      ...employeeRecordType(orm),
+      ...employee,
+      processes: {
+        ...employee.processes!,
+        employeeFields: ["manager"],
+        readEmployees: async (tx, id) => {
+          const managers = await people.readManagersOn(tx, {
+            employeeIds: [id],
+            date: todayInUtc(),
+          });
+          return { manager: managers.get(id) ?? null };
+        },
+      },
       port: {
         object: "employee",
         label: "Example",
         labelPlural: "Examples",
         title: "title",
-        fields: [{ name: "title", label: "Title", kind: "text" }],
+        fields: [
+          { name: "title", label: "Title", kind: "text" },
+          { name: "manager", label: "Manager", kind: "person" },
+        ],
         list: () => {
           throw new Error("The screen run reads a selection by id");
         },
@@ -94,6 +129,10 @@ export function screenRunProcess(
         },
       },
     },
+  } satisfies RecordTypeRegistry;
+  const recordTypes: RecordTypeRegistry = {
+    ...types,
+    employee: { ...employee, port: types.example.port },
   };
   const last = changes.at(-1);
   const steps = [
@@ -133,36 +172,33 @@ export function screenRunProcess(
     },
   };
   const registrations = { "test.note": note, "test.create": create, ...actions };
+  const declarations = processes ?? [{ ...dispatch, subject: { recordType: "example" }, steps }];
   const module = {
     id: "example",
     dependsOn: [],
     recordTypes,
-    processes: [{ ...dispatch, subject: { recordType: "example" }, steps }],
-    pages: [
-      board({
-        type: "RecordList",
-        props: { recordType: "example", columns: ["title"], selection: { $bindState: "/picked" } },
-      }),
-      {
-        id: "review",
-        title: "Review",
-        catalog: board().catalog,
-        spec: { root: "back", elements: { back: { type: "Button", props: { label: "Back" } } } },
-      },
-    ],
+    ...(pages ? { processes: declarations, pages } : examplePages(declarations)),
   };
   const service = createManualProcessService({
     orm,
     transact,
     actions: registrations,
-    employees: employeesHandle(orm),
-    processes: checkManualProcesses([module], registrations),
+    employees,
+    people,
+    tasks: taskService(orm, { transact }),
+    triggeringEvents,
+    processes: checkManualProcesses([module], registrations, triggeringEvents),
     recordTypes: () => recordTypes,
     logger: createLogger("silent"),
     now,
   });
-  const start = (recordId: string | null = null) =>
+  const startMove = (recordId: string | null = null) =>
     service.startScreenRun(ctx, { moduleId: "example", processKey: "dispatch", recordId });
+  const start = async (recordId: string | null = null) => {
+    const { screenRun } = await startMove(recordId);
+    assert.exists(screenRun, "The first page opens for the starter");
+    return screenRun;
+  };
   const answer = (screenRunId: string, visit: number, result: string, state: unknown = {}) =>
     service.submitScreenRunResult(ctx, { screenRunId, visit, result, state });
   const openReview = async (
@@ -176,8 +212,52 @@ export function screenRunProcess(
   return {
     service,
     start,
+    startMove,
     answer,
     openReview,
     read: (id: string) => service.readManualProcessRun(ctx, id),
+  };
+}
+
+/** The shared fixture pages, with a separate result control for each step in a hand-off. */
+function examplePages(processes: readonly ProcessDeclaration[]) {
+  const pages = [examplePage("board", "board"), examplePage("review", "review")];
+  const declarations = processes.map((process) => {
+    if (!process.steps.some((step) => step.kind === "page" && step.assignee)) return process;
+    const steps = process.steps.map((step) => {
+      if (step.kind !== "page" || (step.page !== "board" && step.page !== "review")) return step;
+      const code = step.results?.[0];
+      if (!code) return step;
+      const id = `${process.key}-${step.key}`;
+      pages.push(examplePage(step.page, id, code));
+      return { ...step, page: id };
+    });
+    return { ...process, steps };
+  });
+  return { processes: declarations, pages };
+}
+
+function examplePage(template: "board" | "review", id: string, code?: string): PageDeclaration {
+  const result = code && { action: "result", params: { code } };
+  if (template === "board") {
+    return {
+      ...board({
+        type: "RecordList",
+        props: { recordType: "example", columns: ["title"], selection: { $bindState: "/picked" } },
+        ...(result && { on: { select: result } }),
+      }),
+      id,
+    };
+  }
+  const button = {
+    type: "Button",
+    props: { label: code ?? "Back" },
+    ...(result && { on: { press: result } }),
+  };
+  return {
+    id,
+    title: "Review",
+    catalog: board().catalog,
+    spec: { root: "back", elements: { back: button } },
   };
 }

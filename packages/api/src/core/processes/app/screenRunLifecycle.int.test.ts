@@ -7,11 +7,10 @@ import {
   EXAMPLE_RECORD,
   SYSTEM,
   calendarDate,
-  createLogger,
-  employeesHandle,
   expect,
   expectBlockedBy,
   processService,
+  processServicesWithoutModules,
   recordHistory,
   saveStep,
   screenRunPerson,
@@ -20,13 +19,16 @@ import {
 } from "#test/support";
 import { processRepository } from "../db";
 import { WELCOME_NEW_STARTER } from "../domain";
-import { createManualProcessService } from "./manualProcessService";
 
 test("finishes a stored run on a terminal page result", async ({ orm, seed }) => {
   const run = screenRunProcess(orm, await screenRunPerson(orm, seed));
   const id = await run.openReview();
   await run.answer(id, 2, "save");
-  expect(await run.answer(id, 4, "finish")).toEqual({ endedScreenRunId: id, screenRun: null });
+  expect(await run.answer(id, 4, "finish")).toEqual({
+    endedScreenRunId: id,
+    screenRun: null,
+    nextTaskId: null,
+  });
   const stored = await run.read(id);
   expect(stored?.status).toBe("finished");
   expect(stored?.visits.at(-1)).toMatchObject({ visit: 4, result: "finish" });
@@ -106,7 +108,10 @@ test("answers a save whose cancel after commit fails, keeping its change", async
   const { edges } = await recordHistory.read(orm, "example", EXAMPLE_RECORD.recordId, {});
   expect(edges).toMatchObject([{ node: { cause: { kind: "PROCESS_RUN_STEP", ref: `${id}/3` } } }]);
   expect(await processRepository(orm).findRun(id)).toMatchObject({ status: "in_progress" });
-  expect(answer).toEqual({ status: "fulfilled", value: { screenRun: null, endedScreenRunId: id } });
+  expect(answer).toEqual({
+    status: "fulfilled",
+    value: { screenRun: null, endedScreenRunId: id, nextTaskId: null },
+  });
 });
 
 test("reads a stored run after its module is no longer built", async ({ orm, seed, transact }) => {
@@ -114,22 +119,14 @@ test("reads a stored run after its module is no longer built", async ({ orm, see
   const run = screenRunProcess(orm, person);
   const id = await run.openReview();
   await run.answer(id, 2, "save");
-  const rebuilt = createManualProcessService({
-    orm,
-    transact,
-    processes: [],
-    actions: {},
-    employees: employeesHandle(orm),
-    recordTypes: () => ({}),
-    logger: createLogger("silent"),
-  });
+  const { manualProcesses: rebuilt } = processServicesWithoutModules(orm, transact);
 
   expect(await rebuilt.readManualProcessRun(person, id)).toMatchObject({
     id,
     process: { id: "example/dispatch", moduleId: "example", key: "dispatch" },
     status: "in_progress",
     visits: [
-      { visit: 1, stepKey: "pick", result: "open", values: { person: person.user!.employeeId } },
+      { visit: 1, stepKey: "pick", result: "open", values: { person: null } },
       { visit: 2, stepKey: "review", result: "save", values: {} },
       { visit: 3, stepKey: "save", result: null, values: {} },
       { visit: 4, stepKey: "pick", result: null, values: {} },

@@ -7,7 +7,8 @@ import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
 import type { PerRequest } from "@broccoli/sdk/graphql";
 import type { ModuleDefinition, ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
 import type {
-  ManualProcessDeclaration,
+  ProcessDeclaration,
+  TriggeringEventRegistration,
   PageDeclaration,
   ProcessActionRegistrations,
 } from "@broccoli/sdk/processes";
@@ -46,12 +47,14 @@ export interface OptionalModuleContribution extends ModuleManifest {
   exports?: object;
   /** Each part it has; a module may offer only some, such as a reset for its own tables. */
   parts?: Partial<ModuleParts>;
-  /** The processes people start themselves, inside the app, each showing its module's pages. */
-  processes?: readonly ManualProcessDeclaration[];
+  /** The processes people start themselves inside the app, or events start, each showing its module's pages. */
+  processes?: readonly ProcessDeclaration[];
   /** The pages its processes' page steps show. */
   pages?: readonly PageDeclaration[];
   /** The actions its process steps may run, by name. */
   processActions?: ProcessActionRegistrations;
+  /** Its events that may start a process, by type. */
+  triggeringEvents?: Readonly<Record<string, TriggeringEventRegistration>>;
 }
 
 export interface ModuleParts {

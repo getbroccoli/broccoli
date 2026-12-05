@@ -12,9 +12,24 @@ type Props = {
   onDone?: () => void;
 };
 
-/** The next step on a task the viewer holds: Answer in its panel when it asks for a result, else Mark done. */
+/**
+ * The next step on a task the viewer holds: its page when a process gives one, Answer in its panel
+ * when it asks for a result, else Mark done.
+ */
 export function TaskAction({ task, onDone }: Props) {
   const actions = useTaskActions();
+  // A page task is done only by giving its page a result.
+  if (task.type === "PROCESS_PAGE_TO_DO") {
+    return (
+      <Link
+        to="/tasks/$taskId/page"
+        params={{ taskId: task.id }}
+        className={buttonVariants({ size: "xs", variant: "outline" })}
+      >
+        {t("tasks.openPage")}
+      </Link>
+    );
+  }
   // A task that asks for a result is answered in its panel, not with one click.
   return task.resultForm ? (
     <Link

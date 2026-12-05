@@ -79,6 +79,32 @@ export function job(overrides: Record<string, unknown> = {}): PageDeclaration {
   };
 }
 
+/** A Review page with a button for each result the person can give. */
+export function resultPage(id: string, ...results: string[]): PageDeclaration {
+  const buttons = Object.fromEntries(
+    results.map((code) => [
+      code,
+      {
+        type: "Button",
+        props: { label: code },
+        on: { press: { action: "result", params: { code } } },
+      },
+    ]),
+  );
+  return {
+    id,
+    title: "Review",
+    catalog: PAGE_CATALOG_VERSION,
+    spec: {
+      root: "back",
+      elements: {
+        back: { type: "Page", props: { title: "Review" }, children: results },
+        ...buttons,
+      },
+    },
+  };
+}
+
 export function board(list: unknown = selectableJobs): PageDeclaration {
   return {
     id: "board",
@@ -152,7 +178,10 @@ const truckRegistration = {
 } as const;
 
 const fleetTypes: Record<string, RecordTypeRegistration> = {
-  "acme.fleet.Job": jobRegistration,
+  "acme.fleet.Job": {
+    ...jobRegistration,
+    processes: { employeeFields: ["driver"], readSubjects: jobRegistration.subjectsOf },
+  },
   "acme.fleet.Truck": truckRegistration,
 };
 const garageTypes: Record<string, RecordTypeRegistration> = {

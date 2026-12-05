@@ -69,8 +69,14 @@ const page: CheckedPageStep["page"] = {
   },
 };
 const driver = { path: "/form/driver", recordType: "employee", form: true } as const;
-const a = { key: "a", page, next: { next: "b", back: "b", save: "save" }, values: { driver } };
-const b = { key: "b", page, next: { save: "save", back: "a" }, values: {} };
+const a = {
+  key: "a",
+  assignee: null,
+  page,
+  next: { next: "b", back: "b", save: "save" },
+  values: { driver },
+};
+const b = { key: "b", assignee: null, page, next: { save: "save", back: "a" }, values: {} };
 const save = {
   key: "save",
   action: { name: "test.save", params: { driverId: { $step: "a.values.driver" } } },

@@ -1,4 +1,5 @@
-import { expect, screenRunPerson, screenRunProcess, test } from "#test/support";
+import { sql } from "@broccoli/sdk/db";
+import { dispatch, lockWait, expect, screenRunPerson, screenRunProcess, test } from "#test/support";
 
 test("refuses a second close while cancellation is pending and permits a retry after failure", async ({
   orm,
@@ -156,4 +157,68 @@ test("accepts a result and a second close after the cancellation transaction fai
     .soft(run.service.closeScreenRun(person, id))
     .resolves.toEqual({ closedScreenRunId: id });
   expect((await run.read(id))?.status).toBe("cancelled");
+});
+
+test("closing a stored screen during hand-off leaves the new holder's task and visit open", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const starter = await screenRunPerson(orm, seed);
+  const manager = await screenRunPerson(orm, seed, "manager@example.com");
+  const subject = starter.user!.employeeId!;
+  await seed.manager(subject, manager.user!.employeeId);
+  const wait = lockWait(orm);
+  let handOff = false;
+  const run = screenRunProcess(orm, starter, {
+    processes: [
+      {
+        ...dispatch,
+        subject: { recordType: "example" },
+        steps: [
+          { kind: "page", key: "start", page: "review", results: ["save"] },
+          {
+            kind: "action",
+            key: "note",
+            after: ["start"],
+            action: { name: "test.note", params: { note: "Saved" } },
+          },
+          { kind: "page", key: "review", after: ["note"], page: "review", results: ["send"] },
+          {
+            kind: "page",
+            key: "approve",
+            after: ["review"],
+            page: "review",
+            assignee: { kind: "subjects_manager" },
+            results: ["done"],
+          },
+        ],
+      },
+    ],
+    transact: (work) =>
+      transact(async (tx) => {
+        const result = await work(tx);
+        if (handOff) {
+          handOff = false;
+          await wait.hold(tx);
+        }
+        return result;
+      }),
+  });
+  const { id } = await run.start(subject);
+  await run.answer(id, 1, "save");
+  handOff = true;
+  const results = await wait.during(run.answer(id, 3, "send"), () =>
+    run.service.closeScreenRun(starter, id),
+  );
+  for (const result of results) if (result.status === "rejected") throw result.reason;
+  const tasks = await orm.execute(sql`select id, status, assignee_employee_id from tasks`);
+  const visits = await orm.execute(
+    sql`select visit, task_id from process_run_visits where run_id = ${id} and step_key = 'approve' and result is null`,
+  );
+  expect(await run.read(id)).toMatchObject({ status: "in_progress" });
+  expect(tasks.rows).toMatchObject([
+    { status: "to_do", assignee_employee_id: manager.user!.employeeId },
+  ]);
+  expect(visits.rows).toEqual([{ visit: 4, task_id: tasks.rows[0]!.id }]);
 });
