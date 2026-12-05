@@ -74,15 +74,16 @@ export function createSandboxReadoutService({
   ): Promise<Page> => {
     const { run, transport } = await readableRun(ctx, runId, { orm, readouts });
     const reply = await transport.get(`/v1/runs/${runId}/${path}`).catch(() => null);
+    // Rechecked once the runner answered: a run whose end has committed by now releases no page,
+    // and a failed read says the run ended rather than blaming the slot.
+    const now = await sandboxRepository(orm).findRun(runId);
+    if (!now || now.endedAt || now.state !== "READY") throw new SandboxReadoutRefused("RUN_ENDED");
     const page = reply?.status === 200 ? schema.safeParse(reply.body) : null;
     if (!page?.success) {
       const refusal = reply?.status === 404 ? "RUN_NOT_SERVED" : "SLOT_UNREACHABLE";
       logger.warn({ runId: run.id, reason: refusal }, "Sandbox readout unavailable");
       throw new SandboxReadoutRefused(refusal);
     }
-    // The run may have ended while its runner answered: no page leaves once the end committed.
-    const now = await sandboxRepository(orm).findRun(runId);
-    if (!now || now.endedAt || now.state !== "READY") throw new SandboxReadoutRefused("RUN_ENDED");
     return page.data;
   };
 

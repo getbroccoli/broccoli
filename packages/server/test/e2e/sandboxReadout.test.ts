@@ -3,8 +3,8 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { eq } from "drizzle-orm";
+import { selfHostedAgentSlot } from "@broccoli/api";
 import {
-  createSandboxReadoutService,
   startSlotIngress,
   unixSocketControlTransport,
   unixSocketReadoutTransport,
@@ -15,6 +15,7 @@ import {
   preparedSandboxTest,
   runnerSlot,
   sandboxGraphql,
+  sandboxPrepareCommand,
   sandboxRows,
   sandboxRuns,
   sandboxSignIn,
@@ -274,10 +275,11 @@ function readout(live: SandboxLive, runId: string, folder: string) {
   const client = unixSocketReadoutTransport(socketPath, async () =>
     (await readFile(join(folder, "slot-credential"), "utf8")).trim(),
   );
-  const service = createSandboxReadoutService({
-    ...live.dependencies,
-    readouts: { transportFor: (slot) => (slot === "AGENT" ? client : null) },
-  });
+  const { readouts: service } = selfHostedAgentSlot({
+    slotFolder: folder,
+    release: live.dependencies.release,
+    prepareCommand: sandboxPrepareCommand,
+  })({ ...live.dependencies, dataDir: folder });
   return {
     socketPath,
     client,

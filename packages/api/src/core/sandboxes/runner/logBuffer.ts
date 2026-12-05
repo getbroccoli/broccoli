@@ -27,7 +27,7 @@ const MAX_LOG_ENTRIES = 50_000;
 const NEWLINE = 0x0a;
 
 export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer {
-  const entries: LogEntry[] = [];
+  const entries = entryQueue();
   const partials = { stdout: newPartial(), stderr: newPartial() };
   let nextSeq = 1;
   let bytes = 0;
@@ -45,8 +45,8 @@ export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer
       truncated,
     });
     bytes += chargeOf(text);
-    while (entries.length > MAX_LOG_ENTRIES || bytes > MAX_LOG_BUFFER_BYTES) {
-      bytes -= chargeOf(entries.shift()!.text);
+    while (entries.size() > MAX_LOG_ENTRIES || bytes > MAX_LOG_BUFFER_BYTES) {
+      bytes -= chargeOf(entries.shift().text);
       evicted++;
     }
   };
@@ -65,12 +65,14 @@ export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer
     },
 
     read({ minLevel, since, before, limit }) {
-      const matches = entries.filter(
-        (entry) =>
-          (before === null || entry.seq < before) &&
-          (since === null || entry.at >= since.toISOString()) &&
-          atLeast(entry.level, minLevel),
-      );
+      const matches = entries
+        .toArray()
+        .filter(
+          (entry) =>
+            (before === null || entry.seq < before) &&
+            (since === null || entry.at >= since.toISOString()) &&
+            atLeast(entry.level, minLevel),
+        );
       const newest = matches.slice(-limit).reverse();
       const page = newest.slice(
         0,
@@ -102,14 +104,40 @@ function newPartial() {
       size += taken.length;
     },
     take(): { line: string; truncated: boolean } {
-      const whole = Buffer.concat(kept);
-      const cut = truncated || whole.length > MAX_LOG_LINE_BYTES;
-      const line = cut ? utf8Prefix(whole, MAX_LOG_LINE_BYTES) : whole.toString("utf8");
+      // Invalid bytes decode to U+FFFD, three bytes each, so the bound applies after decoding.
+      const whole = Buffer.concat(kept).toString("utf8");
+      const line = utf8Prefix(whole, MAX_LOG_LINE_BYTES);
+      const cut = truncated || line.length < whole.length;
       kept = [];
       size = 0;
       truncated = false;
       return { line, truncated: cut };
     },
+  };
+}
+
+/**
+ * The entries in arrival order, in a ring of `MAX_LOG_ENTRIES` slots: evicting the oldest is O(1),
+ * where `Array.shift` copies every kept entry once the buffer is full.
+ */
+function entryQueue() {
+  const slots = new Array<LogEntry | undefined>(MAX_LOG_ENTRIES + 1);
+  let head = 0;
+  let count = 0;
+  return {
+    size: () => count,
+    push(entry: LogEntry) {
+      slots[(head + count) % slots.length] = entry;
+      count++;
+    },
+    shift(): LogEntry {
+      const oldest = slots[head]!;
+      slots[head] = undefined;
+      head = (head + 1) % slots.length;
+      count--;
+      return oldest;
+    },
+    toArray: () => Array.from({ length: count }, (_, i) => slots[(head + i) % slots.length]!),
   };
 }
 

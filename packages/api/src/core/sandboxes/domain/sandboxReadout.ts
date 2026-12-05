@@ -164,12 +164,13 @@ export function fitMailPage(page: MailPage): MailPage {
   return { mail, nextBefore: mailCursor(mail.at(-1)!) };
 }
 
-/** The longest start of `bytes` within `max` bytes that ends on a character boundary, decoded. */
-export function utf8Prefix(bytes: Uint8Array, max: number): string {
+/** The longest start of `text` within `max` bytes as UTF-8, cut at a character boundary. */
+export function utf8Prefix(text: string, max: number): string {
+  const bytes = Buffer.from(text, "utf8");
   let end = Math.min(max, bytes.length);
   // A continuation byte (10xxxxxx) at the cut means a character starts before it.
   while (end > 0 && end < bytes.length && (bytes[end]! & 0xc0) === 0x80) end--;
-  return Buffer.from(bytes.subarray(0, end)).toString("utf8");
+  return bytes.subarray(0, end).toString("utf8");
 }
 
 const logQuerySchema = z.strictObject({

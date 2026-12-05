@@ -173,6 +173,7 @@ function cutChars(value: string, max: number): { value: string; cut: boolean } {
 }
 
 function cutBytes(value: string, max: number): { value: string; cut: boolean } {
-  const bytes = Buffer.from(value, "utf8");
-  return bytes.length <= max ? { value, cut: false } : { value: utf8Prefix(bytes, max), cut: true };
+  return Buffer.byteLength(value, "utf8") <= max
+    ? { value, cut: false }
+    : { value: utf8Prefix(value, max), cut: true };
 }

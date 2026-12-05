@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { logPageSchema } from "../domain";
 import { createLogBuffer } from "./logBuffer";
 
 const query = { minLevel: null, since: null, before: null, limit: 200 };
@@ -45,6 +46,18 @@ it("keeps the first 16 KiB of a long line and resumes after its newline", () => 
     { seq: 2, text: "next", truncated: false },
   ]);
 });
+
+it.each([16 * 1024, 6000])(
+  "keeps the page readable when %i bytes expand past the decoded line limit",
+  (size) => {
+    const logs = createLogBuffer(() => at);
+    logs.write("stdout", Buffer.from("é".repeat(size) + "\nnext\n", "latin1"));
+
+    const page = logs.read(query);
+    expect(logPageSchema.safeParse(page).success).toBe(true);
+    expect(page.entries).toMatchObject([{ truncated: true }, { text: "next", truncated: false }]);
+  },
+);
 
 it("drops empty lines without consuming sequence numbers or capacity", () => {
   const logs = createLogBuffer();

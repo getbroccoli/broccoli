@@ -61,6 +61,24 @@ test.for(methods)(
   },
 );
 
+test.for(["a 404", "a closed connection"])(
+  "reports an ended run when the slot read fails with %s",
+  async (failure, { live, runId }) => {
+    const service = readout(live, {
+      get: async () => {
+        await live.end(runId);
+        if (failure === "a closed connection") throw new Error("Connection closed");
+        return { status: 404, body: {} };
+      },
+    });
+
+    await expect(service.readMail(live.agent, { ...read, runId })).rejects.toMatchObject({
+      code: "CONFLICT",
+      reason: "RUN_ENDED",
+    });
+  },
+);
+
 test("hides an agent's run from another connection of the same owner", async ({
   live,
   seed,

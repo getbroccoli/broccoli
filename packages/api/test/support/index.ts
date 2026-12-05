@@ -238,7 +238,6 @@ export { assembleProfiles } from "../../src/core/security";
 export { demoSandbox, sandboxTest, testSandboxDatabases } from "./sandboxes";
 export {
   createProcessPrepareLauncher,
-  createSandboxReadoutService,
   createSandboxService,
   readRunnerHealth,
   startSlotControl,
