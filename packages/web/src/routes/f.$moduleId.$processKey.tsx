@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
-import { PublicProcessPage, type PublicStart, startPublicScreenRun } from "@/features/processes";
+import { PublicProcessPage, startPublicScreenRun } from "@/features/processes";
 import { FullScreenFrame } from "@/shell";
 
 /**
@@ -10,9 +10,8 @@ import { FullScreenFrame } from "@/shell";
  */
 export const Route = createFileRoute("/f/$moduleId/$processKey")({
   loader: async ({ params }) => {
-    const start = await startPublicScreenRun(params.moduleId, params.processKey).catch(
-      (): PublicStart => ({ outcome: "refused", status: 0 }),
-    );
+    // A start that never reached Broccoli fails the load: the app's unreachable page offers Retry.
+    const start = await startPublicScreenRun(params.moduleId, params.processKey);
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router's not-found signal is a plain object.
     if (start.outcome === "refused" && start.status === 404) throw notFound();
     return start;

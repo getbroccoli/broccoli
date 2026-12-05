@@ -52,11 +52,16 @@ export async function givePublicResult(
   const response = await postJson(
     `${pathOf(moduleId, processKey)}/screen-runs/${encodeURIComponent(screenRunId)}/results`,
     { visitorToken, visit, result, state, website },
+    // A stalled send ends as unconfirmed, keeping the entries, rather than holding the form.
+    AbortSignal.timeout(SEND_DEADLINE_MS),
   );
   if (!response.ok) return { outcome: "refused", status: response.status };
   const moved = (await response.json()) as { screenRun: PublicScreenRun | null };
   return moved.screenRun ? { outcome: "moved", screenRun: moved.screenRun } : { outcome: "ended" };
 }
+
+/** How long a send may take, its answer read included, before the page stops waiting. */
+const SEND_DEADLINE_MS = 30_000;
 
 function pathOf(moduleId: string, processKey: string): string {
   return `/api/public-processes/${encodeURIComponent(moduleId)}/${encodeURIComponent(processKey)}`;

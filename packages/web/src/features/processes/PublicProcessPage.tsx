@@ -1,5 +1,5 @@
 import { CheckCircle } from "@phosphor-icons/react";
-import { inputStateOf, parsePageSpec } from "@broccoli/web-sdk/pages";
+import { inputStateOf, type PageSpec } from "@broccoli/web-sdk/pages";
 import { type Ref, useEffect, useRef, useState } from "react";
 import { Button } from "@broccoli/web-sdk/ui";
 
@@ -50,7 +50,7 @@ export function PublicProcessPage({ moduleId, processKey, start }: Props) {
   const { visitorToken, screenRun, failure } = session;
   const { page } = screenRun;
 
-  const giveResult = (result: string, state: unknown) => {
+  const giveResult = (result: string, state: unknown, spec: PageSpec) => {
     if (sending) return;
     // The inputs sit in no form, so the browser checks them here: it names the field and focuses it.
     const invalid = fields.current?.querySelector<HTMLInputElement>(
@@ -63,8 +63,7 @@ export function PublicProcessPage({ moduleId, processKey, start }: Props) {
     setSending(true);
     const given = { visitorToken, screenRunId: screenRun.id, visit: page.visit, result };
     // The server reads only the page's inputs; what earlier steps returned stays here.
-    const { spec } = parsePageSpec(page.spec);
-    const inputs = spec ? inputStateOf(spec, state) : {};
+    const inputs = inputStateOf(spec, state);
     void givePublicResult({ moduleId, processKey }, given, inputs, honeypot.current?.value ?? "")
       .catch((): PublicMove => ({ outcome: "refused", status: 0 }))
       .then((move) => setSession(next(session, move)))
