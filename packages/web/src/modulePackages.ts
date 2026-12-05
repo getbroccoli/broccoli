@@ -60,12 +60,14 @@ function webModuleOf(id: string, entry: unknown): WebModuleDefinition {
         id: z.literal(id),
         webSdkRange: z.string(),
         parts: z.looseObject({}),
+        pages: z.array(z.looseObject({})).optional(),
       }),
     })
     .safeParse(entry);
   if (!definition.success)
     throw new Error(`The module package ${id} has no web module of that id.`);
-  return definition.data.default;
+  // Checked in shape only; addWebModules and the router check the parts and pages they use.
+  return definition.data.default as WebModuleDefinition;
 }
 
 function addStylesheet(href: string): Promise<void> {
