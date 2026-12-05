@@ -27,6 +27,7 @@ test("ending a run in live closes the slot port's open and new connections witho
   await listenForEcho(join(slotFolder, "ingress.sock"));
   const port = await freePort();
   const slot = selfHostedAgentSlot({
+    admission: live.dependencies.admission,
     slotFolder,
     release: live.dependencies.release,
     packages: live.dependencies.packages,
@@ -66,6 +67,7 @@ test("live serves while the slot has no runner and reports mail unavailable", as
   expect(await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" })).toBe(true);
   const slotFolder = await tempSandboxFolder();
   const slot = selfHostedAgentSlot({
+    admission: live.dependencies.admission,
     slotFolder,
     port: await freePort(),
     release: live.dependencies.release,

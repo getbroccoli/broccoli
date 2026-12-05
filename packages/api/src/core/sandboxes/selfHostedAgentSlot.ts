@@ -6,7 +6,6 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import {
-  closedCandidateAdmission,
   createProcessPrepareLauncher,
   selfHostedSandboxDatabases,
   unixSocketReadoutTransport,
@@ -26,7 +25,7 @@ import {
   startSlotIngress,
   unixSocketControlTransport,
 } from "./http";
-import type { ModulePackageCatalog } from "./ports";
+import type { CandidateAdmission, ModulePackageCatalog } from "./ports";
 
 /** Live's agent slot: the one sandbox service of a composition, and the slot's jobs and servers. */
 export interface AgentSlot {
@@ -52,6 +51,7 @@ export function selfHostedAgentSlot({
   prepareCommand,
   runUrl,
   publicUrl,
+  admission,
   packages,
   port = AGENT_SLOT_PORT,
 }: {
@@ -64,6 +64,8 @@ export function selfHostedAgentSlot({
   release: string;
   /** Runs prepare, the release's own entry, in a process of its own. */
   prepareCommand: readonly string[];
+  /** Whether a build may name module packages. */
+  admission: CandidateAdmission;
   /** The stored module packages builds name. */
   packages: ModulePackageCatalog;
   /** The browser port; tests pass a free one. */
@@ -80,7 +82,7 @@ export function selfHostedAgentSlot({
         databases,
         prepareLauncher: createProcessPrepareLauncher({ command: prepareCommand }),
         runUrl,
-        admission: closedCandidateAdmission,
+        admission,
         packages,
       });
     services.set(core, built);

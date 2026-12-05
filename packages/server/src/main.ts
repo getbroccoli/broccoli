@@ -3,6 +3,7 @@ import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  configuredCandidateAdmission,
   createLogger,
   createModules,
   loadEnv,
@@ -30,6 +31,7 @@ const agentSlot =
         prepareCommand: entryCommand("sandboxPrepare"),
         runUrl: selfHosted?.agentSandboxRunUrl,
         publicUrl: selfHosted?.publicUrl,
+        admission: configuredCandidateAdmission(deployment),
         packages: modulePackageCatalog,
       });
 const server = await startServer(

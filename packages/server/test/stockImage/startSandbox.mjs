@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  closedCandidateAdmission,
+  configuredCandidateAdmission,
   connectDatabase,
   createEventBus,
   createJobRunner,
@@ -40,7 +40,7 @@ const sandboxes = createSandboxService({
   // Live's own server prepares the run; this script never does.
   prepareLauncher: { run: () => Promise.reject(new Error("Not prepared here")) },
   runUrl: env.deployment.agentSandboxRunUrl,
-  admission: closedCandidateAdmission,
+  admission: configuredCandidateAdmission(env.deployment),
   packages: modulePackageCatalog,
 });
 // Live created the queues and works them; this script only sends to them.

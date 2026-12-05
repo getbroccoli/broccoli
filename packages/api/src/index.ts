@@ -21,7 +21,7 @@ export {
   ModulePackageRefused,
 } from "./modules/modulePackages";
 export {
-  closedCandidateAdmission,
+  configuredCandidateAdmission,
   createSandboxService,
   importMapHash,
   readRunnerHealth,

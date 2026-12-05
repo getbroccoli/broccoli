@@ -69,7 +69,7 @@ A third test-only script, `packages/server/test/stockImage/sandboxReach.mjs`, ch
 
 With an agent connected with write access as in [QA: connect your agent](connect-your-agent.md), and Fleet uploaded as in [QA: module packages](module-packages.md#upload-a-package-as-an-agent):
 
-- [ ] `sandbox_start` with a name and the Fleet `packageId` is refused: "Sandboxes can't run uploaded modules yet."; nothing starts.
+- [ ] Without `SELF_HOSTED_AGENT_SANDBOX_RUN_URL`, `sandbox_start` with a name and the Fleet `packageId` is refused: "Candidate packages need the agent slot's own run sites. Set SELF_HOSTED_AGENT_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example."; nothing starts.
 - [ ] `sandbox_start` with a name and no `packageIds` starts a demo sandbox; `sandbox_status` shows it `PREPARING`, then `READY` with its build, the release and the migrations it applied.
 - [ ] A second `sandbox_start` is refused "The agent slot is busy; stop its sandbox first. To replace it, call sandbox_start again with replaceRunId <run id>."; calling it with that id ends the first run and starts the new one.
 - [ ] `sandbox_update` keeps the sandbox's data and starts a new run; `sandbox_reset` starts it again on fresh demo data.

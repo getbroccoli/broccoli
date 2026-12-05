@@ -79,6 +79,7 @@ export const sandboxAgentTest = sandboxTest.extend<{
     const slotFolder = join(env.dataDir, "agent-slot");
     await mkdir(slotFolder);
     const slot = selfHostedAgentSlot({
+      admission: live.dependencies.admission,
       slotFolder,
       port: 0,
       packages: modulePackageCatalog,
