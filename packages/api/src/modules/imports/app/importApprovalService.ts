@@ -169,7 +169,7 @@ async function addApprovedPeople(
   await lockImport(tx);
   const review = await readImportReview(ctx, tx);
   const { readyEmployees, managers } = review;
-  if (review.employeeCount === 0) {
+  if (readyEmployees.length === 0) {
     return addOwnerAsEmployee(invites, ctx, tx, finish, applyChoices);
   }
   // Locations already have their terms when the new people join them.
@@ -205,9 +205,9 @@ async function addApprovedPeople(
 }
 
 /**
- * Adds the setup owner as the company's only employee when the approved import has no people, on
- * the default terms, with the name they gave and the owner's user; applying the modules' choices
- * after them puts them in the choices' terms, such as their allowance.
+ * Adds the setup owner as the company's only employee when the approved import has no ready
+ * people, on the default terms, with the name they gave and the owner's user; applying the
+ * modules' choices after them puts them in the choices' terms, such as their allowance.
  */
 async function addOwnerAsEmployee(
   invites: SetupInvites,
