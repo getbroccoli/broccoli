@@ -1,0 +1,172 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { beforeAll } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import type { Orm } from "@broccoli/sdk/db";
+
+import {
+  demoSandbox,
+  expect,
+  fileStorage,
+  modulePackages,
+  sandboxTest as test,
+  type SandboxLive,
+} from "#test/support";
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- Use Fleet's test-only packager without a runtime dependency from the API to Fleet.
+import { buildFleetVersion } from "../../../../../module-fleet/test/support/buildFleetVersion";
+import { createSandboxService } from "../app";
+import { sandboxes, sandboxRuns } from "../db";
+import { buildDigest } from "../domain";
+
+let fleet: ReturnType<typeof buildFleetVersion>;
+let nextFleet: typeof fleet;
+beforeAll(() => {
+  fleet = buildFleetVersion({ version: "0.1.0" });
+  nextFleet = buildFleetVersion({ version: "0.1.1", addMigration: true });
+}, 60_000);
+
+test.for(["missing", "foreign"] as const)(
+  "asks to upload a %s package before starting",
+  async (which, { orm, live }) => {
+    const id =
+      which === "missing"
+        ? randomUUID()
+        : (await storeFleet(orm, live, { connection: randomUUID() })).packageId;
+    await expect(
+      live.service.start(live.agent, { ...demoSandbox, packageIds: [id] }),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Upload this package first.",
+    });
+    expect(live.admissionCalls).toBe(0);
+    expect(await orm.select().from(sandboxes)).toEqual([]);
+  },
+);
+
+test("refuses two versions of one module in a build", async ({ orm, live }) => {
+  const first = await storeFleet(orm, live);
+  const second = await storeFleet(orm, live, { next: true });
+  await expect(
+    live.service.start(live.agent, {
+      ...demoSandbox,
+      packageIds: [first.packageId, second.packageId],
+    }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    message: "A build runs one version of each module.",
+  });
+  expect(live.admissionCalls).toBe(0);
+  expect(await orm.select().from(sandboxes)).toEqual([]);
+});
+
+test("lists the agent's own uploads newest first", async ({ orm, live }) => {
+  const first = await storeFleet(orm, live);
+  await storeFleet(orm, live, { connection: randomUUID() });
+  const second = await storeFleet(orm, live, { next: true });
+  expect(await live.service.listPackages(live.agent)).toEqual([second, first]);
+});
+
+test("lists every connection's uploads to the owner's session", async ({ orm, live }) => {
+  const first = await storeFleet(orm, live);
+  const second = await storeFleet(orm, live, { connection: randomUUID(), next: true });
+  expect(await live.service.listPackages(live.owner)).toEqual([second, first]);
+});
+
+test("the owner sees only the newest 100 uploads", async ({ live, orm }) => {
+  await storeFleet(orm, live);
+  const [first] = await orm.select().from(modulePackages);
+  const newer = Array.from({ length: 100 }, (_, i) => ({
+    ...first!,
+    id: randomUUID(),
+    viaAgentConnection: randomUUID(),
+    submittedAt: new Date(+first!.submittedAt + i + 1),
+  }));
+  await orm.insert(modulePackages).values(newer);
+  expect((await live.service.listPackages(live.owner)).map((row) => row.packageId)).toEqual(
+    newer.reverse().map((row) => row.id),
+  );
+});
+
+test.for(["start", "startStored", "update", "reset"] as const)(
+  "a refused %s leaves sandboxes, runs and queued work unchanged",
+  async (action, { live, orm }) => {
+    const { packageId, digest } = await storeFleet(orm, live);
+    let now = new Date("2026-01-15T10:00:00Z");
+    const service = createSandboxService({ ...live.dependencies, clock: () => now });
+    let sandboxId = "";
+    if (action !== "start") {
+      const first = await service.start(live.agent, demoSandbox);
+      sandboxId = first.sandboxId;
+      if (action === "startStored") await live.end(first.runId);
+      if (action === "reset" || action === "startStored") {
+        const build = { release: live.dependencies.release, packages: [digest] };
+        await orm
+          .update(sandboxes)
+          .set({ build, buildDigest: buildDigest(build) })
+          .where(eq(sandboxes.id, sandboxId));
+      }
+    }
+    const before = await snapshot(orm);
+    now = new Date(+now + 1000);
+    const input = { sandboxId, packageIds: [packageId] };
+    const call = () => {
+      if (action === "start")
+        return service.start(live.agent, { ...demoSandbox, packageIds: [packageId] });
+      if (action === "startStored") return service.startStored(live.agent, { sandboxId });
+      if (action === "reset") return service.reset(live.agent, { sandboxId });
+      return service.update(live.agent, input);
+    };
+
+    await expect(call()).rejects.toMatchObject({
+      code: "UNAVAILABLE",
+      message: "Sandboxes can't run uploaded modules yet.",
+    });
+    expect(live.admissionCalls).toBe(1);
+    expect(await snapshot(orm)).toEqual(before);
+  },
+);
+
+test("starts, updates, resets and restarts a demo build without checking candidate admission", async ({
+  live,
+}) => {
+  const { sandboxId } = await live.start();
+  await live.service.update(live.agent, { sandboxId, packageIds: [] });
+  await live.service.reset(live.agent, { sandboxId });
+  await live.service.stop(live.agent, { sandboxId });
+  await live.service.startStored(live.agent, { sandboxId });
+  expect(live.admissionCalls).toBe(0);
+});
+
+async function snapshot(orm: Orm) {
+  return {
+    sandboxes: await orm.select().from(sandboxes).orderBy(sandboxes.id),
+    runs: await orm.select().from(sandboxRuns).orderBy(sandboxRuns.id),
+    jobs: (await orm.execute(sql`select id, name, data from pgboss.job order by id`)).rows,
+  };
+}
+
+async function storeFleet(
+  orm: Orm,
+  live: SandboxLive,
+  options: { connection?: string; next?: boolean } = {},
+) {
+  const { path, digest } = options.next ? nextFleet : fleet;
+  const fileId = await fileStorage.storeFile(orm, {
+    content: readFileSync(path),
+    mimeType: "application/gzip",
+  });
+  const packageId = randomUUID();
+  const version = options.next ? "0.1.1" : "0.1.0";
+  const userId = live.owner.user!.userId;
+  const viaAgentConnection = options.connection ?? live.agent.agentConnection!.id;
+  const submittedAt = new Date(options.next ? "2026-01-02T00:00:00Z" : "2026-01-01T00:00:00Z");
+  const fields = { module: "acme.fleet", version, digest, submittedAt, viaAgentConnection };
+  await orm.insert(modulePackages).values({
+    ...fields,
+    id: packageId,
+    submittedBy: userId,
+    fileId,
+    manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+  });
+  return { ...fields, packageId, submittedBy: { userId, displayName: "User" } };
+}

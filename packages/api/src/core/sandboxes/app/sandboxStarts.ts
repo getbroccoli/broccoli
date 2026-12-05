@@ -1,0 +1,264 @@
+import { randomUUID } from "node:crypto";
+import { ApplicationError } from "@broccoli/sdk";
+import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
+import type { JobQueue } from "@broccoli/sdk/jobs";
+import type { SecretBox } from "@broccoli/sdk/module";
+import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
+
+import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
+import {
+  buildDigest,
+  SANDBOX_NOT_FOUND,
+  type SandboxBuild,
+  type SandboxRunState,
+  type SandboxSlot,
+  type StartingData,
+} from "../domain";
+import type { SandboxAccess } from "./sandboxAccess";
+import type { SandboxBuilds } from "./sandboxBuilds";
+import type { RunEnding } from "./sandboxRunEnding";
+import { randomSecret, sealSandboxSecrets } from "./sandboxSecrets";
+import type { SlotOccupation } from "./slotOccupation";
+
+/** A run a lifecycle call inserted. */
+export interface StartedRun {
+  sandboxId: string;
+  runId: string;
+  state: SandboxRunState;
+}
+
+/** The use cases that insert a run; each sets the sandbox's build and use with it. */
+export interface SandboxStarts {
+  /** A new sandbox and its first run; `replaceRunId` ends exactly that run in the slot first. */
+  start(
+    ctx: SecurityContext,
+    input: {
+      name: string;
+      slot: SandboxSlot;
+      startingData: StartingData;
+      packageIds: readonly string[];
+      replaceRunId?: string;
+    },
+  ): Promise<StartedRun>;
+  /** A new run of a stored sandbox on its prepared database, with a new build when given. */
+  startStored(
+    ctx: SecurityContext,
+    input: { sandboxId: string; packageIds?: readonly string[]; replaceRunId?: string },
+  ): Promise<StartedRun>;
+  /** Replaces the sandbox's live run with one of a new build, keeping its database. */
+  update(
+    ctx: SecurityContext,
+    input: { sandboxId: string; packageIds: readonly string[] },
+  ): Promise<StartedRun>;
+  /** Ends any live run and starts one on a fresh database; the name and build stay. */
+  reset(ctx: SecurityContext, input: { sandboxId: string }): Promise<StartedRun>;
+}
+
+interface StartsDependencies {
+  orm: Orm;
+  transact: Transact;
+  secretBox: SecretBox;
+  jobs: JobQueue;
+  clock: () => Date;
+  ending: RunEnding;
+  access: SandboxAccess;
+  builds: SandboxBuilds;
+  occupation: SlotOccupation;
+}
+
+export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
+  const { orm, transact, secretBox, jobs, clock, ending, access, builds, occupation } = live;
+  return {
+    async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
+      const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
+      const build = await builds.resolve(ctx, slot, packageIds);
+      const rows = newSandbox(
+        { name, slot, startingData, build, userId, agentConnectionId },
+        {
+          secrets: sealSandboxSecrets(secretBox, {
+            databasePassword: randomSecret(),
+            sandboxKey: randomSecret(),
+          }),
+          now: clock(),
+        },
+      );
+      await occupation.occupy(ctx, { slot, replaceRunId }, async (tx) => {
+        await sandboxRepository(tx).insert(rows.sandbox, rows.run);
+        await jobs.send(tx, "sandboxes.prepareRun", { runId: rows.run.id });
+      });
+      return startedOf(rows.run);
+    },
+
+    async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
+      const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
+      const build = packageIds
+        ? await builds.resolve(ctx, sandbox.slot, packageIds)
+        : await builds.admitted(sandbox.slot, sandbox.build);
+      const run = newRun(sandbox, build, starterOf(ctx, sandbox), clock());
+      const slot = { slot: sandbox.slot, replaceRunId, alsoLock: sandboxId };
+      await occupation.occupy(ctx, slot, async (tx) => {
+        const runs = sandboxRepository(tx);
+        if (!(await runs.find(sandboxId))) throw notFound();
+        if (await runs.findLiveRun(sandboxId)) {
+          throw new ApplicationError(
+            "CONFLICT",
+            "This sandbox is already running; use sandbox_update.",
+          );
+        }
+        await startRunIn(live, tx, run);
+      });
+      return startedOf(run);
+    },
+
+    async update(ctx, { sandboxId, packageIds }) {
+      const sandbox = await access.requireSandbox(ctx, sandboxId, "UPDATE");
+      const acted = await sandboxRepository(orm).findLiveRun(sandboxId);
+      if (!acted) throw notRunning();
+      const build = await builds.resolve(ctx, sandbox.slot, packageIds);
+      const run = newRun(sandbox, build, starterOf(ctx, sandbox), clock());
+      const ended = await transact(async (tx) => {
+        const runs = sandboxRepository(tx);
+        await runs.lock(sandboxId);
+        // The run the caller acted on, still live and still its own.
+        if ((await runs.findLiveRun(sandboxId))?.id !== acted.id) throw notRunning();
+        const slotTaken = await ending.endIn(tx, { runId: acted.id, reason: "SLOT_TAKEN" });
+        await startRunIn(live, tx, run);
+        return slotTaken;
+      });
+      ending.logEnded([ended]);
+      return startedOf(run);
+    },
+
+    async reset(ctx, { sandboxId }) {
+      await access.requireSandbox(ctx, sandboxId, "RESET");
+      const { run, ended } = await occupation.inserting(() =>
+        transact(async (tx) => {
+          const runs = sandboxRepository(tx);
+          // The build as it is under the lock, so a concurrent update is never undone.
+          const sandbox = await runs.lock(sandboxId);
+          if (!sandbox) throw notFound();
+          const build = await builds.admitted(sandbox.slot, sandbox.build);
+          const next = newRun(sandbox, build, starterOf(ctx, sandbox), clock());
+          const current = await runs.findLiveRun(sandboxId);
+          const reset = current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
+          // Committed with the new run, so its prepare drops and recreates the database.
+          await runs.clearPreparedAt(sandboxId);
+          await startRunIn(live, tx, next);
+          return { run: next, ended: reset ?? null };
+        }),
+      );
+      ending.logEnded([ended]);
+      return startedOf(run);
+    },
+  };
+}
+
+function notFound(): ApplicationError {
+  return new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
+}
+
+function notRunning(): ApplicationError {
+  return new ApplicationError("CONFLICT", "This sandbox isn't running; use sandbox_start.");
+}
+
+/** The refusals of a new sandbox, in order; the starting user and their agent connection when it may start. */
+function requireStart(
+  ctx: SecurityContext,
+  { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
+): { userId: string; agentConnectionId: string } {
+  ctx.requireOwnIdentity();
+  ctx.require("DEVELOP_MODULES");
+  if (slot === "PEOPLE") {
+    throw new ApplicationError("UNAVAILABLE", "The people slot isn't available yet.");
+  }
+  if (!ctx.user || !ctx.agentConnection) {
+    throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
+  }
+  requireAgentWriteScope(ctx);
+  if (startingData !== "DEMO_DATA") {
+    throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
+  }
+  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection.id };
+}
+
+/** Sets the sandbox's build and use, inserts the run and queues its prepare. */
+async function startRunIn(
+  { jobs, clock }: StartsDependencies,
+  tx: Tx,
+  run: StoredSandboxRun,
+): Promise<void> {
+  const runs = sandboxRepository(tx);
+  await runs.setBuild(run.sandboxId, run.build, run.buildDigest);
+  await runs.touch(run.sandboxId, clock());
+  await runs.insertRun(run);
+  await jobs.send(tx, "sandboxes.prepareRun", { runId: run.id });
+}
+
+function startedOf(run: StoredSandboxRun): StartedRun {
+  return { sandboxId: run.sandboxId, runId: run.id, state: run.state };
+}
+
+/** Who starts a run: the caller's user, and their agent connection when an agent calls. */
+interface RunStarter {
+  startedBy: string;
+  viaAgentConnection: string | null;
+}
+
+function starterOf(ctx: SecurityContext, sandbox: StoredSandbox): RunStarter {
+  return {
+    startedBy: ctx.user?.userId ?? sandbox.createdBy,
+    viaAgentConnection: ctx.agentConnection?.id ?? null,
+  };
+}
+
+/** A new run of the sandbox with `build`, waiting for prepare. */
+function newRun(
+  sandbox: StoredSandbox,
+  build: SandboxBuild,
+  { startedBy, viaAgentConnection }: RunStarter,
+  now: Date,
+): StoredSandboxRun {
+  return {
+    id: randomUUID(),
+    sandboxId: sandbox.id,
+    slot: sandbox.slot,
+    startedBy,
+    viaAgentConnection,
+    build,
+    buildDigest: buildDigest(build),
+    state: "PREPARING",
+    credentialHash: null,
+    migrations: null,
+    startedAt: now,
+    endedAt: null,
+    endReason: null,
+  };
+}
+
+/** A new sandbox with `build`, and its first run, waiting for prepare. */
+function newSandbox(
+  input: {
+    name: string;
+    slot: SandboxSlot;
+    startingData: StartingData;
+    build: SandboxBuild;
+    userId: string;
+    agentConnectionId: string;
+  },
+  { secrets, now }: { secrets: string; now: Date },
+): { sandbox: StoredSandbox; run: StoredSandboxRun } {
+  const sandbox: StoredSandbox = {
+    id: randomUUID(),
+    name: input.name,
+    createdBy: input.userId,
+    slot: input.slot,
+    build: input.build,
+    buildDigest: buildDigest(input.build),
+    startingData: input.startingData,
+    secrets,
+    preparedAt: null,
+    lastUsedAt: now,
+  };
+  const starter = { startedBy: input.userId, viaAgentConnection: input.agentConnectionId };
+  return { sandbox, run: newRun(sandbox, input.build, starter, now) };
+}

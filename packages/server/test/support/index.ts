@@ -9,7 +9,9 @@ export {
   sandboxes,
   sandboxRows,
   sandboxRuns,
+  sandboxAgentTest,
   sandboxTest,
+  modulePackages,
   signSandboxTicket,
   startFakeResend,
   TestSeed,
@@ -191,7 +193,16 @@ export {
 } from "./exampleFieldProcesses";
 export { adminWith, readSelf, salary, salaryRead, salaryServices } from "./salaryServices";
 export { fleetJobs, fleetTest } from "./fleet";
-export { archiveWithWebSdk, digestOf, loadFolders } from "./modulePackageFiles";
+export {
+  expectEmptyUpload,
+  uploadLink,
+  uploadPackage,
+  archiveWithManifest,
+  archiveWithWebSdk,
+  digestOf,
+  loadFolders,
+  streamUpload,
+} from "./modulePackageFiles";
 export {
   preparedSandboxTest,
   sandboxPrepareCommand,

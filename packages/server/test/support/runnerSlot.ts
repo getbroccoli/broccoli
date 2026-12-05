@@ -25,7 +25,6 @@ export async function runnerSlot(live: SandboxLive, dedicated = false) {
   const control = dedicated
     ? createSlotControlService({
         ...live.dependencies,
-        sandboxes: live.service,
         runHosts: {
           liveUrl: "https://live.test",
           runUrl: "https://*.runs.test",

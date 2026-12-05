@@ -23,11 +23,20 @@ export type AgentRefusal =
   | "SENDER_CONSTRAINED_TOKEN"
   | "DEMO_ENDED";
 
-/** Checks the bearer token of an agent's call to the MCP server at `origin`. */
-export type AgentSecurityResolver = (
-  headers: IncomingHttpHeaders,
-  origin: string,
-) => Promise<AgentSecurity>;
+/** Who an agent acts as, resolved afresh on every call. */
+export interface AgentSecurityResolver {
+  /** Checks the bearer token of an agent's call to the MCP server at `origin`. */
+  ofToken(headers: IncomingHttpHeaders, origin: string): Promise<AgentSecurity>;
+  /**
+   * The person behind one connection of theirs, with the scopes they allow it now, such as for a
+   * link a tool handed out; refused once it is no longer their connection of that client.
+   */
+  ofConnection(connection: {
+    userId: string;
+    clientId: string;
+    connectionId: string;
+  }): Promise<AgentSecurity>;
+}
 
 /**
  * Checks tokens in the database on every call, so a connection ended a moment ago is refused, and
@@ -39,45 +48,74 @@ export function agentSecurityResolver(
   permissions: Permissions,
   connections: Pick<AgentConnectionService, "useAgentConnection">,
 ): AgentSecurityResolver {
-  return async (headers, origin) => {
-    const token = bearerTokenOf(headers);
-    const auth = await authSource.current();
-    if (!token || !auth) {
-      return { refusal: "NO_TOKEN" };
-    }
-    const claims = await activeClaimsOf(await auth.$context, token);
-    if (!claims) {
-      return { refusal: "INVALID_TOKEN" };
-    }
-    if (!audiencesOf(claims.aud).includes(agentResourceOf(origin))) {
-      return { refusal: "TOKEN_FOR_OTHER_RESOURCE" };
-    }
-    // Bound to a key whose proofs Broccoli does not check, so it must not count as a bearer.
-    if (claims.cnf !== undefined) {
-      return { refusal: "SENDER_CONSTRAINED_TOKEN" };
-    }
-    // A token outlives its connection when the person allowed another agent, or left it unused.
-    const clientId = String(claims.client_id);
-    const person = await connections.useAgentConnection(PrincipalSecurityContext.system(), {
-      userId: String(claims.sub),
-      clientId,
-    });
-    if (!person) {
-      return { refusal: "CONNECTION_ENDED" };
-    }
-    const scope = typeof claims.scope === "string" ? claims.scope : "";
-    // A token outlives a narrower Allow of its client, so it counts only what is still allowed.
-    const scopes = new Set(scope.split(" ").filter((each) => person.scopes.includes(each)));
-    const security = await resolveUserSecurity(orm, permissions, {
-      id: person.id,
-      email: person.email,
-      agentConnection: { id: person.connectionId, scopes },
-    });
-    if (!security) {
-      return { refusal: "DEMO_ENDED" };
-    }
-    return { security, clientId, scopes };
+  const resolver = { orm, permissions, connections };
+  return {
+    async ofToken(headers, origin) {
+      const token = bearerTokenOf(headers);
+      const auth = await authSource.current();
+      if (!token || !auth) {
+        return { refusal: "NO_TOKEN" };
+      }
+      const claims = await activeClaimsOf(await auth.$context, token);
+      if (!claims) {
+        return { refusal: "INVALID_TOKEN" };
+      }
+      if (!audiencesOf(claims.aud).includes(agentResourceOf(origin))) {
+        return { refusal: "TOKEN_FOR_OTHER_RESOURCE" };
+      }
+      // Bound to a key whose proofs Broccoli does not check, so it must not count as a bearer.
+      if (claims.cnf !== undefined) {
+        return { refusal: "SENDER_CONSTRAINED_TOKEN" };
+      }
+      const granted = (typeof claims.scope === "string" ? claims.scope : "").split(" ");
+      // A token outlives a narrower Allow of its client, so it counts only what is still allowed.
+      return asPerson(
+        resolver,
+        { userId: String(claims.sub), clientId: String(claims.client_id) },
+        (scope) => granted.includes(scope),
+      );
+    },
+    ofConnection: ({ userId, clientId, connectionId }) =>
+      asPerson(resolver, { userId, clientId, connectionId }, () => true),
   };
+}
+
+/**
+ * The person behind their connection of this client, with the scopes `allowedBy` keeps of those
+ * they allow it now.
+ */
+async function asPerson(
+  {
+    orm,
+    permissions,
+    connections,
+  }: {
+    orm: Orm;
+    permissions: Permissions;
+    connections: Pick<AgentConnectionService, "useAgentConnection">;
+  },
+  connection: { userId: string; clientId: string; connectionId?: string },
+  allowedBy: (scope: string) => boolean,
+): Promise<AgentSecurity> {
+  // A token or link outlives its connection when the person allowed another agent, or left it
+  // unused.
+  const person = await connections.useAgentConnection(
+    PrincipalSecurityContext.system(),
+    connection,
+  );
+  if (!person) {
+    return { refusal: "CONNECTION_ENDED" };
+  }
+  const scopes = new Set(person.scopes.filter(allowedBy));
+  const security = await resolveUserSecurity(orm, permissions, {
+    id: person.id,
+    email: person.email,
+    agentConnection: { id: person.connectionId, scopes },
+  });
+  if (!security) {
+    return { refusal: "DEMO_ENDED" };
+  }
+  return { security, clientId: connection.clientId, scopes };
 }
 
 function bearerTokenOf(headers: IncomingHttpHeaders): string | null {

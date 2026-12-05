@@ -1,6 +1,6 @@
 import { ApplicationError } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import {
@@ -24,13 +24,22 @@ export interface AgentConnectionService {
   ) => Promise<void>;
   /**
    * The person an agent's call acts for, their connection of this client and the scopes they allow
-   * it now, noting the use; null when the connection has ended, or ending it now when it went
-   * unused for 30 days.
+   * it now, noting the use; null when the connection has ended or is not `connectionId`, or ending
+   * it now when it went unused for 30 days.
    */
   useAgentConnection: (
     ctx: SecurityContext,
-    input: { userId: string; clientId: string },
+    input: { userId: string; clientId: string; connectionId?: string },
   ) => Promise<{ id: string; email: string; connectionId: string; scopes: string[] } | null>;
+  /**
+   * In the caller's transaction, locks the person so no connection of theirs ends before it
+   * commits; the connection's scopes when it is still their connection of this client, else null.
+   */
+  holdConnection: (
+    ctx: SecurityContext,
+    tx: Tx,
+    input: { userId: string; clientId: string; connectionId: string },
+  ) => Promise<{ scopes: string[] } | null>;
   /** Ends every connection of the person, for `reason`. */
   endConnections: (
     ctx: SecurityContext,
@@ -86,11 +95,11 @@ export function createAgentConnectionService({
         );
       }
     },
-    async useAgentConnection(ctx, { userId, clientId }) {
+    async useAgentConnection(ctx, { userId, clientId, connectionId }) {
       ctx.requireSystem();
       const connections = agentConnectionRepository(orm);
       const connection = await connections.findConnectionOf(userId, clientId);
-      if (!connection) {
+      if (!connection || (connectionId !== undefined && connection.id !== connectionId)) {
         return null;
       }
       const now = new Date();
@@ -105,6 +114,13 @@ export function createAgentConnectionService({
         connectionId: connection.id,
         scopes: connection.scopes,
       };
+    },
+    async holdConnection(ctx, tx, { userId, clientId, connectionId }) {
+      ctx.requireSystem();
+      const connections = agentConnectionRepository(tx);
+      await connections.lockPerson(userId);
+      const connection = await connections.findConnectionOf(userId, clientId);
+      return connection?.id === connectionId ? { scopes: connection.scopes } : null;
     },
     async endConnections(ctx, { userId, reason }) {
       ctx.requireSystem();

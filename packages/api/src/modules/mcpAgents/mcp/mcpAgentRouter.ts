@@ -12,6 +12,9 @@ import {
 } from "../../../core/agentAccess";
 import type { McpAgentToolService } from "../app";
 import { type AgentCaller, MCP_AGENT_TOOLS, registerMcpAgentTools } from "./mcpAgentTools";
+import { modulePackageUploadHandlers } from "./modulePackageUpload";
+import { SANDBOX_INSTRUCTION, SANDBOX_TOOLS } from "./sandboxToolDefinitions";
+import type { SandboxTools } from "./sandboxTools";
 import { MODULE_GUIDE } from "./moduleGuide";
 
 /** Small enough to refuse anything but a tool call. */
@@ -42,30 +45,33 @@ export function mcpAgentRouter(
     toolParts,
     activity,
     logger,
+    sandboxes,
   }: {
     tools: McpAgentToolService;
     toolParts: readonly AgentToolPart[];
     activity: AgentActivityService;
     logger: Logger;
+    /** Only where live has an agent slot: the sandbox tools and the package upload. */
+    sandboxes?: SandboxTools;
   },
 ): express.Router {
-  const offered = offeredTools(toolParts);
+  const offered = offeredTools(toolParts, sandboxes !== undefined);
+  const instructions = instructionsOf(toolParts, sandboxes !== undefined);
   const perPerson = rateLimit({
     windowMs: 60_000,
     limit: CALLS_PER_PERSON_PER_MINUTE,
     keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
   });
+  const router = express.Router();
+  if (sandboxes) {
+    router.post(
+      "/module-packages",
+      ...modulePackageUploadHandlers(resolveAgentSecurity, sandboxes.packages, logger),
+    );
+  }
   // Mounted under `/api`, so this is `MCP_PATH`.
-  return express
-    .Router()
-    .all("/mcp", (request, response, next) => {
-      response.set("Cache-Control", "no-store");
-      if (request.method !== "POST") {
-        response.set("Allow", "POST").sendStatus(405);
-        return;
-      }
-      next();
-    })
+  return router
+    .all("/mcp", onlyPost)
     .post(
       "/mcp",
       rateLimit({
@@ -78,7 +84,7 @@ export function mcpAgentRouter(
       refuseBatches,
       asAgent(publicOrigin, resolveAgentSecurity, { offered, activity, logger }),
       perPerson,
-      answerWithTools({ tools, toolParts, offered, activity, logger }),
+      answerWithTools({ tools, toolParts, sandboxes, offered, instructions, activity, logger }),
     )
     .get("/module-guide", (_request, response) => {
       response.set("Cache-Control", "no-store").type("text/markdown").send(MODULE_GUIDE);
@@ -86,20 +92,31 @@ export function mcpAgentRouter(
     .use(mcpErrorHandler(logger));
 }
 
+/** No caching on `/mcp`, and only POST. */
+const onlyPost: express.RequestHandler = (request, response, next) => {
+  response.set("Cache-Control", "no-store");
+  if (request.method !== "POST") {
+    response.set("Allow", "POST").sendStatus(405);
+    return;
+  }
+  next();
+};
+
 /**
  * Answers the call with a fresh MCP server holding the tools, acting as the call's person. A tool
  * call the server refused before the tool ran, such as for invalid input, is recorded as refused.
  */
 function answerWithTools({
-  tools,
-  toolParts,
   offered,
+  instructions,
   activity,
-  logger,
+  ...registered
 }: {
   tools: McpAgentToolService;
   toolParts: readonly AgentToolPart[];
+  sandboxes: SandboxTools | undefined;
   offered: OfferedTools;
+  instructions: string;
   activity: AgentActivityService;
   logger: Logger;
 }): express.RequestHandler {
@@ -113,11 +130,8 @@ function answerWithTools({
         return activity.recordCall(ctx, call);
       },
     };
-    const server = new McpServer(
-      { name: "broccoli", version: "1" },
-      { instructions: instructionsOf(toolParts) },
-    );
-    registerMcpAgentTools(server, caller, { tools, toolParts, activity: recording, logger });
+    const server = new McpServer({ name: "broccoli", version: "1" }, { instructions });
+    registerMcpAgentTools(server, caller, { ...registered, activity: recording });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
@@ -202,7 +216,7 @@ function asAgent(
   return async (request, response, next) => {
     const origin = await publicOrigin(request);
     const metadata = `resource_metadata="${agentResourceMetadataOf(origin)}"`;
-    const agent = await resolveAgentSecurity(request.headers, origin);
+    const agent = await resolveAgentSecurity.ofToken(request.headers, origin);
     if ("refusal" in agent) {
       logger.warn({ reason: agent.refusal }, "MCP call refused");
       const error = agent.refusal === "NO_TOKEN" ? "" : 'error="invalid_token", ';
@@ -256,9 +270,9 @@ function toolCalledBy(
 
 type OfferedTools = typeof MCP_AGENT_TOOLS;
 
-/** The tools this build offers agents, with their scopes: the built-in ones and its modules'. */
-function offeredTools(toolParts: readonly AgentToolPart[]): OfferedTools {
-  const offered = { ...MCP_AGENT_TOOLS };
+/** The tools this build offers agents, with their scopes: the built-in ones, the sandbox ones and its modules'. */
+function offeredTools(toolParts: readonly AgentToolPart[], withSandboxes: boolean): OfferedTools {
+  const offered = { ...MCP_AGENT_TOOLS, ...(withSandboxes ? SANDBOX_TOOLS : {}) };
   for (const [name, scope] of toolParts.flatMap(({ scopes }) => Object.entries(scopes))) {
     // A second declaration would override a tool's scope while another handler answers.
     if (Object.hasOwn(offered, name)) throw new Error(`The agent tool ${name} is offered twice`);
@@ -268,8 +282,12 @@ function offeredTools(toolParts: readonly AgentToolPart[]): OfferedTools {
 }
 
 /** What the agent reads when it connects: Broccoli's lines, then each module's. */
-function instructionsOf(toolParts: readonly AgentToolPart[]): string {
-  return [...INSTRUCTIONS, ...toolParts.flatMap(({ instruction }) => instruction ?? [])].join(" ");
+function instructionsOf(toolParts: readonly AgentToolPart[], withSandboxes: boolean): string {
+  return [
+    ...INSTRUCTIONS,
+    ...(withSandboxes ? [SANDBOX_INSTRUCTION] : []),
+    ...toolParts.flatMap(({ instruction }) => instruction ?? []),
+  ].join(" ");
 }
 
 function refuse(response: express.Response, status: 401 | 403, challenge: string): void {

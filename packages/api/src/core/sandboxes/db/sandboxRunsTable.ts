@@ -14,6 +14,7 @@ import {
   SANDBOX_END_REASONS,
   SANDBOX_RUN_STATES,
   SANDBOX_SLOTS,
+  type RunMigrations,
   type SandboxBuild,
 } from "../domain";
 import { sandboxes } from "./sandboxesTable";
@@ -36,7 +37,8 @@ export const sandboxRuns = pgTable(
     state: text("state", { enum: SANDBOX_RUN_STATES }).notNull(),
     /** SHA-256 hex of the runner's current credential; null until claimed and once ended. */
     credentialHash: text("credential_hash"),
-    migrations: jsonb("migrations"),
+    /** The release step's outcome, with the journal counts the run's child reported. */
+    migrations: jsonb("migrations").$type<RunMigrations>(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     endReason: text("end_reason", { enum: SANDBOX_END_REASONS }),

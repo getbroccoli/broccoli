@@ -288,8 +288,9 @@ function readout(live: SandboxLive, runId: string, folder: string) {
   const { readouts: service } = selfHostedAgentSlot({
     slotFolder: folder,
     release: live.dependencies.release,
+    packages: live.dependencies.packages,
     prepareCommand: sandboxPrepareCommand,
-  })({ ...live.dependencies, dataDir: folder });
+  }).slots({ ...live.dependencies, dataDir: folder });
   return {
     socketPath,
     client,

@@ -19,10 +19,13 @@ export { startSlotControl, startSlotIngress, unixSocketControlTransport } from "
 export { readRunnerHealth, SANDBOX_CHILD_UID, startSlotRunner, uidChildLauncher } from "./runner";
 export { sandboxServer } from "./sandboxServer";
 export { selfHostedAgentSlot } from "./selfHostedAgentSlot";
+export { closedCandidateAdmission } from "./adapters";
 export {
   AGENT_SLOT_PORT,
   buildDigest,
   importMapHash,
+  requireSandboxAction,
+  SandboxSlotBusy,
   MAX_SANDBOX_TICKET_LENGTH,
   readSandboxTicket,
   SANDBOX_END_REASONS,
@@ -41,11 +44,15 @@ export {
 export type {
   ClaimedRun,
   RunHosts,
+  SandboxPackage,
   SandboxReadoutRefusal,
   SandboxReadoutService,
   SandboxService,
+  SandboxStatus,
   SlotControlService,
+  StartedRun,
 } from "./app";
+export type { AgentSlot } from "./selfHostedAgentSlot";
 export type {
   CapturedMail,
   LogEntry,
@@ -63,6 +70,8 @@ export type {
 export type { ControlRequest, ControlTransport } from "./http";
 export type {
   CandidateAdmission,
+  CatalogPackage,
+  ModulePackageCatalog,
   PrepareExit,
   PrepareLauncher,
   ReadoutTransport,

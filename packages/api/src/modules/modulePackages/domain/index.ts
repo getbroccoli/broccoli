@@ -1,10 +1,18 @@
 // Public values.
 export {
+  digestOf,
   MAX_BUILD_UNPACKED_BYTES,
   MAX_PACKAGE_BYTES,
   MAX_UNPACKED_BYTES,
   ModulePackageRefused,
+  refusalPhraseOf,
 } from "./modulePackage";
+export {
+  MAX_UPLOAD_TICKET_LENGTH,
+  readUploadTicket,
+  signUploadTicket,
+  UPLOAD_TICKET_LIFETIME_MS,
+} from "./uploadTicket";
 export { parseManifest } from "./packageManifest";
 export { checkDefinitionMatchesManifest, parseServerEntry } from "./serverEntry";
 export { readTarArchive } from "./tarArchive";
@@ -13,3 +21,4 @@ export { readTarArchive } from "./tarArchive";
 export type { BuildPackage, ModulePackageRefusal } from "./modulePackage";
 export type { PackageManifest } from "./packageManifest";
 export type { TarEntry } from "./tarArchive";
+export type { UploadTicket } from "./uploadTicket";

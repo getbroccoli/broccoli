@@ -17,7 +17,7 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Run host**: an agent-slot run's own HTTPS host, `<run id>.<name>` from `SELF_HOSTED_AGENT_SANDBOX_RUN_URL`, which browsers treat as a site of its own; without it, a run opens on its slot's port.
 - **Captured mail**: an email a sandbox run sent, kept in its own database instead of going out, the newest 200 per sandbox; live reads a run's captured mail, and nothing reaches a real inbox.
 - **Sandbox log**: a run's server lines, kept in its runner's memory while the run lasts, the oldest dropped first when it fills; live reads them, and a new run starts with none.
-- **Candidate**: a module package an agent built in a sandbox and offers for live; it reaches live only once approved.
+- **Candidate**: a module package uploaded to live and run in a sandbox; it reaches live only once approved.
 - **Built-in**: defined in Broccoli's code and changed by its releases; admins may extend it but not remove it, such as the built-in permission profiles. Its opposite is **custom**. Not "system", which means Broccoli acting on its own.
 - **Owner sign-in method**: how the managed owner proves who they are at the accounts service, Google or email; learned from the sign-in ticket. The sign-in page offers only that method.
 - **Account**: one way a user signs in, such as a password (`credential`) or managed sign-in (Better Auth's `account` table). A user can have several.

@@ -6,7 +6,6 @@ import { onTestFinished } from "vitest";
 import { selfHostedAgentSlot } from "@broccoli/api";
 
 import {
-  createSandboxService,
   expect,
   freePort,
   preparedSandboxTest as test,
@@ -30,14 +29,18 @@ test("ending a run in live closes the slot port's open and new connections witho
   const slot = selfHostedAgentSlot({
     slotFolder,
     release: live.dependencies.release,
+    packages: live.dependencies.packages,
     prepareCommand: [process.execPath, "-e", "process.exit(0)"],
     port,
   });
   let sandboxes!: typeof live.service;
   const server = await startTestBroccoliServer(databaseUrl, {
-    slots: (core) => {
-      sandboxes = createSandboxService({ ...live.dependencies, ...core });
-      return slot(core);
+    agentSlot: {
+      ...slot,
+      sandboxes: (core) => {
+        sandboxes = slot.sandboxes(core);
+        return sandboxes;
+      },
     },
   });
   onTestFinished(() => server.stop());
@@ -66,14 +69,18 @@ test("live serves while the slot has no runner and reports mail unavailable", as
     slotFolder,
     port: await freePort(),
     release: live.dependencies.release,
+    packages: live.dependencies.packages,
     prepareCommand: [process.execPath, "-e", "process.exit(0)"],
   });
-  let service!: ReturnType<typeof slot>["readouts"];
+  let service!: ReturnType<typeof slot.slots>["readouts"];
   const server = await startTestBroccoliServer(databaseUrl, {
-    slots: (core) => {
-      const configured = slot(core);
-      service = configured.readouts;
-      return configured;
+    agentSlot: {
+      ...slot,
+      slots: (core) => {
+        const configured = slot.slots(core);
+        service = configured.readouts;
+        return configured;
+      },
     },
   });
   onTestFinished(() => server.stop());

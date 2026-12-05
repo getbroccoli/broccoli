@@ -4,7 +4,7 @@ import { connect, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { startSlotIngress } from "../http";
 
@@ -80,7 +80,34 @@ it("a refresh that finds no ready run closes open browser connections", async ()
   expect(socket.destroyed).toBe(true);
 });
 
-async function slotWithEchoRunner(isReady = () => Promise.resolve(true)) {
+it("records activity on an open connection at most once per minute", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const start = Date.UTC(2026, 0, 15, 10);
+  vi.setSystemTime(start);
+  const calls: number[] = [];
+  const { browser, relay } = await slotWithEchoRunner(undefined, () => {
+    calls.push(Date.now());
+    return Promise.resolve();
+  });
+  await relay.refresh();
+  const socket = browser();
+  await once(socket, "connect");
+  await expect.poll(() => calls).toEqual([start]);
+  for (const elapsed of [59_999, 60_000]) {
+    vi.setSystemTime(start + elapsed);
+    socket.write("a");
+    await once(socket, "data");
+    expect(calls).toEqual(elapsed < 60_000 ? [start] : [start, start + elapsed]);
+  }
+});
+
+async function slotWithEchoRunner(
+  isReady = () => Promise.resolve(true),
+  onActivity = async () => {},
+) {
   const folder = await mkdtemp(join(tmpdir(), "broccoli-relay-"));
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
   const socketPath = join(folder, "ingress.sock");
@@ -99,7 +126,13 @@ async function slotWithEchoRunner(isReady = () => Promise.resolve(true)) {
     await closed;
   });
 
-  const relay = await startSlotIngress({ port: 0, host: "127.0.0.1", socketPath, isReady });
+  const relay = await startSlotIngress({
+    port: 0,
+    host: "127.0.0.1",
+    socketPath,
+    isReady,
+    onActivity,
+  });
   onTestFinished(() => relay.stop());
   return {
     relay,

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
 
 /** One module package of a build, as the source Broccoli trusts names it. */
@@ -29,10 +31,11 @@ export class ModulePackageRefused extends Error {
   readonly version: string;
   readonly digest: string;
   readonly fileId: string;
+  readonly reason: ModulePackageRefusal;
 
   constructor(
     { moduleId, version, digest, fileId }: BuildPackage,
-    readonly reason: ModulePackageRefusal,
+    reason: ModulePackageRefusal,
     options?: { cause: unknown },
   ) {
     super(
@@ -44,7 +47,18 @@ export class ModulePackageRefused extends Error {
     this.version = version;
     this.digest = digest;
     this.fileId = fileId;
+    this.reason = reason;
   }
+}
+
+/** `sha256:` and the lowercase hex SHA-256 of exactly these bytes. */
+export function digestOf(bytes: Uint8Array): string {
+  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+/** What a refusal says about a package, without any of its content. */
+export function refusalPhraseOf(reason: ModulePackageRefusal): string {
+  return REFUSAL_PHRASES[reason];
 }
 
 /** The manifest's path inside a package. */

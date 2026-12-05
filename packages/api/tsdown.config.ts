@@ -1,9 +1,14 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  // The package entry; the Excel reader runs as a worker, loaded by URL rather than imported; the
-  // external agent code command runs on its own inside the container.
-  entry: ["src/index.ts", "src/externalAgentCode.ts", "src/utils/xlsxReader.ts"],
+  // The package entry; the Excel and package manifest readers run as workers, loaded by URL rather
+  // than imported; the external agent code command runs on its own inside the container.
+  entry: [
+    "src/index.ts",
+    "src/externalAgentCode.ts",
+    "src/utils/xlsxReader.ts",
+    "src/modules/modulePackages/app/packageManifestWorker.ts",
+  ],
   platform: "node",
   format: "esm",
   // Keep the source layout in dist, so paths resolved from import.meta.url still hold.

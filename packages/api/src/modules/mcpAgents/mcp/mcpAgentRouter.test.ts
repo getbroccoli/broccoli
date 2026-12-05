@@ -9,7 +9,10 @@ it("refuses a module's tool named like another, which would change that tool's s
   expect(() =>
     mcpAgentRouter(
       () => Promise.resolve("https://example.com"),
-      () => Promise.reject(new Error("not called")),
+      {
+        ofToken: () => Promise.reject(new Error("not called")),
+        ofConnection: () => Promise.reject(new Error("not called")),
+      },
       {
         tools: {} as McpAgentToolService,
         toolParts: [{ scopes: { show_approval: { scope: "broccoli:read" } }, register: () => {} }],

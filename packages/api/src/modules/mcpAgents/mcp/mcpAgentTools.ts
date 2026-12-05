@@ -18,6 +18,7 @@ import {
   WHO_AM_I,
 } from "./mcpAgentToolDefinitions";
 import { MODULE_GUIDE } from "./moduleGuide";
+import { registerSandboxTools, type SandboxTools } from "./sandboxTools";
 
 export { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
 
@@ -39,12 +40,14 @@ export function registerMcpAgentTools(
     tools: McpAgentToolService;
     /** The tools of the modules the build runs. */
     toolParts: readonly AgentToolPart[];
+    /** Only where live has an agent slot. */
+    sandboxes?: SandboxTools;
     activity: AgentActivityService;
     logger: Logger;
   },
 ): void {
   const { ctx } = caller;
-  const { tools, toolParts } = dependencies;
+  const { tools, toolParts, sandboxes } = dependencies;
   const run: AgentToolRun = (call) => resultOf(call, caller, dependencies);
   server.registerTool("who_am_i", WHO_AM_I, () =>
     run({ tool: "who_am_i", answer: () => tools.whoAmI(ctx) }),
@@ -69,6 +72,7 @@ export function registerMcpAgentTools(
     }),
   );
   registerApprovalTools(server, { caller, tools, run });
+  if (sandboxes) registerSandboxTools(server, caller, sandboxes, run);
 }
 
 /**

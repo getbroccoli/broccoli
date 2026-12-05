@@ -58,7 +58,15 @@
       "src/utils"
     ],
     "src/modules/bankHolidays": [],
-    "src/modules/modulePackages": ["src/core/modulePackageWeb", "src/modules/optionalModule"],
+    "src/modules/modulePackages": [
+      "src/core/agentAccess",
+      "src/core/auth",
+      "src/core/db",
+      "src/core/files",
+      "src/core/modulePackageWeb",
+      "src/core/sandboxes",
+      "src/modules/optionalModule"
+    ],
     "src/modules/optionalModule": [
       "src/core/db",
       "src/core/moduleManifest",
@@ -93,7 +101,12 @@
       "src/modules/imports",
       "src/modules/system"
     ],
-    "src/modules/mcpAgents": ["src/core/*", "!src/core/server", "src/modules/employees"],
+    "src/modules/mcpAgents": [
+      "src/core/*",
+      "!src/core/server",
+      "src/modules/employees",
+      "src/modules/modulePackages"
+    ],
     "src/modules/slack": ["src/core/*", "!src/core/server", "src/integrations/slack", "src/utils"],
     "src/modules/system": ["src/core/*", "!src/core/server"],
     "src/integrations/ai": ["src/utils"],

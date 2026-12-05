@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { findPackageJSON } from "node:module";
 import { dirname, join } from "node:path";
@@ -11,6 +10,7 @@ import { WEB_SDK_VERSION } from "../../../core/modulePackageWeb";
 import type { OptionalModule } from "../../optionalModule";
 import {
   checkDefinitionMatchesManifest,
+  digestOf,
   MAX_BUILD_UNPACKED_BYTES,
   MAX_PACKAGE_BYTES,
   MAX_UNPACKED_BYTES,
@@ -215,10 +215,6 @@ function refuseOnError<Result>(
   } catch (cause) {
     throw new ModulePackageRefused(selected, reason, { cause });
   }
-}
-
-function digestOf(bytes: Buffer): string {
-  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 }
 
 function removeFolder(folder: string): Promise<void> {
