@@ -54,6 +54,35 @@ test("ending a run in live closes the slot port's open and new connections witho
   expect(await buffer(connect(port, "127.0.0.1"))).toHaveLength(0);
 });
 
+test("live serves while the slot has no runner and reports mail unavailable", async ({
+  databaseUrl,
+  live,
+  prepared,
+}) => {
+  const run = await live.control.claim(SYSTEM, "AGENT");
+  expect(await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" })).toBe(true);
+  const slotFolder = await tempSandboxFolder();
+  const slot = selfHostedAgentSlot({
+    slotFolder,
+    port: await freePort(),
+    release: live.dependencies.release,
+    prepareCommand: [process.execPath, "-e", "process.exit(0)"],
+  });
+  let service!: ReturnType<typeof slot>["readouts"];
+  const server = await startTestBroccoliServer(databaseUrl, {
+    slots: (core) => {
+      const configured = slot(core);
+      service = configured.readouts;
+      return configured;
+    },
+  });
+  onTestFinished(() => server.stop());
+  expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
+  await expect(
+    service.readMail(live.owner, { runId: prepared.runId, before: null, limit: 1 }),
+  ).rejects.toMatchObject({ code: "UNAVAILABLE", reason: "SLOT_UNREACHABLE" });
+});
+
 async function listenForEcho(socketPath: string) {
   const peers: Socket[] = [];
   const server = createServer({ allowHalfOpen: true }, (socket) => {

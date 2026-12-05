@@ -75,6 +75,21 @@ export class MigrationFailed extends Error implements MigrationFailure {
   }
 }
 
+/** The table, in the `drizzle` schema, that records a sandbox database's own migrations. */
+export const SANDBOX_JOURNAL_TABLE = "__sandbox_migrations";
+
+/**
+ * A sandbox database's own tables, such as its captured mail, applied right after core's and never
+ * on live: `packages/api/drizzle-sandbox` from both `src/core/db` and `dist/core/db`.
+ */
+export const SANDBOX_JOURNAL: ModuleJournal = {
+  moduleId: "sandbox",
+  journal: {
+    folder: new URL("../../../drizzle-sandbox", import.meta.url),
+    table: SANDBOX_JOURNAL_TABLE,
+  },
+};
+
 /** Core's own: `packages/api/drizzle` from both `src/core/db` and `dist/core/db`. */
 const CORE_JOURNAL: MigrationJournal = {
   folder: new URL("../../../drizzle", import.meta.url),

@@ -1,9 +1,8 @@
-import { rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, request, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 
 import { keepSandboxCookies, setsSandboxCookie } from "../domain";
-import { groupReadable } from "./slotFiles";
+import { listenOnSlotSocket } from "./slotFiles";
 
 /** The runner parent's door to its child, which browsers reach through live's 8082 pipe. */
 export interface ChildIngress {
@@ -18,7 +17,7 @@ export interface ChildIngress {
 /**
  * Listens on `socketPath` and forwards HTTP to the child's loopback port. Browsers send a host's
  * cookies to every port of it, so only the sandbox's own cookies pass, either way; the rest of
- * each request and answer passes unchanged.
+ * each request and answer passes unchanged. The child's readout routes answer 404 here.
  */
 export async function startChildIngress({
   socketPath,
@@ -47,14 +46,7 @@ export async function startChildIngress({
     for (const socket of connections) socket.destroy();
   };
 
-  await rm(socketPath, { force: true });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject).listen(socketPath, () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
-  await groupReadable(socketPath, 0o660, socketGroup);
+  await listenOnSlotSocket(server, socketPath, socketGroup);
 
   return {
     open: () => {
@@ -80,7 +72,17 @@ const HOP_BY_HOP = new Set([
   "upgrade",
 ]);
 
+/** The child's readout routes, which only its runner calls; Express matches paths in any case. */
+const CHILD_READOUT_PATH = /^\/+sandbox-readout(?:[/?]|$)/i;
+
 function forward(browser: IncomingMessage, answer: ServerResponse, childPort: number): void {
+  const target = browser.url ?? "";
+  // Only origin-form targets pass: Express also routes `http://host/path`, past the path check.
+  if (!target.startsWith("/") || CHILD_READOUT_PATH.test(target)) {
+    answer.writeHead(404, { "content-type": "application/json" }).end("{}");
+    browser.resume();
+    return;
+  }
   const toChild = request(
     {
       host: "127.0.0.1",

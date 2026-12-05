@@ -70,10 +70,7 @@ test("the sandbox owner sees no AI configuration", async ({ live, prepared }) =>
   });
 });
 
-test("drops a queued password-reset email even with a configured mail provider", async ({
-  live,
-  prepared,
-}) => {
+test("captures a queued password-reset email and sends none", async ({ live, prepared }) => {
   const mail = await startFakeResend();
   onTestFinished(() => mail.stop());
   const host = await sandboxHost(live, prepared, { resendApiUrl: mail.url });
@@ -110,5 +107,126 @@ test("drops a queued password-reset email even with a configured mail provider",
       { timeout: 15_000 },
     )
     .toEqual([{ state: "completed" }]);
+  expect(
+    await sandboxRows(
+      host.databaseUrl,
+      'select run_id, template, "to", subject from sandbox_captured_mail where "to"=$1',
+      [user.email],
+    ),
+  ).toEqual([
+    {
+      run_id: prepared.runId,
+      template: "password_reset",
+      to: user.email,
+      subject: "Reset your Broccoli password",
+    },
+  ]);
   expect(mail.emails).toHaveLength(0);
+});
+
+test("captures a task notification with its literal title on the job path", async ({
+  live,
+  prepared,
+}) => {
+  const resend = await startFakeResend();
+  onTestFinished(() => resend.stop());
+  const host = await sandboxHost(live, prepared, { resendApiUrl: resend.url });
+  const logger = createLogger("silent");
+  const db = connectDatabase(host.databaseUrl, logger);
+  onTestFinished(() => db.close());
+  const seed = new TestSeed(db.orm);
+  const user = await seed.user({ email: "approver@example.com" });
+  const person = await seed.employee({
+    firstName: "Tess",
+    lastName: "Green",
+    userId: user.id,
+    email: user.email,
+  });
+  const task = await seed.task({ title: "<b>Bold</b> trip", assigneeEmployeeId: person.id });
+  const key = createSecretBox(host.sandboxKey).encrypt("test-mail-key");
+  await sandboxRows(
+    host.databaseUrl,
+    "update instance set mail_source='resend_api',mail_from='broccoli@example.com',encrypted_mail_secret=$1",
+    [key],
+  );
+  const jobs = createJobRunner(host.databaseUrl, logger);
+  onTestFinished(() => jobs.stop());
+  await jobs.start([]);
+
+  await testTransactor(db.orm)((tx) =>
+    jobs.queue.send(tx, "notifications.send", {
+      key: task.id,
+      recipient: { employeeId: person.id },
+      record: { recordId: task.id, recordType: "task" },
+      emailTemplateKey: "tasks.task_assigned",
+    }),
+  );
+
+  await expect
+    .poll(
+      () =>
+        sandboxRows(
+          host.databaseUrl,
+          "select state from pgboss.job where name='notifications.send' and data->>'key'=$1",
+          [task.id],
+        ),
+      { timeout: 15_000 },
+    )
+    .toEqual([{ state: "completed" }]);
+  expect(
+    await sandboxRows(
+      host.databaseUrl,
+      'select run_id, template, "to", subject from sandbox_captured_mail where run_id=$1 and "to"=$2',
+      [prepared.runId, person.email],
+    ),
+  ).toEqual([
+    {
+      run_id: prepared.runId,
+      template: "task_assigned",
+      to: person.email,
+      subject: "Tess Green asked you: <b>Bold</b> trip",
+    },
+  ]);
+  expect(resend.emails).toEqual([]);
+});
+
+test("the child pages all 50 maximum-sized mails without exceeding the wire limit", async ({
+  live,
+  prepared,
+}) => {
+  const host = await sandboxHost(live, prepared);
+  const ids = await sandboxRows<{ id: string }>(
+    host.databaseUrl,
+    `with seeded as (insert into sandbox_captured_mail(id,run_id,idempotency_key,template,"to",from_name,subject,text,truncated,captured_at)
+     select gen_random_uuid(), $1, i::text, 'task_done', repeat(chr(34),320), repeat(chr(34),320),
+       repeat(chr(34),1024), repeat(chr(9),65536), false, timestamptz '2026-01-15' + i * interval '1 second'
+     from generate_series(1,50) i returning id,captured_at) select id from seeded order by captured_at desc`,
+    [prepared.runId],
+  );
+  let before: string | null = null;
+  const received: string[] = [];
+  do {
+    const cursor: string = before === null ? "" : "&before=" + encodeURIComponent(before);
+    const response = await fetch(host.url + "/sandbox-readout/v1/mail?limit=50" + cursor, {
+      headers: { authorization: "Bearer " + host.readoutToken },
+    });
+    expect(response.status).toBe(200);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    expect(bytes.length).toBeLessThanOrEqual(1024 * 1024);
+    const page = JSON.parse(bytes.toString()) as {
+      mail: { id: string; text: string; subject: string; to: string; fromName: string }[];
+      nextBefore: string | null;
+    };
+    expect(page.mail.length).toBeGreaterThan(0);
+    for (const mail of page.mail) {
+      expect(mail.text.length).toBe(65536);
+      expect(mail.subject.length).toBe(1024);
+      expect(mail.to.length).toBe(320);
+      expect(mail.fromName.length).toBe(320);
+    }
+    received.push(...page.mail.map((mail) => mail.id));
+    expect(received.length).toBeLessThanOrEqual(50);
+    before = page.nextBefore;
+  } while (before !== null);
+  expect(received).toEqual(ids.map((row) => row.id));
 });

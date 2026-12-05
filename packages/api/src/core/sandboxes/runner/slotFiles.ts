@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { chmod, chown, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, chown, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import type { Server } from "node:net";
 import { join } from "node:path";
 
 import type { ChildLauncher } from "./childLauncher";
@@ -52,6 +53,22 @@ export async function ensureSlotCredential(slotFolder: string, group?: number): 
 
 export async function readSlotCredential(slotFolder: string): Promise<string> {
   return (await readFile(join(slotFolder, "slot-credential"), "utf8")).trim();
+}
+
+/** Listens on `socketPath` in place of a stale socket, 0660 for live's group, so only root and live connect. */
+export async function listenOnSlotSocket(
+  server: Server,
+  socketPath: string,
+  socketGroup?: number,
+): Promise<void> {
+  await rm(socketPath, { force: true });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject).listen(socketPath, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+  await groupReadable(socketPath, 0o660, socketGroup);
 }
 
 /** Mode first, then the group: the runner holds no capability to change modes of files it gave away. */

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { get } from "node:http";
 import { join } from "node:path";
@@ -10,6 +11,7 @@ import type { SandboxRunFailure } from "../domain";
 import type { ControlRequest, ControlTransport } from "../http";
 import { startChildIngress } from "./childIngress";
 import { type ChildExit, type ChildLauncher, childEnvironment } from "./childLauncher";
+import { readoutRunOf, startRunReadout } from "./runReadout";
 import {
   createRunFolder,
   ensureSlotCredential,
@@ -25,7 +27,7 @@ const HEARTBEAT_INTERVAL_MS = 5_000;
 const READY_POLL_MS = 500;
 
 export interface SlotRunnerOptions {
-  /** Holds `slot-credential` (created 0640 if missing) and `ingress.sock` (0660). */
+  /** Holds `slot-credential` (created 0640 if missing), `ingress.sock` and `readout.sock` (0660). */
   slotFolder: string;
   /** One folder per run, `<runsFolder>/<runId>`, with `secrets/encryption-key` 0600. */
   runsFolder: string;
@@ -89,10 +91,20 @@ export async function startSlotRunner(
     rm(join(runsFolder, name), { recursive: true, force: true });
 
   /** Writes the run folder and starts the child in it. */
-  const launch = async (run: ClaimedRun, { databaseUrl, sandboxKey }: RunSecrets) => {
+  const launch = async (
+    run: ClaimedRun,
+    { databaseUrl, sandboxKey }: RunSecrets,
+    readoutToken: string,
+  ) => {
     const folder = await createRunFolder(runsFolder, run.id, sandboxKey, launcher);
     return launcher.start(
-      childEnvironment(run, { databaseUrl, folder, childPort, extra: options.childCommandEnv }),
+      childEnvironment(run, {
+        databaseUrl,
+        folder,
+        childPort,
+        readoutToken,
+        extra: options.childCommandEnv,
+      }),
       folder,
     );
   };
@@ -107,7 +119,9 @@ export async function startSlotRunner(
     if (secrets?.status !== 200) {
       return;
     }
-    const child = await launch(run, secrets.body as RunSecrets).catch(() => null);
+    // In memory only: the child's environment is the one other place it exists.
+    const readoutToken = randomBytes(32).toString("base64url");
+    const child = await launch(run, secrets.body as RunSecrets, readoutToken).catch(() => null);
     if (!child) {
       logger.warn({ runId: run.id }, "Sandbox child did not start");
       await reportFailure(credential, "START_FAILED");
@@ -116,7 +130,18 @@ export async function startSlotRunner(
     }
     logger.info({ runId: run.id, pid: child.pid }, "Sandbox child started");
     const serving = { ready: false };
-    const watched = watchRunEnd(child.exited, halted);
+    const revoke = new AbortController();
+    const watched = watchRunEnd(child.exited, halted, revoke.signal);
+    readout.serve(
+      readoutRunOf(run.id, child, {
+        childPort,
+        readoutToken,
+        // Not through `send`: only claim and heartbeat write the health file, so reads never race it.
+        askLive: () =>
+          control.send({ method: "GET", path: "/v1/run", credential }).catch(() => null),
+        revoke: () => revoke.abort(),
+      }),
+    );
     const end = await superviseChild({
       run,
       serving,
@@ -132,6 +157,7 @@ export async function startSlotRunner(
       return;
     }
     const wasReady = serving.ready;
+    readout.unserve();
     ingress.close();
     if (end === "exited") {
       logger.info(
@@ -158,11 +184,19 @@ export async function startSlotRunner(
     socketGroup: options.socketGroup,
   });
 
+  const readout = await startRunReadout({
+    socketPath: join(slotFolder, "readout.sock"),
+    readSlotCredential: () => readSlotCredential(slotFolder),
+    socketGroup: options.socketGroup,
+    logger,
+  });
+
   abandon?.addEventListener(
     "abort",
     () => {
       halt.abort();
       void ingress.stop();
+      void readout.stop();
     },
     { once: true },
   );
@@ -184,6 +218,7 @@ export async function startSlotRunner(
     }
     if (isAbandoned()) return;
     await ingress.stop();
+    await readout.stop();
     logger.info("Sandbox runner retired");
   })();
 
@@ -255,10 +290,11 @@ async function superviseChild({
   }
 }
 
-/** How the run ends, its child's exit or the runner's halt; `signal` aborts when it does. */
+/** How the run ends, its child's exit, the runner's halt or a revoke; `signal` aborts when it does. */
 function watchRunEnd(
   exited: Promise<ChildExit>,
   halted: Promise<"halted">,
+  revoked: AbortSignal,
 ): { end?: RunEnd; exit?: ChildExit; signal: AbortSignal } {
   const ended = new AbortController();
   const watched: { end?: RunEnd; exit?: ChildExit; signal: AbortSignal } = {
@@ -270,6 +306,9 @@ function watchRunEnd(
       return "exited" as const;
     }),
     halted,
+    new Promise<"revoked">((resolve) =>
+      revoked.addEventListener("abort", () => resolve("revoked"), { once: true }),
+    ),
   ]).then((end) => {
     watched.end = end;
     ended.abort();

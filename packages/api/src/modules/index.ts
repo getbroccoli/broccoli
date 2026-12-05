@@ -4,12 +4,9 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
-import {
-  createAiSettingsService,
-  createMailSettingsService,
-  createPasswordResetEmailService,
-} from "../core/instance";
+import { createAiSettingsService } from "../core/instance";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
+import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
 import type { Deployment } from "../core/env";
 import { type BuiltInModuleManifest, type Modules, startOrder } from "../core/moduleManifest";
@@ -28,6 +25,7 @@ import {
 } from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
+import { createInstanceMail } from "./instanceMail";
 import { moduleProfiles } from "./moduleProfiles";
 import { createDemoFillService, demoModule } from "./demo";
 import {
@@ -114,8 +112,10 @@ export function createModules(
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
-  const mailSettings = createMailSettingsService({ ...core, deployment, resendApiUrl });
-  const passwordResetEmail = createPasswordResetEmailService({ ...core, mailSettings });
+  const { mailSettings, passwordResetEmail } = createInstanceMail(core, {
+    deployment,
+    resendApiUrl,
+  });
   const company = createCompany({ ...core, brandLookupUrl });
   const bankHolidays = createBankHolidayService({
     bankHolidaySource: createStaticBankHolidaySource(),
@@ -320,7 +320,8 @@ export function createModules(
     employeeDirectory: employeeDirectory(core.orm),
     profiles,
     passwordResetEmail,
-    ...moduleFiles(ordered),
+    // Only a sandbox database holds the sandbox's own tables, right after core's.
+    ...moduleFiles(ordered, deployment.mode === "sandbox" ? [SANDBOX_JOURNAL] : []),
     loadCustomFields: customFields.load,
     publicProcesses: publicProcessRouter({
       manualProcesses,

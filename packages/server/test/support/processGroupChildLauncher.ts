@@ -15,7 +15,7 @@ export function processGroupChildLauncher(command: readonly string[]): ChildLaun
         env,
         cwd,
         detached: true,
-        stdio: "ignore",
+        stdio: ["ignore", "pipe", "pipe"],
       });
       const exited = once(child, "exit").then(([code, signal]) => ({
         code: code as number | null,
@@ -28,7 +28,7 @@ export function processGroupChildLauncher(command: readonly string[]): ChildLaun
       }
       children.add(child);
       child.once("exit", () => children.delete(child));
-      return { pid, exited };
+      return { pid, exited, stdout: child.stdout, stderr: child.stderr };
     },
     killAll: () => {
       for (const child of children) {

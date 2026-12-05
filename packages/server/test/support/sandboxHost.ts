@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -41,6 +42,7 @@ export async function sandboxHost(
   assert(run);
   const secrets = await live.control.readRunSecrets(SYSTEM, run.credential);
   assert(secrets);
+  const readoutToken = randomBytes(32).toString("base64url");
   const dataDir = await tempSandboxFolder();
   await mkdir(join(dataDir, "secrets"));
   await writeFile(join(dataDir, "secrets", "encryption-key"), secrets.sandboxKey, { mode: 0o600 });
@@ -48,6 +50,7 @@ export async function sandboxHost(
     dataDir,
     sandbox: {
       ...prepared,
+      readoutToken,
       name: demoSandbox.name,
       release: live.dependencies.release,
       clock: options.clock,
@@ -57,7 +60,7 @@ export async function sandboxHost(
   onTestFinished(() => server.stop());
   assert.equal((await waitForStartup(server)).status, "ready");
   assert(await live.control.reportRunState(SYSTEM, run.credential, { state: "READY" }));
-  return { ...server, ...secrets };
+  return { ...server, ...secrets, readoutToken };
 }
 
 export function sandboxSignIn(url: string, ticket: string) {
