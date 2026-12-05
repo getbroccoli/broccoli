@@ -17,6 +17,7 @@ test("the self-hosted setup request turns time off on", async ({ env }) => {
   try {
     const response = await browser.post("/api/auth/setup", {
       ...TEST_OWNER,
+      ownerName: { firstName: "First", lastName: "Last" },
       timeOff: {
         terms: [
           {

@@ -1,25 +1,14 @@
 import { isRedirect } from "@tanstack/react-router";
 import { assert, expect, it } from "vitest";
 
-import type { Mode } from "@/__generated__/graphql";
-
+import { flow } from "./setupFlowFixture";
 import {
   nextPage,
   previousPage,
   requireFinishedSetup,
   requireSetupPage,
-  type SetupFlow,
   setupStepPage,
-  stepViews,
 } from "./setupSteps";
-
-/** A setup flow in a build with a module that has its own setup page. */
-const flow = (mode: Mode, hasOwner: boolean, fresh = false): SetupFlow => ({
-  mode,
-  hasOwner,
-  fresh,
-  modulePages: [{ id: "extra", title: "Extra", path: "/setup/time-off" }],
-});
 
 it.each([
   ["COMPANY", "SELF_HOSTED", "/setup/company"],
@@ -82,21 +71,6 @@ it.each([
   ["ready", "/"],
 ] as const)("continues from %s after reset to %s", (page, destination) => {
   expect(nextPage(page, flow("SELF_HOSTED", true))).toBe(destination);
-});
-
-it("shows setup confirmation instead of account creation after reset", () => {
-  const steps = stepViews("ready", flow("SELF_HOSTED", true));
-
-  expect(steps.map(({ id }) => id)).toEqual([
-    "company",
-    "start",
-    "ai",
-    "people",
-    "extra",
-    "who",
-    "ready",
-  ]);
-  expect(previousPage("ready", flow("SELF_HOSTED", true))).toBe("/setup/who");
 });
 
 it("sends a signed-out visitor without setup to login with their destination", () => {
@@ -268,120 +242,3 @@ it.each([
     replace: true,
   });
 });
-
-it.each([
-  [
-    "company",
-    "MANAGED",
-    ["current", "later", "later", "later", "later", "later"],
-    ["later", "later"],
-  ],
-  [
-    "import",
-    "MANAGED",
-    ["done", "done", "current", "later", "later", "later"],
-    ["current", "later"],
-  ],
-  [
-    "review",
-    "MANAGED",
-    ["done", "done", "current", "later", "later", "later"],
-    ["done", "current"],
-  ],
-  ["ready", "MANAGED", ["done", "done", "done", "done", "done", "current"], ["done", "done"]],
-  [
-    "review",
-    "SELF_HOSTED",
-    ["done", "done", "done", "current", "later", "later", "later"],
-    ["done", "current"],
-  ],
-  [
-    "owner",
-    "SELF_HOSTED",
-    ["done", "done", "done", "done", "done", "done", "current"],
-    ["done", "done"],
-  ],
-  [
-    "ai",
-    "SELF_HOSTED",
-    ["done", "done", "current", "later", "later", "later", "later"],
-    ["later", "later"],
-  ],
-  [
-    "import",
-    "SELF_HOSTED",
-    ["done", "done", "done", "current", "later", "later", "later"],
-    ["current", "later"],
-  ],
-] as const)(
-  "marks the steps and People pages while on %s in %s",
-  (page, mode, states, peopleStates) => {
-    const steps = stepViews(page, flow(mode, mode === "MANAGED"));
-
-    expect(steps.map(({ id }) => id)).toEqual(
-      mode === "SELF_HOSTED"
-        ? ["company", "start", "ai", "people", "extra", "who", "owner"]
-        : ["company", "start", "people", "extra", "who", "ready"],
-    );
-    expect(steps.map(({ state }) => state)).toEqual(states);
-    const people = steps.find(({ id }) => id === "people")!;
-    expect(people.pages.map(({ id }) => id)).toEqual(["import", "review"]);
-    expect(people.pages.map(({ state }) => state)).toEqual(peopleStates);
-  },
-);
-
-it.each(["SELF_HOSTED", "MANAGED"] as const)(
-  "gives Time off and Who their own steps in %s",
-  (mode) => {
-    const views = stepViews("extra", flow(mode, mode === "MANAGED"));
-    expect(views.map(({ id }) => id)).toEqual(
-      mode === "SELF_HOSTED"
-        ? ["company", "start", "ai", "people", "extra", "who", "owner"]
-        : ["company", "start", "people", "extra", "who", "ready"],
-    );
-    expect(views.find(({ id }) => id === "people")).toMatchObject({ state: "done" });
-    expect(views.find(({ id }) => id === "extra")).toMatchObject({
-      id: "extra",
-      state: "current",
-      pages: [],
-    });
-    expect(views.find(({ id }) => id === "who")).toMatchObject({
-      id: "who",
-      state: "later",
-      pages: [],
-    });
-
-    const who = stepViews("who", flow(mode, mode === "MANAGED"));
-    expect(who.find(({ id }) => id === "extra")).toMatchObject({
-      id: "extra",
-      state: "done",
-      pages: [],
-    });
-    expect(who.find(({ id }) => id === "who")).toMatchObject({
-      id: "who",
-      state: "current",
-      pages: [],
-    });
-  },
-);
-
-it.each([
-  [
-    "SELF_HOSTED",
-    "import",
-    false,
-    ["company", "start", "ai", "import", "review", "extra", "who", "owner"],
-  ],
-  ["MANAGED", "import", true, ["company", "start", "import", "review", "extra", "who", "ready"]],
-  ["SELF_HOSTED", "fresh", false, ["company", "start", "extra", "owner"]],
-  ["MANAGED", "fresh", true, ["company", "start", "extra", "ready"]],
-] as const)("lists the %s %s setup pages in order", (mode, path, hasOwner, pages) => {
-  expect(pageIds(flow(mode, hasOwner, path === "fresh"))).toEqual(pages);
-});
-
-/** The pages in order: each step's pages, or the step itself when it has none. */
-function pageIds(setupFlow: SetupFlow): string[] {
-  return stepViews("company", setupFlow).flatMap((step) =>
-    step.pages.length ? step.pages.map((page) => page.id) : [step.id],
-  );
-}
