@@ -40,7 +40,11 @@ curl -b cookies -H 'content-type: application/json' "$URL/api/graphql" \
 
 ## Skip the import
 
-After the company step, a self-hosted setup opens `/setup/ai`: choose "Explore the demo" there, or "Continue" and then "Explore the demo" on `/setup/import`. Either fills the demo company and signs you in as the demo's owner, without an account; `POST /api/auth/setup/demo` does the same. "Exit demo" in the green banner deletes the demo and takes setup back to the company step.
+After the company step, setup opens `/setup/start`, titled "How do you want to start?" ([QA: How to start](setup-start.md)).
+
+Choose "Fresh company" and "Continue" to start with the owner alone. Setup approves the empty import, opens "Company defaults" (choose "Use these defaults" or "Skip, turn on later"), then opens `/setup`. Create the owner below with a first and last name. Setup ends on Today (`/`), and the owner is on `/people` as the company's first employee.
+
+Choose "Demo data" and "Explore the demo" to look around the demo company instead: setup fills the demo company and signs you in as the demo's owner, without an account; `POST /api/auth/setup/demo` does the same. "Exit demo" in the green banner deletes the demo and takes setup back to the company step.
 
 For an owner with an account and the demo company, start the demo from a terminal with the cookie jar instead, then create the owner below:
 
@@ -51,18 +55,20 @@ curl -b cookies -H 'content-type: application/json' "$URL/api/graphql" \
 
 ## Create the owner
 
-After an import or the terminal demo start, the last step opens `/setup`. Enter `owner@example.com` and a password of at least 8 characters, then choose "Create account". This signs you in and ends on Today (`/`).
+After an import, the fresh company path or the terminal demo start, the last step opens `/setup`. When the import has no people, as on the fresh company path and after the terminal demo start, the page asks for "First name" and "Last name" above "Your email"; both are required, with at most 100 characters each. Enter a name such as `Avery` and `Abbott`, `owner@example.com` and a password of at least 8 characters, then choose "Create account". This signs you in and ends on Today (`/`); when the import had no people, the owner is also on `/people`.
 
 From a terminal:
 
 ```sh
 curl -c cookies -b cookies -H 'content-type: application/json' -H "origin: $URL" \
-  -d '{"email":"owner@example.com","password":"correct-horse-battery"}' "$URL/api/auth/setup"
+  -d '{"email":"owner@example.com","password":"correct-horse-battery","ownerName":{"firstName":"Avery","lastName":"Abbott"}}' "$URL/api/auth/setup"
 ```
+
+`ownerName` is required when the import has no people; without it the request answers invalid input.
 
 ## Sign in again
 
-Once the owner exists, setup answers `OWNER_EXISTS`. Sign in with the same body at `/api/auth/sign-in/email`, from the console or with `curl -c cookies`.
+Once the owner exists, setup answers `OWNER_EXISTS`. Sign in with the same email and password at `/api/auth/sign-in/email`, from the console or with `curl -c cookies`.
 
 ## Send email
 

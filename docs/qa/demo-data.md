@@ -1,11 +1,11 @@
 # QA: Demo data
 
-A manual check that skipping the import fills the demo company and that Exit demo takes setup back to its start.
+A manual check that the demo company starts from How to start and that Exit demo takes setup back to its start.
 
 ## Setup
 
 1. Start the stack with a fresh development database as in [QA setup](setup.md).
-2. Save the company step with a name such as "Acme Corp", then choose "Explore the demo" on Setup AI.
+2. Save the company step with a name such as "Acme Corp", choose "Demo data" on "How to start", then "Explore the demo".
 
 ## Demo mode
 
@@ -13,7 +13,7 @@ A manual check that skipping the import fills the demo company and that Exit dem
 - [ ] You are Oliver Bennett: the profile button shows his photo, name and "CEO", and Tasks shows his demo tasks.
 - [ ] The workspace menu shows "Demo" with "Exit demo", and no "Sign out".
 - [ ] A reload, a new tab and a restart of the stack keep you in the app; none opens setup.
-- [ ] Reading Slack or uploading a file first, then going back and choosing "Use demo data", shows only the 40 demo people.
+- [ ] Reading Slack or uploading a file first, then going back to "How to start" and choosing "Demo data", shows only the 40 demo people.
 
 ## Seeded
 
@@ -30,13 +30,13 @@ A manual check that skipping the import fills the demo company and that Exit dem
 
 - [ ] The dialog reads "Exit demo?" and says the demo people and anyone you added are deleted, and setup starts again.
 - [ ] While exiting, the button reads "Exiting…" and the dialog cannot be closed.
-- [ ] You land on `/setup/company` with the company name filled in; Setup AI keeps its choice and "Explore the demo" is offered again.
+- [ ] You land on `/setup/company` with the company name filled in; saving it opens "How to start", where "Demo data" and "Explore the demo" are offered again, and Setup AI keeps its choice.
 - [ ] `/people` no longer opens, and a demo avatar URL copied before exiting answers 403 (`curl` with this browser's cookies, not the browser cache).
 - [ ] Finishing setup with an import and `owner@example.com` ends on Today; `/people` lists only the imported people; the person from step 1 is gone.
 
 ## Managed
 
-1. Sign in to a managed instance through the managed flow, save the company step and choose "Explore the demo" on the import step.
+1. Sign in to a managed instance through the managed flow, save the company step, choose "Demo data" on "How to start", then "Explore the demo".
 
 - [ ] The same 40 people appear, with the banner "You’re looking at demo data." and "Exit demo".
 - [ ] "Exit demo" and confirming lands on `/setup/company`, still signed in, with the company name filled in; a demo avatar URL copied before exiting answers 404.
