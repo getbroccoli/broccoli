@@ -319,7 +319,9 @@ export function createModules(
     employeeDirectory: employeeDirectory(core.orm),
     profiles,
     passwordResetEmail,
-    migrations: ordered.flatMap(({ migrations }) => (migrations ? [migrations] : [])),
+    migrations: ordered.flatMap(({ definition, migrations }) =>
+      migrations ? [{ moduleId: definition.id, journal: migrations }] : [],
+    ),
     loadCustomFields: customFields.load,
     publicProcesses: publicProcessRouter({
       manualProcesses,

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
 
-import { connectDatabase, type MigrationJournal } from "../../src/core/db";
+import { connectDatabase, type ModuleJournal } from "../../src/core/db";
 import { createLogger } from "../../src/core/logger";
 
 /** One `pnpm test:e2e` run: every database it creates is named after `runId`. */
@@ -20,7 +20,7 @@ const TEST_DATABASE_NAME = /^broccoli_test_[a-z0-9_]+$/;
 /** Creates the run's template database and applies core's migrations and `journals` to it once. */
 export async function createTemplateDatabase(
   run: TestRun,
-  journals: readonly MigrationJournal[],
+  journals: readonly ModuleJournal[],
 ): Promise<void> {
   const name = templateName(run);
   await withServerClient(run, (client) => createDatabase(client, name));

@@ -3,7 +3,7 @@ import pg from "pg";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
-import { type MigrationJournal, MigrationRun } from "./migrationRun";
+import { MigrationRun, type ModuleJournal } from "./migrationRun";
 
 const CONNECTION_TIMEOUT_MS = 5_000;
 const CONNECTION_CHECK_TIMEOUT_MS = 2_000;
@@ -20,8 +20,11 @@ const CONNECTION_CHECK_QUERY = {
 /** Owns one shared pg.Pool for application queries; close releases its connections. */
 export interface Database {
   orm: Orm;
-  /** Applies pending migrations, core's then the journals'; safe to call from several instances at once. */
-  migrate(journals: readonly MigrationJournal[]): Promise<void>;
+  /**
+   * Applies pending migrations, core's then the journals', and checks each history is complete;
+   * throws `MigrationFailed` naming the module. Safe to call from several instances at once.
+   */
+  migrate(journals: readonly ModuleJournal[]): Promise<void>;
   /** Resolves when the database answers a query within a short timeout. */
   checkConnection(): Promise<void>;
   /** Closes all connections and aborts a migration that is still running. */

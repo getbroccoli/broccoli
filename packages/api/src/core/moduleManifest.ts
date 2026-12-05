@@ -6,7 +6,7 @@ import type { EmployeeDirectory, ProfileDefinitions } from "@broccoli/sdk/securi
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { AgentSecurityResolver } from "./agentAccess";
-import type { MigrationJournal } from "./db";
+import type { ModuleJournal } from "./db";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
 import type { SecurityResolver } from "./security";
@@ -45,7 +45,7 @@ export interface Modules {
   profiles: ProfileDefinitions;
   passwordResetEmail: Pick<PasswordResetEmailService, "queue">;
   /** The optional modules' own migrations, applied after core's. */
-  migrations: readonly MigrationJournal[];
+  migrations: readonly ModuleJournal[];
   /** Checks the modules' custom fields against the stored ones once migrated, then serves them. */
   loadCustomFields: () => Promise<void>;
   /** The public processes' links and routes, for visitors who do not sign in; mounted before the web app. */

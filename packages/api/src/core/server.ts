@@ -24,7 +24,7 @@ import {
   connectDatabase,
   createBeforeCommitBus,
   type Database,
-  type MigrationJournal,
+  type ModuleJournal,
   transactor,
 } from "./db";
 import type { Env } from "./env";
@@ -83,7 +83,7 @@ export async function startServer(
   app.disable("x-powered-by");
   const httpServer = createServer(app);
   let modules: readonly BuiltInModuleManifest[];
-  let journals: readonly MigrationJournal[];
+  let journals: readonly ModuleJournal[];
   let loadCustomFields: () => Promise<void>;
   let publicProcesses: express.RequestHandler;
   let deployment: DeploymentServer;
@@ -234,7 +234,7 @@ async function closeAfterFailedStart(graphql: GraphqlApi, database: Database): P
  */
 async function migrate(
   database: Database,
-  journals: readonly MigrationJournal[],
+  journals: readonly ModuleJournal[],
   readiness: Readiness,
   logger: Logger,
   stopped: AbortSignal,

@@ -1,6 +1,6 @@
 import { migratedRun } from "@broccoli/api/testing/globalSetup";
 
-import { timeOffMigrations } from "../../src";
+import { timeOffMigrations, timeOffModule } from "../../src";
 
 // Every test database of the run starts from core's and time off's migrations.
-export default migratedRun([timeOffMigrations]);
+export default migratedRun([{ moduleId: timeOffModule.id, journal: timeOffMigrations }]);
