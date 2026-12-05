@@ -91,15 +91,14 @@ Changing a job's driver gives the new driver a Journey task, whose page they ans
 
 Fleet's service request is public at `/f/acme.fleet/service-request`. Use a private window, signed out.
 
-- [ ] The page shows the company's name and logo (Broccoli's sprout when it has none), no "Back to Broccoli" and no menu; its heading "Request a service", the intro text, then Name, Email and Details inputs and Send.
+- [ ] The page shows the company's name and logo (Broccoli's sprout when it has none), no "Back to Broccoli" and no menu; its heading "Request a service", the intro text, then the "Your name", "Email" and "What do you need?" inputs and Send.
 - [ ] In the network panel, opening or reloading the link makes one `POST …/screen-runs` and no `/api/graphql` request, also in a tab signed in as Ben; the logo loads from `/api/public-processes/acme.fleet/service-request/logo/<id>`.
-- [ ] The document's response has `Content-Security-Policy: frame-ancestors https://acme.example`; `/apps/acme.fleet/dispatch` has none from this feature.
-- [ ] Send with an empty Name shows "That can't be sent as it is. Check the form and try again." and changes no count. With all filled, Send shows "Sent" and the counts show one more run and one more service request (`select count(*) from fleet_service_requests`); the request's history line names "A visitor to a public form" as author.
+- [ ] Send with "Your name" empty: the browser names that field and focuses it, the network panel shows no result `POST`, and no count changes. With all filled, Send shows "Sent" and the counts show one more run and one more service request (`select count(*) from fleet_service_requests`); the request's history line names "A visitor to a public form" as author.
 - [ ] Opening the link and leaving changes no count.
-- [ ] Sending 31 starts from one address in a minute (reload the page quickly, or `curl -X POST` the start) shows "Too many tries just now. Wait a minute, then try again." on the 31st (the start answers 429); another address still opens it.
+- [ ] In a fresh minute, the 31st start or send from one address (count every `POST …/screen-runs` and result in the network panel; logo reads do not count; reload the page quickly, or `curl -X POST` the start) shows "Too many tries just now. Wait a minute, then try again." (the start answers 429); another address still opens it.
 - [ ] Signed in as Ben in another tab, the link still shows the public form without his menu or name, and his menu has no service request.
 - [ ] At 390 px, the inputs and Send span the page's width and nothing overflows.
-- [ ] Against the composed server (`pnpm build`, then the API serving the built web app; `pnpm dev` serves `/f/…` from Vite, without the frame policy), a page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.fleet/service-request">`) shows the browser's refusal, as only `https://acme.example` may frame it.
+- [ ] Against the composed server (`pnpm build`, then the API serving the built web app; `pnpm dev` serves `/f/…` from Vite, without the frame policy): the link's document has `Content-Security-Policy: frame-ancestors https://acme.example`, any other `/f/…` path has `frame-ancestors 'none'`, and `/apps/acme.fleet/dispatch` has none from this feature. A page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.fleet/service-request">`) shows the browser's refusal, as only `https://acme.example` may frame it.
 
 ## Without the fleet
 
