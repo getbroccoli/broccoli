@@ -1,6 +1,6 @@
 import { Info, MapPin, X } from "@phosphor-icons/react";
-import { useBlocker } from "@tanstack/react-router";
-import { type FormEvent, useRef, useState } from "react";
+import { useBlocker, useRouter, useRouterState } from "@tanstack/react-router";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import { Button, Input, Label, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
@@ -36,6 +36,17 @@ type Props = {
 
 /** A location's name and terms in its stack, saved together; a new location when there is none. */
 export function LocationEditor({ location, allTerms, onClose }: Props) {
+  const router = useRouter();
+  const locationKey = useRouterState({
+    select: ({ resolvedLocation }) => resolvedLocation?.state.__TSR_key,
+  });
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const defaultTermsId = allTerms.find(({ isDefault }) => isDefault)!.id;
   const saved = location && { id: location.id, name: location.name, termsId: location.terms.id };
   // Only the fields edited; the others follow the saved location, so a reload never turns into a change.
@@ -67,6 +78,8 @@ export function LocationEditor({ location, allTerms, onClose }: Props) {
     withResolver: true,
   });
   const finish = () => {
+    // A pending navigation can keep this editor mounted after the user has left it.
+    if (!mounted.current || router.latestLocation.state.__TSR_key !== locationKey) return;
     done.current = true;
     onClose();
   };

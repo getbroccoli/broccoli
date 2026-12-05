@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
 import { Button } from "@broccoli/web-sdk/ui";
@@ -18,14 +17,6 @@ type Props = {
 export function DeleteLocation({ location, disabled, onDeleted }: Props) {
   const [deleteLocation, deletion] = usePayloadMutation(DeleteLocationDocument);
   const cache = useCache();
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
   if (location.peopleCount > 0) {
     return (
@@ -37,7 +28,7 @@ export function DeleteLocation({ location, disabled, onDeleted }: Props) {
     try {
       await deleteLocation({ variables: { input: { id: location.id } } });
       toast(t("settings.locations.deleted", { name: location.name }));
-      if (mounted.current) onDeleted();
+      onDeleted();
       forgetLocation(cache, location.id);
     } catch {
       // The refusal shows next to the button.
