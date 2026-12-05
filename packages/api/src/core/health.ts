@@ -13,8 +13,8 @@ const INIT_STATUS_TIMEOUT_MS = 2_000;
  * Liveness and readiness probes for orchestrators and load balancers. Neither answers
  * until the migrations are applied and the server listens.
  *
- * - `/healthz` answers 200 while the server listens. A failing liveness probe means
- *   "restart me".
+ * - `/healthz` answers 200 while the server listens. Once it has answered, a failing
+ *   liveness probe means "restart me"; a startup probe must allow for the migrations.
  * - `/readyz` answers 200 `ready` only after the start finished (custom fields loaded,
  *   jobs started) and while the database responds; otherwise 503 with `starting` (still
  *   finishing) or `unavailable` (finishing failed, or the database is down or stalled). A failing

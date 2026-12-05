@@ -77,7 +77,7 @@ export class MigrationRun {
     // Do not remove: without a listener, node-postgres emits an unhandled `error`
     // event when the connection drops mid-migration, and Node exits. The pending
     // query rejects as well, so `apply()` still reports the failure. Covered by the
-    // "connection drops during migration" e2e test.
+    // "retries when the connection drops while waiting for the migration lock" e2e test.
     this.#client.on("error", () => {});
     this.#connected = this.#client.connect();
   }
