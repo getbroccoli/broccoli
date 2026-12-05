@@ -48,6 +48,23 @@ test.each([
   );
 });
 
+test.each(["index.js", "web/index.mjs", "server/x.js"])(
+  "refuses the web entry %s even when the file is in the package",
+  (web) => {
+    const content = Buffer.from(JSON.stringify({ ...manifest, web }));
+    const archive = [
+      ...entries(content),
+      { path: web, type: "file" as const, content: Buffer.alloc(0) },
+    ];
+
+    expect(() => parseManifest(archive)).toThrow();
+  },
+);
+
+test("accepts a web/index.js entry present in the package", () => {
+  expect(parseManifest(entries(Buffer.from(JSON.stringify(manifest)))).web).toBe("web/index.js");
+});
+
 test("accepts a manifest with an unknown key and omits that key", () => {
   const content = Buffer.from(JSON.stringify({ ...manifest, note: "example" }));
 

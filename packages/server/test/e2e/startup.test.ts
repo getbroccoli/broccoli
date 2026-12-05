@@ -197,6 +197,7 @@ it("rejects startup and closes the database pool when a module router throws", a
       return {
         employeeDirectory: employeeDirectory(orm),
         profiles: PERMISSION_PROFILES,
+        packageWeb: [],
         manifests: [
           {
             name: "broken",

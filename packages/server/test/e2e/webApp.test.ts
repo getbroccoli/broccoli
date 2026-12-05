@@ -45,6 +45,13 @@ describe("with a web app folder", () => {
     expect(await response.text()).toBe(INDEX_HTML);
   });
 
+  it("serves index.html byte for byte without selected module packages", async () => {
+    const response = await fetch(`${server.url}/index.html`);
+
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(Buffer.from(INDEX_HTML));
+  });
+
   it("serves the web app for a page link, so the router can show it", async () => {
     const response = await fetch(`${server.url}/people/123`);
 

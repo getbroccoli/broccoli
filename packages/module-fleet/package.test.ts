@@ -1,9 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import { buildFleetPackage } from "#test/support";
@@ -93,6 +102,55 @@ it("exports the Fleet web module from the packed web entry", async () => {
   const { default: web } = (await import(join(unpacked, manifest.web))) as { default: unknown };
 
   expect(web).toMatchObject({ id: "acme.fleet", webSdkRange: "^0.1.4" });
+});
+
+it("packs the Fleet entry, stylesheet and one lazy page chunk", () => {
+  expect(readdirSync(join(unpacked, "web")).sort()).toEqual([
+    expect.stringMatching(/^FleetPage-[\w-]+\.js$/),
+    "index.js",
+    "styles.css",
+  ]);
+});
+
+it("ships the decoration-wavy utility for the Fleet heading", () => {
+  expect(readFileSync(join(unpacked, "web/styles.css"), "utf8")).toContain(
+    ".decoration-wavy{text-decoration-style:wavy}",
+  );
+});
+
+it("keeps Fleet styles local except for Tailwind's property initialisers", () => {
+  const css = readFileSync(join(unpacked, "web/styles.css"), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+  const fallback =
+    /@layer properties\{@supports [^{}]+\{\*,:before,:after,::backdrop\{([^{}]*)\}\}\}/;
+  const block = css.match(fallback);
+  if (block) expect(block[1]).toMatch(/^(?:--tw-[\w-]+:[^;]+(?:;|$))+$/);
+
+  const local = css.replace(fallback, "").replaceAll('syntax:"*"', "");
+  expect(local).not.toMatch(/\*|:root|\bhtml\b|\bbody\b|--color-|--radius/);
+});
+
+it("imports only relative files and shared libraries from the packed web code", () => {
+  const folder = join(unpacked, "web");
+  const shared = /^(react|@apollo\/client|@tanstack\/react-router|@broccoli\/web-sdk)(\/|$)/;
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".js"))) {
+    const source = readFileSync(join(folder, file), "utf8");
+    for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
+      if (!fileName.startsWith("./") && !fileName.startsWith("../"))
+        expect(fileName).toMatch(shared);
+    }
+  }
+});
+
+it("adds Fleet to the app menu and mounts its page under the app frame", async () => {
+  const { default: web } = (await import(join(unpacked, manifest.web))) as { default: unknown };
+
+  expect(web).toMatchObject({
+    parts: { appMenu: [{ to: "/fleet", label: "Fleet" }] },
+    pages: [{ frame: "app", path: "/fleet", component: expect.any(Function) as unknown }],
+  });
 });
 
 it("packs only the journal and its listed SQL files under drizzle", () => {
