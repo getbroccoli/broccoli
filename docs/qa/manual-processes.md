@@ -96,10 +96,10 @@ Fleet's service request is public at `/f/acme.fleet/service-request`. Use a priv
 - [ ] The document's response has `Content-Security-Policy: frame-ancestors https://acme.example`; `/apps/acme.fleet/dispatch` has none from this feature.
 - [ ] Send with an empty Name shows "That can't be sent as it is. Check the form and try again." and changes no count. With all filled, Send shows "Sent" and the counts show one more run and one more service request (`select count(*) from fleet_service_requests`); the request's history line names "A visitor to a public form" as author.
 - [ ] Opening the link and leaving changes no count.
-- [ ] Sending 31 starts from one address in a minute (reload the page quickly, or `curl -X POST` the start) answers "Too many requests" on the 31st; another address still opens it.
+- [ ] Sending 31 starts from one address in a minute (reload the page quickly, or `curl -X POST` the start) shows "Too many tries just now. Wait a minute, then try again." on the 31st (the start answers 429); another address still opens it.
 - [ ] Signed in as Ben in another tab, the link still shows the public form without his menu or name, and his menu has no service request.
 - [ ] At 390 px, the inputs and Send span the page's width and nothing overflows.
-- [ ] A page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.fleet/service-request">`) shows the browser's refusal, as only `https://acme.example` may frame it.
+- [ ] Against the composed server (`pnpm build`, then the API serving the built web app; `pnpm dev` serves `/f/…` from Vite, without the frame policy), a page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.fleet/service-request">`) shows the browser's refusal, as only `https://acme.example` may frame it.
 
 ## Without the fleet
 
@@ -107,5 +107,5 @@ Fleet's service request is public at `/f/acme.fleet/service-request`. Use a priv
 
 ## Afterwards
 
-- [ ] The counts from setup changed only by the reassignments and journeys above: their runs, tasks, the new tasks' notices and history lines.
+- [ ] The counts from setup changed only by the reassignments and journeys above, their runs, tasks, the new tasks' notices and history lines, and by the public service request: its run and its history line, and no task.
 - [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, "Screen run refused" with `outcome` and, for a known process, its module and process ids, "Event process run checked" with the event, record and its `outcome`, and "Task page result given" and "Task page result refused" with task, run and visit ids, never the text of the link or a person's name. Public requests log only process ids and visitor ids: "Public process request rate limited" with `count`, "Public result refused as spam", never a form's values or a token.
