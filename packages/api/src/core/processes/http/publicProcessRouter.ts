@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import express from "express";
-import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit, type RateLimitInfo } from "express-rate-limit";
 import { z } from "zod";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
@@ -46,26 +46,35 @@ export function publicProcessRouter(dependencies: PublicProcessRouterDependencie
   );
   const processOf = (request: express.Request) =>
     byId.get(`${String(request.params.moduleId)}/${String(request.params.processKey)}`);
+  // Starting and sending share one count; the logo, which every start's page reads, has its own.
+  const sends = [
+    ...limits(dependencies.mode, logger),
+    express.json({ limit: MAX_PUBLIC_REQUEST_BYTES }),
+  ];
   const api = express
     .Router({ mergeParams: true })
-    .use(findPublicProcess(processOf), ...limits(dependencies.mode, logger))
-    .use(express.json({ limit: MAX_PUBLIC_REQUEST_BYTES }))
-    .post("/screen-runs", openScreenRun(dependencies))
-    .get("/logo/:fileId", async (request, response) => {
+    .use(findPublicProcess(processOf))
+    .post("/screen-runs", ...sends, openScreenRun(dependencies))
+    .get("/logo/:fileId", ...limits(dependencies.mode, logger), async (request, response) => {
       sendFile(await company.readLogo(String(request.params.fileId)), response);
     })
-    .post("/screen-runs/:screenRunId/results", giveResult(dependencies));
-  return express
-    .Router()
-    .get("/f/:moduleId/:processKey", (request, response, next) => {
-      const origins = processOf(request)?.embedFrom ?? [];
-      response.set(
-        "Content-Security-Policy",
-        `frame-ancestors ${origins.length > 0 ? origins.join(" ") : "'none'"}`,
-      );
-      next();
-    })
-    .use("/api/public-processes/:moduleId/:processKey", api, publicErrorHandler(logger));
+    .post("/screen-runs/:screenRunId/results", ...sends, giveResult(dependencies));
+  return (
+    express
+      .Router()
+      .get("/f/:moduleId/:processKey", (request, response, next) => {
+        const origins = processOf(request)?.embedFrom ?? [];
+        response.set(
+          "Content-Security-Policy",
+          `frame-ancestors ${origins.length > 0 ? origins.join(" ") : "'none'"}`,
+        );
+        next();
+      })
+      .use("/api/public-processes/:moduleId/:processKey", api)
+      // On the prefix, without the ids: a link whose ids do not decode fails before its route does.
+      .use("/api/public-processes", publicErrorHandler(logger))
+      .use("/f", unknownLink)
+  );
 }
 
 /** Opens a screen run for a new visitor, with their token and the company's frame. */
@@ -147,16 +156,20 @@ function findPublicProcess(
 
 /**
  * The process's two counts: per address and for every address together, each refusing on its own.
- * Both run before the body is read, so a refused request costs no parsing.
+ * Both run before the body is read, so a refused request costs no parsing; each call counts apart.
  */
 function limits(mode: PublicProcessRouterDependencies["mode"], logger: Logger) {
   const limited =
     (count: string): express.RequestHandler =>
-    (_request, response) => {
-      logger.info(
-        { processId: processIdOf(response).join("/"), count },
-        "Public process request rate limited",
-      );
+    (request, response) => {
+      // The window's first refusal only: a flood of refused requests writes no flood of lines.
+      const { used, limit } = (request as express.Request & { rateLimit: RateLimitInfo }).rateLimit;
+      if (used === limit + 1) {
+        logger.info(
+          { processId: processIdOf(response).join("/"), count },
+          "Public process request rate limited",
+        );
+      }
       response.status(429).json({
         error: { code: "TOO_MANY_REQUESTS", message: "Too many requests: try again in a minute." },
       });
@@ -221,6 +234,16 @@ function screenRunOf({ id, page }: OpenedScreenRun) {
   return { id, page: { visit, stepKey, title, spec: specJson, state: stateJson } };
 }
 
+/** A link whose ids do not decode names no process: the web app's page, which no site may frame. */
+const unknownLink: express.ErrorRequestHandler = (error, _request, response, next) => {
+  if (!(error instanceof URIError)) {
+    next(error);
+    return;
+  }
+  response.set("Content-Security-Policy", "frame-ancestors 'none'");
+  next();
+};
+
 /**
  * Answers a public request's failure as `{ error: { code, message } }`; anything unexpected
  * answers `INTERNAL` and is logged by its kind alone, as a visitor's values may be in its message.
@@ -229,6 +252,9 @@ function publicErrorHandler(logger: Logger): express.ErrorRequestHandler {
   // Express tells an error handler by its four parameters, so `next` stays though it is unused.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   return (error, request, response, next) => {
+    // Ids that do not decode name no process; Express's own answer would print them.
+    if (error instanceof URIError)
+      error = new ApplicationError("NOT_FOUND", "There is no such process.");
     if (error instanceof ApplicationError) {
       response.status(HTTP_STATUS_OF[error.code]).json({
         error: { code: error.code, message: error.message },
