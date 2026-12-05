@@ -1,0 +1,9 @@
+query StartStep {
+  import {
+    id
+    version
+    sources {
+      id
+    }
+  }
+}

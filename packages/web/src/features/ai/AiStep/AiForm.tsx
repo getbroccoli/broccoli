@@ -12,25 +12,21 @@ import {
   type AiSource,
   type AiStepQuery,
 } from "@/__generated__/graphql";
-import { useStartDemo } from "@/features/demo";
 import { useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { AiFooter } from "./AiFooter";
-import { DemoDataCard } from "./DemoDataCard";
 import { failureOf } from "./failureOf";
 
 type Props = {
   ai: NonNullable<AiStepQuery["setup"]["ai"]>;
-  /** Demo data is only for an import without people. */
-  demoAvailable: boolean;
 };
 
 /**
  * Next checks the chosen source and saves it, then the owner gathers their files; with Your agent,
  * Gather is where the agent connects.
  */
-export function AiForm({ ai, demoAvailable }: Props) {
+export function AiForm({ ai }: Props) {
   const navigate = useNavigate();
   const { holdsSetup } = useRouteContext({ from: "__root__" });
   const { next } = useSetupPages("ai");
@@ -51,8 +47,7 @@ export function AiForm({ ai, demoAvailable }: Props) {
     source === "EXTERNAL_AGENT"
       ? choosing.error || choosing.payloadError
       : saving.error || saving.payloadError;
-  const demo = useStartDemo();
-  const busy = isContinuing || demo.starting;
+  const busy = isContinuing;
   const knownKey = newKey === null ? ai.openRouterKey : null;
   const key = newKey ?? "";
   const asksForKey = source === "OPENROUTER" && knownKey === null;
@@ -162,20 +157,9 @@ export function AiForm({ ai, demoAvailable }: Props) {
           <p className="text-sm leading-relaxed text-muted-foreground">{t("setup.ai.privacy")}</p>
         )}
       </div>
-      <DemoDataCard
-        disabled={busy}
-        unavailable={!demoAvailable}
-        starting={demo.starting}
-        onUse={demo.start}
-      />
       {failure && keyFieldError === undefined && (
         <p role="alert" className="text-sm text-destructive">
           {t(failure.message)}
-        </p>
-      )}
-      {demo.failed && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("setup.import.skipFailed")}
         </p>
       )}
     </SetupStepForm>

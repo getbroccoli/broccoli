@@ -1,11 +1,12 @@
 import { useQuery } from "@apollo/client/react";
-import { Stack, Users } from "@phosphor-icons/react";
+import { Stack, User, Users } from "@phosphor-icons/react";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Avatar } from "@broccoli/web-sdk/people";
 
 import {
   ApprovedPeopleSummaryDocument,
   type ApprovedPeopleSummaryQuery,
+  type SetupOwnerNameInput,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
@@ -14,13 +15,15 @@ import { RING_SEATS, ringSeats } from "./ringSeats";
 
 type Props = {
   showEmpty?: boolean;
+  /** The owner's name on the Fresh company path, where they are the only person. */
+  ownerName?: SetupOwnerNameInput;
 };
 
 /**
  * The approved people and their sources, with their photos circling the company logo,
  * before the owner creates their account or starts using Broccoli.
  */
-export function ApprovedPeopleSummary({ showEmpty = false }: Props) {
+export function ApprovedPeopleSummary({ showEmpty = false, ownerName }: Props) {
   // shortcut: faces come from the first 100 import employees only; filter added ones on the
   // server once the ring should show everyone of a larger import.
   // The owner may have changed the review since: refresh on entry.
@@ -32,40 +35,46 @@ export function ApprovedPeopleSummary({ showEmpty = false }: Props) {
     .sort((a, b) => Number(b.avatarUrl !== null) - Number(a.avatarUrl !== null));
   const swaps = useSwaps(people.length > RING_SEATS);
 
-  if (!data || (!showEmpty && data.import.readyEmployeeCount === 0)) {
+  if (!data) {
+    return null;
+  }
+  const alone = ownerName !== undefined && data.import.readyEmployeeCount === 0;
+  if (!showEmpty && !alone && data.import.readyEmployeeCount === 0) {
     return null;
   }
   const { company } = data;
   const seats = ringSeats(people, swaps);
   return (
     <>
-      {data.import.readyEmployeeCount > 0 && (
+      {(alone || data.import.readyEmployeeCount > 0) && (
         <div aria-hidden className="relative mx-auto h-[280px] w-[300px]">
           <div className="absolute inset-0 motion-safe:animate-[ring-turn_90s_linear_1.2s_infinite]">
-            {seats.map((person, seat) => (
-              <span
-                key={seat}
-                className="absolute top-1/2 left-1/2 -mt-[22px] -ml-[22px] motion-safe:animate-[ring-seat-in_0.9s_cubic-bezier(0.22,1,0.36,1)_both]"
-                style={seatStyle(seat, seats.length)}
-              >
-                {/* Turns back as the ring turns, so the face stays upright. */}
-                <span className="block motion-safe:animate-[ring-turn_90s_linear_1.2s_infinite_reverse]">
-                  {/* Flips to each new face; the hue colours the initials of someone without a photo. */}
+            {alone
+              ? ownerSeat(ownerName)
+              : seats.map((person, seat) => (
                   <span
-                    key={person.id}
-                    style={{ "--tint-hue": hueOf(person.id) } as CSSProperties}
-                    className="block backface-hidden motion-safe:animate-[ring-face-flip_0.7s_cubic-bezier(0.22,1,0.36,1)_both]"
+                    key={seat}
+                    className="absolute top-1/2 left-1/2 -mt-[22px] -ml-[22px] motion-safe:animate-[ring-seat-in_0.9s_cubic-bezier(0.22,1,0.36,1)_both]"
+                    style={seatStyle(seat, seats.length)}
                   >
-                    <Avatar
-                      url={person.avatarUrl ?? null}
-                      firstName={person.firstName.value ?? ""}
-                      lastName={person.lastName.value ?? ""}
-                      className="size-11 text-[13px] ring-[3px] ring-card"
-                    />
+                    {/* Turns back as the ring turns, so the face stays upright. */}
+                    <span className="block motion-safe:animate-[ring-turn_90s_linear_1.2s_infinite_reverse]">
+                      {/* Flips to each new face; the hue colours the initials of someone without a photo. */}
+                      <span
+                        key={person.id}
+                        style={{ "--tint-hue": hueOf(person.id) } as CSSProperties}
+                        className="block backface-hidden motion-safe:animate-[ring-face-flip_0.7s_cubic-bezier(0.22,1,0.36,1)_both]"
+                      >
+                        <Avatar
+                          url={person.avatarUrl ?? null}
+                          firstName={person.firstName.value ?? ""}
+                          lastName={person.lastName.value ?? ""}
+                          className="size-11 text-[13px] ring-[3px] ring-card"
+                        />
+                      </span>
+                    </span>
                   </span>
-                </span>
-              </span>
-            ))}
+                ))}
           </div>
           <span className="absolute top-1/2 left-1/2 -mt-10 -ml-10 flex size-20 items-center justify-center overflow-hidden rounded-[28%] bg-brand-soft text-3xl font-semibold text-brand-deep shadow-[0_12px_30px_-12px_rgba(33,30,23,0.35)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-90 motion-safe:duration-500">
             {company.logoUrl ? (
@@ -77,18 +86,49 @@ export function ApprovedPeopleSummary({ showEmpty = false }: Props) {
         </div>
       )}
       <ul className="flex flex-wrap justify-center gap-2">
-        <li className={CHIP}>
-          <Users size={15} aria-hidden />
-          {peopleLabel(data.import)}
-        </li>
-        {data.import.readyEmployeeSources.length > 0 && (
+        {alone ? (
           <li className={CHIP}>
-            <Stack size={15} aria-hidden />
-            {sourcesLabel(data.import.readyEmployeeSources)}
+            <User size={15} aria-hidden />
+            {t("setup.owner.justYou")}
           </li>
+        ) : (
+          <>
+            <li className={CHIP}>
+              <Users size={15} aria-hidden />
+              {peopleLabel(data.import)}
+            </li>
+            {data.import.readyEmployeeSources.length > 0 && (
+              <li className={CHIP}>
+                <Stack size={15} aria-hidden />
+                {sourcesLabel(data.import.readyEmployeeSources)}
+              </li>
+            )}
+          </>
         )}
       </ul>
     </>
+  );
+}
+
+/** The owner alone in the ring, their initials appearing as they type them. */
+function ownerSeat(name: SetupOwnerNameInput) {
+  const firstName = name.firstName.trim();
+  const lastName = name.lastName.trim();
+  return (
+    <span className="absolute top-1/2 left-1/2 -mt-[22px] -ml-[22px]" style={seatStyle(0, 1)}>
+      <span className="block motion-safe:animate-[ring-turn_90s_linear_1.2s_infinite_reverse]">
+        {firstName === "" && lastName === "" ? (
+          <span className="block size-11 rounded-full bg-muted ring-[3px] ring-card" />
+        ) : (
+          <Avatar
+            url={null}
+            firstName={firstName}
+            lastName={lastName}
+            className="size-11 text-[13px] ring-[3px] ring-card"
+          />
+        )}
+      </span>
+    </span>
   );
 }
 

@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import { Button, buttonVariants, cn, Skeleton } from "@broccoli/web-sdk/ui";
 
 import { ImportStepDocument } from "@/__generated__/graphql";
-import { useStartDemo } from "@/features/demo";
 import {
   ExternalAgentNewFiles,
   ExternalAgentPill,
@@ -29,7 +28,7 @@ const POLL_INTERVAL_MS = 2_000;
 
 /**
  * The import step of setup: the sources people come from. Review leads to the review,
- * where the owner approves; before any people are gathered, the demo company can replace them.
+ * where the owner approves.
  */
 export function ImportStep() {
   const { slackError } = useSearch({ from: "/setup/import" });
@@ -49,7 +48,6 @@ export function ImportStep() {
     startPolling(POLL_INTERVAL_MS);
     return stopPolling;
   }, [readingFiles, externalAgentChosen, startPolling, stopPolling]);
-  const { start: startDemo, starting, failed: startFailed } = useStartDemo();
   const slackSource = sources.find(({ kind }) => kind === "SLACK");
   const fileSources = sources.filter(({ kind }) => kind === "FILE");
   const [uploading, setUploading] = useState(false);
@@ -64,12 +62,11 @@ export function ImportStep() {
     externalAgent && !externalAgent.listening
       ? pendingAgentFiles.filter((source) => !source.pickedUpByExternalAgent)
       : [];
-  const [readingSlack, setReadingSlack] = useState(false);
   const gathering = data?.import.demoAvailable === false || uploading;
 
   return (
     <SetupStepForm
-      // Enter must not start the demo: only its button does.
+      // Enter must not leave the page: only the button does.
       onSubmit={() => {}}
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
@@ -77,49 +74,33 @@ export function ImportStep() {
             <Link
               to={previous}
               className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-10 gap-2 px-3")}
-              disabled={starting}
             >
               <ArrowLeft aria-hidden />
               {t("setup.back")}
             </Link>
           )}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              // The title shows on hover only when the disabled button takes pointer events.
-              className="h-10 px-4 disabled:pointer-events-auto"
-              // Until the import loads, it may already hold people.
-              disabled={starting || gathering || readingSlack || !data}
-              title={gathering || readingSlack ? t("setup.import.demoUnavailable") : undefined}
-              onClick={startDemo}
+          {gathering && (
+            <Link
+              to={next}
+              disabled={reading}
+              aria-disabled={reading}
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "ml-auto h-10 gap-2 px-4 aria-disabled:pointer-events-none aria-disabled:opacity-50",
+              )}
             >
-              {t(starting ? "setup.import.demoStarting" : "setup.import.demo")}
-            </Button>
-            {gathering && (
-              <Link
-                to={next}
-                disabled={starting || reading}
-                aria-disabled={starting || reading}
-                className={cn(
-                  buttonVariants({ size: "lg" }),
-                  "h-10 gap-2 px-4 aria-disabled:pointer-events-none aria-disabled:opacity-50",
-                )}
-              >
-                {t(
-                  needsAttention
-                    ? "setup.import.needsAttention"
-                    : notPickedUp.length > 0
-                      ? "externalAgents.waitingFooter"
-                      : reading
-                        ? "setup.import.reading"
-                        : "setup.import.next",
-                )}
-                <ArrowRight weight="bold" aria-hidden />
-              </Link>
-            )}
-          </div>
+              {t(
+                needsAttention
+                  ? "setup.import.needsAttention"
+                  : notPickedUp.length > 0
+                    ? "externalAgents.waitingFooter"
+                    : reading
+                      ? "setup.import.reading"
+                      : "setup.import.next",
+              )}
+              <ArrowRight weight="bold" aria-hidden />
+            </Link>
+          )}
         </div>
       }
     >
@@ -134,7 +115,6 @@ export function ImportStep() {
             connection={data.slackConnection}
             source={slackSource}
             onReadingChange={(reading) => {
-              setReadingSlack(reading);
               // A lost response may hide people the read saved: ask the API what it holds.
               if (!reading) void refetch();
             }}
@@ -165,11 +145,6 @@ export function ImportStep() {
         </div>
       ) : (
         <Skeleton className="h-[66px] rounded-xl" />
-      )}
-      {startFailed && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("setup.import.skipFailed")}
-        </p>
       )}
     </SetupStepForm>
   );

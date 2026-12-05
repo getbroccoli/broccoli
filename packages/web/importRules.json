@@ -165,6 +165,7 @@
       "src/__generated__",
       "src/apollo",
       "src/features/company",
+      "src/features/demo",
       "src/i18n",
       "src/lib/modules",
       "src/lib/postJson",
