@@ -92,8 +92,7 @@ export class MigrationRun {
       await this.#client.query("select pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
       const db = drizzle({ client: this.#client });
       for (const owned of [{ moduleId: undefined, journal: CORE_JOURNAL }, ...journals]) {
-        await applyJournal(db, owned);
-        await checkComplete(db, owned);
+        await migrateJournal(db, owned);
       }
     } finally {
       await this.#client.end();
@@ -114,14 +113,17 @@ interface OwnedJournal {
   journal: MigrationJournal;
 }
 
-async function applyJournal(
-  db: NodePgDatabase,
-  { moduleId, journal }: OwnedJournal,
-): Promise<void> {
-  await migrate(db, {
-    migrationsFolder: fileURLToPath(journal.folder),
-    migrationsTable: journal.table,
-  }).catch((error: unknown) => {
+/** Applies one journal and checks it is complete; any error in between stops start, naming its module. */
+async function migrateJournal(db: NodePgDatabase, owned: OwnedJournal): Promise<void> {
+  try {
+    const folder = fileURLToPath(owned.journal.folder);
+    await migrate(db, { migrationsFolder: folder, migrationsTable: owned.journal.table });
+    await checkComplete(db, folder, owned);
+  } catch (error) {
+    if (error instanceof MigrationFailed) {
+      throw error;
+    }
+    const { moduleId, journal } = owned;
     const sqlState = sqlStateOf(error);
     const failure: MigrationFailure = {
       journal: journal.table,
@@ -130,7 +132,7 @@ async function applyJournal(
       sqlState,
     };
     throw new MigrationFailed(failure, error);
-  });
+  }
 }
 
 /**
@@ -139,9 +141,10 @@ async function applyJournal(
  */
 async function checkComplete(
   db: NodePgDatabase,
+  folder: string,
   { moduleId, journal }: OwnedJournal,
 ): Promise<void> {
-  const file = join(fileURLToPath(journal.folder), "meta", "_journal.json");
+  const file = join(folder, "meta", "_journal.json");
   const { entries } = JSON.parse(await readFile(file, "utf8")) as {
     entries: { tag: string; when: number }[];
   };
