@@ -11,7 +11,7 @@ The file is a gzip-compressed tar with these entries at its root:
 - `broccoli-module.json`, the manifest, copied from this folder.
 - `server/index.mjs`, the built server code. Its default export is `{ definition, migrations }`: the module's definition and its migration journal, whose folder is the package's `drizzle/`.
 - `web/index.js`, the built web code. Its default export is the module's `defineWebModule` value: a **Fleet** entry in the app menu that opens the trucks page, `/fleet`, whose code is the chunk `web/FleetPage-<hash>.js` beside it.
-- `web/styles.css`, the module stylesheet: only the utilities Fleet's screens use, built by the Tailwind CLI from `web/styles.css` in this folder against the web SDK's theme. Its only rule for every element is Tailwind's `@layer properties` fallback, which sets `--tw-…` properties alone.
+- `web/styles.css`, the module stylesheet: only the utilities Fleet's screens use, under the prefix `acmefleet:` so they never change the app's classes, built by the Tailwind CLI from `web/styles.css` in this folder against the web SDK's theme. Its only rule for every element is Tailwind's `@layer properties` fallback, which sets `--tw-…` properties alone.
 - `drizzle/`, the module's migration journal, `meta/_journal.json`, and the SQL files it lists.
 
 The built server code imports `@broccoli/sdk` and `zod`, and the web code `react`, `@apollo/client`, `@tanstack/react-router` and `@broccoli/web-sdk`, without bundling them, so they share Broccoli's own copies.

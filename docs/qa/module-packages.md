@@ -13,7 +13,7 @@ A manual check that the example Fleet module builds into one package file, and t
 - [ ] `tar -tzf packages/module-fleet/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with no wrapper folder.
 - [ ] `tar -xzOf packages/module-fleet/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.fleet`, version `0.1.0`, `sdk` `^0.1.0`, `webSdk` `^0.1.4`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
 - [ ] `server/index.mjs` is JavaScript that imports `@broccoli/sdk/…` and `zod` by name, and `web/index.js` and its chunk `web/FleetPage-<hash>.js` are JavaScript that import only `react/jsx-runtime`, `@apollo/client` and `@broccoli/web-sdk/…` by name, instead of containing them.
-- [ ] `tar -xzOf packages/module-fleet/dist/broccoli-module.tgz web/styles.css` holds `.decoration-wavy` and no `:root`, `html` or `body` rule; a `*` rule appears only inside `@layer properties` and sets only `--tw-…` properties.
+- [ ] `tar -xzOf packages/module-fleet/dist/broccoli-module.tgz web/styles.css` holds `.acmefleet\:decoration-wavy`, every other class selector starts with `.acmefleet\:`, and there is no `:root`, `html` or `body` rule; a `*` rule appears only inside `@layer properties` and sets only `--tw-…` properties.
 - [ ] Under `drizzle/` the archive holds only `meta/_journal.json` and one `.sql` file per journal entry, none missing.
 
 ## An ordinary Broccoli
@@ -46,15 +46,15 @@ Continue with the `package-qa` project of "An ordinary Broccoli", after setup. T
 
 ## A package's screens on the stock image
 
-Keep the package running as in "Run a package on the stock image". Fleet's style marker is `decoration-wavy` on its page heading: in Fleet's stylesheet only, never in the app's.
+Keep the package running as in "Run a package on the stock image". Fleet's style marker is `acmefleet:decoration-wavy` on its page heading: in Fleet's stylesheet only, never in the app's.
 
-- [ ] `docker compose -p package-qa run --rm broccoli sh -c 'grep -l decoration-wavy /app/web/assets/*.css'` finds nothing, and `/app/web/index.html` has one `<script type="importmap">` before its module script.
+- [ ] `docker compose -p package-qa run --rm broccoli sh -c 'grep -l acmefleet /app/web/assets/*.css'` finds nothing, and `/app/web/index.html` has one `<script type="importmap">` before its module script.
 - [ ] `curl <address>/`, `curl <address>/index.html` and `curl <address>/people/x` each hold one `<meta name="broccoli-module-packages">` naming `acme.fleet` with `/module-packages/<hex>/web/index.js` and `/module-packages/<hex>/web/styles.css`, where `<hex>` is the digest without `sha256:`.
 - [ ] `curl -I` of those two addresses answers 200 with `text/javascript` and `text/css`, `immutable` caching and `nosniff`; `/module-packages/<hex>/server/index.mjs`, `/module-packages/<hex>/broccoli-module.json` and `/module-packages/<other hex>/web/index.js` answer 404 in plain text, never the app's page.
-- [ ] As the owner at 1280×800, the menu has **Fleet**; it opens `/fleet` with the heading **Fleet** and the trucks or **No trucks yet.**, and in the console `getComputedStyle(document.querySelector("h1")).textDecorationStyle` is `wavy`.
+- [ ] As the owner at 1280×800, the menu has **Fleet**; it opens `/fleet` with the heading **Fleet** and the trucks or **No trucks yet.**, in the console `getComputedStyle(document.querySelector("h1")).textDecorationStyle` is `wavy`, and the page sits beside the menu: `getComputedStyle(document.querySelector("main").parentElement).flexDirection` is `row`.
 - [ ] `[...document.styleSheets].some((sheet) => sheet.href?.endsWith("/web/styles.css"))` is true, the network list shows the entry, the `FleetPage-<hash>.js` chunk and the stylesheet with 200 and their types, and the console has no error.
-- [ ] At 390×844, scroll the menu strip to **Fleet**: it opens the same page with the same computed style.
-- [ ] Time off still opens from its menu at both widths.
+- [ ] At 390×844, scroll the menu strip to **Fleet**: it opens the same page with the same computed style, and the menu strip sits above the page (`flexDirection` `column`).
+- [ ] With Fleet's stylesheet still loaded, Time off opens from its menu at both widths with the same layout as on an ordinary start.
 
 ## A web SDK range the server lacks
 

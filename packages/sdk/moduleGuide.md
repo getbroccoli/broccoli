@@ -83,7 +83,7 @@ The web entry and its chunks import only these by name, which the app shares wit
 
 ## The module stylesheet
 
-A module styles its screens with the app's Tailwind classes. Its own stylesheet, `web/styles.css` in the package, holds only the utilities its screens use, built against the web SDK's theme so they use the app's colours and sizes. It holds no reset, no base styles and no theme of its own; the only rule for every element is Tailwind's fallback for older browsers, in `@layer properties`, which sets `--tw-…` properties alone. A module without screens leaves it out.
+A module styles its own screens with Tailwind classes under its own prefix, such as `acmeparking:text-sm` or `acmeparking:md:flex-row`, so they never change the app's classes of the same name; the web SDK's components keep their classes. The prefix is lowercase ASCII letters, your publisher's name and the module's together, and no other module on the installation may use it. Its own stylesheet, `web/styles.css` in the package, holds only those prefixed utilities, built against the web SDK's theme so they use the app's colours and sizes. It holds no reset, no base styles and no theme of its own; the only rule for every element is Tailwind's fallback for older browsers, in `@layer properties`, which sets `--tw-…` properties alone. A module without screens leaves it out.
 
 ## Migrations
 
@@ -222,18 +222,20 @@ export default defineWebModule({
 ```tsx
 /** The parking page. */
 export function ParkingPage() {
-  return <h1 className="text-[26px] font-semibold decoration-dotted">Parking</h1>;
+  return (
+    <h1 className="acmeparking:text-[26px] acmeparking:font-semibold acmeparking:decoration-dotted">
+      Parking
+    </h1>
+  );
 }
 ```
 
 `web/styles.css`, the module stylesheet's source:
 
 ```css
-@import "tailwindcss/theme.css" theme(reference inline);
+@import "tailwindcss/theme.css" theme(reference inline) prefix(acmeparking);
 @import "@broccoli/web-sdk/styles.css" reference;
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
-/* The web SDK's own classes are the app's; Tailwind matches them by their real path. */
-@source not "../../web-sdk/src";
 @source "./";
 ```
 
@@ -324,7 +326,7 @@ Then, from the checkout's root:
 - `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `web/styles.css`, the page's chunk `web/ParkingPage-<hash>.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz broccoli-module.json` shows the manifest.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@broccoli/sdk/…`, `@broccoli/web-sdk/…` and any `zod` by name instead of containing them; the web files import nothing else by name but the libraries the app shares.
-- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz web/styles.css` shows `.decoration-dotted` and no `:root`, `html` or `body` rule; a rule for every element (`*`) appears only inside `@layer properties` and sets only `--tw-…` properties.
+- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz web/styles.css` shows `.acmeparking\:decoration-dotted`, every other class selector also starts with `.acmeparking\:`, and there is no `:root`, `html` or `body` rule; a rule for every element (`*`) appears only inside `@layer properties` and sets only `--tw-…` properties.
 - `sha256sum packages/module-parking/dist/broccoli-module.tgz` (or `shasum -a 256`) prints the digest the build printed; building again prints the same line.
 
 Broccoli given this package at start first checks its bytes against its digest, then its archive, manifest and server entry, and refuses one that differs from what this guide builds: "Module package `<id>` `<version>` (`<digest>`) was refused: <reason>." Among them, a manifest whose `web` is not a `.js` file under `web/` is invalid, and a `webSdk` range without this Broccoli's web SDK is refused with "its web SDK range doesn't include this server's web SDK `{{webSdkVersion}}`".

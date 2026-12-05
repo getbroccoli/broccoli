@@ -22,16 +22,16 @@ export function FleetPage() {
   const trucks = data?.records.edges.map(({ node }) => node) ?? [];
   return (
     <>
-      <header className="pb-6">
-        {/* decoration-wavy is in this module's stylesheet only, so a check can see it applied. */}
-        <h1 className="text-[26px] leading-tight font-semibold tracking-tight decoration-wavy">
+      <header className="acmefleet:pb-6">
+        {/* acmefleet:decoration-wavy is in this module's stylesheet only, so a check can see it applied. */}
+        <h1 className="acmefleet:text-[26px] acmefleet:leading-tight acmefleet:font-semibold acmefleet:tracking-tight acmefleet:decoration-wavy">
           Fleet
         </h1>
       </header>
       {trucks.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No trucks yet.</p>
+        <p className="acmefleet:text-sm acmefleet:text-muted-foreground">No trucks yet.</p>
       ) : (
-        <ul className="flex flex-col gap-2 text-sm">
+        <ul className="acmefleet:flex acmefleet:flex-col acmefleet:gap-2 acmefleet:text-sm">
           {trucks.map(({ id, title }) => (
             <li key={id}>{title}</li>
           ))}

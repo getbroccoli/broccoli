@@ -1,7 +1,5 @@
-/* Fleet's module stylesheet: only the utilities its screens use, against the app's theme and tokens. */
-@import "tailwindcss/theme.css" theme(reference inline);
+/* Fleet's module stylesheet: only the acmefleet: utilities its screens use, against the app's theme and tokens. */
+@import "tailwindcss/theme.css" theme(reference inline) prefix(acmefleet);
 @import "@broccoli/web-sdk/styles.css" reference;
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
-/* The web SDK's own sources are the app's to style; Tailwind matches them by their real path. */
-@source not "../../web-sdk/src";
 @source "./";
