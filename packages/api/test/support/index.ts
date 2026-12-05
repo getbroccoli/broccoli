@@ -235,7 +235,7 @@ export { createLogger } from "../../src/core/logger";
 export { connectDatabase } from "../../src/core/db";
 export { startServer, type RunningServer } from "../../src/core/server";
 export { assembleProfiles } from "../../src/core/security";
-export { demoSandbox, sandboxTest, testSandboxDatabases } from "./sandboxes";
+export { demoSandbox, sandboxAgentTest, sandboxTest, testSandboxDatabases } from "./sandboxes";
 export {
   createProcessPrepareLauncher,
   createSandboxService,
@@ -252,8 +252,12 @@ export {
   type PrepareLauncher,
   type SandboxDatabases,
   type SandboxService,
+  type StartedRun,
+  type ModulePackageCatalog,
   type SlotControlService,
 } from "../../src/core/sandboxes";
 export { sandboxRows } from "./sandboxRows";
 export type { SandboxLive } from "./sandboxes";
 export { createSecretBox } from "../../src/core/secrets";
+
+export { modulePackages } from "../../src/modules/modulePackages";

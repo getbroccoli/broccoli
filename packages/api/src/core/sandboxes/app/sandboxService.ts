@@ -1,38 +1,89 @@
-import { randomUUID } from "node:crypto";
 import { ApplicationError } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
-import { isUniqueViolation, type Orm, type Transact } from "@broccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
-import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
+import { sandboxRepository, type StoredSandbox } from "../db";
 import {
-  ONE_LIVE_RUN_PER_SLOT,
-  sandboxRepository,
-  type StoredSandbox,
-  type StoredSandboxRun,
-} from "../db";
-import {
-  buildDigest,
-  type SandboxBuild,
+  guidanceOf,
+  requireSandboxAction,
+  requireSandboxCaller,
+  type RunMigrations,
+  SANDBOX_NOT_FOUND,
   type SandboxEndReason,
   type SandboxRunState,
-  type SandboxSlot,
   signSandboxTicket,
   slotOrigin,
-  type StartingData,
 } from "../domain";
-import type { PrepareLauncher, SandboxDatabases } from "../ports";
+import type {
+  CandidateAdmission,
+  ModulePackageCatalog,
+  PrepareLauncher,
+  SandboxDatabases,
+} from "../ports";
+import { createSandboxAccess, RUN_NOT_FOUND } from "./sandboxAccess";
+import { type BuildPackageEntry, createSandboxBuilds, type SandboxBuilds } from "./sandboxBuilds";
 import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding } from "./sandboxRunEnding";
-import { randomSecret, readSandboxSecrets, sealSandboxSecrets } from "./sandboxSecrets";
+import { readSandboxSecrets } from "./sandboxSecrets";
+import { createSandboxStarts, type SandboxStarts } from "./sandboxStarts";
+import { createSandboxUpkeep, type SandboxUpkeep } from "./sandboxUpkeep";
+import { createSlotOccupation } from "./slotOccupation";
 
-/** Live's side of sandboxes: starting, opening and ending runs, and preparing their databases. */
-export interface SandboxService {
-  start(
+/** A sandbox as `status` shows it; `run` is its newest run. */
+export interface SandboxStatus {
+  sandboxId: string;
+  name: string;
+  lastUsedAt: Date;
+  build: { release: string; packages: BuildPackageEntry[] };
+  buildDigest: string;
+  run: {
+    runId: string;
+    state: SandboxRunState;
+    endReason: SandboxEndReason | null;
+    startedAt: Date;
+    endedAt: Date | null;
+    /** Reported by the sandbox; display data only. */
+    migrations: RunMigrations | null;
+    guidance: string | null;
+  } | null;
+}
+
+/** A stored module package a caller may build with. */
+export interface SandboxPackage extends BuildPackageEntry {
+  packageId: string;
+  submittedBy: { userId: string; displayName: string };
+  viaAgentConnection: string;
+  submittedAt: Date;
+}
+
+/**
+ * Live's side of sandboxes: their lifecycle, from start to delete, and the jobs that prepare,
+ * stop and remove them. Each use case checks its caller's authority over the sandbox itself.
+ */
+export interface SandboxService extends SandboxStarts, SandboxUpkeep {
+  /** The packages the caller may build with, newest first. */
+  listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
+  /** Ends the live run, keeping the database; without one it does nothing. */
+  stop(ctx: SecurityContext, input: { sandboxId: string }): Promise<void>;
+  /** The sandboxes the caller may see, or the one named. */
+  status(
     ctx: SecurityContext,
-    input: { name: string; slot: SandboxSlot; startingData: StartingData },
-  ): Promise<{ sandboxId: string; runId: string }>;
+    input: { sandboxId?: string },
+  ): Promise<{ sandboxes: SandboxStatus[] }>;
+  /** In the caller's transaction: the ready run and the build to review, from live's rows only. */
+  requestReview(
+    ctx: SecurityContext,
+    tx: Tx,
+    input: { sandboxId: string },
+  ): Promise<{
+    runId: string;
+    buildDigest: string;
+    name: string;
+    build: { release: string; packages: BuildPackageEntry[] };
+  }>;
   /** A one-time sign-in link to the sandbox's ready run, as the caller. */
   openTicket(
     ctx: SecurityContext,
@@ -52,17 +103,11 @@ export interface SandboxService {
   endLogin(ctx: SecurityContext, sandboxId: string): Promise<void>;
 }
 
-export function createSandboxService({
-  orm,
-  transact,
-  secretBox,
-  jobs,
-  logger,
-  release,
-  databases,
-  prepareLauncher,
-  clock = () => new Date(),
-}: {
+/** More packages than an agent uploads while building one module. */
+const MAX_LISTED_PACKAGES = 100;
+
+/** What the service needs from live. */
+interface SandboxServiceDependencies {
   orm: Orm;
   transact: Transact;
   secretBox: SecretBox;
@@ -72,57 +117,100 @@ export function createSandboxService({
   release: string;
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
+  /** Asked before any build with module packages starts. */
+  admission: CandidateAdmission;
+  packages: ModulePackageCatalog;
   /** Now; tests pass their own. */
   clock?: () => Date;
-}): SandboxService {
-  const endRun = createRunEnding({ transact, jobs, logger, clock });
+}
+
+export function createSandboxService(dependencies: SandboxServiceDependencies): SandboxService {
+  const { orm, transact, secretBox, jobs, logger, databases, packages } = dependencies;
+  const clock = dependencies.clock ?? (() => new Date());
+  const ending = createRunEnding({ transact, jobs, logger, clock });
   const preparation = createSandboxPreparation({
     transact,
     secretBox,
     databases,
-    prepareLauncher,
+    prepareLauncher: dependencies.prepareLauncher,
     logger,
     clock,
-    endRun,
+    endRun: ending.end,
   });
+  const access = createSandboxAccess(orm);
+  const builds = createSandboxBuilds(dependencies);
+  const occupation = createSlotOccupation({ orm, transact, ending, access });
+  const live = { ...dependencies, clock, ending, access, builds, occupation };
 
   return {
-    async start(ctx, { name, slot, startingData }) {
-      const { userId, agentConnectionId } = requireAgentStart(ctx, { slot, startingData });
-      const rows = newSandbox(
-        { name, slot, startingData, release, userId, agentConnectionId },
-        {
-          secrets: sealSandboxSecrets(secretBox, {
-            databasePassword: randomSecret(),
-            sandboxKey: randomSecret(),
-          }),
-          now: clock(),
-        },
-      );
-      try {
-        await transact(async (tx) => {
-          await sandboxRepository(tx).insert(rows.sandbox, rows.run);
-          await jobs.send(tx, "sandboxes.prepareRun", { runId: rows.run.id });
-        });
-      } catch (error) {
-        if (isUniqueViolation(error, ONE_LIVE_RUN_PER_SLOT)) {
-          throw new ApplicationError("CONFLICT", "The agent slot is busy; stop its sandbox first.");
-        }
-        throw error;
+    ...createSandboxStarts(live),
+    ...createSandboxUpkeep(live),
+
+    async listPackages(ctx) {
+      requireSandboxCaller(ctx);
+      return packages.listNewest(orm, {
+        viaAgentConnection: ctx.agentConnection?.id,
+        limit: MAX_LISTED_PACKAGES,
+      });
+    },
+
+    async stop(ctx, { sandboxId }) {
+      await access.requireSandbox(ctx, sandboxId, "STOP");
+      const runs = sandboxRepository(orm);
+      if (ctx.agentConnection) await runs.touch(sandboxId, clock());
+      const current = await runs.findLiveRun(sandboxId);
+      if (!current) return;
+      const ended = await transact(async (tx) => {
+        await sandboxRepository(tx).lock(sandboxId);
+        return ending.endIn(tx, { runId: current.id, reason: "STOPPED_BY_PERSON" });
+      });
+      ending.logEnded([ended]);
+    },
+
+    async status(ctx, { sandboxId }) {
+      requireSandboxCaller(ctx);
+      const runs = sandboxRepository(orm);
+      const visible = await runs.listSandboxes(ctx.agentConnection?.id);
+      const shown =
+        sandboxId === undefined ? visible : visible.filter(({ id }) => id === sandboxId);
+      if (sandboxId !== undefined && shown.length === 0) throw notFound();
+      if (sandboxId !== undefined && ctx.agentConnection) await runs.touch(sandboxId, clock());
+      return { sandboxes: await Promise.all(shown.map((sandbox) => statusOf(live, sandbox))) };
+    },
+
+    async requestReview(ctx, tx, { sandboxId }) {
+      const runs = sandboxRepository(tx);
+      const sandbox = await runs.lock(sandboxId);
+      if (!sandbox) throw notFound();
+      const current = await runs.findLiveRun(sandboxId);
+      requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "REQUEST_REVIEW");
+      await runs.touch(sandboxId, clock());
+      if (current?.state !== "READY") {
+        throw new ApplicationError(
+          "CONFLICT",
+          "Start the sandbox and let it get ready before asking for review.",
+        );
       }
-      return { sandboxId: rows.sandbox.id, runId: rows.run.id };
+      return {
+        runId: current.id,
+        buildDigest: current.buildDigest,
+        name: sandbox.name,
+        build: {
+          release: current.build.release,
+          packages: await builds.entriesOf(tx, current.build),
+        },
+      };
     },
 
     async openTicket(ctx, { sandboxId }, liveOrigin) {
-      ctx.requireOwnIdentity();
-      ctx.require("DEVELOP_MODULES");
+      const sandbox = await access.requireSandbox(ctx, sandboxId, "OPEN");
       if (!ctx.user) {
         throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
       }
-      const sandboxesRead = sandboxRepository(orm);
-      const run = await sandboxesRead.findLiveRun(sandboxId);
-      const sandbox = await sandboxesRead.find(sandboxId);
-      if (run?.state !== "READY" || run.slot !== "AGENT" || !sandbox) {
+      const runs = sandboxRepository(orm);
+      if (ctx.agentConnection) await runs.touch(sandboxId, clock());
+      const run = await runs.findLiveRun(sandboxId);
+      if (run?.state !== "READY" || run.slot !== "AGENT") {
         throw new ApplicationError("CONFLICT", "The sandbox isn't running yet.");
       }
       const ticket = signSandboxTicket(
@@ -133,17 +221,15 @@ export function createSandboxService({
       return { url: `${slotOrigin(await liveOrigin(), run.slot)}/sign-in#${ticket}` };
     },
 
-    end: async (ctx, { runId, reason }) => {
-      ctx.require("DEVELOP_MODULES");
-      await endRun(runId, reason);
+    async end(ctx, { runId, reason }) {
+      await access.requireRun(ctx, runId, "STOP");
+      await ending.end(runId, reason);
     },
 
     async readRun(ctx, runId, liveOrigin) {
-      // The owner only holds the operation, and only the owner starts runs so far.
-      ctx.require("DEVELOP_MODULES");
-      const run = await sandboxRepository(orm).findRun(runId);
-      if (!run || run.slot !== "AGENT") {
-        throw new ApplicationError("NOT_FOUND", "This sandbox run doesn't exist.");
+      const run = await access.requireRun(ctx, runId, "READ_RUN");
+      if (run.slot !== "AGENT") {
+        throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
       }
       return {
         state: run.state,
@@ -164,68 +250,32 @@ export function createSandboxService({
   };
 }
 
-/** The refusals of a start, in order; the starting user and their agent connection when it may start. */
-function requireAgentStart(
-  ctx: SecurityContext,
-  { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
-): { userId: string; agentConnectionId: string } {
-  ctx.requireOwnIdentity();
-  ctx.require("DEVELOP_MODULES");
-  if (slot === "PEOPLE") {
-    throw new ApplicationError("UNAVAILABLE", "The people slot isn't available yet.");
-  }
-  if (!ctx.user || !ctx.agentConnection) {
-    throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
-  }
-  requireAgentWriteScope(ctx);
-  if (startingData !== "DEMO_DATA") {
-    throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
-  }
-  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection.id };
+function notFound(): ApplicationError {
+  return new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
 }
 
-/** A new sandbox on live's release, and its first run, waiting for prepare. */
-function newSandbox(
-  input: {
-    name: string;
-    slot: SandboxSlot;
-    startingData: StartingData;
-    release: string;
-    userId: string;
-    agentConnectionId: string;
-  },
-  { secrets, now }: { secrets: string; now: Date },
-): { sandbox: StoredSandbox; run: StoredSandboxRun } {
-  const build: SandboxBuild = { release: input.release, packages: [] };
-  const digest = buildDigest(build);
-  const sandboxId = randomUUID();
+async function statusOf(
+  { orm, builds }: { orm: Orm; builds: SandboxBuilds },
+  sandbox: StoredSandbox,
+): Promise<SandboxStatus> {
+  const run = await sandboxRepository(orm).findNewestRun(sandbox.id);
   return {
-    sandbox: {
-      id: sandboxId,
-      name: input.name,
-      createdBy: input.userId,
-      slot: input.slot,
-      build,
-      buildDigest: digest,
-      startingData: input.startingData,
-      secrets,
-      preparedAt: null,
-      lastUsedAt: now,
+    sandboxId: sandbox.id,
+    name: sandbox.name,
+    lastUsedAt: sandbox.lastUsedAt,
+    build: {
+      release: sandbox.build.release,
+      packages: await builds.entriesOf(orm, sandbox.build),
     },
-    run: {
-      id: randomUUID(),
-      sandboxId,
-      slot: input.slot,
-      startedBy: input.userId,
-      viaAgentConnection: input.agentConnectionId,
-      build,
-      buildDigest: digest,
-      state: "PREPARING",
-      credentialHash: null,
-      migrations: null,
-      startedAt: now,
-      endedAt: null,
-      endReason: null,
+    buildDigest: sandbox.buildDigest,
+    run: run && {
+      runId: run.id,
+      state: run.state,
+      endReason: run.endReason,
+      startedAt: run.startedAt,
+      endedAt: run.endedAt,
+      migrations: run.migrations,
+      guidance: guidanceOf(run.migrations),
     },
   };
 }

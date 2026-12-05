@@ -17,6 +17,10 @@ declare module "@broccoli/sdk/jobs" {
     "sandboxes.prepareRun": { runId: string };
     /** Stops the sandbox's role from logging in once no run of it is live. */
     "sandboxes.endLogin": { sandboxId: string };
+    /** Every five minutes: ends live runs of sandboxes nobody used for two hours. */
+    "sandboxes.stopIdleRuns": Record<never, never>;
+    /** Every night: deletes agent sandboxes nobody used for seven days, with their databases. */
+    "sandboxes.deleteUnusedAgentSandboxes": Record<never, never>;
   }
 }
 

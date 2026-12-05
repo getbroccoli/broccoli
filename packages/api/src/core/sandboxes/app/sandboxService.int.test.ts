@@ -96,7 +96,9 @@ test("records the requested build, starter and encrypted sandbox secrets at star
   expect(stored).toEqual([
     {
       id: sandboxId,
-      ...demoSandbox,
+      name: demoSandbox.name,
+      startingData: demoSandbox.startingData,
+      slot: demoSandbox.slot,
       createdBy: userId,
       build,
       buildDigest: digest,

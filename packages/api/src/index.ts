@@ -15,7 +15,11 @@ export { createFileStorageService } from "./core/files";
 export { createLogger } from "./core/logger";
 export { startServer } from "./core/server";
 export { createModules, type OptionalModule, type OptionalModuleDependencies } from "./modules";
-export { createModulePackageLoader, ModulePackageRefused } from "./modules/modulePackages";
+export {
+  createModulePackageLoader,
+  modulePackageCatalog,
+  ModulePackageRefused,
+} from "./modules/modulePackages";
 export {
   createSandboxService,
   readRunnerHealth,

@@ -6,6 +6,14 @@ export {
   SANDBOX_SLOTS,
   STARTING_DATA,
 } from "./sandboxValues";
+export {
+  requireSandboxAction,
+  requireSandboxCaller,
+  SANDBOX_ACTIONS,
+  SANDBOX_NOT_FOUND,
+} from "./sandboxAuthority";
+export { guidanceOf, reportedMigrations } from "./runMigrations";
+export { SandboxSlotBusy } from "./sandboxSlotBusy";
 export { keepSandboxCookies, SANDBOX_COOKIE_PREFIX, setsSandboxCookie } from "./sandboxCookies";
 export { AGENT_SLOT_PORT, buildDigest, sandboxDatabaseName, slotOrigin } from "./sandboxNames";
 export {
@@ -25,3 +33,5 @@ export type {
   StartingData,
 } from "./sandboxValues";
 export type { SandboxTicket } from "./sandboxTicket";
+export type { SandboxAction, SandboxOwnership } from "./sandboxAuthority";
+export type { ReportedMigrations, RunMigrations } from "./runMigrations";

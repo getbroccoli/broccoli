@@ -1,7 +1,13 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
-import type { SandboxEndReason, SandboxRunState, SandboxSlot } from "../domain";
+import type {
+  RunMigrations,
+  SandboxBuild,
+  SandboxEndReason,
+  SandboxRunState,
+  SandboxSlot,
+} from "../domain";
 import { sandboxRuns } from "./sandboxRunsTable";
 import { sandboxes } from "./sandboxesTable";
 
@@ -14,20 +20,49 @@ export type StoredSandboxRun = typeof sandboxRuns.$inferSelect;
  */
 export interface SandboxRepository {
   insert(sandbox: StoredSandbox, run: StoredSandboxRun): Promise<void>;
+  insertRun(run: StoredSandboxRun): Promise<void>;
   find(sandboxId: string): Promise<StoredSandbox | null>;
   /** Locks the sandbox row; every change to its database, role, `preparedAt` or live run takes it first. */
   lock(sandboxId: string): Promise<StoredSandbox | null>;
+  /** Locks these sandbox rows in id order, the order every lock of two sandboxes takes. */
+  lockInOrder(sandboxIds: readonly string[]): Promise<StoredSandbox[]>;
+  /** The agent connection of the sandbox's first run; null when a person started it. */
+  findCreatorConnection(sandboxId: string): Promise<string | null>;
+  /** Every sandbox, or only the agent-slot ones this connection created, newest use first. */
+  listSandboxes(createdVia?: string): Promise<StoredSandbox[]>;
+  /** The sandbox's most recent run. */
+  findNewestRun(sandboxId: string): Promise<StoredSandboxRun | null>;
+  setBuild(sandboxId: string, build: SandboxBuild, buildDigest: string): Promise<void>;
+  clearPreparedAt(sandboxId: string): Promise<void>;
+  /** Moves `lastUsedAt` to `now` unless it is later already; takes no lock. */
+  touch(sandboxId: string, now: Date): Promise<void>;
+  /** Deletes the sandbox and its runs. */
+  deleteSandbox(sandboxId: string): Promise<void>;
+  /** Live runs whose sandbox was last used before `cutoff`. */
+  findIdleRuns(cutoff: Date): Promise<{ runId: string; sandboxId: string }[]>;
+  /** Agent-slot sandboxes without a live run, last used before `cutoff`. */
+  findUnusedAgentSandboxes(cutoff: Date): Promise<string[]>;
   findRun(runId: string): Promise<StoredSandboxRun | null>;
   /** The sandbox's run that has not ended, if any. */
   findLiveRun(sandboxId: string): Promise<StoredSandboxRun | null>;
   saveSecrets(sandboxId: string, secrets: string): Promise<void>;
   setPreparedAt(sandboxId: string, preparedAt: Date): Promise<void>;
   /** Ends the run and clears its credential, unless it has ended; true when it ended now. */
-  endRun(runId: string, reason: SandboxEndReason, endedAt: Date): Promise<boolean>;
+  endRun(
+    runId: string,
+    reason: SandboxEndReason,
+    endedAt: Date,
+    migrations?: RunMigrations,
+  ): Promise<boolean>;
   /** The slot's run that has not ended, if any. */
   findSlotRun(slot: SandboxSlot): Promise<StoredSandboxRun | null>;
   /** Moves a live run from one of `from` to `to`; true when it moved. */
-  moveRun(runId: string, from: readonly SandboxRunState[], to: SandboxRunState): Promise<boolean>;
+  moveRun(
+    runId: string,
+    from: readonly SandboxRunState[],
+    to: SandboxRunState,
+    migrations?: RunMigrations,
+  ): Promise<boolean>;
   /** Gives the slot's live RELEASING or READY run a new credential hash; returns it with its sandbox. */
   claimRun(
     slot: SandboxSlot,
@@ -51,6 +86,86 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
     async insert(sandbox, run) {
       await orm().insert(sandboxes).values(sandbox);
       await orm().insert(sandboxRuns).values(run);
+    },
+    async insertRun(run) {
+      await orm().insert(sandboxRuns).values(run);
+    },
+    async lockInOrder(sandboxIds) {
+      if (sandboxIds.length === 0) return [];
+      return orm()
+        .select()
+        .from(sandboxes)
+        .where(inArray(sandboxes.id, [...sandboxIds]))
+        .orderBy(asc(sandboxes.id))
+        .for("update");
+    },
+    async findCreatorConnection(sandboxId) {
+      const [first] = await orm()
+        .select({ via: sandboxRuns.viaAgentConnection })
+        .from(sandboxRuns)
+        .where(eq(sandboxRuns.sandboxId, sandboxId))
+        .orderBy(asc(sandboxRuns.startedAt), asc(sandboxRuns.id))
+        .limit(1);
+      return first?.via ?? null;
+    },
+    async listSandboxes(createdVia) {
+      const firstRunVia = sql`(select ${sandboxRuns.viaAgentConnection} from ${sandboxRuns}
+        where ${sandboxRuns.sandboxId} = ${sandboxes.id}
+        order by ${sandboxRuns.startedAt}, ${sandboxRuns.id} limit 1)`;
+      return orm()
+        .select()
+        .from(sandboxes)
+        .where(
+          createdVia === undefined
+            ? undefined
+            : and(eq(sandboxes.slot, "AGENT"), sql`${firstRunVia} = ${createdVia}`),
+        )
+        .orderBy(desc(sandboxes.lastUsedAt), asc(sandboxes.id));
+    },
+    async findNewestRun(sandboxId) {
+      const [row] = await orm()
+        .select()
+        .from(sandboxRuns)
+        .where(eq(sandboxRuns.sandboxId, sandboxId))
+        .orderBy(desc(sandboxRuns.startedAt), desc(sandboxRuns.id))
+        .limit(1);
+      return row ?? null;
+    },
+    async setBuild(sandboxId, build, buildDigest) {
+      await orm().update(sandboxes).set({ build, buildDigest }).where(eq(sandboxes.id, sandboxId));
+    },
+    async clearPreparedAt(sandboxId) {
+      await orm().update(sandboxes).set({ preparedAt: null }).where(eq(sandboxes.id, sandboxId));
+    },
+    async touch(sandboxId, now) {
+      await orm()
+        .update(sandboxes)
+        .set({ lastUsedAt: sql`greatest(${sandboxes.lastUsedAt}, ${now})` })
+        .where(eq(sandboxes.id, sandboxId));
+    },
+    async deleteSandbox(sandboxId) {
+      await orm().delete(sandboxRuns).where(eq(sandboxRuns.sandboxId, sandboxId));
+      await orm().delete(sandboxes).where(eq(sandboxes.id, sandboxId));
+    },
+    async findIdleRuns(cutoff) {
+      return orm()
+        .select({ runId: sandboxRuns.id, sandboxId: sandboxes.id })
+        .from(sandboxRuns)
+        .innerJoin(sandboxes, eq(sandboxes.id, sandboxRuns.sandboxId))
+        .where(and(isNull(sandboxRuns.endedAt), lt(sandboxes.lastUsedAt, cutoff)));
+    },
+    async findUnusedAgentSandboxes(cutoff) {
+      const rows = await orm()
+        .select({ id: sandboxes.id })
+        .from(sandboxes)
+        .where(
+          and(
+            eq(sandboxes.slot, "AGENT"),
+            lt(sandboxes.lastUsedAt, cutoff),
+            sql`not exists (select 1 from ${sandboxRuns} where ${sandboxRuns.sandboxId} = ${sandboxes.id} and ${sandboxRuns.endedAt} is null)`,
+          ),
+        );
+      return rows.map(({ id }) => id);
     },
     async find(sandboxId) {
       const [row] = await orm().select().from(sandboxes).where(eq(sandboxes.id, sandboxId));
@@ -88,7 +203,7 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
     async setPreparedAt(sandboxId, preparedAt) {
       await orm().update(sandboxes).set({ preparedAt }).where(eq(sandboxes.id, sandboxId));
     },
-    async endRun(runId, reason, endedAt) {
+    async endRun(runId, reason, endedAt, migrations) {
       const ended = await orm()
         .update(sandboxRuns)
         .set({
@@ -96,15 +211,16 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
           endReason: reason,
           state: reason === "FAILED" ? "FAILED" : "ENDED",
           credentialHash: null,
+          ...(migrations ? { migrations } : {}),
         })
         .where(and(eq(sandboxRuns.id, runId), isNull(sandboxRuns.endedAt)))
         .returning({ id: sandboxRuns.id });
       return ended.length > 0;
     },
-    async moveRun(runId, from, to) {
+    async moveRun(runId, from, to, migrations) {
       const moved = await orm()
         .update(sandboxRuns)
-        .set({ state: to })
+        .set({ state: to, ...(migrations ? { migrations } : {}) })
         .where(
           and(
             eq(sandboxRuns.id, runId),

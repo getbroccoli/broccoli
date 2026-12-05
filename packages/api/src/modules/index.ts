@@ -70,6 +70,7 @@ import {
   taskRecordType,
   tasksModule,
 } from "../core/tasks";
+import type { SandboxService } from "../core/sandboxes";
 import { collectRegistrations } from "../utils";
 
 export type {
@@ -95,6 +96,8 @@ export interface ModuleSettings {
   resendApiUrl: string;
   /** The modules this build runs, of those it may leave out. */
   modules: readonly OptionalModule[];
+  /** Live's sandboxes, where it has an agent slot; their tools and upload need them. */
+  sandboxes?: SandboxService;
 }
 
 /** Every module of the API, each given only the dependencies it uses. */
@@ -109,6 +112,7 @@ export function createModules(
     broccoliAiUrl,
     resendApiUrl,
     modules,
+    sandboxes,
   }: ModuleSettings,
 ): Modules {
   // Built once: the Slack module serves it and the import reads Slack through it.
@@ -293,6 +297,7 @@ export function createModules(
       ...core,
       tasks,
       toolParts: partsOf("agentTools"),
+      sandboxes,
     }),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
@@ -312,10 +317,7 @@ export function createModules(
   );
   return {
     manifests: [...manifests, recordsManifest(core, allRecordTypes)],
-    setupDemo: {
-      prepareStart: importServices.prepareDemoStart,
-      deleteAllEmployees,
-    },
+    setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     employeeDirectory: employeeDirectory(core.orm),
     profiles,

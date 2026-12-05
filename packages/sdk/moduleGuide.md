@@ -351,3 +351,16 @@ The web app refuses a web entry the same way at its start:
 - Its id is unique: "The web module `<id>` is defined twice"
 - Its `webSdkRange` includes this web SDK: "The web module `<id>` was built for web SDK `<range>`, but this app has web SDK `<version>`."
 - A package's web entry exports a valid web module of the package's id: "The module package `<id>` has no valid web module of that id."
+
+## Try it in your sandbox
+
+When your Broccoli has an agent slot, its sandbox tools run the package without touching live's data:
+
+1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`. Never put the package's bytes in a tool call.
+2. `sandbox_start` with a `name` and the `packageIds` starts a new sandbox with demo data and those packages. If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
+3. `sandbox_update` swaps the running sandbox's build for new packages and keeps its data; only new migrations run.
+4. `sandbox_reset` starts the sandbox again on fresh demo data, for example after you changed a migration it already applied.
+5. `sandbox_status` shows the build, the run's state and the migrations the sandbox applied, with what to do next.
+6. `sandbox_request_review` asks the owner to review the ready sandbox. You can't approve or release it yourself.
+
+`sandbox_stop` stops a run and keeps its data. A run nobody uses for two hours stops, and a stopped sandbox nobody uses for a week is deleted.

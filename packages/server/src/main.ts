@@ -8,6 +8,7 @@ import {
   loadEnv,
   MigrationFailed,
   migrationExitCode,
+  modulePackageCatalog,
   selfHostedAgentSlot,
   startServer,
 } from "@broccoli/api";
@@ -19,6 +20,15 @@ const env = loadEnv();
 const logger = createLogger(env.logLevel);
 const deployment = env.deployment;
 const agentSlotFolder = deployment.mode === "self_hosted" ? deployment.agentSlotFolder : undefined;
+const agentSlot =
+  agentSlotFolder === undefined
+    ? undefined
+    : selfHostedAgentSlot({
+        slotFolder: agentSlotFolder,
+        release: releaseIdentity(),
+        prepareCommand: entryCommand("sandboxPrepare"),
+        packages: modulePackageCatalog,
+      });
 const server = await startServer(
   env,
   logger,
@@ -34,17 +44,9 @@ const server = await startServer(
       broccoliAiUrl: env.broccoliAiUrl,
       resendApiUrl: "https://api.resend.com",
       modules: optionalModules(ENABLED_MODULES),
+      sandboxes: agentSlot?.sandboxes(core),
     }),
-  {
-    slots:
-      agentSlotFolder === undefined
-        ? undefined
-        : selfHostedAgentSlot({
-            slotFolder: agentSlotFolder,
-            release: releaseIdentity(),
-            prepareCommand: entryCommand("sandboxPrepare"),
-          }),
-  },
+  { slots: agentSlot?.slots },
 ).catch(stopOnFailedMigrations);
 
 if (server) {

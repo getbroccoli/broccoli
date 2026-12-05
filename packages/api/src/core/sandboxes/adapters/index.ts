@@ -1,4 +1,5 @@
 // Public values.
+export { closedCandidateAdmission } from "./closedCandidateAdmission";
 export {
   createPostgresSandboxDatabases,
   selfHostedSandboxDatabases,

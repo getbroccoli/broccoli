@@ -89,3 +89,14 @@ type AgentConnectionMutationPayload {
 type Mutation {
   mcpAgents: McpAgentsMutations!
 }
+
+# An agent's review request shows in its task's history with this cause.
+enum RecordChangeCauseKind {
+  "An agent asked the owner to review its sandbox's build; the ref is the reviewed run."
+  SANDBOX_REVIEW_REQUESTED
+}
+
+extend enum TaskType {
+  "The owner's task to review the build an agent ran in its sandbox; the owner marks it done."
+  SANDBOX_REVIEW_TO_DO
+}

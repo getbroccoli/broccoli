@@ -1,0 +1,103 @@
+import { readFileSync } from "node:fs";
+import { gzipSync, gunzipSync } from "node:zlib";
+import { beforeAll } from "vitest";
+import { SDK_VERSION } from "@broccoli/sdk/module";
+import { fileStorage } from "@broccoli/api/testing";
+import { buildFleetVersion } from "@broccoli/module-fleet/testing";
+import {
+  archiveWithManifest,
+  digestOf,
+  expect,
+  expectEmptyUpload,
+  modulePackages,
+  sandboxAgentTest as test,
+  storedFileIds,
+  uploadLink,
+  uploadPackage,
+} from "#test/support";
+
+let bytes: Buffer<ArrayBuffer>;
+beforeAll(() => {
+  bytes = Buffer.from(readFileSync(buildFleetVersion({ version: "0.1.0" }).path));
+}, 60_000);
+
+test.for(["non-gzip", "checksum", "missing web", "SDK range", "web SDK range", "size"] as const)(
+  "a refused %s upload leaves its ticket reusable and storage empty",
+  async (kind, { env, slotAgent, orm }) => {
+    let body: Buffer<ArrayBuffer> = bytes;
+    const invalid = "This package isn't a valid module package: ";
+    let error = invalid + "its archive is not a valid module package.";
+    if (kind === "non-gzip") body = Buffer.from("service request");
+    if (kind === "checksum") {
+      const tar = gunzipSync(bytes);
+      tar[99] = 1;
+      body = gzipSync(tar);
+    }
+    if (kind === "missing web") {
+      body = Buffer.from(archiveWithManifest(bytes, env.dataDir, { web: undefined }));
+      error = invalid + "its manifest is invalid.";
+    }
+    if (kind === "SDK range" || kind === "web SDK range") {
+      const web = kind === "web SDK range";
+      body = Buffer.from(
+        archiveWithManifest(bytes, env.dataDir, web ? { webSdk: "^9.0.0" } : { sdk: "^9.0.0" }),
+      );
+      const version = web
+        ? (
+            JSON.parse(
+              readFileSync(new URL("../../../web-sdk/package.json", import.meta.url), "utf8"),
+            ) as { version: string }
+          ).version
+        : SDK_VERSION;
+      error = `This package needs ${web ? "web SDK" : "SDK"} ^9.0.0, but Broccoli runs ${version}.`;
+    }
+    if (kind === "size") {
+      body = Buffer.alloc(16 * 1024 * 1024 + 1);
+      error = "This package is larger than 16 MiB.";
+    }
+    const { url, ticket } = await uploadLink(env, slotAgent.accessToken);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await uploadPackage(url, ticket, body);
+      expect(response.status).toBe(kind === "size" ? 413 : 400);
+      expect(await response.json()).toEqual({ error });
+      await expectEmptyUpload(orm);
+    }
+  },
+);
+
+test("stores the exact archive, its manifest requirements and its uploader", async ({
+  env,
+  slotAgent,
+  orm,
+}) => {
+  const { url, ticket } = await uploadLink(env, slotAgent.accessToken);
+  const response = await uploadPackage(url, ticket, bytes);
+  expect(response.status).toBe(201);
+  const saved = (await response.json()) as { packageId: string };
+  const digest = digestOf(bytes);
+  expect(saved).toEqual({
+    packageId: expect.any(String) as string,
+    module: "acme.fleet",
+    version: "0.1.0",
+    digest,
+  });
+  const rows = await orm.select().from(modulePackages);
+  const ids = await storedFileIds(orm);
+  expect(ids).toHaveLength(1);
+  const connection = await slotAgent.browser.graphql("{myAgentConnection{id}}");
+  const { data } = (await connection.json()) as { data: { myAgentConnection: { id: string } } };
+  expect(rows).toEqual([
+    {
+      id: saved.packageId,
+      module: "acme.fleet",
+      version: "0.1.0",
+      digest,
+      manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+      fileId: ids[0],
+      submittedBy: slotAgent.user.id,
+      viaAgentConnection: data.myAgentConnection.id,
+      submittedAt: expect.any(Date) as Date,
+    },
+  ]);
+  expect((await fileStorage.readFile(orm, ids[0]!))!.content.equals(bytes)).toBe(true);
+});

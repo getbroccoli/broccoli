@@ -22,6 +22,22 @@ export function sandboxJobs({
         return Promise.resolve();
       },
     },
+    "sandboxes.stopIdleRuns": {
+      schedule: { cron: "*/5 * * * *", timeZone: "Europe/London", payload: {} },
+      run: () => sandboxes.stopIdleRuns(PrincipalSecurityContext.system()),
+      onFailed: () => {
+        logger.error("Idle sandbox runs not stopped: every attempt failed");
+        return Promise.resolve();
+      },
+    },
+    "sandboxes.deleteUnusedAgentSandboxes": {
+      schedule: { cron: "0 4 * * *", timeZone: "Europe/London", payload: {} },
+      run: () => sandboxes.deleteUnusedAgentSandboxes(PrincipalSecurityContext.system()),
+      onFailed: () => {
+        logger.error("Unused agent sandboxes not deleted: every attempt failed");
+        return Promise.resolve();
+      },
+    },
     "sandboxes.endLogin": {
       run: ({ sandboxId }) => sandboxes.endLogin(PrincipalSecurityContext.system(), sandboxId),
       onFailed: ({ sandboxId }) => {

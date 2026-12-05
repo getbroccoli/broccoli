@@ -14,7 +14,7 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Sandbox**: a build running on its own database with its own users, opened from live (the instance people work in) to try modules without touching live's data.
 - **Slot**: where a sandbox runs, with its own port on live's host: the agent slot (8082) for agents, later a people slot. One run at a time per slot.
 - **Run**: one time a sandbox runs in a slot, from preparing its database until it ends; a sandbox has many runs and at most one live run.
-- **Candidate**: a module package an agent built in a sandbox and offers for live; it reaches live only once approved.
+- **Candidate**: a module package uploaded to live and run in a sandbox; it reaches live only once approved.
 - **Built-in**: defined in Broccoli's code and changed by its releases; admins may extend it but not remove it, such as the built-in permission profiles. Its opposite is **custom**. Not "system", which means Broccoli acting on its own.
 - **Owner sign-in method**: how the managed owner proves who they are at the accounts service, Google or email; learned from the sign-in ticket. The sign-in page offers only that method.
 - **Account**: one way a user signs in, such as a password (`credential`) or managed sign-in (Better Auth's `account` table). A user can have several.
