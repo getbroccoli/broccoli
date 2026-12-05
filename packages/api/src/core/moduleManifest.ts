@@ -54,6 +54,12 @@ export interface Modules {
   packageWeb: readonly ModulePackageWeb[];
 }
 
+/** A module's package web, which the server serves and names in the web app's shell. */
+export interface ModulePackageWeb {
+  moduleId: string;
+  web: PackageWeb;
+}
+
 /** A loaded module package's browser side, as its archive held it and the loader staged it. */
 export interface PackageWeb {
   /** The package's digest, `sha256:` and its lowercase hex SHA-256. */
@@ -66,12 +72,6 @@ export interface PackageWeb {
   stylesheet?: string;
   /** Every file path under `web/` the loader accepted. */
   files: readonly string[];
-}
-
-/** A module's package web, which the server serves and names in the web app's shell. */
-export interface ModulePackageWeb {
-  moduleId: string;
-  web: PackageWeb;
 }
 
 /**

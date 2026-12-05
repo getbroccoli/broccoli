@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { withPackageWeb } from "./shellMetadata";
+import { withPackageWeb } from "./withPackageWeb";
 
 const hex = "1234abcd".repeat(8);
 const web = {
