@@ -1,6 +1,6 @@
 # QA: sandboxes
 
-A manual check that the self-hosted Compose stack starts a demo sandbox in the agent slot, opens it with a one-time link and cleans up after it. Run it on a fresh project of its own, so its ports and volumes are its own.
+A manual check that the self-hosted Compose stack starts a demo sandbox in the agent slot, opens it with a one-time link and cleans up after it. Run it on a fresh project of its own, so its volumes are its own; it needs host ports 8080 and 8082 free, since the agent slot's links always name 8082.
 
 ## Start the stack
 

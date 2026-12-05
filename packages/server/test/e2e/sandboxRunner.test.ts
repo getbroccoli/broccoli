@@ -86,6 +86,26 @@ test("writes a private run key and starts a ready child with only its run enviro
   expect(await slot.launcher.remaining()).toBeGreaterThan(0);
 });
 
+test("a child that cannot start fails its run and leaves no run folder", async ({
+  live,
+  prepared,
+}) => {
+  const slot = await runnerSlot(live);
+  const folder = join(slot.runsFolder, prepared.runId);
+
+  await slot.start({
+    launcher: {
+      ...slot.launcher,
+      start: () => {
+        throw new Error("spawn refused");
+      },
+    },
+  });
+
+  await waitForRun(live, prepared.runId, "FAILED");
+  await expect.poll(() => exists(folder)).toBe(false);
+});
+
 test("forwards the shell asset bytes and the unselected package's 404 through ingress", async ({
   prepared,
   live,

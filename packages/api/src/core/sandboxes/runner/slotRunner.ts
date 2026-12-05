@@ -75,7 +75,8 @@ export async function startSlotRunner(
     }
     unreachable = false;
     if (response.status === 200) {
-      await writeStatus(statusFile, new Date());
+      // A status that fails to write goes stale, which the health check reports.
+      await writeStatus(statusFile, new Date()).catch(() => {});
     } else {
       logger.warn({ route: request.path, status: response.status }, "Live refused the runner");
     }
@@ -91,6 +92,18 @@ export async function startSlotRunner(
     return leftovers.length;
   };
 
+  /** Writes the run folder and starts the child in it. */
+  const launch = async (run: ClaimedRun, { databaseUrl, sandboxKey }: RunSecrets) => {
+    const folder = await createRunFolder(runsFolder, run.id, sandboxKey, launcher);
+    return launcher.start(
+      childEnvironment(run, { databaseUrl, folder, childPort, extra: options.childCommandEnv }),
+      folder,
+    );
+  };
+
+  const reportFailure = (credential: string, failure: SandboxRunFailure) =>
+    send({ method: "POST", path: "/v1/run/state", credential, body: { state: "FAILED", failure } });
+
   /** Starts the run's child and serves it until the run is revoked, the child exits or the runner halts. */
   const serveRun = async (run: ClaimedRun): Promise<void> => {
     const credential = run.credential;
@@ -98,12 +111,13 @@ export async function startSlotRunner(
     if (secrets?.status !== 200) {
       return;
     }
-    const { databaseUrl, sandboxKey } = secrets.body as { databaseUrl: string; sandboxKey: string };
-    const folder = await createRunFolder(runsFolder, run.id, sandboxKey, launcher);
-    const child = launcher.start(
-      childEnvironment(run, { databaseUrl, folder, childPort, extra: options.childCommandEnv }),
-      folder,
-    );
+    const child = await launch(run, secrets.body as RunSecrets).catch(() => null);
+    if (!child) {
+      logger.warn({ runId: run.id }, "Sandbox child did not start");
+      await reportFailure(credential, "START_FAILED");
+      await killAndRemove(run.id);
+      return;
+    }
     logger.info({ runId: run.id, pid: child.pid }, "Sandbox child started");
     const serving = { ready: false };
     const watched = watchRunEnd(child.exited, halted);
@@ -129,12 +143,7 @@ export async function startSlotRunner(
         "Sandbox child exited",
       );
       if (!wasReady) {
-        await send({
-          method: "POST",
-          path: "/v1/run/state",
-          credential,
-          body: { state: "FAILED", failure: failureOf(exit) },
-        });
+        await reportFailure(credential, failureOf(exit));
       }
     }
     await killAndRemove(run.id);
@@ -192,6 +201,8 @@ export async function startSlotRunner(
     },
   };
 }
+
+type RunSecrets = { databaseUrl: string; sandboxKey: string };
 
 type Send = (request: ControlRequest) => Promise<{ status: number; body: unknown } | null>;
 
@@ -289,13 +300,13 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 function isReady(port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const request = get(
-      { host: "127.0.0.1", port, path: "/readyz", timeout: 2_000 },
+      // A whole-request deadline, so a child that trickles its answer never stalls the runner.
+      { host: "127.0.0.1", port, path: "/readyz", signal: AbortSignal.timeout(2_000) },
       (response) => {
         response.resume();
         resolve(response.statusCode === 200);
       },
     );
-    request.on("timeout", () => request.destroy());
     request.on("error", () => resolve(false));
   });
 }

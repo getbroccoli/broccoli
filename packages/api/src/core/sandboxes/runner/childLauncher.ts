@@ -8,6 +8,22 @@ import type { ClaimedRun } from "../app";
 /** The uid and gid every sandbox child runs as: no passwd entry, no supplementary groups. */
 export const SANDBOX_CHILD_UID = 10001;
 
+/**
+ * Run as the child's uid: a signal to -1 reaches exactly that uid's processes, then its files in
+ * the shared scratch folders go, so nothing passes to the next run. Sticky folders let it remove
+ * only its own.
+ */
+const KILL_AND_WIPE = `
+try { process.kill(-1, "SIGKILL") } catch {}
+const { readdirSync, rmSync } = require("node:fs");
+for (const folder of ["/tmp", "/dev/shm"]) {
+  try {
+    for (const name of readdirSync(folder)) {
+      try { rmSync(folder + "/" + name, { recursive: true, force: true }) } catch {}
+    }
+  } catch {}
+}`;
+
 /** How a child ended: an exit code, or the signal that killed it. */
 export interface ChildExit {
   code: number | null;
@@ -57,8 +73,7 @@ export function uidChildLauncher(command: readonly string[]): ChildLauncher {
       return { pid: child.pid, exited };
     },
     killAll() {
-      // A signal to -1 from the child's own uid reaches exactly that uid's processes.
-      spawnSync(process.execPath, ["-e", "try { process.kill(-1, 'SIGKILL') } catch {}"], {
+      spawnSync(process.execPath, ["-e", KILL_AND_WIPE], {
         ...asChild,
         env: {},
         stdio: "ignore",
@@ -92,6 +107,8 @@ export function childEnvironment(
   }: { databaseUrl: string; folder: string; childPort: number; extra?: Record<string, string> },
 ): Record<string, string> {
   return {
+    // First, so none of them replaces the run's own values.
+    ...extra,
     BROCCOLI_MODE: "sandbox",
     SANDBOX_ID: run.sandboxId,
     SANDBOX_RUN_ID: run.id,
@@ -100,7 +117,6 @@ export function childEnvironment(
     DATABASE_URL: databaseUrl,
     DATA_DIR: folder,
     PORT: String(childPort),
-    ...extra,
   };
 }
 

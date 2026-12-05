@@ -9,8 +9,9 @@ import { AuthCard } from "@/shell";
 export const Route = createFileRoute("/sign-in")({
   component: function SandboxSignIn() {
     const [refused, setRefused] = useState(false);
-    // Survives React's repeated effect in development, which finds the fragment already removed.
-    const redeeming = useRef(false);
+    // The latest ticket being used; it survives React's repeated effect in development, which finds
+    // the fragment already removed.
+    const redeeming = useRef<string | null>(null);
     useEffect(() => {
       const redeem = () => {
         const ticket = ticketFromFragment(window.location.hash);
@@ -20,14 +21,16 @@ export const Route = createFileRoute("/sign-in")({
           if (!redeeming.current) setRefused(true);
           return;
         }
-        redeeming.current = true;
+        redeeming.current = ticket;
         setRefused(false);
         void signInWithTicket(ticket).then((signedIn) => {
+          // A newer link took over; its own answer decides.
+          if (redeeming.current !== ticket) return;
           if (signedIn) {
             // A full load, so the app reads the new session from the start.
             window.location.replace("/");
           } else {
-            redeeming.current = false;
+            redeeming.current = null;
             setRefused(true);
           }
         });

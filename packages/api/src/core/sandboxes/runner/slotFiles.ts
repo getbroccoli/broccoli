@@ -44,9 +44,9 @@ export async function ensureSlotCredential(slotFolder: string, group?: number): 
   try {
     await writeFile(path, randomBytes(32).toString("base64url"), { flag: "wx", mode: 0o600 });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return;
-    throw error;
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
   }
+  // Also on an existing file, which a start stopped before this line left unreadable to live.
   await groupReadable(path, 0o640, group);
 }
 

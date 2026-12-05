@@ -1,3 +1,4 @@
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 import pg from "pg";
@@ -42,7 +43,6 @@ export function createPostgresSandboxDatabases({
     create: (sandboxId, password) =>
       asAdmin(async (client) => {
         const name = sandboxDatabaseName(sandboxId);
-        // Checked first: Postgres logs a failed statement's text, and this one holds the password.
         const role = await client.query("select 1 from pg_roles where rolname = $1", [name]);
         if (role.rowCount === 0) {
           await client.query(createRole(name, password));
@@ -60,7 +60,7 @@ export function createPostgresSandboxDatabases({
       asAdmin(async (client) => {
         const name = sandboxDatabaseName(sandboxId);
         await client.query(
-          `alter role ${quoted(name)} login password ${client.escapeLiteral(password)}`,
+          `alter role ${quoted(name)} login password ${client.escapeLiteral(scramVerifier(password))}`,
         );
       }),
     endLogin: (sandboxId) =>
@@ -107,10 +107,27 @@ const UNDEFINED_OBJECT = "42704";
 
 function createRole(name: string, password: string): string {
   return (
-    `create role ${quoted(name)} login password ${pg.escapeLiteral(password)} ` +
+    `create role ${quoted(name)} login password ${pg.escapeLiteral(scramVerifier(password))} ` +
     "nosuperuser nocreatedb nocreaterole noinherit noreplication nobypassrls " +
     `connection limit ${ROLE_CONNECTION_LIMIT}`
   );
+}
+
+/** PBKDF2 rounds of the verifier, as Postgres itself uses by default. */
+const SCRAM_ITERATIONS = 4096;
+
+/**
+ * The password's SCRAM-SHA-256 verifier, which Postgres stores as it is: a statement Postgres logs,
+ * failed or not, holds no password, and the verifier alone signs nobody in. Passwords are
+ * base64url, so SASLprep leaves them unchanged.
+ */
+function scramVerifier(password: string): string {
+  const salt = randomBytes(16);
+  const salted = pbkdf2Sync(password, salt, SCRAM_ITERATIONS, 32, "sha256");
+  const clientKey = createHmac("sha256", salted).update("Client Key").digest();
+  const storedKey = createHash("sha256").update(clientKey).digest();
+  const serverKey = createHmac("sha256", salted).update("Server Key").digest();
+  return `SCRAM-SHA-256$${SCRAM_ITERATIONS}:${salt.toString("base64")}$${storedKey.toString("base64")}:${serverKey.toString("base64")}`;
 }
 
 function quoted(name: string): string {
