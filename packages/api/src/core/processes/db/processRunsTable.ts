@@ -1,4 +1,4 @@
-import { type SQL, sql } from "drizzle-orm";
+import { inArray, type SQL, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
@@ -20,6 +20,7 @@ import { jsonb } from "@broccoli/sdk/db";
 import {
   ASSIGNEE_NOTES,
   CANCEL_CAUSES,
+  MANUAL_START_CAUSES,
   RUN_STATUSES,
   SKIP_REASONS,
   START_CAUSES,
@@ -51,6 +52,8 @@ export const processRuns = pgTable(
     startedByEmployeeId: uuid("started_by_employee_id"),
     /** No foreign key, as for the subject: a manual run keeps who started it. */
     startedByUserId: text("started_by_user_id"),
+    /** The visitor who started a run at a public link: a hash of their token, never the token. */
+    startedByPublicVisitorId: text("started_by_public_visitor_id"),
     triggerDate: date("trigger_date", { mode: "string" }).$type<CalendarDate>(),
     startKey: text("start_key"),
     triggerEvent: jsonb("trigger_event").$type<TriggerEvent>(),
@@ -81,7 +84,9 @@ export const processRuns = pgTable(
     // A person may run a manual process on one record several times at once.
     uniqueIndex(RUN_IN_PROGRESS_PER_RECORD)
       .on(table.processId, table.recordType, table.recordId)
-      .where(sql`${table.status} = 'in_progress' and ${table.startCause} <> 'started_by_person'`),
+      .where(
+        sql`${table.status} = 'in_progress' and ${table.startCause} not in ('started_by_person', 'started_by_public_visitor')`,
+      ),
     index("process_runs_process_status_idx").on(table.processId, table.status),
     // Whether a record ever had a run of the process, which the daily job asks for each due record.
     index("process_runs_record_idx").on(table.processId, table.recordType, table.recordId),
@@ -92,16 +97,9 @@ export const processRuns = pgTable(
     ),
     check(
       "process_runs_start_cause_known",
-      sql`${table.startCause} in ('started_on_record_date', 'started_by_admin', 'started_on_event', 'started_by_person')`,
+      sql`${table.startCause} in ('started_on_record_date', 'started_by_admin', 'started_on_event', 'started_by_person', 'started_by_public_visitor')`,
     ),
-    check(
-      "process_runs_started_by_user_follows_start_cause",
-      sql`(${table.startCause} = 'started_by_person') = (${table.startedByUserId} is not null)`,
-    ),
-    check(
-      "process_runs_trigger_event_follows_start_cause",
-      sql`(${table.startCause} = 'started_on_event') = (${table.triggerEvent} is not null)`,
-    ),
+    ...starterChecks(table),
     check(
       "process_runs_cancel_cause_known",
       sql`${table.cancelCause} in ('cancelled_because_step_assignee_was_removed', 'cancelled_because_subject_was_removed', 'cancelled_because_record_was_withdrawn', 'cancelled_because_person_left', 'cancelled_because_process_changed')`,
@@ -116,6 +114,29 @@ export const processRuns = pgTable(
     ),
   ],
 );
+
+/** Who started a run follows how it started: a person's user, a public visitor, or an event. */
+function starterChecks(
+  table: Record<
+    "startCause" | "startedByUserId" | "startedByPublicVisitorId" | "triggerEvent",
+    AnyPgColumn
+  >,
+) {
+  return [
+    check(
+      "process_runs_started_by_user_follows_start_cause",
+      sql`(${table.startCause} = 'started_by_person') = (${table.startedByUserId} is not null)`,
+    ),
+    check(
+      "process_runs_started_by_public_visitor_follows_start_cause",
+      sql`(${table.startCause} = 'started_by_public_visitor') = (${table.startedByPublicVisitorId} is not null)`,
+    ),
+    check(
+      "process_runs_trigger_event_follows_start_cause",
+      sql`(${table.startCause} = 'started_on_event') = (${table.triggerEvent} is not null)`,
+    ),
+  ];
+}
 
 /** The index that keeps one run of a process in progress per record. */
 export const RUN_IN_PROGRESS_PER_RECORD = "process_runs_one_in_progress_per_record";
@@ -211,6 +232,11 @@ export function toRunStep({
 /** A step's result as its columns. */
 export function resultColumnsOf({ result }: Pick<RunStep, "result">) {
   return { resultCode: result?.code ?? null, resultComment: result?.comment ?? null };
+}
+
+/** Whether a run was started on a screen, by a signed-in person or a public visitor. */
+export function startedOnScreen(startCause: AnyPgColumn): SQL {
+  return inArray(startCause, [...MANUAL_START_CAUSES]);
 }
 
 /** Whether the run keeps its steps as visits, as a module process's run does from its first store; other runs keep step progress. */

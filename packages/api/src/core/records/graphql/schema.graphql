@@ -60,6 +60,8 @@ enum RecordChangeAuthorKind {
   SETUP_HOLDER
   "The owner's own coding agent during setup."
   EXTERNAL_AGENT
+  "Someone who sent a public process's form without signing in."
+  PUBLIC_VISITOR
 }
 
 "Why a change happened."

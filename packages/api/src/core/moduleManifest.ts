@@ -48,6 +48,8 @@ export interface Modules {
   migrations: readonly MigrationJournal[];
   /** Checks the modules' custom fields against the stored ones once migrated, then serves them. */
   loadCustomFields: () => Promise<void>;
+  /** The public processes' links and routes, for visitors who do not sign in; mounted before the web app. */
+  publicProcesses: express.RequestHandler;
 }
 
 /**

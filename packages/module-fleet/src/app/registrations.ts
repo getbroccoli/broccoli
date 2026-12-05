@@ -15,6 +15,8 @@ declare module "@broccoli/sdk/processes" {
     "acme.fleet.createJob": { reference: string; date?: string; driverId?: string | null };
     /** Sets a job's status, for an author who can read the job. */
     "acme.fleet.setJobStatus": { jobId: string; status: "planned" | "driving" | "done" };
+    /** Stores a service request sent through the public form; its record id goes to later steps. */
+    "acme.fleet.createRequest": { name: string; email: string; details: string };
   }
 }
 
@@ -24,6 +26,8 @@ declare module "@broccoli/sdk/records" {
     "acme.fleet.Truck": true;
     /** A job a driver drives on one day; the record id is the job's. */
     "acme.fleet.Job": true;
+    /** A request for service sent through the public form; the record id is the request's. */
+    "acme.fleet.ServiceRequest": true;
   }
 }
 

@@ -133,6 +133,8 @@ export function authorName(author: HistoryLine["author"], readerId: string): str
       return t("records.history.author.setup");
     case "EXTERNAL_AGENT":
       return t("records.history.author.agent");
+    case "PUBLIC_VISITOR":
+      return t("records.history.author.publicVisitor");
   }
 }
 

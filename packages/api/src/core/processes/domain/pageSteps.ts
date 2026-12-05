@@ -4,7 +4,7 @@ import type {
   PageStepAfter,
   ProcessDeclaration,
 } from "@broccoli/sdk/processes";
-import type { PageSpec } from "@broccoli/web-sdk/pages";
+import { type InputKind, pageInputsOf, type PageSpec } from "@broccoli/web-sdk/pages";
 
 import { stepsOnCycle } from "./processDefinition";
 
@@ -39,10 +39,13 @@ export function bindingsOf(steps: readonly CheckedStep[]): ValueBindings {
 
 export interface CheckedValue {
   path: string;
-  recordType: string;
+  /** The record type whose id it holds; null for a form's input, which holds text. */
+  recordType: string | null;
   selected?: boolean;
   /** Filled by a form's field, which holds nothing until the form loads. */
   form?: boolean;
+  /** Filled by a form's input, of this kind, which a person must fill when it is required. */
+  input?: { kind: InputKind; required: boolean };
 }
 
 /** An action step as startup checked it: its action with params as declared, and the step after it. */
@@ -107,6 +110,8 @@ export function checkedSteps(
     if (tasked.has(step.key) && resultsGiven(page.spec).length === 0) {
       return `step ${step.key}'s page gives none of its results, which its task needs to be done`;
     }
+    const inputs = inputProblem(page.spec);
+    if (inputs) return `step ${step.key} shows page ${step.page}, ${inputs}`;
     const filled = pathsFilled(page.spec);
     // Entries, not assignments, so a value named `__proto__` stays an own property.
     const values: [string, CheckedValue][] = [];
@@ -116,7 +121,7 @@ export function checkedSteps(
         return `step ${step.key} returns value ${name} from ${path}, which no list or form on page ${step.page} fills`;
       }
       if (other) {
-        return `step ${step.key} returns value ${name} from ${path}, which lists of both ${value.recordType} and ${other.recordType} select into`;
+        return `step ${step.key} returns value ${name} from ${path}, which ${value.input || other.input ? "two elements fill" : `lists of both ${value.recordType} and ${other.recordType} select into`}`;
       }
       values.push([name, { path, ...value }]);
     }
@@ -228,15 +233,17 @@ function resultsGiven(spec: PageSpec): { element: string; code: string }[] {
 }
 
 /**
- * What a page's shown list selections and form fields write, by state path, in element order: the
- * record type whose id they hold, a person's for a form's field.
+ * What a page's shown list selections, form fields and inputs write, by state path: the record
+ * type whose id they hold, a person's for a form's field, none for an input.
  */
 function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> {
   const shown = shownKeys(spec);
   const filled = new Map<string, Omit<CheckedValue, "path">[]>();
   const add = (path: string, value: Omit<CheckedValue, "path">) => {
     const values = filled.get(path) ?? [];
-    const same = values.find(({ recordType }) => recordType === value.recordType);
+    const same = value.input
+      ? undefined
+      : values.find((each) => !each.input && each.recordType === value.recordType);
     // A list's selection keeps its read check, whichever element fills the path first.
     if (same) {
       same.selected ||= value.selected;
@@ -252,15 +259,34 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
       });
     }
     if (element.type === "RecordForm") {
-      for (const field of element.props.fields) {
-        add(`${element.props.state.$bindState}/${field}`, {
-          recordType: PERSON_RECORD_TYPE,
-          form: true,
-        });
+      const { fields, state } = element.props;
+      for (const field of fields) {
+        add(`${state.$bindState}/${field}`, { recordType: PERSON_RECORD_TYPE, form: true });
       }
     }
   }
+  for (const { path, kind, required } of pageInputsOf(spec)) {
+    add(path, { recordType: null, input: { kind, required } });
+  }
   return filled;
+}
+
+/**
+ * Why the page's shown inputs cannot hold, worded to follow "page <id>, ": two writing one path,
+ * one inside another's, or a required one a condition may hide, which the page could then never
+ * send. Null when none.
+ */
+function inputProblem(spec: PageSpec): string | null {
+  const inputs = pageInputsOf(spec);
+  const paths = inputs.map(({ path }) => path);
+  const repeated = paths.find((path, index) => paths.indexOf(path) !== index);
+  if (repeated) return `whose two inputs write ${repeated}`;
+  for (const outer of paths) {
+    const inner = paths.find((path) => path.startsWith(`${outer}/`));
+    if (inner) return `whose input at ${inner} lies inside the input at ${outer}`;
+  }
+  const hidden = inputs.find(({ required, mayBeHidden }) => required && mayBeHidden);
+  return hidden ? `whose required input at ${hidden.path} may be hidden` : null;
 }
 
 /** The record type a form's person field holds the id of. */

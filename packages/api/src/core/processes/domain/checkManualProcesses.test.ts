@@ -43,6 +43,65 @@ it("accepts a module without processes or pages", () => {
   expect(() => checkManualProcesses([{ id: "acme.empty", dependsOn: [] }])).not.toThrow();
 });
 
+it("refuses an input whose state path lies inside another input on the same page", () => {
+  const givenName = {
+    type: "InputForm",
+    props: {
+      state: { $bindState: "/request/name" },
+      inputs: [{ name: "first", label: "First name", kind: "text" }],
+    },
+  };
+  expect(() => checkInputs({ contact: nameForm, givenName })).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step board shows page board, whose input at /request/name/first lies inside the input at /request/name.",
+    ),
+  );
+});
+
+it("refuses two shown inputs that write the same path even when the step does not return it", () => {
+  expect(() => checkInputs({ first: nameForm, second: nameForm })).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step board shows page board, whose two inputs write /request/name.",
+    ),
+  );
+});
+
+it.for([
+  { hidden: "form", form: { visible: { $state: "/showForm" } } },
+  { hidden: "parent", parent: { visible: { $state: "/showForm" } } },
+  { hidden: "repeated parent", parent: { repeat: { statePath: "/rows" } } },
+])("refuses a required input when its $hidden may be hidden", ({ form, parent }) => {
+  const section = { type: "Section", props: {}, children: ["form"], ...parent };
+  const elements = { form: { ...requiredNameForm, ...form }, parent: section };
+  expect(() => checkInputs(elements, {}, ["parent"])).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step board shows page board, whose required input at /request/name may be hidden.",
+    ),
+  );
+});
+
+it("accepts a required input when its form sets visible to true", () => {
+  expect(() => checkInputs({ form: { ...requiredNameForm, visible: true } })).not.toThrow();
+});
+
+it("accepts an optional input when its form may be hidden", () => {
+  expect(() =>
+    checkInputs({ form: { ...nameForm, visible: { $state: "/showForm" } } }),
+  ).not.toThrow();
+});
+
+it("refuses a returned path filled by both an input and a list selection", () => {
+  const list = {
+    ...jobList,
+    props: { ...jobList.props, selection: { $bindState: "/request/name" } },
+  };
+  expect(() => checkInputs({ form: nameForm, list }, { name: "/request/name" })).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step board returns value name from /request/name, which two elements fill.",
+    ),
+  );
+});
+
 it("refuses duplicate process keys", () => {
   expect(() => checkManualProcesses([fleet({ processes: [dispatch, dispatch] })])).toThrow(
     new Error("Module acme.fleet: two processes are keyed dispatch."),
@@ -86,7 +145,7 @@ it("refuses duplicate page ids", () => {
 it("requires in-app visibility", () => {
   const process = { ...dispatch, trigger: { ...dispatch.trigger, visibility: [] } };
   expect(() => checkManualProcesses([fleet({ processes: [process] })])).toThrow(
-    new Error("Module acme.fleet: process dispatch must be visible in_app."),
+    new Error("Module acme.fleet: process dispatch must be visible in_app, public or both."),
   );
 });
 
@@ -247,3 +306,35 @@ it("refuses a status field that is not a choice", () => {
     ),
   );
 });
+
+const nameForm = {
+  type: "InputForm",
+  props: {
+    state: { $bindState: "/request" },
+    inputs: [{ name: "name", label: "Name", kind: "text" }],
+  },
+};
+
+const requiredNameForm = {
+  ...nameForm,
+  props: { ...nameForm.props, inputs: [{ ...nameForm.props.inputs[0], required: true }] },
+};
+
+function checkInputs(
+  elements: Record<string, unknown>,
+  values: Record<string, string> = {},
+  children = Object.keys(elements),
+) {
+  const page = {
+    ...board(),
+    spec: {
+      root: "section",
+      elements: { section: { type: "Section", props: {}, children }, ...elements },
+    },
+  };
+  const process = {
+    ...dispatch,
+    steps: [{ kind: "page", key: "board", page: "board", values }] as const,
+  };
+  return checkManualProcesses([fleet({ pages: [page], processes: [process] })]);
+}

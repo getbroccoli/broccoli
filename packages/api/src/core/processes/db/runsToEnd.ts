@@ -1,9 +1,9 @@
 import { and, eq, isNotNull, isNull, lt, max } from "drizzle-orm";
 import { anyOf, type Orm } from "@broccoli/sdk/db";
 
-import { processRuns, runVisits } from "./processRunsTable";
+import { processRuns, runVisits, startedOnScreen } from "./processRunsTable";
 
-// The stored runs a person left or let go idle, which their checks end.
+// The stored runs a person left, or a person or a public visitor let go idle, which their checks end.
 
 /** A run that may end, with the task its open visit waits for, if any. */
 export interface RunToEnd {
@@ -11,7 +11,7 @@ export interface RunToEnd {
   taskId: string | null;
 }
 
-/** The runs a person started, in progress, whose latest visit is older than `before`; among these when given. */
+/** The runs a person or a public visitor started, in progress, whose latest visit is older than `before`; among these when given. */
 export async function idleRunIds(
   orm: Orm,
   before: Date,
@@ -23,7 +23,7 @@ export async function idleRunIds(
     .innerJoin(runVisits, eq(runVisits.runId, processRuns.id))
     .where(
       and(
-        eq(processRuns.startCause, "started_by_person"),
+        startedOnScreen(processRuns.startCause),
         eq(processRuns.status, "in_progress"),
         among && anyOf(processRuns.id, among),
       ),

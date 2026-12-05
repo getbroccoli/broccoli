@@ -87,11 +87,24 @@ Changing a job's driver gives the new driver a Journey task, whose page they ans
 
 - [ ] Opening `/apps/acme.fleet/dispatch` signed out shows the sign-in page; signing in returns to the board, full screen.
 
+## A public form, signed out
+
+Fleet's service request is public at `/f/acme.fleet/service-request`. Use a private window, signed out.
+
+- [ ] The page shows the company's name and logo (Broccoli's sprout when it has none), no "Back to Broccoli" and no menu; its heading "Request a service", the intro text, then the "Your name", "Email" and "What do you need?" inputs and Send.
+- [ ] In the network panel, opening or reloading the link makes one `POST …/screen-runs` and no `/api/graphql` request, also in a tab signed in as Ben; the logo loads from `/api/public-processes/acme.fleet/service-request/logo/<id>`.
+- [ ] Send with "Your name" empty: the browser names that field and focuses it, the network panel shows no result `POST`, and no count changes. With all filled, Send shows "Sent" and the counts show one more run and one more service request (`select count(*) from fleet_service_requests`); the request's history line names "A visitor to a public form" as author.
+- [ ] Opening the link and leaving changes no count.
+- [ ] In a fresh minute, the 31st start or send from one address (count every `POST …/screen-runs` and result in the network panel; logo reads do not count; reload the page quickly, or `curl -X POST` the start) shows "Too many tries just now. Wait a minute, then try again." (the start answers 429); another address still opens it.
+- [ ] Signed in as Ben in another tab, the link still shows the public form without his menu or name, and his menu has no service request.
+- [ ] At 390 px, the inputs and Send span the page's width and nothing overflows.
+- [ ] Against the composed server (`pnpm build`, then the API serving the built web app; `pnpm dev` serves `/f/…` from Vite, without the frame policy): the link's document has `Content-Security-Policy: frame-ancestors https://acme.example`, any other `/f/…` path has `frame-ancestors 'none'`, and `/apps/acme.fleet/dispatch` has none from this feature. A page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.fleet/service-request">`) shows the browser's refusal, as only `https://acme.example` may frame it.
+
 ## Without the fleet
 
-- [ ] With the fleet removed from `optionalModules` again, the menu has no Dispatch and `/apps/acme.fleet/dispatch` shows Page not found.
+- [ ] With the fleet removed from `optionalModules` again, the menu has no Dispatch, and `/apps/acme.fleet/dispatch` and `/f/acme.fleet/service-request` show Page not found.
 
 ## Afterwards
 
-- [ ] The counts from setup changed only by the reassignments and journeys above: their runs, tasks, the new tasks' notices and history lines.
-- [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, "Screen run refused" with `outcome` and, for a known process, its module and process ids, "Event process run checked" with the event, record and its `outcome`, and "Task page result given" and "Task page result refused" with task, run and visit ids, never the text of the link or a person's name.
+- [ ] The counts from setup changed only by the reassignments and journeys above, their runs, tasks, the new tasks' notices and history lines, and by the public service request: its run and its history line, and no task.
+- [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, "Screen run refused" with `outcome` and, for a known process, its module and process ids, "Event process run checked" with the event, record and its `outcome`, and "Task page result given" and "Task page result refused" with task, run and visit ids, never the text of the link or a person's name. Public requests log only process ids and visitor ids: "Public process request rate limited" with `count`, "Public result refused as spam", never a form's values or a token.

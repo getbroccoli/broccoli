@@ -8,6 +8,28 @@ import { VisibilityCondition } from '@json-render/core';
 import { z } from 'zod';
 
 // @public
+const INPUT_KINDS: readonly ["text", "email", "long_text"];
+
+// @public
+export type InputFormProps = z.infer<(typeof PAGE_CATALOG)["InputForm"]["props"]>;
+
+// @public
+export type InputKind = (typeof INPUT_KINDS)[number];
+
+// @public
+export function inputStateOf(spec: PageSpec, state: unknown): Record<string, unknown>;
+
+// @public
+export function longestInputStateOf(spec: PageSpec, fill: string): Record<string, unknown>;
+
+// @public
+export const MAX_INPUT_LENGTHS: {
+    readonly text: 200;
+    readonly email: 254;
+    readonly long_text: 4000;
+};
+
+// @public
 export const PAGE_ACTIONS: {
     readonly result: z.ZodObject<{
         code: z.ZodString;
@@ -151,6 +173,26 @@ export const PAGE_CATALOG: {
         readonly events: readonly [];
         readonly description: "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.";
     };
+    readonly InputForm: {
+        readonly props: z.ZodObject<{
+            inputs: z.ZodArray<z.ZodObject<{
+                name: z.ZodString;
+                label: z.ZodString;
+                kind: z.ZodEnum<{
+                    text: "text";
+                    email: "email";
+                    long_text: "long_text";
+                }>;
+                required: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
+            state: z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "Text, email and long text `inputs` that read no record, each writing `<state>/<name>`; it saves nothing, a step's action does.";
+    };
     readonly TaskList: {
         readonly props: z.ZodObject<{}, z.core.$strict>;
         readonly takesChildren: false;
@@ -216,6 +258,20 @@ export type PageElement = {
         type: Component;
         props: PagePropsOf<Component>;
     }; }[PageComponent];
+
+// @public
+export interface PageInput {
+    // (undocumented)
+    kind: InputKind;
+    mayBeHidden: boolean;
+    // (undocumented)
+    path: string;
+    // (undocumented)
+    required: boolean;
+}
+
+// @public
+export function pageInputsOf(input: PageSpec): PageInput[];
 
 // @public
 export type PagePropsOf<Component extends PageComponent> = z.infer<(typeof PAGE_CATALOG)[Component]["props"]>;

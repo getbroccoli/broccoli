@@ -5,13 +5,30 @@ import { isActionStep } from "./pageSteps";
 import type {
   GivenResult,
   PlannedChange,
-  PlannedResult,
+  ResultOutcome,
   ScreenRun,
   ScreenRunsDependencies,
-  ScreenRunStarter,
   StoredVisit,
   Visit,
 } from "./screenRuns";
+import type { ScreenRunStarter } from "./screenRunOwners";
+
+/** What a result for a run's open visit does: refused, a move in memory, or a change to store. */
+export type PlannedResult =
+  | Exclude<
+      ResultOutcome,
+      {
+        outcome:
+          | "visit_opened"
+          | "screen_run_ended"
+          | "screen_run_not_found"
+          | "visit_not_open"
+          | "visit_saving"
+          | "save_limit_reached";
+      }
+    >
+  | { outcome: "ends_unstored" }
+  | { outcome: "moves_unstored"; values: StepValues; retainedBytes: number; next: CheckedPageStep };
 
 /** Most visits one screen run keeps, bounding the memory of a run someone keeps going back and forth in. */
 const MAX_VISITS_PER_SCREEN_RUN = 1000;

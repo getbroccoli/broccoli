@@ -14,7 +14,8 @@ export async function readableIds(
   recordType: string,
   ids: readonly string[],
 ): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
+  // A public visitor reads no record, not even one their own run created: their pages show none.
+  if (ids.length === 0 || ctx.publicVisitor) return new Set();
   const registration = registry[recordType as RecordType];
   // A type that reads its own records, as tasks do, answers for them itself.
   if (registration && "readableIds" in registration) return registration.readableIds(ctx, ids);
@@ -32,6 +33,7 @@ export async function readableIds(
 /**
  * The page's state with each selection, and the run's subject of `subjectRecordType`, the viewer
  * cannot read now cleared: earlier pages may be someone else's, or their access may have changed.
+ * A public visitor's holds only what their inputs took, never a record's id.
  */
 export async function readableState(
   ctx: SecurityContext,
@@ -46,13 +48,27 @@ export async function readableState(
     subjectRecordType !== null &&
     (await readableIds(ctx, registry, subjectRecordType, [subject])).has(subject);
   const entries = Object.entries(state.steps).map(([stepKey, { values }]) => ({ stepKey, values }));
-  const readable = await readableValues(ctx, registry, bindings, entries);
+  const shown = ctx.publicVisitor ? typedValues(bindings, entries) : entries;
+  const readable = await readableValues(ctx, registry, bindings, shown);
   return {
     ...state,
     run: { ...state.run, subject: subjectShown ? subject : null },
     steps: Object.fromEntries(readable.map(({ stepKey, values }) => [stepKey, { values }])),
   };
 }
+
+/** Each entry's values its step's inputs took, alone; an entry with none is left out. */
+function typedValues(bindings: ValueBindings, entries: readonly StepEntry[]): StepEntry[] {
+  return entries.flatMap(({ stepKey, values }) => {
+    const bound = Object.hasOwn(bindings, stepKey) ? bindings[stepKey]! : {};
+    const typed = Object.entries(values).filter(
+      ([name]) => Object.hasOwn(bound, name) && bound[name]!.input,
+    );
+    return typed.length > 0 ? [{ stepKey, values: Object.fromEntries(typed) }] : [];
+  });
+}
+
+type StepEntry = { stepKey: string; values: StepValues };
 
 /**
  * A stored run's visits as the viewer may see them: each selection they cannot read now cleared,
@@ -79,7 +95,8 @@ async function readableValues<V extends { stepKey: string; values: StepValues }>
     const bound = Object.hasOwn(bindings, stepKey) ? bindings[stepKey]! : {};
     return Object.entries(values).flatMap(([name, id]) => {
       const value = Object.hasOwn(bound, name) ? bound[name]! : null;
-      return value?.selected && id ? [{ index, name, recordType: value.recordType, id }] : [];
+      const recordType = value?.selected && value.recordType;
+      return recordType && id ? [{ index, name, recordType, id }] : [];
     });
   });
   const readable = new Map<string, Set<string>>();

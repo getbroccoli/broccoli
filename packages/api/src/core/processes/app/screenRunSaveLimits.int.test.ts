@@ -72,7 +72,7 @@ test.for(["terminal", "continuing"] as const)(
   },
 );
 
-test.for(["a screen answer", "a task answer", "an assigned start"] as const)(
+test.for(["a screen run start", "a task answer", "an assigned start"] as const)(
   "asks the person to retry %s when twenty saves are pending",
   async (operation, { orm, seed, transact }) => {
     const person = await screenRunPerson(orm, seed);
@@ -146,8 +146,7 @@ test.for(["a screen answer", "a task answer", "an assigned start"] as const)(
           }),
         ).rejects.toMatchObject(refusal);
       } else {
-        const { id } = await run.start();
-        await expect(run.answer(id, 1, "save")).rejects.toMatchObject(refusal);
+        await expect(run.start()).rejects.toMatchObject(refusal);
       }
     } finally {
       release.resolve();

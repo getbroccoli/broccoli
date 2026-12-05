@@ -3,6 +3,7 @@ import { parseCalendarDate } from "@broccoli/sdk/dates";
 import type {
   EventProcessTrigger,
   ManualLayout,
+  ManualVisibility,
   PageDeclaration,
   ProcessActionRegistration,
   ProcessDeclaration,
@@ -29,6 +30,7 @@ import { actionProblem } from "./actionParams";
 import type { TriggeringEvents } from "./eventTrigger";
 import { assigneeProblem, triggerProblem } from "./processTriggerChecks";
 import { conditionWithToday, usesToday } from "./withToday";
+import { type PublicLink, publicLinkOf, publicPagesProblem } from "./publicProcesses";
 
 export type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./pageSteps";
 
@@ -42,7 +44,7 @@ export interface ManualProcessModule {
 }
 
 /** A module's process as checked at startup, with its steps' pages parsed. */
-export interface CheckedManualProcess {
+export interface CheckedManualProcess extends PublicLink {
   moduleId: string;
   key: string;
   /** The event that starts it, for a process started on an event; null for one a person starts. */
@@ -51,6 +53,8 @@ export interface CheckedManualProcess {
   layout: ManualLayout;
   /** The record type a link may name as its subject; null when a link may name none. */
   subjectRecordType: string | null;
+  /** Where people start it; none for a process started on an event. */
+  visibility: readonly ManualVisibility[];
   /** The first, a page step, shows when the process opens. */
   steps: CheckedStep[];
   /** The declaration as the module wrote it, which a run stores as its definition. */
@@ -101,6 +105,8 @@ export function checkManualProcesses(
     return (module.processes ?? []).map((declaration) => {
       const checked = checkedSteps(declaration.steps, pages);
       if (typeof checked === "string") throw refuse(`process ${declaration.key} ${checked}`);
+      const publicProblem = publicPagesProblem(declaration, pages);
+      if (publicProblem) throw refuse(`process ${declaration.key} ${publicProblem}`);
       return checkedProcessOf(module.id, declaration, checked);
     });
   });
@@ -129,6 +135,8 @@ function checkedProcessOf(
     menu: (manual && trigger.menu) || null,
     layout: trigger.layout ?? "with_navigation",
     subjectRecordType: subject?.recordType ?? null,
+    visibility: manual ? trigger.visibility : [],
+    ...publicLinkOf(manual ? trigger : {}),
     steps,
     declaration,
   };

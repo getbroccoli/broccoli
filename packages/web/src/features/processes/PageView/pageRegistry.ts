@@ -2,6 +2,7 @@ import type { ComponentRegistry } from "@json-render/react";
 
 import { ButtonPart } from "./ButtonPart";
 import { FieldPart } from "./FieldPart";
+import { InputFormPart } from "./InputFormPart";
 import { PagePart } from "./PagePart";
 import { RecordDetailPart } from "./RecordDetailPart";
 import { RecordFormPart } from "./RecordFormPart";
@@ -21,6 +22,7 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   Field: FieldPart,
   Status: StatusPart,
   RecordForm: RecordFormPart,
+  InputForm: InputFormPart,
   TaskList: TaskListPart,
   Button: ButtonPart,
 };

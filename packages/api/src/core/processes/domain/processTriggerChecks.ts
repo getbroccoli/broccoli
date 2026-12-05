@@ -10,6 +10,7 @@ import type {
 import { fieldsOfRule } from "./assigneeRule";
 import { assigneeRuleSchema } from "./definitionSchema";
 import type { TriggeringEvents } from "./eventTrigger";
+import { publicLinkProblem } from "./publicProcesses";
 
 // Startup's checks of what starts a module process and who its pages go to.
 
@@ -35,7 +36,8 @@ function isEventProcess(process: ProcessDeclaration): process is EventProcessDec
 }
 
 function manualTriggerProblem(trigger: ManualTrigger): string | null {
-  if (!trigger.visibility.includes("in_app")) return "must be visible in_app";
+  const linkProblem = publicLinkProblem(trigger);
+  if (linkProblem) return linkProblem;
   if (trigger.layout !== undefined && !Object.hasOwn(LAYOUTS, trigger.layout)) {
     return `has layout ${trigger.layout}, which is not ${Object.keys(LAYOUTS).join(" or ")}`;
   }

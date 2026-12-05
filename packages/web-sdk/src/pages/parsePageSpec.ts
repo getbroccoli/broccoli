@@ -173,7 +173,7 @@ function writtenPaths(element: PageElement): string[] {
   const selection =
     element.type === "RecordList"
       ? element.props.selection?.$bindState
-      : element.type === "RecordForm"
+      : element.type === "RecordForm" || element.type === "InputForm"
         ? element.props.state.$bindState
         : undefined;
   const actionPaths = Object.values(element.on ?? {}).flatMap(({ action, params }) =>

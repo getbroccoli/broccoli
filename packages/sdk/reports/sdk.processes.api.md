@@ -71,6 +71,7 @@ export interface ManualProcessDeclaration {
 
 // @public
 export interface ManualTrigger {
+    embedFrom?: readonly string[];
     // (undocumented)
     kind: "manual";
     layout?: ManualLayout;
@@ -78,12 +79,16 @@ export interface ManualTrigger {
         label: string;
         position: number;
     };
+    publicLimits?: {
+        requestsPerAddressPerMinute?: number;
+        requestsPerProcessPerMinute?: number;
+    };
     // (undocumented)
     visibility: readonly ManualVisibility[];
 }
 
 // @public
-export type ManualVisibility = "in_app";
+export type ManualVisibility = "in_app" | "public";
 
 // @public
 export interface PageDeclaration {

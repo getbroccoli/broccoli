@@ -17,11 +17,15 @@ import type { EmployeeDirectory } from "./employeeDirectory";
 import type {
   ProfileDefinitions,
   RecordAccess,
+  PublicVisitor,
   SecurityContext,
   SignedInUser,
 } from "./securityContext";
 
-/** The security context of a user, the setup holder, the owner's external agent or Broccoli itself. */
+/**
+ * The security context of a user, the setup holder, the owner's external agent, a public visitor or
+ * Broccoli itself.
+ */
 export class PrincipalSecurityContext implements SecurityContext {
   private constructor(
     readonly user: Readonly<SignedInUser> | null,
@@ -31,6 +35,7 @@ export class PrincipalSecurityContext implements SecurityContext {
     private readonly profiles: ProfileDefinitions = PERMISSION_PROFILES,
     readonly agentConnection: Readonly<AgentConnectionOfCall> | null = null,
     readonly actor: Readonly<SignedInUser> | null = null,
+    readonly publicVisitor: Readonly<PublicVisitor> | null = null,
   ) {
     this.subjects = new ScopeResolver(user?.employeeId ?? null, directory);
   }
@@ -89,13 +94,19 @@ export class PrincipalSecurityContext implements SecurityContext {
     return new PrincipalSecurityContext(null, false, sessionId);
   }
 
+  /** A public process's visitor, by the id the server derived from their secret; built by the public routes. */
+  static publicVisitor(visitor: PublicVisitor): SecurityContext {
+    return new PrincipalSecurityContext(null, false, null, null, undefined, null, null, visitor);
+  }
+
   /** Broccoli acting on its own: setup, sign-in, init and event handlers. */
   static system(): SecurityContext {
     return new PrincipalSecurityContext(null, false);
   }
 
   get isSystem(): boolean {
-    return this.user === null && !this.isSetupHolder && this.externalAgentSessionId === null;
+    const principal = this.user ?? this.externalAgentSessionId ?? this.publicVisitor;
+    return principal === null && !this.isSetupHolder;
   }
 
   can(operation: Operation): boolean {

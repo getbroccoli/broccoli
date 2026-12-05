@@ -316,6 +316,13 @@
       "when": 1796424975507,
       "tag": "0044_process_run_visit_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796429181275,
+      "tag": "0045_public_visitor_runs",
+      "breakpoints": true
     }
   ]
 }

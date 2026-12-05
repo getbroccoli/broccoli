@@ -23,6 +23,7 @@ export const recordsEn = {
   "records.history.author.broccoli": "Broccoli",
   "records.history.author.setup": "Setup",
   "records.history.author.agent": "Your agent",
+  "records.history.author.publicVisitor": "A visitor to a public form",
   "records.history.cause.import": "Import",
   "records.history.cause.demo": "Demo",
   "records.history.cause.inviteSent": "Invited",

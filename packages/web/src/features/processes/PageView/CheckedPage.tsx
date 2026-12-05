@@ -1,5 +1,5 @@
 import { createStateStore, JSONUIProvider, Renderer } from "@json-render/react";
-import { parsePageSpec } from "@broccoli/web-sdk/pages";
+import { type PageSpec, parsePageSpec } from "@broccoli/web-sdk/pages";
 import { useEffect, useRef, useState } from "react";
 
 import { PAGE_REGISTRY } from "./pageRegistry";
@@ -9,7 +9,7 @@ type Props = {
   spec: unknown;
   state: unknown;
   focusHeading: boolean;
-  onResult: (result: string, state: unknown) => void;
+  onResult: (result: string, state: unknown, spec: PageSpec) => void;
 };
 
 /** The page drawn from its spec, read first; a spec the catalog refuses throws a `PageSpecRefusal`. */
@@ -33,7 +33,9 @@ export function CheckedPage({ spec, state, focusHeading, onResult }: Props) {
       <JSONUIProvider
         registry={PAGE_REGISTRY}
         store={store}
-        handlers={{ result: ({ code }) => onResult(String(code), store.getSnapshot()) }}
+        handlers={{
+          result: ({ code }) => onResult(String(code), store.getSnapshot(), parsed.spec),
+        }}
       >
         <Renderer spec={parsed.spec} registry={PAGE_REGISTRY} />
       </JSONUIProvider>

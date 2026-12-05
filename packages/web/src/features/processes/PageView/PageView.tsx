@@ -1,3 +1,5 @@
+import type { PageSpec } from "@broccoli/web-sdk/pages";
+
 import { CheckedPage } from "./CheckedPage";
 import { PageFailureBoundary, type PageIds } from "./PageFailureBoundary";
 
@@ -8,8 +10,8 @@ type Props = {
   state: unknown;
   /** Moves focus to the page's heading once it shows, as after moving on from another page. */
   focusHeading: boolean;
-  /** Gives the step a result, with the page's state at that moment. */
-  onResult: (result: string, state: unknown) => void;
+  /** Gives the step a result, with the page's state at that moment and the spec it was read as. */
+  onResult: (result: string, state: unknown, spec: PageSpec) => void;
   ids: PageIds;
 };
 

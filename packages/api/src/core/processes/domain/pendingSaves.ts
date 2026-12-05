@@ -1,19 +1,19 @@
-/** The saves each person has on their way, up to `max` at a time. */
-export function createPendingSaves(max: number) {
-  const pendingByUser = new Map<string, number>();
+/** Work on its way by the key it counts against: a person's saves, or public requests. */
+export function createPendingSaves() {
+  const pendingByKey = new Map<string, number>();
   return {
-    /** Counts one more of the user's saves; false when they have too many on their way. */
-    hold(userId: string): boolean {
-      const pending = pendingByUser.get(userId) ?? 0;
+    /** Counts one more against the key; false when it has `max` on their way. */
+    hold(key: string, max: number): boolean {
+      const pending = pendingByKey.get(key) ?? 0;
       if (pending >= max) return false;
-      pendingByUser.set(userId, pending + 1);
+      pendingByKey.set(key, pending + 1);
       return true;
     },
-    /** One fewer save on its way for the user. */
-    settle(userId: string): void {
-      const left = pendingByUser.get(userId)! - 1;
-      if (left === 0) pendingByUser.delete(userId);
-      else pendingByUser.set(userId, left);
+    /** One fewer on its way for the key. */
+    settle(key: string): void {
+      const left = pendingByKey.get(key)! - 1;
+      if (left === 0) pendingByKey.delete(key);
+      else pendingByKey.set(key, left);
     },
   };
 }

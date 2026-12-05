@@ -5,7 +5,7 @@ import type { ProcessDeclaration } from "@broccoli/sdk/processes";
 
 import type { CancelCause, RunStatus, TriggerEvent, ValueBindings } from "../domain";
 import { processes, processVersions } from "./processesTable";
-import { keepsVisits, processRuns, runVisits } from "./processRunsTable";
+import { keepsVisits, processRuns, runVisits, startedOnScreen } from "./processRunsTable";
 import { idleRunIds, openTasksOf, type RunToEnd } from "./runsToEnd";
 
 export type { RunToEnd } from "./runsToEnd";
@@ -41,11 +41,11 @@ export interface ManualRunRepository {
   ): Promise<void>;
   finishRun(id: string, at: Date): Promise<void>;
   /**
-   * The runs among these a person started that are in progress, locked until the transaction ends,
+   * The runs among these started on a screen that are in progress, locked until the transaction ends,
    * each with its open visit's task read after any save that held the run.
    */
   lockLeftRuns(ids: readonly string[]): Promise<RunToEnd[]>;
-  /** Cancels the runs among these a person started that are in progress; returns their ids. */
+  /** Cancels the runs among these started on a screen that are in progress; returns their ids. */
   cancelRuns(
     ids: readonly string[],
     at: Date,
@@ -54,7 +54,7 @@ export interface ManualRunRepository {
   ): Promise<string[]>;
   /** Cancels the run if in progress, whatever its open visit waits for. */
   cancelRun(id: string, at: Date, cause: CancelCause, reason: string): Promise<void>;
-  /** The runs a person started, in progress, whose latest visit is older than `before`, unlocked. */
+  /** The runs a person or a public visitor started, in progress, whose latest visit is older than `before`, unlocked. */
   findIdleRuns(before: Date): Promise<RunToEnd[]>;
   /**
    * As `lockLeftRuns`, those among these runs still idle since `before` once locked, so a save that
@@ -68,7 +68,7 @@ export interface ManualRunRepository {
   readRun(id: string, startedByUserId: string | null): Promise<StoredManualRun | null>;
 }
 
-/** A run a person started, or one an event started about its record, which has no person. */
+/** A run a person or a public visitor started, or one an event started about its record, which has no person. */
 export type NewManualRun = {
   id: string;
   processId: string;
@@ -81,6 +81,7 @@ export type NewManualRun = {
   startDay: string;
 } & (
   | { startedByUserId: string; startedByEmployeeId: string | null }
+  | { startCause: "started_by_public_visitor"; startedByPublicVisitorId: string }
   | { triggerEvent: TriggerEvent; startKey: string }
 );
 
@@ -181,8 +182,9 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
 
     async insertRun(run) {
       await orm.insert(processRuns).values({
-        ...run,
         startCause: "triggerEvent" in run ? "started_on_event" : "started_by_person",
+        // A visitor's run names its start cause itself.
+        ...run,
         startDay: run.startDay as never,
         status: "in_progress",
       });
@@ -258,7 +260,7 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
         .where(
           and(
             anyOf(processRuns.id, ids),
-            eq(processRuns.startCause, "started_by_person"),
+            startedOnScreen(processRuns.startCause),
             eq(processRuns.status, "in_progress"),
           ),
         )
@@ -303,7 +305,7 @@ export function manualRunRepository(db: Orm | Tx): ManualRunRepository {
         .where(
           and(
             anyOf(processRuns.id, ids),
-            eq(processRuns.startCause, "started_by_person"),
+            startedOnScreen(processRuns.startCause),
             eq(processRuns.status, "in_progress"),
           ),
         )

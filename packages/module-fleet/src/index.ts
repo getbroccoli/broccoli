@@ -14,6 +14,9 @@ import {
   journeyProcess,
   jobRecordType,
   reassignPage,
+  serviceRequestActions,
+  serviceRequestPage,
+  serviceRequestProcess,
   setJobStatus,
   truckRecordType,
 } from "./app";
@@ -49,13 +52,14 @@ export const fleetModule = defineModule({
     },
     permissions: FLEET_PERMISSIONS,
     parts: { reset: fleetReset(records) },
-    processes: [dispatchProcess, journeyProcess],
+    processes: [dispatchProcess, journeyProcess, serviceRequestProcess],
     processActions: {
       ...jobActions(employees, records),
       "acme.fleet.setJobStatus": setJobStatus(records),
+      ...serviceRequestActions(records),
     },
     triggeringEvents: { "acme.fleet.job_updated": jobUpdated },
-    pages: [boardPage, jobPage, reassignPage, journeyPage],
+    pages: [boardPage, jobPage, reassignPage, journeyPage, serviceRequestPage],
   }),
 });
 

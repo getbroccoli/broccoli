@@ -10,6 +10,8 @@ import {
   type CheckedStep,
   createScreenRuns,
   handOffAtStart,
+  ownerOf,
+  type ScreenRunStarter,
 } from "../domain";
 import type {
   ManualProcess,
@@ -136,9 +138,9 @@ export function createManualProcessService(
       return menuOrder;
     },
     startScreenRun: async (ctx, start) => {
-      const userId = signedInUserId(ctx);
+      const starter = starterOf(ctx);
       const found = byId.get(`${start.moduleId}/${start.processKey}`);
-      const process = found?.eventTrigger ? undefined : found;
+      const process = found && opens(starter, found, start) ? found : undefined;
       const subject = process && (await readableSubject(ctx, process, start.recordId, recordTypes));
       if (!process || subject === undefined) {
         // Only ids the build declares: the caller's own text stays out of the logs.
@@ -149,19 +151,20 @@ export function createManualProcessService(
         );
         throw new ApplicationError("NOT_FOUND", "There is no such process.");
       }
-      const starter = { userId, employeeId: signedInUser(ctx).employeeId };
       const subjectId = subject?.recordId ?? null;
       const logged = {
         moduleId: process.moduleId,
         processKey: process.key,
-        userId,
+        ...("publicVisitor" in starter
+          ? { visitorId: starter.publicVisitor.visitorId }
+          : { userId: starter.userId }),
         recordType: subject?.recordType,
       };
       if ((process.steps[0] as CheckedPageStep).assignee) {
         // Its first page goes to someone as a task: the run is stored at once, and no screen opens.
         const id = newId();
         const change = handOffAtStart(id, starter, process.steps, subjectId);
-        const { nextTask } = await countedSave({ screenRuns, logger }, userId, () =>
+        const { nextTask } = await countedSave({ screenRuns, logger }, ownerOf(starter), () =>
           store.storeChange(ctx, process, change),
         ).catch((error: unknown) => {
           const outcome = error instanceof ApplicationError ? error.code : "failed";
@@ -183,7 +186,7 @@ export function createManualProcessService(
       return { screenRun: await opened(ctx, visit), endedScreenRunId: null, nextTaskId: null };
     },
     submitScreenRunResult: async (ctx, { screenRunId, visit, result, state }) => {
-      const given = screenRuns.giveResult(signedInUserId(ctx), screenRunId, {
+      const given = screenRuns.giveResult(ownerOf(starterOf(ctx)), screenRunId, {
         visit,
         result,
         state,
@@ -247,7 +250,7 @@ export function createManualProcessService(
       return { ...RESUMED, screenRun: await opened(ctx, visit) };
     },
     closeScreenRun: async (ctx, id) => {
-      await changes.close(signedInUserId(ctx), id);
+      await changes.close(ownerOf(starterOf(ctx)), id);
       return { closedScreenRunId: id };
     },
     readManualProcessRun: async (ctx, id) => {
@@ -274,10 +277,10 @@ const RESUMED: ScreenRunResume = {
   endedScreenRunId: null,
 };
 
-/** The processes people start, as the menu and links show them; events start the others. */
+/** The processes people start in the app, as the menu and links show them; events and public links start the others. */
 function menuOf(processes: readonly CheckedManualProcess[]): ManualProcess[] {
   return processes
-    .filter(({ eventTrigger }) => !eventTrigger)
+    .filter(({ visibility }) => visibility.includes("in_app"))
     .sort(byMenuPosition)
     .map(manualProcessOf);
 }
@@ -295,6 +298,30 @@ function signedInUserId(ctx: SecurityContext): string {
 function signedInUser(ctx: SecurityContext): SignedInUser {
   if (!ctx.user) throw new ApplicationError("FORBIDDEN", "Only signed-in people open processes.");
   return ctx.user;
+}
+
+/** Who opens or answers a screen run: the signed-in person, or the visitor at a public link. */
+function starterOf(ctx: SecurityContext): ScreenRunStarter {
+  if (ctx.publicVisitor) return { publicVisitor: ctx.publicVisitor };
+  const { userId, employeeId } = signedInUser(ctx);
+  return { userId, employeeId };
+}
+
+/**
+ * Whether the starter may open the process: a signed-in person one visible in the app, a visitor
+ * only the public process their link is for, without a record.
+ */
+function opens(
+  starter: ScreenRunStarter,
+  process: CheckedManualProcess,
+  { recordId }: ScreenRunStart,
+): boolean {
+  if (!("publicVisitor" in starter)) return process.visibility.includes("in_app");
+  return (
+    process.visibility.includes("public") &&
+    starter.publicVisitor.processId === idOf(process) &&
+    recordId === null
+  );
 }
 
 /**
