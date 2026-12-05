@@ -345,4 +345,4 @@ The web app refuses a web entry the same way at its start:
 
 - Its id is unique: "The web module `<id>` is defined twice"
 - Its `webSdkRange` includes this web SDK: "The web module `<id>` was built for web SDK `<range>`, but this app has web SDK `<version>`."
-- A package's web entry exports the web module of the package's id: "The module package `<id>` has no web module of that id."
+- A package's web entry exports a valid web module of the package's id: "The module package `<id>` has no valid web module of that id."
