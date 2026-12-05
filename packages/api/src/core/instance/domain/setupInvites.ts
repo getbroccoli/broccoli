@@ -7,6 +7,11 @@ export type SetupInviteAudience = (typeof SETUP_INVITE_AUDIENCES)[number];
 export interface SetupChoices {
   /** The import employee the owner is, whose employee their user is linked to; null for none. */
   ownerEmployeeKey: string | null;
+  /**
+   * The name the owner gave to become the first employee when the approved import has no people;
+   * null otherwise, as when they are already one of the import's people.
+   */
+  ownerName: { firstName: string; lastName: string } | null;
   inviteAudience: SetupInviteAudience;
   inviteNote: string | null;
   /** Each module's choice from its own setup page, by the key the module reads, as sent. */
@@ -16,6 +21,7 @@ export interface SetupChoices {
 /** Finishing setup without inviting anyone or linking the owner. */
 export const NO_SETUP_INVITES: SetupChoices = {
   ownerEmployeeKey: null,
+  ownerName: null,
   inviteAudience: "only_admins",
   inviteNote: null,
   moduleChoices: {},

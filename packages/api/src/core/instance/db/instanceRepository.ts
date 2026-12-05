@@ -22,6 +22,8 @@ export interface InstanceRepository {
   lockInstance(): Promise<Instance>;
   /** The owner's id and sign-in email, or null before an owner exists. */
   readOwner(): Promise<{ userId: string; email: string } | null>;
+  /** Sets the user's display name. */
+  setUserName(userId: string, name: string): Promise<void>;
   saveSetupSession(session: SetupSession): Promise<void>;
   clearSetupSession(): Promise<void>;
   saveDemoExpiresAt(expiresAt: Date | null): Promise<void>;
@@ -88,6 +90,10 @@ export function instanceRepository(db: Orm | Tx): InstanceRepository {
         .from(instance)
         .innerJoin(user, eq(user.id, instance.ownerUserId));
       return row ?? null;
+    },
+
+    setUserName: async (userId, name): Promise<void> => {
+      await orm().update(user).set({ name }).where(eq(user.id, userId));
     },
 
     saveSetupSession: async ({ tokenHash, expiresAt }: SetupSession): Promise<void> => {

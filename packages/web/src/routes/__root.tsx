@@ -87,6 +87,7 @@ const PUBLIC_SESSION: SessionQuery = {
     // Unread: a public page shows the same in both modes.
     mode: "SELF_HOSTED",
     holder: "NOBODY",
+    approvedPeople: 0,
     demoExpiresAt: null,
     ownerSignInMethod: null,
     passwordResetByEmail: false,

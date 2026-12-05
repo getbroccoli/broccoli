@@ -25,6 +25,7 @@ export const recordsEn = {
   "records.history.author.agent": "Your agent",
   "records.history.author.publicVisitor": "A visitor to a public form",
   "records.history.cause.import": "Import",
+  "records.history.cause.ownerAtSetup": "Setup owner",
   "records.history.cause.demo": "Demo",
   "records.history.cause.inviteSent": "Invited",
   "records.history.cause.inviteCancelled": "Invite cancelled",
