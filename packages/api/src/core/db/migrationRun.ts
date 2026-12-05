@@ -122,8 +122,14 @@ async function applyJournal(
     migrationsFolder: fileURLToPath(journal.folder),
     migrationsTable: journal.table,
   }).catch((error: unknown) => {
-    const failure = { journal: journal.table, moduleId, reason: "JOURNAL_APPLY_FAILED" } as const;
-    throw new MigrationFailed({ ...failure, sqlState: sqlStateOf(error) }, error);
+    const sqlState = sqlStateOf(error);
+    const failure: MigrationFailure = {
+      journal: journal.table,
+      moduleId,
+      reason: "JOURNAL_APPLY_FAILED",
+      sqlState,
+    };
+    throw new MigrationFailed(failure, error);
   });
 }
 

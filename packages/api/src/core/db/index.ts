@@ -6,4 +6,4 @@ export { transactor } from "./transaction";
 
 // Public types.
 export type { Database } from "./database";
-export type { MigrationFailureReason, MigrationJournal, ModuleJournal } from "./migrationRun";
+export type { MigrationJournal, ModuleJournal } from "./migrationRun";
