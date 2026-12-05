@@ -1,5 +1,5 @@
-import { lt } from "drizzle-orm";
-import { isUniqueViolation, ormOf, type Tx } from "@broccoli/sdk/db";
+import { eq, lt } from "drizzle-orm";
+import { isUniqueViolation, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 
 import { managedTicket } from "./managedTicketTable";
 
@@ -7,10 +7,12 @@ import { managedTicket } from "./managedTicketTable";
 export interface ManagedTicketRepository {
   /** False when the ticket was used before; a concurrent use waits for the other to end. */
   consume(jti: string, expiresAt: Date): Promise<boolean>;
+  /** True once the ticket was used; a check before work, never instead of `consume`. */
+  isConsumed(jti: string): Promise<boolean>;
   deleteExpired(now: Date): Promise<void>;
 }
 
-export function managedTicketRepository(tx: Tx): ManagedTicketRepository {
+export function managedTicketRepository(tx: Orm | Tx): ManagedTicketRepository {
   const orm = () => ormOf(tx);
 
   return {
@@ -24,6 +26,15 @@ export function managedTicketRepository(tx: Tx): ManagedTicketRepository {
         }
         throw error;
       }
+    },
+
+    isConsumed: async (jti: string): Promise<boolean> => {
+      const used = await orm()
+        .select({ jti: managedTicket.jti })
+        .from(managedTicket)
+        .where(eq(managedTicket.jti, jti))
+        .limit(1);
+      return used.length > 0;
     },
 
     deleteExpired: async (now: Date): Promise<void> => {

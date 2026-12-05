@@ -1,6 +1,6 @@
 import { ApplicationError } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import {
@@ -31,6 +31,15 @@ export interface AgentConnectionService {
     ctx: SecurityContext,
     input: { userId: string; clientId: string },
   ) => Promise<{ id: string; email: string; connectionId: string; scopes: string[] } | null>;
+  /**
+   * In the caller's transaction, locks the person so no connection of theirs ends before it
+   * commits; the connection's scopes when it is still their connection of this client, else null.
+   */
+  holdConnection: (
+    ctx: SecurityContext,
+    tx: Tx,
+    input: { userId: string; clientId: string; connectionId: string },
+  ) => Promise<{ scopes: string[] } | null>;
   /** Ends every connection of the person, for `reason`. */
   endConnections: (
     ctx: SecurityContext,
@@ -105,6 +114,13 @@ export function createAgentConnectionService({
         connectionId: connection.id,
         scopes: connection.scopes,
       };
+    },
+    async holdConnection(ctx, tx, { userId, clientId, connectionId }) {
+      ctx.requireSystem();
+      const connections = agentConnectionRepository(tx);
+      await connections.lockPerson(userId);
+      const connection = await connections.findConnectionOf(userId, clientId);
+      return connection?.id === connectionId ? { scopes: connection.scopes } : null;
     },
     async endConnections(ctx, { userId, reason }) {
       ctx.requireSystem();
