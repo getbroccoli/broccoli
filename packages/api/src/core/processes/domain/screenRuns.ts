@@ -111,23 +111,6 @@ export type CommittedOutcome =
   | { outcome: "visit_opened"; visit: OpenVisit }
   | { outcome: "screen_run_ended"; screenRunId: string };
 
-/** What a result for a run's open visit does: refused, a move in memory, or a change to store. */
-export type PlannedResult =
-  | Exclude<
-      ResultOutcome,
-      {
-        outcome:
-          | "visit_opened"
-          | "screen_run_ended"
-          | "screen_run_not_found"
-          | "visit_not_open"
-          | "visit_saving"
-          | "save_limit_reached";
-      }
-    >
-  | { outcome: "ends_unstored" }
-  | { outcome: "moves_unstored"; values: StepValues; retainedBytes: number; next: CheckedPageStep };
-
 /** A result to store: the visits it adds, the actions to run in order, and the page it leads to. */
 export interface PlannedChange {
   screenRunId: string;
@@ -252,9 +235,11 @@ export function createScreenRuns({
       const run = open.get(id);
       if (!isOwnedBy(run, owner)) return { outcome: "screen_run_not_found" };
       const visit = openVisitOf(run);
-      // A retry while the answer is still being saved may yet be needed, if that save fails.
-      if (run.planned) return { outcome: "visit_saving" };
-      if (run.closing || given.visit !== visit.number) return { outcome: "visit_not_open" };
+      // A visitor, with no page to come back to, may retry the visit being saved, if that save fails.
+      const retry = run.planned && "publicVisitor" in run.starter && given.visit === visit.number;
+      if (retry) return { outcome: "visit_saving" };
+      if (run.planned || run.closing || given.visit !== visit.number)
+        return { outcome: "visit_not_open" };
       const planned = planResult(id, run, given, canonicalId, now());
       if (planned.outcome === "ends_unstored") {
         drop(id);
