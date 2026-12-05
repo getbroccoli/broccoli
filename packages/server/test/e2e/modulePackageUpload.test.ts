@@ -1,4 +1,6 @@
+import { channel } from "node:diagnostics_channel";
 import { readFileSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
 import { PassThrough, Readable } from "node:stream";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll } from "vitest";
@@ -239,11 +241,21 @@ test("aborting an admitted upload frees its slot while another upload is still a
       };
       const controller = new AbortController();
       const body = new PassThrough();
+      const requests = channel("http.server.request.start");
+      let incoming: IncomingMessage | undefined;
+      const observe = (message: unknown) => {
+        const { request } = message as { request: IncomingMessage };
+        if (request.headers.authorization === `Bearer ${cancelled!.ticket}`) incoming = request;
+      };
+      requests.subscribe(observe);
       const abort = streamUpload(cancelled!.url, cancelled!.ticket, body, controller.signal);
       try {
         body.write(bytes.subarray(0, 1));
-        await expect.poll(tryNext).toBe(503);
+        // The server reads this byte only after the upload holds its slot.
+        await expect.poll(() => incoming?.readableDidRead).toBe(true);
+        expect(await tryNext()).toBe(503);
       } finally {
+        requests.unsubscribe(observe);
         controller.abort();
         body.destroy();
         await expect(abort).rejects.toMatchObject({ name: "AbortError" });
