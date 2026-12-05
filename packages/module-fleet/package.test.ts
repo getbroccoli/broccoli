@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import fleetJournal from "./drizzle/meta/_journal.json";
 import { type fleetMigrations, fleetModule } from "./src";
@@ -118,3 +119,37 @@ it("prints the same archive path and digest on a second build", () => {
 
   expect(rebuilt).toBe(stdout);
 }, 60_000);
+
+describe("packaging with changed inputs", () => {
+  afterEach(() => {
+    execFileSync("./package.sh", { cwd: import.meta.dirname });
+  }, 60_000);
+
+  it("fails without printing a digest when tar fails", () => {
+    const stubDir = mkdtempSync(join(tmpdir(), "fleet-tar-"));
+    onTestFinished(() => rmSync(stubDir, { recursive: true, force: true }));
+    writeFileSync(join(stubDir, "tar"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+
+    expect(() =>
+      execFileSync("./package.sh", {
+        cwd: import.meta.dirname,
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${stubDir}:${process.env.PATH}` },
+      }),
+    ).toThrow(expect.objectContaining({ stdout: "" }));
+  }, 60_000);
+
+  it("leaves an unlisted SQL file out of the archive", () => {
+    const entry = "drizzle/9999_unlisted.sql";
+    const file = join(import.meta.dirname, entry);
+    writeFileSync(file, "SELECT 1;\n", { flag: "wx" });
+    try {
+      execFileSync("./package.sh", { cwd: import.meta.dirname });
+      const listing = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" });
+
+      expect(listing.split("\n").map((name) => name.replace(/^\.\//, ""))).not.toContain(entry);
+    } finally {
+      rmSync(file);
+    }
+  }, 60_000);
+});
