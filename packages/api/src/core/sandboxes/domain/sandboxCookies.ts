@@ -15,9 +15,11 @@ export function keepRunCookies(header: string, prefix: string): string | undefin
   return kept.length > 0 ? kept.join("; ") : undefined;
 }
 
-/** Whether a `Set-Cookie` value sets a cookie under `prefix`. */
+/** Whether a `Set-Cookie` value sets a cookie under `prefix`: its first pair must name one. */
 export function setsRunCookie(setCookie: string, prefix: string): boolean {
-  return setCookie.trimStart().startsWith(`${prefix}.`);
+  const pair = setCookie.split(";", 1)[0]!;
+  const separator = pair.indexOf("=");
+  return separator !== -1 && pair.slice(0, separator).trim().startsWith(`${prefix}.`);
 }
 
 /**

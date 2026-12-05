@@ -170,6 +170,18 @@ it.each([
   },
 );
 
+it("drops a child Set-Cookie without a name and value", () => {
+  const headers = childAnswerHeaders(run, {
+    request: { method: "GET", path: "/", headers: {} },
+    status: 200,
+    headers: [
+      ["Set-Cookie", "theme"],
+      ["Set-Cookie", secure],
+    ],
+  });
+  expect(new Headers(headers).getSetCookie()).toEqual([secure]);
+});
+
 it("hashes the exact import map text including surrounding whitespace", () => {
   const inner = ' \n {"imports":{}}\n ';
   expect(importMapHash(`<head> <script type="importmap">${inner}</script> </head>`)).toBe(

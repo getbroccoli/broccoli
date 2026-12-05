@@ -27,3 +27,8 @@ it("recognizes the generated run host as its own site apart from live", () => {
   expect(isOwnSite(live, live, PUBLIC_SUFFIX_SITES)).toBe(false);
   expect(isOwnSite("https://current.acme.pages.dev", live, PUBLIC_SUFFIX_SITES)).toBe(false);
 });
+it("keeps a run URL written with the root dot in its plain form", () => {
+  expect(readRunUrl("https://*.pages.dev.", live, PUBLIC_SUFFIX_SITES)).toEqual({
+    normalized: "https://*.pages.dev",
+  });
+});

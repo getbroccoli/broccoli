@@ -35,7 +35,8 @@ export function readRunUrl(
   if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
     return { problem: "Must have no user, path, query or fragment" };
   }
-  const parent = url.hostname.startsWith("*.") ? url.hostname.slice(2) : "";
+  const hostname = dnsName(url.hostname);
+  const parent = hostname.startsWith("*.") ? hostname.slice(2) : "";
   if (parent === "" || parent.includes("*")) {
     return { problem: "Must start with *. followed by a name without *" };
   }
@@ -52,10 +53,10 @@ export function readRunUrl(
   if (liveUrl === undefined) {
     return { problem: "Needs SELF_HOSTED_PUBLIC_URL" };
   }
-  if (overlaps(new URL(liveUrl).hostname, parent)) {
+  if (overlaps(dnsName(new URL(liveUrl).hostname), parent)) {
     return { problem: "Must not contain live's host or lie under it" };
   }
-  return { normalized: url.origin };
+  return { normalized: `https://${hostname}${url.port ? `:${url.port}` : ""}` };
 }
 
 /** The run's own origin: its id as the first label under the slot's normalized run URL. */
@@ -65,9 +66,9 @@ export function runHostOrigin(runUrl: string, runId: string): string {
 
 /** Whether the run's host is a site of its own, apart from live's site. */
 export function isOwnSite(origin: string, liveUrl: string, policy: SitePolicy): boolean {
-  const host = new URL(origin).hostname;
+  const host = dnsName(new URL(origin).hostname);
   const site = siteOf(host, policy);
-  return site === host && site !== siteOf(new URL(liveUrl).hostname, policy);
+  return site === host && site !== siteOf(dnsName(new URL(liveUrl).hostname), policy);
 }
 
 /** A run id of the longest form, to check the run hosts a parent gives. */
@@ -79,6 +80,11 @@ const MAX_HOST_LENGTH = 253;
 /** A host's site: its registrable domain, or the host itself for `localhost` or an IP. */
 function siteOf(host: string, policy: SitePolicy): string {
   return policy.parse(host).domain ?? host;
+}
+
+/** A host as DNS names it, without the root's trailing dot, so one name has one form. */
+function dnsName(host: string): string {
+  return host.endsWith(".") ? host.slice(0, -1) : host;
 }
 
 /** Whether either host is the other or lies under it. */
