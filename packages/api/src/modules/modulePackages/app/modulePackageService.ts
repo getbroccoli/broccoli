@@ -29,6 +29,9 @@ import { readPackageManifest } from "./packageManifestReader";
 /** Where an agent uploads a package; the router mounts it under `/api`. */
 export const MODULE_PACKAGES_PATH = "/api/module-packages";
 
+/** The refusal of a package over `MAX_PACKAGE_BYTES`, before or after its body is read. */
+export const PACKAGE_TOO_LARGE = "This package is larger than 16 MiB.";
+
 /** A one-time link for the agent's shell; the command keeps the ticket out of `curl`'s arguments. */
 export interface UploadLink {
   uploadUrl: string;
@@ -201,9 +204,6 @@ async function readCheckedManifest(bytes: Buffer) {
   }
   return manifest;
 }
-
-/** The refusal of a package over `MAX_PACKAGE_BYTES`, before or after its body is read. */
-export const PACKAGE_TOO_LARGE = "This package is larger than 16 MiB.";
 
 function uploadCommand(ticket: string, uploadUrl: string): string {
   return [
