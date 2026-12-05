@@ -1,8 +1,8 @@
 import {
   createOpenGroups,
   isOwnedBy,
-  MAX_PENDING_SAVES_PER_OWNER,
-  ownerOf,
+  limitOf,
+  MAX_PENDING_SAVES_PER_USER,
   type ScreenRunStarter,
 } from "./screenRunOwners";
 import type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./checkManualProcesses";
@@ -53,10 +53,10 @@ export interface ScreenRuns {
   ): CommittedOutcome;
   /** Lets the run take results again after its planned change was not stored. */
   release(change: PlannedChange): void;
-  /** Counts a save no screen run plans, as a task's answer, among the owner's; false when they have too many. */
-  holdSave(owner: string): boolean;
+  /** Counts a save no screen run plans, as a task's answer, among the user's; false when they have too many. */
+  holdSave(userId: string): boolean;
   /** Ends a save `holdSave` counted. */
-  releaseSave(owner: string): void;
+  releaseSave(userId: string): void;
   /**
    * Starts closing the owner's screen run: one never stored, with no change on its way, is dropped
    * at once ("closed"); any other is held, taking no result and no other close, while its close
@@ -163,7 +163,7 @@ export interface ScreenRunsDependencies {
   newId: () => string;
   /** A record id in its type's stored form; null when the type refuses it. */
   canonicalId: (recordType: string, id: string) => string | null;
-  /** Told when a person's 21st run crowds out one of theirs, which may be stored. */
+  /** Told when a new run crowds out a stored one of its group, a user's own or a public process's. */
   onEvicted?: (screenRunId: string) => void;
 }
 
@@ -180,7 +180,7 @@ export function createScreenRuns({
   // In order of last use: the idle ones come first.
   const open = new Map<string, ScreenRun>();
   const groups = createOpenGroups();
-  const pending = createPendingSaves(MAX_PENDING_SAVES_PER_OWNER);
+  const pending = createPendingSaves();
   const drop = (id: string) => {
     const run = open.get(id);
     if (!run) return false;
@@ -201,18 +201,18 @@ export function createScreenRuns({
     open.set(id, run);
     groups.use(run.starter, id);
   };
-  // Beyond its group's limit, the group's least recently used run goes.
+  // Beyond its group's limit, one of the group's runs goes.
   const admit = (starter: ScreenRunStarter, id: string) => {
     dropIdle();
     drop(id);
-    const evicted = groups.crowdedOut(starter);
-    if (evicted) {
-      const { stored, planned } = open.get(evicted)!;
-      drop(evicted);
-      // One never stored, with no change on its way, has nothing to cancel.
-      if (stored || planned) onEvicted?.(evicted);
-    }
+    const evicted = groups.crowdedOut(starter, (each) => open.get(each)!.planned);
+    if (!evicted) return;
+    const { stored } = open.get(evicted)!;
+    drop(evicted);
+    // One never stored has nothing to cancel.
+    if (stored) onEvicted?.(evicted);
   };
+  const settle = (starter: ScreenRunStarter) => pending.settle(limitOf(starter).group);
   return {
     start(starter, steps, subject) {
       const id = newId();
@@ -265,14 +265,15 @@ export function createScreenRuns({
         return { outcome: "visit_opened", visit: openVisit(id, run, planned.next, now()) };
       }
       if (planned.outcome !== "change_planned") return planned;
-      if (!pending.hold(owner)) return { outcome: "save_limit_reached" };
+      const { group, maxSaves } = limitOf(run.starter);
+      if (!pending.hold(group, maxSaves)) return { outcome: "save_limit_reached" };
       run.planned = true;
       return planned;
     },
-    holdSave: (owner) => pending.hold(owner),
-    releaseSave: (owner) => pending.settle(owner),
+    holdSave: (userId) => pending.hold(userId, MAX_PENDING_SAVES_PER_USER),
+    releaseSave: (userId) => pending.settle(userId),
     commit(change, created, subjectRecordType) {
-      pending.settle(ownerOf(change.starter));
+      settle(change.starter);
       const run = open.get(change.screenRunId);
       // A run dropped meanwhile, as idle or crowded out, keeps what was stored all the same.
       if (!run || !change.next || change.next.step.assignee) {
@@ -287,7 +288,7 @@ export function createScreenRuns({
       };
     },
     release(change) {
-      pending.settle(ownerOf(change.starter));
+      settle(change.starter);
       const run = open.get(change.screenRunId);
       if (run) run.planned = false;
     },

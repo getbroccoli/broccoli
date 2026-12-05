@@ -1,3 +1,4 @@
+import { ApplicationError } from "@broccoli/sdk";
 import type { PublicVisitor } from "@broccoli/sdk/security";
 
 /**
@@ -18,11 +19,14 @@ export function ownerOf(starter: ScreenRunStarter): string {
 /** Most screen runs one user keeps open, as one per open tab; more go least recently used first, bounding the memory. */
 const MAX_OPEN_SCREEN_RUNS_PER_USER = 20;
 
-/** Most changes one owner has being stored at once, counted past their runs' close, as each holds its plan in memory. */
-export const MAX_PENDING_SAVES_PER_OWNER = MAX_OPEN_SCREEN_RUNS_PER_USER;
+/** Most changes one user has being stored at once, counted past their runs' close, as each holds its plan in memory. */
+export const MAX_PENDING_SAVES_PER_USER = MAX_OPEN_SCREEN_RUNS_PER_USER;
 
 /** Most screen runs a public process's visitors keep open together, whom no account bounds one by one. */
 const MAX_OPEN_SCREEN_RUNS_PER_PUBLIC_PROCESS = 1000;
+
+/** Most changes a public process's visitors have being stored at once, so they hold few of the database's connections. */
+const MAX_PENDING_SAVES_PER_PUBLIC_PROCESS = 5;
 
 /** Whether the run is in memory and the owner's. */
 export function isOwnedBy<Run extends { starter: ScreenRunStarter }>(
@@ -49,23 +53,43 @@ export function createOpenGroups() {
       ids.delete(id);
       if (ids.size === 0) byGroup.delete(group);
     },
-    /** The least recently used run of the starter's group once it is full, which a new one crowds out. */
-    crowdedOut(starter: ScreenRunStarter): string | undefined {
+    /**
+     * Once the starter's group is full, its least recently used run with no save on its way, which a
+     * new one crowds out; UNAVAILABLE when every one has a save on its way.
+     */
+    crowdedOut(starter: ScreenRunStarter, saving: (id: string) => boolean): string | undefined {
       const { group, max } = limitOf(starter);
       const ids = byGroup.get(group);
-      return ids && ids.size >= max ? ids.values().next().value : undefined;
+      if (!ids || ids.size < max) return undefined;
+      for (const id of ids) if (!saving(id)) return id;
+      throw new ApplicationError(
+        "UNAVAILABLE",
+        "Too many saves are still going: try again shortly.",
+      );
     },
   };
 }
 
-/** The runs a starter's open-run limit counts together, and that limit: a user's own, or every visitor's of one public process. */
-function limitOf(starter: ScreenRunStarter): { group: string; max: number } {
+/**
+ * The runs a starter's limits count together, and those limits on open runs and on saves on their
+ * way: a user's own, or every visitor's of one public process.
+ */
+export function limitOf(starter: ScreenRunStarter): {
+  group: string;
+  max: number;
+  maxSaves: number;
+} {
   return "publicVisitor" in starter
     ? {
         group: `public-process:${starter.publicVisitor.processId}`,
         max: MAX_OPEN_SCREEN_RUNS_PER_PUBLIC_PROCESS,
+        maxSaves: MAX_PENDING_SAVES_PER_PUBLIC_PROCESS,
       }
-    : { group: starter.userId, max: MAX_OPEN_SCREEN_RUNS_PER_USER };
+    : {
+        group: starter.userId,
+        max: MAX_OPEN_SCREEN_RUNS_PER_USER,
+        maxSaves: MAX_PENDING_SAVES_PER_USER,
+      };
 }
 
 /**
