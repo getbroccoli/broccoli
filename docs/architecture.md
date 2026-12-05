@@ -19,7 +19,7 @@ Under `packages/api/src`, `core/` owns instance-wide services and shared HR prim
 
 ## 1. Shape of the system
 
-**Optional modules.** The server selects modules at build time. Startup checks module IDs, SDK compatibility and dependencies, then creates modules in dependency order. A module uses SDK handles to reach services and declares what it exports or contributes to other modules. For example, employees owns employment terms, and time off contributes its policies so both can publish in one transaction. [Employment terms](../packages/api/src/modules/employees/module.md#terms)
+**Optional modules.** The server selects modules at build time, or loads a module package it is given at start. Startup checks module IDs, SDK compatibility, dependencies and journal tables, then creates modules in dependency order. A module uses SDK handles to reach services and declares what it exports or contributes to other modules. For example, employees owns employment terms, and time off contributes its policies so both can publish in one transaction. [Employment terms](../packages/api/src/modules/employees/module.md#terms)
 
 An omitted module still ships in the image. Its migrations, schema, jobs and agent tools stay unregistered. The web app reads `enabledModules` before sign-in to mount the matching pages and screen extensions. Switching a module off is supported only on fresh databases because existing runs, tasks and schedules can still refer to it.
 
@@ -56,7 +56,7 @@ Agent activity records the tool and outcome and excludes request and record cont
 
 ## 4. Data access
 
-Drizzle’s TypeScript schema generates reviewed Postgres migrations. Startup serializes migrations with an advisory lock, applies core first, then each enabled module’s migrations in dependency order. Each has its own journal. They are applied and checked complete before the server listens; a failing or incomplete journal stops start, naming core or its module.
+Drizzle’s TypeScript schema generates reviewed Postgres migrations. Startup serializes migrations with an advisory lock, applies core first, then each enabled module’s migrations in dependency order. Each has its own journal, in a table distinct from core's and every other module's. They are applied and checked complete before the server listens; a failing or incomplete journal stops start, naming core or its module.
 
 Composed operations join the caller’s transaction explicitly. External calls run outside database locks. Immutable files live in Postgres so their bytes commit, roll back and back up with the records that reference them. The referencing module controls access and lifetime.
 
@@ -107,7 +107,7 @@ Most behavior is tested at the use-case boundary against real Postgres, with a d
 
 ## 10. Tooling and layout
 
-pnpm workspaces and Turborepo coordinate builds. Vite builds the web app and tsdown builds the server packages. A module also builds into one package file: a gzip tar of a static manifest, its built server and web code and its migrations. The built code leaves the SDKs and Zod unbundled, so it shares Broccoli's copies and their types. [Module package](../packages/module-fleet/README.md#module-package) CI checks import boundaries and compares both SDKs’ exported signatures with their checked-in API reports so contract changes are visible in review.
+pnpm workspaces and Turborepo coordinate builds. Vite builds the web app and tsdown builds the server packages. A module also builds into one package file: a gzip tar of a static manifest, its built server and web code and its migrations. The built code leaves the SDKs and Zod unbundled, so it shares Broccoli's copies and their types. A composition can also load module packages it is given by file and digest: the digest is checked before the archive is read, and only regular files under the package's documented roots are unpacked, one package at a time and within per-package and total bounds, into staging the load owns. Links share the server's SDK and Zod, and the server entry then passes the usual start checks. [Module package](../packages/module-fleet/README.md#module-package) CI checks import boundaries and compares both SDKs’ exported signatures with their checked-in API reports so contract changes are visible in review.
 
 ## 11. Development environment
 
