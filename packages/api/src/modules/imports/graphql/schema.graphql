@@ -397,7 +397,7 @@ type Mutation {
 
 extend type Setup {
   "How many people the approved import would add: 0 before approval and after a reopen."
-  approvedPeople: Int!
+  approvedPeopleCount: Int!
 }
 
 # Adds this module's cause of record changes to the shared enum; the server merges them.

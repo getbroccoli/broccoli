@@ -13,7 +13,7 @@ import {
   ReadyStepDocument,
   type SetupOwnerNameInput,
 } from "@/__generated__/graphql";
-import { OwnerNameFields, ownerNameComplete, SetupLayout } from "@/features/setup";
+import { OwnerNameFields, isOwnerNameComplete, SetupLayout } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { ApprovedPeopleSummary } from "./ApprovedPeopleSummary";
@@ -34,7 +34,7 @@ type Props = {
  */
 export function ReadyStep({ search }: Props) {
   const { setupFlow } = useRouteContext({ from: "__root__" });
-  // A fresh company has no approved people, so the owner names themselves here.
+  // With no approved people, the owner names themselves here.
   const asksOwnerName = setupFlow.fresh;
   const [ownerName, setOwnerName] = useState<SetupOwnerNameInput>({
     firstName: "",
@@ -45,7 +45,7 @@ export function ReadyStep({ search }: Props) {
   const [run, starting] = useRouteAction();
   const invites = useSetupInvites(search);
   const company = data?.company.name;
-  const namesMissing = asksOwnerName && !ownerNameComplete(ownerName);
+  const namesMissing = asksOwnerName && !isOwnerNameComplete(ownerName);
   const noteHasLink =
     payloadError?.__typename === "InvalidInputError" &&
     payloadError.fields.some(({ field, code }) => field === "note" && code === "has_link");

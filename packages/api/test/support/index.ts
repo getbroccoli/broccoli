@@ -38,7 +38,7 @@ export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
 export { createRecordHistoryReaderService } from "../../src/core/records";
-export { NO_SETUP_INVITES, type SetupChoices, type SetupFinish } from "../../src/core/instance";
+export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
 export { user } from "../../src/core/auth";
 export {
   ADMIN,

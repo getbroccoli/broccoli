@@ -1,7 +1,7 @@
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
 import { user } from "../../src/core/auth";
-import { NO_SETUP_INVITES, type SetupFinish, type SetupInvite } from "../../src/core/instance";
+import { NO_SETUP_INVITES, type SetupChoices, type SetupInvite } from "../../src/core/instance";
 import { type AddApprovedPeople } from "../../src/core/instance/app";
 import { TestSeed } from "./testSeed";
 import { SYSTEM } from "./testSecurityContext";
@@ -13,7 +13,7 @@ import { owners } from "./statelessServices";
 /** Finishes the account step with the real owner and import operations, and what optional modules add. */
 export async function finishSelfHostedSetup(
   orm: Orm,
-  choices: Partial<SetupFinish> = {},
+  choices: Partial<SetupChoices> = {},
   moduleParts: ModuleTestParts = {},
 ): Promise<SetupInvite[]> {
   await new TestSeed(orm).setupSession({ expiresAt: new Date("2026-01-04T12:00:00Z") });
@@ -28,7 +28,7 @@ export async function finishSelfHostedSetup(
 export function createSetupOwner(
   tx: Tx,
   addApprovedPeople: AddApprovedPeople,
-  choices: Partial<SetupFinish> = {},
+  choices: Partial<SetupChoices> = {},
 ) {
   return owners.createOwnerAtSetup(
     SYSTEM,

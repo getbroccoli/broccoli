@@ -15,7 +15,6 @@ import {
   type EmployeeInviteService,
   type ImportedEmployees,
   parseNewEmployee,
-  type SentInvite,
 } from "../../employees";
 import { lockImport } from "../db";
 import { isReading, setupInvitees, toNewEmployeeInput } from "../domain";
@@ -199,9 +198,9 @@ async function addApprovedPeople(
       photoFileId,
     })),
     ownerEmployeeId: (owner && idOf(owner)) ?? null,
-    invitedEmployeeIds: sent.map(({ employee }) => employee.id),
+    invitedEmployeeIds: sent.map(({ employeeId }) => employeeId),
   });
-  return toSetupInvites(sent);
+  return sent;
 }
 
 /**
@@ -224,16 +223,16 @@ async function addOwnerAsEmployee(
     { kind: "ADDED_AS_OWNER_AT_SETUP" },
   );
   const ownerEmployeeId = idsByEmail.get(owner.email) ?? null;
-  await owners.setUserName(tx, finish.ownerUserId, `${owner.firstName} ${owner.lastName}`);
+  await owners.setUserName(ctx, tx, finish.ownerUserId, `${owner.firstName} ${owner.lastName}`);
   for (const apply of applyChoices) await apply(ctx, tx);
   const sent = await sendInvites(invites, ctx, tx, finish, []);
   tx.publish("imports.people_added", {
     ...counts,
     selected: [],
     ownerEmployeeId,
-    invitedEmployeeIds: sent.map(({ employee }) => employee.id),
+    invitedEmployeeIds: sent.map(({ employeeId }) => employeeId),
   });
-  return toSetupInvites(sent);
+  return sent;
 }
 
 /** The owner's employee, named on the last setup page; refused without a name. */
@@ -248,24 +247,20 @@ function parseOwner(finish: SetupFinish) {
   });
 }
 
-/** Sends the setup invites to these employees; none when the list is empty, as for a fresh company. */
-function sendInvites(
+/** Sends the setup invites to these employees as setup answers them, and for no one returns none. */
+async function sendInvites(
   invites: SetupInvites,
   ctx: SecurityContext,
   tx: Tx,
   finish: SetupFinish,
   employeeIds: string[],
-): Promise<SentInvite[]> {
-  return invites.sendAtSetup(
+): Promise<SetupInvite[]> {
+  const sent = await invites.sendAtSetup(
     ctx,
     tx,
     { employeeIds, note: finish.inviteNote, invitedByUserId: finish.ownerUserId },
     finish.linkOrigin,
   );
-}
-
-/** The invites as setup answers them: each person's name and the link only in this answer. */
-function toSetupInvites(sent: readonly SentInvite[]): SetupInvite[] {
   return sent.map(({ employee, expiresAt, link }) => ({
     employeeId: employee.id,
     name: `${employee.firstName} ${employee.lastName}`,

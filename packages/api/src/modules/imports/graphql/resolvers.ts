@@ -26,7 +26,7 @@ export function createResolvers(services: ImportServices): Resolvers {
       imports: () => ({}),
     },
     Setup: {
-      approvedPeople: async (setup, _args, context) => {
+      approvedPeopleCount: async (setup, _args, context) => {
         const security = context.security;
         if (!security || !isApprovedImport(setup)) return 0;
         if (!security.isSetupHolder && !security.can("MANAGE_WORKSPACE")) return 0;

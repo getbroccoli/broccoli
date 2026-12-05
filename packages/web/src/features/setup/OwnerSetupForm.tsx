@@ -11,7 +11,7 @@ import { useSessionChange } from "@/lib/useSessionChange";
 
 import { NewPasswordField } from "./NewPasswordField";
 import { OwnerNameFields } from "./OwnerNameFields";
-import { ownerNameComplete } from "./ownerName";
+import { isOwnerNameComplete } from "./ownerName";
 import {
   type OwnerSetupChoices,
   type OwnerSetupInvite,
@@ -121,7 +121,7 @@ export function OwnerSetupForm({
     defaultValues: { email: defaultEmail, password: "" },
     validators: { onSubmit: ownerSetupSchema },
     onSubmit: ({ value }) => {
-      if (ownerName !== null && !ownerNameComplete(ownerName)) {
+      if (ownerName !== null && !isOwnerNameComplete(ownerName)) {
         return;
       }
       // Pressing Enter in the email field doesn't leave it.
@@ -143,7 +143,7 @@ export function OwnerSetupForm({
     form.store,
     ({ values }) => values.email.trim() !== "" && values.password.length >= PASSWORD_LENGTH.min,
   );
-  const isFilledIn = credentialsFilledIn && (ownerName === null || ownerNameComplete(ownerName));
+  const isFilledIn = credentialsFilledIn && (ownerName === null || isOwnerNameComplete(ownerName));
 
   return (
     <SetupStepForm

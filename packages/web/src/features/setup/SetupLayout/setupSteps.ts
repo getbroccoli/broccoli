@@ -97,13 +97,13 @@ const FINISHED: SetupPath = "/";
 
 /**
  * Setup's pages depend on whether its last step creates an owner or uses the existing account,
- * on the setup pages of the modules the build runs, and on whether the owner started a fresh
- * company, whose approved import has no people to set up.
+ * on the setup pages of the modules the build runs, and on whether the approved import has any
+ * people, as on the Fresh company path.
  */
 export interface SetupFlow {
   mode: Mode;
   hasOwner: boolean;
-  /** The owner chose the Fresh company path after Approve, so people never come up. */
+  /** The approved import has no people, so the owner is alone and the import's pages never come up. */
   fresh: boolean;
   /** The modules' own pages, after Approve and before Who, in order. */
   modulePages: readonly ModuleSetupPage[];
