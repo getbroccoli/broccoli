@@ -1,10 +1,11 @@
-const PREFIX = "/module-packages/";
+/** The path every package web file is served under; nothing else answers there. */
+export const PACKAGE_WEB_PREFIX = "/module-packages/";
 const DIGEST_PREFIX = "sha256:";
 const SERVED_EXTENSIONS = [".js", ".css"];
 
 /** Where the app's origin serves a file of a loaded package's `web/` folder; the digest makes it immutable. */
 export function packageWebUrl(digest: string, path: string): string {
-  return `${PREFIX}${digest.slice(DIGEST_PREFIX.length)}/${path}`;
+  return `${PACKAGE_WEB_PREFIX}${digest.slice(DIGEST_PREFIX.length)}/${path}`;
 }
 
 /**
@@ -14,8 +15,8 @@ export function packageWebUrl(digest: string, path: string): string {
 export function parsePackageWebPath(
   requestPath: string,
 ): { digest: string; path: string } | undefined {
-  if (!requestPath.startsWith(PREFIX)) return undefined;
-  const [hex, ...encoded] = requestPath.slice(PREFIX.length).split("/");
+  if (!requestPath.startsWith(PACKAGE_WEB_PREFIX)) return undefined;
+  const [hex, ...encoded] = requestPath.slice(PACKAGE_WEB_PREFIX.length).split("/");
   if (!/^[0-9a-f]{64}$/.test(hex!)) return undefined;
   const segments = encoded.map(decodeSegment);
   if (segments.some((segment) => segment === undefined)) return undefined;

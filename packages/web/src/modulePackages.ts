@@ -65,7 +65,7 @@ function webModuleOf(id: string, entry: unknown): WebModuleDefinition {
     })
     .safeParse(entry);
   if (!definition.success)
-    throw new Error(`The module package ${id} has no web module of that id.`);
+    throw new Error(`The module package ${id} has no valid web module of that id.`);
   // Checked in shape only; addWebModules and the router check the parts and pages they use.
   return definition.data.default as WebModuleDefinition;
 }

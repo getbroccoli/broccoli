@@ -21,6 +21,12 @@ import { Route as settingsFrame } from "./routes/_authenticated/settings";
 export function mountModulePages<const TDefinitions extends readonly WebModuleDefinition[]>(
   definitions: TDefinitions,
 ) {
+  for (const { id, pages } of definitions) {
+    // A packaged module is plain JavaScript, so its page may name a frame its types would refuse.
+    const unknown = pages?.find(({ frame }) => !Object.hasOwn(FRAMES, frame));
+    if (unknown)
+      throw new Error(`The web module ${id} has a page in the unknown frame ${unknown.frame}`);
+  }
   const pagesByFrame = (Object.keys(FRAMES) as PageFrame[]).map((frame) => ({
     parent: FRAMES[frame] as AnyRoute,
     pages: definitions.flatMap((definition) =>
