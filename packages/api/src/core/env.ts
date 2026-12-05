@@ -188,6 +188,10 @@ const envSchema = variablesSchema
     }
     if (variables.BROCCOLI_MODE === "sandbox") {
       refuseSet(INTEGRATION_VARIABLES, "Not in BROCCOLI_MODE=sandbox");
+      const publicUrl = variables.SANDBOX_PUBLIC_URL;
+      if (publicUrl !== undefined && parseOrigin(publicUrl) === null) {
+        refuse("SANDBOX_PUBLIC_URL", "Must be an https origin without a path");
+      }
       for (const name of SANDBOX_VARIABLES) {
         if (variables[name] === undefined) refuse(name, "Required when BROCCOLI_MODE=sandbox");
       }
@@ -234,7 +238,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
         name: variables.SANDBOX_NAME!,
         release: variables.SANDBOX_RELEASE!,
         slot: variables.SANDBOX_SLOT!,
-        publicUrl: variables.SANDBOX_PUBLIC_URL,
+        publicUrl: variables.SANDBOX_PUBLIC_URL && parseOrigin(variables.SANDBOX_PUBLIC_URL)!,
       };
     case "self_hosted":
       return {

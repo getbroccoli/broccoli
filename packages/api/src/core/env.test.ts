@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
 
-import { runUrlProblems } from "#test/support";
 import { DEFAULT_ACCOUNTS_URL, loadEnv } from "./env";
 
 const DATABASE = { DATABASE_URL: "postgres://broccoli@localhost/broccoli" };
@@ -175,19 +174,16 @@ it("refuses an accounts URL with a path", () => {
   ).toThrow(/MANAGED_ACCOUNTS_URL/);
 });
 
-it.each(runUrlProblems)(
-  "explains the invalid agent run URL %s with live at %s",
-  (runUrl, liveUrl, problem) => {
-    const read = () =>
-      loadEnv({
-        ...DATABASE,
-        SELF_HOSTED_AGENT_SANDBOX_RUN_URL: runUrl,
-        SELF_HOSTED_PUBLIC_URL: liveUrl,
-      });
-    expect(read).toThrow("SELF_HOSTED_AGENT_SANDBOX_RUN_URL");
-    expect(read).toThrow(problem);
-  },
-);
+it("names the agent run URL and its site problem at startup", () => {
+  const read = () =>
+    loadEnv({
+      ...DATABASE,
+      SELF_HOSTED_AGENT_SANDBOX_RUN_URL: "https://*.example.com",
+      SELF_HOSTED_PUBLIC_URL: "https://live.example",
+    });
+  expect(read).toThrow("SELF_HOSTED_AGENT_SANDBOX_RUN_URL");
+  expect(read).toThrow("example.com isn't a private public suffix");
+});
 
 it("stores the normalized wildcard in self-hosted mode", () => {
   expect(
@@ -215,7 +211,17 @@ it("requires HTTPS for the sandbox public URL", () => {
   expect(() => loadEnv({ ...sandboxEnv, SANDBOX_PUBLIC_URL: "http://current.runs.test" })).toThrow(
     "SANDBOX_PUBLIC_URL",
   );
+});
+
+it("refuses a sandbox public URL with a path", () => {
+  const read = () =>
+    loadEnv({ ...sandboxEnv, SANDBOX_PUBLIC_URL: "https://current.runs.test/prefix" });
+  expect(read).toThrow("SANDBOX_PUBLIC_URL");
+  expect(read).toThrow("Must be an https origin without a path");
+});
+
+it("stores the sandbox public origin without a trailing slash", () => {
   expect(
-    loadEnv({ ...sandboxEnv, SANDBOX_PUBLIC_URL: "https://current.runs.test" }).deployment,
+    loadEnv({ ...sandboxEnv, SANDBOX_PUBLIC_URL: "https://current.runs.test/" }).deployment,
   ).toMatchObject({ publicUrl: "https://current.runs.test" });
 });
