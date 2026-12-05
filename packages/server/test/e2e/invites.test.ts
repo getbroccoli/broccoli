@@ -15,12 +15,20 @@ test("an emailed invite signs the person in as their employee and records who jo
   expect(
     await (await owner.graphql(SAVE_MAIL_SETTINGS, { input: RESEND_CHOICE })).json(),
   ).toMatchObject({ data: { system: { saveMailSettings: { error: null } } } });
-  await env.changeUserName(TEST_OWNER.email, "Robin Reed");
   const employee = await env.seed.employee({ firstName: "Avery", email: "avery@example.com" });
   const browser = env.browser();
   expect(
-    await (await owner.graphql("query { me { employee { id } } setup { inviteDelivery } }")).json(),
-  ).toEqual({ data: { me: { employee: null }, setup: { inviteDelivery: "SENT_BY_EMAIL" } } });
+    await (
+      await owner.graphql(
+        "query { me { employee { firstName lastName } } setup { inviteDelivery } }",
+      )
+    ).json(),
+  ).toEqual({
+    data: {
+      me: { employee: { firstName: "First", lastName: "Last" } },
+      setup: { inviteDelivery: "SENT_BY_EMAIL" },
+    },
+  });
 
   const response = await owner.graphql(INVITE_EMPLOYEES, { input: { employeeIds: [employee.id] } });
 
@@ -53,7 +61,7 @@ test("an emailed invite signs the person in as their employee and records who jo
   expect(lookup.status).toBe(200);
   expect(await lookup.json()).toMatchObject({
     companyName: "Acme Corp",
-    inviterFirstName: "Robin",
+    inviterFirstName: "First",
     firstName: "Avery",
     email: employee.email,
     expiresAt: expect.any(String) as unknown,
