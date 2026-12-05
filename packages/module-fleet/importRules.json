@@ -1,10 +1,12 @@
 {
   "elements": {
     "src": [],
-    "test/support": ["src", "src/db"]
+    "test/support": ["src", "src/db"],
+    "web": []
   },
   "allowedPackages": {
-    "src": ["@broccoli/sdk", "@broccoli/sdk/*", "zod"]
+    "src": ["@broccoli/sdk", "@broccoli/sdk/*", "zod"],
+    "web": ["@broccoli/web-sdk"]
   },
   "allowedTestPackages": {
     "src": ["vitest"]

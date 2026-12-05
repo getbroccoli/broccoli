@@ -1,0 +1,210 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+
+import fleetJournal from "./drizzle/meta/_journal.json";
+import { type fleetMigrations, fleetModule } from "./src";
+
+const dist = join(import.meta.dirname, "dist");
+const archive = join(dist, "broccoli-module.tgz");
+let stdout: string;
+let unpacked: string;
+let manifest: { server: string; web: string };
+
+beforeAll(() => {
+  stdout = execFileSync("./package.sh", { cwd: import.meta.dirname, encoding: "utf8" });
+  unpacked = mkdtempSync(join(dist, "unpacked-"));
+  execFileSync("tar", ["-xzf", archive, "-C", unpacked]);
+  manifest = JSON.parse(
+    readFileSync(join(unpacked, "broccoli-module.json"), "utf8"),
+  ) as typeof manifest;
+}, 60_000);
+
+afterAll(() => {
+  if (unpacked) rmSync(unpacked, { recursive: true, force: true });
+});
+
+it("names Fleet, its SDK ranges, dependencies and entries in the packed manifest", () => {
+  expect(manifest).toEqual({
+    id: "acme.fleet",
+    version: "0.1.0",
+    sdk: "^0.1.0",
+    webSdk: "^0.1.4",
+    dependsOn: [],
+    server: "server/index.mjs",
+    web: "web/index.js",
+  });
+});
+
+it("packs a manifest that matches the Fleet module definition", () => {
+  expect(manifest).toMatchObject({
+    id: fleetModule.id,
+    version: fleetModule.version,
+    sdk: fleetModule.sdkRange,
+    dependsOn: fleetModule.dependsOn,
+  });
+});
+
+it("holds only the manifest, server, web and migrations at the archive root", () => {
+  const listing = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" });
+  const roots = listing
+    .trimEnd()
+    .split("\n")
+    .map((entry) => entry.replace(/^\.\//, "").split("/")[0]);
+
+  expect(new Set(roots.filter(Boolean))).toEqual(
+    new Set(["broccoli-module.json", "server", "web", "drizzle"]),
+  );
+});
+
+it("exports the Fleet definition and its migrations from the packed server entry", async () => {
+  const { default: server } = (await import(join(unpacked, manifest.server))) as {
+    default: unknown;
+  };
+
+  expect(server).toMatchObject({
+    definition: { id: "acme.fleet" },
+    migrations: { table: "__fleet_migrations" },
+  });
+});
+
+it("ships the Fleet migration journal and every SQL file it lists", async () => {
+  const { default: server } = (await import(join(unpacked, manifest.server))) as {
+    default: { migrations: typeof fleetMigrations };
+  };
+  expect(server.migrations.folder).toBeInstanceOf(URL);
+  const folder = resolve(fileURLToPath(server.migrations.folder));
+  expect(folder).toBe(join(unpacked, "drizzle"));
+
+  const journal: unknown = JSON.parse(readFileSync(join(folder, "meta", "_journal.json"), "utf8"));
+  expect(journal).toEqual(fleetJournal);
+  for (const { tag } of fleetJournal.entries) {
+    expect(statSync(join(folder, `${tag}.sql`)).isFile()).toBe(true);
+  }
+});
+
+it("exports the Fleet web module from the packed web entry", async () => {
+  const { default: web } = (await import(join(unpacked, manifest.web))) as { default: unknown };
+
+  expect(web).toMatchObject({ id: "acme.fleet", webSdkRange: "^0.1.4" });
+});
+
+it("packs only the journal and its listed SQL files under drizzle", () => {
+  const listing = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" });
+  const files = listing
+    .trimEnd()
+    .split("\n")
+    .map((entry) => entry.replace(/^\.\//, ""))
+    .filter((entry) => entry.startsWith("drizzle/") && !entry.endsWith("/"));
+  const expected = [
+    "drizzle/meta/_journal.json",
+    ...fleetJournal.entries.map(({ tag }) => `drizzle/${tag}.sql`),
+  ];
+
+  expect(files.sort()).toEqual(expected.sort());
+});
+
+it("prints the absolute archive path and the SHA-256 of its bytes", () => {
+  const digest = createHash("sha256").update(readFileSync(archive)).digest("hex");
+
+  expect(stdout).toBe(`${archive} sha256:${digest}\n`);
+});
+
+it("prints the same archive path and digest on a second build", () => {
+  const rebuilt = execFileSync("./package.sh", { cwd: import.meta.dirname, encoding: "utf8" });
+
+  expect(rebuilt).toBe(stdout);
+}, 60_000);
+
+describe("packaging with changed inputs", () => {
+  afterEach(() => {
+    execFileSync("./package.sh", { cwd: import.meta.dirname });
+  }, 60_000);
+
+  it("prints the same digest when GZIP asks for another compression level", () => {
+    const rebuilt = execFileSync("./package.sh", {
+      cwd: import.meta.dirname,
+      encoding: "utf8",
+      env: { ...process.env, GZIP: "-1" },
+    });
+
+    expect(rebuilt).toBe(stdout);
+  }, 60_000);
+
+  it("fails without printing a digest when tar fails", () => {
+    const stubDir = mkdtempSync(join(tmpdir(), "fleet-tar-"));
+    onTestFinished(() => rmSync(stubDir, { recursive: true, force: true }));
+    writeFileSync(join(stubDir, "tar"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+
+    expect(() =>
+      execFileSync("./package.sh", {
+        cwd: import.meta.dirname,
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${stubDir}:${process.env.PATH}` },
+      }),
+    ).toThrow(expect.objectContaining({ stdout: "" }));
+  }, 60_000);
+
+  it("leaves an unlisted SQL file out of the archive", () => {
+    const entry = "drizzle/9999_unlisted.sql";
+    const file = join(import.meta.dirname, entry);
+    writeFileSync(file, "SELECT 1;\n", { flag: "wx" });
+    try {
+      execFileSync("./package.sh", { cwd: import.meta.dirname });
+      const listing = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" });
+
+      expect(listing.split("\n").map((name) => name.replace(/^\.\//, ""))).not.toContain(entry);
+    } finally {
+      rmSync(file);
+    }
+  }, 60_000);
+
+  it("fails without printing a digest when the migration journal is invalid JSON", () => {
+    const journal = join(import.meta.dirname, "drizzle/meta/_journal.json");
+    const original = readFileSync(journal, "utf8");
+    try {
+      writeFileSync(journal, "{");
+
+      expect(() =>
+        execFileSync("./package.sh", { cwd: import.meta.dirname, encoding: "utf8" }),
+      ).toThrow(expect.objectContaining({ stdout: "" }));
+    } finally {
+      writeFileSync(journal, original);
+    }
+  }, 60_000);
+
+  it("leaves no upload-ready archive when tar fails partway through writing", () => {
+    const stubDir = mkdtempSync(join(tmpdir(), "fleet-tar-"));
+    onTestFinished(() => rmSync(stubDir, { recursive: true, force: true }));
+    writeFileSync(
+      join(stubDir, "tar"),
+      `#!/bin/sh
+while [ "$#" -gt 1 ]; do
+  case "$1" in
+    -*f)
+      if [ "$2" != "-" ]; then exec > "$2"; fi
+      break
+      ;;
+  esac
+  shift
+done
+printf partial
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    rmSync(archive);
+
+    expect(() =>
+      execFileSync("./package.sh", {
+        cwd: import.meta.dirname,
+        env: { ...process.env, PATH: `${stubDir}:${process.env.PATH}` },
+      }),
+    ).toThrow();
+    expect(existsSync(archive)).toBe(false);
+  }, 60_000);
+});

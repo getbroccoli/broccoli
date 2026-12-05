@@ -17,17 +17,20 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "test": "vitest run --maxWorkers=2 --passWithNoTests",
     "test:integration": "vitest run --maxWorkers=2 -c vitest.integration.config.ts",
-    "db:generate": "NODE_OPTIONS=--conditions=development drizzle-kit generate"
+    "db:generate": "NODE_OPTIONS=--conditions=development drizzle-kit generate",
+    "package": "./package.sh"
   },
   "devDependencies": {
     "@broccoli/api": "workspace:*",
     "@broccoli/config": "workspace:*",
+    "@broccoli/web-sdk": "workspace:*",
     "@types/node": "24.19.1",
     "drizzle-kit": "0.31.11",
     "eslint": "10.12.0",
+    "tsdown": "0.23.0",
     "typescript": "6.0.3",
     "vitest": "5.0.3"
   },
