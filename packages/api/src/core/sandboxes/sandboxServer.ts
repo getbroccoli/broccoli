@@ -25,7 +25,8 @@ export interface SandboxServerOptions {
 
 /**
  * Wires a sandbox: no setup and no password, only one-time tickets from live, under cookie names of
- * its own. Browsers reach it through live's slot port, so its origin comes from each request.
+ * its own. Browsers reach it through live's slot port, so its origin comes from each request. Its
+ * captured mail is served only to its runner, under the readout token.
  */
 export function sandboxServer({
   deployment: { sandboxId, runId, readoutToken },

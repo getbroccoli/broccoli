@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
+import type { Logger } from "@broccoli/sdk";
 
 import {
   type CapturedMail,
@@ -68,11 +69,15 @@ export interface CapturedMailRepository {
 
 /** A sandbox's capture for the mail its jobs send, tagged with its run. */
 export function captureMailFor(
-  { transact }: { transact: Transact },
+  { transact, logger }: { transact: Transact; logger: Logger },
   { runId }: { runId: string },
 ): (mail: MailToCapture) => Promise<string> {
   const store = capturedMailRepository(transact);
-  return (mail) => store.capture(runId, mail);
+  return async (mail) => {
+    const mailId = await store.capture(runId, mail);
+    logger.info({ mailId, template: mail.template }, "Mail captured");
+    return mailId;
+  };
 }
 
 /** Serializes captures in one sandbox database; any fixed key works, as only captures take it. */

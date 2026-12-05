@@ -21,6 +21,7 @@ export {
   readRunnerHealth,
   selfHostedAgentSlot,
   selfHostedSandboxDatabases,
+  signSandboxTicket,
   startSlotRunner,
   uidChildLauncher,
   unixSocketControlTransport,

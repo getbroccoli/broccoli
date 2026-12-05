@@ -19,10 +19,24 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 - [ ] Live at `http://localhost:8080` is still signed in as the owner, and its People list is unchanged.
 - [ ] The sandbox's `/login` says "Open this sandbox from Broccoli to sign in." and offers no password form.
 
+## Mail and logs
+
+A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, prints a run's captured mail or logs as JSON, read as the owner through the agent connection that started the run, and `ticket` prints a one-time link for one of the sandbox's users. Run it like `startSandbox.mjs`, mounted as `/app/server/readSandbox.mjs`.
+
+- [ ] Find Priya Shah's sandbox user id read-only in `postgres-sandbox` (`select id from "user" where name = 'Priya Shah'`); `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
+- [ ] As Priya, request a day off in Time off; as Oliver, approve it in Tasks.
+- [ ] `… node readSandbox.mjs mail <run id>` lists the email to Oliver and the email to Priya, newest first, as plain text with no HTML.
+- [ ] `… node readSandbox.mjs logs <run id> info` shows a "Notification sent" entry per email, its `messageId` equal to the captured mail's id, and a "Mail captured" entry per email.
+- [ ] No email left the stack: the runner and `postgres-sandbox` are only on internal networks (`docker network inspect`), live's mail settings are unchanged, and the logs show no SMTP or relay activity.
+- [ ] `… node readSandbox.mjs mail <run id> --as-another-agent` fails with `NOT_FOUND`; `curl http://localhost:8082/sandbox-readout/v1/mail` gets 404.
+- [ ] `docker compose -p sandbox-qa logs sandbox-agent-slot` holds the runner's own lines only: no child line, token, subject or mail text.
+- [ ] After `… node startSandbox.mjs stop <run id>`, `mail` and `logs` fail with `RUN_ENDED`; a new run of the same sandbox starts with no captured mail and fresh logs.
+
 ## Isolation
 
 - [ ] `docker compose -p sandbox-qa exec sandbox-agent-slot cat /proc/1/status` shows only the four capabilities in `CapBnd` and `NoNewPrivs: 1`; the child's `/proc/<pid>/status` shows uid and gid 10001, no groups and no capabilities.
-- [ ] The child's environment holds only `BROCCOLI_MODE`, `SANDBOX_*`, `DATABASE_URL`, `DATA_DIR`, `PORT`, `WEB_DIR`, `NODE_ENV` and `LOG_LEVEL`.
+- [ ] The child's environment holds only `BROCCOLI_MODE`, `SANDBOX_*` (with the readout token), `DATABASE_URL`, `DATA_DIR`, `PORT`, `WEB_DIR`, `NODE_ENV` and `LOG_LEVEL`.
+- [ ] `readout.sock` in the slot folder is `root:node` 0660, and uid 10001 can't open it (`setpriv --reuid 10001 --regid 10001 --clear-groups`).
 - [ ] The logs of every service hold no password, credential, key, ticket or URL with a password.
 
 ## End and clean up

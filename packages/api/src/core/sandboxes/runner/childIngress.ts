@@ -18,7 +18,7 @@ export interface ChildIngress {
 /**
  * Listens on `socketPath` and forwards HTTP to the child's loopback port. Browsers send a host's
  * cookies to every port of it, so only the sandbox's own cookies pass, either way; the rest of
- * each request and answer passes unchanged.
+ * each request and answer passes unchanged. The child's readout routes answer 404 here.
  */
 export async function startChildIngress({
   socketPath,
