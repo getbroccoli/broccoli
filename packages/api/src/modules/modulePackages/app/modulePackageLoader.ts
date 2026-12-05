@@ -18,6 +18,7 @@ import {
   type BuildPackage,
   type ModulePackageRefusal,
   type PackageManifest,
+  type TarEntry,
 } from "../domain";
 import { gunzipWithin } from "../helpers";
 
@@ -132,6 +133,12 @@ async function stagePackage(
   if (manifest.id !== selected.moduleId || manifest.version !== selected.version) {
     throw new ModulePackageRefused(selected, "MANIFEST_DIFFERS_FROM_BUILD");
   }
+  await writeEntries(folder, entries);
+  return manifest;
+}
+
+/** Writes the checked entries into the package's new folder, never over an existing file. */
+async function writeEntries(folder: string, entries: readonly TarEntry[]): Promise<void> {
   await mkdir(folder, { mode: PRIVATE_FOLDER });
   for (const entry of entries) {
     const path = join(folder, entry.path);
@@ -142,7 +149,6 @@ async function stagePackage(
     await mkdir(dirname(path), { recursive: true, mode: PRIVATE_FOLDER });
     await writeFile(path, entry.content, { mode: PRIVATE_FILE, flag: "wx" });
   }
-  return manifest;
 }
 
 /** Links `node_modules` inside the load to the server's own copies; the archive cannot write there. */

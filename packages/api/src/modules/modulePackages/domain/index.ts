@@ -12,3 +12,4 @@ export { readTarArchive } from "./tarArchive";
 // Public types.
 export type { BuildPackage, ModulePackageRefusal } from "./modulePackage";
 export type { PackageManifest } from "./packageManifest";
+export type { TarEntry } from "./tarArchive";
