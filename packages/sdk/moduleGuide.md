@@ -279,7 +279,9 @@ export default defineConfig([
     fixedExtension: false,
     dts: false,
     // The app shares these, so the module uses its copies.
-    deps: { neverBundle: [/^(react|@apollo\/client|@tanstack\/react-router|@broccoli\/web-sdk)(\/|$)/] },
+    deps: {
+      neverBundle: [/^(react|@apollo\/client|@tanstack\/react-router|@broccoli\/web-sdk)(\/|$)/],
+    },
   },
 ]);
 ```
