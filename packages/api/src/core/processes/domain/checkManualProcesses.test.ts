@@ -43,6 +43,39 @@ it("accepts a module without processes or pages", () => {
   expect(() => checkManualProcesses([{ id: "acme.empty", dependsOn: [] }])).not.toThrow();
 });
 
+it("refuses an input whose state path lies inside another input on the same page", () => {
+  const page = {
+    ...board(),
+    spec: {
+      root: "section",
+      elements: {
+        section: { type: "Section", props: {}, children: ["contact", "givenName"] },
+        contact: {
+          type: "InputForm",
+          props: {
+            state: { $bindState: "/request" },
+            inputs: [{ name: "name", label: "Name", kind: "text" }],
+          },
+        },
+        givenName: {
+          type: "InputForm",
+          props: {
+            state: { $bindState: "/request/name" },
+            inputs: [{ name: "first", label: "First name", kind: "text" }],
+          },
+        },
+      },
+    },
+  };
+  const process = { ...dispatch, steps: [{ kind: "page", key: "board", page: "board" }] as const };
+
+  expect(() => checkManualProcesses([fleet({ pages: [page], processes: [process] })])).toThrow(
+    new Error(
+      "Module acme.fleet: process dispatch step board shows page board, whose input at /request/name/first lies inside the input at /request/name.",
+    ),
+  );
+});
+
 it("refuses duplicate process keys", () => {
   expect(() => checkManualProcesses([fleet({ processes: [dispatch, dispatch] })])).toThrow(
     new Error("Module acme.fleet: two processes are keyed dispatch."),

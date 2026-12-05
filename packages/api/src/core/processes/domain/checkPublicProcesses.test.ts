@@ -89,6 +89,49 @@ it("refuses public inputs that at their longest do not fit one request", () => {
   );
 });
 
+it("accepts consecutive public pages when each page's own inputs fit one request", () => {
+  const note = { name: "note", label: "Note", kind: "long_text", required: true };
+  const pages = ["first", "second"].map((id) => ({
+    ...board(),
+    id,
+    spec: {
+      root: "section",
+      elements: {
+        section: { type: "Section", props: {}, children: ["form", "done"] },
+        form: inputForm(`/${id}`, [note]),
+        done: {
+          type: "Button",
+          props: { label: "Done" },
+          on: { press: { action: "result", params: { code: "done" } } },
+        },
+      },
+    },
+  }));
+  const process = {
+    ...dispatch,
+    trigger: { kind: "manual", visibility: ["public"] },
+    steps: [
+      {
+        kind: "page",
+        key: "first",
+        page: "first",
+        results: ["done"],
+        values: { note: "/first/note" },
+      },
+      {
+        kind: "page",
+        key: "second",
+        page: "second",
+        after: ["first"],
+        results: ["done"],
+        values: { note: "/second/note" },
+      },
+    ],
+  } satisfies ManualProcessDeclaration;
+
+  expect(() => checkManualProcesses([fleet({ pages, processes: [process] })])).not.toThrow();
+});
+
 it("accepts the same long text inputs on an in-app-only process", () => {
   expect(checkForms(["in_app"], longTextForms())).toMatchObject([{ key: "dispatch" }]);
 });
