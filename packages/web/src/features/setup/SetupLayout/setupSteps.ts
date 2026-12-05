@@ -158,10 +158,13 @@ export function setupStepPage(step: SetupStep, flow: SetupFlow): SetupPath {
 
 /** The page before `page`, when the owner may go back to it from there. */
 export function previousPage(page: SetupStepId, flow: SetupFlow): SetupPath | undefined {
-  const pages = pagesOf(flow);
-  const current = pageOf(page, flow);
-  const previous = pages[pages.findIndex(({ id }) => id === current.id) - 1];
-  return previous && isOpenAt(previous, current.step) ? previous.path : undefined;
+  const { current, previous } = pageWithPrevious(page, flow);
+  if (!previous) {
+    return undefined;
+  }
+  return isOpenAt(previous, current.step) || reopensReview(previous, current.step)
+    ? previous.path
+    : undefined;
 }
 
 /**
@@ -169,10 +172,23 @@ export function previousPage(page: SetupStepId, flow: SetupFlow): SetupPath | un
  * import step, which Approve closed, and setup has moved on to a later step.
  */
 export function backReopensReview(page: SetupStepId, flow: SetupFlow): boolean {
+  const { current, previous } = pageWithPrevious(page, flow);
+  return reopensReview(previous, current.step);
+}
+
+/** `page` and the page before it, so both Back helpers read the flow's order once. */
+function pageWithPrevious(
+  page: SetupStepId,
+  flow: SetupFlow,
+): { current: PageDefinition; previous: PageDefinition | undefined } {
   const pages = pagesOf(flow);
   const current = pageOf(page, flow);
-  const previous = pages[pages.findIndex(({ id }) => id === current.id) - 1];
-  return previous?.step === "IMPORT" && current.step !== "IMPORT";
+  return { current, previous: pages[pages.findIndex(({ id }) => id === current.id) - 1] };
+}
+
+/** Whether Back from a page at `step` to `previous` must reopen the import step, which Approve closed. */
+function reopensReview(previous: PageDefinition | undefined, step: SetupStep): boolean {
+  return previous?.step === "IMPORT" && step !== "IMPORT";
 }
 
 /** The page after `page`, or Today after the last one. */
