@@ -1,6 +1,6 @@
-import { MAX_INPUT_LENGTHS, stateValueAt } from "@broccoli/web-sdk/pages";
+import { MAX_INPUT_LENGTHS, pageInputsOf, stateValueAt } from "@broccoli/web-sdk/pages";
 
-import { type CheckedPageStep, type CheckedValue, inputsOf } from "./pageSteps";
+import type { CheckedPageStep, CheckedValue } from "./pageSteps";
 import type { ScreenRunsDependencies } from "./screenRuns";
 
 /** The page's state at a visit: the run's subject record id, the viewer's employee id, and each visited step's latest values. */
@@ -53,7 +53,7 @@ export function valuesOf(
   }
   // Every input on the page counts, though the step keeps only those it returns.
   const returned = new Set(Object.values(step.values).map(({ path }) => path));
-  for (const [path, input] of inputsOf(step.page.spec)) {
+  for (const { path, ...input } of pageInputsOf(step.page.spec)) {
     if (!returned.has(path) && inputText(stateValueAt(state, path), input) === undefined) {
       return { refused: { outcome: "value_unfit", value: path } };
     }

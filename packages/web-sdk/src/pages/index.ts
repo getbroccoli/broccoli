@@ -1,7 +1,7 @@
 // Public values.
 export { PAGE_ACTIONS, PAGE_CATALOG, PAGE_CATALOG_VERSION } from "./pageCatalog";
 export { parsePageSpec } from "./parsePageSpec";
-export { inputStateOf, longestInputStateOf, stateValueAt } from "./pageState";
+export { inputStateOf, longestInputStateOf, pageInputsOf, stateValueAt } from "./pageState";
 export { MAX_INPUT_LENGTHS } from "./inputForm";
 export { portFilterOf } from "./portFilterOf";
 
@@ -18,3 +18,4 @@ export type {
 export type { PageActionBinding, PageElement, PageSpec, PageSpecParse } from "./parsePageSpec";
 export type { PortFilter } from "./portFilterOf";
 export type { InputKind } from "./inputForm";
+export type { PageInput } from "./pageState";

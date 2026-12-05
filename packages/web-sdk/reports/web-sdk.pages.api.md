@@ -260,6 +260,20 @@ export type PageElement = {
     }; }[PageComponent];
 
 // @public
+export interface PageInput {
+    // (undocumented)
+    kind: InputKind;
+    mayBeHidden: boolean;
+    // (undocumented)
+    path: string;
+    // (undocumented)
+    required: boolean;
+}
+
+// @public
+export function pageInputsOf(input: PageSpec): PageInput[];
+
+// @public
 export type PagePropsOf<Component extends PageComponent> = z.infer<(typeof PAGE_CATALOG)[Component]["props"]>;
 
 // @public

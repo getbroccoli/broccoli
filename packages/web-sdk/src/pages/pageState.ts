@@ -16,34 +16,64 @@ export function isServerFilledPath(path: string): boolean {
   return SERVER_FILLED_ROOTS.some((root) => path === root || path.startsWith(`${root}/`));
 }
 
+/** An input a page shows: the state path it writes, its kind, and whether a condition may hide it. */
+export interface PageInput {
+  path: string;
+  kind: InputKind;
+  required: boolean;
+  /** Its `InputForm` or an element above it has a `visible` condition. */
+  mayBeHidden: boolean;
+}
+
 /**
- * What the page's input forms wrote, alone, at the same paths: what a public page sends back, as
+ * The inputs of the `InputForm`s the page shows, its root and the elements under it, each writing
+ * `<state>/<name>`: the one list a page's checks, its size and what it sends back all read. An
+ * element no shown element names counts for nothing.
+ */
+export function pageInputsOf({ root, elements }: PageSpec): PageInput[] {
+  const hiddenByKey = new Map<string, boolean>();
+  const walk = (key: string, hidden: boolean) => {
+    const element = elements[key];
+    if (!element) return;
+    const mayBeHidden = hidden || element.visible !== undefined;
+    hiddenByKey.set(key, (hiddenByKey.get(key) ?? false) || mayBeHidden);
+    for (const child of element.children) walk(child, mayBeHidden);
+  };
+  walk(root, false);
+  return [...hiddenByKey].flatMap(([key, mayBeHidden]) => {
+    const element = elements[key]!;
+    if (element.type !== "InputForm") return [];
+    const { inputs, state } = element.props;
+    return inputs.map(({ name, kind, required = false }) => ({
+      path: `${state.$bindState}/${name}`,
+      kind,
+      required,
+      mayBeHidden,
+    }));
+  });
+}
+
+/**
+ * What the page's shown inputs wrote, alone, at the same paths: what a public page sends back, as
  * the server reads only those. An input the state lacks is left out.
  */
 export function inputStateOf(spec: PageSpec, state: unknown): Record<string, unknown> {
-  return writeInputs(spec, (path) => getByPath(state, path));
+  return writeInputs(spec, ({ path }) => getByPath(state, path));
 }
 
 /**
- * What the page's input forms send back at their longest, each input `fill` repeated to its
- * kind's most characters: what bounds the request a public page sends.
+ * What the page's shown inputs send back at their longest, each input `fill` repeated to its kind's
+ * most characters: what bounds the request a public page sends.
  */
 export function longestInputStateOf(spec: PageSpec, fill: string): Record<string, unknown> {
-  return writeInputs(spec, (_path, kind) => fill.repeat(MAX_INPUT_LENGTHS[kind]));
+  return writeInputs(spec, ({ kind }) => fill.repeat(MAX_INPUT_LENGTHS[kind]));
 }
 
-function writeInputs(
-  spec: PageSpec,
-  valueAt: (path: string, kind: InputKind) => unknown,
-): Record<string, unknown> {
+function writeInputs(spec: PageSpec, valueOf: (input: PageInput) => unknown) {
   const written = {};
-  for (const element of Object.values(spec.elements)) {
-    if (element.type !== "InputForm") continue;
-    for (const { name, kind } of element.props.inputs) {
-      const path = `${element.props.state.$bindState}/${name}`;
-      const value = valueAt(path, kind);
-      if (value !== undefined) setByPath(written, path, value);
-    }
+  for (const input of pageInputsOf(spec)) {
+    const value = valueOf(input);
+    if (value !== undefined) setByPath(written, input.path, value);
   }
   return written;
 }

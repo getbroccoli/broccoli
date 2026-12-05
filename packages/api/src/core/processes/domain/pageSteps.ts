@@ -4,7 +4,7 @@ import type {
   PageStepAfter,
   ProcessDeclaration,
 } from "@broccoli/sdk/processes";
-import type { InputKind, PageSpec } from "@broccoli/web-sdk/pages";
+import { type InputKind, pageInputsOf, type PageSpec } from "@broccoli/web-sdk/pages";
 
 import { stepsOnCycle } from "./processDefinition";
 
@@ -110,9 +110,9 @@ export function checkedSteps(
     if (tasked.has(step.key) && resultsGiven(page.spec).length === 0) {
       return `step ${step.key}'s page gives none of its results, which its task needs to be done`;
     }
+    const inputs = inputProblem(page.spec);
+    if (inputs) return `step ${step.key} shows page ${step.page}, ${inputs}`;
     const filled = pathsFilled(page.spec);
-    const nested = nestedInput(filled);
-    if (nested) return `step ${step.key} shows page ${step.page}, ${nested}`;
     // Entries, not assignments, so a value named `__proto__` stays an own property.
     const values: [string, CheckedValue][] = [];
     for (const [name, path] of Object.entries(step.values ?? {})) {
@@ -120,11 +120,8 @@ export function checkedSteps(
       if (!value) {
         return `step ${step.key} returns value ${name} from ${path}, which no list or form on page ${step.page} fills`;
       }
-      if (other && value.input && other.input) {
-        return `step ${step.key} returns value ${name} from ${path}, which two inputs fill`;
-      }
       if (other) {
-        return `step ${step.key} returns value ${name} from ${path}, which lists of both ${value.recordType} and ${other.recordType} select into`;
+        return `step ${step.key} returns value ${name} from ${path}, which ${value.input || other.input ? "two elements fill" : `lists of both ${value.recordType} and ${other.recordType} select into`}`;
       }
       values.push([name, { path, ...value }]);
     }
@@ -236,15 +233,14 @@ function resultsGiven(spec: PageSpec): { element: string; code: string }[] {
 }
 
 /**
- * What a page's shown list selections and form fields write, by state path, in element order: the
- * record type whose id they hold, a person's for a form's field.
+ * What a page's shown list selections, form fields and inputs write, by state path: the record
+ * type whose id they hold, a person's for a form's field, none for an input.
  */
 function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> {
   const shown = shownKeys(spec);
   const filled = new Map<string, Omit<CheckedValue, "path">[]>();
   const add = (path: string, value: Omit<CheckedValue, "path">) => {
     const values = filled.get(path) ?? [];
-    // Two inputs never merge: each has its own kind and may be required where the other is not.
     const same = value.input
       ? undefined
       : values.find((each) => !each.input && each.recordType === value.recordType);
@@ -262,12 +258,6 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
         selected: true,
       });
     }
-    if (element.type === "InputForm") {
-      const { inputs, state } = element.props;
-      for (const { name, kind, required = false } of inputs) {
-        add(`${state.$bindState}/${name}`, { recordType: null, input: { kind, required } });
-      }
-    }
     if (element.type === "RecordForm") {
       const { fields, state } = element.props;
       for (const field of fields) {
@@ -275,26 +265,28 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
       }
     }
   }
+  for (const { path, kind, required } of pageInputsOf(spec)) {
+    add(path, { recordType: null, input: { kind, required } });
+  }
   return filled;
 }
 
-/** Which input's state path lies under another input's, which would write over it, worded to follow "page <id>, "; undefined when none. */
-function nestedInput(filled: ReturnType<typeof pathsFilled>) {
-  const paths = [...filled].flatMap(([path, values]) =>
-    values.some(({ input }) => input) ? [path] : [],
-  );
+/**
+ * Why the page's shown inputs cannot hold, worded to follow "page <id>, ": two writing one path,
+ * one inside another's, or a required one a condition may hide, which the page could then never
+ * send. Null when none.
+ */
+function inputProblem(spec: PageSpec): string | null {
+  const inputs = pageInputsOf(spec);
+  const paths = inputs.map(({ path }) => path);
+  const repeated = paths.find((path, index) => paths.indexOf(path) !== index);
+  if (repeated) return `whose two inputs write ${repeated}`;
   for (const outer of paths) {
     const inner = paths.find((path) => path.startsWith(`${outer}/`));
     if (inner) return `whose input at ${inner} lies inside the input at ${outer}`;
   }
-  return undefined;
-}
-
-/** Each input on the page, by the state path it writes: what its page sends back, returned or not. */
-export function inputsOf(spec: PageSpec): [string, NonNullable<CheckedValue["input"]>][] {
-  return [...pathsFilled(spec)].flatMap(([path, values]) =>
-    values.flatMap(({ input }) => (input ? [[path, input] as const] : [])),
-  ) as [string, NonNullable<CheckedValue["input"]>][];
+  const hidden = inputs.find(({ required, mayBeHidden }) => required && mayBeHidden);
+  return hidden ? `whose required input at ${hidden.path} may be hidden` : null;
 }
 
 /** The record type a form's person field holds the id of. */

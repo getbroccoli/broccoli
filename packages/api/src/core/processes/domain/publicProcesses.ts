@@ -6,8 +6,6 @@ import {
   type PageSpec,
 } from "@broccoli/web-sdk/pages";
 
-import type { CheckedStep } from "./pageSteps";
-
 /** Requests one address may make to one public process a minute: a person filling in a form a few times. */
 export const PUBLIC_REQUESTS_PER_ADDRESS_PER_MINUTE = 30;
 
@@ -71,14 +69,14 @@ export function publicLinkOf({
 }
 
 /**
- * Why a public process's page steps could show someone something they may not see, worded to
- * follow "process <key> ": a step given to an assignee, a page with an element that reads
- * records, or inputs too long for one request. Null when none, or when the process is not public.
+ * Why a public process's page steps could show someone something they may not see, or ask for more
+ * than one request carries, worded to follow "process <key> ": a step given to an assignee, a page
+ * with an element that reads records, a result code or inputs too long for one request. Null when
+ * none, or when the process is not public.
  */
 export function publicPagesProblem(
   { trigger, steps }: ProcessDeclaration,
   pages: ReadonlyMap<string, { spec: PageSpec }>,
-  checked: readonly CheckedStep[],
 ): string | null {
   if (trigger.kind !== "manual" || !trigger.visibility.includes("public")) return null;
   for (const step of steps) {
@@ -86,25 +84,22 @@ export function publicPagesProblem(
     if (step.assignee) {
       return `step ${step.key} has an assignee, but a public process's pages are for its visitor`;
     }
-    const element = Object.entries(pages.get(step.page)!.spec.elements).find(
+    const { spec } = pages.get(step.page)!;
+    const element = Object.entries(spec.elements).find(
       ([, { type, props }]) => !(READS_NOTHING[type] as (props: unknown) => boolean)(props),
     );
     if (element) {
       return `step ${step.key} shows page ${step.page}, whose element ${element[0]} reads records, which a public page may not`;
     }
+    const code = step.results?.find((result) => result.length > PUBLIC_RESULT_LIMITS.result);
+    if (code !== undefined) {
+      return `step ${step.key} gives result ${code}, longer than the ${PUBLIC_RESULT_LIMITS.result} characters a public request carries`;
+    }
+    if (largestRequestBytes(spec) > MAX_PUBLIC_REQUEST_BYTES) {
+      return `step ${step.key} shows page ${step.page}, whose inputs at their longest do not fit one public request of ${MAX_PUBLIC_REQUEST_BYTES / 1024} KiB`;
+    }
   }
-  return publicRequestProblem(checked);
-}
-
-/**
- * Why a public process's pages could ask for more than one request carries, worded to follow
- * "process <key> ": a page whose inputs, sent back at their longest, do not fit. Null when they fit.
- */
-function publicRequestProblem(steps: readonly CheckedStep[]): string | null {
-  const fits = steps.every(
-    (step) => !("page" in step) || largestRequestBytes(step.page.spec) <= MAX_PUBLIC_REQUEST_BYTES,
-  );
-  return fits ? null : "has inputs that at their longest do not fit one public request";
+  return null;
 }
 
 /**
