@@ -1,4 +1,5 @@
 import { useQuery } from "@apollo/client/react";
+import { useRouterState } from "@tanstack/react-router";
 import { X } from "@phosphor-icons/react";
 import {
   Button,
@@ -22,13 +23,16 @@ type Props = {
 
 /** One location over the table, or a new one: its name and the terms its new people start on. */
 export function LocationStack({ locationId, onClose }: Props) {
+  const locationKey = useRouterState({
+    select: ({ resolvedLocation }) => resolvedLocation?.state.__TSR_key,
+  });
   const { data, error, loading, refetch } = useQuery(LocationSettingsDocument);
   const location = data?.locations.find(({ id }) => id === locationId) ?? null;
 
   if (data && (locationId === null || location)) {
     return (
       <LocationEditor
-        key={locationId ?? "new"}
+        key={`${locationId ?? "new"}:${locationKey}`}
         location={location}
         allTerms={data.allTerms}
         onClose={onClose}
