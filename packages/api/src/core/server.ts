@@ -243,7 +243,10 @@ async function migrateBeforeServing(
       if (error instanceof MigrationFailed) {
         throw error;
       }
-      logger.warn({ code: errorCode(error) }, "Database not reachable for migrations; retrying");
+      logger.warn(
+        { code: errorCode(error) },
+        "Migrations could not connect or take their lock; retrying",
+      );
     }
     await delay(MIGRATION_RETRY_MS);
   }

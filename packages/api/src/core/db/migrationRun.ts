@@ -38,7 +38,7 @@ export interface MigrationFailure {
   missingTag?: string;
 }
 
-/** A journal that failed or stayed incomplete: start stops, naming its module. Retrying cannot help. */
+/** A journal that failed or stayed incomplete: this start stops without retrying, naming its module. */
 export class MigrationFailed extends Error implements MigrationFailure {
   readonly journal: string;
   readonly moduleId: string | undefined;

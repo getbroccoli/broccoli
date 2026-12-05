@@ -10,9 +10,10 @@ type InitStatus = "waiting" | "ready";
 const INIT_STATUS_TIMEOUT_MS = 2_000;
 
 /**
- * Liveness and readiness probes for orchestrators and load balancers.
+ * Liveness and readiness probes for orchestrators and load balancers. Neither answers
+ * until the migrations are applied and the server listens.
  *
- * - `/healthz` answers 200 while the process runs. A failing liveness probe means
+ * - `/healthz` answers 200 while the server listens. A failing liveness probe means
  *   "restart me".
  * - `/readyz` answers 200 `ready` only after the start finished (custom fields loaded,
  *   jobs started) and while the database responds; otherwise 503 with `starting` (still

@@ -115,7 +115,7 @@ Each checkout runs its own Compose stack with dynamic ports and persistent devel
 
 ## 12. Configuration, secrets, observability and self-hosting
 
-- **Deployment.** Startup validates the environment and fixes the deployment mode. Secure cookies require a configured HTTPS public origin. Liveness reports whether the process runs. Readiness waits for the start to finish and for required services. Structured logs carry identifiers and outcomes and exclude record contents.
+- **Deployment.** Startup validates the environment and fixes the deployment mode. Secure cookies require a configured HTTPS public origin. Liveness reports whether the server listens, which it does once migrations are applied. Readiness waits for the start to finish and for required services. Structured logs carry identifiers and outcomes and exclude record contents.
 - **Secrets and backups.** Encryption keys and cookie secrets live in restricted files outside Postgres. Backups must include both the database and the secrets volume to restore encrypted credentials.
 - **External services.** An OAuth relay holds the Slack app secret. Self-hosted admins choose SMTP, Resend or no email. Managed instances use an authenticated mail relay that restricts links to their own origin.
 - **AI and personal data.** One integration owns model access and requires zero-retention providers. Import mapping masks identifying values. The bank holiday lookup sends only location names. Sending an original file requires the owner’s consent for that file and AI source. Selecting an external agent leaves model calls to that agent.
