@@ -30,4 +30,4 @@ On a built server or the Compose image, with the SDK versions from `packages/sdk
 
 - [ ] `curl -i <address>/api/module-guide`, without signing in, answers 200 with `text/markdown`, `Cache-Control: no-store`, and a guide that names `@broccoli/sdk <SDK version>` and `@broccoli/web-sdk <web SDK version>` and holds no `{{`.
 - [ ] A connected agent, even one with read access only, gets the same text from its `sandbox_module_guide` tool, and its instructions name that tool.
-- [ ] Following the guide in a checkout without `packages/module-fleet` builds the example module into a package that passes the checks above.
+- [ ] Following the guide in a checkout without `packages/module-fleet`, and without its dev dependency in `packages/server/package.json`, builds the example module into a package that passes the checks above.
