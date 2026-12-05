@@ -18,15 +18,26 @@ test("skipping import fills the directory and serves demo avatars", async ({ env
     data: { company: { update: { company: { id: "company" }, error: null } } },
   });
   await browser.graphql("mutation { imports { startDemo { import { id } } } }");
-  expect((await browser.post("/api/auth/setup", TEST_OWNER)).status).toBe(200);
-  expect(await (await browser.graphql("query { me { employee { id } } }")).json()).toEqual({
-    data: { me: { employee: null } },
+  expect(
+    (
+      await browser.post("/api/auth/setup", {
+        ...TEST_OWNER,
+        ownerName: { firstName: "First", lastName: "Last" },
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    await (await browser.graphql("query { me { employee { firstName lastName email } } }")).json(),
+  ).toEqual({
+    data: {
+      me: { employee: { firstName: "First", lastName: "Last", email: TEST_OWNER.email } },
+    },
   });
   const response = await browser.graphql(demoQuery);
   const body = (await response.json()) as DemoDataResponse;
   expect(response.status).toBe(200);
   expect(body).not.toHaveProperty("errors");
-  expect(body.data.employees.edges).toHaveLength(40);
+  expect(body.data.employees.edges).toHaveLength(41);
   expect(body.data.demo).toEqual({ id: "demoData", isPresent: true });
   const avatarUrl = body.data.employees.edges[0]!.node.avatarUrl!;
   expect(avatarUrl).toMatch(/^\/api\/employees\/avatar\/[0-9a-f-]+$/);
