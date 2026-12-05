@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { backReopensReview, nextPage, setupStepPage } from "./setupSteps";
+import { backReopensReview, nextPage, previousPage, setupStepPage } from "./setupSteps";
 
 it.each([
   ["review", "SELF_HOSTED", "/setup/who"],
@@ -27,6 +27,18 @@ it.each([
   "reopens the review going back from Who in %s without module pages",
   (mode, hasOwner) => {
     expect(backReopensReview("who", { mode, hasOwner, fresh: false, modulePages: [] })).toBe(true);
+  },
+);
+
+it.each([
+  ["SELF_HOSTED", false],
+  ["MANAGED", true],
+] as const)(
+  "gives Who in %s without module pages the review as its Back destination",
+  (mode, hasOwner) => {
+    expect(previousPage("who", { mode, hasOwner, fresh: false, modulePages: [] })).toBe(
+      "/setup/import/review",
+    );
   },
 );
 
