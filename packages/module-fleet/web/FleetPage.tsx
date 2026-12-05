@@ -2,12 +2,14 @@ import { gql, type TypedDocumentNode } from "@apollo/client";
 import { useQuery } from "@broccoli/web-sdk/data";
 
 const TRUCKS: TypedDocumentNode<{
-  records: { edges: { node: { id: string; title: string } }[] };
+  records: { edges: { node: { recordType: string; id: string; title: string } }[] };
 }> = gql`
   query FleetTrucks {
     records(recordType: "acme.fleet.Truck") {
       edges {
         node {
+          # The app's cache knows a record row by its record type and id.
+          recordType
           id
           title
         }
@@ -18,8 +20,8 @@ const TRUCKS: TypedDocumentNode<{
 
 /** The fleet's trucks, by name. */
 export function FleetPage() {
-  const { data } = useQuery(TRUCKS);
-  const trucks = data?.records.edges.map(({ node }) => node) ?? [];
+  const { data, error } = useQuery(TRUCKS);
+  const trucks = data?.records.edges.map(({ node }) => node);
   return (
     <>
       <header className="acmefleet:pb-6">
@@ -28,7 +30,11 @@ export function FleetPage() {
           Fleet
         </h1>
       </header>
-      {trucks.length === 0 ? (
+      {error ? (
+        <p className="acmefleet:text-sm acmefleet:text-destructive">
+          The trucks could not be loaded.
+        </p>
+      ) : trucks === undefined ? null : trucks.length === 0 ? (
         <p className="acmefleet:text-sm acmefleet:text-muted-foreground">No trucks yet.</p>
       ) : (
         <ul className="acmefleet:flex acmefleet:flex-col acmefleet:gap-2 acmefleet:text-sm">
