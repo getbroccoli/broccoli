@@ -99,10 +99,12 @@
       "development": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
-    }
+    },
+    "./moduleGuide.md": "./moduleGuide.md"
   },
   "files": [
-    "dist"
+    "dist",
+    "moduleGuide.md"
   ],
   "scripts": {
     "build": "tsdown",

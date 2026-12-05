@@ -1,0 +1,294 @@
+---
+name: broccoli-module
+version: 1
+description: Use when building a Broccoli module, or packing one into a module package, in a Broccoli source checkout.
+---
+
+# Build a Broccoli module
+
+A module adds to Broccoli through the server SDK, `@broccoli/sdk`, and the web SDK, `@broccoli/web-sdk`. This guide builds one in a Broccoli source checkout and packs it into one package file. Broccoli serves this guide at `/api/module-guide`; save it as a skill to keep it at hand.
+
+## The versions this Broccoli runs
+
+- `@broccoli/sdk {{sdkVersion}}`
+- `@broccoli/web-sdk {{webSdkVersion}}`
+
+A module states the versions it accepts as semver ranges in its manifest: `sdk` for the SDK, `webSdk` for the web SDK. Use caret ranges of the versions above, `^{{sdkVersion}}` and `^{{webSdkVersion}}`. Build in a checkout whose `packages/sdk/package.json` and `packages/web-sdk/package.json` versions fall in those ranges.
+
+## Where a module lives
+
+A module is a workspace package, `packages/module-<name>`, beside the built-in ones.
+
+- Dependencies: `@broccoli/sdk` as `workspace:*`, and `zod`.
+- Dev dependencies: `@broccoli/web-sdk` as `workspace:*`, `tsdown` and `typescript`.
+- Pin `zod`, `tsdown` and `typescript` to the versions `packages/module-time-off/package.json` pins, so `pnpm install` needs nothing new.
+- Server code, under `src/`, imports only `@broccoli/sdk`, `@broccoli/sdk/<subpath>` and `zod`. Web code, under `web/`, imports only `@broccoli/web-sdk/<subpath>`, such as `@broccoli/web-sdk/module`. Broccoli provides these packages; the built code shares its copies. `pnpm lint` checks these rules in a package with an `eslint.config.js` and an `importRules.json`, as the built-in modules have.
+
+## The manifest
+
+`broccoli-module.json` describes the module without running its code:
+
+- `id`: the module's id, namespaced to avoid clashes, such as `acme.parking`.
+- `version`: the module's own version.
+- `sdk` and `webSdk`: the ranges above.
+- `dependsOn`: the ids of the modules it needs, not npm packages: optional modules this Broccoli runs, whose `exports` it receives, or the built-in `employees`, `bankHolidays`, `approvals`, `tasks` and `records`, whose handles every module receives anyway.
+- `server` and `web`: the entries' paths inside the package, `server/index.mjs` and `web/index.js`.
+
+Both definitions read their fields from the manifest, so the ids always match.
+
+## The server entry
+
+`defineModule` from `@broccoli/sdk/module` (`packages/sdk/src/module/defineModule.ts`) takes:
+
+- `id`, `version`, `sdkRange` and `dependsOn`, read from the manifest's `id`, `version`, `sdk` and `dependsOn`.
+- `create(dependencies)`, called once at start; it returns what the module adds.
+
+The entry's default export is `{ definition, migrations }`. `migrations` is `{ folder, table }`: `folder` is the URL of the module's `drizzle/` folder, and `table` its own journal table, `__<name>_migrations`.
+
+`create` receives the core services and Broccoli's handles; `OptionalModuleDependencies` in `packages/api/src/modules/optionalModule.ts` lists them. Each module it depends on adds its `exports` under that module's id. Type the parameter with only what the module uses, such as `Pick<ModuleDependencies, "orm"> & { records: Records }`.
+
+What `create` may return; each key is optional except `name`:
+
+- `name`: the module's id.
+- `typeDefs` and `resolvers`: its GraphQL schema as a string and its resolvers, `Resolvers` from `@broccoli/sdk/graphql`. Keep the schema in the code: a package holds only the built entries.
+- `events` and `eventsBeforeCommit`: handlers for other modules' events, from `@broccoli/sdk/events` and `@broccoli/sdk/db`.
+- `jobs`: background jobs, from `@broccoli/sdk/jobs`.
+- `fields`: custom fields on other modules' records, from `@broccoli/sdk/customFields`.
+- `grants` and `permissions`: grants and permission profiles, from `@broccoli/sdk/security`.
+- `recordTypes`: its record types, from `@broccoli/sdk/records`.
+- `exports`: the handles it gives the modules that depend on it.
+- `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
+- `parts`: its parts of other modules: `setup`, `demo`, `reset`, `termsPart` (from `@broccoli/sdk/employees`) and `agentTools` (from `@broccoli/sdk/agents`).
+
+The exact types of what `create` returns, unrelated to `broccoli-module.json`, are `ModuleManifest` in `packages/sdk/src/module/moduleManifest.ts`, and `OptionalModuleContribution` and `ModuleParts` in `packages/api/src/modules/optionalModule.ts`. `packages/sdk/package.json` lists every subpath.
+
+## The web entry
+
+`defineWebModule` from `@broccoli/web-sdk/module` (`packages/web-sdk/src/module/defineWebModule.ts`) takes:
+
+- `id`: the manifest's `id`.
+- `webSdkRange`: the manifest's `webSdk`.
+- `parts`: what it adds to the app's extension points, each optional: `appMenu`, `settingsMenu`, `personOverview`, `personCache`, `personHistory`, `employmentTerms`, `termsSettings`, `historyCauses`, `today`, `setup` and `agent` (`WebModuleParts`).
+- `cache`, optional: its Apollo cache settings.
+- `pages`, optional: pages under the `app`, `settings` or `setup` frame (`WebModulePage`); a `setup` page needs the module's `setup` part.
+
+The entry's default export is the `defineWebModule` value.
+
+## Migrations
+
+A module's tables come from its own migrations: SQL files in `drizzle/` and the journal `drizzle/meta/_journal.json`, which lists them in order. Only the SQL files the journal lists are packed and run. Separate statements in one file with a line `--> statement-breakpoint`. Prefix table names with the module's name.
+
+## The package
+
+The package is one gzip-compressed tar file, `dist/broccoli-module.tgz`, with these entries at its root:
+
+- `broccoli-module.json`, the manifest.
+- `server/index.mjs`, the built server entry.
+- `web/index.js`, the built web entry.
+- `drizzle/`, the journal `meta/_journal.json` and the SQL files it lists.
+
+The built entries import `@broccoli/sdk`, `@broccoli/web-sdk` and `zod`, where they use them, by name instead of containing them. The build prints the file's path and its digest, `sha256:` and the lowercase hex SHA-256 of the file's bytes. The same sources give the same bytes, so building needs GNU tar as `tar`.
+
+## Example: a parking module
+
+A module with one table of parking spaces, one migration, and a web entry with no parts. Write these files in `packages/module-parking/`.
+
+`package.json`; replace each `<version>` with the version `packages/module-time-off/package.json` pins for that package:
+
+```json
+{
+  "name": "@acme/module-parking",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "package": "./package.sh"
+  },
+  "dependencies": {
+    "@broccoli/sdk": "workspace:*",
+    "zod": "<version>"
+  },
+  "devDependencies": {
+    "@broccoli/web-sdk": "workspace:*",
+    "tsdown": "<version>",
+    "typescript": "<version>"
+  }
+}
+```
+
+`broccoli-module.json`:
+
+```json
+{
+  "id": "acme.parking",
+  "version": "0.1.0",
+  "sdk": "^{{sdkVersion}}",
+  "webSdk": "^{{webSdkVersion}}",
+  "dependsOn": [],
+  "server": "server/index.mjs",
+  "web": "web/index.js"
+}
+```
+
+`src/index.ts`:
+
+```ts
+import { defineModule } from "@broccoli/sdk/module";
+
+import manifest from "../broccoli-module.json" with { type: "json" };
+import { parkingMigrations } from "./migrations";
+
+/** Parking spaces, in the module's own table. */
+export const parkingModule = defineModule({
+  id: manifest.id,
+  version: manifest.version,
+  sdkRange: manifest.sdk,
+  dependsOn: manifest.dependsOn,
+  create: () => ({ name: manifest.id }),
+});
+
+export default { definition: parkingModule, migrations: parkingMigrations };
+```
+
+`src/migrations.ts`:
+
+```ts
+/** The module's own migrations, applied after core's. */
+export const parkingMigrations = {
+  folder: new URL("../drizzle", import.meta.url),
+  table: "__parking_migrations",
+};
+```
+
+`drizzle/0000_parking.sql`:
+
+```sql
+CREATE TABLE "parking_spaces" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"label" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+```
+
+`drizzle/meta/_journal.json`, one entry per SQL file: `idx` counts from 0, `when` is a time in milliseconds that grows with each entry, and `tag` is the file's name without `.sql`:
+
+```json
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    { "idx": 0, "version": "7", "when": 1796428800000, "tag": "0000_parking", "breakpoints": true }
+  ]
+}
+```
+
+`web/index.ts`:
+
+```ts
+import { defineWebModule } from "@broccoli/web-sdk/module";
+
+import manifest from "../broccoli-module.json" with { type: "json" };
+
+/** Parking's web entry, which adds nothing to the app yet. */
+export default defineWebModule({ id: manifest.id, webSdkRange: manifest.webSdk, parts: {} });
+```
+
+`web/tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "customConditions": ["development"]
+  },
+  "include": ["."]
+}
+```
+
+`tsdown.config.ts`, one built file per entry:
+
+```ts
+import { defineConfig } from "tsdown";
+
+export default defineConfig([
+  {
+    entry: { index: "src/index.ts" },
+    platform: "node",
+    outDir: "dist/package/server",
+    fixedExtension: true,
+  },
+  {
+    entry: { index: "web/index.ts" },
+    platform: "browser",
+    outDir: "dist/package/web",
+    tsconfig: "web/tsconfig.json",
+    fixedExtension: false,
+    dts: false,
+    // The app provides the web SDK, so the module shares its copy.
+    deps: { neverBundle: [/^@broccoli\/web-sdk(\/|$)/] },
+  },
+]);
+```
+
+`package.sh`, executable (`chmod +x package.sh`):
+
+```sh
+#!/bin/sh
+# Builds the module into one package file and prints its path and SHA-256 digest.
+set -eu
+cd "$(dirname "$0")"
+stage=dist/package
+archive="$PWD/dist/broccoli-module.tgz"
+rm -rf "$stage" "$archive" "$archive.part"
+pnpm exec tsdown >&2
+mkdir -p "$stage/drizzle/meta"
+cp broccoli-module.json "$stage/"
+cp drizzle/meta/_journal.json "$stage/drizzle/meta/"
+tags=$(node -p 'require("./drizzle/meta/_journal.json").entries.map((entry) => entry.tag).join(" ")')
+for tag in $tags; do
+  cp "drizzle/$tag.sql" "$stage/drizzle/"
+done
+# Fixed format, order, times, owners and modes, and no gzip name or time: the same sources give the same bytes.
+# The archive gets its name only once whole.
+env -u GZIP -u TAR_OPTIONS tar --format=gnu --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=a+rX,go-w \
+  --use-compress-program="gzip -n" -cf "$archive.part" -C "$stage" \
+  broccoli-module.json server web drizzle
+mv "$archive.part" "$archive"
+node -e '
+const bytes = require("node:fs").readFileSync(process.argv[1]);
+const digest = require("node:crypto").createHash("sha256").update(bytes).digest("hex");
+console.log(`${process.argv[1]} sha256:${digest}`);
+' "$archive"
+```
+
+Then, from the checkout's root:
+
+1. `pnpm install --no-frozen-lockfile`, which adds the package to the workspace and its lockfile.
+2. `pnpm --filter @acme/module-parking package`, which ends with the package's path and digest.
+
+## Check the package
+
+- `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
+- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz broccoli-module.json` shows the manifest.
+- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@broccoli/sdk/…`, `@broccoli/web-sdk/…` and any `zod` by name instead of containing them.
+- `sha256sum packages/module-parking/dist/broccoli-module.tgz` (or `shasum -a 256`) prints the digest the build printed; building again prints the same line.
+
+When Broccoli starts with a module, it refuses one that breaks these rules, with these messages:
+
+- Its id is unique and is not the name of a handle `create` receives: "Module `<id>` has the id of another module or of a handle Broccoli passes to modules."
+- Its `sdkRange` includes this SDK: "Module `<id>` was built for SDK `<range>`, but this build has SDK `<version>`."
+- Every id in `dependsOn` is an optional module this build runs or a built-in one: "Module `<id>` depends on `<dependency>`, which this build does not run."
+- Modules do not depend on each other in a cycle: "Modules depend on each other in a cycle: `<a>` → `<b>` → `<a>`."
+
+The web app refuses a web entry the same way at its start:
+
+- Its id is unique: "The web module `<id>` is defined twice"
+- Its `webSdkRange` includes this web SDK: "The web module `<id>` was built for web SDK `<range>`, but this app has web SDK `<version>`."

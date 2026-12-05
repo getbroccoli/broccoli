@@ -8,7 +8,7 @@ import {
   type TestEnv,
 } from "#test/support";
 
-test("tools/list offers eight tools and identifies the card and its app-only decision", async ({
+test("tools/list offers nine tools and identifies the card and its app-only decision", async ({
   env,
 }) => {
   const { accessToken } = await connectedOwner(env);
@@ -26,6 +26,7 @@ test("tools/list offers eight tools and identifies the card and its app-only dec
     "my_leave_balance",
     "preview_leave",
     "request_leave",
+    "sandbox_module_guide",
     "show_approval",
     "who_am_i",
   ]);

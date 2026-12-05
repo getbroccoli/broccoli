@@ -23,3 +23,11 @@ After building the package, run `HOST_WEB_PORT=0 docker compose -p package-qa up
 - [ ] Time off opens and books a day off for the demo's owner.
 - [ ] Settings' Areas menu has Time off.
 - [ ] `docker compose -p package-qa exec postgres psql -U broccoli -c "select to_regclass('drizzle.__fleet_migrations')"` prints an empty value: no Fleet migration ran.
+
+## The module guide
+
+On a built server or the Compose image, with the SDK versions from `packages/sdk/package.json` and `packages/web-sdk/package.json`:
+
+- [ ] `curl -i <address>/api/module-guide`, without signing in, answers 200 with `text/markdown`, `Cache-Control: no-store`, and a guide that names `@broccoli/sdk <SDK version>` and `@broccoli/web-sdk <web SDK version>` and holds no `{{`.
+- [ ] A connected agent, even one with read access only, gets the same text from its `sandbox_module_guide` tool, and its instructions name that tool.
+- [ ] Following the guide in a checkout without `packages/module-fleet`, and without its dev dependency in `packages/server/package.json`, builds the example module into a package that passes the guide's own checks.
