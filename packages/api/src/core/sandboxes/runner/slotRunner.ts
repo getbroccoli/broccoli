@@ -47,9 +47,9 @@ type RunEnd = "revoked" | "exited" | "halted";
 
 /**
  * The trusted parent of a slot: removes leftover run folders, claims one run from live, starts its
- * child and is its only way in. After that run it retires without signalling the child: the process
- * exits, so the container's init ends the child and everything it started, and the restart brings
- * fresh scratch space. `stop()` is SIGTERM: end the run in progress, then retire. Aborting
+ * child and is its only way in. After that run it retires without signalling the child or touching
+ * its folder: the process exits, so the container's init ends the child and everything it started,
+ * and the restart brings a fresh tmpfs. `stop()` is SIGTERM: end the run in progress, then retire. Aborting
  * `abandon` stops at once with no cleanup, as a crash would.
  */
 // eslint-disable-next-line broccoli/max-lines-per-function -- one run's life, step by step, around shared state.
@@ -142,9 +142,7 @@ export async function startSlotRunner(
         await reportFailure(credential, failureOf(exit));
       }
     }
-    // The child may still run: it ends with the container once the runner retires.
-    await removeRunFolder(run.id);
-    logger.info({ runId: run.id }, "Sandbox run folder removed");
+    // The child may still run, so its folder stays: both end with the container once the runner retires.
   };
 
   // An earlier parent's processes died with its container; only its run folders may remain.
