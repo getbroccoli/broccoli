@@ -21,7 +21,7 @@ Sandboxes run in the agent slot on port 8082 with no setup. To give each run its
 
 - Choose a name that is itself a public suffix in the private section of the [Public Suffix List](https://publicsuffix.org), such as your own entry there, apart from live's host. Any other name, such as `sandbox.example.com`, is refused, because browsers would treat every run under it as one site. Broccoli checks the list it shipped with and browsers check their own, so use an entry both already include.
 - Point wildcard DNS for `*.<name>` at your proxy, with a wildcard certificate for it.
-- Have the proxy pass `*.<name>` to port 8082 unchanged, keeping the `Host` header.
-- Set `SELF_HOSTED_PUBLIC_URL` and `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.<name>` (a port may follow), then restart.
+- Have the proxy pass `*.<name>` to port 8082 unchanged, keeping the `Host` header with its port, if any.
+- Set `SELF_HOSTED_PUBLIC_URL` and `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.<name>` (a port may follow), then apply them with `docker compose up -d`.
 
-Each run then opens at `https://<run id>.<name>`. A ready run keeps the host it started with, so after changing the setting also restart the agent slot (`docker compose restart sandbox-agent-slot`).
+Each run then opens at `https://<run id>.<name>`. A ready run keeps the host it started with, so after changing the setting also restart the agent slot (`docker compose restart sandbox-agent-slot`), which gives the run its new host.

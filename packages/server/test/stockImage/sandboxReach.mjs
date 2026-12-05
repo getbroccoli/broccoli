@@ -12,7 +12,7 @@
 // The resolver line is configuration only: it doesn't prove Docker forwards no query.
 import { open, readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { connect } from "node:net";
+import { connect, isIP } from "node:net";
 import { parseArgs } from "node:util";
 
 const TIMEOUT_MS = 3_000;
@@ -35,6 +35,15 @@ if (missing.length > 0) {
   console.error(`Missing --${missing.join(", --")}`);
   process.exit(2);
 }
+const ports = args["gateway-ports"].split(",").map(Number);
+const badIp = ["live-db-ip", "live-api-ip", "gateway"].filter((name) => !isIP(args[name]));
+if (
+  badIp.length > 0 ||
+  !ports.every((port) => Number.isInteger(port) && port > 0 && port < 65536)
+) {
+  console.error("Give IP addresses from `docker inspect` of this project and ports 1-65535");
+  process.exit(2);
+}
 
 const pg = createRequire(createRequire("/app/server/").resolve("@broccoli/api"))("pg");
 const databaseUrl = await childDatabaseUrl();
@@ -45,9 +54,7 @@ const checks = [
   ["own database", "REACH", () => logIn(own.pathname.slice(1))],
   ["live database by IP", "REFUSED", () => tcp(args["live-db-ip"], 5432)],
   ["live API by IP", "REFUSED", () => tcp(args["live-api-ip"], 3000)],
-  ...args["gateway-ports"]
-    .split(",")
-    .map((port) => [`gateway port ${port}`, "REFUSED", () => tcp(args.gateway, Number(port))]),
+  ...ports.map((port) => [`gateway port ${port}`, "REFUSED", () => tcp(args.gateway, port)]),
   ["another sandbox's database", "REFUSED", () => logIn(otherDatabase)],
   ...["postgres", "template1", "template0"].map((name) => [
     `database ${name}`,

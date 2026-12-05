@@ -92,6 +92,8 @@ function sandboxes() {
     release: "qa",
     databases: selfHostedSandboxDatabases(),
     prepareLauncher: { run: () => Promise.reject(new Error("Not prepared here")) },
+    // Links name the run's own host when the agent slot has a run URL.
+    runUrl: env.deployment.agentSandboxRunUrl,
   });
 }
 
