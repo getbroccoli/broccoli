@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 /** The path of a setup page, or of Today once setup is done. */
 export type SetupPath =
   | "/setup/company"
+  | "/setup/start"
   | "/setup/ai"
   | "/setup/import"
   | "/setup/import/review"
@@ -45,6 +46,12 @@ const COMPANY = {
   path: "/setup/company",
   step: "COMPANY",
   reopensAt: "IMPORT",
+} as const satisfies PageDefinition;
+const START = {
+  id: "start",
+  title: t("setup.start.step"),
+  path: "/setup/start",
+  step: "IMPORT",
 } as const satisfies PageDefinition;
 const AI = {
   id: "ai",
@@ -90,11 +97,14 @@ const FINISHED: SetupPath = "/";
 
 /**
  * Setup's pages depend on whether its last step creates an owner or uses the existing account,
- * and on the setup pages of the modules the build runs.
+ * on the setup pages of the modules the build runs, and on whether the owner started a fresh
+ * company, whose approved import has no people to set up.
  */
 export interface SetupFlow {
   mode: Mode;
   hasOwner: boolean;
+  /** The owner chose the Fresh company path after Approve, so people never come up. */
+  fresh: boolean;
   /** The modules' own pages, after Approve and before Who, in order. */
   modulePages: readonly ModuleSetupPage[];
 }
@@ -155,14 +165,14 @@ export function previousPage(page: SetupStepId, flow: SetupFlow): SetupPath | un
 }
 
 /**
- * Whether Back from `page` must reopen the import review: the review comes straight before it,
- * as Who's does in a build without time off, and Approve has closed it.
+ * Whether Back from `page` must reopen the import review: the page before it belongs to the
+ * import step, which Approve closed, and setup has moved on to a later step.
  */
 export function backReopensReview(page: SetupStepId, flow: SetupFlow): boolean {
   const pages = pagesOf(flow);
   const current = pageOf(page, flow);
   const previous = pages[pages.findIndex(({ id }) => id === current.id) - 1];
-  return previous === REVIEW && !isOpenAt(previous, current.step);
+  return previous?.step === "IMPORT" && current.step !== "IMPORT";
 }
 
 /** The page after `page`, or Today after the last one. */
@@ -209,13 +219,17 @@ interface Gate<Me> {
 function stepsOf({
   mode,
   hasOwner,
+  fresh,
   modulePages,
 }: SetupFlow): readonly (PageDefinition | StepDefinition)[] {
-  const first = mode === "SELF_HOSTED" ? [COMPANY, AI, PEOPLE] : [COMPANY, PEOPLE];
+  // Before Approve the page decides; on the Fresh company path, Start leads straight to the
+  // modules' pages, so Back from them must land on Start and reopen the review.
+  const start = fresh ? { ...START, reopensAt: hasOwner ? "READY" : "OWNER" } : START;
+  const importStep = fresh ? [] : mode === "SELF_HOSTED" ? [AI, PEOPLE] : [PEOPLE];
+  const first = [COMPANY, start, ...importStep];
   const own = modulePages.map((page) => ({ ...page, step: hasOwner ? "READY" : "OWNER" }) as const);
-  return hasOwner
-    ? [...first, ...own, WHO_WITH_OWNER, READY]
-    : [...first, ...own, WHO_SELF_HOSTED, OWNER];
+  const who = fresh ? [] : [hasOwner ? WHO_WITH_OWNER : WHO_SELF_HOSTED];
+  return hasOwner ? [...first, ...own, ...who, READY] : [...first, ...own, ...who, OWNER];
 }
 
 function pagesOf(flow: SetupFlow): readonly PageDefinition[] {

@@ -21,7 +21,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const { me, setup, enabledModules: modules } = session;
     const enabledModules: ReadonlySet<string> = new Set(modules.map(({ id }) => id));
     const modulePages = setupParts.partsOf(enabledModules).map(({ page }) => page);
-    const setupFlow = { mode: setup.mode, hasOwner: !!me, modulePages };
+    // Before Approve the setup step is still IMPORT and the page itself decides the path.
+    const fresh = setup.approvedPeople === 0 && setup.step !== "IMPORT";
+    const setupFlow = { mode: setup.mode, hasOwner: !!me, fresh, modulePages };
     // Another browser holds setup: this one sees only that, and only then.
     const heldElsewhere = setup.holder === "ANOTHER_DEVICE";
     if (heldElsewhere !== (location.pathname === SETUP_IN_PROGRESS)) {

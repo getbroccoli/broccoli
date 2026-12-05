@@ -63,6 +63,7 @@ export const setupEn = {
   "setup.company.submit": "Continue",
   "setup.company.submitting": "Saving…",
   "setup.company.failed": "Couldn’t save. Try again.",
+  "setup.start.step": "How to start",
   "setup.ai.title": "Setup AI",
   "setup.ai.description": "Broccoli uses AI to read your files and match people. Pick one way.",
   "setup.ai.promise":
