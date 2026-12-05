@@ -1,6 +1,26 @@
+# The sandbox Postgres's entrypoint: makes its admin password once, readable by live's group only.
+x-sandbox-postgres-entrypoint: &sandboxPostgresEntrypoint
+  - sh
+  - -c
+  - |
+    set -eu
+    file=/run/sandbox-postgres/admin-password
+    if [ ! -f "$$file" ]; then
+      (
+        umask 077
+        head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$$file.new"
+        chown postgres:1000 "$$file.new"
+        chmod 0640 "$$file.new"
+        mv "$$file.new" "$$file"
+      )
+    fi
+    exec docker-entrypoint.sh postgres
+
 services:
   # Broccoli for self-hosting: `docker compose up` needs no .env.
   broccoli:
+    # One tag per project, which the agent slot's runner runs too.
+    image: ${COMPOSE_PROJECT_NAME}-broccoli
     build:
       context: .
       dockerfile: packages/api/Dockerfile
@@ -14,12 +34,19 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       BROCCOLI_AI_URL: ${BROCCOLI_AI_URL:-}
       SLACK_RELAY_URL: ${SLACK_RELAY_URL:-}
+      # Where live talks to the agent slot's runner; it starts nothing by itself.
+      SELF_HOSTED_AGENT_SLOT_FOLDER: /run/broccoli/slots/agent
     volumes:
       # Secrets such as the session signing key; back it up with the database.
       - broccoli-data:/data
+      - agent-slot-sockets:/run/broccoli/slots/agent
+      - sandbox-postgres-admin:/run/broccoli/sandbox-postgres:ro
     ports:
       # HOST_WEB_PORT=0 picks a free port, so worktrees run side by side.
       - ${HOST_WEB_PORT:-8080}:3000
+      # The agent slot's sandboxes; their sign-in links name port 8082.
+      - 8082:8082
+    networks: [default, sandbox-admin]
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,6 +86,55 @@ services:
       retries: 30
     restart: unless-stopped
 
+  # Holds only sandbox databases, one bounded role each, with password authentication; live's
+  # `postgres` keeps trust. Reachable only on the two internal sandbox networks.
+  postgres-sandbox:
+    image: postgres:18-alpine
+    entrypoint: *sandboxPostgresEntrypoint
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/sandbox-postgres/admin-password
+    volumes:
+      - postgres-sandbox-data:/var/lib/postgresql
+      - sandbox-postgres-admin:/run/sandbox-postgres
+    networks: [sandbox-admin, agent-slot]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d postgres]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # The agent slot's runner: a root parent with four capabilities that runs each sandbox as
+  # uid 10001, reachable only through live's sockets. It exits after each run without signalling
+  # its child (no CAP_KILL), so its init ends every process left behind and the restart brings
+  # fresh tmpfs; never share its PID or IPC namespace.
+  sandbox-agent-slot:
+    image: ${COMPOSE_PROJECT_NAME}-broccoli
+    pull_policy: never
+    user: "0:0"
+    command: [node, dist/sandboxRunner.js, agent]
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /run/broccoli/runner:mode=0711
+      - /tmp
+    volumes:
+      - agent-slot-sockets:/run/broccoli/slots/agent
+    networks: [agent-slot]
+    healthcheck:
+      test: [CMD, node, dist/sandboxRunner.js, health]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+    # It waits for live itself, retrying its claims.
+    depends_on:
+      postgres-sandbox:
+        condition: service_healthy
+    restart: unless-stopped
+
   # Throwaway Postgres for end-to-end tests: data on tmpfs, durability off.
   # Start it with `docker compose up -d --wait postgres-test`.
   postgres-test:
@@ -87,6 +163,15 @@ services:
       timeout: 3s
       retries: 30
 
+networks:
+  sandbox-admin:
+    internal: true
+  agent-slot:
+    internal: true
+
 volumes:
   broccoli-data:
   postgres-data:
+  postgres-sandbox-data:
+  sandbox-postgres-admin:
+  agent-slot-sockets:

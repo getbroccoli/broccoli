@@ -14,6 +14,7 @@ import { peopleEn } from "./en/people";
 import { processesEn } from "./en/processes";
 import { publicProcessesEn } from "./en/publicProcesses";
 import { recordsEn } from "./en/records";
+import { sandboxEn } from "./en/sandbox";
 import { settingsEn } from "./en/settings";
 import { setupEn } from "./en/setup";
 import { setupWhoEn } from "./en/setupWho";
@@ -36,6 +37,7 @@ export const en = {
   ...workspaceEn,
   ...navEn,
   ...demoEn,
+  ...sandboxEn,
   ...peopleEn,
   ...invitesEn,
   ...recordsEn,

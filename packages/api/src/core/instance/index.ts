@@ -8,6 +8,7 @@ export {
   createMailSettingsService,
   createManagedInstanceService,
   createOwnerService,
+  createSetupDemoService,
   createPasswordResetEmailService,
   createSetupSessionService,
   createSetupStepService,

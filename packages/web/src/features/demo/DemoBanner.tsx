@@ -15,13 +15,14 @@ import { useDemoPresent } from "./useDemoPresent";
  * self-hosted demo also counts down the days its owner can still sign in.
  */
 export function DemoBanner() {
-  const { demoExpiresAt } = useRouteContext({ from: "__root__" });
+  const { demoExpiresAt, mode } = useRouteContext({ from: "__root__" });
   const me = useViewer();
   // A failed query shows nothing here: the page below reports its own errors.
   const demoPresent = useDemoPresent();
   const [exiting, setExiting] = useState(false);
 
-  if (!demoPresent) return null;
+  // A sandbox's demo company is its starting data, which its own banner names.
+  if (!demoPresent || mode === "SANDBOX") return null;
 
   return (
     <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-brand/30 bg-brand-soft px-3 py-2 text-[12.5px] text-brand-deep">

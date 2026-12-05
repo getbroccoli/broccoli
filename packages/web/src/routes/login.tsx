@@ -13,9 +13,17 @@ export const Route = createFileRoute("/login")({
       throw redirect({ href: search.redirect, replace: true, reloadDocument });
     }
   },
-  component: () => (
-    <AuthCard title={t("auth.login.title")} description={t("auth.login.description")}>
-      <SignIn />
-    </AuthCard>
-  ),
+  component: function Login() {
+    const { mode } = Route.useRouteContext();
+    // A sandbox has no passwords: people open it from live with a one-time link.
+    return mode === "SANDBOX" ? (
+      <AuthCard title={t("auth.login.title")} description={t("sandbox.login.description")}>
+        {null}
+      </AuthCard>
+    ) : (
+      <AuthCard title={t("auth.login.title")} description={t("auth.login.description")}>
+        <SignIn />
+      </AuthCard>
+    );
+  },
 });

@@ -1,0 +1,62 @@
+// The trusted parent of a sandbox slot, run as root in its own container: `agent` runs the agent
+// slot, `health` answers its Compose healthcheck.
+import { extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  createLogger,
+  readRunnerHealth,
+  startSlotRunner,
+  uidChildLauncher,
+  unixSocketControlTransport,
+} from "@broccoli/api";
+
+const SLOTS_FOLDER = "/run/broccoli/slots";
+const RUNNER_FOLDER = "/run/broccoli/runner";
+const STATUS_FILE = join(RUNNER_FOLDER, "status.json");
+/** The child's loopback port; only the runner connects to it. */
+const CHILD_PORT = 3100;
+/** The image's `node` group, which live runs as. */
+const NODE_GID = 1000;
+/** What the child gets of the runner's own environment, which the image and Compose fix. */
+const PASSED_TO_CHILD = ["WEB_DIR", "NODE_ENV", "LOG_LEVEL"];
+
+const [command] = process.argv.slice(2);
+if (command === "health") {
+  process.exitCode = (await readRunnerHealth(STATUS_FILE, new Date())) === "HEALTHY" ? 0 : 1;
+} else if (command === "agent") {
+  const slotFolder = join(SLOTS_FOLDER, command);
+  const logger = createLogger("info");
+  const runner = await startSlotRunner({
+    slotFolder,
+    runsFolder: join(RUNNER_FOLDER, "runs"),
+    statusFile: STATUS_FILE,
+    control: unixSocketControlTransport(join(slotFolder, "control.sock")),
+    launcher: uidChildLauncher([process.execPath, ...process.execArgv, entryFile("main")]),
+    childPort: CHILD_PORT,
+    childCommandEnv: Object.fromEntries(
+      PASSED_TO_CHILD.flatMap((name) => {
+        const value = process.env[name];
+        return value === undefined ? [] : [[name, value]];
+      }),
+    ),
+    socketGroup: NODE_GID,
+    logger,
+  });
+  process.once("SIGTERM", () => void runner.stop());
+  // One run per process: exiting ends the container's whole process tree, and Compose restarts it.
+  runner.retired.then(
+    () => process.exit(0),
+    (error: unknown) => {
+      logger.error({ err: (error as Error).name }, "Runner failed");
+      process.exit(1);
+    },
+  );
+} else {
+  process.stderr.write("Usage: node sandboxRunner.js agent|health\n");
+  process.exitCode = 2;
+}
+
+function entryFile(entry: string): string {
+  return fileURLToPath(new URL(`./${entry}${extname(import.meta.url)}`, import.meta.url));
+}

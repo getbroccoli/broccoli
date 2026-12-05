@@ -3,11 +3,16 @@
     "src/index": [
       "src/core/db",
       "src/core/env",
+      "src/core/events",
       "src/core/files",
+      "src/core/jobs",
       "src/core/logger",
+      "src/core/sandboxes",
+      "src/core/secrets",
       "src/core/server",
       "src/modules",
-      "src/modules/modulePackages"
+      "src/modules/modulePackages",
+      "src/prepareSandbox"
     ],
     "src/configureDevelopmentMail": [
       "src/core/db",
@@ -23,6 +28,16 @@
       "src/core/events",
       "src/core/logger",
       "src/modules/externalAgents"
+    ],
+    "src/prepareSandbox": [
+      "src/core/db",
+      "src/core/events",
+      "src/core/instance",
+      "src/core/jobs",
+      "src/core/secrets",
+      "src/modules",
+      "src/modules/demo",
+      "src/modules/employees"
     ],
     "src/modules": [
       "src/core/approvals",
@@ -125,6 +140,7 @@
       "src/utils"
     ],
     "src/core/auth": [],
+    "src/core/sandboxes": ["src/core/auth", "src/core/db", "src/core/env"],
     "src/core/files": [],
     "src/core/records": ["src/core/auth", "src/core/graphql", "src/core/pagination", "src/utils"],
     "src/core/jobs": ["src/core/logger"],
@@ -190,7 +206,7 @@
     "db": ["domain", "helpers"],
     "ports": ["domain", "helpers"],
     "app": ["db", "domain", "helpers", "ports"],
-    "adapters": ["app", "db", "domain", "helpers"],
+    "adapters": ["app", "db", "domain", "helpers", "ports"],
     "graphql": ["app", "domain", "helpers", "http"],
     "http": ["app", "domain", "helpers", "jwt"],
     "mcp": ["app", "domain", "helpers"],

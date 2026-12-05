@@ -349,6 +349,7 @@ export class PrincipalSecurityContext implements SecurityContext {
 const OPERATION_REFUSALS: Record<Operation, string> = {
   MANAGE_WORKSPACE: "Only admins can do this.",
   RESET_WORKSPACE: "Only the owner can do this.",
+  DEVELOP_MODULES: "Only the owner can develop modules.",
 };
 
 const NOT_ALLOWED = "You are not allowed to do this.";

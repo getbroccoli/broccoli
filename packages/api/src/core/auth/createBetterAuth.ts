@@ -7,6 +7,18 @@ import * as schema from "./schema";
 
 export const PASSWORD_LENGTH = { min: 8, max: 128 } as const;
 
+/** The auth endpoints that take a password, which answer 404 when password sign-in is off. */
+const PASSWORD_PATHS = [
+  "/sign-in/email",
+  "/sign-up/email",
+  "/request-password-reset",
+  "/reset-password",
+  "/change-password",
+  "/verify-password",
+  // The invite plugin's acceptance sets a password and signs in.
+  "/invite/accept",
+];
+
 /** How long a password reset link works. */
 const RESET_PASSWORD_SECONDS = 60 * 60;
 
@@ -21,6 +33,10 @@ export interface AuthConfig {
   trustedOrigins?: BetterAuthOptions["trustedOrigins"];
   /** Emails a password reset token; without it nobody can reset a password. */
   sendResetPassword?: (user: { id: string }, token: string) => Promise<void>;
+  /** False turns off email and password sign-in, for a sandbox, whose only sign-in is its plugin. */
+  passwordSignIn?: boolean;
+  /** Prefixes the cookie names, so a sandbox on live's host never shares live's session cookie. */
+  cookiePrefix?: string;
   logger: Logger;
 }
 
@@ -36,6 +52,8 @@ export function createBetterAuth({
   plugins,
   trustedOrigins,
   sendResetPassword,
+  passwordSignIn = true,
+  cookiePrefix,
   logger,
 }: AuthConfig) {
   return betterAuth({
@@ -44,7 +62,7 @@ export function createBetterAuth({
     baseURL: publicUrl,
     basePath: "/api/auth",
     emailAndPassword: {
-      enabled: true,
+      enabled: passwordSignIn,
       disableSignUp: true,
       minPasswordLength: PASSWORD_LENGTH.min,
       maxPasswordLength: PASSWORD_LENGTH.max,
@@ -59,6 +77,7 @@ export function createBetterAuth({
     },
     plugins,
     trustedOrigins,
+    disabledPaths: passwordSignIn ? [] : PASSWORD_PATHS,
     telemetry: { enabled: false },
     advanced: {
       // Better Auth skips its origin check under test runners; keep it on so tests see production behaviour.
@@ -66,6 +85,7 @@ export function createBetterAuth({
       // Without a public URL the protocol is unknown, and a Secure cookie would be
       // dropped by browsers on plain HTTP; HTTPS installs use an https public URL.
       useSecureCookies: publicUrl !== undefined && new URL(publicUrl).protocol === "https:",
+      cookiePrefix,
     },
     logger: {
       log: (level, message, ...details: unknown[]) => {

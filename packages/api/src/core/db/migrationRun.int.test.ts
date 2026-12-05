@@ -68,6 +68,31 @@ it("names the missing core migration when its journal history is incomplete", as
   });
 });
 
+it.each([
+  [
+    "hash",
+    sql`update drizzle.__drizzle_migrations set hash = repeat('0',64) where id = (select min(id) from drizzle.__drizzle_migrations)`,
+  ],
+  [
+    "timestamp",
+    sql`update drizzle.__drizzle_migrations set created_at = created_at + 1 where id = (select min(id) from drizzle.__drizzle_migrations)`,
+  ],
+] as const)("refuses an edited %s when checking migration lineage", async (_, edit) => {
+  const database = await emptyDatabase();
+  await database.migrate([]);
+  await database.orm.execute(edit);
+  const migration = database.migrate([], { checkLineage: true });
+  await expect(migration).rejects.toBeInstanceOf(MigrationFailed);
+  await expect(migration).rejects.toMatchObject({ reason: "APPLIED_MIGRATION_DIFFERS" });
+});
+
+it("accepts an edited hash when lineage checking is omitted", async () => {
+  const database = await emptyDatabase();
+  await database.migrate([]);
+  await database.orm.execute(sql`update drizzle.__drizzle_migrations set hash = repeat('0',64)`);
+  await expect(database.migrate([])).resolves.toBeUndefined();
+});
+
 async function emptyDatabase() {
   const db = await createEmptyTestDatabase(run);
   onTestFinished(() => db.drop());

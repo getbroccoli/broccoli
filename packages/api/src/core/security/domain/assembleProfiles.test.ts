@@ -85,7 +85,11 @@ it("gives OWNER every assembled ADMIN grant and keeps its reset operation", () =
     sensitiveFields: ["example.salary"],
   });
   expect(profiles.OWNER.grants).toEqual(profiles.ADMIN.grants);
-  expect(profiles.OWNER.operations).toEqual([...profiles.ADMIN.operations, "RESET_WORKSPACE"]);
+  expect(profiles.OWNER.operations).toEqual([
+    ...profiles.ADMIN.operations,
+    "RESET_WORKSPACE",
+    "DEVELOP_MODULES",
+  ]);
 });
 
 it("adds a grant naming OWNER to OWNER alone", () => {

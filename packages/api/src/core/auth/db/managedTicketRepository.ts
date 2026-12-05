@@ -3,7 +3,7 @@ import { isUniqueViolation, ormOf, type Tx } from "@broccoli/sdk/db";
 
 import { managedTicket } from "./managedTicketTable";
 
-/** Used tickets, inside the transaction that signs their user in. */
+/** Used sign-in tickets, managed or sandbox, inside the transaction that signs their user in. */
 export interface ManagedTicketRepository {
   /** False when the ticket was used before; a concurrent use waits for the other to end. */
   consume(jti: string, expiresAt: Date): Promise<boolean>;

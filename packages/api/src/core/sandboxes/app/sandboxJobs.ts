@@ -1,0 +1,33 @@
+import type { Logger } from "@broccoli/sdk";
+import type { JobHandlers } from "@broccoli/sdk/jobs";
+import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+
+import type { SandboxService } from "./sandboxService";
+
+/** The sandbox jobs, run as the system. */
+export function sandboxJobs({
+  sandboxes,
+  logger,
+}: {
+  sandboxes: SandboxService;
+  logger: Logger;
+}): JobHandlers {
+  return {
+    "sandboxes.prepareRun": {
+      // Prepare applies every migration and writes the demo company.
+      expireInSeconds: 600,
+      run: ({ runId }) => sandboxes.prepareRun(PrincipalSecurityContext.system(), runId),
+      onFailed: ({ runId }) => {
+        logger.error({ runId }, "Sandbox run not prepared: every attempt failed");
+        return Promise.resolve();
+      },
+    },
+    "sandboxes.endLogin": {
+      run: ({ sandboxId }) => sandboxes.endLogin(PrincipalSecurityContext.system(), sandboxId),
+      onFailed: ({ sandboxId }) => {
+        logger.error({ sandboxId }, "Sandbox login not ended: every attempt failed");
+        return Promise.resolve();
+      },
+    },
+  };
+}

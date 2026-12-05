@@ -224,6 +224,7 @@ const setup: SessionQuery["setup"] = {
   demoExpiresAt: null,
   ownerSignInMethod: null,
   passwordResetByEmail: false,
+  sandbox: null,
 };
 const setupHolder = {
   me: null,

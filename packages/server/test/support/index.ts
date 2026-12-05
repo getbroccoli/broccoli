@@ -1,5 +1,22 @@
 export {
   ADMIN,
+  createProcessPrepareLauncher,
+  createSandboxService,
+  createSecretBox,
+  demoSandbox,
+  readRunnerHealth,
+  sandboxes,
+  sandboxRows,
+  sandboxRuns,
+  sandboxTest,
+  signSandboxTicket,
+  startFakeResend,
+  TestSeed,
+  testSandboxDatabases,
+  type ChildLauncher,
+  type ClaimedRun,
+  type ControlTransport,
+  type SandboxLive,
   approvalRequest,
   approvalService,
   approvalToday,
@@ -174,3 +191,13 @@ export {
 export { adminWith, readSelf, salary, salaryRead, salaryServices } from "./salaryServices";
 export { fleetJobs, fleetTest } from "./fleet";
 export { archiveWithWebSdk, digestOf, loadFolders } from "./modulePackageFiles";
+export {
+  preparedSandboxTest,
+  sandboxPrepareCommand,
+  sandboxHost,
+  sandboxSignIn,
+  sandboxGraphql,
+  tempSandboxFolder,
+} from "./sandboxHost";
+export { sandboxControlSocket } from "./sandboxControlSocket";
+export { freePort, runnerSlot, waitForRun } from "./runnerSlot";

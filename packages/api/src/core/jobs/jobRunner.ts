@@ -7,8 +7,11 @@ import type { JobHandler, JobHandlers, JobName, JobQueue, Jobs } from "@broccoli
 /** Runs the modules' jobs in this process; their queue lives in Postgres. */
 export interface JobRunner {
   queue: JobQueue;
-  /** Creates the queues and starts working them; call after the migrations. Does nothing once stopped. */
-  start(handlers: readonly JobHandlers[]): Promise<void>;
+  /**
+   * Creates the queues and starts working them; call after the migrations. Does nothing once
+   * stopped. With `work: false` it only creates them, for jobs another process works.
+   */
+  start(handlers: readonly JobHandlers[], options?: { work?: boolean }): Promise<void>;
   /** Waits for a start in progress, lets running jobs finish for a while, then stops. */
   stop(): Promise<void>;
 }
@@ -40,11 +43,11 @@ export function createJobRunner(
       },
     },
 
-    start: (handlers) => {
+    start: (handlers, { work = true } = {}) => {
       if (stopping) {
         return Promise.resolve();
       }
-      starting = startWorking(boss, handlers, retryDelaySeconds, logger);
+      starting = startWorking(boss, handlers, { retryDelaySeconds, work }, logger);
       return starting;
     },
 
@@ -71,7 +74,7 @@ const CONCURRENCY = 2;
 async function startWorking(
   boss: PgBoss,
   handlers: readonly JobHandlers[],
-  retryDelaySeconds: number,
+  options: { retryDelaySeconds: number; work: boolean },
   logger: Logger,
 ): Promise<void> {
   await boss.start();
@@ -80,17 +83,20 @@ async function startWorking(
       JobName,
       JobHandler<JobName>,
     ][]) {
-      await workQueue(boss, name, handler, retryDelaySeconds, logger);
+      await createQueues(boss, name, handler, options.retryDelaySeconds);
+      if (options.work) {
+        await workQueue(boss, name, handler, logger);
+      }
     }
   }
 }
 
-async function workQueue(
+/** The job's queue and the queue its terminal failures go to. */
+async function createQueues(
   boss: PgBoss,
   name: JobName,
   handler: JobHandler<JobName>,
   retryDelaySeconds: number,
-  logger: Logger,
 ): Promise<void> {
   const failedName = `${name}.failed`;
   await boss.createQueue(failedName);
@@ -101,6 +107,15 @@ async function workQueue(
     expireInSeconds: handler.expireInSeconds ?? EXPIRE_IN_SECONDS,
     deadLetter: failedName,
   });
+}
+
+async function workQueue(
+  boss: PgBoss,
+  name: JobName,
+  handler: JobHandler<JobName>,
+  logger: Logger,
+): Promise<void> {
+  const failedName = `${name}.failed`;
   if (handler.schedule) {
     const { cron, timeZone, payload } = handler.schedule;
     await boss.schedule(name, cron, payload, { tz: timeZone, missed: "once" });

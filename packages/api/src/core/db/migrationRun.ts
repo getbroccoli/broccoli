@@ -1,10 +1,12 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { bigint, pgSchema } from "drizzle-orm/pg-core";
+import { bigint, pgSchema, text } from "drizzle-orm/pg-core";
 import pg from "pg";
 
 export const MIGRATION_LOCK_KEY = "broccoli.migrations";
@@ -28,7 +30,20 @@ export interface ModuleJournal {
 }
 
 /** Why a journal stopped start. */
-export type MigrationFailureReason = "JOURNAL_APPLY_FAILED" | "KNOWN_MIGRATION_NOT_APPLIED";
+export type MigrationFailureReason =
+  | "JOURNAL_APPLY_FAILED"
+  | "KNOWN_MIGRATION_NOT_APPLIED"
+  /** A recorded migration's hash or time differs from the build's journal entry. */
+  | "APPLIED_MIGRATION_DIFFERS";
+
+/** How a migration run checks the history it finds. */
+export interface MigrationOptions {
+  /**
+   * Refuses a recorded migration that differs from its journal entry. Only sandboxes check it:
+   * live edits migrations in place before production.
+   */
+  checkLineage?: boolean;
+}
 
 /** What `MigrationFailed` reports; core's journal has no `moduleId`. */
 export interface MigrationFailure {
@@ -89,13 +104,13 @@ export class MigrationRun {
    * Applies core's migrations, then each module journal's, in order, and checks each history is
    * complete before the next; a journal that fails or stays incomplete throws `MigrationFailed`.
    */
-  async apply(journals: readonly ModuleJournal[]): Promise<void> {
+  async apply(journals: readonly ModuleJournal[], options: MigrationOptions = {}): Promise<void> {
     try {
       await this.#connected;
       await this.#client.query("select pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
       const db = drizzle({ client: this.#client });
       for (const owned of [{ moduleId: undefined, journal: CORE_JOURNAL }, ...journals]) {
-        await migrateJournal(db, owned);
+        await migrateJournal(db, owned, options);
       }
     } finally {
       await this.#client.end();
@@ -117,9 +132,16 @@ interface OwnedJournal {
 }
 
 /** Applies one journal and checks it is complete; any error in between stops start, naming its module. */
-async function migrateJournal(db: NodePgDatabase, owned: OwnedJournal): Promise<void> {
+async function migrateJournal(
+  db: NodePgDatabase,
+  owned: OwnedJournal,
+  { checkLineage = false }: MigrationOptions,
+): Promise<void> {
   try {
     const folder = fileURLToPath(owned.journal.folder);
+    if (checkLineage) {
+      await checkRecordedLineage(db, folder, owned);
+    }
     await migrate(db, { migrationsFolder: folder, migrationsTable: owned.journal.table });
     await checkComplete(db, folder, owned);
   } catch (error) {
@@ -147,10 +169,7 @@ async function checkComplete(
   folder: string,
   { moduleId, journal }: OwnedJournal,
 ): Promise<void> {
-  const file = join(folder, "meta", "_journal.json");
-  const { entries } = JSON.parse(await readFile(file, "utf8")) as {
-    entries: { tag: string; when: number }[];
-  };
+  const entries = await readJournalEntries(folder);
   const recorded = pgSchema(MIGRATIONS_SCHEMA).table(journal.table, {
     createdAt: bigint("created_at", { mode: "number" }),
   });
@@ -167,6 +186,46 @@ async function checkComplete(
   }
 }
 
+/** Throws when a recorded row matches no journal entry by time and by the SHA-256 of its SQL, as Drizzle records them. */
+async function checkRecordedLineage(
+  db: NodePgDatabase,
+  folder: string,
+  { moduleId, journal }: OwnedJournal,
+): Promise<void> {
+  const exists = await db.execute<{ found: string | null }>(
+    sql`select to_regclass(${`${MIGRATIONS_SCHEMA}."${journal.table}"`}) as found`,
+  );
+  if (exists.rows[0]?.found === null) {
+    return;
+  }
+  const entries = await readJournalEntries(folder);
+  const expected = new Set<string>();
+  for (const { tag, when } of entries) {
+    const migrationSql = await readFile(join(folder, `${tag}.sql`), "utf8");
+    expected.add(`${when}:${createHash("sha256").update(migrationSql).digest("hex")}`);
+  }
+  const recorded = pgSchema(MIGRATIONS_SCHEMA).table(journal.table, {
+    hash: text("hash"),
+    createdAt: bigint("created_at", { mode: "number" }),
+  });
+  const rows = await db.select().from(recorded);
+  if (rows.some(({ hash, createdAt }) => !expected.has(`${createdAt}:${hash}`))) {
+    throw new MigrationFailed({
+      journal: journal.table,
+      moduleId,
+      reason: "APPLIED_MIGRATION_DIFFERS",
+    });
+  }
+}
+
+async function readJournalEntries(folder: string): Promise<{ tag: string; when: number }[]> {
+  const file = join(folder, "meta", "_journal.json");
+  const { entries } = JSON.parse(await readFile(file, "utf8")) as {
+    entries: { tag: string; when: number }[];
+  };
+  return entries;
+}
+
 /** The SQLSTATE Postgres reported, wherever it sits in the cause chain. */
 function sqlStateOf(error: unknown): string | undefined {
   for (let cause = error; cause instanceof Error; cause = cause.cause) {
@@ -179,7 +238,12 @@ function sqlStateOf(error: unknown): string | undefined {
 
 function failureMessage({ moduleId, reason, missingTag }: MigrationFailure): string {
   const subject = moduleId === undefined ? "Core migrations" : `Migrations of module ${moduleId}`;
-  return reason === "JOURNAL_APPLY_FAILED"
-    ? `${subject} failed`
-    : `${subject} are incomplete; ${missingTag} is not applied`;
+  switch (reason) {
+    case "JOURNAL_APPLY_FAILED":
+      return `${subject} failed`;
+    case "KNOWN_MIGRATION_NOT_APPLIED":
+      return `${subject} are incomplete; ${missingTag} is not applied`;
+    case "APPLIED_MIGRATION_DIFFERS":
+      return `${subject} differ from the build's; reset the sandbox`;
+  }
 }

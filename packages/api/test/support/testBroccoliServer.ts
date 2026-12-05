@@ -7,7 +7,7 @@ import type { Logger } from "@broccoli/sdk";
 import type { Deployment } from "../../src/core/env";
 import { createFileStorageService } from "../../src/core/files";
 import { createLogger } from "../../src/core/logger";
-import { startServer, type RunningServer } from "../../src/core/server";
+import { startServer, type RunningServer, type StartOptions } from "../../src/core/server";
 import { createModules, type OptionalModule } from "../../src/modules";
 import { createModulePackageLoader, type BuildPackage } from "../../src/modules/modulePackages";
 
@@ -28,6 +28,7 @@ const POLL_INTERVAL_MS = 25;
 
 export interface TestBroccoliServerOptions {
   port?: number;
+  slots?: StartOptions["slots"];
   /** The optional modules this build runs; those of `startServersWith` by default. */
   modules?: readonly OptionalModule[];
   /** Module packages from the server's file store, started after `modules`. */
@@ -39,6 +40,7 @@ export interface TestBroccoliServerOptions {
   dataDir?: string;
   /** Starts a managed instance; unset is self-hosted. */
   managed?: { instanceId: string; accountsUrl: string; mailRelayUrl?: string };
+  sandbox?: { sandboxId: string; runId: string; name: string; release: string; clock?: () => Date };
   publicUrl?: string;
   brandLookupUrl?: string | null;
   decisionsUrl?: string;
@@ -56,12 +58,14 @@ export async function startTestBroccoliServer(
   databaseUrl: string,
   {
     port = 0,
+    slots,
     modules = runModules,
     modulePackages = [],
     logger = createLogger("silent"),
     webDir,
     dataDir,
     managed,
+    sandbox,
     publicUrl,
     brandLookupUrl = null,
     decisionsUrl = "http://127.0.0.1:9",
@@ -73,14 +77,22 @@ export async function startTestBroccoliServer(
 ): Promise<RunningServer> {
   const ownsDataDir = dataDir === undefined;
   const folder = dataDir ?? (await mkdtemp(join(tmpdir(), "broccoli-data-")));
-  const deployment: Deployment = managed
+  const deployment: Deployment = sandbox
     ? {
-        mode: "managed",
-        instanceId: managed.instanceId,
-        accountsOrigin: managed.accountsUrl,
-        mailRelayUrl: managed.mailRelayUrl ?? "http://127.0.0.1:9",
+        mode: "sandbox",
+        sandboxId: sandbox.sandboxId,
+        runId: sandbox.runId,
+        name: sandbox.name,
+        release: sandbox.release,
       }
-    : { mode: "self_hosted", publicUrl };
+    : managed
+      ? {
+          mode: "managed",
+          instanceId: managed.instanceId,
+          accountsOrigin: managed.accountsUrl,
+          mailRelayUrl: managed.mailRelayUrl ?? "http://127.0.0.1:9",
+        }
+      : { mode: "self_hosted", publicUrl };
   let removeStaging = async () => {};
   const startup = startServer(
     {
@@ -102,15 +114,16 @@ export async function startTestBroccoliServer(
         modules: [...modules, ...loaded.modules],
         deployment,
         brandLookupUrl,
-        broccoliAiUrl,
+        broccoliAiUrl: sandbox ? null : broccoliAiUrl,
         resendApiUrl,
-        slack,
+        slack: sandbox ? null : slack,
         openRouter: {
           url: decisionsUrl,
           key: openRouterKey ?? null,
         },
       });
     },
+    { clock: sandbox?.clock, slots },
   );
   // A refused start returns no `stop`, so the folder it made and any staging go now.
   const server = await startup.catch(async (error: unknown) => {

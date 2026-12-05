@@ -31,6 +31,8 @@ export interface HistoryChange {
 
 // @public
 type Operation =
+/** Start and open sandboxes to build modules. */
+'DEVELOP_MODULES' |
 /** Company, Slack, AI, imports, demo data and invites. */
 'MANAGE_WORKSPACE' |
 /** Reset setup and Exit demo. */

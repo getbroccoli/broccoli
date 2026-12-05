@@ -9,6 +9,69 @@ const MANAGED = {
   MANAGED_INSTANCE_ID: "slot-1",
 };
 
+const sandboxSettings = {
+  SANDBOX_ID: "a0023842-25ff-4ad0-b39c-f393a7ab378b",
+  SANDBOX_RUN_ID: "bbaf6155-ccc6-4954-aaca-fc864ca164c8",
+  SANDBOX_NAME: "Demo company",
+  SANDBOX_RELEASE: "1.0",
+};
+const sandboxEnv = { ...DATABASE, BROCCOLI_MODE: "sandbox", ...sandboxSettings };
+it("reads the sandbox run and disables external integrations", () => {
+  expect(loadEnv(sandboxEnv)).toMatchObject({
+    deployment: {
+      mode: "sandbox",
+      sandboxId: sandboxSettings.SANDBOX_ID,
+      runId: sandboxSettings.SANDBOX_RUN_ID,
+      name: "Demo company",
+      release: "1.0",
+    },
+    broccoliAiUrl: null,
+    slackRelayUrl: null,
+    openRouterKey: null,
+    brandLookupUrl: null,
+  });
+});
+
+it.each(Object.keys(sandboxSettings))("requires %s when running a sandbox", (variable) => {
+  expect(() => loadEnv({ ...sandboxEnv, [variable]: undefined })).toThrow(variable);
+});
+
+it.each([
+  ["MANAGED_INSTANCE_ID", "slot-1", "Only for BROCCOLI_MODE=managed"],
+  ["MANAGED_ACCOUNTS_URL", "https://accounts.example.com", "Only for BROCCOLI_MODE=managed"],
+  ["MANAGED_MAIL_RELAY_URL", "https://relay.example.com", "Only for BROCCOLI_MODE=managed"],
+  ["SELF_HOSTED_PUBLIC_URL", "https://hr.example.com", "Only for BROCCOLI_MODE=self_hosted"],
+  ["SELF_HOSTED_AGENT_SLOT_FOLDER", "/slots/agent", "Only for BROCCOLI_MODE=self_hosted"],
+  ...["OPENROUTER_API_KEY", "BROCCOLI_AI_URL", "SLACK_RELAY_URL", "BRAND_LOOKUP_URL"].map(
+    (variable) => [variable, "https://relay.example.com", "Not in BROCCOLI_MODE=sandbox"],
+  ),
+] as [string, string, string][])("refuses %s in sandbox mode", (variable, value, reason) => {
+  const read = () => loadEnv({ ...sandboxEnv, [variable]: value });
+  expect(read).toThrow(variable);
+  expect(read).toThrow(reason);
+});
+
+it.each(["managed", "self_hosted"])("refuses sandbox settings in %s mode", (mode) => {
+  for (const [variable, value] of Object.entries(sandboxSettings)) {
+    const read = () => loadEnv({ ...(mode === "managed" ? MANAGED : DATABASE), [variable]: value });
+    expect(read).toThrow(variable);
+    expect(read).toThrow("Only for BROCCOLI_MODE=sandbox");
+  }
+});
+
+it("reads the optional self-hosted agent slot folder", () => {
+  expect(loadEnv(DATABASE).deployment).toEqual({ mode: "self_hosted" });
+  expect(
+    loadEnv({ ...DATABASE, SELF_HOSTED_AGENT_SLOT_FOLDER: "/slots/agent" }).deployment,
+  ).toMatchObject({ agentSlotFolder: "/slots/agent" });
+});
+
+it("refuses the self-hosted agent slot folder when managed", () => {
+  const read = () => loadEnv({ ...MANAGED, SELF_HOSTED_AGENT_SLOT_FOLDER: "/slots/agent" });
+  expect(read).toThrow("SELF_HOSTED_AGENT_SLOT_FOLDER");
+  expect(read).toThrow("Only for BROCCOLI_MODE=self_hosted");
+});
+
 it.each(["self_hosted", "managed"])("defaults the relay URLs in %s mode", (mode) => {
   const env = loadEnv(mode === "managed" ? MANAGED : DATABASE);
 

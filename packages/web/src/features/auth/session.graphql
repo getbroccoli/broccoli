@@ -27,5 +27,9 @@ query Session {
     demoExpiresAt
     ownerSignInMethod
     passwordResetByEmail
+    sandbox {
+      name
+      release
+    }
   }
 }

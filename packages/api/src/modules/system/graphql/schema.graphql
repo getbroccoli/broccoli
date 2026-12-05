@@ -50,6 +50,8 @@ enum Mode {
   SELF_HOSTED
   "Run by Broccoli: people sign in through the Broccoli accounts service, with Google or email."
   MANAGED
+  "A sandbox: runs a build on its own database; people sign in only with a one-time link from Broccoli."
+  SANDBOX
 }
 
 enum OwnerSignInMethod {
@@ -75,6 +77,15 @@ type Setup {
   mail: MailSettings
   "Whether \"Forgot password?\" can email a link: true while a self-hosted instance has email chosen."
   passwordResetByEmail: Boolean!
+  "The sandbox this instance is; null outside sandbox mode."
+  sandbox: Sandbox
+}
+
+"A sandbox: a build running on its own database, opened from its live instance."
+type Sandbox {
+  name: String!
+  "The release the sandbox runs."
+  release: String!
 }
 
 "How a self-hosted instance sends email."

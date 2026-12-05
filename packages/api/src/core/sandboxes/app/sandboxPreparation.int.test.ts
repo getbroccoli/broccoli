@@ -1,0 +1,251 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import type { Orm } from "@broccoli/sdk/db";
+
+import { expect, sandboxRows, sandboxTest as test, SYSTEM } from "#test/support";
+import { createSandboxService } from "../app";
+import { sandboxes, sandboxRuns } from "../db";
+import { sandboxDatabaseName } from "../domain";
+
+test.for([
+  { code: 1, signal: null },
+  { code: null, signal: "SIGKILL" },
+])(
+  "a prepare exit $code / $signal leaves an unclaimable run and its database is rebuilt",
+  async (exit, { live, orm }) => {
+    const { runId, sandboxId } = await live.start();
+    const failed = createSandboxService({
+      ...live.dependencies,
+      prepareLauncher: {
+        run: async ({ databaseUrl }) => {
+          await sandboxRows(databaseUrl, "create table prepare_marker(id int)");
+          return exit;
+        },
+      },
+    });
+    await failed.prepareRun(SYSTEM, runId);
+    expect(await state(orm, runId)).toMatchObject({
+      state: "FAILED",
+      endReason: "FAILED",
+      endedAt: expect.any(Date) as Date,
+      preparedAt: null,
+    });
+    expect(await live.control.claim(SYSTEM, "AGENT")).toBeNull();
+    const next = await nextRun(orm, runId);
+    let marker: unknown = "prepare did not run";
+    const retry = createSandboxService({
+      ...live.dependencies,
+      prepareLauncher: {
+        run: async ({ databaseUrl }) => {
+          marker = await sandboxRows(databaseUrl, "select to_regclass('prepare_marker') as marker");
+          return { code: 0, signal: null };
+        },
+      },
+    });
+    await retry.prepareRun(SYSTEM, next);
+    expect(marker).toEqual([{ marker: null }]);
+    expect(await state(orm, next)).toMatchObject({
+      sandboxId,
+      state: "RELEASING",
+      preparedAt: expect.any(Date) as Date,
+    });
+  },
+);
+
+test("rerunning an interrupted prepare rebuilds the unfinished database", async ({ live, orm }) => {
+  const { runId } = await live.start();
+  const waiting = Promise.withResolvers<void>(),
+    finish = Promise.withResolvers<void>();
+  const first = createSandboxService({
+    ...live.dependencies,
+    prepareLauncher: {
+      run: async ({ databaseUrl }) => {
+        await sandboxRows(databaseUrl, "create table prepare_marker(id int)");
+        waiting.resolve();
+        await finish.promise;
+        return { code: 0, signal: null };
+      },
+    },
+  });
+  const pending = first.prepareRun(SYSTEM, runId);
+  try {
+    await Promise.race([
+      waiting.promise,
+      pending.then(() => {
+        throw new Error("Prepare ended before creating the marker");
+      }),
+    ]);
+    await live.prepare(runId);
+    const committed = await state(orm, runId);
+    expect(committed).toMatchObject({ state: "RELEASING", preparedAt: expect.any(Date) as Date });
+    const run = await live.control.claim(SYSTEM, "AGENT");
+    const secrets = await live.control.readRunSecrets(SYSTEM, run!.credential);
+    expect(
+      await sandboxRows(secrets!.databaseUrl, "select to_regclass('prepare_marker') as marker"),
+    ).toEqual([{ marker: null }]);
+    finish.resolve();
+    await pending;
+    expect(await state(orm, runId)).toEqual(committed);
+  } finally {
+    finish.resolve();
+    await pending;
+  }
+});
+
+test("repeating a completed prepare preserves the run, secrets and completion time", async ({
+  live,
+  orm,
+}) => {
+  const { runId } = await live.start();
+  await live.prepare(runId);
+  const before = await orm.select().from(sandboxes);
+  const runs = await orm.select().from(sandboxRuns);
+  expect(before[0]!.preparedAt).toBeInstanceOf(Date);
+  expect(runs[0]!.state).toBe("RELEASING");
+  await live.prepare(runId);
+  expect(await orm.select().from(sandboxes)).toEqual(before);
+  expect(await orm.select().from(sandboxRuns)).toEqual(runs);
+});
+
+test("a later start uses the prepared database without another prepare connection", async ({
+  live,
+  orm,
+}) => {
+  const { runId, sandboxId } = await live.start();
+  await live.prepare(runId);
+  await live.end(runId);
+  const next = await nextRun(orm, runId);
+  const databases = live.dependencies.databases;
+  const sessions: unknown[] = [];
+  const service = createSandboxService({
+    ...live.dependencies,
+    databases: {
+      ...databases,
+      allowLogin: async (id, password) => {
+        await databases.allowLogin(id, password);
+        sessions.push(
+          ...(
+            await orm.execute(
+              sql`select usename,datname from pg_stat_activity where datname=${sandboxDatabaseName(sandboxId)}`,
+            )
+          ).rows,
+        );
+      },
+    },
+    prepareLauncher: {
+      run: () => Promise.reject(new Error("Prepared sandbox ran prepare again")),
+    },
+  });
+  await service.prepareRun(SYSTEM, next);
+  expect(await state(orm, next)).toMatchObject({
+    state: "RELEASING",
+    preparedAt: expect.any(Date) as Date,
+  });
+  expect(sessions).toEqual([]);
+});
+
+test("ending a run during prepare prevents its hand-over", async ({ live, orm }) => {
+  const { runId } = await live.start();
+  const waiting = Promise.withResolvers<void>(),
+    finish = Promise.withResolvers<void>();
+  const service = createSandboxService({
+    ...live.dependencies,
+    prepareLauncher: {
+      run: async () => {
+        waiting.resolve();
+        await finish.promise;
+        return { code: 0, signal: null };
+      },
+    },
+  });
+  const pending = service.prepareRun(SYSTEM, runId);
+  try {
+    await Promise.race([
+      waiting.promise,
+      pending.then(() => {
+        throw new Error("Prepare ended before hand-over");
+      }),
+    ]);
+    await live.end(runId);
+  } finally {
+    finish.resolve();
+    await pending;
+  }
+  expect(await state(orm, runId)).toMatchObject({
+    state: "ENDED",
+    endReason: "STOPPED_BY_PERSON",
+    preparedAt: null,
+  });
+  expect(await live.control.claim(SYSTEM, "AGENT")).toBeNull();
+});
+
+test("an earlier end-login job leaves the next run's login enabled", async ({ live, orm }) => {
+  const { sandboxId, runId } = await live.start();
+  await live.prepare(runId);
+  await live.end(runId);
+  const next = await nextRun(orm, runId);
+  await live.prepare(next);
+  await live.service.endLogin(SYSTEM, sandboxId);
+  expect(
+    (
+      await orm.execute(
+        sql`select rolcanlogin from pg_roles where rolname=${sandboxDatabaseName(sandboxId)}`,
+      )
+    ).rows,
+  ).toEqual([{ rolcanlogin: true }]);
+});
+
+test("when a drop fails, the next prepare retries the drop before reuse", async ({ live, orm }) => {
+  const { runId, sandboxId } = await live.start();
+  const databases = live.dependencies.databases;
+  await databases.create(sandboxId, "first-password");
+  await sandboxRows(
+    databases.roleUrl(sandboxId, "first-password"),
+    "create table prepare_marker(id int)",
+  );
+  const service = createSandboxService({
+    ...live.dependencies,
+    databases: {
+      ...databases,
+      drop: () => Promise.reject(new Error("Database unavailable")),
+    },
+  });
+  await service.prepareRun(SYSTEM, runId);
+  expect(await state(orm, runId)).toMatchObject({ state: "FAILED", preparedAt: null });
+  const next = await nextRun(orm, runId);
+  await live.prepare(next);
+  const run = await live.control.claim(SYSTEM, "AGENT");
+  const secrets = await live.control.readRunSecrets(SYSTEM, run!.credential);
+  expect(
+    await sandboxRows(secrets!.databaseUrl, "select to_regclass('prepare_marker') as marker"),
+  ).toEqual([{ marker: null }]);
+});
+
+async function nextRun(orm: Orm, runId: string) {
+  const [previous] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId));
+  const id = randomUUID();
+  await orm.insert(sandboxRuns).values({
+    ...previous!,
+    id,
+    state: "PREPARING",
+    endedAt: null,
+    endReason: null,
+    startedAt: new Date(),
+    credentialHash: null,
+  });
+  return id;
+}
+async function state(orm: Orm, runId: string) {
+  const [row] = await orm
+    .select({
+      sandboxId: sandboxes.id,
+      preparedAt: sandboxes.preparedAt,
+      state: sandboxRuns.state,
+      endReason: sandboxRuns.endReason,
+      endedAt: sandboxRuns.endedAt,
+    })
+    .from(sandboxRuns)
+    .innerJoin(sandboxes, eq(sandboxes.id, sandboxRuns.sandboxId))
+    .where(eq(sandboxRuns.id, runId));
+  return row;
+}

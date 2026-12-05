@@ -11,7 +11,7 @@ import { testTransactor } from "./testTransactor";
 /** The system service on `orm`; an optional module's tests pass what it adds to the imports and reset. */
 export function systemService(
   orm: Orm,
-  { mode, ...moduleParts }: { mode?: Mode } & ModuleTestParts = {},
+  { mode, ...moduleParts }: { mode?: Exclude<Mode, "sandbox"> } & ModuleTestParts = {},
 ) {
   const invites = employeeInviteService(orm, { mode });
   const imports = importServices(orm, { invites, ...moduleParts });

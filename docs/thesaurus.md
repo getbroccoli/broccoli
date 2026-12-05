@@ -3,13 +3,18 @@
 The words Broccoli's code and docs use, and what each one means. Only Broccoli's own terms belong here; well-known ones such as job, model or mapping do not.
 
 - **Instance**: one installation of Broccoli with its own database, for one company. The `instance` table holds its single row.
-- **Mode**: how the instance is run, `self_hosted` or `managed`, set by `BROCCOLI_MODE`.
+- **Mode**: how the instance is run, `self_hosted` or `managed`, set by `BROCCOLI_MODE`; `sandbox` is a sandbox's own server, which its slot's runner starts.
 - **Owner**: the user who set up the instance. Identified by the user id, never by the email.
 - **User**: a person who can sign in (Better Auth's `user` table).
 - **Permission profile**: a named set of what a user may do, shown as "Permissions". Everyone has `EMPLOYEE`; a user may also have `ADMIN` or a module profile, and the owner has `OWNER`. Not "role", which sounds like a job, nor "access level". See [permissions](permissions.md).
 - **Module profile**: a permission profile a module declares, keyed `<module id>.<NAME>` (`acme.fleet.DISPATCHER`), with a label and description admins see where they give it; it grants only on the module's own objects. Its opposite is a built-in profile.
 - **Module package**: one file carrying a module's manifest, its built server and web code and its migrations, named by its digest, the SHA-256 of its bytes. Broccoli can run a module package it is given without a new image.
 - **Build**: a release of Broccoli plus the exact module packages it runs, each by its digest.
+- **Release**: one version of Broccoli's own code, as live runs it; a new sandbox runs live's release.
+- **Sandbox**: a build running on its own database with its own users, opened from live (the instance people work in) to try modules without touching live's data.
+- **Slot**: where a sandbox runs, with its own port on live's host: the agent slot (8082) for agents, later a people slot. One run at a time per slot.
+- **Run**: one time a sandbox runs in a slot, from preparing its database until it ends; a sandbox has many runs and at most one live run.
+- **Candidate**: a module package an agent built in a sandbox and offers for live; it reaches live only once approved.
 - **Built-in**: defined in Broccoli's code and changed by its releases; admins may extend it but not remove it, such as the built-in permission profiles. Its opposite is **custom**. Not "system", which means Broccoli acting on its own.
 - **Owner sign-in method**: how the managed owner proves who they are at the accounts service, Google or email; learned from the sign-in ticket. The sign-in page offers only that method.
 - **Account**: one way a user signs in, such as a password (`credential`) or managed sign-in (Better Auth's `account` table). A user can have several.

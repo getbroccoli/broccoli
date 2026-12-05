@@ -17,6 +17,13 @@ services:
   ready:
     profiles: [self-host]
 
+  # Sandboxes run the production image's runner, so they stay with it.
+  postgres-sandbox:
+    profiles: [self-host]
+
+  sandbox-agent-slot:
+    profiles: [self-host]
+
   postgres:
     volumes:
       - dev-postgres-data:/var/lib/postgresql

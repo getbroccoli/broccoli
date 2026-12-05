@@ -85,6 +85,15 @@ export interface EmployeeSetupService {
     demoEmployees: readonly DemoEmployee[],
     cause: HistoryAppend["cause"],
   ) => Promise<ReadonlyMap<string, string> | null>;
+  /**
+   * Gives every demo employee without a user a credentialless one, so a sandbox can sign in as
+   * any demo person; `emailOf` makes each user's address from its id.
+   */
+  linkDemoPeopleToUsers: (
+    ctx: SecurityContext,
+    tx: Tx,
+    emailOf: (userId: string) => string,
+  ) => Promise<void>;
   /** Whether the instance holds demo employees, such as when setup leaves the demo. */
   hasDemoEmployees: (ctx: SecurityContext, db: Orm | Tx) => Promise<boolean>;
   /** The emails among these that an employee already has, so an import adds no one with them. */
@@ -171,6 +180,10 @@ export function createEmployeeSetupService(): EmployeeSetupService {
       const idsByEmail = new Map(employees.map(({ id, email }) => [email, id]));
       await linkOwnerToDemoPerson(tx, demoEmployees, idsByEmail);
       return idsByEmail;
+    },
+    async linkDemoPeopleToUsers(ctx, tx, emailOf) {
+      ctx.requireSystem();
+      await employeeRepository(tx).linkNewUsersToDemo(emailOf);
     },
     hasDemoEmployees(ctx, db) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");
