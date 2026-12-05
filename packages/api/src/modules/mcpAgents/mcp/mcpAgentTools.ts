@@ -13,9 +13,11 @@ import {
   FIND_PEOPLE,
   LIST_MY_TASKS,
   MCP_APP_MIME_TYPE,
+  SANDBOX_MODULE_GUIDE,
   SHOW_APPROVAL,
   WHO_AM_I,
 } from "./mcpAgentToolDefinitions";
+import { MODULE_GUIDE } from "./moduleGuide";
 
 export { MCP_AGENT_TOOLS } from "./mcpAgentToolDefinitions";
 
@@ -46,6 +48,9 @@ export function registerMcpAgentTools(
   const run: AgentToolRun = (call) => resultOf(call, caller, dependencies);
   server.registerTool("who_am_i", WHO_AM_I, () =>
     run({ tool: "who_am_i", answer: () => tools.whoAmI(ctx) }),
+  );
+  server.registerTool("sandbox_module_guide", SANDBOX_MODULE_GUIDE, () =>
+    run({ tool: "sandbox_module_guide", answer: () => Promise.resolve({ guide: MODULE_GUIDE }) }),
   );
   server.registerTool("find_people", FIND_PEOPLE, (input) =>
     run({

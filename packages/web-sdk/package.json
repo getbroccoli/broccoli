@@ -8,6 +8,7 @@
     "*.css"
   ],
   "exports": {
+    "./package.json": "./package.json",
     "./agents": {
       "development": "./src/agents/index.ts",
       "types": "./dist/agents/index.d.ts",

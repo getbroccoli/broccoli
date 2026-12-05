@@ -12,6 +12,7 @@ import {
 } from "../../../core/agentAccess";
 import type { McpAgentToolService } from "../app";
 import { type AgentCaller, MCP_AGENT_TOOLS, registerMcpAgentTools } from "./mcpAgentTools";
+import { MODULE_GUIDE } from "./moduleGuide";
 
 /** Small enough to refuse anything but a tool call. */
 const MAX_BODY_BYTES = 64 * 1024;
@@ -24,12 +25,14 @@ const INSTRUCTIONS = [
   "🥦 You're in Broccoli, acting as the signed-in person: you see and change only what they can.",
   "Start with who_am_i; it gives today's date for working out dates.",
   "To decide a task such as an approval, call show_approval: the person presses a button on its card. You never decide yourself. Also give the person the task's link, since not every chat shows the card.",
+  "Before building a Broccoli module, read sandbox_module_guide.",
   "Begin every answer that uses Broccoli with 🥦.",
 ];
 
 /**
  * `POST /api/mcp`: the MCP server people's own agents call, stateless, by the agent's bearer
  * token alone, acting as the person. A cookie never counts here. Answers are never cached.
+ * `GET /api/module-guide`: the module guide as a skill, for anyone, since it holds no instance data.
  */
 export function mcpAgentRouter(
   publicOrigin: (request: express.Request) => Promise<string>,
@@ -77,6 +80,9 @@ export function mcpAgentRouter(
       perPerson,
       answerWithTools({ tools, toolParts, offered, activity, logger }),
     )
+    .get("/module-guide", (_request, response) => {
+      response.set("Cache-Control", "no-store").type("text/markdown").send(MODULE_GUIDE);
+    })
     .use(mcpErrorHandler(logger));
 }
 

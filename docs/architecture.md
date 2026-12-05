@@ -50,6 +50,8 @@ A person’s connected agent calls the same use cases as the web app over statel
 
 An agent can change its user’s own records within those permissions. For time off, saving checks that the cost still matches the preview. Approval requires the person’s decision in the web app or on an approval card. The chat client is trusted to keep the card’s one-time token out of the model’s view.
 
+The guide to building a module ships with the SDK and carries the SDK versions the build runs; agents read it through an MCP tool, and anyone at `/api/module-guide`.
+
 Agent activity records the tool and outcome and excludes request and record contents. Server-sent events tell the browser when to reread data through GraphQL, where the usual permissions apply. [Connected agent checks](qa/connect-your-agent.md)
 
 ## 4. Data access
