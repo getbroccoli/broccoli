@@ -1,6 +1,6 @@
 import { MAX_INPUT_LENGTHS, stateValueAt } from "@broccoli/web-sdk/pages";
 
-import type { CheckedPageStep, CheckedValue } from "./pageSteps";
+import { type CheckedPageStep, type CheckedValue, inputsOf } from "./pageSteps";
 import type { ScreenRunsDependencies } from "./screenRuns";
 
 /** The page's state at a visit: the run's subject record id, the viewer's employee id, and each visited step's latest values. */
@@ -18,7 +18,7 @@ export type StepValues = Record<string, string | null>;
  * empty; or the first value that is not an id of its record type. A form's value the state lacks,
  * as a form not yet loaded would, is left out, so it never clears what a record holds: a result
  * that saves refuses it. A form input's value is its text, refused unless it fits its kind's length
- * and, when required, holds more than blanks.
+ * and, when required, holds more than blanks; an input the step does not return is checked the same.
  */
 export function valuesOf(
   step: CheckedPageStep,
@@ -50,6 +50,13 @@ export function valuesOf(
     const id = typeof value === "string" ? canonicalId(recordType!, value) : null;
     if (id === null) return { refused: { outcome: "value_refused", value: name } };
     values.push([name, id]);
+  }
+  // Every input on the page counts, though the step keeps only those it returns.
+  const returned = new Set(Object.values(step.values).map(({ path }) => path));
+  for (const [path, input] of inputsOf(step.page.spec)) {
+    if (!returned.has(path) && inputText(stateValueAt(state, path), input) === undefined) {
+      return { refused: { outcome: "value_unfit", value: path } };
+    }
   }
   return { values: Object.fromEntries(values) };
 }

@@ -118,6 +118,9 @@ export function checkedSteps(
       if (!value) {
         return `step ${step.key} returns value ${name} from ${path}, which no list or form on page ${step.page} fills`;
       }
+      if (other && value.input && other.input) {
+        return `step ${step.key} returns value ${name} from ${path}, which two inputs fill`;
+      }
       if (other) {
         return `step ${step.key} returns value ${name} from ${path}, which lists of both ${value.recordType} and ${other.recordType} select into`;
       }
@@ -239,7 +242,10 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
   const filled = new Map<string, Omit<CheckedValue, "path">[]>();
   const add = (path: string, value: Omit<CheckedValue, "path">) => {
     const values = filled.get(path) ?? [];
-    const same = values.find(({ recordType }) => recordType === value.recordType);
+    // Two inputs never merge: each has its own kind and may be required where the other is not.
+    const same = value.input
+      ? undefined
+      : values.find((each) => !each.input && each.recordType === value.recordType);
     // A list's selection keeps its read check, whichever element fills the path first.
     if (same) {
       same.selected ||= value.selected;
@@ -268,6 +274,13 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
     }
   }
   return filled;
+}
+
+/** Each input on the page, by the state path it writes: what its page sends back, returned or not. */
+export function inputsOf(spec: PageSpec): [string, NonNullable<CheckedValue["input"]>][] {
+  return [...pathsFilled(spec)].flatMap(([path, values]) =>
+    values.flatMap(({ input }) => (input ? [[path, input] as const] : [])),
+  ) as [string, NonNullable<CheckedValue["input"]>][];
 }
 
 /** The record type a form's person field holds the id of. */

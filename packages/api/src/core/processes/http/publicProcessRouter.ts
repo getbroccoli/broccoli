@@ -8,7 +8,11 @@ import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/se
 
 import { sendFile, type StoredFile } from "../../files";
 import type { ManualProcessService, OpenedScreenRun } from "../app";
-import type { CheckedManualProcess } from "../domain";
+import {
+  type CheckedManualProcess,
+  MAX_PUBLIC_REQUEST_BYTES,
+  PUBLIC_RESULT_LIMITS,
+} from "../domain";
 
 export interface PublicProcessRouterDependencies {
   manualProcesses: ManualProcessService;
@@ -24,9 +28,6 @@ export interface PublicProcessRouterDependencies {
     readLogo(fileId: string): Promise<StoredFile | null>;
   };
 }
-
-/** Most bytes a public request's body may hold: a form's values, well below a run's own value budget. */
-const MAX_PUBLIC_REQUEST_BYTES = 32 * 1024;
 
 /**
  * The routes of public processes, for visitors who do not sign in: `POST
@@ -125,11 +126,11 @@ const TOKEN_BYTES = 32;
 
 /** What a visitor's result request holds; `website` is the honeypot, which people leave empty. */
 const resultSchema = z.object({
-  visitorToken: z.string().min(1).max(100).optional(),
+  visitorToken: z.string().min(1).max(PUBLIC_RESULT_LIMITS.visitorToken).optional(),
   visit: z.number().int().positive(),
-  result: z.string().min(1).max(100),
+  result: z.string().min(1).max(PUBLIC_RESULT_LIMITS.result),
   state: z.unknown(),
-  website: z.string().max(1000).optional(),
+  website: z.string().max(PUBLIC_RESULT_LIMITS.website).optional(),
 });
 
 /** Answers NOT_FOUND for a process that is not public in this build, before anything counts. */

@@ -1,11 +1,25 @@
 import type { ProcessDeclaration, ManualTrigger, ManualVisibility } from "@broccoli/sdk/processes";
-import type { PageComponent, PagePropsOf, PageSpec } from "@broccoli/web-sdk/pages";
+import {
+  type InputKind,
+  MAX_INPUT_LENGTHS,
+  type PageComponent,
+  type PagePropsOf,
+  type PageSpec,
+} from "@broccoli/web-sdk/pages";
+
+import { type CheckedPageStep, type CheckedStep, inputsOf } from "./pageSteps";
 
 /** Requests one address may make to one public process a minute: a person filling in a form a few times. */
 export const PUBLIC_REQUESTS_PER_ADDRESS_PER_MINUTE = 30;
 
 /** Requests one public process takes a minute from every address together, so a flood stays bounded. */
 export const PUBLIC_REQUESTS_PER_PROCESS_PER_MINUTE = 300;
+
+/** Most bytes a public request's body may hold: a page's inputs at their longest, well below a run's own value budget. */
+export const MAX_PUBLIC_REQUEST_BYTES = 32 * 1024;
+
+/** The longest a visitor's result request's own fields may be, beside its page's state; a honeypot needs only to show it was filled. */
+export const PUBLIC_RESULT_LIMITS = { visitorToken: 100, result: 100, website: 100 } as const;
 
 /** A public process's link as its module set it: who may frame it, and its request limits. */
 export interface PublicLink {
@@ -59,12 +73,13 @@ export function publicLinkOf({
 
 /**
  * Why a public process's page steps could show someone something they may not see, worded to
- * follow "process <key> ": a step given to an assignee, or a page with an element that reads
- * records. Null when none, or when the process is not public.
+ * follow "process <key> ": a step given to an assignee, a page with an element that reads
+ * records, or inputs too long for one request. Null when none, or when the process is not public.
  */
 export function publicPagesProblem(
   { trigger, steps }: ProcessDeclaration,
   pages: ReadonlyMap<string, { spec: PageSpec }>,
+  checked: readonly CheckedStep[],
 ): string | null {
   if (trigger.kind !== "manual" || !trigger.visibility.includes("public")) return null;
   for (const step of steps) {
@@ -79,7 +94,96 @@ export function publicPagesProblem(
       return `step ${step.key} shows page ${step.page}, whose element ${element[0]} reads records, which a public page may not`;
     }
   }
-  return null;
+  return publicRequestProblem(checked);
+}
+
+/**
+ * Why a public process's pages could ask for more than one request carries, worded to follow
+ * "process <key> ": a page whose inputs, at their longest, with what earlier steps returned, do
+ * not fit. Null when they fit.
+ */
+function publicRequestProblem(steps: readonly CheckedStep[]): string | null {
+  const fits = steps.every(
+    (step) => !("page" in step) || largestRequestBytes(step, steps) <= MAX_PUBLIC_REQUEST_BYTES,
+  );
+  return fits ? null : "has inputs that at their longest do not fit one public request";
+}
+
+/**
+ * The longest body a result on the step's page can send, as the browser serializes it: each of
+ * its inputs at its longest at its state path, the steps that can come before it with their
+ * returned inputs at their longest, and the request's own fields at theirs.
+ */
+function largestRequestBytes(step: CheckedPageStep, steps: readonly CheckedStep[]): number {
+  const before = stepsBefore(step.key, steps);
+  const returned = steps.flatMap((each): [string, unknown][] =>
+    "page" in each && before.has(each.key)
+      ? [
+          [
+            each.key,
+            { values: mapValues(each.values, ({ input }) => input && longest(input.kind)) },
+          ],
+        ]
+      : [],
+  );
+  const state = { run: { subject: null }, me: null, steps: Object.fromEntries(returned) };
+  for (const [path, { kind }] of inputsOf(step.page.spec)) setAt(state, path, longest(kind));
+  const { visitorToken, result, website } = PUBLIC_RESULT_LIMITS;
+  const request = {
+    visitorToken: WORST.repeat(visitorToken),
+    visit: Number.MAX_SAFE_INTEGER,
+    result: WORST.repeat(result),
+    state,
+    website: WORST.repeat(website),
+  };
+  return Buffer.byteLength(JSON.stringify(request));
+}
+
+/** The character JSON writes longest, six bytes as `\u0000`. */
+const WORST = "\u0000";
+
+const longest = (kind: InputKind) => WORST.repeat(MAX_INPUT_LENGTHS[kind]);
+
+/** The keys of the steps a visit of `key` can follow in one run: those it is reachable from, itself on a loop. */
+function stepsBefore(key: string, steps: readonly CheckedStep[]): Set<string> {
+  const byKey = new Map(steps.map((step) => [step.key, step]));
+  const reaches = (from: string) => {
+    const seen = new Set<string>();
+    const queue = nextKeys(byKey.get(from)!);
+    while (queue.length > 0) {
+      const next = queue.pop()!;
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push(...nextKeys(byKey.get(next)!));
+    }
+    return seen.has(key);
+  };
+  return new Set(steps.filter((step) => reaches(step.key)).map((step) => step.key));
+}
+
+function nextKeys(step: CheckedStep): string[] {
+  const next = "page" in step ? Object.values(step.next) : [step.next];
+  return next.filter((each) => each !== null);
+}
+
+function mapValues<V, W>(record: Readonly<Record<string, V>>, map: (value: V) => W) {
+  return Object.fromEntries(Object.entries(record).map(([name, value]) => [name, map(value)]));
+}
+
+/** Writes the value at a JSON pointer, making each object on the way; own properties only. */
+function setAt(target: Record<string, unknown>, path: string, value: unknown): void {
+  const keys = path.split("/").slice(1);
+  let at = target;
+  for (const [index, key] of keys.entries()) {
+    const next = index === keys.length - 1 ? value : Object.hasOwn(at, key) ? at[key] : {};
+    Object.defineProperty(at, key, {
+      value: next,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    at = next as Record<string, unknown>;
+  }
 }
 
 /** Every visibility, so a new one in the SDK fails to compile until startup accepts it. */
