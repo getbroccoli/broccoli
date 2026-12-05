@@ -14,9 +14,9 @@ const INIT_STATUS_TIMEOUT_MS = 2_000;
  *
  * - `/healthz` answers 200 while the process runs. A failing liveness probe means
  *   "restart me".
- * - `/readyz` answers 200 `ready` only after migrations have succeeded and while the
- *   database responds; otherwise 503 with `starting` (migrations still running) or
- *   `unavailable` (migrations failed, or the database is down or stalled). A failing
+ * - `/readyz` answers 200 `ready` only after the start finished (custom fields loaded,
+ *   jobs started) and while the database responds; otherwise 503 with `starting` (still
+ *   finishing) or `unavailable` (finishing failed, or the database is down or stalled). A failing
  *   readiness probe means "send no traffic", without restarting the process. Managed
  *   instances add `initStatus`: `waiting` until their signed init, then `ready`. A
  *   waiting instance is still ready, so orchestration can reach `/api/init`.

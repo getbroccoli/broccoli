@@ -255,10 +255,7 @@ export function createModules(
     slack: slackConnection,
     decisions: aiSettings.decisions,
     originalFileReader: aiSettings.originalFileReader,
-    prepareDemoFill: createDemoFillService({
-      demoParts: partsOf("demo"),
-      tasks,
-    }).prepareDemoFill,
+    prepareDemoFill: createDemoFillService({ demoParts: partsOf("demo"), tasks }).prepareDemoFill,
     invites,
     setupParts: partsOf("setup"),
     deleteAllEmployees,

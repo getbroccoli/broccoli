@@ -1,23 +1,24 @@
 export type ReadinessStatus = "starting" | "ready" | "unavailable";
 
-type StartupState = "migrating" | "migrated" | "failed";
+type StartupState = "finishing" | "started" | "failed";
 
-/** Answers readiness probes: ready only after migrations succeed and while the database responds. */
+/** Answers readiness probes: ready only after the start finished and while the database responds. */
 export class Readiness {
   readonly #checkDatabase: () => Promise<void>;
-  #startup: StartupState = "migrating";
+  #startup: StartupState = "finishing";
 
   constructor(checkDatabase: () => Promise<void>) {
     this.#checkDatabase = checkDatabase;
   }
 
-  markMigrated(): void {
-    this.#startup = "migrated";
+  /** The start finished: custom fields loaded and jobs started. */
+  markStarted(): void {
+    this.#startup = "started";
   }
 
-  /** Whether the start finished: migrated, custom fields loaded and jobs started. */
+  /** Whether the start finished. */
   get started(): boolean {
-    return this.#startup === "migrated";
+    return this.#startup === "started";
   }
 
   markFailed(): void {
@@ -25,7 +26,7 @@ export class Readiness {
   }
 
   async check(): Promise<ReadinessStatus> {
-    if (this.#startup === "migrating") {
+    if (this.#startup === "finishing") {
       return "starting";
     }
     if (this.#startup === "failed") {

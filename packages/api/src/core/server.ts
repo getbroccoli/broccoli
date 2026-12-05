@@ -24,6 +24,7 @@ import {
   connectDatabase,
   createBeforeCommitBus,
   type Database,
+  MigrationFailed,
   type ModuleJournal,
   transactor,
 } from "./db";
@@ -45,23 +46,21 @@ import { Readiness } from "./readiness";
 import { createSecretBox, ensureSecret } from "./secrets";
 import type { SecurityResolver } from "./security";
 
-/** How long to wait before retrying failed migrations, e.g. while Postgres boots. */
+/** How long to wait before retrying a start that could not reach the database, e.g. while Postgres boots. */
 const MIGRATION_RETRY_MS = 1_000;
 
 export type ServerEnv = Pick<Env, "databaseUrl" | "port" | "webDir" | "deployment" | "dataDir">;
 
 export interface RunningServer {
   url: string;
-  /**
-   * Stops accepting requests and closes the database, aborting a migration that is
-   * still running; safe to call more than once.
-   */
+  /** Stops accepting requests, the jobs and the database; safe to call more than once. */
   stop(): Promise<void>;
 }
 
 /**
- * Starts listening at once and migrates the database in the background, retrying
- * until it succeeds; `/readyz` reports ready when the migrations have succeeded.
+ * Applies and checks the migrations, then listens; it waits while the database is unreachable or
+ * another instance migrates, and rejects with `MigrationFailed` for a failing or incomplete journal.
+ * Once listening it loads custom fields and starts the jobs; `/readyz` reports ready after them.
  */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per part it starts, in order.
 export async function startServer(
@@ -83,7 +82,6 @@ export async function startServer(
   app.disable("x-powered-by");
   const httpServer = createServer(app);
   let modules: readonly BuiltInModuleManifest[];
-  let journals: readonly ModuleJournal[];
   let loadCustomFields: () => Promise<void>;
   let publicProcesses: express.RequestHandler;
   let deployment: DeploymentServer;
@@ -111,8 +109,8 @@ export async function startServer(
       secretBox,
       jobs: jobRunner.queue,
     });
+    await migrateBeforeServing(database, migrations, logger);
     modules = manifests;
-    journals = migrations;
     loadCustomFields = loadFields;
     publicProcesses = publicRoutes;
     const permissions = { directory: employeeDirectory, profiles };
@@ -196,7 +194,7 @@ export async function startServer(
 
   const stopped = new AbortController();
   const jobHandlers = modules.flatMap((module) => (module.jobs ? [module.jobs] : []));
-  const migration = migrate(database, journals, readiness, logger, stopped.signal, async () => {
+  const finishing = finishStart(readiness, logger, stopped.signal, async () => {
     await loadCustomFields();
     await jobRunner.start(jobHandlers);
   });
@@ -212,7 +210,7 @@ export async function startServer(
         await graphql.stop();
         await jobRunner.stop();
         await database.close();
-        await migration;
+        await finishing;
       })();
       return stopping;
     },
@@ -228,24 +226,48 @@ async function closeAfterFailedStart(graphql: GraphqlApi, database: Database): P
   }
 }
 
-/**
- * Migrates, then loads custom fields and starts the jobs, which need the migrated database; ready
- * after all of them. Custom fields that would lose data stop the start for good: retrying cannot help.
- */
-async function migrate(
+/** Waits for the database and the migration lock; only a failing or incomplete journal stops start. */
+async function migrateBeforeServing(
   database: Database,
   journals: readonly ModuleJournal[],
+  logger: Logger,
+): Promise<void> {
+  const moduleIds = journals.map(({ moduleId }) => moduleId);
+  logger.info({ moduleIds }, "Migrating the database before serving");
+  for (;;) {
+    try {
+      await database.migrate(journals);
+      logger.info("Database migrations applied");
+      return;
+    } catch (error) {
+      if (error instanceof MigrationFailed) {
+        throw error;
+      }
+      logger.warn({ code: errorCode(error) }, "Database not reachable for migrations; retrying");
+    }
+    await delay(MIGRATION_RETRY_MS);
+  }
+}
+
+/** A connection error's code, such as `ECONNREFUSED` or a SQLSTATE; never its message, which can name the host. */
+function errorCode(error: unknown): unknown {
+  return error instanceof Error && "code" in error ? error.code : undefined;
+}
+
+/**
+ * Loads custom fields and starts the jobs, which need the migrated database, retrying until they
+ * succeed; ready after both. Custom fields that would lose data stop the start for good: retrying cannot help.
+ */
+async function finishStart(
   readiness: Readiness,
   logger: Logger,
   stopped: AbortSignal,
-  finishStart: () => Promise<void>,
+  steps: () => Promise<void>,
 ): Promise<void> {
   while (!stopped.aborted) {
     try {
-      await database.migrate(journals);
-      await finishStart();
-      readiness.markMigrated();
-      logger.info("Database migrations applied");
+      await steps();
+      readiness.markStarted();
       return;
     } catch (error) {
       if (stopped.aborted) {

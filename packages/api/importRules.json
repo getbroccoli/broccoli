@@ -1,6 +1,12 @@
 {
   "elements": {
-    "src/index": ["src/core/env", "src/core/logger", "src/core/server", "src/modules"],
+    "src/index": [
+      "src/core/db",
+      "src/core/env",
+      "src/core/logger",
+      "src/core/server",
+      "src/modules"
+    ],
     "src/configureDevelopmentMail": [
       "src/core/db",
       "src/core/env",
