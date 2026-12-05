@@ -17,6 +17,21 @@ it("accepts public-only visibility and resolves the default public limits", () =
   ]);
 });
 
+it("resolves explicitly undefined public limits to their defaults", () => {
+  const [process] = check({
+    visibility: ["public"],
+    publicLimits: {
+      requestsPerAddressPerMinute: undefined,
+      requestsPerProcessPerMinute: undefined,
+    },
+  });
+
+  expect(process!.publicLimits).toEqual({
+    requestsPerAddressPerMinute: 30,
+    requestsPerProcessPerMinute: 300,
+  });
+});
+
 it("accepts a public page of copy, named inputs and a Send button", () => {
   const page = {
     ...board(),
