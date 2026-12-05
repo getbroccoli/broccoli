@@ -51,6 +51,33 @@ test.for([
   },
 );
 
+test("a retry can use the space freed by its failed preparation's database", async ({
+  live,
+  orm,
+}) => {
+  const { runId, sandboxId } = await live.start();
+  const first = createSandboxService({
+    ...live.dependencies,
+    prepareLauncher: { run: () => Promise.resolve({ code: 1, signal: null }) },
+  });
+  await first.prepareRun(SYSTEM, runId);
+  expect(await state(orm, runId)).toMatchObject({ state: "FAILED", preparedAt: null });
+  const databases = live.dependencies.databases;
+  expect(await databases.sizeBytes(sandboxId)).toBeGreaterThan(0);
+
+  const next = await nextSandboxRun(orm, runId);
+  const retry = createSandboxService({
+    ...live.dependencies,
+    databases: {
+      ...databases,
+      freeBytes: async () =>
+        (await databases.sizeBytes(sandboxId)) === null ? Number.MAX_SAFE_INTEGER : 0,
+    },
+  });
+  await retry.prepareRun(SYSTEM, next);
+  expect(await state(orm, next)).toMatchObject({ state: "RELEASING" });
+});
+
 test("rerunning an interrupted prepare rebuilds the unfinished database", async ({ live, orm }) => {
   const { runId } = await live.start();
   const waiting = Promise.withResolvers<void>(),
@@ -240,6 +267,7 @@ test("reopens a prepared database even when the volume has no room for a new one
 }) => {
   const { runId } = await live.start();
   await live.prepare(runId);
+  expect(await state(orm, runId)).toMatchObject({ state: "RELEASING" });
   await live.end(runId);
   const next = await nextSandboxRun(orm, runId);
   const service = createSandboxService({
@@ -253,6 +281,7 @@ test("reopens a prepared database even when the volume has no room for a new one
 test("leaves login disabled when restarting an oversized database", async ({ live, orm }) => {
   const { runId, sandboxId } = await live.start();
   await live.prepare(runId);
+  expect(await state(orm, runId)).toMatchObject({ state: "RELEASING" });
   await live.end(runId);
   await live.service.endLogin(SYSTEM, sandboxId);
   const next = await nextSandboxRun(orm, runId);

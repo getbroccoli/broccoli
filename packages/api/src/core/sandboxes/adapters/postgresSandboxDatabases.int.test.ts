@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
 import pg from "pg";
 import { sql } from "drizzle-orm";
 
 import { expect, sandboxRows, test, testSandboxDatabases } from "#test/support";
+import { createPostgresSandboxDatabases } from "../adapters";
 import { sandboxDatabaseName } from "../domain";
 
 test("creates one login with bounded privileges when creation is repeated", async ({
@@ -103,6 +105,16 @@ test("dropping a sandbox twice removes its database and login", async ({ databas
   );
 });
 
-test("reports free bytes on the test database volume", async ({ databaseUrl }) => {
-  expect(await testSandboxDatabases(databaseUrl).freeBytes()).toBeGreaterThan(0);
+test("reports free bytes on the filesystem holding its data folder", async ({ databaseUrl }) => {
+  const url = new URL(databaseUrl);
+  const databases = createPostgresSandboxDatabases({
+    dataFolder: tmpdir(),
+    server: { host: url.hostname, port: Number(url.port || 5432) },
+    admin: () =>
+      Promise.resolve({
+        user: decodeURIComponent(url.username),
+        password: decodeURIComponent(url.password),
+      }),
+  });
+  expect(await databases.freeBytes()).toBeGreaterThan(0);
 });

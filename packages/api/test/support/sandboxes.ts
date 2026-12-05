@@ -65,6 +65,7 @@ export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabase
   });
   return {
     ...databases,
+    freeBytes: () => Promise.resolve(Number.MAX_SAFE_INTEGER),
     create: async (id, password) => {
       ids.add(id);
       await databases.create(id, password);

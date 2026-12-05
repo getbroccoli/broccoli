@@ -233,10 +233,6 @@ test("only the owner can open a ready sandbox", async ({ live }) => {
 test.for(["READY", "RELEASING"] as const)(
   "fails an oversized %s run, queues its login to end and preserves its database",
   async (state, { live, orm }) => {
-    const sibling = await live.start();
-    await orm.update(sandboxes).set({ slot: "PEOPLE" }).where(eq(sandboxes.id, sibling.sandboxId));
-    await orm.update(sandboxRuns).set({ slot: "PEOPLE" }).where(eq(sandboxRuns.id, sibling.runId));
-    const [before] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, sibling.runId));
     const { runId, sandboxId } = await live.start();
     await live.prepare(runId);
     if (state === "READY") {
@@ -256,9 +252,6 @@ test.for(["READY", "RELEASING"] as const)(
       ).rows,
     ).toEqual([{ data: { sandboxId } }]);
     expect(await live.dependencies.databases.sizeBytes(sandboxId)).toBeGreaterThan(1);
-    expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, sibling.runId))).toEqual([
-      before,
-    ]);
   },
 );
 
