@@ -13,7 +13,7 @@ A manual check that a module's custom fields show, save and reach history on a p
    ];
    ```
 
-2. Start the stack on a fresh database with `pnpm dev --drop-db`. On `/setup/ai` choose "Explore the demo" to sign in as the demo's owner, as [QA setup](setup.md) describes; `/readyz` answers ready once the fields loaded.
+2. Start the stack on a fresh database with `pnpm dev --drop-db`. On "How to start" choose "Demo data" and "Explore the demo" to sign in as the demo's owner, as [QA setup](setup.md) describes; `/readyz` answers ready once the fields loaded.
 
 "Example off" at the end restores the file.
 
