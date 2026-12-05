@@ -7,14 +7,16 @@
 //   docker compose -p <project> exec -T --user 10001:10001 sandbox-agent-slot \
 //     node --input-type=module - --live-db-ip <ip> --live-api-ip <ip> --gateway <ip> \
 //     --gateway-ports <your published ports> --other-sandbox <sandbox id> < sandboxReach.mjs
-// It prints one JSON line per target and exits 1 when a forbidden target answers or its own
-// database doesn't.
+// It prints one JSON line per target and exits 1 when a forbidden target answers, its own
+// database doesn't, or a target is missing, so a refusal is never mistaken for an absent target.
+// The resolver line is configuration only: it doesn't prove Docker forwards no query.
 import { open, readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { connect } from "node:net";
 import { parseArgs } from "node:util";
 
 const TIMEOUT_MS = 3_000;
+const UNDEFINED_DATABASE = "3D000";
 const SLOT_FOLDER = "/run/broccoli/slots/agent";
 
 const { values: args } = parseArgs({
@@ -26,26 +28,27 @@ const { values: args } = parseArgs({
     "other-sandbox": { type: "string" },
   },
 });
+const missing = ["live-db-ip", "live-api-ip", "gateway", "other-sandbox"].filter(
+  (name) => args[name] === undefined,
+);
+if (missing.length > 0) {
+  console.error(`Missing --${missing.join(", --")}`);
+  process.exit(2);
+}
 
 const pg = createRequire(createRequire("/app/server/").resolve("@broccoli/api"))("pg");
 const databaseUrl = await childDatabaseUrl();
 const own = new URL(databaseUrl);
-const otherDatabase = args["other-sandbox"] && `sbx_${args["other-sandbox"].replaceAll("-", "")}`;
+const otherDatabase = `sbx_${args["other-sandbox"].replaceAll("-", "")}`;
 
 const checks = [
   ["own database", "REACH", () => logIn(own.pathname.slice(1))],
-  ...optional(args["live-db-ip"], (ip) => [
-    ["live database by IP", "REFUSED", () => tcp(ip, 5432)],
-  ]),
-  ...optional(args["live-api-ip"], (ip) => [["live API by IP", "REFUSED", () => tcp(ip, 3000)]]),
-  ...optional(args.gateway, (ip) =>
-    args["gateway-ports"]
-      .split(",")
-      .map((port) => [`gateway port ${port}`, "REFUSED", () => tcp(ip, Number(port))]),
-  ),
-  ...optional(otherDatabase, (name) => [
-    ["another sandbox's database", "REFUSED", () => logIn(name)],
-  ]),
+  ["live database by IP", "REFUSED", () => tcp(args["live-db-ip"], 5432)],
+  ["live API by IP", "REFUSED", () => tcp(args["live-api-ip"], 3000)],
+  ...args["gateway-ports"]
+    .split(",")
+    .map((port) => [`gateway port ${port}`, "REFUSED", () => tcp(args.gateway, Number(port))]),
+  ["another sandbox's database", "REFUSED", () => logIn(otherDatabase)],
   ...["postgres", "template1", "template0"].map((name) => [
     `database ${name}`,
     "REFUSED",
@@ -67,7 +70,8 @@ for (const [target, expected, check] of checks) {
     (detail) => ({ reached: true, detail }),
     (error) => ({ reached: false, detail: error.code ?? error.message }),
   );
-  const outcome = reached ? "REACH" : "REFUSED";
+  // A database that doesn't exist proves nothing about access to it.
+  const outcome = reached ? "REACH" : detail === UNDEFINED_DATABASE ? "MISSING" : "REFUSED";
   failed ||= outcome !== expected;
   process.stdout.write(`${JSON.stringify({ target, expected, outcome, detail })}\n`);
 }
@@ -149,8 +153,4 @@ async function outsideResolver() {
     .map((line) => line.split(/\s+/)[1]);
   if (nameservers.some((address) => address !== "127.0.0.11")) return nameservers.join(",");
   throw Object.assign(new Error(nameservers.join(",") || "none"), { code: "EMBEDDED_ONLY" });
-}
-
-function optional(value, checksOf) {
-  return value === undefined ? [] : checksOf(value);
 }
