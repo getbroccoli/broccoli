@@ -2,11 +2,17 @@
 # Builds the module into one upload-ready archive and prints its path and SHA-256 digest.
 set -eu
 cd "$(dirname "$0")"
-rm -rf dist
+stage=dist/package
+rm -rf "$stage"
 pnpm exec tsdown >&2
-cp -R broccoli-module.json drizzle dist/package/
+mkdir -p "$stage/drizzle/meta"
+cp broccoli-module.json "$stage/"
+cp drizzle/meta/_journal.json "$stage/drizzle/meta/"
+cp drizzle/*.sql "$stage/drizzle/"
 archive="$PWD/dist/broccoli-module.tgz"
-tar -czf "$archive" -C dist/package broccoli-module.json server web drizzle
+# Same sources, same bytes, so a recorded digest still names a rebuilt archive (GNU tar).
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=a+rX,go-w -cf - -C "$stage" \
+  broccoli-module.json server web drizzle | gzip -n >"$archive"
 node -e '
 const bytes = require("node:fs").readFileSync(process.argv[1]);
 const digest = require("node:crypto").createHash("sha256").update(bytes).digest("hex");

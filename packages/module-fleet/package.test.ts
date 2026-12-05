@@ -32,7 +32,7 @@ it("names Fleet, its SDK ranges, dependencies and entries in the packed manifest
     id: "acme.fleet",
     version: "0.1.0",
     sdk: "^0.1.0",
-    webSdk: "^0.1.0",
+    webSdk: "^0.1.4",
     dependsOn: [],
     server: "server/index.mjs",
     web: "web/index.js",
@@ -89,7 +89,22 @@ it("ships the Fleet migration journal and every SQL file it lists", async () => 
 it("exports the Fleet web module from the packed web entry", async () => {
   const { default: web } = (await import(join(unpacked, manifest.web))) as { default: unknown };
 
-  expect(web).toMatchObject({ id: "acme.fleet", webSdkRange: "^0.1.0" });
+  expect(web).toMatchObject({ id: "acme.fleet", webSdkRange: "^0.1.4" });
+});
+
+it("packs only the journal and its listed SQL files under drizzle", () => {
+  const listing = execFileSync("tar", ["-tzf", archive], { encoding: "utf8" });
+  const files = listing
+    .trimEnd()
+    .split("\n")
+    .map((entry) => entry.replace(/^\.\//, ""))
+    .filter((entry) => entry.startsWith("drizzle/") && !entry.endsWith("/"));
+  const expected = [
+    "drizzle/meta/_journal.json",
+    ...fleetJournal.entries.map(({ tag }) => `drizzle/${tag}.sql`),
+  ];
+
+  expect(files.sort()).toEqual(expected.sort());
 });
 
 it("prints the absolute archive path and the SHA-256 of its bytes", () => {
@@ -97,3 +112,9 @@ it("prints the absolute archive path and the SHA-256 of its bytes", () => {
 
   expect(stdout).toBe(`${archive} sha256:${digest}\n`);
 });
+
+it("prints the same archive path and digest on a second build", () => {
+  const rebuilt = execFileSync("./package.sh", { cwd: import.meta.dirname, encoding: "utf8" });
+
+  expect(rebuilt).toBe(stdout);
+}, 60_000);
