@@ -33,8 +33,11 @@ export function webAppRouter(
     const files = express.static(root, { index: false });
     // Static files would send `index.html` without the packages, also at an alias like `/%69ndex.html`.
     router.use((request, response, next) => {
-      if (namesShell(request.path)) response.type("html").send(shell);
-      else files(request, response, next);
+      if (READ_METHODS.has(request.method) && namesShell(request.path)) {
+        response.type("html").send(shell);
+      } else {
+        files(request, response, next);
+      }
     });
   } else {
     router.use(express.static(root));
@@ -58,3 +61,4 @@ function namesShell(path: string): boolean {
 }
 
 const SHELL_PATHS = new Set(["/", "/index.html"]);
+const READ_METHODS = new Set(["GET", "HEAD"]);
