@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { onTestFinished } from "vitest";
 import {
@@ -26,6 +26,8 @@ const mail = {
   text: "Approve a day off",
   truncated: false,
 };
+// Repeatable, poorly compressible input, so the index cannot rely on compressing this key.
+const longKey = createHash("shake256", { outputLength: 5000 }).update("approval").digest("hex");
 
 test("overlapping retries return the same captured mail id", async ({ databaseUrl }) => {
   const { store, runId } = await sandboxStore(databaseUrl);
@@ -38,6 +40,28 @@ test("overlapping retries return the same captured mail id", async ({ databaseUr
     mail: [{ id: first, subject: mail.subject }],
     nextBefore: null,
   });
+});
+
+test("retrying a 10,000-character key returns the one captured mail", async ({ databaseUrl }) => {
+  const { store, runId } = await sandboxStore(databaseUrl);
+  const input = { ...mail, idempotencyKey: longKey };
+  const id = await store.capture(runId, input);
+
+  expect(await store.capture(runId, input)).toBe(id);
+  expect((await store.listForRun(runId, { before: null, limit: 50 })).mail).toMatchObject([{ id }]);
+});
+
+test("long keys that differ only in their last character capture distinct mails", async ({
+  databaseUrl,
+}) => {
+  const { store, runId } = await sandboxStore(databaseUrl);
+  const prefix = longKey.slice(0, -1);
+  const first = await store.capture(runId, { ...mail, idempotencyKey: prefix + "0" });
+  const second = await store.capture(runId, { ...mail, idempotencyKey: prefix + "1" });
+
+  expect(second).not.toBe(first);
+  const page = await store.listForRun(runId, { before: null, limit: 50 });
+  expect(page.mail.map((row) => row.id).sort()).toEqual([first, second].sort());
 });
 
 test("concurrent captures leave exactly the newest 200 mails", async ({ databaseUrl }) => {
@@ -64,10 +88,13 @@ test("concurrent captures leave exactly the newest 200 mails", async ({ database
 test("a retry after eviction captures a new mail", async ({ databaseUrl }) => {
   const { store, db, runId } = await sandboxStore(databaseUrl);
   await fillStore(db, runId);
-  const original = await store.capture(runId, { ...mail, idempotencyKey: "seed-1" });
-  await store.capture(runId, mail);
+  const original = await store.capture(runId, mail);
+  await db.orm.execute(
+    sql`update sandbox_captured_mail set captured_at = '1999-01-01' where id = ${original}`,
+  );
+  await store.capture(runId, { ...mail, idempotencyKey: "next" });
 
-  const retried = await store.capture(runId, { ...mail, idempotencyKey: "seed-1" });
+  const retried = await store.capture(runId, mail);
   expect(retried).not.toBe(original);
   expect((await store.listForRun(runId, { limit: 1, before: null })).mail[0]?.id).toBe(retried);
 });

@@ -167,19 +167,26 @@ test("captures a task notification with its literal title on the job path", asyn
       () =>
         sandboxRows(
           host.databaseUrl,
-          'select run_id, template, "to", subject from sandbox_captured_mail where idempotency_key=$1',
+          "select state from pgboss.job where name='notifications.send' and data->>'key'=$1",
           [task.id],
         ),
       { timeout: 15_000 },
     )
-    .toEqual([
-      {
-        run_id: prepared.runId,
-        template: "task_assigned",
-        to: person.email,
-        subject: "Tess Green asked you: <b>Bold</b> trip",
-      },
-    ]);
+    .toEqual([{ state: "completed" }]);
+  expect(
+    await sandboxRows(
+      host.databaseUrl,
+      'select run_id, template, "to", subject from sandbox_captured_mail where run_id=$1 and "to"=$2',
+      [prepared.runId, person.email],
+    ),
+  ).toEqual([
+    {
+      run_id: prepared.runId,
+      template: "task_assigned",
+      to: person.email,
+      subject: "Tess Green asked you: <b>Bold</b> trip",
+    },
+  ]);
   expect(resend.emails).toEqual([]);
 });
 

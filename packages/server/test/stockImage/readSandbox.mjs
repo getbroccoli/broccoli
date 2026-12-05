@@ -1,5 +1,5 @@
 // Reads a sandbox run's captured mail or logs as live's owner, through the agent connection that
-// started the run, and prints the page as JSON; `--as-another-agent` reads through a fresh one.
+// started the run, and prints the page as JSON; `--as-another-agent` reads as another connection.
 // `ticket` prints a one-time sign-in link for one of the sandbox's demo users, through the owner's
 // own `openTicket` with that user's id. A QA fixture, never shipped; run it as `startSandbox.mjs`.
 import { randomUUID } from "node:crypto";
@@ -21,7 +21,7 @@ import {
 const args = process.argv.slice(2);
 const asAnotherAgent = args.includes("--as-another-agent");
 const [command, runId, extra] = args.filter((arg) => arg !== "--as-another-agent");
-if (!["mail", "logs", "ticket"].includes(command) || !runId) {
+if (!["mail", "logs", "ticket"].includes(command) || !runId || (command === "ticket" && !extra)) {
   process.stderr.write(
     "Usage: node readSandbox.mjs mail <runId> | logs <runId> [minLevel] | ticket <runId> <userId>\n",
   );
@@ -39,11 +39,13 @@ const pool = database.orm.$client;
 const secretBox = createSecretBox(await ensureSecret(env.dataDir, "encryption-key"));
 try {
   const { rows } = await pool.query(
-    "select sandbox_id, via_agent_connection from sandbox_runs where id = $1",
+    "select sandbox_id, via_agent_connection, state, ended_at from sandbox_runs where id = $1",
     [runId],
   );
   if (!rows[0]) throw new Error("No such run");
   if (command === "ticket") {
+    // openTicket signs for the sandbox's current run, so refuse unless that is this ready run.
+    if (rows[0].state !== "READY" || rows[0].ended_at) throw new Error("This run isn't ready");
     // openTicket signs for the context's user, so the demo user's id stands in for the owner's.
     const asDemoUser = await ownerContext(rows[0].via_agent_connection, extra);
     const { url } = await sandboxes().openTicket(
@@ -54,7 +56,8 @@ try {
     process.stdout.write(`${url}\n`);
   } else {
     const owner = await ownerContext(
-      asAnotherAgent ? await seedConnection() : rows[0].via_agent_connection,
+      // The readout compares connection ids only, so another id needs no stored connection.
+      asAnotherAgent ? randomUUID() : rows[0].via_agent_connection,
     );
     const page =
       command === "mail"
@@ -101,21 +104,6 @@ function core() {
     jobs: { send: () => Promise.reject(new Error("No jobs here")) },
     logger,
   };
-}
-
-/** A new QA agent connection of live's owner, as `startSandbox.mjs` seeds one. */
-async function seedConnection() {
-  const clientId = randomUUID();
-  const connectionId = randomUUID();
-  await pool.query(
-    "insert into oauth_client (id, client_id, name, redirect_uris) values ($1, $2, 'Sandbox QA', $3)",
-    [randomUUID(), clientId, ["http://127.0.0.1:33418/callback"]],
-  );
-  await pool.query(
-    "insert into oauth_consent (id, client_id, user_id, scopes, created_at, updated_at) select $1, $2, owner_user_id, $3, now(), now() from instance",
-    [connectionId, clientId, ["broccoli:read", "broccoli:write"]],
-  );
-  return connectionId;
 }
 
 /** Live's owner, acting through the agent connection `connectionId`, as `userId` when given. */

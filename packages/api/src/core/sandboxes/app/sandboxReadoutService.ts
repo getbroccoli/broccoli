@@ -24,9 +24,10 @@ import {
 import type { ReadoutTransport, SlotReadouts } from "../ports";
 
 /**
- * Live's reads of a ready run's logs and captured mail, through its slot's runner. Only the
- * agent connection that started the run, its starter or the workspace owner reads them; every
- * string comes back as inert text, and nothing read is logged or stored on live.
+ * Live's reads of a ready run's logs and captured mail, through its slot's runner, for a caller
+ * who may develop modules: an agent only through the connection that started the run, a person
+ * acting as themselves only as its starter or the owner. Control characters are removed, but the
+ * text stays untrusted sandbox output that callers show literally, never render as HTML or Markdown.
  */
 export interface SandboxReadoutService {
   /** The run's newest log entries matching the query, oldest first. */

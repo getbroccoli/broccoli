@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, notInArray, sql } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
@@ -25,6 +25,7 @@ export const sandboxCapturedMail = pgTable(
   {
     id: uuid("id").primaryKey(),
     runId: uuid("run_id").notNull(),
+    /** The SHA-256 of the mail's idempotency key, which the contract leaves unbounded. */
     idempotencyKey: text("idempotency_key").notNull().unique(),
     template: text("template").notNull(),
     to: text("to").notNull(),
@@ -88,14 +89,15 @@ export function capturedMailRepository(transact: Transact): CapturedMailReposito
     capture: (runId, mail) =>
       transact(async (tx) => {
         const db = ormOf(tx);
+        const row = bounded(mail);
         await db.execute(sql`select pg_advisory_xact_lock(hashtext(${CAPTURE_LOCK_KEY}))`);
         const [inserted] = await db
           .insert(sandboxCapturedMail)
           // The clock after the lock, so newer captures order after older ones.
-          .values({ id: randomUUID(), runId, ...bounded(mail), capturedAt: sql`clock_timestamp()` })
+          .values({ id: randomUUID(), runId, ...row, capturedAt: sql`clock_timestamp()` })
           .onConflictDoNothing({ target: sandboxCapturedMail.idempotencyKey })
           .returning({ id: sandboxCapturedMail.id });
-        const id = inserted?.id ?? (await keptId(tx, mail.idempotencyKey));
+        const id = inserted?.id ?? (await keptId(tx, row.idempotencyKey));
         const newest = db
           .select({ id: sandboxCapturedMail.id })
           .from(sandboxCapturedMail)
@@ -145,6 +147,11 @@ async function keptId(tx: Tx, idempotencyKey: string): Promise<string> {
   return kept!.id;
 }
 
+/** A fixed-size identity for a key of any length, so it always fits the unique index. */
+function keyDigest(idempotencyKey: string): string {
+  return createHash("sha256").update(idempotencyKey).digest("hex");
+}
+
 /** The mail cut to its bounds at character boundaries, and whether anything was cut. */
 function bounded(mail: MailToCapture): MailToCapture & { truncated: boolean } {
   const fields = {
@@ -155,7 +162,7 @@ function bounded(mail: MailToCapture): MailToCapture & { truncated: boolean } {
     text: cutBytes(mail.text, MAX_CAPTURED_TEXT_BYTES),
   };
   return {
-    idempotencyKey: mail.idempotencyKey,
+    idempotencyKey: keyDigest(mail.idempotencyKey),
     template: fields.template.value,
     to: fields.to.value,
     fromName: fields.fromName.value,

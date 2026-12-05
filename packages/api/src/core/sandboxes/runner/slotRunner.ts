@@ -136,7 +136,9 @@ export async function startSlotRunner(
       readoutRunOf(run.id, child, {
         childPort,
         readoutToken,
-        askLive: () => send({ method: "GET", path: "/v1/run", credential }),
+        // Not through `send`: only claim and heartbeat write the health file, so reads never race it.
+        askLive: () =>
+          control.send({ method: "GET", path: "/v1/run", credential }).catch(() => null),
         revoke: () => revoke.abort(),
       }),
     );

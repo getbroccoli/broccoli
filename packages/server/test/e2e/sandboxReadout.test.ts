@@ -3,6 +3,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { eq } from "drizzle-orm";
+import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
 import { selfHostedAgentSlot } from "@broccoli/api";
 import {
   startSlotIngress,
@@ -11,17 +12,14 @@ import {
   type SandboxLive,
 } from "@broccoli/api/testing";
 import {
+  demoPerson,
   expect,
   preparedSandboxTest,
   runnerSlot,
-  sandboxGraphql,
   sandboxPrepareCommand,
   sandboxRows,
   sandboxRuns,
-  sandboxSignIn,
-  sessionCookieOf,
   SYSTEM,
-  signSandboxTicket,
   waitForRun,
 } from "#test/support";
 
@@ -204,30 +202,42 @@ test("the next run hides earlier mail", async ({ running, live, prepared, orm })
 test("matches the approval emails to their jobs", async ({ running, prepared }) => {
   const priya = await demoPerson(running, prepared, "priya.shah@example.com");
   const oliver = await demoPerson(running, prepared, "oliver.bennett@example.com");
-  const [annual] = await sandboxRows<{ id: string }>(
-    running.env.DATABASE_URL!,
-    "select id from time_off_types where name=$1",
-    ["Annual leave"],
+  const employee = `employee(id:"${priya.id}")`;
+  type LeaveType = { periodStart: CalendarDate; timeOffType: { name: string; id: string } };
+  const types = await priya.query<{ employee: { timeOffTypes: LeaveType[] } }>(
+    `{ ${employee} { timeOffTypes { periodStart timeOffType { id name } } } }`,
   );
-  const asked = await sandboxGraphql(
-    running.url,
-    `mutation { timeOff {requestTimeOff(input:{employeeId:"${priya.id}", timeOffTypeId:"${annual!.id}",startDate:"2027-01-11",endDate:"2027-01-11",halfDays:[]}) {timeOff {id status} error { __typename }}}}`,
-    priya.cookie,
+  const annual = types.employee.timeOffTypes.find(
+    (type) => type.timeOffType.name === "Annual leave",
+  )!;
+  const from = annual.periodStart;
+  const calendar = await priya.query<{
+    employee: { whosOut: { days: { date: string; kind: string }[] } };
+  }>(
+    `{ ${employee} { whosOut(from:"${from}",until:"${addDays(from, 13)}") { days { date kind } } } }`,
   );
-  expect(asked).toMatchObject({
-    data: { timeOff: { requestTimeOff: { timeOff: { status: "REQUESTED" }, error: null } } },
-  });
+  const date = calendar.employee.whosOut.days.find((day) => day.kind === "WORKING_DAY")!.date;
+  const {
+    timeOff: { requestTimeOff },
+  } = await priya.query<{
+    timeOff: { requestTimeOff: { timeOff: { id: string; status: string }; error: unknown } };
+  }>(
+    `mutation { timeOff {requestTimeOff(input:{employeeId:"${priya.id}", timeOffTypeId:"${annual.timeOffType.id}",startDate:"${date}",endDate:"${date}",halfDays:[]}) {timeOff {id status} error { __typename }}}}`,
+  );
+  expect(requestTimeOff).toMatchObject({ timeOff: { status: "REQUESTED" }, error: null });
   const assigned = await captured("task_assigned", "oliver.bennett@example.com");
-  const taskId = /\/tasks\/([a-f0-9-]+)/u.exec(assigned.text)?.[1];
-  expect(taskId).toBeDefined();
-
-  const approved = await sandboxGraphql(
-    running.url,
-    `mutation { tasks { markDone(input:{id:"${taskId}",result:{code:"approved"}}) {task {status} error {__typename}}}}`,
-    oliver.cookie,
+  const tasks = await oliver.query<{
+    employee: { timeOffRequests: { id: string; myOpenTasks: { id: string }[] }[] };
+  }>(`{ ${employee} { timeOffRequests { id myOpenTasks { id } } } }`);
+  const request = tasks.employee.timeOffRequests.find(
+    (row) => row.id === requestTimeOff.timeOff.id,
+  )!;
+  expect(request.myOpenTasks).toHaveLength(1);
+  const approved = await oliver.query(
+    `mutation { tasks { markDone(input:{id:"${request.myOpenTasks[0]!.id}",result:{code:"approved"}}) {task {status} error {__typename}}}}`,
   );
   expect(approved).toMatchObject({
-    data: { tasks: { markDone: { task: { status: "DONE" }, error: null } } },
+    tasks: { markDone: { task: { status: "DONE" }, error: null } },
   });
   const done = await captured("task_done", "priya.shah@example.com");
   for (const mail of [assigned, done]) {
@@ -298,25 +308,4 @@ async function seedMail(databaseUrl: string, runId: string) {
     [id, runId, id],
   );
   return id;
-}
-
-async function demoPerson(
-  running: Awaited<ReturnType<typeof startReady>>,
-  prepared: Prepared,
-  email: string,
-) {
-  const [person] = await sandboxRows<{ id: string; user_id: string }>(
-    running.env.DATABASE_URL!,
-    "select id,user_id from employees where email=$1",
-    [email],
-  );
-  const key = (
-    await readFile(join(running.env.DATA_DIR!, "secrets", "encryption-key"), "utf8")
-  ).trim();
-  const ticket = signSandboxTicket({ ...prepared, userId: person!.user_id }, key, new Date());
-  const response = await sandboxSignIn(running.url, ticket);
-  expect(response.status).toBe(303);
-  const cookie = sessionCookieOf(response);
-  expect(cookie).toBeDefined();
-  return { id: person!.id, cookie: cookie! };
 }

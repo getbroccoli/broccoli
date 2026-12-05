@@ -23,14 +23,13 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 
 A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, prints a run's captured mail or logs as JSON, read as the owner through the agent connection that started the run, and `ticket` prints a one-time link for one of the sandbox's users. Run it like `startSandbox.mjs`, with the same `SELF_HOSTED_PUBLIC_URL`, mounted as `/app/server/readSandbox.mjs`. Never keep a printed ticket in evidence.
 
-- [ ] Find Priya Shah's sandbox user id read-only in `postgres-sandbox` (`select id from "user" where name = 'Priya Shah'`); `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
+- [ ] Find Priya Shah's sandbox user id read-only: the run's sandbox id is `select sandbox_id from sandbox_runs where id = '<run id>'` in live's `postgres`, and its database is `sbx_` and that id without dashes, so `docker compose -p sandbox-qa exec postgres-sandbox psql -U broccoli -d sbx_<id> -c "select id from \"user\" where name = 'Priya Shah'"`. Then `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
 - [ ] As Priya, request a day off in Time off; as Oliver, approve it in Tasks.
 - [ ] `… node readSandbox.mjs mail <run id>` lists the email to Oliver and the email to Priya, newest first, as plain text with no HTML.
 - [ ] `… node readSandbox.mjs logs <run id> info` shows a "Notification sent" entry per email, its `messageId` equal to the captured mail's id, and a "Mail captured" entry per email.
 - [ ] No email left the stack: the runner and `postgres-sandbox` are only on internal networks (`docker network inspect`), live's mail settings are unchanged, and the logs show no SMTP or relay activity.
 - [ ] `… node readSandbox.mjs mail <run id> --as-another-agent` fails with `NOT_FOUND`; `curl http://localhost:8082/sandbox-readout/v1/mail` gets 404.
 - [ ] `docker compose -p sandbox-qa logs sandbox-agent-slot` holds the runner's own lines only: no child line, token, subject or mail text.
-- [ ] After `… node startSandbox.mjs stop <run id>`, `mail` and `logs` fail with `RUN_ENDED`; a new run of the same sandbox starts with no captured mail and fresh logs.
 
 ## Isolation
 
@@ -41,6 +40,6 @@ A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, pr
 
 ## End and clean up
 
-- [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; once it is ready again, reloading the signed-in sandbox tab lands on its `/login`.
-- [ ] `… node startSandbox.mjs stop <run id>` ends the run: the open sandbox tab stops answering, port 8082 closes connections again within the runner's heartbeat, and the runner container restarts with no process of uid 10001 and no run folder. The script ends the run in its own process, so live's immediate close on an end is not exercised here; an end-to-end test covers it.
+- [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; once it is ready again, reloading the signed-in sandbox tab lands on its `/login`, `mail` still lists the run's emails and `logs` starts with the new child's lines.
+- [ ] `… node startSandbox.mjs stop <run id>` ends the run: the open sandbox tab stops answering, port 8082 closes connections again within the runner's heartbeat, and the runner container restarts with no process of uid 10001 and no run folder. The script ends the run in its own process, so live's immediate close on an end is not exercised here; an end-to-end test covers it. `… node readSandbox.mjs mail <run id>` and `logs <run id>` then fail with `RUN_ENDED`; a later run of the same sandbox not showing earlier mail is covered by an end-to-end test.
 - [ ] `docker compose -p sandbox-qa down --volumes` removes every container, network and volume of the project.

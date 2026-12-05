@@ -94,11 +94,19 @@ export function mailCursor({ capturedAt, id }: Pick<CapturedMail, "capturedAt" |
 
 export function readMailCursor(cursor: string): { capturedAt: string; id: string } | null {
   const match = MAIL_CURSOR.exec(cursor);
-  return match ? { capturedAt: match[1]!, id: match[2]! } : null;
+  return match && isRealInstant(match[1]!) ? { capturedAt: match[1]!, id: match[2]! } : null;
 }
 
 const MAIL_CURSOR =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+/** Whether a UTC timestamp names a real instant: `Date` rolls February 30 or 24:00 over, so its seconds must read back unchanged. */
+function isRealInstant(timestamp: string): boolean {
+  const date = new Date(timestamp);
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 19) === timestamp.slice(0, 19)
+  );
+}
 
 const boundedBytes = (max: number) =>
   z.string().refine((value) => Buffer.byteLength(value, "utf8") <= max);

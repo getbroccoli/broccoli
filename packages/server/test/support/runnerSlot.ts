@@ -1,16 +1,19 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { onTestFinished, expect } from "vitest";
 import {
   createLogger,
+  sandboxRows,
+  sessionCookieOf,
+  signSandboxTicket,
   startSlotRunner,
   type ControlTransport,
   type SandboxLive,
   type ChildLauncher,
 } from "@broccoli/api/testing";
 import { sandboxControlSocket } from "./sandboxControlSocket";
-import { sandboxCommand, tempSandboxFolder } from "./sandboxHost";
+import { sandboxCommand, sandboxGraphql, sandboxSignIn, tempSandboxFolder } from "./sandboxHost";
 import { processGroupChildLauncher } from "./processGroupChildLauncher";
 
 export async function runnerSlot(live: SandboxLive) {
@@ -85,4 +88,33 @@ export async function freePort() {
     server.close((error) => (error ? reject(error) : resolve())),
   );
   return port;
+}
+
+export async function demoPerson(
+  running: { env: Record<string, string>; url: string },
+  prepared: Awaited<ReturnType<SandboxLive["start"]>>,
+  email: string,
+) {
+  const [person] = await sandboxRows<{ id: string; user_id: string }>(
+    running.env.DATABASE_URL!,
+    "select id,user_id from employees where email=$1",
+    [email],
+  );
+  const key = (
+    await readFile(join(running.env.DATA_DIR!, "secrets", "encryption-key"), "utf8")
+  ).trim();
+  const ticket = signSandboxTicket({ ...prepared, userId: person!.user_id }, key, new Date());
+  const response = await sandboxSignIn(running.url, ticket);
+  expect(response.status).toBe(303);
+  const cookie = sessionCookieOf(response);
+  expect(cookie).toBeDefined();
+  async function query<T>(document: string) {
+    const response = (await sandboxGraphql(running.url, document, cookie)) as {
+      data: T;
+      errors?: unknown;
+    };
+    expect(response.errors).toBeUndefined();
+    return response.data;
+  }
+  return { id: person!.id, query };
 }
