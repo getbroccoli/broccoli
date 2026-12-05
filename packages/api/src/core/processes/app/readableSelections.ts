@@ -14,7 +14,8 @@ export async function readableIds(
   recordType: string,
   ids: readonly string[],
 ): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
+  // A public visitor reads no record, not even one their own run created: their pages show none.
+  if (ids.length === 0 || ctx.publicVisitor) return new Set();
   const registration = registry[recordType as RecordType];
   // A type that reads its own records, as tasks do, answers for them itself.
   if (registration && "readableIds" in registration) return registration.readableIds(ctx, ids);
