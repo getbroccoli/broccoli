@@ -84,11 +84,10 @@ async function childDatabaseUrl() {
 
 /** Logs in as the child's role to `database` and runs `select 1`. */
 async function logIn(database) {
-  const client = new pg.Client({
-    connectionString: databaseUrl,
-    database,
-    connectionTimeoutMillis: TIMEOUT_MS,
-  });
+  // The URL's database wins over a `database` option, so the URL itself names it.
+  const url = new URL(databaseUrl);
+  url.pathname = `/${database}`;
+  const client = new pg.Client({ connectionString: url.href, connectionTimeoutMillis: TIMEOUT_MS });
   client.on("error", () => {});
   try {
     await client.connect();

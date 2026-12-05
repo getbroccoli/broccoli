@@ -1,3 +1,5 @@
+// First, so no schema parses before it.
+import "./zodConfig";
 import "./styles.css";
 
 import { ApolloProvider } from "@apollo/client/react";
