@@ -66,24 +66,22 @@ it("refuses two shown inputs that write the same path even when the step does no
   );
 });
 
-it.for(["form", "parent"])("refuses a required input when its %s may be hidden", (hidden) => {
-  const visible = { $state: "/showForm" };
-  const form = {
-    ...nameForm,
-    props: { ...nameForm.props, inputs: [{ ...nameForm.props.inputs[0], required: true }] },
-    ...(hidden === "form" && { visible }),
-  };
-  const parent = {
-    type: "Section",
-    props: {},
-    children: ["form"],
-    ...(hidden === "parent" && { visible }),
-  };
-  expect(() => checkInputs({ form, parent }, {}, ["parent"])).toThrow(
+it.for([
+  { hidden: "form", form: { visible: { $state: "/showForm" } } },
+  { hidden: "parent", parent: { visible: { $state: "/showForm" } } },
+  { hidden: "repeated parent", parent: { repeat: { statePath: "/rows" } } },
+])("refuses a required input when its $hidden may be hidden", ({ form, parent }) => {
+  const section = { type: "Section", props: {}, children: ["form"], ...parent };
+  const elements = { form: { ...requiredNameForm, ...form }, parent: section };
+  expect(() => checkInputs(elements, {}, ["parent"])).toThrow(
     new Error(
       "Module acme.fleet: process dispatch step board shows page board, whose required input at /request/name may be hidden.",
     ),
   );
+});
+
+it("accepts a required input when its form sets visible to true", () => {
+  expect(() => checkInputs({ form: { ...requiredNameForm, visible: true } })).not.toThrow();
 });
 
 it("accepts an optional input when its form may be hidden", () => {
@@ -315,6 +313,11 @@ const nameForm = {
     state: { $bindState: "/request" },
     inputs: [{ name: "name", label: "Name", kind: "text" }],
   },
+};
+
+const requiredNameForm = {
+  ...nameForm,
+  props: { ...nameForm.props, inputs: [{ ...nameForm.props.inputs[0], required: true }] },
 };
 
 function checkInputs(
