@@ -57,5 +57,4 @@ export {
   createEmployeeInviteService,
   type EmployeeInviteService,
   type InviteDetails,
-  type SentInvite,
 } from "./invites/employeeInviteService";

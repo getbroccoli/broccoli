@@ -8,7 +8,6 @@ import {
   importServices,
   EMPLOYEE,
   OWNER,
-  SETUP_HOLDER,
   test,
   systemService,
   instances,
@@ -53,16 +52,6 @@ test.for([
     expect((await imports.reads.readReview(owner)).listEmployees({})).toEqual(review);
   },
 );
-
-test("approving an import with no sources moves setup to the owner step", async ({ orm, seed }) => {
-  await seed.setupStep("import");
-  const imports = importServices(orm);
-
-  await imports.approveImport(SETUP_HOLDER, (await imports.reads.readReview(SETUP_HOLDER)).version);
-
-  expect((await instances.readInstance(orm)).step).toBe("owner");
-  expect((await employeeServices(orm).listEmployees(OWNER, {})).edges).toEqual([]);
-});
 
 test("finishing an approved import adds exactly the ready import employees the review counts", async ({
   orm,

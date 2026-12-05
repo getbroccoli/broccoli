@@ -75,7 +75,6 @@ export type {
   EmployeeWorkingPatternService,
   LocationService,
   OwnWorkingWeekService,
-  SentInvite,
   TermsOverview,
 } from "./app";
 export type { EmployeeOrder, EmployeeOrderField, NewEmployee, NewEmployeeInput } from "./domain";

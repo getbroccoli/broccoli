@@ -17,7 +17,7 @@ interface SetupLayoutProps {
   title: string;
   description?: string;
   width?: SetupWidth;
-  /** The path to show instead of the session's, such as the card chosen before Approve. */
+  /** The flow to show instead of the session's, such as the card chosen before Approve. */
   fresh?: boolean;
   children?: ReactNode;
 }

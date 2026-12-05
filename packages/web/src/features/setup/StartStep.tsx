@@ -42,7 +42,7 @@ const OPTIONS = {
 export function StartStep() {
   const navigate = useNavigate();
   const { setupFlow } = useRouteContext({ from: "__root__" });
-  const { data, error, refetch } = useQuery(StartStepDocument);
+  const { data, error, refetch } = useQuery(StartStepDocument, { fetchPolicy: "network-only" });
   const [chosen, setChosen] = useState<StartChoice | null>(null);
   const [approveImport, { error: approveError, payloadError: approveConflict }] =
     usePayloadMutation(ApproveImportDocument);

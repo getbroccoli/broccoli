@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
 
 import { type SetupOwnerNameInput, SetupOwnerPersonDocument } from "@/__generated__/graphql";
-import { OwnerSetupForm, SetupLayout } from "@/features/setup";
+import { BackFromSetup, OwnerSetupForm, SetupLayout, useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { ApprovedPeopleSummary } from "../ApprovedPeopleSummary";
@@ -24,8 +24,9 @@ type Props = {
  */
 export function OwnerStep({ search }: Props) {
   const { setupFlow } = useRouteContext({ from: "__root__" });
-  // A fresh company has no approved people, so the owner names themselves here.
+  // With no approved people, the owner names themselves here.
   const asksOwnerName = setupFlow.fresh;
+  const { previous, reopensReview } = useSetupPages("owner");
   const [ownerName, setOwnerName] = useState<SetupOwnerNameInput>({
     firstName: "",
     lastName: "",
@@ -48,7 +49,13 @@ export function OwnerStep({ search }: Props) {
       {ready && (
         <OwnerSetupForm
           intro={<ApprovedPeopleSummary ownerName={asksOwnerName ? ownerName : undefined} />}
-          secondaryAction={<BackToWho search={search} />}
+          secondaryAction={
+            asksOwnerName ? (
+              <BackFromSetup previous={previous} reopensReview={reopensReview} search={search} />
+            ) : (
+              <BackToWho search={search} />
+            )
+          }
           width="narrow"
           defaultEmail={workEmail}
           onEmailEntered={setEnteredEmail}

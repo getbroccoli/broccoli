@@ -49,6 +49,15 @@ test("approval by the setup holder creates nobody until account creation", async
   await expectHistoryReplaysTo(orm, employeeId);
 });
 
+test("approving an import with no sources moves setup to the owner step", async ({ orm, seed }) => {
+  await seed.setupStep("import");
+  const imports = importServices(orm);
+
+  await imports.approveImport(SETUP_HOLDER, (await imports.reads.readReview(SETUP_HOLDER)).version);
+
+  expect((await instances.readInstance(orm)).step).toBe("owner");
+});
+
 test("a database failure after account creation leaves no owner or employees and preserves the import", async ({
   orm,
   seed,

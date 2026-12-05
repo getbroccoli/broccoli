@@ -24,7 +24,7 @@ query Session {
     step
     mode
     holder
-    approvedPeople
+    approvedPeopleCount
     demoExpiresAt
     ownerSignInMethod
     passwordResetByEmail
