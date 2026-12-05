@@ -10,6 +10,7 @@ import type { MarkDoneOutcome } from "@broccoli/web-sdk/tasks";
 import {
   DeleteTaskDocument,
   MarkTaskDoneDocument,
+  MyTasksDocument,
   type TaskErrorFragment,
   type TaskResultInput,
 } from "@/__generated__/graphql";
@@ -18,16 +19,16 @@ import { t } from "@/i18n";
 import { addTaskHistoryLine, forgetStaleTask } from "./cache";
 
 /**
- * Mark done, with the result a task's form asks for, and Delete for the person who asked. Mark done returns the task, which updates in
- * place; the groups it belongs to change when Tasks next loads. A refusal, such as a change someone
- * made first, shows its reason and loads the task again as it now stands. `refetch` lists the
- * active queries a done task changes outside Tasks, such as the record it decided.
+ * Completes and deletes tasks, updating their cached records and reloading My tasks for steps a
+ * completion creates. Refusals reload stale records; `refetch` adds affected queries outside Tasks.
  */
 export function useTaskActions({ refetch }: { refetch?: RefetchQuery[] } = {}) {
   const cache = useCache();
   const [markDone, markDoneState] = usePayloadMutation(MarkTaskDoneDocument, {
     update: (cache, { data }) => addTaskHistoryLine(cache, data?.tasks.markDone),
-    refetch,
+    refetch: [MyTasksDocument, ...(refetch ?? [])],
+    // Today loses the completed button: its focus handoff must not wait for the next tasks.
+    awaitRefetch: Boolean(refetch?.length),
   });
   const [deleteTask, deleteState] = usePayloadMutation(DeleteTaskDocument);
 

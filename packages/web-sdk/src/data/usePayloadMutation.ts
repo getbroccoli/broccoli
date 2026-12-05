@@ -1,5 +1,6 @@
 import type {
   ApolloCache,
+  ApolloClient,
   DocumentNode,
   MutationUpdaterFunction,
   OperationVariables,
@@ -27,12 +28,15 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(
   document: TypedDocumentNode<Data, Variables>,
   options?: {
     update?: MutationUpdaterFunction<Data, Variables, ApolloCache>;
-    /** Active queries to refetch after a success; the run and `loading` end once they are back. */
+    /** Refetch active queries after success; repeat a pending read once it settles. */
     refetch?: RefetchQuery[];
+    /** Wait for the refresh before resolving and ending `loading`; defaults to true. */
+    awaitRefetch?: boolean;
   },
 ) {
   const client = useApolloClient();
   const refetch = options?.refetch;
+  const awaitRefetch = options?.awaitRefetch ?? true;
   // Only `update` reaches Apollo: its other options could treat a payload error as success.
   const [mutate, { reset: resetMutation, ...state }] = useMutation(document, {
     update: options?.update,
@@ -60,14 +64,16 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(
         throw new PayloadFailure(failure);
       }
       if (refetch) {
-        setRefetching(true);
-        // The mutation succeeded; a failed refetch shows as its own query's error.
-        await client.refetchQueries({ include: refetch }).catch(() => undefined);
-        setRefetching(false);
+        await refetchCurrent(
+          client,
+          refetch,
+          { query: document, data, variables: runOptions?.variables },
+          awaitRefetch ? setRefetching : undefined,
+        );
       }
       return payload as PayloadOf<Data>;
     },
-    [mutate, client, refetch],
+    [mutate, client, document, refetch, awaitRefetch],
   );
 
   const reset = useCallback(() => {
@@ -93,3 +99,43 @@ type ValueOf<T> = T[Exclude<keyof T, "__typename">];
 /** The payload's selected `error`, when the mutation has one. */
 type PayloadErrorOf<Data> =
   PayloadOf<Data> extends { error?: infer Error } ? NonNullable<Error> : never;
+
+/** Refreshes each active query, shielding a background completion from older responses meanwhile. */
+async function refetchCurrent(
+  client: ApolloClient,
+  include: RefetchQuery[],
+  payload: { query: DocumentNode; data: unknown; variables?: OperationVariables },
+  setLoading?: (loading: boolean) => void,
+): Promise<void> {
+  const layer = !setLoading ? `broccoli:mutation-refresh:${++nextRefreshLayer}` : null;
+  if (layer) {
+    client.cache.recordOptimisticTransaction(
+      (cache) => cache.writeQuery({ id: "ROOT_MUTATION", ...payload }),
+      layer,
+    );
+  }
+  const refreshes = client.refetchQueries({
+    include,
+    onQueryUpdated: async (query) => {
+      const pending = query.getCurrentResult().loading;
+      await query.refetch().catch(() => undefined);
+      if (pending && layer) {
+        // Keep the acknowledged result even if the fresh read fails after an older one arrived.
+        client.cache.writeQuery({ id: "ROOT_MUTATION", ...payload });
+        client.cache.evict({ id: "ROOT_MUTATION" });
+      }
+      if (pending && query.hasObservers()) await query.refetch();
+    },
+  });
+  // One failed read must not end another read's wait.
+  const refreshed = Promise.allSettled(refreshes.results).finally(() => {
+    if (layer) client.cache.removeOptimistic(layer);
+  });
+  if (setLoading) {
+    setLoading(true);
+    await refreshed;
+    setLoading(false);
+  }
+}
+
+let nextRefreshLayer = 0;
