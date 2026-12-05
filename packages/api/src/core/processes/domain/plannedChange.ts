@@ -8,10 +8,10 @@ import type {
   PlannedResult,
   ScreenRun,
   ScreenRunsDependencies,
-  ScreenRunStarter,
   StoredVisit,
   Visit,
 } from "./screenRuns";
+import type { ScreenRunStarter } from "./screenRunOwners";
 
 /** Most visits one screen run keeps, bounding the memory of a run someone keeps going back and forth in. */
 const MAX_VISITS_PER_SCREEN_RUN = 1000;

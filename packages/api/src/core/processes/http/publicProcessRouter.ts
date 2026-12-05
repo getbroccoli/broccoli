@@ -37,7 +37,7 @@ const MAX_PUBLIC_REQUEST_BYTES = 32 * 1024;
  * `GET /f/:moduleId/:processKey` gets the frame policy its process allows, then the web app.
  */
 export function publicProcessRouter(dependencies: PublicProcessRouterDependencies): express.Router {
-  const { manualProcesses, company, logger } = dependencies;
+  const { company, logger } = dependencies;
   const byId = new Map(
     dependencies.processes
       .filter(({ visibility }) => visibility.includes("public"))
@@ -49,50 +49,11 @@ export function publicProcessRouter(dependencies: PublicProcessRouterDependencie
     .Router({ mergeParams: true })
     .use(findPublicProcess(processOf), ...limits(dependencies.mode, logger))
     .use(express.json({ limit: MAX_PUBLIC_REQUEST_BYTES }))
-    .post("/screen-runs", async (request, response) => {
-      const visitorToken = randomBytes(TOKEN_BYTES).toString("base64url");
-      const ctx = visitorOf(response, visitorToken);
-      const [moduleId, processKey] = processIdOf(response);
-      const opened = await manualProcesses.startScreenRun(ctx, {
-        moduleId,
-        processKey,
-        recordId: null,
-      });
-      const { name, logoFileId } = await company.frame();
-      // The signed-in logo route stays closed to visitors: the link serves the current logo itself.
-      const logoUrl =
-        logoFileId &&
-        `/api/public-processes/${encodeURIComponent(moduleId)}/${encodeURIComponent(processKey)}/logo/${encodeURIComponent(logoFileId)}`;
-      response
-        .status(201)
-        .json({ visitorToken, screenRun: screenRunOf(opened), company: { name, logoUrl } });
-    })
+    .post("/screen-runs", openScreenRun(dependencies))
     .get("/logo/:fileId", async (request, response) => {
       sendFile(await company.readLogo(String(request.params.fileId)), response);
     })
-    .post("/screen-runs/:screenRunId/results", async (request, response) => {
-      const body = resultSchema.safeParse(request.body);
-      if (!body.success) throw new ApplicationError("INVALID_INPUT", "The form could not be sent.");
-      const { visitorToken, website, ...given } = body.data;
-      if (website) {
-        logger.info(
-          { processId: processIdOf(response).join("/") },
-          "Public result refused as spam",
-        );
-        throw new ApplicationError("INVALID_INPUT", "The form could not be sent.");
-      }
-      if (visitorToken === undefined) {
-        throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
-      }
-      const moved = await manualProcesses.submitScreenRunResult(visitorOf(response, visitorToken), {
-        ...given,
-        screenRunId: String(request.params.screenRunId),
-      });
-      response.json({
-        screenRun: moved.screenRun && screenRunOf(moved.screenRun),
-        endedScreenRunId: moved.endedScreenRunId,
-      });
-    });
+    .post("/screen-runs/:screenRunId/results", giveResult(dependencies));
   return express
     .Router()
     .get("/f/:moduleId/:processKey", (request, response, next) => {
@@ -104,6 +65,59 @@ export function publicProcessRouter(dependencies: PublicProcessRouterDependencie
       next();
     })
     .use("/api/public-processes/:moduleId/:processKey", api, publicErrorHandler(logger));
+}
+
+/** Opens a screen run for a new visitor, with their token and the company's frame. */
+function openScreenRun({
+  manualProcesses,
+  company,
+}: PublicProcessRouterDependencies): express.RequestHandler {
+  return async (request, response) => {
+    const visitorToken = randomBytes(TOKEN_BYTES).toString("base64url");
+    const ctx = visitorOf(response, visitorToken);
+    const [moduleId, processKey] = processIdOf(response);
+    const { screenRun } = await manualProcesses.startScreenRun(ctx, {
+      moduleId,
+      processKey,
+      recordId: null,
+    });
+    const { name, logoFileId } = await company.frame();
+    // The signed-in logo route stays closed to visitors: the link serves the current logo itself.
+    const logoUrl =
+      logoFileId &&
+      `/api/public-processes/${encodeURIComponent(moduleId)}/${encodeURIComponent(processKey)}/logo/${encodeURIComponent(logoFileId)}`;
+    response
+      .status(201)
+      // A public process's pages have no assignee, so its first page always opens here.
+      .json({ visitorToken, screenRun: screenRunOf(screenRun!), company: { name, logoUrl } });
+  };
+}
+
+/** Gives the visitor's open visit a result; a filled honeypot or a missing token is refused. */
+function giveResult({
+  manualProcesses,
+  logger,
+}: PublicProcessRouterDependencies): express.RequestHandler {
+  return async (request, response) => {
+    const body = resultSchema.safeParse(request.body);
+    if (!body.success) throw new ApplicationError("INVALID_INPUT", "The form could not be sent.");
+    const { visitorToken, website, ...given } = body.data;
+    if (website) {
+      logger.info({ processId: processIdOf(response).join("/") }, "Public result refused as spam");
+      throw new ApplicationError("INVALID_INPUT", "The form could not be sent.");
+    }
+    if (visitorToken === undefined) {
+      throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
+    }
+    const moved = await manualProcesses.submitScreenRunResult(visitorOf(response, visitorToken), {
+      ...given,
+      screenRunId: String(request.params.screenRunId),
+    });
+    response.json({
+      screenRun: moved.screenRun && screenRunOf(moved.screenRun),
+      endedScreenRunId: moved.endedScreenRunId,
+    });
+  };
 }
 
 /** Bytes of a visitor's secret token: guessing one is out of reach. */

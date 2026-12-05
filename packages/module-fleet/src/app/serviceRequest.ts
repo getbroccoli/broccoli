@@ -39,7 +39,7 @@ export const serviceRequestProcess: ManualProcessDeclaration = {
 export const serviceRequestPage: PageDeclaration = {
   id: "service-request",
   title: "Request a service",
-  catalog: "^0.1.3",
+  catalog: "^0.1.4",
   spec: {
     root: "page",
     elements: {

@@ -158,6 +158,7 @@
       "src/core/records"
     ],
     "src/core/processes": [
+      "src/core/files",
       "src/core/graphql",
       "src/core/moduleManifest",
       "src/core/pagination",

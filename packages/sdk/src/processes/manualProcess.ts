@@ -77,7 +77,10 @@ export interface TriggeringEventRegistration {
   payloadFor(payload: unknown, recordId: string): unknown;
 }
 
-/** Who may start a manual process and where: signed-in people inside the app, from its menu entry or link. */
+/**
+ * Who may start a manual process and where: signed-in people inside the app, from its menu entry
+ * or link, and anyone at its public link.
+ */
 export interface ManualTrigger {
   kind: "manual";
   visibility: readonly ManualVisibility[];
@@ -85,10 +88,20 @@ export interface ManualTrigger {
   layout?: ManualLayout;
   /** Its entry in the app menu, ordered by position; left out, only its link opens it. */
   menu?: { label: string; position: number };
+  /**
+   * The sites that may show its public link in a frame, as HTTPS origins such as
+   * `https://acme.example`; left out, none.
+   */
+  embedFrom?: readonly string[];
+  /** Lower request limits for its public link than Broccoli's; left out, Broccoli's. */
+  publicLimits?: { requestsPerAddressPerMinute?: number; requestsPerProcessPerMinute?: number };
 }
 
-/** Where a manual process runs: `in_app` for signed-in people inside the app. */
-export type ManualVisibility = "in_app";
+/**
+ * Where a manual process runs: `in_app` for signed-in people inside the app, `public` for anyone at
+ * its link `/f/<module id>/<key>`, without signing in.
+ */
+export type ManualVisibility = "in_app" | "public";
 
 /**
  * `with_navigation` shows a manual process's pages with the app menu; `full_screen` shows them

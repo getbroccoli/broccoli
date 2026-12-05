@@ -115,6 +115,9 @@ export class PrincipalSecurityContext implements SecurityContext {
     // (undocumented)
     get isSystem(): boolean;
     // (undocumented)
+    readonly publicVisitor: Readonly<PublicVisitor> | null;
+    static publicVisitor(visitor: PublicVisitor): SecurityContext;
+    // (undocumented)
     recordAccess(object: PermissionObject, subjects: readonly Subject[]): Promise<Map<Subject, RecordAccess>>;
     // (undocumented)
     recordScope(object: PermissionObject, action: RecordAction): Promise<RecordScope>;
@@ -174,6 +177,12 @@ export type ProfileDefinitions = Record<BuiltInProfile, ProfileDefinition> & Rea
 export function profilesOf(stored: readonly PermissionProfile[], isOwner: boolean, definitions?: ProfileDefinitions): PermissionProfile[];
 
 // @public
+export interface PublicVisitor {
+    processId: string;
+    visitorId: string;
+}
+
+// @public
 export interface RecordAccess {
     // (undocumented)
     canDelete: boolean;
@@ -205,6 +214,7 @@ export interface SecurityContext {
     readonly externalAgentSessionId: string | null;
     readonly isSetupHolder: boolean;
     readonly isSystem: boolean;
+    readonly publicVisitor: Readonly<PublicVisitor> | null;
     recordAccess(object: PermissionObject, subjects: readonly Subject[]): Promise<Map<Subject, RecordAccess>>;
     recordScope(object: PermissionObject, action: RecordAction): Promise<RecordScope>;
     require(operation: Operation): void;

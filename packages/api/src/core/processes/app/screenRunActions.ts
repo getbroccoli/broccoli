@@ -159,7 +159,7 @@ async function checkSelections(
     const step = change.steps.get(stepKey);
     if (!step || "action" in step) continue;
     for (const [name, value] of Object.entries(step.values)) {
-      if (value.selected) select(value.recordType, values[name]);
+      if (value.selected && value.recordType) select(value.recordType, values[name]);
     }
   }
   for (const [recordType, ids] of selected) {

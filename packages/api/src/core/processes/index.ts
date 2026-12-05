@@ -14,6 +14,7 @@ import { createResolvers } from "./graphql";
 
 // Public values.
 export { createManualProcessService, createProcessService, PROCESS_STEP_TO_DO } from "./app";
+export { publicProcessRouter } from "./http";
 export {
   checkManualProcesses,
   FROM_EVENT,

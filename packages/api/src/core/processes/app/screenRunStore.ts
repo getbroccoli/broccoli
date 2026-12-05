@@ -20,6 +20,7 @@ import {
   type CheckedManualProcess,
   type PlannedChange,
   type RegisteredActions,
+  starterSubjectOf,
 } from "../domain";
 import type { PeoplePort } from "../ports";
 import { createEventRunStore, type EventRunStore } from "./eventRunStore";
@@ -313,7 +314,8 @@ async function insertRun(
   { processId, versionId }: { processId: string; versionId: string },
 ): Promise<ChangedRun> {
   const runs = manualRunRepository(tx);
-  const { userId, employeeId } = change.starter;
+  const { starter } = change;
+  const employeeId = "employeeId" in starter ? starter.employeeId : null;
   if (
     employeeId &&
     !(await dependencies.employees.trusted(tx).read([employeeId])).has(employeeId)
@@ -326,14 +328,18 @@ async function insertRun(
           recordType: process.subjectRecordType!,
           recordId: change.subjectId,
         })
-      : starterSubject(userId, employeeId);
+      : starterSubjectOf(starter);
   await runs.insertRun({
     id: change.screenRunId,
     processId,
     processVersionId: versionId,
     ...subject,
-    startedByUserId: userId,
-    startedByEmployeeId: employeeId,
+    ...("publicVisitor" in starter
+      ? {
+          startCause: "started_by_public_visitor" as const,
+          startedByPublicVisitorId: starter.publicVisitor.visitorId,
+        }
+      : { startedByUserId: starter.userId, startedByEmployeeId: employeeId }),
     startDay: dateInLondon(dependencies.now()),
   });
   await runs.insertVisits(
@@ -344,16 +350,4 @@ async function insertRun(
     run: { id: change.screenRunId, ...subject, triggerEvent: null },
     starterEmployeeId: employeeId,
   };
-}
-
-/** The person who started the run, as its subject when it has no record: their employee, else their user. */
-function starterSubject(userId: string, employeeId: string | null) {
-  return employeeId
-    ? {
-        recordType: "employee",
-        recordId: employeeId,
-        subjectEmployeeId: employeeId,
-        subjectIsStarter: true,
-      }
-    : { recordType: "user", recordId: userId, subjectEmployeeId: null, subjectIsStarter: true };
 }

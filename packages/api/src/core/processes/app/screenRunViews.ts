@@ -195,6 +195,10 @@ export function refusedResult(
       return new ApplicationError("INVALID_INPUT", "A value is not an id of its record type.", [
         { field: "stateJson", code: "invalid_value" },
       ]);
+    case "value_unfit":
+      return new ApplicationError("INVALID_INPUT", "A value does not fit its input.", [
+        { field: "stateJson", code: "invalid_value" },
+      ]);
   }
 }
 

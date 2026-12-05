@@ -1,0 +1,6 @@
+ALTER TABLE "process_runs" DROP CONSTRAINT "process_runs_start_cause_known";--> statement-breakpoint
+DROP INDEX "process_runs_one_in_progress_per_record";--> statement-breakpoint
+ALTER TABLE "process_runs" ADD COLUMN "started_by_public_visitor_id" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "process_runs_one_in_progress_per_record" ON "process_runs" USING btree ("process_id","record_type","record_id") WHERE "process_runs"."status" = 'in_progress' and "process_runs"."start_cause" not in ('started_by_person', 'started_by_public_visitor');--> statement-breakpoint
+ALTER TABLE "process_runs" ADD CONSTRAINT "process_runs_started_by_public_visitor_follows_start_cause" CHECK (("process_runs"."start_cause" = 'started_by_public_visitor') = ("process_runs"."started_by_public_visitor_id" is not null));--> statement-breakpoint
+ALTER TABLE "process_runs" ADD CONSTRAINT "process_runs_start_cause_known" CHECK ("process_runs"."start_cause" in ('started_on_record_date', 'started_by_admin', 'started_on_event', 'started_by_person', 'started_by_public_visitor'));

@@ -79,7 +79,8 @@ async function readableValues<V extends { stepKey: string; values: StepValues }>
     const bound = Object.hasOwn(bindings, stepKey) ? bindings[stepKey]! : {};
     return Object.entries(values).flatMap(([name, id]) => {
       const value = Object.hasOwn(bound, name) ? bound[name]! : null;
-      return value?.selected && id ? [{ index, name, recordType: value.recordType, id }] : [];
+      const recordType = value?.selected && value.recordType;
+      return recordType && id ? [{ index, name, recordType, id }] : [];
     });
   });
   const readable = new Map<string, Set<string>>();

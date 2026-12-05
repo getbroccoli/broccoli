@@ -25,10 +25,10 @@ export interface ScreenRunChanges {
    */
   cancelCrowdedOut(ids: readonly string[]): Promise<void>;
   /**
-   * Closes the user's screen run, cancelling it first if stored; NOT_FOUND when it is gone, someone
+   * Closes the owner's screen run, cancelling it first if stored; NOT_FOUND when it is gone, someone
    * else's or already closing. On a failure the run stays open and the close can be tried again.
    */
-  close(userId: string, id: string): Promise<void>;
+  close(owner: string, id: string): Promise<void>;
 }
 
 export function createScreenRunChanges({
@@ -54,8 +54,8 @@ export function createScreenRunChanges({
       cancelLeft(ids).catch(() =>
         logger.info({ screenRunIds: ids, outcome: "cancel_failed" }, "Screen run not cancelled"),
       ),
-    close: async (userId, id) => {
-      const held = screenRuns.holdForClose(userId, id);
+    close: async (owner, id) => {
+      const held = screenRuns.holdForClose(owner, id);
       if (held === "not_found") {
         logger.info({ outcome: "screen_run_not_found" }, "Screen run not closed");
         throw new ApplicationError("NOT_FOUND", "There is no such screen run.");
@@ -67,7 +67,7 @@ export function createScreenRunChanges({
           logger.info({ screenRunId: id, outcome: "cancel_failed" }, "Screen run not closed");
           throw error;
         });
-        screenRuns.close(userId, id);
+        screenRuns.close(owner, id);
       }
       logger.info({ screenRunId: id }, "Screen run closed");
     },

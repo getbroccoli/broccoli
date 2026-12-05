@@ -87,11 +87,25 @@ Changing a job's driver gives the new driver a Journey task, whose page they ans
 
 - [ ] Opening `/apps/acme.fleet/dispatch` signed out shows the sign-in page; signing in returns to the board, full screen.
 
+## A public form, signed out
+
+Fleet's service request is public at `/f/acme.fleet/service-request`. Use a private window, signed out.
+
+- [ ] The page shows the company's name and logo (Broccoli's sprout when it has none), no "Back to Broccoli" and no menu; its heading "Request a service", the intro text, then Name, Email and Details inputs and Send.
+- [ ] In the network panel, opening or reloading the link makes one `POST …/screen-runs` and no `/api/graphql` request, also in a tab signed in as Ben; the logo loads from `/api/public-processes/acme.fleet/service-request/logo/<id>`.
+- [ ] The document's response has `Content-Security-Policy: frame-ancestors https://acme.example`; `/apps/acme.fleet/dispatch` has none from this feature.
+- [ ] Send with an empty Name shows "That can't be sent as it is. Check the form and try again." and changes no count. With all filled, Send shows "Sent" and the counts show one more run and one more service request (`select count(*) from fleet_service_requests`); the request's history line names "A visitor to a public form" as author.
+- [ ] Opening the link and leaving changes no count.
+- [ ] Sending 31 starts from one address in a minute (reload the page quickly, or `curl -X POST` the start) answers "Too many requests" on the 31st; another address still opens it.
+- [ ] Signed in as Ben in another tab, the link still shows the public form without his menu or name, and his menu has no service request.
+- [ ] At 390 px, the inputs and Send span the page's width and nothing overflows.
+- [ ] A page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.fleet/service-request">`) shows the browser's refusal, as only `https://acme.example` may frame it.
+
 ## Without the fleet
 
-- [ ] With the fleet removed from `optionalModules` again, the menu has no Dispatch and `/apps/acme.fleet/dispatch` shows Page not found.
+- [ ] With the fleet removed from `optionalModules` again, the menu has no Dispatch, and `/apps/acme.fleet/dispatch` and `/f/acme.fleet/service-request` show Page not found.
 
 ## Afterwards
 
 - [ ] The counts from setup changed only by the reassignments and journeys above: their runs, tasks, the new tasks' notices and history lines.
-- [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, "Screen run refused" with `outcome` and, for a known process, its module and process ids, "Event process run checked" with the event, record and its `outcome`, and "Task page result given" and "Task page result refused" with task, run and visit ids, never the text of the link or a person's name.
+- [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, "Screen run refused" with `outcome` and, for a known process, its module and process ids, "Event process run checked" with the event, record and its `outcome`, and "Task page result given" and "Task page result refused" with task, run and visit ids, never the text of the link or a person's name. Public requests log only process ids and visitor ids: "Public process request rate limited" with `count`, "Public result refused as spam", never a form's values or a token.

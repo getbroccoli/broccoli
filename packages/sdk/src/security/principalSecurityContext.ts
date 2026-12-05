@@ -96,9 +96,7 @@ export class PrincipalSecurityContext implements SecurityContext {
 
   /** A public process's visitor, by the id the server derived from their secret; built by the public routes. */
   static publicVisitor(visitor: PublicVisitor): SecurityContext {
-    return new PrincipalSecurityContext(null, false, null, null, undefined, null, null, {
-      ...visitor,
-    });
+    return new PrincipalSecurityContext(null, false, null, null, undefined, null, null, visitor);
   }
 
   /** Broccoli acting on its own: setup, sign-in, init and event handlers. */
@@ -107,12 +105,8 @@ export class PrincipalSecurityContext implements SecurityContext {
   }
 
   get isSystem(): boolean {
-    return (
-      this.user === null &&
-      !this.isSetupHolder &&
-      this.externalAgentSessionId === null &&
-      this.publicVisitor === null
-    );
+    const principal = this.user ?? this.externalAgentSessionId ?? this.publicVisitor;
+    return principal === null && !this.isSetupHolder;
   }
 
   can(operation: Operation): boolean {

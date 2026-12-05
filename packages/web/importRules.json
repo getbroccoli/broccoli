@@ -20,6 +20,7 @@
     ],
     "src/routeTree.gen": ["src/routes"],
     "src/routes": [
+      "src/__generated__",
       "src/features/ai",
       "src/features/auth",
       "src/features/employees",
@@ -178,6 +179,7 @@
       "src/__generated__",
       "src/features/employees",
       "src/i18n",
+      "src/lib/postJson",
       "src/shell"
     ]
   },

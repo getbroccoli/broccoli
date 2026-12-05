@@ -1,8 +1,4 @@
-import type {
-  ManualProcessDeclaration,
-  ManualTrigger,
-  ManualVisibility,
-} from "@broccoli/sdk/processes";
+import type { ProcessDeclaration, ManualTrigger, ManualVisibility } from "@broccoli/sdk/processes";
 import type { PageComponent, PagePropsOf, PageSpec } from "@broccoli/web-sdk/pages";
 
 /** Requests one address may make to one public process a minute: a person filling in a form a few times. */
@@ -45,22 +41,26 @@ export function publicLinkProblem(trigger: ManualTrigger): string | null {
 }
 
 /** The trigger's public link with Broccoli's limits where its module set none. */
-export function publicLinkOf({ embedFrom = [], publicLimits }: ManualTrigger): PublicLink {
+export function publicLinkOf({
+  embedFrom = [],
+  publicLimits,
+}: Pick<ManualTrigger, "embedFrom" | "publicLimits">): PublicLink {
   return { embedFrom: [...embedFrom], publicLimits: { ...BASELINES, ...publicLimits } };
 }
 
 /**
  * Why a public process's page steps could show someone something they may not see, worded to
  * follow "process <key> ": a step given to an assignee, or a page with an element that reads
- * records. Null when none.
+ * records. Null when none, or when the process is not public.
  */
 export function publicPagesProblem(
-  steps: ManualProcessDeclaration["steps"],
+  { trigger, steps }: ProcessDeclaration,
   pages: ReadonlyMap<string, { spec: PageSpec }>,
 ): string | null {
+  if (trigger.kind !== "manual" || !trigger.visibility.includes("public")) return null;
   for (const step of steps) {
     if (step.kind !== "page") continue;
-    if ("assignee" in step) {
+    if (step.assignee) {
       return `step ${step.key} has an assignee, but a public process's pages are for its visitor`;
     }
     const element = Object.entries(pages.get(step.page)!.spec.elements).find(
@@ -96,6 +96,7 @@ const READS_NOTHING: { [Component in PageComponent]: (props: PagePropsOf<Compone
     RecordDetail: () => false,
     Field: () => false,
     Status: () => false,
+    TaskList: () => false,
   };
 
 /** Whether the entry is an HTTPS origin alone, with a plain host name: what `frame-ancestors` may list. */

@@ -22,8 +22,15 @@ export const START_CAUSES = [
   "started_by_admin",
   "started_on_event",
   "started_by_person",
+  "started_by_public_visitor",
 ] as const;
 export type StartCause = (typeof START_CAUSES)[number];
+
+/** How a manual process's runs start: by a signed-in person, or a visitor at its public link. */
+export const MANUAL_START_CAUSES = [
+  "started_by_person",
+  "started_by_public_visitor",
+] as const satisfies readonly StartCause[];
 
 export const CANCEL_CAUSES = [
   "cancelled_because_step_assignee_was_removed",

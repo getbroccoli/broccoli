@@ -85,6 +85,7 @@ export async function startServer(
   let modules: readonly BuiltInModuleManifest[];
   let journals: readonly MigrationJournal[];
   let loadCustomFields: () => Promise<void>;
+  let publicProcesses: express.RequestHandler;
   let deployment: DeploymentServer;
   let resolveSecurity: SecurityResolver;
   let resolveAgentSecurity: AgentSecurityResolver;
@@ -101,6 +102,7 @@ export async function startServer(
       passwordResetEmail,
       migrations,
       loadCustomFields: loadFields,
+      publicProcesses: publicRoutes,
     } = createModules({
       dataDir: env.dataDir,
       orm: database.orm,
@@ -112,6 +114,7 @@ export async function startServer(
     modules = manifests;
     journals = migrations;
     loadCustomFields = loadFields;
+    publicProcesses = publicRoutes;
     const permissions = { directory: employeeDirectory, profiles };
     const people = {
       ...permissions,
@@ -158,7 +161,7 @@ export async function startServer(
   }
   try {
     app.use(healthRouter(readiness, deployment.initStatus));
-    app.use([MCP_PATH, "/api/graphql"], refuseUntilStarted(readiness));
+    app.use([MCP_PATH, "/api/graphql", "/api/public-processes"], refuseUntilStarted(readiness));
     app.use("/api/auth", refuseBearerAuth);
     app.use(deployment.router);
     app.use(agentDiscoveryRouter(deployment.auth, deployment.publicOrigin));
@@ -180,6 +183,8 @@ export async function startServer(
     app.use("/api", live.router);
     app.all("/api/auth/{*path}", authHandler(deployment.auth));
     app.use(graphql.router);
+    // Before the web app, so a public link gets its frame policy with the page.
+    app.use(publicProcesses);
     if (webApp) {
       app.use(webApp);
     }

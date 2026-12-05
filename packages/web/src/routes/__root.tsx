@@ -2,6 +2,7 @@ import type { ApolloClient } from "@apollo/client";
 import { createRootRouteWithContext, Outlet, redirect, useMatch } from "@tanstack/react-router";
 import { ViewerProvider } from "@broccoli/web-sdk/people";
 
+import type { SessionQuery } from "@/__generated__/graphql";
 import { AgentCallBubbles } from "@/features/mcpAgents";
 import { readSession, setupParts, setupStepPage } from "@/features/setup";
 import { AppShell, NotFoundPage, UnreachablePage } from "@/shell";
@@ -13,7 +14,10 @@ export interface RouterContext {
 export const Route = createRootRouteWithContext<RouterContext>()({
   // Who is signed in and how far setup is, for the gates of every route below.
   beforeLoad: async ({ context, location }) => {
-    const { me, setup, enabledModules: modules } = await readSession(context.apolloClient);
+    // A public link reads no session: its visitor may have none, and nothing sends them elsewhere.
+    const isPublic = location.pathname.startsWith(PUBLIC_LINKS);
+    const session = isPublic ? PUBLIC_SESSION : await readSession(context.apolloClient);
+    const { me, setup, enabledModules: modules } = session;
     const enabledModules: ReadonlySet<string> = new Set(modules.map(({ id }) => id));
     const modulePages = setupParts.partsOf(enabledModules).map(({ page }) => page);
     const setupFlow = { mode: setup.mode, hasOwner: !!me, modulePages };
@@ -69,3 +73,22 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 const SETUP_IN_PROGRESS = "/setup/in-progress";
+
+/** Where public processes' links start: `/f/<module id>/<key>`. */
+const PUBLIC_LINKS = "/f/";
+
+/** The session a public link's page gets without reading one: nobody, with setup out of the way. */
+const PUBLIC_SESSION: SessionQuery = {
+  enabledModules: [],
+  me: null,
+  setup: {
+    id: "setup",
+    step: "DONE",
+    // Unread: a public page shows the same in both modes.
+    mode: "SELF_HOSTED",
+    holder: "NOBODY",
+    demoExpiresAt: null,
+    ownerSignInMethod: null,
+    passwordResetByEmail: false,
+  },
+};

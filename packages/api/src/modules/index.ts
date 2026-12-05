@@ -48,6 +48,7 @@ import { mcpAgentsModule } from "./mcpAgents";
 import {
   checkManualProcesses,
   createManualProcessService,
+  publicProcessRouter,
   createProcessService,
   type ProcessActionRegistration,
   processesModule,
@@ -216,9 +217,10 @@ export function createModules(
     actions,
   });
   // After the ports, so a page's record list meets only well-formed ones.
+  const checkedProcesses = checkManualProcesses(moduleDeclarations, actions, triggeringEvents);
   const manualProcesses = createManualProcessService({
     ...core,
-    processes: checkManualProcesses(moduleDeclarations, actions, triggeringEvents),
+    processes: checkedProcesses,
     actions,
     employees,
     tasks,
@@ -319,5 +321,15 @@ export function createModules(
     passwordResetEmail,
     migrations: ordered.flatMap(({ migrations }) => (migrations ? [migrations] : [])),
     loadCustomFields: customFields.load,
+    publicProcesses: publicProcessRouter({
+      manualProcesses,
+      processes: checkedProcesses,
+      mode: deployment.mode,
+      logger: core.logger,
+      company: {
+        frame: () => company.readStoredCompany(system),
+        readLogo: (fileId) => company.readLogo(system, fileId),
+      },
+    }),
   };
 }
