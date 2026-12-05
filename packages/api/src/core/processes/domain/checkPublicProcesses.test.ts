@@ -43,9 +43,13 @@ it("accepts a public page of copy, named inputs and a Send button", () => {
         intro: { type: "Text", props: { text: "Send a request" } },
         copy: { type: "Text", props: { text: { $state: "/request/name" } } },
         form: {
-          type: "RecordForm",
+          type: "InputForm",
           props: {
-            inputs: [{ name: "name", label: "Name", kind: "text" }],
+            inputs: [
+              { name: "name", label: "Name", kind: "text" },
+              { name: "email", label: "Email", kind: "email" },
+              { name: "details", label: "Details", kind: "long_text" },
+            ],
             state: { $bindState: "/request" },
           },
         },
@@ -65,6 +69,28 @@ it("accepts a public page of copy, named inputs and a Send button", () => {
   expect(checkManualProcesses([fleet({ processes: [process], pages: [page] })])).toMatchObject([
     { key: "dispatch" },
   ]);
+});
+
+it("refuses a returned value whose state path two inputs fill", () => {
+  const name = { name: "name", label: "Name", kind: "text" };
+  const forms = {
+    contact: inputForm("/request", [{ ...name, required: true }]),
+    referral: inputForm("/request", [name]),
+  };
+
+  expect(() => checkForms(["public"], forms, { name: "/request/name" })).toThrow(
+    refusal("step board returns value name from /request/name, which two inputs fill"),
+  );
+});
+
+it("refuses public inputs that at their longest do not fit one request", () => {
+  expect(() => checkForms(["public"], longTextForms())).toThrow(
+    refusal("has inputs that at their longest do not fit one public request"),
+  );
+});
+
+it("accepts the same long text inputs on an in-app-only process", () => {
+  expect(checkForms(["in_app"], longTextForms())).toMatchObject([{ key: "dispatch" }]);
 });
 
 it("keeps a record list available to an in-app process", () => {
@@ -157,4 +183,44 @@ function check(
 
 function refusal(reason: string) {
   return new Error(`Module acme.fleet: process dispatch ${reason}.`);
+}
+
+function checkForms(
+  visibility: ManualTrigger["visibility"],
+  forms: Record<string, unknown>,
+  values: Record<string, string> = {},
+) {
+  const page = {
+    ...board(),
+    spec: {
+      root: "page",
+      elements: {
+        page: { type: "Page", props: { title: "Jobs today" }, children: Object.keys(forms) },
+        ...forms,
+      },
+    },
+  };
+  const process = {
+    ...dispatch,
+    trigger: { kind: "manual", visibility },
+    steps: [{ ...step, values }],
+  } satisfies ManualProcessDeclaration;
+  return checkManualProcesses([fleet({ processes: [process], pages: [page] })]);
+}
+
+function inputForm(path: string, inputs: readonly unknown[]) {
+  return { type: "InputForm", props: { state: { $bindState: path }, inputs } };
+}
+
+function longTextForms() {
+  const inputs = Array.from({ length: 20 }, (_, i) => ({
+    name: `note${i + 1}`,
+    label: `Note ${i + 1}`,
+    kind: "long_text",
+  }));
+  return {
+    history: inputForm("/history", inputs),
+    service: inputForm("/service", inputs),
+    followUp: inputForm("/followUp", inputs),
+  };
 }

@@ -101,6 +101,18 @@ test("limits the managed address after a start and a result, leaving another add
   expect((await api.start(second)).status).toBe(201);
 });
 
+test("lets a visitor send after starting and reading the company logo", async ({ orm, seed }) => {
+  const api = await serve(orm, "self_hosted");
+  const { logoFileId } = await api.company.saveLogo(await seed.owner(), PNG);
+  const { visitorToken, screenRun } = await opened(await api.start());
+
+  const logo = await fetch(`${api.url}/api/public-processes/example/request/logo/${logoFileId}`);
+  expect(logo.status).toBe(200);
+  const sent = await api.send(screenRun.id, { ...result, visitorToken });
+
+  expect(sent.status).toBe(200);
+});
+
 test("limits the fourth managed request to one process across three addresses", async ({ orm }) => {
   const api = await serve(orm);
   expect((await api.start(first)).status).toBe(201);

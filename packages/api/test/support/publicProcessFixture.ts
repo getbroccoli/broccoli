@@ -185,7 +185,7 @@ const requestPage = {
     elements: {
       page: { type: "Page", props: { title: "Request" }, children: ["form", "send"] },
       form: {
-        type: "RecordForm",
+        type: "InputForm",
         props: {
           state: { $bindState: "/request" },
           inputs: [

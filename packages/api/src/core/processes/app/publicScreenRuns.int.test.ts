@@ -111,8 +111,10 @@ test("shows the visitor the page after a create action without reading the creat
   expect.soft(move.screenRun?.page).toMatchObject({
     visit: 3,
     stepKey: "thanks",
-    stateJson: { run: { subject: null }, steps: { request: { values: requestValues } } },
+    stateJson: { run: { subject: null } },
   });
+  const state = move.screenRun!.page.stateJson as { steps: unknown };
+  expect(state.steps).toEqual({ request: { values: requestValues } });
   expect(recordReads()).toBe(0);
 });
 
@@ -185,6 +187,22 @@ test("evicts the oldest of 1001 open runs of the same public process", async ({ 
   await expect(manualProcesses.submitScreenRunResult(first, answer(id))).rejects.toMatchObject(
     noRun,
   );
+});
+
+test("cancels a stored visitor run as soon as a newer start evicts it", async ({ orm }) => {
+  const { manualProcesses } = publicProcessFixture(orm);
+  const first = visitor("first", "follow-up");
+  const { id } = (await manualProcesses.startScreenRun(first, followUp)).screenRun!;
+  await manualProcesses.submitScreenRunResult(first, answer(id));
+
+  for (let i = 1; i <= 1000; i++) {
+    await manualProcesses.startScreenRun(visitor(String(i), "follow-up"), followUp);
+  }
+
+  expect(await processRepository(orm).findRun(id)).toMatchObject({
+    status: "cancelled",
+    cancelCause: "cancelled_because_person_left",
+  });
 });
 
 const start = { moduleId: "example", processKey: "request", recordId: null };

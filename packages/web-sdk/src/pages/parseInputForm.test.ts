@@ -12,7 +12,7 @@ it("keeps the input names, kinds and state binding of an input-only form", () =>
     state,
   };
   expect(parseForm(props)).toMatchObject({
-    spec: { elements: { form: { type: "RecordForm", props } } },
+    spec: { elements: { form: { type: "InputForm", props } } },
     problem: null,
   });
 });
@@ -22,7 +22,7 @@ it("refuses an input of an unknown kind", () => {
     parseForm({ inputs: [{ name: "day", label: "Day", kind: "calendar" }], state }),
   ).toMatchObject({
     spec: null,
-    problem: expect.stringContaining("form") as unknown,
+    problem: expect.stringContaining("invalid props") as unknown,
   });
 });
 
@@ -36,12 +36,20 @@ it("refuses a form that mixes inputs with record fields", () => {
     }),
   ).toMatchObject({
     spec: null,
-    problem: expect.stringContaining("form") as unknown,
+    problem: expect.stringContaining("invalid props") as unknown,
+  });
+});
+
+it("refuses a RecordForm with inputs and no record type", () => {
+  const props = { inputs: [{ name: "name", label: "Name", kind: "text" }], state };
+  expect(parseForm(props, "RecordForm")).toMatchObject({
+    spec: null,
+    problem: expect.stringContaining("invalid props") as unknown,
   });
 });
 
 const state = { $bindState: "/request" };
 
-function parseForm(props: unknown) {
-  return parsePageSpec({ root: "form", elements: { form: { type: "RecordForm", props } } });
+function parseForm(props: unknown, type = "InputForm") {
+  return parsePageSpec({ root: "form", elements: { form: { type, props } } });
 }

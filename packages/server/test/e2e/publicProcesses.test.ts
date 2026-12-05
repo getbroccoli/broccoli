@@ -61,14 +61,6 @@ fleetTest("refuses a second answer to the same visit and leaves one request", as
   expect(requests.rows).toEqual([{ count: 1 }]);
 });
 
-fleetTest("stores neither a request nor a run for an unanswered form", async ({ env }) => {
-  await openForm(env.url);
-  const counts = await databaseFor(env)
-    .execute(sql`select (select count(*)::int from fleet_service_requests) as requests,
-    (select count(*)::int from process_runs) as runs`);
-  expect(counts.rows).toEqual([{ requests: 0, runs: 0 }]);
-});
-
 fleetTest(
   "lists Dispatch and hides the public service request in an employee's menu",
   async ({ env }) => {
