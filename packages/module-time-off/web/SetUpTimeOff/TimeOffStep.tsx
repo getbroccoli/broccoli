@@ -46,7 +46,7 @@ export function TimeOffStep({ search }: Props) {
     saveTimeOffSetup(changed);
   };
   const { data, error } = useQuery(TimeOffStepDocument, { fetchPolicy: "cache-and-network" });
-  const { Layout, goNext } = useSetupFrame();
+  const { Layout, goNext, previous } = useSetupFrame();
 
   const locations = data?.import.readyLocations ?? [];
   const hasLocations = locations.length > 0;
@@ -129,7 +129,7 @@ export function TimeOffStep({ search }: Props) {
         onSubmit={turnOn}
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <BackToReview />
+            {previous && <BackToReview to={previous} />}
             <div className="ml-auto flex flex-wrap items-center gap-3">
               <Button type="button" variant="ghost" size="lg" onClick={() => go({ timeOff: null })}>
                 {t("setup.timeOff.skip")}

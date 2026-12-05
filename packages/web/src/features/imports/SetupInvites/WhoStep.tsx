@@ -215,7 +215,7 @@ function WhoBack({
   reopensReview: boolean;
   search: { audience: SetupInviteSearch["audience"]; me: string | null };
 }) {
-  if (reopensReview) return <BackToReview />;
+  if (reopensReview && previous) return <BackToReview to={previous} />;
   if (!previous) return null;
   return (
     <Link
