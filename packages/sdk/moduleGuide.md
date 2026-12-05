@@ -72,14 +72,14 @@ The exact types of what `create` returns, unrelated to `broccoli-module.json`, a
 - `cache`, optional: its Apollo cache settings.
 - `pages`, optional: pages under the `app`, `settings` or `setup` frame (`WebModulePage`); a `setup` page needs the module's `setup` part.
 
-The entry's default export is the `defineWebModule` value. An `appMenu` entry (`{ to: "/parking", label: "Parking" }`) opens an `app` page at the same path; load the page's component with `lazyRouteComponent` from `@broccoli/web-sdk/router`, so its code loads only when the page opens.
+The entry's default export is the `defineWebModule` value. An `appMenu` entry (`{ to: "/parking", label: "Parking" }`) opens an `app` page at the same path; load the page's component with `lazyRouteComponent` from `@broccoli/web-sdk/router`, so its code loads only when the page opens. Give the page's `h1` `tabIndex={-1}`: the app moves focus to it after each navigation.
 
 The web entry and its chunks import only these by name, which the app shares with them, and contain everything else they use:
 
 - `react` and `react/jsx-runtime`;
 - `@apollo/client` and `@apollo/client/react`;
 - `@tanstack/react-router`;
-- `@broccoli/web-sdk/…`, any of its subpaths but `codegen`.
+- `@broccoli/web-sdk/…`, any of its subpaths but `codegen`, `package.json` and `styles.css`, which are for builds.
 
 ## The module stylesheet
 
@@ -223,7 +223,10 @@ export default defineWebModule({
 /** The parking page. */
 export function ParkingPage() {
   return (
-    <h1 className="acmeparking:text-[26px] acmeparking:font-semibold acmeparking:decoration-dotted">
+    <h1
+      tabIndex={-1}
+      className="acmeparking:text-[26px] acmeparking:font-semibold acmeparking:decoration-dotted acmeparking:outline-none"
+    >
       Parking
     </h1>
   );
@@ -331,7 +334,9 @@ Then, from the checkout's root:
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz web/styles.css` shows `.acmeparking\:decoration-dotted`, every other class selector also starts with `.acmeparking\:`, and there is no `:root`, `html` or `body` rule; a rule for every element (`*`) appears only inside `@layer properties` and sets only `--tw-…` properties.
 - `sha256sum packages/module-parking/dist/broccoli-module.tgz` (or `shasum -a 256`) prints the digest the build printed; building again prints the same line.
 
-Broccoli given this package at start first checks its bytes against its digest, then its archive, manifest and server entry, and refuses one that differs from what this guide builds: "Module package `<id>` `<version>` (`<digest>`) was refused: <reason>." Among them, a manifest whose `web` is not a `.js` file under `web/` is invalid, and a `webSdk` range without this Broccoli's web SDK is refused with "its web SDK range doesn't include this server's web SDK `{{webSdkVersion}}`".
+Broccoli given this package at start first checks its bytes against its digest, then its archive, manifest and server entry, and refuses one that breaks the rules of this guide: "Module package `<id>` `<version>` (`<digest>`) was refused: <reason>." Among them, a manifest whose `web` is not a `.js` file under `web/` is invalid, and a `webSdk` range without this Broccoli's web SDK is refused with "its web SDK range doesn't include this server's web SDK `{{webSdkVersion}}`".
+
+The `pnpm dev` app loads no packages. Check the page on a built Broccoli started with the package, as `docs/qa/module-packages.md` does: open it from its menu and see its own classes applied.
 
 When Broccoli starts with a module, it refuses one that breaks these rules, with these messages:
 
