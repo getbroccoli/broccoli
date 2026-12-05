@@ -40,10 +40,10 @@ A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, pr
 
 ## Browser policy
 
-- [ ] Walk the sandbox (People with an employee's details, Time off booking with its toast, a page with the company logo) with the browser console open: no content security policy violation, and every answer of port 8082, a `404` and the runner's `403` included, has one `Content-Security-Policy` whose script hash equals SHA-256 of the import map in `/app/web/index.html`, and `Cross-Origin-Opener-Policy: same-origin`.
+- [ ] Walk the sandbox (People with an employee's details, Time off booking with its toast, a page with the company logo) with the browser console open: no content security policy violation, and every answer of port 8082, a `404` included, has the runner's `Content-Security-Policy`, whose script hash equals SHA-256 of the import map in `/app/web/index.html`, and `Cross-Origin-Opener-Policy: same-origin`.
 - [ ] Live's `/` at `http://localhost:8080` is `/app/web/index.html` byte for byte; the sandbox's `/` adds only `<script src="/zod-config.js"></script>`.
 - [ ] On `http://localhost:8082`, `navigator.serviceWorker.register("/sw.js")` rejects and `navigator.serviceWorker.getRegistrations()` is empty.
-- [ ] Start a second run of the sandbox and open its link in the same browser: the first run's session cookie is expired, the first run's page no longer acts, and live at `http://localhost:8080` is still signed in.
+- [ ] Start a second run of the sandbox and open its link in the same browser: its sign-in expires the first run's session cookie, and live at `http://localhost:8080` is still signed in. Both runs share the slot's origin, so the first run's open tab now acts as the second; only run hosts keep runs apart.
 
 ## Run hosts
 
@@ -51,13 +51,13 @@ Needs a wildcard DNS name and certificate under a private public suffix, and a p
 
 - [ ] With `SELF_HOSTED_AGENT_SANDBOX_RUN_URL` set, `startSandbox.mjs` prints a link `https://<run id>.<name>/sign-in#…`; it signs in with a `__Host-broccoli-sandbox-agent-<run id>.session_token` cookie that is `Secure`, `HttpOnly`, `SameSite=Strict` and has no `Domain`.
 - [ ] After a second run starts, the first run's host answers `421`, and a cross-site request to the new run's `/` gets `403` while a cross-site link to its `/sign-in` opens the page without cookies.
-- [ ] No request to a slot carries live's, the other slot's or another run's cookie names.
+- [ ] No request the runner forwards to the child carries live's, the other slot's or another run's cookie names.
 
 ## Reach
 
 A third test-only script, `packages/server/test/stockImage/sandboxReach.mjs`, checks from inside the runner, as the child's uid, that a sandbox reaches its own database and nothing else. It sends TCP only to the addresses you give it, from `docker inspect` of this project, and finds the internet by the route table and resolver configuration, without a packet.
 
-- [ ] With a second sandbox created and stopped, `docker compose -p sandbox-qa exec -T --user 10001:10001 sandbox-agent-slot node --input-type=module - --live-db-ip <postgres IP> --live-api-ip <broccoli IP> --gateway <agent-slot gateway> --gateway-ports 8080,8082 --other-sandbox <its id> < packages/server/test/stockImage/sandboxReach.mjs` prints `REACH` for its own database, `REFUSED` for every other line, and exits 0.
+- [ ] With a second sandbox created and stopped, `docker compose -p sandbox-qa exec -T --user 10001:10001 sandbox-agent-slot node --input-type=module - --live-db-ip <postgres IP> --live-api-ip <broccoli IP> --gateway <agent-slot gateway> --gateway-ports 8080,8082 --other-sandbox <its id> < packages/server/test/stockImage/sandboxReach.mjs` prints `REACH` for its own database, `REFUSED` for every other line, and exits 0; `MISSING` means a target doesn't exist and proves nothing. The resolver line shows only Docker's embedded resolver is configured, not that it forwards no query.
 - [ ] After `startSandbox.mjs stop <run id>`, the old `DATABASE_URL` is refused.
 
 ## Room and limits

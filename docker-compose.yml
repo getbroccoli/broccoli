@@ -36,8 +36,8 @@ services:
       SLACK_RELAY_URL: ${SLACK_RELAY_URL:-}
       # Where live talks to the agent slot's runner; it starts nothing by itself.
       SELF_HOSTED_AGENT_SLOT_FOLDER: /run/broccoli/slots/agent
-      # Candidate packages need an HTTPS wildcard such as https://*.acme-sandbox.example, under a
-      # public suffix you control; unset runs trusted demos only (docs/guides/setup-guide.md).
+      # https://*.<name> gives each sandbox run its own site, where <name> is your entry in the
+      # Public Suffix List's private section; unset serves runs on port 8082 (docs/guides/setup-guide.md).
       SELF_HOSTED_AGENT_SANDBOX_RUN_URL: ${SELF_HOSTED_AGENT_SANDBOX_RUN_URL:-}
     volumes:
       # Secrets such as the session signing key; back it up with the database.
