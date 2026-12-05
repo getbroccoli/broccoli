@@ -19,9 +19,13 @@ const apolloClient = createApolloClient({
 const router = createRouter({ routeTree, context: { apolloClient } });
 
 // A page restored from the back-forward cache skips loading, so check the session again:
-// Back after signing out must not show the signed-in page.
+// Back after signing out must not show the signed-in page. A public link reads no session, and
+// loading it again would open a new run over the visitor's restored answers.
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted) {
+  const isPublic = router.state.matches.some(
+    ({ routeId }) => routeId === "/f/$moduleId/$processKey",
+  );
+  if (event.persisted && !isPublic) {
     void router.invalidate();
   }
 });
