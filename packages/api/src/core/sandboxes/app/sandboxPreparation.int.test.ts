@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Orm } from "@broccoli/sdk/db";
 
-import { expect, sandboxRows, sandboxTest as test, SYSTEM } from "#test/support";
+import { expect, nextSandboxRun, sandboxRows, sandboxTest as test, SYSTEM } from "#test/support";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
 import { sandboxDatabaseName } from "../domain";
@@ -31,7 +30,7 @@ test.for([
       preparedAt: null,
     });
     expect(await live.control.claim(SYSTEM, "AGENT")).toBeNull();
-    const next = await nextRun(orm, runId);
+    const next = await nextSandboxRun(orm, runId);
     let marker: unknown = "prepare did not run";
     const retry = createSandboxService({
       ...live.dependencies,
@@ -114,7 +113,7 @@ test("a later start uses the prepared database without another prepare connectio
   const { runId, sandboxId } = await live.start();
   await live.prepare(runId);
   await live.end(runId);
-  const next = await nextRun(orm, runId);
+  const next = await nextSandboxRun(orm, runId);
   const databases = live.dependencies.databases;
   const sessions: unknown[] = [];
   const service = createSandboxService({
@@ -183,7 +182,7 @@ test("an earlier end-login job leaves the next run's login enabled", async ({ li
   const { sandboxId, runId } = await live.start();
   await live.prepare(runId);
   await live.end(runId);
-  const next = await nextRun(orm, runId);
+  const next = await nextSandboxRun(orm, runId);
   await live.prepare(next);
   await live.service.endLogin(SYSTEM, sandboxId);
   expect(
@@ -212,7 +211,7 @@ test("when a drop fails, the next prepare retries the drop before reuse", async 
   });
   await service.prepareRun(SYSTEM, runId);
   expect(await state(orm, runId)).toMatchObject({ state: "FAILED", preparedAt: null });
-  const next = await nextRun(orm, runId);
+  const next = await nextSandboxRun(orm, runId);
   await live.prepare(next);
   const run = await live.control.claim(SYSTEM, "AGENT");
   const secrets = await live.control.readRunSecrets(SYSTEM, run!.credential);
@@ -221,20 +220,54 @@ test("when a drop fails, the next prepare retries the drop before reuse", async 
   ).toEqual([{ marker: null }]);
 });
 
-async function nextRun(orm: Orm, runId: string) {
-  const [previous] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId));
-  const id = randomUUID();
-  await orm.insert(sandboxRuns).values({
-    ...previous!,
-    id,
-    state: "PREPARING",
-    endedAt: null,
-    endReason: null,
-    startedAt: new Date(),
-    credentialHash: null,
+test("fails preparation before creating a database when the volume has too little room", async ({
+  live,
+  orm,
+}) => {
+  const { runId, sandboxId } = await live.start();
+  const service = createSandboxService({
+    ...live.dependencies,
+    databases: { ...live.dependencies.databases, freeBytes: () => Promise.resolve(0) },
   });
-  return id;
-}
+  await service.prepareRun(SYSTEM, runId);
+  expect(await state(orm, runId)).toMatchObject({ state: "FAILED", endReason: "FAILED" });
+  expect(await live.dependencies.databases.sizeBytes(sandboxId)).toBeNull();
+});
+
+test("reopens a prepared database even when the volume has no room for a new one", async ({
+  live,
+  orm,
+}) => {
+  const { runId } = await live.start();
+  await live.prepare(runId);
+  await live.end(runId);
+  const next = await nextSandboxRun(orm, runId);
+  const service = createSandboxService({
+    ...live.dependencies,
+    databases: { ...live.dependencies.databases, freeBytes: () => Promise.resolve(0) },
+  });
+  await service.prepareRun(SYSTEM, next);
+  expect(await state(orm, next)).toMatchObject({ state: "RELEASING" });
+});
+
+test("leaves login disabled when restarting an oversized database", async ({ live, orm }) => {
+  const { runId, sandboxId } = await live.start();
+  await live.prepare(runId);
+  await live.end(runId);
+  await live.service.endLogin(SYSTEM, sandboxId);
+  const next = await nextSandboxRun(orm, runId);
+  const service = createSandboxService({ ...live.dependencies, sizeLimit: 1 });
+  await service.prepareRun(SYSTEM, next);
+  expect(await state(orm, next)).toMatchObject({ state: "FAILED", endReason: "FAILED" });
+  expect(
+    (
+      await orm.execute(
+        sql`select rolcanlogin from pg_roles where rolname=${sandboxDatabaseName(sandboxId)}`,
+      )
+    ).rows,
+  ).toEqual([{ rolcanlogin: false }]);
+});
+
 async function state(orm: Orm, runId: string) {
   const [row] = await orm
     .select({

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { sql } from "drizzle-orm";
 
-import { expect, test, testSandboxDatabases } from "#test/support";
+import { expect, sandboxRows, test, testSandboxDatabases } from "#test/support";
 import { sandboxDatabaseName } from "../domain";
 
 test("creates one login with bounded privileges when creation is repeated", async ({
@@ -70,6 +70,9 @@ test("ending login disables the role and closes its sessions", async ({ orm, dat
     expect((await client.query("select current_user")).rows).toEqual([{ current_user: role }]);
     await databases.endLogin(id);
     await databases.endLogin(id);
+    await expect(
+      sandboxRows(databases.roleUrl(id, "next-password"), "select 1"),
+    ).rejects.toMatchObject({ code: "28000" });
     expect(
       (await orm.execute(sql`select rolcanlogin from pg_roles where rolname=${role}`)).rows,
     ).toEqual([{ rolcanlogin: false }]);
@@ -98,4 +101,8 @@ test("dropping a sandbox twice removes its database and login", async ({ databas
   expect((await orm.execute(sql`select rolname from pg_roles where rolname=${name}`)).rows).toEqual(
     [],
   );
+});
+
+test("reports free bytes on the test database volume", async ({ databaseUrl }) => {
+  expect(await testSandboxDatabases(databaseUrl).freeBytes()).toBeGreaterThan(0);
 });

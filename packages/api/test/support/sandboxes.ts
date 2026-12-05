@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { tmpdir } from "node:os";
 import { PgBoss } from "pg-boss";
 import { inject, onTestFinished } from "vitest";
@@ -7,6 +9,7 @@ import type { Orm } from "@broccoli/sdk/db";
 import { createJobRunner } from "../../src/core/jobs";
 import { createLogger } from "../../src/core/logger";
 import {
+  sandboxRuns,
   createSandboxService,
   createPostgresSandboxDatabases,
   createProcessPrepareLauncher,
@@ -123,3 +126,18 @@ async function sandboxJobQueue(databaseUrl: string) {
   return runner.queue;
 }
 export type SandboxLive = Awaited<ReturnType<typeof sandboxLive>>;
+
+export async function nextSandboxRun(orm: Orm, runId: string) {
+  const [previous] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId));
+  const id = randomUUID();
+  await orm.insert(sandboxRuns).values({
+    ...previous!,
+    id,
+    state: "PREPARING",
+    endedAt: null,
+    endReason: null,
+    startedAt: new Date(),
+    credentialHash: null,
+  });
+  return id;
+}

@@ -36,7 +36,7 @@ export async function tempSandboxFolder() {
 export async function sandboxHost(
   live: SandboxLive,
   prepared: Awaited<ReturnType<typeof prepare>>,
-  options: { clock?: () => Date; resendApiUrl?: string } = {},
+  options: { clock?: () => Date; resendApiUrl?: string; publicUrl?: string } = {},
 ) {
   const run = await live.control.claim(SYSTEM, "AGENT");
   assert(run);
@@ -54,6 +54,7 @@ export async function sandboxHost(
       name: demoSandbox.name,
       release: live.dependencies.release,
       clock: options.clock,
+      publicUrl: options.publicUrl,
     },
     resendApiUrl: options.resendApiUrl,
   });
@@ -63,10 +64,10 @@ export async function sandboxHost(
   return { ...server, ...secrets, readoutToken };
 }
 
-export function sandboxSignIn(url: string, ticket: string) {
+export function sandboxSignIn(url: string, ticket: string, origin = url) {
   return fetch(new URL("/api/auth/sandbox/sign-in", url), {
     method: "POST",
-    headers: { "content-type": "application/json", origin: url },
+    headers: { "content-type": "application/json", origin },
     redirect: "manual",
     body: JSON.stringify({ ticket }),
   });

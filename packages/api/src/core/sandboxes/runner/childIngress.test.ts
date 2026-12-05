@@ -7,25 +7,64 @@ import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { expect, it, onTestFinished } from "vitest";
 
+import { contentSecurityPolicy, type BrowserAdmission } from "../domain";
 import { startChildIngress } from "../runner";
 
-it("passes only the sandbox's cookies to the child", async () => {
-  const { ingress, socketPath } = await echoServer();
-  ingress.open();
+const portRun: BrowserAdmission = {
+  slot: "AGENT",
+  runId: "current",
+  origin: null,
+  ownSite: false,
+  importMapHash: "fixture",
+};
+const siteRun = { ...portRun, origin: "https://current.runs.test", ownSite: true };
 
+it.each([
+  [404, { "service-worker": "script", host: "other.test" }],
+  [421, { host: "other.test" }],
+  [403, { host: "current.runs.test", "sec-fetch-site": "same-site" }],
+] as const)(
+  "returns an empty %i with the parent's policies before reaching the child",
+  async (status, headers) => {
+    const { ingress, socketPath, child } = await echoServer();
+    const seen: string[] = [];
+    child.on("request", (req) => seen.push(req.url!));
+    ingress.open(siteRun);
+    const response = await new Promise<IncomingMessage>((resolve, reject) =>
+      request({ socketPath, headers }, resolve).once("error", reject).end(),
+    );
+    expect(await text(response)).toBe("");
+    expect(response.statusCode).toBe(status);
+    expect(response.headers["content-length"]).toBe("0");
+    expect(response.headers["content-security-policy"]).toBe(
+      contentSecurityPolicy(siteRun.importMapHash),
+    );
+    expect(response.headers["cross-origin-opener-policy"]).toBe("same-origin");
+    expect(seen).toEqual([]);
+  },
+);
+
+it("forwards only the current host cookie to a child on its own site", async () => {
+  const { ingress, socketPath } = await echoServer();
+  ingress.open(siteRun);
+  const own = "__Host-broccoli-sandbox-agent-current.session_token=fixture";
   const response = await send(socketPath, {
     headers: {
-      cookie:
-        "theme=dark; better-auth.session_token=live-session-synthetic; broccoli-sandbox.session_token=sandbox-session-synthetic",
+      host: "current.runs.test",
+      cookie: [
+        own,
+        "broccoli-sandbox-agent-current.session_token=plain",
+        "__Host-broccoli-sandbox-agent-earlier.session_token=old",
+        "better-auth.session_token=live",
+      ].join("; "),
     },
   });
-
-  expect(response.echo.cookie).toBe("broccoli-sandbox.session_token=sandbox-session-synthetic");
+  expect(response.echo.cookie).toBe(own);
 });
 
 it("drops the Cookie header when it contains only live cookies", async () => {
   const { ingress, socketPath } = await echoServer();
-  ingress.open();
+  ingress.open(portRun);
 
   const response = await send(socketPath, {
     headers: { cookie: "better-auth.session_token=live-session-synthetic" },
@@ -35,20 +74,30 @@ it("drops the Cookie header when it contains only live cookies", async () => {
 });
 
 it("returns only sandbox Set-Cookie headers with their attributes intact", async () => {
-  const sandboxCookie = "broccoli-sandbox.session_token=s1; Path=/; HttpOnly; SameSite=Lax";
+  const sandboxCookie =
+    "broccoli-sandbox-agent-current.session_token=s1; Path=/; HttpOnly; SameSite=Lax";
   const { ingress, socketPath } = await echoServer(200, {
+    "Clear-Site-Data": '"storage"',
+    "Service-Worker-Allowed": "/",
+    "Cross-Origin-Opener-Policy": "unsafe-none",
     "Set-Cookie": [sandboxCookie, "better-auth.session_token=forged; Path=/; HttpOnly"],
   });
-  ingress.open();
+  ingress.open(portRun);
 
   const response = await send(socketPath);
 
   expect(response.headers["set-cookie"]).toEqual([sandboxCookie]);
+  expect(response.headers["clear-site-data"]).toBeUndefined();
+  expect(response.headers["service-worker-allowed"]).toBeUndefined();
+  expect(response.headers["cross-origin-opener-policy"]).toBe("same-origin");
+  expect(response.headers["content-security-policy"]).toBe(
+    contentSecurityPolicy(portRun.importMapHash),
+  );
 });
 
 it("forwards the sign-in POST and the child's redirect unchanged", async () => {
   const { ingress, socketPath } = await echoServer(303, { Location: "/" });
-  ingress.open();
+  ingress.open(portRun);
   const path = "/api/auth/sandbox/sign-in?x=1";
   const body = JSON.stringify({ ticket: "synthetic-ticket" });
 
@@ -89,7 +138,7 @@ it(
   { timeout: 2000 },
   async () => {
     const { ingress, socketPath } = await echoServer();
-    ingress.open();
+    ingress.open(portRun);
     const agent = new Agent({ keepAlive: true });
     onTestFinished(() => agent.destroy());
     const { socket } = await send(socketPath, { agent });
@@ -115,7 +164,7 @@ it.each([
   const { ingress, socketPath, child } = await echoServer();
   const seen: string[] = [];
   child.on("request", (req) => seen.push(req.url!));
-  ingress.open();
+  ingress.open(portRun);
 
   const response = await new Promise<IncomingMessage>((resolve, reject) =>
     request({ socketPath, path }, resolve).once("error", reject).end(),
@@ -129,7 +178,7 @@ it("refuses a server-wide OPTIONS request before it reaches the child", async ()
   const { ingress, socketPath, child } = await echoServer();
   const seen: string[] = [];
   child.on("request", (req) => seen.push(req.url!));
-  ingress.open();
+  ingress.open(portRun);
 
   const response = await send(socketPath, { method: "OPTIONS", path: "*" });
 

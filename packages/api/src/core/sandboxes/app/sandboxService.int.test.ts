@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import {
   ADMIN,
@@ -228,4 +228,45 @@ test("only the owner can open a ready sandbox", async ({ live }) => {
   await expect(
     live.service.openTicket(ADMIN, { sandboxId }, () => Promise.resolve("https://hr.example.com")),
   ).rejects.toMatchObject({ code: "FORBIDDEN", message: "Only the owner can develop modules." });
+});
+
+test.for(["READY", "RELEASING"] as const)(
+  "fails an oversized %s run, queues its login to end and preserves its database",
+  async (state, { live, orm }) => {
+    const sibling = await live.start();
+    await orm.update(sandboxes).set({ slot: "PEOPLE" }).where(eq(sandboxes.id, sibling.sandboxId));
+    await orm.update(sandboxRuns).set({ slot: "PEOPLE" }).where(eq(sandboxRuns.id, sibling.runId));
+    const [before] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, sibling.runId));
+    const { runId, sandboxId } = await live.start();
+    await live.prepare(runId);
+    if (state === "READY") {
+      const run = await live.control.claim(SYSTEM, "AGENT");
+      await live.control.reportRunState(SYSTEM, run!.credential, { state });
+    }
+    const service = createSandboxService({ ...live.dependencies, sizeLimit: 1 });
+    await service.checkSizes(SYSTEM);
+    expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId))).toMatchObject([
+      { state: "FAILED", endReason: "FAILED" },
+    ]);
+    expect(
+      (
+        await orm.execute(
+          sql`select data from pgboss.job where name='sandboxes.endLogin' and data->>'sandboxId'=${sandboxId}`,
+        )
+      ).rows,
+    ).toEqual([{ data: { sandboxId } }]);
+    expect(await live.dependencies.databases.sizeBytes(sandboxId)).toBeGreaterThan(1);
+    expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, sibling.runId))).toEqual([
+      before,
+    ]);
+  },
+);
+
+test("leaves a preparing run alone even when its database is oversized", async ({ live, orm }) => {
+  const { runId, sandboxId } = await live.start();
+  await live.dependencies.databases.create(sandboxId, "fixture-password");
+  await createSandboxService({ ...live.dependencies, sizeLimit: 1 }).checkSizes(SYSTEM);
+  expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId))).toMatchObject([
+    { state: "PREPARING", endedAt: null },
+  ]);
 });
