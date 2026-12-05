@@ -9,6 +9,8 @@ export function agentActivityLabel({ tool, resultCount }: AgentCall): string {
   switch (tool) {
     case "who_am_i":
       return t("mcpAgents.activity.whoAmI");
+    case "sandbox_module_guide":
+      return t("mcpAgents.activity.moduleGuide");
     case "find_people":
       return resultCount === null || resultCount === undefined
         ? t("mcpAgents.activity.findPeople")

@@ -29,6 +29,19 @@ test("a read-only agent receives the same module guide as the public Markdown ro
   expect(await tool.json()).toMatchObject({ result: { structuredContent: { guide } } });
 });
 
+test("the module guide tool refuses a token without broccoli:read", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const clientId = await registerAgentClient(env, "Write-only client");
+  const { accessToken } = await connectAgent(env, browser, {
+    clientId,
+    scope: "broccoli:write offline_access",
+  });
+
+  const response = await callMcpTool(env, accessToken, "sandbox_module_guide");
+
+  expect(response.status).toBe(403);
+});
+
 test("the MCP initialization instructions name the module guide tool", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const clientId = await registerAgentClient(env, "Test client");

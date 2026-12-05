@@ -5,6 +5,7 @@ import { agentActivityLabel } from "./agentActivityLabel";
 it.each([
   ["show_approval", "Showed you an approval"],
   ["decide_approval", "Your decision on the card"],
+  ["sandbox_module_guide", "Read the module guide"],
 ])("describes %s in the person's activity", (tool, label) => {
   expect(agentActivityLabel({ tool })).toBe(label);
 });

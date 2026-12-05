@@ -31,7 +31,7 @@ A module is a workspace package, `packages/module-<name>`, beside the built-in o
 - `id`: the module's id, namespaced to avoid clashes, such as `acme.parking`.
 - `version`: the module's own version.
 - `sdk` and `webSdk`: the ranges above.
-- `dependsOn`: the ids of the modules whose handles it takes, not npm packages.
+- `dependsOn`: the ids of the modules it needs, not npm packages: optional modules this Broccoli runs, whose `exports` it receives, or the built-in `employees`, `bankHolidays`, `approvals`, `tasks` and `records`, whose handles every module receives anyway.
 - `server` and `web`: the entries' paths inside the package, `server/index.mjs` and `web/index.js`.
 
 Both definitions read their fields from the manifest, so the ids always match.
@@ -87,7 +87,7 @@ The package is one gzip-compressed tar file, `dist/broccoli-module.tgz`, with th
 - `web/index.js`, the built web entry.
 - `drizzle/`, the journal `meta/_journal.json` and the SQL files it lists.
 
-The built entries import `@broccoli/sdk`, `@broccoli/web-sdk` and `zod` by name instead of containing them. The build prints the file's path and its digest, `sha256:` and the lowercase hex SHA-256 of the file's bytes. The same sources give the same bytes, so building needs GNU tar as `tar`.
+The built entries import `@broccoli/sdk`, `@broccoli/web-sdk` and `zod`, where they use them, by name instead of containing them. The build prints the file's path and its digest, `sha256:` and the lowercase hex SHA-256 of the file's bytes. The same sources give the same bytes, so building needs GNU tar as `tar`.
 
 ## Example: a parking module
 
@@ -247,7 +247,7 @@ set -eu
 cd "$(dirname "$0")"
 stage=dist/package
 archive="$PWD/dist/broccoli-module.tgz"
-rm -rf "$stage" "$archive"
+rm -rf "$stage" "$archive" "$archive.part"
 pnpm exec tsdown >&2
 mkdir -p "$stage/drizzle/meta"
 cp broccoli-module.json "$stage/"
@@ -257,10 +257,16 @@ for tag in $tags; do
   cp "drizzle/$tag.sql" "$stage/drizzle/"
 done
 # Fixed order, times, owners and modes, and no gzip name or time: the same sources give the same bytes.
+# The archive gets its name only once whole.
 env -u GZIP tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=a+rX,go-w \
-  --use-compress-program="gzip -n" -cf "$archive" -C "$stage" \
+  --use-compress-program="gzip -n" -cf "$archive.part" -C "$stage" \
   broccoli-module.json server web drizzle
-echo "$archive sha256:$(sha256sum "$archive" | cut -d " " -f 1)"
+mv "$archive.part" "$archive"
+node -e '
+const bytes = require("node:fs").readFileSync(process.argv[1]);
+const digest = require("node:crypto").createHash("sha256").update(bytes).digest("hex");
+console.log(`${process.argv[1]} sha256:${digest}`);
+' "$archive"
 ```
 
 Then, from the checkout's root:
@@ -278,7 +284,7 @@ When Broccoli starts with a module, it refuses one that breaks these rules, with
 
 - Its id is unique and is not the name of a handle `create` receives: "Module `<id>` has the id of another module or of a handle Broccoli passes to modules."
 - Its `sdkRange` includes this SDK: "Module `<id>` was built for SDK `<range>`, but this build has SDK `<version>`."
-- Every id in `dependsOn` is a module this build runs or one built into Broccoli: "Module `<id>` depends on `<dependency>`, which this build does not run."
+- Every id in `dependsOn` is an optional module this build runs or a built-in one: "Module `<id>` depends on `<dependency>`, which this build does not run."
 - Modules do not depend on each other in a cycle: "Modules depend on each other in a cycle: `<a>` → `<b>` → `<a>`."
 
 The web app refuses a web entry the same way at its start:

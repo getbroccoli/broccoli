@@ -78,6 +78,7 @@ export const mcpAgentsEn = {
   "mcpAgents.activity.refused": "Refused",
   "mcpAgents.activity.failed": "Didn’t work",
   "mcpAgents.activity.whoAmI": "Looked you up",
+  "mcpAgents.activity.moduleGuide": "Read the module guide",
   "mcpAgents.activity.findPeople": "Searched people",
   "mcpAgents.activity.findPeopleFound": "Searched people · {count} found",
   "mcpAgents.activity.listMyTasks": "Listed your tasks",
