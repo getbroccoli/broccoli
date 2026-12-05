@@ -17,6 +17,12 @@ export type InputFormProps = z.infer<(typeof PAGE_CATALOG)["InputForm"]["props"]
 export type InputKind = (typeof INPUT_KINDS)[number];
 
 // @public
+export function inputStateOf(spec: PageSpec, state: unknown): Record<string, unknown>;
+
+// @public
+export function longestInputStateOf(spec: PageSpec, fill: string): Record<string, unknown>;
+
+// @public
 export const MAX_INPUT_LENGTHS: {
     readonly text: 200;
     readonly email: 254;

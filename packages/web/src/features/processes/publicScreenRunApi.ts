@@ -39,8 +39,8 @@ export async function startPublicScreenRun(
 }
 
 /**
- * Gives the open visit a result with the page's state and the honeypot's value, which people leave
- * empty; the visitor's token proves the run is theirs.
+ * Gives the open visit a result with what the page's inputs wrote and the honeypot's value, which
+ * people leave empty; the visitor's token proves the run is theirs.
  */
 export async function givePublicResult(
   { moduleId, processKey }: { moduleId: string; processKey: string },

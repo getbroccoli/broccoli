@@ -1,4 +1,5 @@
 import { CheckCircle } from "@phosphor-icons/react";
+import { inputStateOf, parsePageSpec } from "@broccoli/web-sdk/pages";
 import { type Ref, useEffect, useRef, useState } from "react";
 
 import { t } from "@/i18n";
@@ -50,7 +51,10 @@ export function PublicProcessPage({ moduleId, processKey, start }: Props) {
     if (sending) return;
     setSending(true);
     const given = { visitorToken, screenRunId: screenRun.id, visit: page.visit, result };
-    void givePublicResult({ moduleId, processKey }, given, state, honeypot.current?.value ?? "")
+    // The server reads only the page's inputs; what earlier steps returned stays here.
+    const { spec } = parsePageSpec(page.spec);
+    const inputs = spec ? inputStateOf(spec, state) : {};
+    void givePublicResult({ moduleId, processKey }, given, inputs, honeypot.current?.value ?? "")
       .catch((): PublicMove => ({ outcome: "refused", status: 0 }))
       .then((move) => setSession(next(session, move)))
       .finally(() => setSending(false));

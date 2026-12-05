@@ -111,6 +111,8 @@ export function checkedSteps(
       return `step ${step.key}'s page gives none of its results, which its task needs to be done`;
     }
     const filled = pathsFilled(page.spec);
+    const nested = nestedInput(filled);
+    if (nested) return `step ${step.key} shows page ${step.page}, ${nested}`;
     // Entries, not assignments, so a value named `__proto__` stays an own property.
     const values: [string, CheckedValue][] = [];
     for (const [name, path] of Object.entries(step.values ?? {})) {
@@ -274,6 +276,18 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
     }
   }
   return filled;
+}
+
+/** Which input's state path lies under another input's, which would write over it, worded to follow "page <id>, "; undefined when none. */
+function nestedInput(filled: ReturnType<typeof pathsFilled>) {
+  const paths = [...filled].flatMap(([path, values]) =>
+    values.some(({ input }) => input) ? [path] : [],
+  );
+  for (const outer of paths) {
+    const inner = paths.find((path) => path.startsWith(`${outer}/`));
+    if (inner) return `whose input at ${inner} lies inside the input at ${outer}`;
+  }
+  return undefined;
 }
 
 /** Each input on the page, by the state path it writes: what its page sends back, returned or not. */

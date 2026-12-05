@@ -1,13 +1,12 @@
 import type { ProcessDeclaration, ManualTrigger, ManualVisibility } from "@broccoli/sdk/processes";
 import {
-  type InputKind,
-  MAX_INPUT_LENGTHS,
+  longestInputStateOf,
   type PageComponent,
   type PagePropsOf,
   type PageSpec,
 } from "@broccoli/web-sdk/pages";
 
-import { type CheckedPageStep, type CheckedStep, inputsOf } from "./pageSteps";
+import type { CheckedStep } from "./pageSteps";
 
 /** Requests one address may make to one public process a minute: a person filling in a form a few times. */
 export const PUBLIC_REQUESTS_PER_ADDRESS_PER_MINUTE = 30;
@@ -99,92 +98,32 @@ export function publicPagesProblem(
 
 /**
  * Why a public process's pages could ask for more than one request carries, worded to follow
- * "process <key> ": a page whose inputs, at their longest, with what earlier steps returned, do
- * not fit. Null when they fit.
+ * "process <key> ": a page whose inputs, sent back at their longest, do not fit. Null when they fit.
  */
 function publicRequestProblem(steps: readonly CheckedStep[]): string | null {
   const fits = steps.every(
-    (step) => !("page" in step) || largestRequestBytes(step, steps) <= MAX_PUBLIC_REQUEST_BYTES,
+    (step) => !("page" in step) || largestRequestBytes(step.page.spec) <= MAX_PUBLIC_REQUEST_BYTES,
   );
   return fits ? null : "has inputs that at their longest do not fit one public request";
 }
 
 /**
- * The longest body a result on the step's page can send, as the browser serializes it: each of
- * its inputs at its longest at its state path, the steps that can come before it with their
- * returned inputs at their longest, and the request's own fields at theirs.
+ * The longest body a result on the page can send: its inputs at their longest and the request's
+ * own fields at theirs, each character one JSON writes longest, six bytes as `\u0000`.
  */
-function largestRequestBytes(step: CheckedPageStep, steps: readonly CheckedStep[]): number {
-  const before = stepsBefore(step.key, steps);
-  const returned = steps.flatMap((each): [string, unknown][] =>
-    "page" in each && before.has(each.key)
-      ? [
-          [
-            each.key,
-            { values: mapValues(each.values, ({ input }) => input && longest(input.kind)) },
-          ],
-        ]
-      : [],
-  );
-  const state = { run: { subject: null }, me: null, steps: Object.fromEntries(returned) };
-  for (const [path, { kind }] of inputsOf(step.page.spec)) setAt(state, path, longest(kind));
+function largestRequestBytes(spec: PageSpec): number {
   const { visitorToken, result, website } = PUBLIC_RESULT_LIMITS;
   const request = {
     visitorToken: WORST.repeat(visitorToken),
     visit: Number.MAX_SAFE_INTEGER,
     result: WORST.repeat(result),
-    state,
+    state: longestInputStateOf(spec, WORST),
     website: WORST.repeat(website),
   };
   return Buffer.byteLength(JSON.stringify(request));
 }
 
-/** The character JSON writes longest, six bytes as `\u0000`. */
 const WORST = "\u0000";
-
-const longest = (kind: InputKind) => WORST.repeat(MAX_INPUT_LENGTHS[kind]);
-
-/** The keys of the steps a visit of `key` can follow in one run: those it is reachable from, itself on a loop. */
-function stepsBefore(key: string, steps: readonly CheckedStep[]): Set<string> {
-  const byKey = new Map(steps.map((step) => [step.key, step]));
-  const reaches = (from: string) => {
-    const seen = new Set<string>();
-    const queue = nextKeys(byKey.get(from)!);
-    while (queue.length > 0) {
-      const next = queue.pop()!;
-      if (seen.has(next)) continue;
-      seen.add(next);
-      queue.push(...nextKeys(byKey.get(next)!));
-    }
-    return seen.has(key);
-  };
-  return new Set(steps.filter((step) => reaches(step.key)).map((step) => step.key));
-}
-
-function nextKeys(step: CheckedStep): string[] {
-  const next = "page" in step ? Object.values(step.next) : [step.next];
-  return next.filter((each) => each !== null);
-}
-
-function mapValues<V, W>(record: Readonly<Record<string, V>>, map: (value: V) => W) {
-  return Object.fromEntries(Object.entries(record).map(([name, value]) => [name, map(value)]));
-}
-
-/** Writes the value at a JSON pointer, making each object on the way; own properties only. */
-function setAt(target: Record<string, unknown>, path: string, value: unknown): void {
-  const keys = path.split("/").slice(1);
-  let at = target;
-  for (const [index, key] of keys.entries()) {
-    const next = index === keys.length - 1 ? value : Object.hasOwn(at, key) ? at[key] : {};
-    Object.defineProperty(at, key, {
-      value: next,
-      enumerable: true,
-      writable: true,
-      configurable: true,
-    });
-    at = next as Record<string, unknown>;
-  }
-}
 
 /** Every visibility, so a new one in the SDK fails to compile until startup accepts it. */
 const VISIBILITIES = { in_app: true, public: true } satisfies Record<ManualVisibility, true>;
