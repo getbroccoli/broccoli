@@ -48,4 +48,4 @@ Broccoli refuses to start with a module package it is given, naming the package'
 - its `id` and `version` are the ones Broccoli was given;
 - the server entry's default export has a definition whose `id`, `version`, `sdkRange` and `dependsOn` equal the manifest's, and migrations, if any, whose folder is inside the package.
 
-The module then passes the checks every module passes, which name the module only: a free id, a matching SDK range, its dependencies, and a journal table that is neither core's (`__drizzle_migrations`) nor another module's, as Postgres names it.
+The module then passes the checks every module passes, which name the module only: a free id, a matching SDK range, its dependencies without a cycle, and a journal table that is neither core's (`__drizzle_migrations`) nor another module's, as Postgres names it.

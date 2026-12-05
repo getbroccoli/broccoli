@@ -45,7 +45,7 @@ Both definitions read their fields from the manifest, so the ids always match.
 
 The entry's default export is `{ definition, migrations }`. `migrations` is `{ folder, table }`: `folder` is the URL of the module's `drizzle/` folder, and `table` its own journal table, `__<name>_migrations`.
 
-`create` receives the core services and Broccoli's handles; `OptionalModuleDependencies` in `packages/api/src/modules/optionalModule.ts` lists them. Each module it depends on adds its `exports` under that module's id. Type the parameter with only what the module uses, such as `Pick<ModuleDependencies, "orm"> & { records: Records }`.
+`create` receives the core services and Broccoli's handles; `OptionalModuleDependencies` in `packages/api/src/modules/optionalModule/optionalModule.ts` lists them. Each module it depends on adds its `exports` under that module's id. Type the parameter with only what the module uses, such as `Pick<ModuleDependencies, "orm"> & { records: Records }`.
 
 What `create` may return; each key is optional except `name`:
 
@@ -60,7 +60,7 @@ What `create` may return; each key is optional except `name`:
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
 - `parts`: its parts of other modules: `setup`, `demo`, `reset`, `termsPart` (from `@broccoli/sdk/employees`) and `agentTools` (from `@broccoli/sdk/agents`).
 
-The exact types of what `create` returns, unrelated to `broccoli-module.json`, are `ModuleManifest` in `packages/sdk/src/module/moduleManifest.ts`, and `OptionalModuleContribution` and `ModuleParts` in `packages/api/src/modules/optionalModule.ts`. `packages/sdk/package.json` lists every subpath.
+The exact types of what `create` returns, unrelated to `broccoli-module.json`, are `ModuleManifest` in `packages/sdk/src/module/moduleManifest.ts`, and `OptionalModuleContribution` and `ModuleParts` in `packages/api/src/modules/optionalModule/optionalModule.ts`. `packages/sdk/package.json` lists every subpath.
 
 ## The web entry
 
@@ -281,12 +281,15 @@ Then, from the checkout's root:
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@broccoli/sdk/…`, `@broccoli/web-sdk/…` and any `zod` by name instead of containing them.
 - `sha256sum packages/module-parking/dist/broccoli-module.tgz` (or `shasum -a 256`) prints the digest the build printed; building again prints the same line.
 
+Broccoli given this package at start first checks its bytes against its digest, then its archive, manifest and server entry, and refuses one that differs from what this guide builds: "Module package `<id>` `<version>` (`<digest>`) was refused: <reason>."
+
 When Broccoli starts with a module, it refuses one that breaks these rules, with these messages:
 
 - Its id is unique and is not the name of a handle `create` receives: "Module `<id>` has the id of another module or of a handle Broccoli passes to modules."
 - Its `sdkRange` includes this SDK: "Module `<id>` was built for SDK `<range>`, but this build has SDK `<version>`."
 - Every id in `dependsOn` is an optional module this build runs or a built-in one: "Module `<id>` depends on `<dependency>`, which this build does not run."
 - Modules do not depend on each other in a cycle: "Modules depend on each other in a cycle: `<a>` → `<b>` → `<a>`."
+- Its journal table, as Postgres names it (the first 63 bytes), is neither core's, `__drizzle_migrations`, nor another module's: "Module `<id>` records its migrations in `<table>`, which `<owner>` already uses.", where the owner is `core` or `module <other id>`.
 
 The web app refuses a web entry the same way at its start:
 
