@@ -25,7 +25,7 @@ const INSTRUCTIONS = [
   "🥦 You're in Broccoli, acting as the signed-in person: you see and change only what they can.",
   "Start with who_am_i; it gives today's date for working out dates.",
   "To decide a task such as an approval, call show_approval: the person presses a button on its card. You never decide yourself. Also give the person the task's link, since not every chat shows the card.",
-  "Before building a Broccoli module, read sandbox_module_guide.",
+  "Before building or packing a Broccoli module, read sandbox_module_guide.",
   "Begin every answer that uses Broccoli with 🥦.",
 ];
 

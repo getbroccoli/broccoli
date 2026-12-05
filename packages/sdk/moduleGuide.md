@@ -22,7 +22,7 @@ A module is a workspace package, `packages/module-<name>`, beside the built-in o
 - Dependencies: `@broccoli/sdk` as `workspace:*`, and `zod`.
 - Dev dependencies: `@broccoli/web-sdk` as `workspace:*`, `tsdown` and `typescript`.
 - Pin `zod`, `tsdown` and `typescript` to the versions `packages/module-time-off/package.json` pins, so `pnpm install` needs nothing new.
-- Server code, under `src/`, imports only `@broccoli/sdk`, `@broccoli/sdk/<subpath>` and `zod`. Web code, under `web/`, imports only `@broccoli/web-sdk` and its subpaths. Broccoli provides these packages; the built code shares its copies. `pnpm lint` checks these rules in a package with an `eslint.config.js` and an `importRules.json`, as the built-in modules have.
+- Server code, under `src/`, imports only `@broccoli/sdk`, `@broccoli/sdk/<subpath>` and `zod`. Web code, under `web/`, imports only `@broccoli/web-sdk/<subpath>`, such as `@broccoli/web-sdk/module`. Broccoli provides these packages; the built code shares its copies. `pnpm lint` checks these rules in a package with an `eslint.config.js` and an `importRules.json`, as the built-in modules have.
 
 ## The manifest
 
@@ -60,7 +60,7 @@ What `create` may return; each key is optional except `name`:
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
 - `parts`: its parts of other modules: `setup`, `demo`, `reset`, `termsPart` (from `@broccoli/sdk/employees`) and `agentTools` (from `@broccoli/sdk/agents`).
 
-`ModuleManifest` in `packages/sdk/src/module/moduleManifest.ts` and `OptionalModuleContribution` and `ModuleParts` in `packages/api/src/modules/optionalModule.ts` have the exact types. `packages/sdk/package.json` lists every subpath.
+The exact types of what `create` returns, unrelated to `broccoli-module.json`, are `ModuleManifest` in `packages/sdk/src/module/moduleManifest.ts`, and `OptionalModuleContribution` and `ModuleParts` in `packages/api/src/modules/optionalModule.ts`. `packages/sdk/package.json` lists every subpath.
 
 ## The web entry
 
@@ -70,7 +70,7 @@ What `create` may return; each key is optional except `name`:
 - `webSdkRange`: the manifest's `webSdk`.
 - `parts`: what it adds to the app's extension points, each optional: `appMenu`, `settingsMenu`, `personOverview`, `personCache`, `personHistory`, `employmentTerms`, `termsSettings`, `historyCauses`, `today`, `setup` and `agent` (`WebModuleParts`).
 - `cache`, optional: its Apollo cache settings.
-- `pages`, optional: pages under the `app`, `settings` or `setup` frame (`WebModulePage`).
+- `pages`, optional: pages under the `app`, `settings` or `setup` frame (`WebModulePage`); a `setup` page needs the module's `setup` part.
 
 The entry's default export is the `defineWebModule` value.
 
@@ -256,9 +256,9 @@ tags=$(node -p 'require("./drizzle/meta/_journal.json").entries.map((entry) => e
 for tag in $tags; do
   cp "drizzle/$tag.sql" "$stage/drizzle/"
 done
-# Fixed order, times, owners and modes, and no gzip name or time: the same sources give the same bytes.
+# Fixed format, order, times, owners and modes, and no gzip name or time: the same sources give the same bytes.
 # The archive gets its name only once whole.
-env -u GZIP tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=a+rX,go-w \
+env -u GZIP -u TAR_OPTIONS tar --format=gnu --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=a+rX,go-w \
   --use-compress-program="gzip -n" -cf "$archive.part" -C "$stage" \
   broccoli-module.json server web drizzle
 mv "$archive.part" "$archive"
@@ -271,14 +271,15 @@ console.log(`${process.argv[1]} sha256:${digest}`);
 
 Then, from the checkout's root:
 
-1. `pnpm install`, which adds the package to the workspace.
+1. `pnpm install --no-frozen-lockfile`, which adds the package to the workspace and its lockfile.
 2. `pnpm --filter @acme/module-parking package`, which ends with the package's path and digest.
 
 ## Check the package
 
 - `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz broccoli-module.json` shows the manifest.
-- `sha256sum packages/module-parking/dist/broccoli-module.tgz` prints the digest the build printed; building again prints the same line.
+- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@broccoli/sdk/…`, `@broccoli/web-sdk/…` and any `zod` by name instead of containing them.
+- `sha256sum packages/module-parking/dist/broccoli-module.tgz` (or `shasum -a 256`) prints the digest the build printed; building again prints the same line.
 
 When Broccoli starts with a module, it refuses one that breaks these rules, with these messages:
 
