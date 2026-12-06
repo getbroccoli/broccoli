@@ -4,7 +4,7 @@ import type { IncomingMessage } from "node:http";
 import { PassThrough } from "node:stream";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, onTestFinished } from "vitest";
-import { buildFleetVersion } from "@broccoli/module-fleet/testing";
+import { buildExampleVersion } from "@broccoli/module-example/testing";
 import {
   streamUpload,
   uploadLink,
@@ -17,7 +17,7 @@ import {
 
 let bytes: Buffer<ArrayBuffer>;
 beforeAll(() => {
-  bytes = Buffer.from(readFileSync(buildFleetVersion({ version: "0.1.0" }).path));
+  bytes = Buffer.from(readFileSync(buildExampleVersion({ version: "0.1.0" }).path));
 }, 60_000);
 
 test("a third upload can retry once the two admitted uploads finish", async ({

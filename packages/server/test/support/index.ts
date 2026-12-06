@@ -160,7 +160,7 @@ export {
   counts,
   databaseFor,
   notFound,
-  openDispatch,
+  openItems,
   startScreenRun,
   submitScreenRunResult,
 } from "./manualProcessBrowser";
@@ -192,7 +192,7 @@ export {
   renewalTrigger,
 } from "./exampleFieldProcesses";
 export { adminWith, readSelf, salary, salaryRead, salaryServices } from "./salaryServices";
-export { fleetJobs, fleetTest } from "./fleet";
+export { exampleItems, exampleTest } from "./example";
 export {
   expectEmptyUpload,
   uploadLink,
@@ -213,4 +213,8 @@ export {
 } from "./sandboxHost";
 export { sandboxControlSocket } from "./sandboxControlSocket";
 export { demoPerson, freePort, runnerSlot, waitForRun } from "./runnerSlot";
-export { dedicatedSandboxService, sandboxFleetArchive, storeSandboxFleet } from "./sandboxFleet";
+export {
+  dedicatedSandboxService,
+  sandboxExampleArchive,
+  storeSandboxExample,
+} from "./sandboxExample";

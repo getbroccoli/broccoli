@@ -30,7 +30,7 @@ export async function startScreenRun(
       error { __typename ... on Error { message } }
     } }
   }`,
-    { input: { moduleId: "acme.fleet", processKey: "dispatch", ...input } },
+    { input: { moduleId: "acme.example", processKey: "items", ...input } },
   );
   const body = (await response.json()) as {
     data: {
@@ -77,7 +77,7 @@ export async function submitScreenRunResult(
   return body.data.processes.submitScreenRunResult;
 }
 
-export async function openDispatch(browser: Browser) {
+export async function openItems(browser: Browser) {
   const { screenRun, error } = await startScreenRun(browser);
   expect(error).toBeNull();
   expect(screenRun).toMatchObject({ id: expect.any(String) as unknown });

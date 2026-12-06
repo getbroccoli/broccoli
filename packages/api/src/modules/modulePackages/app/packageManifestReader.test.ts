@@ -1,20 +1,22 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { beforeAll, expect, it } from "vitest";
+
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- Package the example fixture without a runtime dependency.
+import { buildExamplePackage } from "../../../../../module-example/test/support/buildExamplePackage";
 import { readPackageManifest } from "./packageManifestReader";
 
-const fleet = new URL("../../../../../module-fleet/", import.meta.url);
 let archive: Buffer;
 beforeAll(() => {
-  const path = new URL("dist/broccoli-module.tgz", fleet);
-  if (!existsSync(path)) execFileSync("./package.sh", { cwd: fleet });
-  archive = readFileSync(path);
+  archive = readFileSync(buildExamplePackage().path);
 }, 60_000);
 
-it("reads the manifest from Fleet's packaged archive", async () => {
+it("reads the manifest from Example's packaged archive", async () => {
   const manifest: unknown = JSON.parse(
-    readFileSync(new URL("broccoli-module.json", fleet), "utf8"),
+    readFileSync(
+      new URL("../../../../../module-example/broccoli-module.json", import.meta.url),
+      "utf8",
+    ),
   );
   expect(await readPackageManifest(archive)).toEqual({ manifest });
 });

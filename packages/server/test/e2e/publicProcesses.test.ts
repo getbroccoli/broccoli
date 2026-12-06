@@ -2,17 +2,17 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { sql } from "@broccoli/sdk/db";
 
-import { databaseFor, expect, fleetTest, signInEmployee, test } from "#test/support";
+import { databaseFor, expect, exampleTest, signInEmployee, test } from "#test/support";
 
-fleetTest(
-  "stores the signed-out visitor's service request and links the run to their token",
+exampleTest(
+  "stores the signed-out visitor's request and links the run to their token",
   async ({ env }) => {
     const opened = await openForm(env.url);
     const sent = await sendForm(env.url, opened);
     expect(sent.status).toBe(200);
     const db = databaseFor(env);
     const requests = await db.execute<{ id: string }>(
-      sql`select id,name,email,details from fleet_service_requests`,
+      sql`select id,name,email,details from example_requests`,
     );
     expect(requests.rows).toMatchObject([{ id: expect.any(String) as unknown, ...request }]);
     const visitorId = createHash("sha256").update(opened.visitorToken).digest("base64url");
@@ -23,32 +23,29 @@ fleetTest(
   },
 );
 
-fleetTest("refuses a second answer to the same visit and leaves one request", async ({ env }) => {
+exampleTest("refuses a second answer to the same visit and leaves one request", async ({ env }) => {
   const opened = await openForm(env.url);
   expect((await sendForm(env.url, opened)).status).toBe(200);
   const again = await sendForm(env.url, opened);
   expect(again.status).toBe(404);
   expect(await again.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
   const requests = await databaseFor(env).execute(
-    sql`select count(*)::int as count from fleet_service_requests`,
+    sql`select count(*)::int as count from example_requests`,
   );
   expect(requests.rows).toEqual([{ count: 1 }]);
 });
 
-fleetTest(
-  "lists Dispatch and hides the public service request in an employee's menu",
-  async ({ env }) => {
-    await env.seed.owner();
-    const employee = await signInEmployee(env, "Jo");
-    const response = await employee.browser.graphql("{ manualProcesses { id } }");
-    const body = (await response.json()) as { data: { manualProcesses: { id: string }[] } };
-    const ids = body.data.manualProcesses.map((process) => process.id);
-    expect(ids).toContain("acme.fleet/dispatch");
-    expect(ids).not.toContain("acme.fleet/service-request");
-  },
-);
+exampleTest("lists Items and hides the public request in an employee's menu", async ({ env }) => {
+  await env.seed.owner();
+  const employee = await signInEmployee(env, "Jo");
+  const response = await employee.browser.graphql("{ manualProcesses { id } }");
+  const body = (await response.json()) as { data: { manualProcesses: { id: string }[] } };
+  const ids = body.data.manualProcesses.map((process) => process.id);
+  expect(ids).toContain("acme.example/items");
+  expect(ids).not.toContain("acme.example/request");
+});
 
-test("returns not found when Fleet is absent", async ({ env }) => {
+test("returns not found when the example module is absent", async ({ env }) => {
   const response = await post(env.url + startPath, {});
   expect(response.status).toBe(404);
   expect(response.headers.get("content-type")).toContain("application/json");
@@ -57,25 +54,28 @@ test("returns not found when Fleet is absent", async ({ env }) => {
   });
 });
 
-fleetTest("serves the public form with Fleet's allowed framing origin", async ({ env }) => {
-  await env.restart({ webDir });
-  const response = await fetch(env.url + "/f/acme.fleet/service-request");
-  expect(response.status).toBe(200);
-  expect(response.headers.get("content-security-policy")).toBe(
-    "frame-ancestors https://acme.example",
-  );
-});
+exampleTest(
+  "serves the public form with the example module's allowed framing origin",
+  async ({ env }) => {
+    await env.restart({ webDir });
+    const response = await fetch(env.url + "/f/acme.example/request");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toBe(
+      "frame-ancestors https://acme.example",
+    );
+  },
+);
 
-fleetTest("leaves the Dispatch page free of the public framing policy", async ({ env }) => {
+exampleTest("leaves the Items page free of the public framing policy", async ({ env }) => {
   await env.restart({ webDir });
-  const response = await fetch(env.url + "/apps/acme.fleet/dispatch");
+  const response = await fetch(env.url + "/apps/acme.example/items");
   expect(response.status).toBe(200);
   expect(response.headers.get("content-security-policy")).toBeNull();
 });
 
-const startPath = "/api/public-processes/acme.fleet/service-request/screen-runs";
+const startPath = "/api/public-processes/acme.example/request/screen-runs";
 const webDir = fileURLToPath(new URL("../../../web/", import.meta.url));
-const request = { name: "Jo", email: "jo@example.com", details: "Oil change" };
+const request = { name: "Jo", email: "jo@example.com", details: "More supplies" };
 
 interface OpenedForm {
   visitorToken: string;
@@ -88,7 +88,10 @@ async function openForm(url: string) {
   const opened = (await response.json()) as OpenedForm;
   expect(opened).toMatchObject({
     visitorToken: expect.stringMatching(/.+/) as unknown,
-    screenRun: { id: expect.any(String) as unknown, page: { stepKey: "request", visit: 1 } },
+    screenRun: {
+      id: expect.any(String) as unknown,
+      page: { stepKey: "request", title: "Send a request", visit: 1 },
+    },
   });
   return opened;
 }

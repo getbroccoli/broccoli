@@ -1,20 +1,20 @@
-import { seedJob } from "@broccoli/module-fleet/testing";
+import { seedItem } from "@broccoli/module-example/testing";
 
-import { type Browser, expect, fleetJobs, fleetTest as test } from "#test/support";
+import { type Browser, expect, exampleItems, exampleTest as test } from "#test/support";
 
-test("pages through one day's planned and driving jobs for an admin", async ({ env }) => {
-  const { orm, admin, own, other, unassigned } = await fleetJobs(env);
-  await seedJob(orm, { reference: "A", date: "2026-12-04", status: "done" });
-  await seedJob(orm, { reference: "B", date: "2026-12-05", status: "planned" });
+test("pages through one day's planned and active items for an admin", async ({ env }) => {
+  const { orm, admin, own, other, unassigned } = await exampleItems(env);
+  await seedItem(orm, { reference: "A", date: "2026-12-04", status: "done" });
+  await seedItem(orm, { reference: "B", date: "2026-12-05", status: "planned" });
   const filter = [
-    { field: "status", inJson: ["planned", "driving"] },
+    { field: "status", inJson: ["planned", "active"] },
     { field: "date", fromJson: "2026-12-04", toJson: "2026-12-04" },
   ];
 
-  const first = await jobPage(admin.browser, { first: 2, filter });
+  const first = await itemPage(admin.browser, { first: 2, filter });
   expect(first.edges.map(({ node }) => node.id)).toEqual([unassigned, other]);
   expect(first.pageInfo.hasNextPage).toBe(true);
-  const second = await jobPage(admin.browser, {
+  const second = await itemPage(admin.browser, {
     first: 2,
     filter,
     after: first.pageInfo.endCursor,
@@ -23,34 +23,34 @@ test("pages through one day's planned and driving jobs for an admin", async ({ e
   expect(second.pageInfo.hasNextPage).toBe(false);
 });
 
-test("pages through jobs in date order with undated jobs last for an admin", async ({ env }) => {
-  const { orm, admin, own, other, unassigned } = await fleetJobs(env);
-  const undated = await seedJob(orm, { reference: "A", date: null });
-  const earlier = await seedJob(orm, { reference: "Z", date: "2026-12-03" });
+test("pages through items in date order with undated items last for an admin", async ({ env }) => {
+  const { orm, admin, own, other, unassigned } = await exampleItems(env);
+  const undated = await seedItem(orm, { reference: "A", date: null });
+  const earlier = await seedItem(orm, { reference: "Z", date: "2026-12-03" });
 
-  const first = await jobPage(admin.browser, { first: 3 });
+  const first = await itemPage(admin.browser, { first: 3 });
   expect(first.edges.map(({ node }) => node.id)).toEqual([earlier, unassigned, other]);
   expect(first.pageInfo.hasNextPage).toBe(true);
-  const second = await jobPage(admin.browser, { first: 3, after: first.pageInfo.endCursor });
+  const second = await itemPage(admin.browser, { first: 3, after: first.pageInfo.endCursor });
   expect(second.edges.map(({ node }) => node.id)).toEqual([own, undated]);
   expect(second.pageInfo.hasNextPage).toBe(false);
 });
 
-test("lists only jobs the signed-in employee drives for isMe", async ({ env }) => {
-  const { sam, own } = await fleetJobs(env);
+test("lists only items assigned to the signed-in employee for isMe", async ({ env }) => {
+  const { sam, own } = await exampleItems(env);
 
   const response = await sam.browser.graphql(`{
-    records(recordType: "acme.fleet.Job", filter: [{field: "driver", isMe: true}]) { edges { node { id } } }
+    records(recordType: "acme.example.Item", filter: [{field: "assignee", isMe: true}]) { edges { node { id } } }
   }`);
 
   expect(await response.json()).toEqual({ data: { records: { edges: [{ node: { id: own } }] } } });
 });
 
 test("accepts a single status as a membership list", async ({ env }) => {
-  const { admin, other, unassigned } = await fleetJobs(env);
+  const { admin, other, unassigned } = await exampleItems(env);
 
   const response = await admin.browser.graphql(`{
-    records(recordType: "acme.fleet.Job", filter: [{field: "status", inJson: "planned"}]) { edges { node { id } } }
+    records(recordType: "acme.example.Item", filter: [{field: "status", inJson: "planned"}]) { edges { node { id } } }
   }`);
 
   expect(await response.json()).toEqual({
@@ -58,11 +58,11 @@ test("accepts a single status as a membership list", async ({ env }) => {
   });
 });
 
-test("lists jobs whose title contains the search text", async ({ env }) => {
-  const { admin, other } = await fleetJobs(env);
+test("lists items whose title contains the search text", async ({ env }) => {
+  const { admin, other } = await exampleItems(env);
 
   const response = await admin.browser.graphql(`{
-    records(recordType: "acme.fleet.Job", titleContains: "j-2") { edges { node { id } } }
+    records(recordType: "acme.example.Item", titleContains: "i-2") { edges { node { id } } }
   }`);
 
   expect(await response.json()).toEqual({
@@ -78,10 +78,10 @@ test.for([
   },
   { arg: 'order: {field: "status", direction: ASC}', field: "order.status", code: "not_sortable" },
 ])("names $field when the requested field is refused", async ({ arg, field, code }, { env }) => {
-  const { admin } = await fleetJobs(env);
+  const { admin } = await exampleItems(env);
 
   const response = await admin.browser.graphql(
-    `{ records(recordType: "acme.fleet.Job", ${arg}) { edges { node { id } } } }`,
+    `{ records(recordType: "acme.example.Item", ${arg}) { edges { node { id } } } }`,
   );
 
   expect(await response.json()).toMatchObject({
@@ -95,15 +95,15 @@ test.for([
 });
 
 test("allows twenty records selections and refuses the twenty-first", async ({ env }) => {
-  const { admin, unassigned } = await fleetJobs(env);
-  const aliases = Array.from({ length: 20 }, (_, i) => `jobs${i + 1}`);
+  const { admin, unassigned } = await exampleItems(env);
+  const aliases = Array.from({ length: 20 }, (_, i) => `items${i + 1}`);
   const page = { edges: [{ node: { id: unassigned } }] };
   const expected = Object.fromEntries(aliases.map((alias) => [alias, page]));
 
-  const allowed = await admin.browser.graphql(aliasedJobs(aliases));
+  const allowed = await admin.browser.graphql(aliasedItems(aliases));
   expect(await allowed.json()).toEqual({ data: expected });
 
-  const overLimit = await admin.browser.graphql(aliasedJobs([...aliases, "jobs21"]));
+  const overLimit = await admin.browser.graphql(aliasedItems([...aliases, "items21"]));
   const body = (await overLimit.json()) as { data: unknown; errors?: { extensions: unknown }[] };
   expect(body.data).toBeNull();
   expect(body.errors?.map((error) => error.extensions)).toContainEqual(
@@ -114,19 +114,19 @@ test("allows twenty records selections and refuses the twenty-first", async ({ e
   );
 });
 
-function aliasedJobs(aliases: string[]) {
+function aliasedItems(aliases: string[]) {
   return `{ ${aliases
     .map(
       (alias) =>
-        `${alias}: records(recordType: "acme.fleet.Job", first: 1) { edges { node { id } } }`,
+        `${alias}: records(recordType: "acme.example.Item", first: 1) { edges { node { id } } }`,
     )
     .join("\n")} }`;
 }
 
-async function jobPage(browser: Browser, variables: Record<string, unknown>) {
+async function itemPage(browser: Browser, variables: Record<string, unknown>) {
   const response = await browser.graphql(
     `query($first: Int!, $after: String, $filter: [RecordFieldFilter!]) {
-    records(recordType: "acme.fleet.Job", order: {field: "date", direction: ASC}, first: $first, after: $after, filter: $filter) {
+    records(recordType: "acme.example.Item", order: {field: "date", direction: ASC}, first: $first, after: $after, filter: $filter) {
       edges { node { id } } pageInfo { endCursor hasNextPage }
     }
   }`,

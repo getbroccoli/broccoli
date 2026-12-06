@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, it, onTestFinished } from "vitest";
 import { createLogger, loadSandboxPackages } from "@broccoli/api";
-import { sandboxFleetArchive, tempSandboxFolder } from "#test/support";
+import { sandboxExampleArchive, tempSandboxFolder } from "#test/support";
 
 const sandbox = {
   mode: "sandbox",
@@ -22,7 +22,7 @@ it.each(["sandbox", "self_hosted", "managed"] as const)(
     const dataDir = await tempSandboxFolder();
     const folder = join(dataDir, "packages");
     await mkdir(folder);
-    const { entry, bytes } = sandboxFleetArchive();
+    const { entry, bytes } = sandboxExampleArchive();
     const fileId = entry.digest.slice("sha256:".length);
     await writeFile(join(folder, fileId + ".tgz"), bytes);
     await writeFile(join(folder, "selection.json"), JSON.stringify([{ ...entry, fileId }]));
@@ -41,7 +41,7 @@ it.each(["sandbox", "self_hosted", "managed"] as const)(
     const loaded = await loadSandboxPackages({ deployment, dataDir, logger });
     onTestFinished(loaded.removeStaging);
     expect(loaded.modules.map(({ definition }) => definition.id)).toEqual(
-      mode === "sandbox" ? ["acme.fleet"] : [],
+      mode === "sandbox" ? ["acme.example"] : [],
     );
   },
 );

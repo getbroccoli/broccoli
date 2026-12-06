@@ -1,5 +1,5 @@
 import { onTestFinished } from "vitest";
-import { seedJob } from "@broccoli/module-fleet/testing";
+import { seedItem } from "@broccoli/module-example/testing";
 import { recordsHandle } from "@broccoli/api/testing";
 
 import {
@@ -7,26 +7,26 @@ import {
   createLogger,
   expect,
   type TestEnv,
-  fleetJobs,
-  fleetTest as test,
+  exampleItems,
+  exampleTest as test,
   SYSTEM,
   testTransactor,
 } from "#test/support";
 
-test("returns the job and hides its truck through both job history queries", async ({ env }) => {
-  const { orm, sam, own, truck } = await fleetJobs(env);
+test("returns the item and hides its asset through both item history queries", async ({ env }) => {
+  const { orm, sam, own, asset } = await exampleItems(env);
   const records = recordsHandle(orm);
   const [line] = await testTransactor(orm)((tx) =>
     records.trusted(tx).appendHistory(SYSTEM, {
-      recordType: "acme.fleet.Job",
+      recordType: "acme.example.Item",
       operation: "UPDATED",
       cause: { kind: "EDITED_DIRECTLY" },
       records: [
         {
           recordId: own,
           changes: [
-            { field: "driver", oldValue: null, newValue: sam.id, newLabel: "Sam" },
-            { field: "truck", oldValue: null, newValue: truck, newLabel: "ACME 1" },
+            { field: "assignee", oldValue: null, newValue: sam.id, newLabel: "Sam" },
+            { field: "asset", oldValue: null, newValue: asset, newLabel: "Asset 1" },
           ],
         },
       ],
@@ -35,10 +35,10 @@ test("returns the job and hides its truck through both job history queries", asy
 
   const response = await sam.browser.graphql(
     `query History($id: ID!) {
-    recordHistory(recordType: "acme.fleet.Job", recordId: $id) { ...JobHistory }
-    recordsByIds(recordType: "acme.fleet.Job", ids: [$id]) { history { ...JobHistory } }
+    recordHistory(recordType: "acme.example.Item", recordId: $id) { ...ItemHistory }
+    recordsByIds(recordType: "acme.example.Item", ids: [$id]) { history { ...ItemHistory } }
   }
-  fragment JobHistory on RecordChangeConnection {
+  fragment ItemHistory on RecordChangeConnection {
     edges { node { id record { __typename ... on RecordRow { id recordType title } }
       changes { field newValue newLabel newHidden }
     } }
@@ -51,10 +51,15 @@ test("returns the job and hides its truck through both job history queries", asy
       {
         node: {
           id: line!.id,
-          record: { __typename: "RecordRow", id: own, recordType: "acme.fleet.Job", title: "J-3" },
+          record: {
+            __typename: "RecordRow",
+            id: own,
+            recordType: "acme.example.Item",
+            title: "I-3",
+          },
           changes: [
-            { field: "driver", newValue: sam.id, newLabel: "Sam", newHidden: false },
-            { field: "truck", newValue: null, newLabel: null, newHidden: true },
+            { field: "assignee", newValue: sam.id, newLabel: "Sam", newHidden: false },
+            { field: "asset", newValue: null, newLabel: null, newHidden: true },
           ],
         },
       },
@@ -65,26 +70,26 @@ test("returns the job and hides its truck through both job history queries", asy
   });
 });
 
-test("returns the valid job history page when another alias requests an invalid size", async ({
+test("returns the valid item history page when another alias requests an invalid size", async ({
   env,
 }) => {
-  const { orm, sam, own } = await fleetJobs(env);
+  const { orm, sam, own } = await exampleItems(env);
   const [line] = await testTransactor(orm)((tx) =>
     recordsHandle(orm)
       .trusted(tx)
       .appendHistory(SYSTEM, {
-        recordType: "acme.fleet.Job",
+        recordType: "acme.example.Item",
         operation: "CREATED",
         cause: { kind: "EDITED_DIRECTLY" },
         records: [
-          { recordId: own, changes: [{ field: "reference", oldValue: null, newValue: "J-3" }] },
+          { recordId: own, changes: [{ field: "reference", oldValue: null, newValue: "I-3" }] },
         ],
       }),
   );
 
   const response = await sam.browser.graphql(
     `query History($id: ID!) {
-    recordHistory(recordType: "acme.fleet.Job", recordId: $id) { edges { node {
+    recordHistory(recordType: "acme.example.Item", recordId: $id) { edges { node {
       valid: record { a: history(first: 1) { edges { node { id } } } }
       invalid: record { b: history(first: 0) { edges { node { id } } } }
     } } }
@@ -107,10 +112,10 @@ test("returns the valid job history page when another alias requests an invalid 
   });
 });
 
-test.for(["acme.fleet.job", "ACME.FLEET.JOB"])(
-  "refuses history for the differently cased job type %s",
+test.for(["acme.example.item", "ACME.EXAMPLE.ITEM"])(
+  "refuses history for the differently cased item type %s",
   async (recordType, { env }) => {
-    const { sam, own } = await fleetJobs(env);
+    const { sam, own } = await exampleItems(env);
 
     const response = await sam.browser.graphql(
       `query History($type: String!, $id: ID!) {
@@ -127,7 +132,7 @@ test.for(["acme.fleet.job", "ACME.FLEET.JOB"])(
 );
 
 test("refuses distinct history pages whose combined size exceeds 10,000 lines", async ({ env }) => {
-  const response = await readHundredJobHistories(env, 60, 50);
+  const response = await readHundredItemHistories(env, 60, 50);
 
   expect(response.data).toBeNull();
   expect(response.errors?.length).toBeGreaterThan(0);
@@ -144,7 +149,7 @@ test("refuses distinct history pages whose combined size exceeds 10,000 lines", 
 test("counts the same history page only once across aliases at the 10,000-line limit", async ({
   env,
 }) => {
-  const response = await readHundredJobHistories(env, 100, 100);
+  const response = await readHundredItemHistories(env, 100, 100);
 
   expect(response).toEqual({
     data: {
@@ -157,16 +162,16 @@ test("counts the same history page only once across aliases at the 10,000-line l
   });
 });
 
-async function readHundredJobHistories(env: TestEnv, a: number, b: number) {
+async function readHundredItemHistories(env: TestEnv, a: number, b: number) {
   const { browser } = await env.signInAsOwner();
   const database = connectDatabase(env.db.url, createLogger("silent"));
   onTestFinished(() => database.close());
   for (let i = 0; i < 100; i++) {
-    await seedJob(database.orm, { reference: `J-${i}`, date: "2026-12-04" });
+    await seedItem(database.orm, { reference: `I-${i}`, date: "2026-12-04" });
   }
   const response = await browser.graphql(
     `query History($a: Int!, $b: Int!) {
-    records(recordType: "acme.fleet.Job", first: 100) { edges { node {
+    records(recordType: "acme.example.Item", first: 100) { edges { node {
       a: history(first: $a) { edges { node { id } } }
       b: history(first: $b) { edges { node { id } } }
     } } }

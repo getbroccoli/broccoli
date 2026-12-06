@@ -20,8 +20,8 @@ import {
   SYSTEM,
   TEST_SECRET_BOX,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Package the trusted Fleet fixture used by sandbox integration tests.
-import { buildFleetVersion } from "../../../../../module-fleet/test/support/buildFleetVersion";
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- Package the trusted Example fixture used by sandbox integration tests.
+import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
 import { buildDigest } from "../domain";
@@ -283,7 +283,7 @@ test("a ticket that expires while storage waits for its connection is refused", 
 }) => {
   let now = new Date("2026-01-01T00:00:00Z");
   const { service, ticket } = await uploadTicket(live, () => now);
-  const bytes = readFileSync(buildFleetVersion({ version: "0.1.0" }).path);
+  const bytes = readFileSync(buildExampleVersion({ version: "0.1.0" }).path);
   const latch = lockWait(orm);
   const [held, stored] = await latch.during(
     transact(async (tx) => {

@@ -11,41 +11,41 @@ import {
   expect,
   sandboxControlSocket,
   sandboxTest,
-  storeSandboxFleet,
+  storeSandboxExample,
   tempSandboxFolder,
   type SandboxLive,
 } from "#test/support";
 
-async function claimFleet(live: SandboxLive) {
-  const fleet = await storeSandboxFleet(live);
+async function claimExample(live: SandboxLive) {
+  const example = await storeSandboxExample(live);
   const service = dedicatedSandboxService(live);
   const { runId, sandboxId } = await service.start(live.agent, {
     ...demoSandbox,
-    packageIds: [fleet.packageId],
+    packageIds: [example.packageId],
   });
   await live.prepare(runId);
   const channel = await sandboxControlSocket(live, undefined, true);
   const run = await channel.claim(await channel.createSlotCredential());
-  if (!run || run.id !== runId) throw new Error("Expected the prepared Fleet run");
+  if (!run || run.id !== runId) throw new Error("Expected the prepared Example run");
   return {
-    fleet,
+    example,
     run,
     channel,
     service,
     sandboxId,
-    path: "/v1/run/packages/" + fleet.entry.digest,
+    path: "/v1/run/packages/" + example.entry.digest,
   };
 }
-const test = sandboxTest.extend<{ claimed: Awaited<ReturnType<typeof claimFleet>> }>({
-  claimed: async ({ live }, use) => use(await claimFleet(live)),
+const test = sandboxTest.extend<{ claimed: Awaited<ReturnType<typeof claimExample>> }>({
+  claimed: async ({ live }, use) => use(await claimExample(live)),
 });
 
 test("claim lists the packages of the run", ({ claimed }) => {
-  expect(claimed.run.packages).toEqual([claimed.fleet.entry]);
+  expect(claimed.run.packages).toEqual([claimed.example.entry]);
 });
 
 test("the run receives the archived bytes unchanged as an octet stream", async ({ claimed }) => {
-  const { channel, path, run, fleet } = claimed;
+  const { channel, path, run, example } = claimed;
   const response = await new Promise<IncomingMessage>((resolve, reject) =>
     get(
       {
@@ -58,15 +58,15 @@ test("the run receives the archived bytes unchanged as an octet stream", async (
   );
   expect(response.statusCode).toBe(200);
   expect(response.headers["content-type"]).toBe("application/octet-stream");
-  expect(await buffer(response)).toEqual(fleet.bytes);
+  expect(await buffer(response)).toEqual(example.bytes);
   expect(await channel.transport.fetchBytes({ path, credential: run.credential })).toEqual({
     status: 200,
-    bytes: fleet.bytes,
+    bytes: example.bytes,
   });
 });
 
 test("a package stored outside the build returns 404", async ({ live, claimed }) => {
-  const other = await storeSandboxFleet(live, "0.1.1");
+  const other = await storeSandboxExample(live, "0.1.1");
   expect(
     await claimed.channel.transport.send({
       method: "GET",
@@ -92,7 +92,7 @@ test.for(["missing", "unknown", "ended", "updated"] as const)(
     let path = claimed.path;
     if (kind === "ended") await live.end(run.id);
     if (kind === "updated") {
-      const next = await storeSandboxFleet(live, "0.1.1");
+      const next = await storeSandboxExample(live, "0.1.1");
       await service.update(live.agent, { sandboxId, packageIds: [next.packageId] });
       path = "/v1/run/packages/" + next.entry.digest;
     }

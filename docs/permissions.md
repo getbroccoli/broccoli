@@ -4,7 +4,7 @@ Who may do what in Broccoli. Use cases ask their security context; nothing else 
 
 ## Primitives
 
-- **Permission profile** (`EMPLOYEE`, `ADMIN`, `OWNER`, and module profiles such as `acme.fleet.DISPATCHER`): a named list of grants and operations, named by a plain string key everywhere (GraphQL, database, history). Every signed-in user has `EMPLOYEE` and any number of others; their rights are the union.
+- **Permission profile** (`EMPLOYEE`, `ADMIN`, `OWNER`, and module profiles such as `acme.example.COORDINATOR`): a named list of grants and operations, named by a plain string key everywhere (GraphQL, database, history). Every signed-in user has `EMPLOYEE` and any number of others; their rights are the union.
 - **Object** (`employee`, `working_pattern`, `terms`, `process_run`): a kind of record permissions apply to. A working pattern's subject is the person who works it; terms are about nobody; a process run's subject is the person it is about.
 - **Action** (`create`, `read`, `update`, `delete`, `act_as`): what can be done to one record of an object; `act_as` uses Broccoli as that employee (see [Acting as](#acting-as)).
 - **Subject**: whom a record is about, which scopes are measured against. An employee is their own subject; a time off request's subject is the requester. A record about nobody is **public**: every read grant on its object reaches it, whatever its scope, and only grants on `all` write it. Subjects are employees today; a later kind, such as a legal entity, is fixed in core and resolved where scopes resolve, without changing a contract.
@@ -26,13 +26,13 @@ A module adds grants to the built-in profiles in its manifest, as `permissions.g
 - a key outside the module's `<module id>.` prefix, or one the profile, Admin or the owner already has;
 - `fields` or `sensitiveFields` naming anything but the module's own custom fields, `"*"` included;
 - `sensitiveFields` with `update` but not `read`, so whoever writes a sensitive field reads it too;
-- an action and scope the profile's built-in grants on that object do not already reach (`all` reaches every scope, `all_reports` also `direct_reports`), so a module never gives employees writes on everyone. A module's own objects, named `<module id>.<name>` (`acme.fleet.job`), are exempt: it owns them, and no built-in grant holds anything on them.
+- an action and scope the profile's built-in grants on that object do not already reach (`all` reaches every scope, `all_reports` also `direct_reports`), so a module never gives employees writes on everyone. A module's own objects, named `<module id>.<name>` (`acme.example.item`), are exempt: it owns them, and no built-in grant holds anything on them.
 
 `OWNER` holds the assembled Admin grants plus the grants modules add to `OWNER` itself.
 
 ## Module profiles
 
-A module declares its own profiles in `permissions.profiles`: `{ key, label, description, grants }`, such as `acme.fleet.DISPATCHER`, "Dispatcher", "Plans every truck's jobs.", reading every job and truck. Admins give them where they give Admin, the person's Permissions and the invite, which list them after Admin with their description; they add up with every other profile held. The start refuses, naming the module and profile:
+A module declares its own profiles in `permissions.profiles`: `{ key, label, description, grants }`, such as `acme.example.COORDINATOR`, "Coordinator", "Coordinates all items.", reading every item and asset. Admins give them where they give Admin, the person's Permissions and the invite, which list them after Admin with their description; they add up with every other profile held. The start refuses, naming the module and profile:
 
 - a key that is not `<module id>.<NAME>`, `NAME` in capitals, or a key declared twice;
 - an `operations` property: only built-in profiles hold operations;

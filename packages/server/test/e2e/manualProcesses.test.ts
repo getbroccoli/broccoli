@@ -1,4 +1,4 @@
-import { seedJob, seedTruck } from "@broccoli/module-fleet/testing";
+import { seedItem, seedAsset } from "@broccoli/module-example/testing";
 import { addDays, todayInLondon } from "@broccoli/sdk/dates";
 
 import {
@@ -7,15 +7,15 @@ import {
   counts,
   databaseFor,
   expect,
-  fleetTest,
+  exampleTest,
   notFound,
-  openDispatch,
+  openItems,
   signInEmployee,
   startScreenRun,
   test,
 } from "#test/support";
 
-fleetTest("lists Dispatch in the signed-in employee's menu", async ({ env }) => {
+exampleTest("lists Items in the signed-in employee's menu", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Sam");
 
@@ -25,18 +25,18 @@ fleetTest("lists Dispatch in the signed-in employee's menu", async ({ env }) => 
     data: {
       manualProcesses: [
         {
-          id: "acme.fleet/dispatch",
-          moduleId: "acme.fleet",
-          key: "dispatch",
+          id: "acme.example/items",
+          moduleId: "acme.example",
+          key: "items",
           layout: "FULL_SCREEN",
-          menu: { label: "Dispatch", position: 10 },
+          menu: { label: "Items", position: 10 },
         },
       ],
     },
   });
 });
 
-test("lists no manual processes without Fleet", async ({ env }) => {
+test("lists no manual processes without the example module", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Sam");
 
@@ -45,15 +45,15 @@ test("lists no manual processes without Fleet", async ({ env }) => {
   expect(await response.json()).toEqual({ data: { manualProcesses: [] } });
 });
 
-test("cannot start Dispatch without Fleet", async ({ env }) => {
+test("cannot start Items without the example module", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Sam");
   expect(await startScreenRun(browser)).toEqual({ screenRun: null, error: notFound() });
 });
 
-fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ env }) => {
+exampleTest("opens the Items today board at the first step", async ({ env }) => {
   await env.seed.owner();
-  const { browser } = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
+  const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
   const before = todayInLondon();
 
   const { screenRun, error } = await startScreenRun(browser);
@@ -62,18 +62,20 @@ fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ e
   expect(error).toBeNull();
   expect(screenRun).toMatchObject({
     id: expect.any(String) as unknown,
-    process: { id: "acme.fleet/dispatch", layout: "FULL_SCREEN" },
-    page: { stepKey: "board", title: "Jobs today" },
+    process: { id: "acme.example/items", layout: "FULL_SCREEN" },
+    page: { stepKey: "board", title: "Items today" },
   });
   const spec = screenRun!.page.specJson;
   const page = spec.elements[spec.root]!;
-  expect(page).toMatchObject({ type: "Page", props: { title: "Jobs today" } });
+  expect(page).toMatchObject({ type: "Page", props: { title: "Items today" } });
+  expect(page.children).toContain("items");
+  expect(spec.elements.items?.type).toBe("RecordList");
   expect(page.children.map((id) => spec.elements[id])).toContainEqual(
     expect.objectContaining({
       type: "RecordList",
       props: expect.objectContaining({
-        recordType: "acme.fleet.Job",
-        columns: ["truck", "driver", "status"],
+        recordType: "acme.example.Item",
+        columns: ["asset", "assignee", "status"],
         filter: expect.toBeOneOf(
           [before, after].map((date) => [{ field: "date", from: date, to: date }]),
         ) as unknown,
@@ -82,11 +84,11 @@ fleetTest("opens the Jobs today board at the first step of Dispatch", async ({ e
   );
 });
 
-fleetTest.for([
-  { name: "Ana", profiles: ["acme.fleet.DISPATCHER"], seesOther: true },
+exampleTest.for([
+  { name: "Ana", profiles: ["acme.example.COORDINATOR"], seesOther: true },
   { name: "Sam", profiles: [], seesOther: false },
 ])(
-  "returns today's board columns for the jobs $name may read",
+  "returns today's board columns for the items $name may read",
   async ({ name, profiles, seesOther }, { env }) => {
     await env.seed.owner();
     const viewer = await signInEmployee(env, name, profiles);
@@ -101,22 +103,22 @@ fleetTest.for([
     expect(list).toBeDefined();
     const { recordType, columns, filter } = list!.props;
     const today = calendarDate(filter.find(({ field }) => field === "date")!.from!);
-    const truck = await seedTruck(orm, { plate: "ACME 1" });
-    const own = await seedJob(orm, {
-      reference: "J-1",
+    const asset = await seedAsset(orm, { name: "Asset 1" });
+    const own = await seedItem(orm, {
+      reference: "I-1",
       date: today,
-      driverId: viewer.id,
-      truckId: truck,
-      status: "driving",
+      assigneeId: viewer.id,
+      assetId: asset,
+      status: "active",
     });
-    const unassigned = await seedJob(orm, { reference: "J-2", date: today });
-    const otherJob = await seedJob(orm, {
-      reference: "J-3",
+    const unassigned = await seedItem(orm, { reference: "I-2", date: today });
+    const otherItem = await seedItem(orm, {
+      reference: "I-3",
       date: today,
-      driverId: other.id,
+      assigneeId: other.id,
       status: "done",
     });
-    await seedJob(orm, { reference: "J-4", date: addDays(today, 1) });
+    await seedItem(orm, { reference: "I-4", date: addDays(today, 1) });
 
     const response = await viewer.browser.graphql(
       `query($recordType: ID!, $filter: [RecordFieldFilter!]!, $fields: [String!]!) {
@@ -138,12 +140,15 @@ fleetTest.for([
     );
 
     const rows = [
-      { node: { id: own, valuesJson: { truck, driver: viewer.id, status: "driving" } } },
-      { node: { id: unassigned, valuesJson: { truck: null, driver: null, status: "planned" } } },
+      { node: { id: own, valuesJson: { asset, assignee: viewer.id, status: "active" } } },
+      { node: { id: unassigned, valuesJson: { asset: null, assignee: null, status: "planned" } } },
       ...(seesOther
         ? [
             {
-              node: { id: otherJob, valuesJson: { truck: null, driver: other.id, status: "done" } },
+              node: {
+                id: otherItem,
+                valuesJson: { asset: null, assignee: other.id, status: "done" },
+              },
             },
           ]
         : []),
@@ -154,22 +159,22 @@ fleetTest.for([
   },
 );
 
-fleetTest("starts Dispatch about a job the employee drives", async ({ env }) => {
+exampleTest("starts Items about an item assigned to the employee", async ({ env }) => {
   await env.seed.owner();
   const sam = await signInEmployee(env, "Sam");
-  const recordId = await seedJob(databaseFor(env), { reference: "J-1", driverId: sam.id });
+  const recordId = await seedItem(databaseFor(env), { reference: "I-1", assigneeId: sam.id });
 
   expect(await startScreenRun(sam.browser, { recordId })).toMatchObject({
-    screenRun: { process: { id: "acme.fleet/dispatch" }, id: expect.any(String) as unknown },
+    screenRun: { process: { id: "acme.example/items" }, id: expect.any(String) as unknown },
     error: null,
   });
 });
 
-fleetTest("cannot start Dispatch about another driver's job", async ({ env }) => {
+exampleTest("cannot start Items about another assignee's item", async ({ env }) => {
   await env.seed.owner();
   const sam = await signInEmployee(env, "Sam");
   const other = await env.seed.employee();
-  const recordId = await seedJob(databaseFor(env), { reference: "J-2", driverId: other.id });
+  const recordId = await seedItem(databaseFor(env), { reference: "I-2", assigneeId: other.id });
 
   expect(await startScreenRun(sam.browser, { recordId })).toEqual({
     screenRun: null,
@@ -177,9 +182,9 @@ fleetTest("cannot start Dispatch about another driver's job", async ({ env }) =>
   });
 });
 
-fleetTest.for([
-  { reason: "a missing job", input: { recordId: "00000000-0000-4000-8000-000000000001" } },
-  { reason: "a malformed job id", input: { recordId: "x" } },
+exampleTest.for([
+  { reason: "a missing item", input: { recordId: "00000000-0000-4000-8000-000000000001" } },
+  { reason: "a malformed item id", input: { recordId: "x" } },
   { reason: "an unknown process", input: { processKey: "missing" } },
   { reason: "an unknown module", input: { moduleId: "acme.missing" } },
 ])("returns NotFoundError for $reason", async ({ input }, { env }) => {
@@ -188,35 +193,35 @@ fleetTest.for([
   expect(await startScreenRun(browser, input)).toEqual({ screenRun: null, error: notFound() });
 });
 
-fleetTest(
-  "opening and closing Dispatch leaves process runs, step progress, tasks and history unchanged",
+exampleTest(
+  "opening and closing Items leaves process runs, step progress, tasks and history unchanged",
   async ({ env }) => {
     await env.seed.owner();
     const { browser } = await signInEmployee(env, "Sam");
     const orm = databaseFor(env);
     const before = await counts(orm);
 
-    const id = await openDispatch(browser);
+    const id = await openItems(browser);
     expect(await counts(orm)).toEqual(before);
     expect(await closeScreenRun(browser, id)).toEqual({ closedScreenRunId: id, error: null });
     expect(await counts(orm)).toEqual(before);
   },
 );
 
-fleetTest("returns the closed screen run id only on the first close", async ({ env }) => {
+exampleTest("returns the closed screen run id only on the first close", async ({ env }) => {
   await env.seed.owner();
   const { browser } = await signInEmployee(env, "Sam");
-  const id = await openDispatch(browser);
+  const id = await openItems(browser);
 
   expect(await closeScreenRun(browser, id)).toEqual({ closedScreenRunId: id, error: null });
   expect(await closeScreenRun(browser, id)).toEqual({ closedScreenRunId: null, error: notFound() });
 });
 
-fleetTest("keeps a screen run for its starter when someone else closes it", async ({ env }) => {
+exampleTest("keeps a screen run for its starter when someone else closes it", async ({ env }) => {
   await env.seed.owner();
   const sam = await signInEmployee(env, "Sam");
   const ana = await signInEmployee(env, "Ana");
-  const id = await openDispatch(sam.browser);
+  const id = await openItems(sam.browser);
 
   expect(await closeScreenRun(ana.browser, id)).toEqual({
     closedScreenRunId: null,

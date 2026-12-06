@@ -12,17 +12,17 @@ import {
   sandboxTest as test,
   type SandboxLive,
 } from "#test/support";
-// eslint-disable-next-line boundaries/no-unknown-dependencies -- Use Fleet's test-only packager without a runtime dependency from the API to Fleet.
-import { buildFleetVersion } from "../../../../../module-fleet/test/support/buildFleetVersion";
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- Use Example's test-only packager without a runtime dependency from the API to Example.
+import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
 import { buildDigest } from "../domain";
 
-let fleet: ReturnType<typeof buildFleetVersion>;
-let nextFleet: typeof fleet;
+let example: ReturnType<typeof buildExampleVersion>;
+let nextExample: typeof example;
 beforeAll(() => {
-  fleet = buildFleetVersion({ version: "0.1.0" });
-  nextFleet = buildFleetVersion({ version: "0.1.1", addMigration: true });
+  example = buildExampleVersion({ version: "0.1.0" });
+  nextExample = buildExampleVersion({ version: "0.1.1", addMigration: true });
 }, 60_000);
 
 test.for(["missing", "foreign"] as const)(
@@ -31,7 +31,7 @@ test.for(["missing", "foreign"] as const)(
     const id =
       which === "missing"
         ? randomUUID()
-        : (await storeFleet(orm, live, { connection: randomUUID() })).packageId;
+        : (await storeExample(orm, live, { connection: randomUUID() })).packageId;
     await expect(
       live.service.start(live.agent, { ...demoSandbox, packageIds: [id] }),
     ).rejects.toMatchObject({
@@ -44,8 +44,8 @@ test.for(["missing", "foreign"] as const)(
 );
 
 test("refuses two versions of one module in a build", async ({ orm, live }) => {
-  const first = await storeFleet(orm, live);
-  const second = await storeFleet(orm, live, { next: true });
+  const first = await storeExample(orm, live);
+  const second = await storeExample(orm, live, { next: true });
   await expect(
     live.service.start(live.agent, {
       ...demoSandbox,
@@ -60,20 +60,20 @@ test("refuses two versions of one module in a build", async ({ orm, live }) => {
 });
 
 test("lists the agent's own uploads newest first", async ({ orm, live }) => {
-  const first = await storeFleet(orm, live);
-  await storeFleet(orm, live, { connection: randomUUID() });
-  const second = await storeFleet(orm, live, { next: true });
+  const first = await storeExample(orm, live);
+  await storeExample(orm, live, { connection: randomUUID() });
+  const second = await storeExample(orm, live, { next: true });
   expect(await live.service.listPackages(live.agent)).toEqual([second, first]);
 });
 
 test("lists every connection's uploads to the owner's session", async ({ orm, live }) => {
-  const first = await storeFleet(orm, live);
-  const second = await storeFleet(orm, live, { connection: randomUUID(), next: true });
+  const first = await storeExample(orm, live);
+  const second = await storeExample(orm, live, { connection: randomUUID(), next: true });
   expect(await live.service.listPackages(live.owner)).toEqual([second, first]);
 });
 
 test("the owner sees only the newest 100 uploads", async ({ live, orm }) => {
-  await storeFleet(orm, live);
+  await storeExample(orm, live);
   const [first] = await orm.select().from(modulePackages);
   const newer = Array.from({ length: 100 }, (_, i) => ({
     ...first!,
@@ -90,7 +90,7 @@ test("the owner sees only the newest 100 uploads", async ({ live, orm }) => {
 test.for(["start", "startStored", "update", "reset"] as const)(
   "a refused %s leaves sandboxes, runs and queued work unchanged",
   async (action, { live, orm }) => {
-    const { packageId, digest } = await storeFleet(orm, live);
+    const { packageId, digest } = await storeExample(orm, live);
     let now = new Date("2026-01-15T10:00:00Z");
     const service = createSandboxService({ ...live.dependencies, clock: () => now });
     let sandboxId = "";
@@ -145,12 +145,12 @@ async function snapshot(orm: Orm) {
   };
 }
 
-async function storeFleet(
+async function storeExample(
   orm: Orm,
   live: SandboxLive,
   options: { connection?: string; next?: boolean } = {},
 ) {
-  const { path, digest } = options.next ? nextFleet : fleet;
+  const { path, digest } = options.next ? nextExample : example;
   const fileId = await fileStorage.storeFile(orm, {
     content: readFileSync(path),
     mimeType: "application/gzip",
@@ -160,7 +160,7 @@ async function storeFleet(
   const userId = live.owner.user!.userId;
   const viaAgentConnection = options.connection ?? live.agent.agentConnection!.id;
   const submittedAt = new Date(options.next ? "2026-01-02T00:00:00Z" : "2026-01-01T00:00:00Z");
-  const fields = { module: "acme.fleet", version, digest, submittedAt, viaAgentConnection };
+  const fields = { module: "acme.example", version, digest, submittedAt, viaAgentConnection };
   await orm.insert(modulePackages).values({
     ...fields,
     id: packageId,

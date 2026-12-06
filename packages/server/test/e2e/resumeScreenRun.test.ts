@@ -1,8 +1,8 @@
-import { expect, fleetTest, openDispatch } from "#test/support";
+import { expect, exampleTest, openItems } from "#test/support";
 
-fleetTest("the starter can resume an open Dispatch page through GraphQL", async ({ env }) => {
+exampleTest("the starter can resume an open Items page through GraphQL", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
-  const id = await openDispatch(browser);
+  const id = await openItems(browser);
   const response = await browser.graphql(
     `mutation($input: ScreenRunResumeInput!) {
     processes { resumeScreenRun(input: $input) {
@@ -11,7 +11,7 @@ fleetTest("the starter can resume an open Dispatch page through GraphQL", async 
       error { __typename ... on NotFoundError { message } }
     } }
   }`,
-    { input: { moduleId: "acme.fleet", processKey: "dispatch", id } },
+    { input: { moduleId: "acme.example", processKey: "items", id } },
   );
   expect(await response.json()).toEqual({
     data: {
@@ -28,7 +28,7 @@ fleetTest("the starter can resume an open Dispatch page through GraphQL", async 
   });
 });
 
-fleetTest("resuming an unknown run returns a NotFoundError and null waiting", async ({ env }) => {
+exampleTest("resuming an unknown run returns a NotFoundError and null waiting", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const response = await browser.graphql(
     `mutation($input: ScreenRunResumeInput!) {
@@ -36,8 +36,8 @@ fleetTest("resuming an unknown run returns a NotFoundError and null waiting", as
     }`,
     {
       input: {
-        moduleId: "acme.fleet",
-        processKey: "dispatch",
+        moduleId: "acme.example",
+        processKey: "items",
         id: "00000000-0000-4000-8000-000000000001",
       },
     },

@@ -200,7 +200,7 @@ importers:
         specifier: 5.0.3
         version: 5.0.3(@types/node@24.19.1)(vite@8.3.4(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  packages/module-fleet:
+  packages/module-example:
     dependencies:
       '@broccoli/sdk':
         specifier: workspace:*
@@ -398,9 +398,9 @@ importers:
       '@broccoli/config':
         specifier: workspace:*
         version: link:../config
-      '@broccoli/module-fleet':
+      '@broccoli/module-example':
         specifier: workspace:*
-        version: link:../module-fleet
+        version: link:../module-example
       '@broccoli/sdk':
         specifier: workspace:*
         version: link:../sdk

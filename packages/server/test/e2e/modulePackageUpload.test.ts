@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { PassThrough } from "node:stream";
 import { sql } from "drizzle-orm";
 import { beforeAll } from "vitest";
-import { buildFleetVersion } from "@broccoli/module-fleet/testing";
+import { buildExampleVersion } from "@broccoli/module-example/testing";
 import {
   streamUpload,
   expectEmptyUpload,
@@ -18,7 +18,7 @@ import {
 
 let bytes: Buffer<ArrayBuffer>;
 beforeAll(() => {
-  bytes = Buffer.from(readFileSync(buildFleetVersion({ version: "0.1.0" }).path));
+  bytes = Buffer.from(readFileSync(buildExampleVersion({ version: "0.1.0" }).path));
 }, 60_000);
 
 const expired = { error: "This upload link has expired or was already used." };
