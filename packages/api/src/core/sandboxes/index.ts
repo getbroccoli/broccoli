@@ -24,12 +24,13 @@ export {
   uidChildLauncher,
 } from "./runner";
 export { sandboxServer } from "./sandboxServer";
-export { selfHostedAgentSlot } from "./selfHostedAgentSlot";
+export { selfHostedSlots } from "./selfHostedSlots";
 export {
   AGENT_SLOT_PORT,
   buildDigest,
   importMapHash,
   requireSandboxAction,
+  requireSandboxCaller,
   SandboxSlotBusy,
   MAX_SANDBOX_TICKET_LENGTH,
   readSandboxTicket,
@@ -37,6 +38,7 @@ export {
   SANDBOX_ROLE_CONNECTION_LIMIT,
   SANDBOX_RUN_FAILURES,
   SANDBOX_RUN_STATES,
+  SANDBOX_SLOT_READOUTS,
   SANDBOX_SLOTS,
   SANDBOX_TICKET_LIFETIME_MS,
   sandboxDatabaseName,
@@ -53,11 +55,15 @@ export type {
   SandboxReadoutRefusal,
   SandboxReadoutService,
   SandboxService,
+  SandboxesOverview,
+  SandboxSlotStatus,
   SandboxStatus,
+  SandboxSummary,
   SlotControlService,
+  SlotRunners,
   StartedRun,
 } from "./app";
-export type { AgentSlot } from "./selfHostedAgentSlot";
+export type { SandboxSlots, SlotSetup } from "./selfHostedSlots";
 export type {
   CapturedMail,
   LogEntry,

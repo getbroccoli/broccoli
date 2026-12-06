@@ -234,7 +234,10 @@ export async function startSlotRunner(
       const run = claimed?.status === 200 ? (claimed.body as { run: ClaimedRun | null }).run : null;
       if (run) {
         logger.info({ runId: run.id, sandboxId: run.sandboxId }, "Sandbox run claimed");
-        if (lacksOwnSite(run)) {
+        if (run.slot !== options.slot) {
+          logger.warn({ runId: run.id, slot: run.slot }, "Sandbox run of another slot refused");
+          await reportFailure(run, "START_FAILED");
+        } else if (lacksOwnSite(run)) {
           logger.warn({ runId: run.id }, "Sandbox package build has no site of its own");
           await reportFailure(run, "START_FAILED");
         } else {

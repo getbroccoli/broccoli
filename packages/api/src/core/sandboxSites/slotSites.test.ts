@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isOwnSite, PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin } from ".";
+import { isOwnSite, PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin, runUrlsOverlap } from ".";
 
 const live = "https://live.example";
 it.each(["https://*.pages.dev", "https://*.pages.dev:8443"])(
@@ -55,4 +55,14 @@ it("keeps a run URL written with the root dot in its plain form", () => {
   expect(readRunUrl("https://*.pages.dev.", live, PUBLIC_SUFFIX_SITES)).toEqual({
     normalized: "https://*.pages.dev",
   });
+});
+
+it.each([
+  ["https://*.sbx.example:8443", "https://*.sbx.example", true],
+  ["https://*.sbx.example", "https://*.people.sbx.example", true],
+  ["https://*.people.sbx.example", "https://*.sbx.example", true],
+  ["https://*.people.example", "https://*.agent.example", false],
+  ["https://*.sbx.example", "https://*.othersbx.example", false],
+] as const)("compares run URL parents %s and %s for overlap", (first, second, overlaps) => {
+  expect(runUrlsOverlap(first, second)).toBe(overlaps);
 });

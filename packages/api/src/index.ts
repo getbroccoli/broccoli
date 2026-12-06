@@ -26,7 +26,7 @@ export {
   createSandboxService,
   importMapHash,
   readRunnerHealth,
-  selfHostedAgentSlot,
+  selfHostedSlots,
   selfHostedSandboxDatabases,
   startSlotRunner,
   uidChildLauncher,

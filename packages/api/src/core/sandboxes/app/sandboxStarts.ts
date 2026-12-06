@@ -8,7 +8,9 @@ import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/secu
 import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
   buildDigest,
+  parseSandboxName,
   SANDBOX_NOT_FOUND,
+  SLOT_NAMES,
   type SandboxBuild,
   type SandboxRunState,
   type SandboxSlot,
@@ -64,6 +66,8 @@ interface StartsDependencies {
   access: SandboxAccess;
   builds: SandboxBuilds;
   occupation: SlotOccupation;
+  /** The slots this installation serves; a start in another is refused. */
+  composedSlots: readonly SandboxSlot[];
 }
 
 export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
@@ -71,9 +75,16 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   return {
     async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
       const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
+      const sandboxName = parseSandboxName(name);
+      if (!live.composedSlots.includes(slot)) {
+        throw new ApplicationError(
+          "UNAVAILABLE",
+          `This installation has no ${SLOT_NAMES[slot]} slot.`,
+        );
+      }
       const build = await builds.resolve(ctx, slot, packageIds);
       const rows = newSandbox(
-        { name, slot, startingData, build, userId, agentConnectionId },
+        { name: sandboxName, slot, startingData, build, userId, agentConnectionId },
         {
           secrets: sealSandboxSecrets(secretBox, {
             databasePassword: randomSecret(),
@@ -125,8 +136,8 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     },
 
     async reset(ctx, { sandboxId }) {
-      await access.requireSandbox(ctx, sandboxId, "RESET");
-      const { run, ended } = await occupation.inserting(() =>
+      const { slot } = await access.requireSandbox(ctx, sandboxId, "RESET");
+      const { run, ended } = await occupation.inserting(slot, () =>
         transact(async (tx) => {
           const runs = sandboxRepository(tx);
           // The build as it is under the lock, so a concurrent update is never undone.
@@ -157,23 +168,30 @@ function notRunning(): ApplicationError {
 }
 
 /** The refusals of a new sandbox, in order; the starting user and their agent connection when it may start. */
+/**
+ * Who may start in the slot: people in the people slot from their own session, agents with write
+ * scope in the agent slot; both on demo data only.
+ */
 function requireStart(
   ctx: SecurityContext,
   { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
-): { userId: string; agentConnectionId: string } {
+): { userId: string; agentConnectionId: string | null } {
   ctx.requireOwnIdentity();
   ctx.require("DEVELOP_MODULES");
-  if (slot === "PEOPLE") {
-    throw new ApplicationError("UNAVAILABLE", "The people slot isn't available yet.");
+  if (!ctx.user) {
+    throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
   }
-  if (!ctx.user || !ctx.agentConnection) {
+  if (slot === "PEOPLE" && ctx.agentConnection) {
+    throw new ApplicationError("FORBIDDEN", "Only people can start a sandbox in the people slot.");
+  }
+  if (slot === "AGENT" && !ctx.agentConnection) {
     throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
   }
   requireAgentWriteScope(ctx);
   if (startingData !== "DEMO_DATA") {
     throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
   }
-  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection.id };
+  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection?.id ?? null };
 }
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare. */
@@ -238,7 +256,7 @@ function newSandbox(
     startingData: StartingData;
     build: SandboxBuild;
     userId: string;
-    agentConnectionId: string;
+    agentConnectionId: string | null;
   },
   { secrets, now }: { secrets: string; now: Date },
 ): { sandbox: StoredSandbox; run: StoredSandboxRun } {

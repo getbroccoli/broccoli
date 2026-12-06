@@ -145,6 +145,7 @@ it("rejects startup and releases the pool and lock when Example migrations fail"
       orm = dependencies.orm;
       return createModules(dependencies, {
         deployment,
+        release: "1.0",
         modules: [
           ...optionalModules({ timeOff: true }),
           { definition: exampleModule, migrations: exampleMigrations },

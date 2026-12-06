@@ -36,9 +36,15 @@ export async function tempSandboxFolder() {
 export async function sandboxHost(
   live: SandboxLive,
   prepared: Awaited<ReturnType<typeof prepare>>,
-  options: { clock?: () => Date; resendApiUrl?: string; publicUrl?: string } = {},
+  options: {
+    slot?: "AGENT" | "PEOPLE";
+    clock?: () => Date;
+    resendApiUrl?: string;
+    publicUrl?: string;
+  } = {},
 ) {
-  const run = await live.control.claim(SYSTEM, "AGENT");
+  const slot = options.slot ?? "AGENT";
+  const run = await live.control.claim(SYSTEM, slot);
   assert(run);
   const secrets = await live.control.readRunSecrets(SYSTEM, run.credential);
   assert(secrets);
@@ -50,6 +56,7 @@ export async function sandboxHost(
     dataDir,
     sandbox: {
       ...prepared,
+      slot,
       readoutToken,
       name: demoSandbox.name,
       release: live.dependencies.release,
@@ -81,8 +88,11 @@ export async function sandboxGraphql(url: string, query: string, cookie?: string
   return response.json();
 }
 
-async function prepare(live: SandboxLive) {
-  const ids = await live.start();
+export async function prepare(live: SandboxLive, slot: "AGENT" | "PEOPLE" = "AGENT") {
+  const ids = await live.service.start(slot === "AGENT" ? live.agent : live.owner, {
+    ...demoSandbox,
+    slot,
+  });
   const service = createSandboxService({
     ...live.dependencies,
     prepareLauncher: createProcessPrepareLauncher({ command: sandboxPrepareCommand }),

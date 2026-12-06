@@ -5,17 +5,18 @@ import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import { sandboxRepository, type StoredSandbox } from "../db";
+import { sandboxRepository } from "../db";
 import {
-  guidanceOf,
   requireSandboxAction,
   requireSandboxCaller,
   runOrigin,
   type RunMigrations,
   SANDBOX_DATABASE_SIZE_LIMIT,
   SANDBOX_NOT_FOUND,
+  SANDBOX_SLOTS,
   type SandboxEndReason,
   type SandboxRunState,
+  type SandboxSlot,
   signSandboxTicket,
 } from "../domain";
 import type {
@@ -25,7 +26,13 @@ import type {
   SandboxDatabases,
 } from "../ports";
 import { createSandboxAccess, RUN_NOT_FOUND } from "./sandboxAccess";
-import { type BuildPackageEntry, createSandboxBuilds, type SandboxBuilds } from "./sandboxBuilds";
+import {
+  createSandboxOverview,
+  type SandboxOverview,
+  type SlotRunners,
+  statusesOf,
+} from "./sandboxOverview";
+import { type BuildPackageEntry, createSandboxBuilds } from "./sandboxBuilds";
 import { createSandboxPreparation } from "./sandboxPreparation";
 import { createRunEnding } from "./sandboxRunEnding";
 import { readSandboxSecrets } from "./sandboxSecrets";
@@ -64,7 +71,9 @@ export interface SandboxPackage extends BuildPackageEntry {
  * Live's side of sandboxes: their lifecycle, from start to delete, and the jobs that prepare,
  * stop and remove them. Each use case checks its caller's authority over the sandbox itself.
  */
-export interface SandboxService extends SandboxStarts, SandboxUpkeep {
+export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOverview {
+  /** The slots this installation serves. */
+  composedSlots: readonly SandboxSlot[];
   /** The packages the caller may build with, newest first. */
   listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
   /** Ends the live run, keeping the database; without one it does nothing. */
@@ -104,6 +113,9 @@ export interface SandboxService extends SandboxStarts, SandboxUpkeep {
   endLogin(ctx: SecurityContext, sandboxId: string): Promise<void>;
 }
 
+/** Without the slots' runners given, both slots count as served and their runners as silent. */
+const EVERY_SLOT: SlotRunners = { composed: SANDBOX_SLOTS, lastContactAt: () => null };
+
 /** More packages than an agent uploads while building one module. */
 const MAX_LISTED_PACKAGES = 100;
 
@@ -118,8 +130,10 @@ interface SandboxServiceDependencies {
   release: string;
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
-  /** The agent slot's run URL, `https://*.<parent>`; unset opens runs on the slot port. */
-  runUrl?: string;
+  /** Each slot's run URL, `https://*.<parent>`; a slot without one opens runs on its port. */
+  runUrls?: Partial<Record<SandboxSlot, string>>;
+  /** The slots this installation serves and their runners' last contact; tests leave it out for both slots. */
+  runners?: SlotRunners;
   /** The most a sandbox database may hold; tests pass a small one. */
   sizeLimit?: number;
   /** Asked before any build with module packages starts. */
@@ -130,7 +144,9 @@ interface SandboxServiceDependencies {
 }
 
 export function createSandboxService(dependencies: SandboxServiceDependencies): SandboxService {
-  const { orm, transact, secretBox, jobs, logger, databases, packages, runUrl } = dependencies;
+  const { orm, transact, secretBox, jobs, logger, databases, packages } = dependencies;
+  const runUrls = dependencies.runUrls ?? {};
+  const runners = dependencies.runners ?? EVERY_SLOT;
   const clock = dependencies.clock ?? (() => new Date());
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
   const ending = createRunEnding({ transact, jobs, logger, clock });
@@ -147,11 +163,24 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
   const access = createSandboxAccess(orm);
   const builds = createSandboxBuilds(dependencies);
   const occupation = createSlotOccupation({ orm, transact, ending, access });
-  const live = { ...dependencies, clock, sizeLimit, ending, access, builds, occupation };
+  const live = {
+    ...dependencies,
+    clock,
+    sizeLimit,
+    ending,
+    access,
+    builds,
+    occupation,
+    runUrls,
+    runners,
+    composedSlots: runners.composed,
+  };
 
   return {
     ...createSandboxStarts(live),
     ...createSandboxUpkeep(live),
+    ...createSandboxOverview(live),
+    composedSlots: runners.composed,
 
     async listPackages(ctx) {
       requireSandboxCaller(ctx);
@@ -217,7 +246,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       const runs = sandboxRepository(orm);
       if (ctx.agentConnection) await runs.touch(sandboxId, clock());
       const run = await runs.findLiveRun(sandboxId);
-      if (run?.state !== "READY" || run.slot !== "AGENT") {
+      if (run?.state !== "READY") {
         throw new ApplicationError("CONFLICT", "The sandbox isn't running yet.");
       }
       const ticket = signSandboxTicket(
@@ -226,7 +255,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
         clock(),
       );
       return {
-        url: `${runOrigin({ id: run.id, slot: run.slot }, await liveOrigin(), runUrl)}/sign-in#${ticket}`,
+        url: `${runOrigin({ id: run.id, slot: run.slot }, await liveOrigin(), runUrls[run.slot])}/sign-in#${ticket}`,
       };
     },
 
@@ -243,7 +272,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       return {
         state: run.state,
         endReason: run.endReason,
-        slotUrl: runOrigin({ id: run.id, slot: run.slot }, await liveOrigin(), runUrl),
+        slotUrl: runOrigin({ id: run.id, slot: run.slot }, await liveOrigin(), runUrls[run.slot]),
       };
     },
 
@@ -261,41 +290,4 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
 
 function notFound(): ApplicationError {
   return new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
-}
-
-/** The sandboxes as `status` shows them, in two reads for all of them. */
-async function statusesOf(
-  { orm, builds }: { orm: Orm; builds: SandboxBuilds },
-  shown: readonly StoredSandbox[],
-): Promise<SandboxStatus[]> {
-  const runs = await sandboxRepository(orm).findCurrentRuns(shown.map(({ id }) => id));
-  const entries = await builds.entriesOf(orm, [
-    ...new Set(shown.flatMap(({ build }) => build.packages)),
-  ]);
-  return shown.map((sandbox) => {
-    const run = runs.find(({ sandboxId }) => sandboxId === sandbox.id);
-    return {
-      sandboxId: sandbox.id,
-      name: sandbox.name,
-      lastUsedAt: sandbox.lastUsedAt,
-      build: {
-        release: sandbox.build.release,
-        packages: sandbox.build.packages.map((digest) =>
-          entries.find((entry) => entry.digest === digest)!,
-        ),
-      },
-      buildDigest: sandbox.buildDigest,
-      run: run
-        ? {
-            runId: run.id,
-            state: run.state,
-            endReason: run.endReason,
-            startedAt: run.startedAt,
-            endedAt: run.endedAt,
-            migrations: run.migrations,
-            guidance: guidanceOf(run.migrations),
-          }
-        : null,
-    };
-  });
 }

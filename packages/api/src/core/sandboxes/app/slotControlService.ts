@@ -23,7 +23,7 @@ import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 /** What live tells a slot's runner over the control channel; system context only. */
 export interface SlotControlService {
   /** Gives the slot's released or ready run a new credential, which replaces any earlier one. */
-  claim(ctx: SecurityContext, slot: "AGENT"): Promise<ClaimedRun | null>;
+  claim(ctx: SecurityContext, slot: SandboxSlot): Promise<ClaimedRun | null>;
   readRunSecrets(
     ctx: SecurityContext,
     credential: string,
@@ -54,6 +54,8 @@ export interface SlotControlService {
 /** A run handed to a runner, with the credential it uses for every later call. */
 export interface ClaimedRun {
   id: string;
+  /** The slot the run belongs to, which the runner checks against its own. */
+  slot: SandboxSlot;
   sandboxId: string;
   name: string;
   build: SandboxBuild;
@@ -130,6 +132,7 @@ export function createSlotControlService({
       }
       return {
         id: run.id,
+        slot: run.slot,
         sandboxId: sandbox.id,
         name: sandbox.name,
         build: run.build,

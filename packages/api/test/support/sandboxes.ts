@@ -14,7 +14,7 @@ import { createJobRunner } from "../../src/core/jobs";
 import { createLogger } from "../../src/core/logger";
 import {
   sandboxRuns,
-  selfHostedAgentSlot,
+  selfHostedSlots,
   createSandboxService,
   createPostgresSandboxDatabases,
   createProcessPrepareLauncher,
@@ -78,18 +78,18 @@ export const sandboxAgentTest = sandboxTest.extend<{
   slotAgent: async ({ env, live }, use) => {
     const slotFolder = join(env.dataDir, "agent-slot");
     await mkdir(slotFolder);
-    const slot = selfHostedAgentSlot({
+    const slot = selfHostedSlots({
       admission: live.dependencies.admission,
-      slotFolder,
-      port: 0,
+      slots: [{ slot: "AGENT", slotFolder, port: 0 }],
       packages: modulePackageCatalog,
       release: live.dependencies.release,
       prepareCommand: [process.execPath, "-e", "process.exit(0)"],
     });
     await env.restart({
-      agentSlot: {
+      sandboxSlots: {
         sandboxes: (core) =>
           createSandboxService({ ...live.dependencies, transact: core.transact }),
+        readouts: slot.readouts,
         slots: (core) => ({ ...slot.slots(core), jobs: {} }),
       },
     });

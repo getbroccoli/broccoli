@@ -7,7 +7,7 @@ import type { Logger } from "@broccoli/sdk";
 import type { Deployment } from "../../src/core/env";
 import { createFileStorageService } from "../../src/core/files";
 import { createLogger } from "../../src/core/logger";
-import type { AgentSlot } from "../../src/core/sandboxes";
+import type { SandboxSlots } from "../../src/core/sandboxes";
 import { startServer, type RunningServer } from "../../src/core/server";
 import { createModules, type OptionalModule } from "../../src/modules";
 import { createModulePackageLoader, type BuildPackage } from "../../src/modules/modulePackages";
@@ -29,7 +29,7 @@ const POLL_INTERVAL_MS = 25;
 
 export interface TestBroccoliServerOptions {
   port?: number;
-  agentSlot?: AgentSlot;
+  sandboxSlots?: SandboxSlots;
   /** The optional modules this build runs; those of `startServersWith` by default. */
   modules?: readonly OptionalModule[];
   /** Module packages from the server's file store, started after `modules`. */
@@ -42,6 +42,7 @@ export interface TestBroccoliServerOptions {
   /** Starts a managed instance; unset is self-hosted. */
   managed?: { instanceId: string; accountsUrl: string; mailRelayUrl?: string };
   sandbox?: {
+    slot?: "AGENT" | "PEOPLE";
     sandboxId: string;
     runId: string;
     readoutToken: string;
@@ -68,7 +69,7 @@ export async function startTestBroccoliServer(
   databaseUrl: string,
   {
     port = 0,
-    agentSlot,
+    sandboxSlots,
     modules = runModules,
     modulePackages = [],
     logger = createLogger("silent"),
@@ -95,7 +96,7 @@ export async function startTestBroccoliServer(
         readoutToken: sandbox.readoutToken,
         name: sandbox.name,
         release: sandbox.release,
-        slot: "AGENT",
+        slot: sandbox.slot ?? "AGENT",
         publicUrl: sandbox.publicUrl,
       }
     : managed
@@ -126,7 +127,8 @@ export async function startTestBroccoliServer(
       return createModules(core, {
         modules: [...modules, ...loaded.modules],
         deployment,
-        sandboxes: agentSlot?.sandboxes(core),
+        release: sandbox?.release ?? "1.0",
+        sandboxes: sandboxSlots?.sandboxes(core),
         brandLookupUrl,
         broccoliAiUrl: sandbox ? null : broccoliAiUrl,
         resendApiUrl,
@@ -137,7 +139,7 @@ export async function startTestBroccoliServer(
         },
       });
     },
-    { clock: sandbox?.clock, slots: agentSlot && ((core) => agentSlot.slots(core)) },
+    { clock: sandbox?.clock, slots: sandboxSlots && ((core) => sandboxSlots.slots(core)) },
   );
   // A refused start returns no `stop`, so the folder it made and any staging go now.
   const server = await startup.catch(async (error: unknown) => {

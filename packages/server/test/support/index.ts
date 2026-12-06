@@ -204,6 +204,7 @@ export {
   streamUpload,
 } from "./modulePackageFiles";
 export {
+  prepare as prepareSandbox,
   preparedSandboxTest,
   sandboxPrepareCommand,
   sandboxHost,
