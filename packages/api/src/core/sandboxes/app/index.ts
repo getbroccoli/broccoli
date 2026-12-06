@@ -16,6 +16,5 @@ export type { StartedRun } from "./sandboxStarts";
 export type {
   ClaimedRun,
   RunHosts,
-  RunPackageRead,
   SlotControlService,
 } from "./slotControlService";
