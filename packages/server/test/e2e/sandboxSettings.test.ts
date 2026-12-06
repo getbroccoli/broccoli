@@ -8,7 +8,7 @@ import {
   sandboxAgentTest,
   SYSTEM,
   TEST_OWNER,
-  storeSandboxFleet,
+  storeSandboxExample,
   user,
   type Browser,
 } from "#test/support";
@@ -64,7 +64,7 @@ test("Settings lists every stored sandbox newest first and the available package
   live,
 }) => {
   const agent = await live.start();
-  const { entry, packageId } = await storeSandboxFleet(live);
+  const { entry, packageId } = await storeSandboxExample(live);
   const added = await browser.graphql(create, { input: { ...input, packageIds: [packageId] } });
   const pkg = { module: entry.moduleId, version: entry.version, digest: entry.digest };
   expect(await added.json()).toMatchObject({
@@ -119,7 +119,7 @@ test("Settings lists a package uploader without a name by email", async ({
   live,
   orm,
 }) => {
-  const { packageId } = await storeSandboxFleet(live);
+  const { packageId } = await storeSandboxExample(live);
   const { userId, email } = live.owner.user!;
   await orm.update(user).set({ name: "" }).where(eq(user.id, userId));
 
@@ -153,7 +153,7 @@ test("restarting a stored people sandbox can replace the occupant and choose a p
   const first = await live.service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
   await live.service.stop(live.owner, first);
   const occupant = await live.service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
-  const { entry, packageId } = await storeSandboxFleet(live);
+  const { entry, packageId } = await storeSandboxExample(live);
   const result = await browser.graphql(restart, {
     input: { id: first.sandboxId, replaceRunId: occupant.runId, packageIds: [packageId] },
   });

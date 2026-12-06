@@ -144,7 +144,7 @@ test("a people build with a package requires the people slot's run sites", async
   live,
   orm,
 }) => {
-  const { packageId } = await storeFleet(orm, live);
+  const { packageId } = await storeExample(orm, live);
   const service = createSandboxService({
     ...live.dependencies,
     admission: configuredCandidateAdmission({
@@ -165,7 +165,7 @@ test("the owner starts a people build with the selected package on its own run s
   live,
   orm,
 }) => {
-  const { packageId, module, version, digest } = await storeFleet(orm, live);
+  const { packageId, module, version, digest } = await storeExample(orm, live);
   const service = createSandboxService({
     ...live.dependencies,
     admission: configuredCandidateAdmission({

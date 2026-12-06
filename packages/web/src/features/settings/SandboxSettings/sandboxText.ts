@@ -29,7 +29,7 @@ export function lastUsedText(lastUsedAt: string, now: Date, running: boolean): s
   return DAY.format(used);
 }
 
-/** The build under a sandbox's name: "0.9.2 + fleet 0.1.0", or "0.9.2, current release" while live runs the same. */
+/** The build under a sandbox's name: "0.9.2 + acme.example 0.1.0", or "0.9.2, current release" while live runs the same. */
 export function buildText(
   release: string,
   packages: readonly { module: string; version: string }[],
