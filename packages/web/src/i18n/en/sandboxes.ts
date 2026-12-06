@@ -82,6 +82,8 @@ export const sandboxesEn = {
   "sandboxes.resetDialog.title": "Reset {name}?",
   "sandboxes.resetDialog.description":
     "This erases its data and starts it again from fresh demo data. It keeps its name and module packages and may use the current live release.",
+  "sandboxes.resetDialog.liveSettingsDescription":
+    "This erases its data, copies the current live settings and adds new demo people. Its name and build stay the same.",
   "sandboxes.approval.heading": "Build approval",
   "sandboxes.approval.action": "Approve build",
   "sandboxes.approval.unapproved": "{build} is waiting for approval.",

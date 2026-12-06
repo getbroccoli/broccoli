@@ -160,7 +160,7 @@ function openDatabase(
     const { runs, sandbox } = current;
     // A stored mode no release supports fails closed; it never becomes demo data.
     if (!sandbox.preparedAt && !supportsStartingData(sandbox.startingData)) {
-      throw prepareSeedError("INVALID_SEED");
+      throw prepareSeedError("UNSUPPORTED_STARTING_DATA");
     }
     const sizes = { runId, sandboxId: sandbox.id, limitBytes: sizeLimit };
     if (!sandbox.preparedAt) {

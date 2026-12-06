@@ -81,7 +81,6 @@ export {
   slotOrigin,
   STARTING_DATA,
   SUPPORTED_STARTING_DATA,
-  supportsStartingData,
 } from "./domain";
 
 // Public types.

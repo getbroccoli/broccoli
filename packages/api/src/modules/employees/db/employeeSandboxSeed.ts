@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { parseCalendarDate, type CalendarDate } from "@broccoli/sdk/dates";
+import { SETUP_START_DATE, STANDARD_WEEKS } from "@broccoli/sdk/employees";
 import { ormOf, type OrmTransaction, type Tx } from "@broccoli/sdk/db";
 
 import { employees } from "./employeesTable";
@@ -10,7 +11,9 @@ import { workingPatternAssignments } from "./workingPatternAssignmentsTable";
 import { workingPatterns } from "./workingPatternsTable";
 import { workingPatternVersions } from "./workingPatternVersionsTable";
 
-type ReadRows = <Row extends object>(query: PromiseLike<Row[]> & SQLWrapper) => Promise<Row[]>;
+type ReadRows = <Row extends object>(query: {
+  limit(size: number): PromiseLike<Row[]> & SQLWrapper;
+}) => Promise<Row[]>;
 type InsertRows = <Row>(
   rows: readonly Row[],
   insert: (batch: Row[]) => PromiseLike<unknown>,
@@ -102,9 +105,11 @@ export function parseEmployeeSandboxSeed(input: unknown): EmployeeSeed {
   );
   const patterns = new Set(seed.workingPatternVersions.map((row) => row.workingPatternId));
   const termsIds = new Set(seed.terms.map((row) => row.id));
+  const assignmentIds = new Set(seed.workingPatternAssignments.map(({ id }) => id));
   if (
     seed.terms.filter(({ key }) => key === "default_terms").length !== 1 ||
     termsIds.size !== seed.terms.length ||
+    assignmentIds.size !== seed.workingPatternAssignments.length ||
     seed.workingPatternAssignments.some((row) => !termsIds.has(row.termsId)) ||
     !exactIds(versions, seed.workingPatternVersions) ||
     !exactIds(patterns, seed.workingPatterns)
@@ -197,7 +202,7 @@ async function removeBaseline(db: ReturnType<typeof ormOf>) {
     assignment.termsId !== defaultTerms.id ||
     assignment.workingPatternVersionId !== version.id ||
     assignment.employeeId !== null ||
-    assignment.startDate !== "2000-01-01" ||
+    assignment.startDate !== SETUP_START_DATE ||
     assignment.endDate !== null ||
     otherTerms.length ||
     otherPatterns.length ||
@@ -218,18 +223,19 @@ function isBaselineVersion(
   version: typeof workingPatternVersions.$inferSelect,
   patternId: string,
 ): boolean {
+  const { minutes } = STANDARD_WEEKS.monday_to_friday_7_5_hours;
   return (
     version.workingPatternId === patternId &&
     version.status === "published" &&
     version.termsId === null &&
     version.revision === 1 &&
     version.bankHolidayCalendar === "england_and_wales" &&
-    version.mondayMinutes === 450 &&
-    version.tuesdayMinutes === 450 &&
-    version.wednesdayMinutes === 450 &&
-    version.thursdayMinutes === 450 &&
-    version.fridayMinutes === 450 &&
-    version.saturdayMinutes === 0 &&
-    version.sundayMinutes === 0
+    version.mondayMinutes === minutes[0] &&
+    version.tuesdayMinutes === minutes[1] &&
+    version.wednesdayMinutes === minutes[2] &&
+    version.thursdayMinutes === minutes[3] &&
+    version.fridayMinutes === minutes[4] &&
+    version.saturdayMinutes === minutes[5] &&
+    version.sundayMinutes === minutes[6]
   );
 }

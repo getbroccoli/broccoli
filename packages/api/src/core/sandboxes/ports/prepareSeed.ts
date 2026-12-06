@@ -44,6 +44,8 @@ export async function readPrepareSeed(input: AsyncIterable<Buffer>): Promise<Pre
   }
 }
 
-export function prepareSeedError(code: "SEED_TOO_LARGE" | "INVALID_SEED" | "SEED_SOURCE_FAILED") {
+export function prepareSeedError(
+  code: "SEED_TOO_LARGE" | "INVALID_SEED" | "SEED_SOURCE_FAILED" | "UNSUPPORTED_STARTING_DATA",
+) {
   return Object.assign(new Error(code), { code });
 }

@@ -12,15 +12,18 @@ import {
 import { parseCalendarDate, type CalendarDate } from "@broccoli/sdk/dates";
 import { z } from "zod";
 
+import { STANDARD_TIME_OFF_TYPES } from "../domain";
+
 import { timeOffAllowanceRules } from "./timeOffAllowanceRulesTable";
 import { timeOffPolicies } from "./timeOffPoliciesTable";
 import { timeOffPolicyAssignments } from "./timeOffPolicyAssignmentsTable";
 import { timeOffPolicyVersions } from "./timeOffPolicyVersionsTable";
+import { timeOffTypeColumns } from "./timeOffTypeColumns";
 import { timeOffTypes } from "./timeOffTypesTable";
 
-type ReadRows = <Row extends object>(
-  query: PromiseLike<Row[]> & { getSQL(): ReturnType<typeof sql> },
-) => Promise<Row[]>;
+type ReadRows = <Row extends object>(query: {
+  limit(size: number): PromiseLike<Row[]> & { getSQL(): ReturnType<typeof sql> };
+}) => Promise<Row[]>;
 
 const id = z.guid();
 const date = z.custom<CalendarDate>(
@@ -96,6 +99,7 @@ export const timeOffSandboxSeed = {
   prepareImport(input: unknown, termsIds: ReadonlySet<string>) {
     const seed = timeOffSeed.parse(input);
     requirePolicyClosure(seed, termsIds);
+    requireAllowanceRules(seed);
     return (tx: Tx, insertRows: InsertRows) => importTimeOffSettings(tx, seed, insertRows);
   },
 };
@@ -153,12 +157,14 @@ function requirePolicyClosure(seed: TimeOffSeed, termsIds: ReadonlySet<string>):
   const reachedVersions = new Set(
     seed.timeOffPolicyAssignments.map(({ timeOffPolicyVersionId }) => timeOffPolicyVersionId),
   );
+  const assignmentIds = new Set(seed.timeOffPolicyAssignments.map(({ id }) => id));
   if (
     versions.size !== seed.timeOffPolicyVersions.length ||
     versions.size !== reachedVersions.size ||
     policies.size !== seed.timeOffPolicies.length ||
     policies.size !== new Set(versions.values()).size ||
     types.size !== seed.timeOffTypes.length ||
+    assignmentIds.size !== seed.timeOffPolicyAssignments.length ||
     seed.timeOffPolicyAssignments.some(
       (row) =>
         !termsIds.has(row.termsId) ||
@@ -167,6 +173,23 @@ function requirePolicyClosure(seed: TimeOffSeed, termsIds: ReadonlySet<string>):
         policies.get(row.timeOffPolicyId) !== row.timeOffTypeId,
     ) ||
     seed.timeOffAllowanceRules.some((row) => !versions.has(row.timeOffPolicyVersionId))
+  ) {
+    throw new Error("INVALID_TIME_OFF_SEED");
+  }
+}
+
+function requireAllowanceRules(seed: TimeOffSeed): void {
+  const ruleIds = new Set(seed.timeOffAllowanceRules.map(({ id }) => id));
+  const yearly = seed.timeOffAllowanceRules.filter(({ kind }) => kind === "yearly_entitlement");
+  const yearlyVersions = new Set(
+    yearly.map(({ timeOffPolicyVersionId }) => timeOffPolicyVersionId),
+  );
+  if (
+    ruleIds.size !== seed.timeOffAllowanceRules.length ||
+    yearlyVersions.size !== yearly.length ||
+    seed.timeOffPolicyVersions.some(
+      ({ id, balance }) => (balance === "balance_from_allowance") !== yearlyVersions.has(id),
+    )
   ) {
     throw new Error("INVALID_TIME_OFF_SEED");
   }
@@ -243,18 +266,10 @@ const ruleColumns = {
   extraDays: timeOffAllowanceRules.extraDays,
 };
 
-// The four types installed by the journal, before Time off is turned on.
-const BASELINE = {
-  annual_leave: ["Annual leave", "manager_approval", false, "sun", "green"],
-  sickness: ["Sickness", null, true, "thermometer", "coral"],
-  family_leave: ["Family leave", "manager_approval", true, "baby", "pink"],
-  other: ["Other", "manager_approval", false, "confetti", "yellow"],
-} as const;
-
 async function removeBaseline(db: ReturnType<typeof ormOf>) {
   const rows = await db.select(typeColumns).from(timeOffTypes).limit(5);
   if (
-    rows.length !== Object.keys(BASELINE).length ||
+    rows.length !== Object.keys(STANDARD_TIME_OFF_TYPES).length ||
     rows.some((row) => !isBaselineType(row)) ||
     (await db.select({ id: timeOffPolicies.id }).from(timeOffPolicies).limit(1)).length ||
     (await db.select({ id: timeOffPolicyVersions.id }).from(timeOffPolicyVersions).limit(1))
@@ -274,17 +289,18 @@ async function removeBaseline(db: ReturnType<typeof ormOf>) {
 }
 
 function isBaselineType(row: typeof timeOffTypes.$inferSelect): boolean {
-  const baseline = row.typeKey && BASELINE[row.typeKey];
+  const standard = row.typeKey && STANDARD_TIME_OFF_TYPES[row.typeKey];
+  if (!standard) return false;
+  const baseline = timeOffTypeColumns(standard);
   return (
-    !!baseline &&
-    row.name === baseline[0] &&
-    row.approvalProcessKey === baseline[1] &&
-    row.private === baseline[2] &&
-    row.icon === baseline[3] &&
-    row.colour === baseline[4] &&
+    row.name === baseline.name &&
+    row.approvalProcessKey === baseline.approvalProcessKey &&
+    row.private === baseline.private &&
+    row.icon === baseline.icon &&
+    row.colour === baseline.colour &&
     row.unit === "day" &&
-    row.defaultBalance === "no_balance" &&
-    row.defaultEntitlementDays === null &&
-    row.defaultBankHolidays === null
+    row.defaultBalance === baseline.defaultBalance &&
+    row.defaultEntitlementDays === baseline.defaultEntitlementDays &&
+    row.defaultBankHolidays === baseline.defaultBankHolidays
   );
 }

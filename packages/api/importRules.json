@@ -244,6 +244,7 @@
       "src/modules/slack/db",
       "src/core/tasks/db",
       "src/core/tasks/domain",
+      "src/sandboxSeed",
       "src/utils"
     ],
     "src/core/tasks": [

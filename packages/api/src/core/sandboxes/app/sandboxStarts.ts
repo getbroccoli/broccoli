@@ -18,7 +18,7 @@ import {
   type StartingData,
   supportsStartingData,
 } from "../domain";
-import type { ModulePackageCatalog } from "../ports";
+import type { LiveSettingsSeed, ModulePackageCatalog } from "../ports";
 import type { SandboxAccess } from "./sandboxAccess";
 import type { SandboxBuilds, SelectedBuild } from "./sandboxBuilds";
 import { requireReusableSandbox } from "./sandboxMigrationWitness";
@@ -74,6 +74,7 @@ interface StartsDependencies {
   occupation: SlotOccupation;
   /** The slots this installation serves; a start in another is refused. */
   composedSlots: readonly SandboxSlot[];
+  exportLiveSettings?: () => Promise<LiveSettingsSeed>;
 }
 
 export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
@@ -81,6 +82,12 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   return {
     async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
       const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
+      if (startingData === "LIVE_SETTINGS_WITH_DEMO_PEOPLE" && !live.exportLiveSettings) {
+        throw new ApplicationError(
+          "UNAVAILABLE",
+          "Live settings are unavailable as starting data.",
+        );
+      }
       const sandboxName = parseSandboxName(name);
       requireComposed(live.composedSlots, slot);
       const { run } = await occupation.occupy(ctx, { slot, replaceRunId }, async (tx) => {

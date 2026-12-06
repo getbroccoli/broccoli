@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   demoSandbox,
   expect,
@@ -7,7 +7,7 @@ import {
   SYSTEM,
 } from "#test/support";
 import { createSandboxService } from "../app";
-import { sandboxes } from "../db";
+import { sandboxes, sandboxRuns } from "../db";
 
 const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE" as const;
 const settings = {
@@ -19,6 +19,92 @@ const settings = {
     workingPatternAssignments: [],
   },
 };
+
+test.for(["free", "occupied"] as const)(
+  "a %s slot is unchanged when live settings have no exporter",
+  async (slot, { live, orm }) => {
+    const occupant = slot === "occupied" ? await live.start() : undefined;
+    const service = createSandboxService({ ...live.dependencies, exportLiveSettings: undefined });
+    const snapshot = async () => ({
+      stored: await orm.select().from(sandboxes),
+      runs: await orm.select().from(sandboxRuns),
+      jobs: (await orm.execute(sql`select id, name, data from pgboss.job order by id`)).rows,
+    });
+    const before = await snapshot();
+    await expect(
+      service.start(live.agent, {
+        ...demoSandbox,
+        startingData,
+        replaceRunId: occupant?.runId,
+      }),
+    ).rejects.toMatchObject({
+      code: "UNAVAILABLE",
+      message: "Live settings are unavailable as starting data.",
+    });
+    expect(await snapshot()).toEqual(before);
+  },
+);
+
+test("a late export failure leaves the newer preparation of the same run in control", async ({
+  live,
+  orm,
+}) => {
+  const { runId } = await live.service.start(live.agent, { ...demoSandbox, startingData });
+  const exporting = Promise.withResolvers<void>();
+  const firstExport = Promise.withResolvers<typeof settings>();
+  const launching = Promise.withResolvers<void>();
+  const secondExit = Promise.withResolvers<{ code: number; signal: null }>();
+  let reads = 0;
+  let launches = 0;
+  const service = createSandboxService({
+    ...live.dependencies,
+    exportLiveSettings: () => {
+      if (++reads === 1) {
+        exporting.resolve();
+        return firstExport.promise;
+      }
+      return Promise.resolve(settings);
+    },
+    prepareLauncher: {
+      run: () => {
+        launches++;
+        launching.resolve();
+        return secondExit.promise;
+      },
+    },
+  });
+  const first = service.prepareRun(SYSTEM, runId);
+  let second: Promise<void> | undefined;
+  try {
+    await Promise.race([
+      exporting.promise,
+      first.then(() => {
+        throw new Error("First export skipped");
+      }),
+    ]);
+    second = service.prepareRun(SYSTEM, runId);
+    await Promise.race([
+      launching.promise,
+      second.then(() => {
+        throw new Error("Second launch skipped");
+      }),
+    ]);
+    firstExport.reject(new Error("Earlier source read failed"));
+    await first;
+    expect(await state(orm, runId)).toMatchObject({ state: "PREPARING", preparedAt: null });
+    expect(await live.control.claim(SYSTEM, "AGENT")).toBeNull();
+  } finally {
+    firstExport.resolve(settings);
+    secondExit.resolve({ code: 0, signal: null });
+    await Promise.all([first, second]);
+  }
+  expect(launches).toBe(1);
+  expect(await state(orm, runId)).toMatchObject({
+    state: "RELEASING",
+    preparedAt: expect.any(Date) as Date,
+  });
+  expect((await live.control.claim(SYSTEM, "AGENT"))?.id).toBe(runId);
+});
 
 test("export failure leaves the sandbox unprepared and a fresh start can retry", async ({
   live,
