@@ -11,7 +11,7 @@ A manual check of choosing how a new company starts, on a development stack: jus
 
 - [ ] Saving the company opens `/setup/start`, titled "How do you want to start?", with "Pick one. You can add more people any time after setup." under it.
 - [ ] Three option cards read, top to bottom, "Fresh company" ("Just you for now. Add your team later from the People page."), "Import your people" ("Bring in your team from Slack and your files, then review them.") and "Demo data" ("Look around with a sample company. No AI needed.").
-- [ ] With no sources in the import, "Fresh company" is selected and the note under the cards reads "You add your name when you create your account, so you are the first person in Broccoli and time off works for you."
+- [ ] With no sources in the import, "Fresh company" is selected and the note under the cards reads "You add your name when you create your account, so you are the first person in Broccoli. You can turn on time off later in Settings."
 - [ ] Choosing "Import your people", by mouse or with the arrow keys, selects it and replaces the note with "Next you pick how Broccoli reads your files with AI. Your team hears nothing until you invite them."
 - [ ] Choosing "Demo data" selects it and replaces the note with "Exit the demo any time to delete it and start setup again."
 - [ ] The footer holds "Back" on the left and "Continue" on the right; with "Demo data" chosen, the primary button reads "Explore the demo".
@@ -19,20 +19,20 @@ A manual check of choosing how a new company starts, on a development stack: jus
 
 ## The step list
 
-- [ ] With "Fresh company" selected, the list reads "Setup Company" done, "How to start" current, then "Company defaults" and "Create your account" later.
+- [ ] With "Fresh company" selected, the list reads "Setup Company" done, "How to start" current, then "Create your account" later (managed: "Ready to start").
 - [ ] With "Import your people" selected, the list reads "Setup Company" done, "How to start" current, then "Setup AI" (self-hosted only), "Add your people", "Company defaults", "Who uses Broccoli" and "Create your account" later.
-- [ ] With "Demo data" selected, the list keeps the import path's steps.
+- [ ] With "Demo data" selected, the list reads only "Setup Company" done and "How to start" current.
 - [ ] On managed, the import path has no "Setup AI" and ends on "Ready to start" instead of "Create your account".
 - [ ] Below 768px wide, one bar per step replaces the list.
 
 ## Fresh company
 
-- [ ] "Continue" approves the empty import and opens "Company defaults"; the list shows "Setup Company" and "How to start" done and "Company defaults" current.
-- [ ] "Use these defaults" and "Skip, turn on later" both open `/setup`, headed "Create owner account", with "First name" and "Last name" side by side above "Your email".
+- [ ] "Continue" approves the empty import and opens `/setup`, headed "Create owner account", with "First name" and "Last name" side by side above "Your email"; no "Company defaults" page comes up, and the list shows "Setup Company" and "How to start" done and "Create your account" current.
 - [ ] "Create account" stays disabled until both names, the email and a password of at least 8 characters are filled in; a name of 100 characters fits, and a 101st is not accepted.
 - [ ] The ring shows the owner's initials alone as they type, such as "AS" for "Avery Stone", and the pill reads "Just you for now" instead of "N people · From N files".
 - [ ] Fill in `Avery`, `Stone`, `owner@acme-corp.example` and a password, then choose "Create account": it signs the owner in and ends on Today (`/`), and `/people` lists the owner, with "Workspace owner" on their panel.
-- [ ] On managed, "Continue" goes from "How to start" through "Company defaults" to "Ready to start". That page is headed "Acme Corp is ready", asks for the same two names with the same initials ring and "Just you for now" pill, and "Start using Broccoli" stays disabled until both are filled in.
+- [ ] Time off is off afterwards: nobody has an allowance, and nothing is booked or offered until the owner turns it on later in Settings.
+- [ ] On managed, "Continue" opens "Ready to start" with "Setup Company" and "How to start" done. That page is headed "Acme Corp is ready", asks for the same two names with the same initials ring and "Just you for now" pill, and "Start using Broccoli" stays disabled until both are filled in.
 
 ## Import your people
 
@@ -43,14 +43,15 @@ A manual check of choosing how a new company starts, on a development stack: jus
 
 ## Demo data
 
+- [ ] While "Demo data" is selected, the list shows only "Setup Company" done and "How to start" current.
 - [ ] "Explore the demo" starts the demo: it opens Today signed in as the demo's owner, without asking for an account, and `/people` lists the 40 demo people.
 
 ## Back
 
 - [ ] "Back" opens `/setup/company` with the saved name and logo; choosing "Continue" there returns to How to start.
 - [ ] "Back" on Setup AI opens How to start; with no sources yet, "Fresh company" is selected again.
-- [ ] On the fresh path, "Back" on Company defaults reopens the review and lands on How to start with "Fresh company" selected. "Continue" approves the empty import again and returns to Company defaults.
-- [ ] On the fresh path, "Back" on Create your account opens Company defaults, or How to start in a build without a module's setup page.
+- [ ] On the fresh path, "Back" on Create your account reopens the review and lands on How to start with "Fresh company" selected. "Continue" approves the empty import again and returns to Create your account.
+- [ ] On managed's fresh path, "Back" on Ready to start does the same.
 - [ ] On managed, "Back" on Add your people opens How to start.
 
 ## Layout
