@@ -75,7 +75,7 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] After `sandbox_stop` on the Fleet sandbox, `sandbox_start` with a name and no `packageIds` starts a demo sandbox; `sandbox_status` shows it `PREPARING`, then `READY` with its build, the release and the migrations it applied.
 - [ ] A second `sandbox_start` is refused "The agent slot is busy; stop its sandbox first. To replace it, call sandbox_start again with replaceRunId <run id>."; calling it with that id ends the first run and starts the new one.
 - [ ] `sandbox_update` keeps the sandbox's data and starts a new run; `sandbox_reset` starts it again on fresh demo data.
-- [ ] `sandbox_request_review` on the ready sandbox puts "Review the sandbox build of <name>" on the owner's Today, with the run, release and note.
+- [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Review the sandbox build of <name>" on the owner's Today, with the run, release and note; an owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
 - [ ] Another agent connection of the same owner sees none of these sandboxes in `sandbox_status`, and its calls with their ids answer "This sandbox doesn't exist."
 
