@@ -59,7 +59,8 @@ export function sandboxActions(slot: SandboxSlot, state: SandboxState): SandboxA
 
 /** The slot's address as people type it: host and port, no scheme. */
 export function slotHost(url: string): string {
-  return new URL(url).host;
+  // URL encodes a run URL's leading wildcard as %2A; show it as configured.
+  return new URL(url).host.replace(/^%2A\./, "*.");
 }
 
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });

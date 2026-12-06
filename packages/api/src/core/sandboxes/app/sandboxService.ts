@@ -163,6 +163,13 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
   const access = createSandboxAccess(orm);
   const builds = createSandboxBuilds(dependencies);
   const occupation = createSlotOccupation({ orm, transact, ending, access });
+  const listPackages = async (ctx: SecurityContext) => {
+    requireSandboxCaller(ctx);
+    return packages.listNewest(orm, {
+      viaAgentConnection: ctx.agentConnection?.id,
+      limit: MAX_LISTED_PACKAGES,
+    });
+  };
   const live = {
     ...dependencies,
     clock,
@@ -174,6 +181,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     runUrls,
     runners,
     composedSlots: runners.composed,
+    listPackages,
   };
 
   return {
@@ -181,14 +189,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     ...createSandboxUpkeep(live),
     ...createSandboxOverview(live),
     composedSlots: runners.composed,
-
-    async listPackages(ctx) {
-      requireSandboxCaller(ctx);
-      return packages.listNewest(orm, {
-        viaAgentConnection: ctx.agentConnection?.id,
-        limit: MAX_LISTED_PACKAGES,
-      });
-    },
+    listPackages,
 
     async stop(ctx, { sandboxId }) {
       await access.requireSandbox(ctx, sandboxId, "STOP");

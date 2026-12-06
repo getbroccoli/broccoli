@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { configuredCandidateAdmission, selfHostedSlots } from "@broccoli/api";
 import {
   createSandboxService,
@@ -8,6 +9,7 @@ import {
   SYSTEM,
   TEST_OWNER,
   storeSandboxFleet,
+  user,
   type Browser,
 } from "#test/support";
 
@@ -109,6 +111,22 @@ test("Settings lists every stored sandbox newest first and the available package
     data: {
       storedSandbox: { id: agent.sandboxId, createdByAgent: true, run: { id: agent.runId } },
     },
+  });
+});
+
+test("Settings lists a package uploader without a name by email", async ({
+  browser,
+  live,
+  orm,
+}) => {
+  const { packageId } = await storeSandboxFleet(live);
+  const { userId, email } = live.owner.user!;
+  await orm.update(user).set({ name: "" }).where(eq(user.id, userId));
+
+  const result = await (await browser.graphql(overview)).json();
+
+  expect(result).toMatchObject({
+    data: { sandboxes: { packages: [{ id: packageId, submittedBy: email }] } },
   });
 });
 

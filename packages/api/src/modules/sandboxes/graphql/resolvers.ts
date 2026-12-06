@@ -6,7 +6,6 @@ import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import {
   requireSandboxCaller,
   SANDBOX_SLOTS,
-  type SandboxPackage,
   type SandboxService,
   slotOrigin,
 } from "../../../core/sandboxes";
@@ -39,9 +38,7 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
         const ctx = context.getActor();
         if (!live.service) return notSetUp(ctx, live.release, await context.publicOrigin());
-        const overview = await live.service.overview(ctx, context.publicOrigin);
-        const packages = await live.service.listPackages(ctx);
-        return { ...overview, packages: packages.map(packageChoiceOf) };
+        return live.service.overview(ctx, context.publicOrigin);
       },
       storedSandbox: async (_parent, { id }, context) => {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
@@ -122,16 +119,5 @@ function notSetUp(ctx: SecurityContext, release: string, origin: string) {
     })),
     items: [],
     packages: [],
-  };
-}
-
-function packageChoiceOf(entry: SandboxPackage) {
-  return {
-    id: entry.packageId,
-    module: entry.module,
-    version: entry.version,
-    digest: entry.digest,
-    submittedAt: entry.submittedAt,
-    submittedBy: entry.submittedBy.displayName,
   };
 }

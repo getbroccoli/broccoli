@@ -17,7 +17,7 @@ import {
   type StartingData,
 } from "../domain";
 import type { BuildPackageEntry, SandboxBuilds } from "./sandboxBuilds";
-import type { SandboxStatus } from "./sandboxService";
+import type { SandboxPackage, SandboxStatus } from "./sandboxService";
 
 /** The owner's view of sandboxes in Settings: each slot's state and every sandbox the caller may see. */
 export interface SandboxOverview {
@@ -32,6 +32,16 @@ export interface SandboxesOverview {
   release: string;
   slots: SandboxSlotStatus[];
   items: SandboxSummary[];
+  /** The module packages the caller may build with, newest first. */
+  packages: PackageChoice[];
+}
+
+/** A stored module package as the owner picks it for a build. */
+export interface PackageChoice extends BuildPackageEntry {
+  id: string;
+  submittedAt: Date;
+  /** Who uploaded it, by name or else email. */
+  submittedBy: string;
 }
 
 /** Where a slot's runs open, and whether it can take a new sandbox now. */
@@ -76,6 +86,7 @@ interface OverviewDependencies {
   builds: SandboxBuilds;
   runners: SlotRunners;
   runUrls: Partial<Record<SandboxSlot, string>>;
+  listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
 }
 
 export function createSandboxOverview(live: OverviewDependencies): SandboxOverview {
@@ -97,7 +108,13 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
         slots.push({ slot, url: runUrls[slot] ?? slotOrigin(origin, slot), readout });
       }
       const shown = await runs.listSandboxes({ createdVia: ctx.agentConnection?.id });
-      return { release, slots, items: await summariesOf(live, shown) };
+      const offered = await live.listPackages(ctx);
+      return {
+        release,
+        slots,
+        items: await summariesOf(live, shown),
+        packages: await packageChoicesOf(orm, offered),
+      };
     },
 
     async read(ctx, sandboxId) {
@@ -169,7 +186,7 @@ async function summariesOf(
       startingData: sandbox.startingData,
       release: build.release,
       packages: build.packages,
-      createdBy: creator?.name || (creator?.email ?? ""),
+      createdBy: personName(creator),
       createdByAgent: sandbox.slot === "AGENT",
       lastUsedAt: sandbox.lastUsedAt,
       run: run && {
@@ -181,4 +198,26 @@ async function summariesOf(
       },
     };
   });
+}
+
+async function packageChoicesOf(
+  orm: Orm,
+  offered: readonly SandboxPackage[],
+): Promise<PackageChoice[]> {
+  const uploaders = await sandboxRepository(orm).findCreators([
+    ...new Set(offered.map(({ submittedBy }) => submittedBy.userId)),
+  ]);
+  return offered.map((entry) => ({
+    id: entry.packageId,
+    module: entry.module,
+    version: entry.version,
+    digest: entry.digest,
+    submittedAt: entry.submittedAt,
+    submittedBy: personName(uploaders.find(({ id }) => id === entry.submittedBy.userId)),
+  }));
+}
+
+/** How Settings names a person: their name, or their email when they have none. */
+function personName(person: { name: string; email: string } | undefined): string {
+  return person?.name || (person?.email ?? "");
 }
