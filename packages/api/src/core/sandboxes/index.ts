@@ -26,7 +26,6 @@ export {
 export { sandboxServer } from "./sandboxServer";
 export { selfHostedSlots } from "./selfHostedSlots";
 export {
-  AGENT_SLOT_PORT,
   buildDigest,
   importMapHash,
   requireSandboxAction,

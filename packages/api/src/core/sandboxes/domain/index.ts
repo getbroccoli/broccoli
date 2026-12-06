@@ -49,13 +49,10 @@ export {
   utf8Prefix,
 } from "./sandboxReadout";
 export {
-  AGENT_SLOT_PORT,
   buildDigest,
-  PEOPLE_SLOT_PORT,
   runOrigin,
   sandboxDatabaseName,
   SLOT_NAMES,
-  SLOT_PORTS,
   slotOrigin,
 } from "./sandboxNames";
 // The slots and their run sites, shared with the environment.
@@ -66,6 +63,7 @@ export {
   runHostOrigin,
   runUrlsOverlap,
   SANDBOX_SLOTS,
+  SLOT_PORTS,
 } from "../../sandboxSites";
 export {
   MAX_SANDBOX_TICKET_LENGTH,

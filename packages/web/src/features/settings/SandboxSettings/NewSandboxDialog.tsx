@@ -82,85 +82,90 @@ export function NewSandboxDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="sm:max-w-[600px]" closeLabel={t("sandboxes.close")}>
-        <form onSubmit={(event) => void create(event)} className="flex flex-col gap-5">
+      <DialogContent
+        className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-[600px]"
+        closeLabel={t("sandboxes.close")}
+      >
+        <form onSubmit={(event) => void create(event)} className="flex min-h-0 flex-col gap-5">
           <div className="flex flex-col gap-0.5">
             <DialogTitle>{t("sandboxes.dialog.title")}</DialogTitle>
             <DialogDescription>{t("sandboxes.dialog.description")}</DialogDescription>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sandbox-name">{t("sandboxes.dialog.name")}</Label>
-            <Input
-              id="sandbox-name"
-              value={name}
-              maxLength={NAME_MAX_LENGTH}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="pb-1.5 text-sm font-medium">{t("sandboxes.dialog.build")}</legend>
-            <p className="text-sm text-muted-foreground">
-              {packages.length > 0
-                ? t("sandboxes.dialog.buildSentenceWithPackages", { release })
-                : t("sandboxes.dialog.buildSentence", { release })}
-            </p>
-            {packages.map((entry) => (
-              <label key={entry.id} className="flex items-center gap-3 text-sm">
-                <Checkbox
-                  checked={packageIds.has(entry.id)}
-                  onCheckedChange={(checked) =>
-                    setPackageIds(toggled(packageIds, entry.id, checked))
-                  }
-                />
-                <span>
-                  <span className="font-medium">
-                    {entry.module} {entry.version}
-                  </span>{" "}
-                  <span className="text-muted-foreground">
-                    {t("sandboxes.dialog.uploadedBy", {
-                      who: t("sandboxes.panel.agentOf", { person: entry.submittedBy }),
-                      when: lastUsedText(entry.submittedAt, new Date(), false).toLowerCase(),
-                    })}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="pb-1.5 text-sm font-medium">
-              {t("sandboxes.dialog.startingData")}
-            </legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <OptionCard
-                name="sandbox-starting-data"
-                value="DEMO_DATA"
-                selected="DEMO_DATA"
-                onSelect={() => {}}
-                title={t("sandboxes.dialog.demoData")}
-                hint={t("sandboxes.dialog.demoDataBody")}
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="sandbox-name">{t("sandboxes.dialog.name")}</Label>
+              <Input
+                id="sandbox-name"
+                value={name}
+                maxLength={NAME_MAX_LENGTH}
+                onChange={(event) => setName(event.target.value)}
               />
             </div>
-          </fieldset>
-          <p className="flex items-start gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-sm">
-            <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <span>
-              <BoldPart
-                text={t("sandboxes.dialog.slotNote", { host: slotHost(peopleSlot.url) })}
-                bold={t("sandboxes.dialog.peopleSlot")}
-              />{" "}
-              {t(`sandboxes.readout.${peopleSlot.readout}`)} {t("sandboxes.dialog.signedIn")}
-            </span>
-          </p>
-          {creation.payloadError && (
-            <p role="alert" className="text-sm text-destructive">
-              {creation.payloadError.message}
+            <fieldset className="flex flex-col gap-2">
+              <legend className="pb-1.5 text-sm font-medium">{t("sandboxes.dialog.build")}</legend>
+              <p className="text-sm text-muted-foreground">
+                {packages.length > 0
+                  ? t("sandboxes.dialog.buildSentenceWithPackages", { release })
+                  : t("sandboxes.dialog.buildSentence", { release })}
+              </p>
+              {packages.map((entry) => (
+                <label key={entry.id} className="flex items-center gap-3 text-sm">
+                  <Checkbox
+                    checked={packageIds.has(entry.id)}
+                    onCheckedChange={(checked) =>
+                      setPackageIds(toggled(packageIds, entry.id, checked))
+                    }
+                  />
+                  <span>
+                    <span className="font-medium">
+                      {entry.module} {entry.version}
+                    </span>{" "}
+                    <span className="text-muted-foreground">
+                      {t("sandboxes.dialog.uploadedBy", {
+                        who: t("sandboxes.panel.agentOf", { person: entry.submittedBy }),
+                        when: lastUsedText(entry.submittedAt, new Date(), false).toLowerCase(),
+                      })}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="pb-1.5 text-sm font-medium">
+                {t("sandboxes.dialog.startingData")}
+              </legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <OptionCard
+                  name="sandbox-starting-data"
+                  value="DEMO_DATA"
+                  selected="DEMO_DATA"
+                  onSelect={() => {}}
+                  title={t("sandboxes.dialog.demoData")}
+                  hint={t("sandboxes.dialog.demoDataBody")}
+                />
+              </div>
+            </fieldset>
+            <p className="flex items-start gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-sm">
+              <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <span>
+                <BoldPart
+                  text={t("sandboxes.dialog.slotNote", { host: slotHost(peopleSlot.url) })}
+                  bold={t("sandboxes.dialog.peopleSlot")}
+                />{" "}
+                {t(`sandboxes.readout.${peopleSlot.readout}`)} {t("sandboxes.dialog.signedIn")}
+              </span>
             </p>
-          )}
-          {creation.error && !creation.payloadError && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("sandboxes.actionFailed")}
-            </p>
-          )}
+            {creation.payloadError && (
+              <p role="alert" className="text-sm text-destructive">
+                {creation.payloadError.message}
+              </p>
+            )}
+            {creation.error && !creation.payloadError && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("sandboxes.actionFailed")}
+              </p>
+            )}
+          </div>
           <DialogFooter className="items-center sm:justify-between">
             <p className="max-w-[300px] text-[12.5px] text-muted-foreground">
               {t("sandboxes.dialog.footer")}

@@ -65,6 +65,7 @@ export function SandboxActions({ sandbox, state, changes, onDeleted }: Props) {
         description={t("sandboxes.resetDialog.description")}
         confirmLabel={t("sandboxes.reset")}
         pending={changes.changing}
+        error={changes.error}
         onConfirm={() => changes.reset(id)}
       />
       <ConfirmSandboxDialog
@@ -75,6 +76,7 @@ export function SandboxActions({ sandbox, state, changes, onDeleted }: Props) {
         confirmLabel={t("sandboxes.delete")}
         destructive
         pending={changes.changing}
+        error={changes.error}
         onConfirm={async () => {
           const deleted = await changes.remove(id);
           if (deleted) onDeleted();

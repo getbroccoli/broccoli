@@ -78,6 +78,6 @@ export const sandboxesEn = {
     "This deletes the sandbox and its database. Live isn't affected.",
   "sandboxes.resetDialog.title": "Reset {name}?",
   "sandboxes.resetDialog.description":
-    "This stops it, starts again from fresh demo data and keeps its name and build.",
+    "This erases its data and starts it again from fresh demo data. Its name and build stay the same.",
   "sandboxes.confirm.cancel": "Cancel",
 } as const;

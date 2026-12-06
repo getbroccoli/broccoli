@@ -76,12 +76,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
       const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
       const sandboxName = parseSandboxName(name);
-      if (!live.composedSlots.includes(slot)) {
-        throw new ApplicationError(
-          "UNAVAILABLE",
-          `This installation has no ${SLOT_NAMES[slot]} slot.`,
-        );
-      }
+      requireComposed(live.composedSlots, slot);
       const build = await builds.resolve(ctx, slot, packageIds);
       const rows = newSandbox(
         { name: sandboxName, slot, startingData, build, userId, agentConnectionId },
@@ -102,6 +97,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
+      requireComposed(live.composedSlots, sandbox.slot);
       const chosen = packageIds && (await builds.resolve(ctx, sandbox.slot, packageIds));
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
       const run = await occupation.occupy(ctx, slot, async (tx) => {
@@ -137,6 +133,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async reset(ctx, { sandboxId }) {
       const { slot } = await access.requireSandbox(ctx, sandboxId, "RESET");
+      requireComposed(live.composedSlots, slot);
       const { run, ended } = await occupation.inserting(slot, () =>
         transact(async (tx) => {
           const runs = sandboxRepository(tx);
@@ -174,6 +171,13 @@ function notFound(): ApplicationError {
 
 function notRunning(): ApplicationError {
   return new ApplicationError("CONFLICT", "This sandbox isn't running; use sandbox_start.");
+}
+
+/** Refuses a run in a slot this installation doesn't serve, which no runner would claim. */
+function requireComposed(composedSlots: readonly SandboxSlot[], slot: SandboxSlot): void {
+  if (!composedSlots.includes(slot)) {
+    throw new ApplicationError("UNAVAILABLE", `This installation has no ${SLOT_NAMES[slot]} slot.`);
+  }
 }
 
 /**

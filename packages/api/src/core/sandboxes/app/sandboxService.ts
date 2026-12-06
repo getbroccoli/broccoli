@@ -193,12 +193,13 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
 
     async stop(ctx, { sandboxId }) {
       await access.requireSandbox(ctx, sandboxId, "STOP");
-      const runs = sandboxRepository(orm);
-      if (ctx.agentConnection) await runs.touch(sandboxId, clock());
-      const current = await runs.findLiveRun(sandboxId);
-      if (!current) return;
+      if (ctx.agentConnection) await sandboxRepository(orm).touch(sandboxId, clock());
       const ended = await transact(async (tx) => {
-        await sandboxRepository(tx).lock(sandboxId);
+        const runs = sandboxRepository(tx);
+        await runs.lock(sandboxId);
+        // Read under the lock, so a run an update just started is the one that ends.
+        const current = await runs.findLiveRun(sandboxId);
+        if (!current) return null;
         return ending.endIn(tx, { runId: current.id, reason: "STOPPED_BY_PERSON" });
       });
       ending.logEnded([ended]);

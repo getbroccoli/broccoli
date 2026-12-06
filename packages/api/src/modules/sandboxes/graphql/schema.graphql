@@ -131,7 +131,7 @@ type SandboxMutations {
   createSandbox(input: CreateSandboxInput!): SandboxPayload!
   "Starts the stored sandbox again on its kept database."
   restartSandbox(input: RestartSandboxInput!): SandboxPayload!
-  "Starts the sandbox on a fresh database; its name and build stay."
+  "Erases the sandbox's data and starts it again on a fresh database; its name and build stay."
   resetSandbox(id: ID!): SandboxPayload!
   "Stops the sandbox's run; a stopped sandbox stays stopped."
   stopSandbox(id: ID!): SandboxPayload!

@@ -8,6 +8,7 @@ import {
   runUrlsOverlap,
   SANDBOX_SLOTS,
   type SandboxSlot,
+  SLOT_PORTS,
 } from "./sandboxSites";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
@@ -272,8 +273,9 @@ function normalizedRunUrl(variables: EnvVariables, name: RunUrlVariable): string
 }
 
 /**
- * Each slot's run URL must be usable, and the slots apart: one socket folder would let one runner
- * claim the other slot's runs, and overlapping run URLs would confuse their runs' sites.
+ * Each slot's run URL must be usable, and the slots apart from each other and from live: one socket
+ * folder would let one runner claim the other slot's runs, overlapping run URLs would confuse their
+ * runs' sites, and live on a slot port would get that slot's sign-in links.
  */
 function refuseSharedSlots(
   variables: EnvVariables,
@@ -294,6 +296,12 @@ function refuseSharedSlots(
   } = variables;
   if (agentFolder && peopleFolder && resolve(agentFolder) === resolve(peopleFolder)) {
     refuse("SELF_HOSTED_PEOPLE_SLOT_FOLDER", "Must differ from SELF_HOSTED_AGENT_SLOT_FOLDER");
+  }
+  const publicUrl = variables.SELF_HOSTED_PUBLIC_URL;
+  const slotPorts: readonly number[] = Object.values(SLOT_PORTS);
+  if (publicUrl && slotPorts.includes(Number(new URL(publicUrl).port))) {
+    const ports = `${SLOT_PORTS.PEOPLE} or ${SLOT_PORTS.AGENT}`;
+    refuse("SELF_HOSTED_PUBLIC_URL", `Must not use a sandbox slot's port (${ports})`);
   }
   const agentRunUrl = normalizedRunUrl(variables, "SELF_HOSTED_AGENT_SANDBOX_RUN_URL");
   const peopleRunUrl = normalizedRunUrl(variables, "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL");

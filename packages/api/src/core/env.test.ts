@@ -174,6 +174,22 @@ it("refuses an accounts URL with a path", () => {
   ).toThrow(/MANAGED_ACCOUNTS_URL/);
 });
 
+it.each([8081, 8082])("refuses a self-hosted public URL on sandbox slot port %i", (port) => {
+  const read = () =>
+    loadEnv({ ...DATABASE, SELF_HOSTED_PUBLIC_URL: `https://broccoli.example.com:${port}` });
+  expect(read).toThrow("SELF_HOSTED_PUBLIC_URL");
+  expect(read).toThrow("Must not use a sandbox slot's port (8081 or 8082)");
+});
+
+it.each(["https://broccoli.example.com", "https://broccoli.example.com:8443"])(
+  "accepts the self-hosted public URL %s",
+  (publicUrl) => {
+    expect(loadEnv({ ...DATABASE, SELF_HOSTED_PUBLIC_URL: publicUrl }).deployment).toMatchObject({
+      publicUrl,
+    });
+  },
+);
+
 it("names the agent run URL and its site problem at startup", () => {
   const read = () =>
     loadEnv({

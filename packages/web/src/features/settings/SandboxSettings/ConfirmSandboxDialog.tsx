@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +20,8 @@ type Props = {
   confirmLabel: string;
   destructive?: boolean;
   pending: boolean;
+  /** Why the last change failed; shown here once this confirmation failed. */
+  error?: string;
   /** Resolves true once done, which closes the dialog. */
   onConfirm: () => Promise<boolean>;
 };
@@ -32,22 +35,35 @@ export function ConfirmSandboxDialog({
   confirmLabel,
   destructive,
   pending,
+  error,
   onConfirm,
 }: Props) {
+  const [failed, setFailed] = useState(false);
+  const change = (nextOpen: boolean) => {
+    setFailed(false);
+    onOpenChange(nextOpen);
+  };
   return (
-    <AlertDialog open={open} onOpenChange={(nextOpen) => !pending && onOpenChange(nextOpen)}>
+    <AlertDialog open={open} onOpenChange={(nextOpen) => !pending && change(nextOpen)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {failed && error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{t("sandboxes.confirm.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
             disabled={pending}
             focusableWhenDisabled
-            onClick={() => void onConfirm().then((done) => done && onOpenChange(false))}
+            onClick={() =>
+              void onConfirm().then((done) => (done ? change(false) : setFailed(true)))
+            }
           >
             {confirmLabel}
           </AlertDialogAction>

@@ -39,8 +39,8 @@ export async function startSlotIngress({
     lastActivity = Date.now();
     void onActivity();
   };
-  /** Bumped by every close, so a refresh that read before it never opens. */
-  let closes = 0;
+  /** Bumped by every close and refresh, so a read that a later one overtook never decides. */
+  let generation = 0;
   const browsers = new Set<Socket>();
   const server = createServer((browser) => {
     if (!isOpen) {
@@ -54,7 +54,7 @@ export async function startSlotIngress({
     browser.on("close", () => browsers.delete(browser));
   });
   const close = () => {
-    closes++;
+    generation++;
     isOpen = false;
     for (const browser of browsers) browser.destroy();
   };
@@ -68,9 +68,9 @@ export async function startSlotIngress({
   return {
     port: typeof address === "object" && address ? address.port : port,
     refresh: async () => {
-      const closesBefore = closes;
+      const read = ++generation;
       const ready = await isReady();
-      if (closes !== closesBefore) return;
+      if (read !== generation) return;
       if (ready) isOpen = true;
       else close();
     },

@@ -1,15 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { runHostOrigin, type SandboxSlot } from "../../sandboxSites";
+import { runHostOrigin, type SandboxSlot, SLOT_PORTS } from "../../sandboxSites";
 import type { SandboxBuild } from "./sandboxValues";
-
-/** Browsers reach the agent slot on live's host at this port, which live publishes. */
-export const AGENT_SLOT_PORT = 8082;
-/** Browsers reach the people slot on live's host at this port, which live publishes. */
-export const PEOPLE_SLOT_PORT = 8081;
-
-/** Each slot's browser port on live's host. */
-export const SLOT_PORTS = { AGENT: AGENT_SLOT_PORT, PEOPLE: PEOPLE_SLOT_PORT } as const;
 
 /** How messages name each slot. */
 export const SLOT_NAMES = { AGENT: "agent", PEOPLE: "people" } as const;

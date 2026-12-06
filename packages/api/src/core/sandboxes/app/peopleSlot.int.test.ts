@@ -8,6 +8,7 @@ import {
   sandboxTest as test,
 } from "#test/support";
 import { createSandboxService } from "../app";
+import { sandboxRuns } from "../db";
 
 const people = { ...demoSandbox, slot: "PEOPLE" } as const;
 
@@ -66,6 +67,25 @@ test("a second start in the people slot names the busy slot", async ({ live }) =
   });
 });
 
+test.for(["startStored", "reset"] as const)(
+  "%s refuses a stored sandbox whose people slot is no longer configured",
+  async (operation, { live, orm }) => {
+    const { sandboxId, runId } = await live.service.start(live.owner, people);
+    await live.end(runId);
+    const runs = await orm.select().from(sandboxRuns);
+    const service = createSandboxService({
+      ...live.dependencies,
+      runners: { composed: ["AGENT"], lastContactAt: () => null },
+    });
+
+    await expect(service[operation](live.owner, { sandboxId })).rejects.toMatchObject({
+      code: "UNAVAILABLE",
+      message: "This installation has no people slot.",
+    });
+    expect(await orm.select().from(sandboxRuns)).toEqual(runs);
+  },
+);
+
 test.for(["AGENT", "PEOPLE"] as const)(
   "refuses to start an unconfigured %s slot",
   async (slot, { live }) => {
@@ -81,3 +101,19 @@ test.for(["AGENT", "PEOPLE"] as const)(
     });
   },
 );
+
+test("the owner can stop and delete a sandbox after its people slot is removed", async ({
+  live,
+}) => {
+  const { sandboxId } = await live.service.start(live.owner, people);
+  const service = createSandboxService({
+    ...live.dependencies,
+    runners: { composed: ["AGENT"], lastContactAt: () => null },
+  });
+
+  await service.stop(live.owner, { sandboxId });
+  expect((await service.read(live.owner, sandboxId)).run?.state).toBe("ENDED");
+
+  await service.delete(live.owner, { sandboxId });
+  await expect(service.read(live.owner, sandboxId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+});

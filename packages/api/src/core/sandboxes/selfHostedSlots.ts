@@ -134,8 +134,10 @@ export function selfHostedSlots({
           try {
             for (const setup of slots) {
               const server = await listenSlot(core, setup, live);
-              ingresses.set(setup.slot, server.ingress);
               servers.push(server);
+              // Registered before its first read, so a ready event meanwhile still opens it.
+              ingresses.set(setup.slot, server.ingress);
+              await server.ingress.refresh();
             }
           } catch (error) {
             // A slot that can't listen stops startup; the slots already listening close with it.
@@ -149,7 +151,7 @@ export function selfHostedSlots({
   };
 }
 
-/** The slot's control server and browser port; closing stops both. */
+/** The slot's control server and browser port, still closed; closing stops both. */
 async function listenSlot(
   core: ModuleDependencies,
   { slot, slotFolder, runUrl, port = SLOT_PORTS[slot] }: SlotSetup,
@@ -188,8 +190,11 @@ async function listenSlot(
       live.sandboxes.touchSlot(system, slot).catch((error: unknown) => {
         core.logger.warn({ slot, err: (error as Error).name }, "Sandbox slot activity not noted");
       }),
+  }).catch(async (error: unknown) => {
+    // The port is taken: the control server already listening closes with it.
+    await controlServer.close();
+    throw error;
   });
-  await ingress.refresh();
   return {
     ingress,
     close: async () => {

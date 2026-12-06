@@ -1,6 +1,6 @@
 import { access, writeFile } from "node:fs/promises";
 import { once } from "node:events";
-import { connect, createServer, type Socket } from "node:net";
+import { connect, createServer, type AddressInfo, type Socket } from "node:net";
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { onTestFinished } from "vitest";
@@ -177,6 +177,38 @@ sandboxTest.for([[], ["PEOPLE"], ["AGENT"], ["AGENT", "PEOPLE"]] as const)(
     }
   },
 );
+
+sandboxTest("an occupied people port leaves neither slot listening", async ({ live }) => {
+  const occupied = createServer().listen(0, "127.0.0.1");
+  await once(occupied, "listening");
+  onTestFinished(() => occupied[Symbol.asyncDispose]());
+  const peoplePort = (occupied.address() as AddressInfo).port;
+  const agentPort = await freePort();
+  const agentFolder = await tempSandboxFolder();
+  const peopleFolder = await tempSandboxFolder();
+  const slots = selfHostedSlots({
+    slots: [
+      { slot: "AGENT", slotFolder: agentFolder, port: agentPort },
+      { slot: "PEOPLE", slotFolder: peopleFolder, port: peoplePort },
+    ],
+    release: live.dependencies.release,
+    admission: live.dependencies.admission,
+    packages: live.dependencies.packages,
+    prepareCommand: [],
+  }).slots({ ...live.dependencies, dataDir: agentFolder });
+
+  await expect(slots.listen()).rejects.toMatchObject({ code: "EADDRINUSE" });
+
+  await expect(buffer(connect(agentPort, "127.0.0.1"))).rejects.toMatchObject({
+    code: "ECONNREFUSED",
+  });
+  for (const folder of [agentFolder, peopleFolder]) {
+    const control = unixSocketControlTransport(join(folder, "control.sock"));
+    await expect(control.send({ method: "GET", path: "/v1/run" })).rejects.toMatchObject({
+      code: expect.stringMatching(/ENOENT|ECONNREFUSED/) as string,
+    });
+  }
+});
 
 sandboxTest(
   "contact, readiness and stop affect only the contacted slot",
