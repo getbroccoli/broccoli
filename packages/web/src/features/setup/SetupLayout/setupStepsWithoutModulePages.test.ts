@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import { flow } from "./setupFlowFixture";
 import { backReopensReview, nextPage, previousPage, setupStepPage } from "./setupSteps";
 
 it.each([
@@ -54,18 +55,16 @@ it("goes back from Who to a module's page in a build with one", () => {
 });
 
 it.each([
-  ["SELF_HOSTED", false],
-  ["MANAGED", true],
+  ["owner", "SELF_HOSTED", false],
+  ["owner", "SELF_HOSTED", true],
+  ["ready", "MANAGED", false],
+  ["ready", "MANAGED", true],
 ] as const)(
-  "reopens the review going back from Company defaults on the fresh path in %s",
-  (mode, hasOwner) => {
-    expect(
-      backReopensReview("extra", {
-        mode,
-        hasOwner,
-        fresh: true,
-        modulePages: [{ id: "extra", title: "Extra", path: "/setup/time-off" }],
-      }),
-    ).toBe(true);
+  "reopens the review and lands on How to start going back from %s on the fresh path in %s",
+  (page, mode, withModulePage) => {
+    const setupFlow = flow(mode, mode === "MANAGED", true, false, withModulePage);
+
+    expect(backReopensReview(page, setupFlow)).toBe(true);
+    expect(previousPage(page, setupFlow)).toBe("/setup/start");
   },
 );

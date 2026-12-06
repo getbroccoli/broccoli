@@ -2,10 +2,17 @@ import type { Mode } from "@/__generated__/graphql";
 
 import type { SetupFlow } from "./setupSteps";
 
-/** A setup flow in a build with a module that has its own setup page. */
-export const flow = (mode: Mode, hasOwner: boolean, fresh = false): SetupFlow => ({
+/** A setup flow, with or without a module's own setup page. */
+export const flow = (
+  mode: Mode,
+  hasOwner: boolean,
+  fresh = false,
+  demo = false,
+  withModulePage = true,
+): SetupFlow => ({
   mode,
   hasOwner,
   fresh,
-  modulePages: [{ id: "extra", title: "Extra", path: "/setup/time-off" }],
+  demo,
+  modulePages: withModulePage ? [{ id: "extra", title: "Extra", path: "/setup/time-off" }] : [],
 });

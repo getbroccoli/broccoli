@@ -73,6 +73,20 @@ it.each([
   expect(nextPage(page, flow("SELF_HOSTED", true))).toBe(destination);
 });
 
+it.each([
+  ["SELF_HOSTED", "/setup", true],
+  ["SELF_HOSTED", "/setup", false],
+  ["MANAGED", "/setup/ready", true],
+  ["MANAGED", "/setup/ready", false],
+] as const)(
+  "continues from How to start on the fresh path in %s to %s",
+  (mode, destination, withModulePage) => {
+    expect(nextPage("start", flow(mode, mode === "MANAGED", true, false, withModulePage))).toBe(
+      destination,
+    );
+  },
+);
+
 it("sends a signed-out visitor without setup to login with their destination", () => {
   const href = "/setup/import?source=slack";
   let caught: unknown;

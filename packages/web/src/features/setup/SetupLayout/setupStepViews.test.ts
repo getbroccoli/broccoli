@@ -115,6 +115,25 @@ it.each(["SELF_HOSTED", "MANAGED"] as const)(
 );
 
 it.each([
+  ["SELF_HOSTED", false, true],
+  ["SELF_HOSTED", false, false],
+  ["SELF_HOSTED", true, true],
+  ["SELF_HOSTED", true, false],
+  ["MANAGED", false, true],
+  ["MANAGED", false, false],
+  ["MANAGED", true, true],
+  ["MANAGED", true, false],
+] as const)(
+  "shows only Company and How to start while the Demo data card is chosen in %s",
+  (mode, fresh, withModulePage) => {
+    const steps = stepViews("start", flow(mode, mode === "MANAGED", fresh, true, withModulePage));
+
+    expect(steps.map(({ id }) => id)).toEqual(["company", "start"]);
+    expect(steps.map(({ state }) => state)).toEqual(["done", "current"]);
+  },
+);
+
+it.each([
   [
     "SELF_HOSTED",
     "import",
@@ -122,8 +141,8 @@ it.each([
     ["company", "start", "ai", "import", "review", "extra", "who", "owner"],
   ],
   ["MANAGED", "import", true, ["company", "start", "import", "review", "extra", "who", "ready"]],
-  ["SELF_HOSTED", "fresh", false, ["company", "start", "extra", "owner"]],
-  ["MANAGED", "fresh", true, ["company", "start", "extra", "ready"]],
+  ["SELF_HOSTED", "fresh", false, ["company", "start", "owner"]],
+  ["MANAGED", "fresh", true, ["company", "start", "ready"]],
 ] as const)("lists the %s %s setup pages in order", (mode, path, hasOwner, pages) => {
   expect(pageIds(flow(mode, hasOwner, path === "fresh"))).toEqual(pages);
 });
