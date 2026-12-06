@@ -13,6 +13,14 @@ export interface RunPackage {
 }
 
 /**
+ * True for a build with packages whose claim lacks a site of its own; live's claim judged the site,
+ * and the runner refuses such a run before it asks for anything.
+ */
+export function lacksOwnSite(run: ClaimedRun): boolean {
+  return run.packages.length > 0 && !(run.ownSite && run.origin !== null);
+}
+
+/**
  * Fetches each package of the claimed run over the control channel; throws when live refuses one
  * or its bytes don't match its digest, so the child never starts on them.
  */

@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readdir, rm } from "node:fs/promises";
-import { get } from "node:http";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@broccoli/sdk";
@@ -9,9 +8,14 @@ import type { ClaimedRun } from "../app";
 import type { ReportedMigrations, SandboxRunFailure, SandboxSlot } from "../domain";
 import type { ControlRequest, ControlTransport } from "../http";
 import { startChildIngress } from "./childIngress";
-import { type ChildExit, type ChildLauncher, childEnvironment } from "./childLauncher";
+import {
+  type ChildExit,
+  type ChildLauncher,
+  childEnvironment,
+  isChildReady,
+} from "./childLauncher";
 import { failureOf, readReleaseStep } from "./releaseStepFile";
-import { fetchRunPackages } from "./runPackages";
+import { fetchRunPackages, lacksOwnSite } from "./runPackages";
 import { readoutRunOf, startRunReadout } from "./runReadout";
 import {
   createRunFolder,
@@ -230,7 +234,12 @@ export async function startSlotRunner(
       const run = claimed?.status === 200 ? (claimed.body as { run: ClaimedRun | null }).run : null;
       if (run) {
         logger.info({ runId: run.id, sandboxId: run.sandboxId }, "Sandbox run claimed");
-        await serveRun(run);
+        if (lacksOwnSite(run)) {
+          logger.warn({ runId: run.id }, "Sandbox package build has no site of its own");
+          await reportFailure(run, "START_FAILED");
+        } else {
+          await serveRun(run);
+        }
         break;
       }
       await sleep(CLAIM_INTERVAL_MS, halt.signal);
@@ -286,7 +295,7 @@ async function superviseChild({
   const credential = run.credential;
   let lastHeartbeat = Date.now();
   for (;;) {
-    if (!serving.ready && (await isReady(childPort))) {
+    if (!serving.ready && (await isChildReady(childPort))) {
       const response = await send({
         method: "POST",
         path: "/v1/run/state",
@@ -341,18 +350,4 @@ function watchRunEnd(
 /** Waits `ms`, or less once `signal` aborts; an abortable timer leaves nothing behind. */
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return delay(ms, undefined, { ref: false, signal }).catch(() => {});
-}
-
-function isReady(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const request = get(
-      // A whole-request deadline, so a child that trickles its answer never stalls the runner.
-      { host: "127.0.0.1", port, path: "/readyz", signal: AbortSignal.timeout(2_000) },
-      (response) => {
-        response.resume();
-        resolve(response.statusCode === 200);
-      },
-    );
-    request.on("error", () => resolve(false));
-  });
 }

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { chown, readdir } from "node:fs/promises";
+import { get } from "node:http";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
 
@@ -109,4 +110,19 @@ async function walk(folder: string): Promise<string[]> {
   const entries = await readdir(folder, { recursive: true });
   // Deepest first, so the folder itself is given away last.
   return [...entries.map((entry) => join(folder, entry)).reverse(), folder];
+}
+
+/** True once the child answers `/readyz` with 200. */
+export function isChildReady(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const request = get(
+      // A whole-request deadline, so a child that trickles its answer never stalls the runner.
+      { host: "127.0.0.1", port, path: "/readyz", signal: AbortSignal.timeout(2_000) },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode === 200);
+      },
+    );
+    request.on("error", () => resolve(false));
+  });
 }
