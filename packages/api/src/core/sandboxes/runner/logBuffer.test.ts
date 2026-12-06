@@ -80,6 +80,25 @@ it("drops empty lines without consuming sequence numbers or capacity", () => {
   });
 });
 
+it("pages only exact module matches and keeps all lines in the unfiltered readout", () => {
+  const logs = createLogBuffer(() => at);
+  logs.write(
+    "stdout",
+    Buffer.from(
+      '{"moduleId":"Calendar"}\n{"moduleId":"calendar"}\ncalendar\n{"moduleId":"calendar"}\n{"msg":"calendar"}\n',
+    ),
+  );
+  expect(logs.read(query).entries.map(({ seq }) => seq)).toEqual([1, 2, 3, 4, 5]);
+
+  const filter = { ...query, module: "calendar", limit: 1 };
+  const page = logs.read(filter);
+  expect(page).toMatchObject({ entries: [{ seq: 4 }], nextBefore: 4 });
+  expect(logs.read({ ...filter, before: page.nextBefore })).toMatchObject({
+    entries: [{ seq: 2 }],
+    nextBefore: null,
+  });
+});
+
 it("retains the newest 50,000 short lines", () => {
   const logs = createLogBuffer();
   logs.write("stdout", Buffer.from("x\n".repeat(60_000)));

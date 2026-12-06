@@ -11,10 +11,16 @@ export interface JobRunner {
    * Creates the queues and starts working them; call after the migrations. Does nothing once
    * stopped. With `work: false` it only creates them, for jobs another process works.
    */
-  start(handlers: readonly JobHandlers[], options?: { work?: boolean }): Promise<void>;
+  start(
+    handlers: readonly (JobHandlers | ModuleJobs)[],
+    options?: { work?: boolean },
+  ): Promise<void>;
   /** Waits for a start in progress, lets running jobs finish for a while, then stops. */
   stop(): Promise<void>;
 }
+
+/** A module's job registrations, with the id used for their structured outcomes. */
+export type ModuleJobs = [moduleId: string, jobs: JobHandlers];
 
 /** The job runner's own connections to the database. */
 export const JOB_RUNNER_CONNECTIONS = 2;
@@ -76,19 +82,18 @@ const CONCURRENCY = 2;
 
 async function startWorking(
   boss: PgBoss,
-  handlers: readonly JobHandlers[],
+  registrations: readonly (JobHandlers | ModuleJobs)[],
   options: { retryDelaySeconds: number; work: boolean },
   logger: Logger,
 ): Promise<void> {
   await boss.start();
-  for (const moduleHandlers of handlers) {
-    for (const [name, handler] of Object.entries(moduleHandlers) as [
-      JobName,
-      JobHandler<JobName>,
-    ][]) {
+  for (const registration of registrations) {
+    const [moduleId, jobs] = Array.isArray(registration) ? registration : [null, registration];
+    const jobLogger = moduleId === null ? logger : logger.child({ moduleId });
+    for (const [name, handler] of Object.entries(jobs) as [JobName, JobHandler<JobName>][]) {
       await createQueues(boss, name, handler, options.retryDelaySeconds);
       if (options.work) {
-        await workQueue(boss, name, handler, logger);
+        await workQueue(boss, name, handler, jobLogger);
       }
     }
   }

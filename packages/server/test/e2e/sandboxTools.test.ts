@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { selfHostedSlots } from "@broccoli/api";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { unixSocketControlTransport } from "@broccoli/api/testing";
+import { eq } from "drizzle-orm";
+import { onTestFinished } from "vitest";
 import {
   callMcpMethod,
   callMcpTool,
@@ -9,11 +14,20 @@ import {
   sandboxAgentTest,
   tempSandboxFolder,
   TEST_OWNER,
+  sandboxRuns,
   test,
   type TestEnv,
 } from "#test/support";
 
+const accessInputs: Record<string, Record<string, unknown>> = {
+  sandbox_sign_in_as: { personName: "Daniel Okafor" },
+  sandbox_call: { personName: "Sophie Turner", query: "{ me { isOwner } }" },
+  sandbox_logs: { module: "timeOff", limit: 1 },
+  sandbox_mail: { limit: 1 },
+};
+
 const actions = [
+  ...Object.keys(accessInputs),
   "sandbox_request_review",
   "sandbox_reset",
   "sandbox_start",
@@ -30,7 +44,8 @@ test("only the module guide is offered without an agent slot", async ({ env }) =
     clientId,
     scope: "broccoli:read broccoli:write offline_access",
   });
-  expect(await sandboxTools(env, accessToken)).toEqual(["sandbox_module_guide"]);
+  const tools = await sandboxTools(env, accessToken);
+  expect(tools.map(({ name }) => name)).toEqual(["sandbox_module_guide"]);
 });
 
 test("the upload route is absent without an agent slot", async ({ env }) => {
@@ -55,7 +70,9 @@ sandboxAgentTest(
       scope: "broccoli:read broccoli:write offline_access",
     });
 
-    expect(await sandboxTools(env, accessToken)).toEqual(["sandbox_module_guide"]);
+    expect((await sandboxTools(env, accessToken)).map(({ name }) => name)).toEqual([
+      "sandbox_module_guide",
+    ]);
     expect((await fetch(env.url + "/api/module-packages", { method: "POST" })).status).toBe(404);
   },
 );
@@ -63,9 +80,12 @@ sandboxAgentTest(
 sandboxAgentTest(
   "the agent slot offers sandbox actions and explains how to upload",
   async ({ env, slotAgent }) => {
-    expect(await sandboxTools(env, slotAgent.accessToken)).toEqual(
+    const tools = await sandboxTools(env, slotAgent.accessToken);
+    expect(tools.map(({ name }) => name).sort()).toEqual(
       ["sandbox_module_guide", ...actions].sort(),
     );
+    for (const name of ["sandbox_logs", "sandbox_mail"])
+      expect(tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint, name).toBe(true);
     const initialized = await callMcpMethod(env, slotAgent.accessToken, "initialize", {
       protocolVersion: "2025-11-25",
       capabilities: {},
@@ -87,15 +107,15 @@ sandboxAgentTest(
     const clientId = await registerAgentClient(env, "Read-only client");
     const { accessToken } = await connectAgent(env, slotAgent.browser, { clientId });
     const sandboxId = randomUUID();
+    const lifecycleInputs: Record<string, Record<string, unknown>> = {
+      sandbox_start: { name: "Demo", packageIds: [] },
+      sandbox_update: { sandboxId, packageIds: [] },
+      sandbox_submit_candidate: {},
+    };
     for (const name of actions) {
-      const input =
-        name === "sandbox_start"
-          ? { name: "Demo", packageIds: [] }
-          : name === "sandbox_update"
-            ? { sandboxId, packageIds: [] }
-            : name === "sandbox_submit_candidate"
-              ? {}
-              : { sandboxId };
+      const input = accessInputs[name]
+        ? { runId: sandboxId, ...accessInputs[name] }
+        : (lifecycleInputs[name] ?? { sandboxId });
       const response = await callMcpTool(env, accessToken, name, input);
       expect(response.status, name).toBe(403);
       expect(response.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
@@ -192,11 +212,105 @@ sandboxAgentTest.for(["same", "new"] as const)(
   },
 );
 
+const readyAgentTest = sandboxAgentTest.extend<{ runId: string }>({
+  runId: async ({ env, slotAgent, orm }, use) => {
+    const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
+      name: "Demo",
+    });
+    const { result } = (await started.json()) as {
+      result: { structuredContent: { sandboxId: string; runId: string } };
+    };
+    const { sandboxId, runId } = result.structuredContent;
+    await orm.update(sandboxRuns).set({ state: "READY" }).where(eq(sandboxRuns.id, runId));
+    const status = await callMcpTool(env, slotAgent.accessToken, "sandbox_status", { sandboxId });
+    expect(await status.json()).toMatchObject({
+      result: { structuredContent: { sandboxes: [{ run: { runId, state: "READY" } }] } },
+    });
+    await use(runId);
+  },
+});
+
+readyAgentTest(
+  "the four access tools hide a ready run from a second connection",
+  async ({ env, slotAgent, runId }) => {
+    const clientId = await registerAgentClient(env, "Second developer client");
+    const { accessToken } = await connectAgent(env, slotAgent.browser, {
+      clientId,
+      scope: "broccoli:read broccoli:write offline_access",
+    });
+    for (const [name, input] of Object.entries(accessInputs)) {
+      const response = await callMcpTool(env, accessToken, name, { runId, ...input });
+      const { result } = (await response.json()) as {
+        result: { isError?: boolean; _meta?: Record<string, string> };
+      };
+      expect(result.isError, name).toBe(true);
+      expect(result._meta?.["broccoli/errorCode"], name).toBe("NOT_FOUND");
+    }
+  },
+);
+
+readyAgentTest(
+  "the starting connection gets a sample sign-in link on the slot origin",
+  async ({ env, slotAgent, runId }) => {
+    const response = await callMcpTool(env, slotAgent.accessToken, "sandbox_sign_in_as", {
+      runId,
+      personName: "Daniel Okafor",
+    });
+    const { result } = (await response.json()) as {
+      result: { structuredContent?: { url: string } };
+    };
+    expect(typeof result.structuredContent?.url).toBe("string");
+    const link = new URL(result.structuredContent!.url);
+    const slot = new URL(env.url);
+    slot.port = "8082";
+    expect(link.origin + link.pathname + link.search).toBe(slot.origin + "/sign-in");
+    expect(link.hash.length).toBeGreaterThan(1);
+  },
+);
+
+readyAgentTest(
+  "returns the ready run's GraphQL result, filtered logs and mail through MCP",
+  async ({ env, slotAgent, runId }) => {
+    const result = { data: { me: { isOwner: false } } };
+    const logs = { entries: [], evicted: 2, nextBefore: null };
+    const mail = { mail: [], nextBefore: null };
+    const folder = join(env.dataDir, "agent-slot");
+    await writeFile(join(folder, "slot-credential"), "demo-slot", { mode: 0o600 });
+    const socket = await unixSocketControlTransport(join(folder, "readout.sock")).serve(
+      (req, res) => {
+        const { pathname, searchParams } = new URL(req.url!, env.url);
+        const path = `/v1/runs/${runId}`;
+        if (req.method === "POST" && pathname === path + "/graphql")
+          return res.end(JSON.stringify({ result }));
+        if (req.method === "GET" && searchParams.get("limit") === "1") {
+          if (pathname === path + "/logs" && searchParams.get("module") === "timeOff")
+            return res.end(JSON.stringify(logs));
+          if (pathname === path + "/mail") return res.end(JSON.stringify(mail));
+        }
+        res.writeHead(404).end();
+      },
+    );
+    onTestFinished(() => socket.close());
+
+    for (const [name, expected] of Object.entries({
+      sandbox_call: { result },
+      sandbox_logs: logs,
+      sandbox_mail: mail,
+    })) {
+      const response = await callMcpTool(env, slotAgent.accessToken, name, {
+        runId,
+        ...accessInputs[name],
+      });
+      const reply = (await response.json()) as { result: { structuredContent?: unknown } };
+      expect(reply.result.structuredContent, name).toEqual(expected);
+    }
+  },
+);
+
 async function sandboxTools(env: TestEnv, token: string) {
   const response = await callMcpMethod(env, token, "tools/list");
-  const { result } = (await response.json()) as { result: { tools: { name: string }[] } };
-  return result.tools
-    .map((tool) => tool.name)
-    .filter((name) => name.startsWith("sandbox_"))
-    .sort();
+  const { result } = (await response.json()) as {
+    result: { tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] };
+  };
+  return result.tools.filter(({ name }) => name.startsWith("sandbox_"));
 }

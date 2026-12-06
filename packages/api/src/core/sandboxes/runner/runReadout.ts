@@ -11,11 +11,13 @@ import {
   MAX_READOUT_PAGE_BYTES,
   readLogQuery,
   readMailQuery,
+  type SandboxSlot,
 } from "../domain";
 import { getJson } from "../helpers";
 import { bearerOf, sameSecret } from "../http";
 import type { StartedChild } from "./childLauncher";
 import { createLogBuffer, type LogBuffer } from "./logBuffer";
+import { relayGraphql, type GraphqlChild } from "./relayGraphql";
 import { listenOnSlotSocket } from "./slotFiles";
 
 /** The run a runner serves, as its readouts see it. */
@@ -25,7 +27,8 @@ export interface ReadoutRun {
   /** The child's own page of its run's mail; rejects when the child's answer is invalid or late. */
   readMail(query: MailQuery): Promise<MailPage>;
   /** Live's answer for the run's credential now; on `RUN_REVOKED` the runner ends the run. */
-  checkRun(): Promise<RunCheck>;
+  checkRun(signal?: AbortSignal): Promise<RunCheck>;
+  graphql?: GraphqlChild;
 }
 
 export type RunCheck = "RUN_READY" | "RUN_NOT_READY" | "RUN_REVOKED" | "LIVE_UNREACHABLE";
@@ -58,12 +61,16 @@ export async function startRunReadout({
 }): Promise<RunReadout> {
   let served: ReadoutRun | null = null;
   const server = createServer((request, response) => {
-    void answer(request, readSlotCredential, () => served, logger)
+    const closed = new AbortController();
+    response.once("close", () => closed.abort());
+    void answer(request, readSlotCredential, () => served, logger, closed.signal)
       .catch((error: unknown): Reply => {
         logger.error({ err: (error as Error).name }, "Sandbox readout failed");
         return { status: 500, body: {} };
       })
-      .then(({ status, body }) => reply(response, status, body));
+      .then(({ status, body }) => {
+        if (!closed.signal.aborted) reply(response, status, body);
+      });
   });
   await listenOnSlotSocket(server, socketPath, socketGroup);
   return {
@@ -87,19 +94,25 @@ export async function startRunReadout({
  * ends the run here at once when live refuses it.
  */
 export function readoutRunOf(
-  runId: string,
+  { id: runId, origin }: { id: string; origin: string | null },
   child: StartedChild,
   {
     childPort,
     readoutToken,
     askLive,
     revoke,
+    slot,
+    runSignal,
+    isReady,
   }: {
     childPort: number;
     readoutToken: string;
     /** `GET /v1/run` with the run's credential; null while live is unreachable. */
-    askLive: () => Promise<{ status: number; body: unknown } | null>;
+    askLive: (signal?: AbortSignal) => Promise<{ status: number; body: unknown } | null>;
     revoke: () => void;
+    slot: SandboxSlot;
+    runSignal: AbortSignal;
+    isReady: () => boolean;
   },
 ): ReadoutRun {
   const logs = createLogBuffer();
@@ -108,9 +121,18 @@ export function readoutRunOf(
   return {
     runId,
     logs,
+    graphql:
+      slot === "AGENT"
+        ? {
+            port: childPort,
+            origin: origin ?? `http://127.0.0.1:${childPort}`,
+            signal: runSignal,
+            isReady,
+          }
+        : undefined,
     readMail: (query) => readChildMail({ childPort, token: readoutToken }, query),
-    async checkRun() {
-      const response = await askLive();
+    async checkRun(signal) {
+      const response = await askLive(signal);
       if (response?.status === 401) {
         revoke();
         return "RUN_REVOKED";
@@ -145,7 +167,10 @@ const CHILD_MAIL_TIMEOUT_MS = 5_000;
 /** A full page plus room; the runner re-pages a valid reply larger than its own page. */
 const MAX_CHILD_REPLY_BYTES = MAX_READOUT_PAGE_BYTES + 64 * 1024;
 
-const ROUTE = /^\/v1\/runs\/([^/?]+)\/(logs|mail)(?:\?(.*))?$/;
+const ROUTES: Record<string, RegExp> = {
+  GET: /^\/v1\/runs\/([^/?]+)\/(logs|mail)(?:\?(.*))?$/,
+  POST: /^\/v1\/runs\/([^/?]+)\/(graphql)$/,
+};
 
 type Reply = { status: number; body: unknown };
 
@@ -154,15 +179,13 @@ async function answer(
   readSlotCredential: () => Promise<string>,
   servedRun: () => ReadoutRun | null,
   logger: Logger,
+  signal: AbortSignal,
 ): Promise<Reply> {
-  const match = request.method === "GET" ? ROUTE.exec(request.url ?? "") : null;
+  const method = request.method;
+  const match = (method === "GET" || method === "POST") && ROUTES[method]?.exec(request.url ?? "");
   if (!match) return { status: 404, body: {} };
-  const [, runId, route, query = ""] = match as unknown as [
-    string,
-    string,
-    "logs" | "mail",
-    string?,
-  ];
+  const [, runId, route, query = ""] = match;
+  if (!runId) return { status: 404, body: {} };
   const given = bearerOf(request);
   if (!given || !sameSecret(given, await readSlotCredential())) {
     logger.warn({ route, status: 401 }, "Sandbox readout refused");
@@ -170,6 +193,19 @@ async function answer(
   }
   const params = new URLSearchParams(query);
   const run = servedRun();
+  if (route === "graphql") {
+    if (run?.runId !== runId || !run.graphql) return { status: 404, body: {} };
+    const answer = await relayGraphql(request, {
+      run,
+      child: run.graphql,
+      isServed: () => servedRun() === run,
+      signal,
+    });
+    const outcome = { runId, status: answer.status };
+    if (answer.status === 200) logger.info(outcome, "Sandbox API call completed");
+    else logger.warn(outcome, "Sandbox API call did not return a result");
+    return answer;
+  }
   if (route === "logs") {
     const logQuery = readLogQuery(params);
     if (!logQuery) return { status: 400, body: {} };
@@ -184,7 +220,7 @@ async function answer(
     logger.warn({ runId }, "Sandbox mail readout failed");
     return { status: 502, body: {} };
   }
-  return checked(run, route, page, logger);
+  return checked(run, "mail", page, logger);
 }
 
 /** Sends `page` only if live still has the run, under its own credential, as ready. */
@@ -212,5 +248,7 @@ async function checked(
 }
 
 function reply(response: ServerResponse, status: number, body: unknown): void {
-  response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+  response
+    .writeHead(status, { "content-type": "application/json" })
+    .end(Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }

@@ -17,6 +17,7 @@ export interface ControlRequest {
   path: string;
   credential?: string;
   body?: unknown;
+  signal?: AbortSignal;
 }
 
 /** A control call live has not answered within this long counts as live unreachable, so a stalled live never holds up the runner. */
@@ -47,7 +48,7 @@ export function unixSocketControlTransport(socketPath: string): ControlTransport
           }),
       };
     },
-    send: ({ method, path, credential, body }) =>
+    send: ({ method, path, credential, body, signal }) =>
       new Promise((resolve, reject) => {
         const payload = body === undefined ? undefined : JSON.stringify(body);
         const call = request(
@@ -55,7 +56,8 @@ export function unixSocketControlTransport(socketPath: string): ControlTransport
             socketPath,
             method,
             path,
-            timeout: SEND_TIMEOUT_MS,
+            timeout: signal ? undefined : SEND_TIMEOUT_MS,
+            signal,
             headers: {
               ...(credential ? { authorization: `Bearer ${credential}` } : {}),
               ...(payload ? { "content-type": "application/json" } : {}),

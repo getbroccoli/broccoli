@@ -6,6 +6,7 @@ import {
   type LogPage,
   type LogQuery,
   MAX_LOG_LINE_BYTES,
+  sandboxLogModule,
   utf8Prefix,
 } from "../domain";
 
@@ -36,17 +37,20 @@ export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer
   const add = (stream: LogEntry["stream"], line: string, truncated: boolean) => {
     const text = line.endsWith("\r") ? line.slice(0, -1) : line;
     if (text === "") return;
-    entries.push({
+    const { level, moduleId } = metadataOf(text);
+    const entry = {
       seq: nextSeq++,
       at: clock().toISOString(),
       stream,
-      level: levelOf(text),
+      level,
       text,
       truncated,
-    });
-    bytes += chargeOf(text);
+    };
+    const buffered = { entry, moduleId };
+    entries.push(buffered);
+    bytes += chargeOf(buffered);
     while (entries.size() > MAX_LOG_ENTRIES || bytes > MAX_LOG_BUFFER_BYTES) {
-      bytes -= chargeOf(entries.shift().text);
+      bytes -= chargeOf(entries.shift());
       evicted++;
     }
   };
@@ -64,25 +68,25 @@ export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer
       partial.append(chunk.subarray(start));
     },
 
-    read({ minLevel, since, before, limit }) {
-      const matches = entries
-        .toArray()
-        .filter(
-          (entry) =>
-            (before === null || entry.seq < before) &&
-            (since === null || entry.at >= since.toISOString()) &&
-            atLeast(entry.level, minLevel),
-        );
-      const newest = matches.slice(-limit).reverse();
+    read({ minLevel, since, before, limit, module }) {
+      const sinceIso = since?.toISOString();
+      const newest: LogEntry[] = [];
+      for (const { entry, moduleId } of entries.newestBefore(before)) {
+        if (sinceIso !== undefined && entry.at < sinceIso) continue;
+        if (module !== undefined && moduleId !== module) continue;
+        if (!atLeast(entry.level, minLevel)) continue;
+        newest.push(entry);
+        if (newest.length > limit) break;
+      }
       const page = newest.slice(
         0,
-        itemsThatFit(newest, { entries: [], evicted, nextBefore: null }),
+        itemsThatFit(newest.slice(0, limit), { entries: [], evicted, nextBefore: null }),
       );
       const oldestSent = page.at(-1);
       return {
         entries: page.reverse(),
         evicted,
-        nextBefore: oldestSent && matches[0]!.seq < oldestSent.seq ? oldestSent.seq : null,
+        nextBefore: oldestSent && page.length < newest.length ? oldestSent.seq : null,
       };
     },
   };
@@ -120,29 +124,41 @@ function newPartial() {
  * The entries in arrival order, in a ring of `MAX_LOG_ENTRIES` slots: evicting the oldest is O(1),
  * where `Array.shift` copies every kept entry once the buffer is full.
  */
+interface BufferedLog {
+  entry: LogEntry;
+  moduleId: string | null;
+}
+
 function entryQueue() {
-  const slots = new Array<LogEntry | undefined>(MAX_LOG_ENTRIES + 1);
+  const slots = new Array<BufferedLog | undefined>(MAX_LOG_ENTRIES + 1);
   let head = 0;
   let count = 0;
   return {
     size: () => count,
-    push(entry: LogEntry) {
+    push(entry: BufferedLog) {
       slots[(head + count) % slots.length] = entry;
       count++;
     },
-    shift(): LogEntry {
+    shift(): BufferedLog {
       const oldest = slots[head]!;
       slots[head] = undefined;
       head = (head + 1) % slots.length;
       count--;
       return oldest;
     },
-    toArray: () => Array.from({ length: count }, (_, i) => slots[(head + i) % slots.length]!),
+    *newestBefore(before: number | null): IterableIterator<BufferedLog> {
+      const oldest = slots[head];
+      if (!oldest) return;
+      const end = before === null ? count : Math.min(count, before - oldest.entry.seq);
+      for (let i = end - 1; i >= 0; i--) yield slots[(head + i) % slots.length]!;
+    },
   };
 }
 
-function chargeOf(text: string): number {
-  return Buffer.byteLength(text, "utf8") + LOG_ENTRY_OVERHEAD_BYTES;
+function chargeOf({ entry, moduleId }: BufferedLog): number {
+  return (
+    Buffer.byteLength(entry.text) + Buffer.byteLength(moduleId ?? "") + LOG_ENTRY_OVERHEAD_BYTES
+  );
 }
 
 const LABELS_BY_NUMBER = new Map<number, LogLevelLabel>(
@@ -153,15 +169,24 @@ const LABELS_BY_NUMBER = new Map<number, LogLevelLabel>(
  * Pino's label when the line is a JSON object with a known numeric level. A line cut at the bound
  * is no longer JSON, so Pino's leading `{"level":<n>` still names its level.
  */
-function levelOf(text: string): LogLevelLabel | null {
-  if (!text.startsWith("{")) return null;
+function metadataOf(text: string): { level: LogLevelLabel | null; moduleId: string | null } {
+  if (!text.trimStart().startsWith("{")) return { level: null, moduleId: null };
   try {
-    const parsed: unknown = JSON.parse(text);
-    const level = (parsed as { level?: unknown } | null)?.level;
-    return typeof level === "number" ? (LABELS_BY_NUMBER.get(level) ?? null) : null;
+    const { level, moduleId } = JSON.parse(text) as { level?: unknown; moduleId?: unknown };
+    const module = typeof moduleId === "string" ? sandboxLogModule.safeParse(moduleId) : null;
+    return {
+      level:
+        text.startsWith("{") && typeof level === "number"
+          ? (LABELS_BY_NUMBER.get(level) ?? null)
+          : null,
+      moduleId: module?.success ? module.data : null,
+    };
   } catch {
     const leading = PINO_LEVEL_PREFIX.exec(text);
-    return leading ? (LABELS_BY_NUMBER.get(Number(leading[1])) ?? null) : null;
+    return {
+      level: leading ? (LABELS_BY_NUMBER.get(Number(leading[1])) ?? null) : null,
+      moduleId: null,
+    };
   }
 }
 

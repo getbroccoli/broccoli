@@ -27,6 +27,7 @@ export {
 export { earlierRunCookieExpiries, sandboxCookiePrefix } from "./sandboxCookies";
 export { inertText } from "./inertText";
 export {
+  DEFAULT_LOG_ENTRIES_PER_READ,
   fitMailPage,
   itemsThatFit,
   LOG_LEVELS,
@@ -43,11 +44,26 @@ export {
   MAX_LOG_LINE_BYTES,
   MAX_MAILS_PER_READ,
   MAX_READOUT_PAGE_BYTES,
+  MAX_READOUT_RESPONSE_BYTES,
   readLogQuery,
   readMailCursor,
   readMailQuery,
+  sandboxLogLevel,
+  sandboxLogModule,
+  sandboxMailCursor,
   utf8Prefix,
 } from "./sandboxReadout";
+export {
+  graphqlOperation,
+  graphqlRelayRequest,
+  graphqlRelayReply,
+  MAX_GRAPHQL_RELAY_REQUEST_BYTES,
+  READOUT_TIMEOUT_MS,
+  requireRelayTime,
+  sandboxApiUnavailable,
+  SANDBOX_PERSON_REFUSED_STATUS,
+} from "./sandboxGraphql";
+export type { GraphqlDeadline, GraphqlOperation, GraphqlRelayReply } from "./sandboxGraphql";
 export {
   buildDigest,
   runOrigin,
@@ -68,6 +84,7 @@ export {
 export {
   MAX_SANDBOX_TICKET_LENGTH,
   readSandboxTicket,
+  sandboxPersonName,
   SANDBOX_TICKET_LIFETIME_MS,
   signSandboxTicket,
 } from "./sandboxTicket";

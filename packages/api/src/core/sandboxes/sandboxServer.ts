@@ -4,7 +4,7 @@ import type { Orm, Transact } from "@broccoli/sdk/db";
 
 import { createBetterAuth, type DeploymentServer, fixedAuth } from "../auth";
 import type { SandboxDeployment } from "../env";
-import { sandboxSignInPlugin } from "./betterAuth";
+import { sandboxSignInPlugin, type SandboxSignInOptions } from "./betterAuth";
 import { capturedMailRepository } from "./db";
 import { childMailReadout } from "./http";
 import { sandboxCookiePrefix } from "./domain";
@@ -21,6 +21,7 @@ export interface SandboxServerOptions {
   /** The modules' sign-in endpoints. */
   plugins: BetterAuthPlugin[];
   clock: () => Date;
+  findSampleUserId: SandboxSignInOptions["findSampleUserId"];
 }
 
 /**
@@ -35,6 +36,7 @@ export function sandboxServer({
   sandboxKey,
   plugins,
   clock,
+  findSampleUserId,
   ...options
 }: SandboxServerOptions): DeploymentServer {
   return {
@@ -46,7 +48,13 @@ export function sandboxServer({
         cookiePrefix: sandboxCookiePrefix(slot, runId, publicUrl !== undefined),
         strictHostCookies: publicUrl !== undefined,
         plugins: [
-          sandboxSignInPlugin({ transact, run: { sandboxId, runId }, sandboxKey, clock }),
+          sandboxSignInPlugin({
+            transact,
+            run: { sandboxId, runId },
+            sandboxKey,
+            clock,
+            findSampleUserId,
+          }),
           ...plugins,
         ],
       }),

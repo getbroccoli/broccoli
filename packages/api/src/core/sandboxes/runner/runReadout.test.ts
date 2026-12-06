@@ -2,11 +2,15 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { text } from "node:stream/consumers";
 import { expect, it, onTestFinished } from "vitest";
-import { createLogger } from "#test/support";
+import { createLogger, startSimpleHttpServer, unixSocketControlTransport } from "#test/support";
 import { unixSocketReadoutTransport } from "../adapters";
 import { createLogBuffer } from "./logBuffer";
-import { startRunReadout, type ReadoutRun } from "./runReadout";
+import { startRunReadout, type ReadoutRun, type RunCheck } from "./runReadout";
+
+const slotCredential = "test-slot-credential";
+const identityQuery = "{ me { isOwner } }";
 
 it("replaces a stale readout socket with a group-readable listener", async () => {
   const { socketPath, client, run } = await readout();
@@ -42,6 +46,56 @@ it("reports an unavailable child mail page", async () => {
     readMail: () => Promise.reject(new Error("Child socket closed")),
   });
   expect(await client.get(`/v1/runs/${run.runId}/mail`)).toEqual({ status: 502, body: {} });
+});
+
+it.each([
+  ["RUN_REVOKED", 404],
+  ["LIVE_UNREACHABLE", 503],
+] as const)(
+  "refuses GraphQL before either child request when live reports %s",
+  async (state, status) => {
+    const { call, forwards } = await graphqlReadout(() => state);
+    expect((await call()).status).toBe(status);
+    expect(forwards).toEqual([]);
+  },
+);
+
+it("withholds the GraphQL operation when the run ends during sign-in", async () => {
+  const { call, forwards } = await graphqlReadout((signIns) =>
+    signIns ? "RUN_REVOKED" : "RUN_READY",
+  );
+  expect((await call()).status).toBe(404);
+  expect(forwards).toEqual(["POST /api/auth/sandbox/sign-in"]);
+});
+
+it("returns the child's identity result for a ready run", async () => {
+  const { call, forwards } = await graphqlReadout(() => "RUN_READY");
+  expect(await call()).toEqual({
+    status: 200,
+    body: { result: { data: { me: { isOwner: false } } } },
+  });
+  expect(forwards).toEqual(["POST /api/auth/sandbox/sign-in", "POST /api/graphql"]);
+});
+
+it("refuses a locally unready child even when live reports the run ready", async () => {
+  const { call, forwards } = await graphqlReadout(
+    () => "RUN_READY",
+    () => false,
+  );
+  const reply = await call();
+  expect({ status: reply.status, forwards }).toEqual({ status: 404, forwards: [] });
+});
+
+it("withholds GraphQL when the child becomes locally unready during sign-in", async () => {
+  const { call, forwards } = await graphqlReadout(
+    () => "RUN_READY",
+    (requests) => requests === 0,
+  );
+  const reply = await call();
+  expect({ status: reply.status, forwards }).toEqual({
+    status: 404,
+    forwards: ["POST /api/auth/sandbox/sign-in"],
+  });
 });
 
 it.each([
@@ -109,7 +163,7 @@ async function readout(overrides: Partial<ReadoutRun> = {}) {
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
   const socketPath = join(folder, "readout.sock");
   await writeFile(socketPath, "");
-  const readSlotCredential = () => Promise.resolve("test-slot-credential");
+  const readSlotCredential = () => Promise.resolve(slotCredential);
   const socket = await startRunReadout({
     socketPath,
     readSlotCredential,
@@ -125,4 +179,57 @@ async function readout(overrides: Partial<ReadoutRun> = {}) {
   };
   socket.serve(run);
   return { run, socketPath, client: unixSocketReadoutTransport(socketPath, readSlotCredential) };
+}
+
+async function graphqlReadout(
+  stateAfter: (childRequests: number) => RunCheck,
+  childReady: (childRequests: number) => boolean = () => true,
+) {
+  const runId = randomUUID();
+  const cookie = `broccoli-sandbox-agent-${runId}.session_token=demo`;
+  const forwards: string[] = [];
+  const child = await startSimpleHttpServer((req, res) => {
+    forwards.push(`${req.method} ${req.url}`);
+    void text(req)
+      .then((body) => {
+        const { ticket, query } = JSON.parse(body) as { ticket?: string; query?: string };
+        if (req.url === "/api/auth/sandbox/sign-in" && ticket === "demo-ticket") {
+          res.writeHead(303, { location: "/", "set-cookie": cookie + "; Path=/; HttpOnly" }).end();
+        } else if (
+          req.url === "/api/graphql" &&
+          req.headers.cookie === cookie &&
+          query === identityQuery
+        ) {
+          res
+            .writeHead(200, { "content-type": "application/json" })
+            .end(JSON.stringify({ data: { me: { isOwner: false } } }));
+        } else {
+          res.writeHead(404).end();
+        }
+      })
+      .catch(() => res.writeHead(400).end());
+  });
+  onTestFinished(() => child.stop());
+  const graphql = {
+    port: Number(new URL(child.url).port),
+    origin: "http://localhost:8082",
+    signal: new AbortController().signal,
+    isReady: () => childReady(forwards.length),
+  };
+  const { socketPath } = await readout({
+    runId,
+    graphql,
+    checkRun: () => Promise.resolve(stateAfter(forwards.length)),
+  });
+  const client = unixSocketControlTransport(socketPath);
+  return {
+    forwards,
+    call: () =>
+      client.send({
+        method: "POST",
+        path: `/v1/runs/${runId}/graphql`,
+        credential: slotCredential,
+        body: { ticket: "demo-ticket", query: identityQuery, deadlineAt: Date.now() + 20_000 },
+      }),
+  };
 }

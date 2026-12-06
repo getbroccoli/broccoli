@@ -4,7 +4,7 @@ import { runWithAdapter } from "@better-auth/core/context";
 import type { BetterAuthPlugin } from "better-auth";
 import { setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
-import { ormOf, type Transact } from "@broccoli/sdk/db";
+import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
 
 import { authDatabase, managedTicketRepository } from "../../auth";
 import { readSandboxTicket, type SandboxTicket } from "../domain";
@@ -19,6 +19,7 @@ export interface SandboxSignInOptions {
   /** The sandbox key, which signs its tickets. */
   sandboxKey: string;
   clock: () => Date;
+  findSampleUserId?: (tx: Tx, name: string) => Promise<string | null>;
 }
 
 /** A ticket that may not sign in here: wrong run, missing user, used before or expired. */
@@ -66,7 +67,7 @@ export function sandboxSignInPlugin(options: SandboxSignInOptions) {
 function signIn(
   ctx: GenericEndpointContext,
   ticket: SandboxTicket,
-  { transact, run, clock }: SandboxSignInOptions,
+  { transact, run, clock, findSampleUserId }: SandboxSignInOptions,
 ) {
   if (ticket.sandboxId !== run.sandboxId || ticket.runId !== run.runId) {
     throw new TicketRefusedError();
@@ -74,7 +75,11 @@ function signIn(
   const { internalAdapter, options } = ctx.context;
   return transact((tx) =>
     runWithAdapter(authDatabase(ormOf(tx))(options), async () => {
-      const user = await internalAdapter.findUserById(ticket.userId);
+      const userId =
+        ticket.personName === undefined
+          ? ticket.userId
+          : await findSampleUserId?.(tx, ticket.personName);
+      const user = userId ? await internalAdapter.findUserById(userId) : null;
       const tickets = managedTicketRepository(tx);
       if (!user || !(await tickets.consume(ticket.jti, ticket.expiresAt))) {
         throw new TicketRefusedError();

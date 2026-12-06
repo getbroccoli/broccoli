@@ -25,7 +25,7 @@ import type {
   PrepareLauncher,
   SandboxDatabases,
 } from "../ports";
-import { createSandboxAccess } from "./sandboxAccess";
+import { createSandboxAccess, type SandboxAccess } from "./sandboxAccess";
 import {
   createSandboxOverview,
   type SandboxOverview,
@@ -34,6 +34,7 @@ import {
 } from "./sandboxOverview";
 import { type BuildPackageEntry, createSandboxBuilds } from "./sandboxBuilds";
 import { createSandboxPreparation } from "./sandboxPreparation";
+import { checkReadoutRun, requireReadyReadoutRun } from "./sandboxReadoutService";
 import { createRunEnding } from "./sandboxRunEnding";
 import { readSandboxSecrets } from "./sandboxSecrets";
 import { createSandboxStarts, type SandboxStarts } from "./sandboxStarts";
@@ -98,6 +99,18 @@ export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOve
   openTicket(
     ctx: SecurityContext,
     input: { sandboxId: string },
+    liveOrigin: () => Promise<string>,
+  ): Promise<{ url: string }>;
+  /** Signs a sample-person ticket for the caller's exact ready agent run. */
+  sampleTicket: (
+    ctx: SecurityContext,
+    input: { runId: string; personName: string },
+    checkDeadline?: () => void,
+  ) => Promise<{ runId: string; ticket: string }>;
+  /** The sample ticket as a one-time browser link on the run's origin. */
+  openSampleTicket(
+    ctx: SecurityContext,
+    input: { runId: string; personName: string },
     liveOrigin: () => Promise<string>,
   ): Promise<{ url: string }>;
   /** Ends the run unless it has ended; ending an ended run does nothing. */
@@ -183,6 +196,8 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     composedSlots: runners.composed,
     listPackages,
   };
+  const sampleTicket: SandboxService["sampleTicket"] = (ctx, input, checkDeadline) =>
+    issueSampleTicket(ctx, input, { orm, access, secretBox, clock }, checkDeadline);
 
   return {
     ...createSandboxStarts(live),
@@ -256,9 +271,20 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
         readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
         clock(),
       );
-      return {
-        url: `${runOrigin({ id: run.id, slot: run.slot }, await liveOrigin(), runUrls[run.slot])}/sign-in#${ticket}`,
-      };
+      return ticketUrl(ticket, run, await liveOrigin(), runUrls[run.slot]);
+    },
+
+    sampleTicket,
+    async openSampleTicket(ctx, input, liveOrigin) {
+      const { ticket, runId } = await sampleTicket(ctx, input);
+      const link = ticketUrl(
+        ticket,
+        { id: runId, slot: "AGENT" },
+        await liveOrigin(),
+        runUrls.AGENT,
+      );
+      await checkReadoutRun(orm, runId);
+      return link;
     },
 
     async end(ctx, { runId, reason }) {
@@ -267,7 +293,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     },
 
     async readRun(ctx, runId, liveOrigin) {
-      const run = await access.requireRun(ctx, runId, "READ_RUN");
+      const { run } = await access.requireRun(ctx, runId, "READ_RUN");
       return {
         state: run.state,
         endReason: run.endReason,
@@ -285,6 +311,39 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       await preparation.endLogin(sandboxId);
     },
   };
+}
+
+async function issueSampleTicket(
+  ctx: SecurityContext,
+  { runId, personName }: { runId: string; personName: string },
+  dependencies: Pick<SandboxServiceDependencies, "orm" | "secretBox"> & {
+    access: SandboxAccess;
+    clock: () => Date;
+  },
+  checkDeadline?: () => void,
+): Promise<{ runId: string; ticket: string }> {
+  const { orm, access, secretBox, clock } = dependencies;
+  const { run, sandbox } = await access.requireAgentDemoRun(ctx, runId, checkDeadline);
+  requireReadyReadoutRun(run);
+  checkDeadline?.();
+  await sandboxRepository(orm).touch(sandbox.id, clock());
+  checkDeadline?.();
+  const ticket = signSandboxTicket(
+    { sandboxId: sandbox.id, runId: run.id, personName },
+    readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
+    clock(),
+  );
+  return { runId: run.id, ticket };
+}
+
+function ticketUrl(
+  ticket: string,
+  run: { id: string; slot: SandboxSlot },
+  liveOrigin: string,
+  runUrl: string | undefined,
+) {
+  const origin = runOrigin(run, liveOrigin, runUrl);
+  return { url: `${origin}/sign-in#${ticket}` };
 }
 
 function notFound(): ApplicationError {

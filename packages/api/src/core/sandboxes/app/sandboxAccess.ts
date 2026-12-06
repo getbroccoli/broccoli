@@ -20,7 +20,18 @@ export interface SandboxAccess {
     action: SandboxAction,
   ): Promise<StoredSandbox>;
   /** The run once the caller may take `action` on it; the system may act on any run. */
-  requireRun(ctx: SecurityContext, runId: string, action: SandboxAction): Promise<StoredSandboxRun>;
+  requireRun(
+    ctx: SecurityContext,
+    runId: string,
+    action: SandboxAction,
+    checkDeadline?: () => void,
+  ): Promise<{ run: StoredSandboxRun; sandbox: StoredSandbox }>;
+  /** The caller's exact agent run with demo data. */
+  requireAgentDemoRun(
+    ctx: SecurityContext,
+    runId: string,
+    checkDeadline?: () => void,
+  ): Promise<{ run: StoredSandboxRun; sandbox: StoredSandbox }>;
   /** Who the sandbox and its live run belong to, for `requireSandboxAction`. */
   ownershipOf(
     db: Orm | Tx,
@@ -45,22 +56,31 @@ export function createSandboxAccess(orm: Orm): SandboxAccess {
       return sandbox;
     },
 
-    async requireRun(ctx, runId, action) {
+    async requireRun(ctx, runId, action, checkDeadline) {
       requireSandboxCaller(ctx);
       const runs = sandboxRepository(orm);
+      checkDeadline?.();
       const run = await runs.findRun(runId);
+      checkDeadline?.();
       const sandbox = run && (await runs.find(run.sandboxId));
+      checkDeadline?.();
       if (!run || !sandbox) throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
       // The run itself counts as the live run: an agent acts only on runs its connection started.
       if (!ctx.isSystem) {
-        requireSandboxAction(
-          ctx,
-          await access.ownershipOf(orm, sandbox, run),
-          action,
-          RUN_NOT_FOUND,
-        );
+        const ownership = await access.ownershipOf(orm, sandbox, run);
+        checkDeadline?.();
+        requireSandboxAction(ctx, ownership, action, RUN_NOT_FOUND);
       }
-      return run;
+      return { run, sandbox };
+    },
+
+    async requireAgentDemoRun(ctx, runId, checkDeadline) {
+      if (!ctx.agentConnection) throw new ApplicationError("FORBIDDEN", "Connect an agent first.");
+      const { run, sandbox } = await access.requireRun(ctx, runId, "READ_RUN", checkDeadline);
+      if (run.slot !== "AGENT" || sandbox.startingData !== "DEMO_DATA") {
+        throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
+      }
+      return { run, sandbox };
     },
 
     async ownershipOf(db, sandbox, liveRun) {

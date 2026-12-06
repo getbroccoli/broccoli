@@ -98,6 +98,18 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
 - [ ] Another agent connection of the same owner sees none of these sandboxes in `sandbox_status`, and its calls with their ids answer "This sandbox doesn't exist."
 
+## Agent sign-in, API, logs and mail
+
+Use the live MCP connection with write access and a ready agent run with demo data. Get its run ID from `sandbox_status` and use the same ID for all four tools.
+
+- [ ] `sandbox_sign_in_as` for Daniel Okafor opens a one-time link in a separate sandbox browser profile. At desktop and phone sizes, check his name in the open profile menu and check the sandbox banner. The desktop profile button shows his job title. Keep the link and its fragment out of evidence.
+- [ ] `sandbox_call` as Sophie Turner runs `query SandboxIdentity { me { isOwner employee { id firstName lastName managerId } } }`. It shows Sophie as an employee and her manager ID agrees with Daniel's employee ID. The browser still shows Daniel.
+- [ ] As Sophie, request Annual leave in the active period through the sandbox API. Find the resulting task in Daniel's browser and approve it.
+- [ ] `sandbox_mail` shows the captured task notification. `sandbox_logs` includes the matching job output with the mail's ID as `messageId`. Mail stays in capture.
+- [ ] If a module has at least two log entries carrying its exact ID, read its logs with `limit: 1` and follow `nextBefore` with that same module filter. Find core notifications in the unfiltered readout.
+- [ ] Stop the sandbox from its starting connection with `sandbox_stop` and its sandbox ID. Calls to the four tools with the ended run ID return a conflict.
+- [ ] Start another demo run. Connect a second agent for the same owner and confirm that all four tools return `NOT_FOUND` with the first connection's new run ID.
+
 ## End and clean up
 
 - [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; once it is ready again, reloading the signed-in sandbox tab lands on its `/login`, `mail` still lists the run's emails and `logs` starts with the new child's lines.

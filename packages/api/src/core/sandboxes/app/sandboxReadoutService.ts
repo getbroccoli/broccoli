@@ -1,3 +1,4 @@
+import { addAbortListener } from "node:events";
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
@@ -7,6 +8,10 @@ import type { z } from "zod";
 import { sandboxRepository, type StoredSandboxRun } from "../db";
 import {
   type CapturedMail,
+  type GraphqlDeadline,
+  type GraphqlOperation,
+  type GraphqlRelayReply,
+  graphqlRelayReply,
   inertText,
   LOG_LEVELS,
   type LogEntry,
@@ -14,28 +19,44 @@ import {
   logPageSchema,
   type LogQuery,
   logQueryParams,
+  MAX_GRAPHQL_RELAY_REQUEST_BYTES,
   type MailPage,
   mailPageAfter,
   type MailQuery,
   mailQueryParams,
   MAX_LOG_ENTRIES_PER_READ,
   MAX_MAILS_PER_READ,
+  READOUT_TIMEOUT_MS,
   readMailCursor,
+  requireRelayTime,
+  requireSandboxCaller,
+  sandboxApiUnavailable,
+  sandboxLogModule,
+  SANDBOX_PERSON_REFUSED_STATUS,
 } from "../domain";
 import type { ReadoutTransport, SlotReadouts } from "../ports";
+import { RUN_NOT_FOUND } from "./sandboxAccess";
+import type { SandboxService } from "./sandboxService";
 
 /**
- * Live's reads of a ready run's logs and captured mail, through its slot's runner, for a caller
- * who may develop modules: an agent only through the connection that started the run, a person
- * acting as themselves only as its starter or the owner. Control characters are removed, but the
- * text stays untrusted sandbox output that callers show literally, never render as HTML or Markdown.
+ * A ready run's logs, captured mail and sample-person API through its trusted runner.
+ * Readout text has control characters removed and stays untrusted.
  */
 export interface SandboxReadoutService {
   /** The run's newest log entries matching the query, oldest first. */
   readLogs(ctx: SecurityContext, input: { runId: string } & LogQuery): Promise<LogPage>;
   /** The run's captured mail, newest first. */
   readMail(ctx: SecurityContext, input: { runId: string } & MailQuery): Promise<MailPage>;
+  /** One operation as a sample person, while the caller's exact agent run is ready. */
+  callGraphql(
+    ctx: SecurityContext,
+    input: SampleGraphqlCall,
+    issueTicket: SandboxService["sampleTicket"],
+    callerSignal?: AbortSignal,
+  ): Promise<GraphqlRelayReply>;
 }
+
+type SampleGraphqlCall = { runId: string; personName: string } & GraphqlOperation;
 
 /** Why a readout refused a run the caller may read. */
 export const SANDBOX_READOUT_REFUSALS = [
@@ -75,11 +96,11 @@ export function createSandboxReadoutService({
     schema: z.ZodType<Page>,
   ): Promise<Page> => {
     const { run, transport } = await readableRun(ctx, runId, { orm, readouts });
+    if (ctx.agentConnection) await sandboxRepository(orm).touch(run.sandboxId, new Date());
     const reply = await transport.get(`/v1/runs/${run.id}/${path}`).catch(() => null);
     // Rechecked once the runner answered: a run whose end has committed by now releases no page,
     // and a failed read says the run ended rather than blaming the slot.
-    const now = await sandboxRepository(orm).findRun(run.id);
-    if (!now || now.endedAt || now.state !== "READY") throw new SandboxReadoutRefused("RUN_ENDED");
+    await checkReadoutRun(orm, run.id);
     const page = reply?.status === 200 ? schema.safeParse(reply.body) : null;
     if (!page?.success) {
       const refusal = reply?.status === 404 ? "RUN_NOT_SERVED" : "SLOT_UNREACHABLE";
@@ -101,6 +122,9 @@ export function createSandboxReadoutService({
       }
       if (query.minLevel !== null && !Object.hasOwn(LOG_LEVELS, query.minLevel)) {
         throw invalidInput([{ field: "minLevel", code: "invalid" }]);
+      }
+      if (query.module !== undefined && !sandboxLogModule.safeParse(query.module).success) {
+        throw invalidInput([{ field: "module", code: "invalid" }]);
       }
       const page = await readPage(
         ctx,
@@ -125,7 +149,99 @@ export function createSandboxReadoutService({
       );
       return { ...page, mail: page.mail.map(inertMail) };
     },
+
+    async callGraphql(ctx, input, issueTicket, callerSignal) {
+      requireSandboxCaller(ctx);
+      if (!ctx.agentConnection) throw new ApplicationError("FORBIDDEN", "Connect an agent first.");
+      const deadlineAt = Date.now() + READOUT_TIMEOUT_MS;
+      const timeout = AbortSignal.timeout(Math.max(0, deadlineAt - Date.now()));
+      const signal = callerSignal ? AbortSignal.any([timeout, callerSignal]) : timeout;
+      const deadline = { deadlineAt, signal };
+      const expired = Promise.withResolvers<never>();
+      const onExpiry = addAbortListener(signal, () => expired.reject(sandboxApiUnavailable()));
+      try {
+        return await Promise.race([
+          relayOperation(ctx, input, { orm, readouts, issueTicket, deadline }),
+          expired.promise,
+        ]);
+      } catch (error) {
+        if (error instanceof ApplicationError) {
+          logger.warn(
+            { runId: input.runId, reason: error.code },
+            "Sandbox API call did not return a result",
+          );
+        }
+        throw error;
+      } finally {
+        onExpiry[Symbol.dispose]();
+      }
+    },
   };
+}
+
+/** A run known to the caller but no longer ready has a specific readout refusal. */
+export function requireReadyReadoutRun(run: StoredSandboxRun): void {
+  if (run.endedAt) throw new SandboxReadoutRefused("RUN_ENDED");
+  if (run.state !== "READY") throw new SandboxReadoutRefused("RUN_NOT_READY");
+}
+
+/** Recheck the exact run after an awaited read or exchange. */
+export async function checkReadoutRun(
+  orm: Orm,
+  runId: string,
+  checkDeadline?: () => void,
+): Promise<void> {
+  checkDeadline?.();
+  const now = await sandboxRepository(orm).findRun(runId);
+  checkDeadline?.();
+  if (!now || now.endedAt || now.state !== "READY") throw new SandboxReadoutRefused("RUN_ENDED");
+}
+
+async function relayOperation(
+  ctx: SecurityContext,
+  { runId, personName, ...operation }: SampleGraphqlCall,
+  {
+    orm,
+    readouts,
+    issueTicket,
+    deadline,
+  }: {
+    orm: Orm;
+    readouts: SlotReadouts;
+    issueTicket: SandboxService["sampleTicket"];
+    deadline: GraphqlDeadline;
+  },
+): Promise<GraphqlRelayReply> {
+  const checkDeadline = () => requireRelayTime(deadline);
+  checkDeadline();
+  const issued = await issueTicket(ctx, { runId, personName }, checkDeadline);
+  checkDeadline();
+  const transport = readouts.transportFor("AGENT");
+  if (!transport?.postGraphql) throw sandboxApiUnavailable();
+  const payload = JSON.stringify({
+    ...operation,
+    ticket: issued.ticket,
+    deadlineAt: deadline.deadlineAt,
+  });
+  checkDeadline();
+  if (Buffer.byteLength(payload) > MAX_GRAPHQL_RELAY_REQUEST_BYTES) {
+    throw new ApplicationError(
+      "INVALID_INPUT",
+      "Sandbox API request is too large. Reduce the query or variables.",
+    );
+  }
+  const reply = await transport.postGraphql(issued.runId, payload, deadline).catch(() => null);
+  await checkReadoutRun(orm, issued.runId, checkDeadline).catch((error: unknown) => {
+    throw error instanceof ApplicationError ? error : sandboxApiUnavailable();
+  });
+  if (reply?.status === 404) throw new SandboxReadoutRefused("RUN_NOT_SERVED");
+  if (reply?.status === SANDBOX_PERSON_REFUSED_STATUS) {
+    throw new ApplicationError("NOT_FOUND", "Sandbox person is unavailable.");
+  }
+  const parsed = reply?.status === 200 ? graphqlRelayReply.safeParse(reply.body) : null;
+  checkDeadline();
+  if (!parsed?.success) throw sandboxApiUnavailable();
+  return parsed.data;
 }
 
 const REFUSALS: Record<SandboxReadoutRefusal, [ApplicationError["code"], string]> = {
@@ -158,19 +274,25 @@ async function readableRun(
   { orm, readouts }: { orm: Orm; readouts: SlotReadouts },
 ): Promise<{ run: StoredSandboxRun; transport: ReadoutTransport }> {
   // A malformed id would fail Postgres's uuid cast; it names no run either.
-  const run = UUID.test(runId) ? await sandboxRepository(orm).findRun(runId) : null;
+  if (!UUID.test(runId)) throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
+  const repository = sandboxRepository(orm);
+  const run = await repository.findRun(runId);
   const transport = run ? readouts.transportFor(run.slot) : null;
   if (!run || !transport || !isBoundTo(ctx, run)) {
-    throw new ApplicationError("NOT_FOUND", "This sandbox run doesn't exist.");
+    throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
   }
-  if (run.endedAt) throw new SandboxReadoutRefused("RUN_ENDED");
-  if (run.state !== "READY") throw new SandboxReadoutRefused("RUN_NOT_READY");
+  if (ctx.agentConnection && (await repository.find(run.sandboxId))?.startingData !== "DEMO_DATA") {
+    throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
+  }
+  requireReadyReadoutRun(run);
   return { run, transport };
 }
 
 /** An agent reads only the runs its own connection started; a person, theirs or, as owner, any. */
 function isBoundTo(ctx: SecurityContext, run: StoredSandboxRun): boolean {
-  if (ctx.agentConnection) return run.viaAgentConnection === ctx.agentConnection.id;
+  if (ctx.agentConnection) {
+    return run.slot === "AGENT" && run.viaAgentConnection === ctx.agentConnection.id;
+  }
   return ctx.user !== null && (ctx.user.userId === run.startedBy || ctx.user.isOwner);
 }
 

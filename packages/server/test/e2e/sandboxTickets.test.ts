@@ -146,6 +146,66 @@ sandboxTest("a people-slot ticket signs the owner in to the people sandbox", asy
   });
 });
 
+test.for([
+  ["Daniel", "Okafor"],
+  ["Sophie", "Turner"],
+])("a sample name signs in as %s %s", async ([firstName, lastName], { prepared, live }) => {
+  const host = await sandboxHost(live, prepared);
+  const ticket = signSandboxTicket(
+    {
+      sandboxId: prepared.sandboxId,
+      runId: prepared.runId,
+      personName: `${firstName} ${lastName}`,
+    },
+    host.sandboxKey,
+    new Date(),
+  );
+  const response = await sandboxSignIn(host.url, ticket);
+  expect(response.status).toBe(303);
+  expect(
+    await sandboxGraphql(
+      host.url,
+      "{ me { isOwner employee { firstName lastName } } }",
+      sessionCookie(response, prepared.runId),
+    ),
+  ).toEqual({
+    data: { me: { isOwner: false, employee: { firstName, lastName } } },
+  });
+});
+
+test.for(["Missing Person", "sophie turner", "Oliver Bennett"])(
+  "refuses the ineligible sample name %s",
+  async (personName, { prepared, live }) => {
+    const host = await sandboxHost(live, prepared);
+    const ticket = signSandboxTicket(
+      { sandboxId: prepared.sandboxId, runId: prepared.runId, personName },
+      host.sandboxKey,
+      new Date(),
+    );
+    await expectRefusal(host, ticket);
+  },
+);
+
+test("refuses a sample name that became ambiguous before redemption", async ({
+  prepared,
+  live,
+}) => {
+  const host = await sandboxHost(live, prepared);
+  const personName = "Daniel Okafor";
+  const ticket = signSandboxTicket(
+    { sandboxId: prepared.sandboxId, runId: prepared.runId, personName },
+    host.sandboxKey,
+    new Date(),
+  );
+  const renamed = await sandboxRows(
+    host.databaseUrl,
+    'update "user" set name = $1 where name = $2 returning name',
+    [personName, "Sophie Turner"],
+  );
+  expect(renamed).toEqual([{ name: personName }]);
+  await expectRefusal(host, ticket);
+});
+
 function sessionCookie(response: Response, runId: string) {
   const cookie = response.headers
     .getSetCookie()
