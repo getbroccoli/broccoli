@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { open, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Logger } from "@broccoli/sdk";
 
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, type JournalCount, MigrationFailed } from "../../db";
 import { reportedMigrations, type ReportedMigrations, type SandboxRunFailure } from "../domain";
@@ -13,14 +14,22 @@ const MAX_RELEASE_STEP_BYTES = 4096;
 
 /**
  * Runs the child's release step and writes its counts, and the journal whose applied history
- * changed, to `<dataDir>/release-step.json`; a failed step still throws.
+ * changed, to `<dataDir>/release-step.json`; a failed step still throws. The report is display
+ * data, so a failed write only warns.
  */
 export async function recordReleaseStep(
   dataDir: string,
   step: Promise<JournalCount[]>,
+  logger: Logger,
 ): Promise<void> {
   const write = (report: ReportedMigrations) =>
-    writeFile(join(dataDir, RELEASE_STEP_FILE), JSON.stringify(report), { mode: 0o600 });
+    writeFile(join(dataDir, RELEASE_STEP_FILE), JSON.stringify(report), { mode: 0o600 }).catch(
+      (error: unknown) =>
+        logger.warn(
+          { code: (error as NodeJS.ErrnoException).code },
+          "Release-step report not written",
+        ),
+    );
   try {
     await write({ journals: await step });
   } catch (error) {

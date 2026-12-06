@@ -1,3 +1,4 @@
+import { ApplicationError } from "@broccoli/sdk";
 import { isUniqueViolation, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
@@ -10,13 +11,14 @@ import type { EndedRun, RunEnding } from "./sandboxRunEnding";
 export interface SlotOccupation {
   /**
    * Runs `insert` in one transaction with the slot free, or with exactly `replaceRunId` ended for
-   * it when the caller may stop that run. Locks the running sandbox and `alsoLock` in id order first.
+   * it when the caller may stop that run. Locks the running sandbox and `restarting` in id order
+   * first, and refuses when `restarting` is running.
    */
-  occupy(
+  occupy<T>(
     ctx: SecurityContext,
-    slot: { slot: SandboxSlot; replaceRunId?: string; alsoLock?: string },
-    insert: (tx: Tx) => Promise<void>,
-  ): Promise<void>;
+    slot: { slot: SandboxSlot; replaceRunId?: string; restarting?: string },
+    insert: (tx: Tx) => Promise<T>,
+  ): Promise<T>;
   /** Maps losing the slot to another start, after any check, to the busy refusal. */
   inserting<T>(work: () => Promise<T>): Promise<T>;
 }
@@ -33,23 +35,30 @@ export function createSlotOccupation({
   access: SandboxAccess;
 }): SlotOccupation {
   const occupation: SlotOccupation = {
-    async occupy(ctx, { slot, replaceRunId, alsoLock }, insert) {
+    async occupy(ctx, { slot, replaceRunId, restarting }, insert) {
       const seen = await sandboxRepository(orm).findSlotRun(slot);
-      if (seen && !replaceRunId && seen.sandboxId !== alsoLock) {
+      if (seen && !replaceRunId && seen.sandboxId !== restarting) {
         throw new SandboxSlotBusy((await access.mayStop(orm, ctx, seen)) ? seen.id : null);
       }
-      const ended = await occupation.inserting(() =>
+      const { replaced, inserted } = await occupation.inserting(() =>
         transact(async (tx) => {
           const runs = sandboxRepository(tx);
           await runs.lockInOrder([
-            ...new Set([seen?.sandboxId, alsoLock].filter((id) => id !== undefined)),
+            ...new Set([seen?.sandboxId, restarting].filter((id) => id !== undefined)),
           ]);
+          // Before any replacement, so a restart never ends its own sandbox's run.
+          if (restarting && (await runs.findLiveRun(restarting))) {
+            throw new ApplicationError(
+              "CONFLICT",
+              "This sandbox is already running; use sandbox_update.",
+            );
+          }
           const replaced = replaceRunId ? await replaceIn(tx, ctx, slot, replaceRunId) : null;
-          await insert(tx);
-          return replaced;
+          return { replaced, inserted: await insert(tx) };
         }),
       );
-      ending.logEnded([ended]);
+      ending.logEnded([replaced]);
+      return inserted;
     },
 
     async inserting(work) {

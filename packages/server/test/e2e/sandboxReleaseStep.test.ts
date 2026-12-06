@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { sql } from "drizzle-orm";
@@ -22,6 +22,8 @@ const sandbox = () => ({
 const coreAndSandboxCounts = sql`
   (select count(*)::int from drizzle.__drizzle_migrations) as core,
   (select count(*)::int from drizzle.__sandbox_migrations) as sandbox`;
+
+const editTimeOffHash = sql`update drizzle.__time_off_migrations set hash = repeat('0',64) where id = (select min(id) from drizzle.__time_off_migrations)`;
 
 test("a sandbox records all migration counts before startup resolves", async ({
   databaseUrl,
@@ -50,9 +52,7 @@ test("a changed applied migration records only the completed journals and the di
   orm,
 }) => {
   const dataDir = await tempSandboxFolder();
-  await orm.execute(
-    sql`update drizzle.__time_off_migrations set hash = repeat('0',64) where id = (select min(id) from drizzle.__time_off_migrations)`,
-  );
+  await orm.execute(editTimeOffHash);
   await expect(
     startTestBroccoliServer(databaseUrl, { sandbox: sandbox(), dataDir }),
   ).rejects.toBeInstanceOf(MigrationFailed);
@@ -75,5 +75,30 @@ test("self-hosted startup leaves the release-step file absent", async ({ databas
   expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
   await expect(readFile(join(dataDir, "release-step.json"))).rejects.toMatchObject({
     code: "ENOENT",
+  });
+});
+
+test("a sandbox becomes ready when its release-step report cannot be written", async ({
+  databaseUrl,
+}) => {
+  const dataDir = await tempSandboxFolder();
+  await mkdir(join(dataDir, "release-step.json"));
+  const server = await startTestBroccoliServer(databaseUrl, { sandbox: sandbox(), dataDir });
+  onTestFinished(() => server.stop());
+  expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
+});
+
+test("a sandbox reports the migration failure when its release-step report cannot be written", async ({
+  databaseUrl,
+  orm,
+}) => {
+  const dataDir = await tempSandboxFolder();
+  await mkdir(join(dataDir, "release-step.json"));
+  await orm.execute(editTimeOffHash);
+  const startup = startTestBroccoliServer(databaseUrl, { sandbox: sandbox(), dataDir });
+  await expect(startup).rejects.toBeInstanceOf(MigrationFailed);
+  await expect(startup).rejects.toMatchObject({
+    reason: "APPLIED_MIGRATION_DIFFERS",
+    journal: "__time_off_migrations",
   });
 });

@@ -24,6 +24,24 @@ test("a live sandbox must be updated instead of restarted", async ({ live }) => 
   });
 });
 
+test("restarting a sandbox cannot replace its own live run", async ({ live, orm }) => {
+  const { sandboxId, runId } = await live.start();
+  const runs = await orm.select().from(sandboxRuns);
+  const jobs = () =>
+    orm.execute(sql`select id from pgboss.job order by id`).then((result) => result.rows);
+  const queued = await jobs();
+
+  await expect(
+    live.service.startStored(live.agent, { sandboxId, replaceRunId: runId }),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "This sandbox is already running; use sandbox_update.",
+  });
+
+  expect(await orm.select().from(sandboxRuns)).toEqual(runs);
+  expect(await jobs()).toEqual(queued);
+});
+
 test("a stopped sandbox must be started before an update", async ({ live }) => {
   const { sandboxId, runId } = await live.start();
   await live.end(runId);

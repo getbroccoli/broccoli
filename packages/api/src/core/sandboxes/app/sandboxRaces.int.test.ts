@@ -10,8 +10,8 @@ import {
 } from "#test/support";
 import { ormOf } from "@broccoli/sdk/db";
 import { createSandboxService } from "../app";
-import { sandboxes, sandboxRuns } from "../db";
-import { sandboxDatabaseName } from "../domain";
+import { sandboxes, sandboxRepository, sandboxRuns } from "../db";
+import { buildDigest, sandboxDatabaseName } from "../domain";
 
 test.for(["stop", "update"] as const)(
   "a %s that wins the sandbox lock invalidates a concurrent replacement",
@@ -39,30 +39,31 @@ test.for(["stop", "update"] as const)(
   },
 );
 
-test("reset uses the build committed by an update while it waits for the lock", async ({
-  live,
-  orm,
-}) => {
-  const { sandboxId } = await live.start();
-  const latch = lockWait(orm);
-  const updating = createSandboxService({
-    ...live.dependencies,
-    release: "2.0",
-    transact: latch.beforeCommit(live.dependencies.transact),
-  });
-  const [update, reset] = await latch.during(
-    updating.update(live.agent, { sandboxId, packageIds: [] }),
-    () => live.service.reset(live.agent, { sandboxId }),
-  );
-  if (update.status === "rejected") throw update.reason;
-  if (reset.status === "rejected") throw reset.reason;
-  expect(
-    await orm
-      .select({ build: sandboxRuns.build })
-      .from(sandboxRuns)
-      .where(eq(sandboxRuns.id, reset.value.runId)),
-  ).toEqual([{ build: { release: "2.0", packages: [] } }]);
-});
+test.for(["reset", "startStored"] as const)(
+  "%s keeps the build committed while it waits for the sandbox lock",
+  async (action, { live, orm }) => {
+    const { sandboxId, runId } = await live.start();
+    if (action === "startStored") await live.end(runId);
+    const build = { release: "2.0", packages: [] };
+    const latch = lockWait(orm);
+    const transact = latch.beforeCommit(live.dependencies.transact);
+    const change: Promise<unknown> =
+      action === "startStored"
+        ? transact((tx) => sandboxRepository(tx).setBuild(sandboxId, build, buildDigest(build)))
+        : createSandboxService({ ...live.dependencies, release: build.release, transact }).update(
+            live.agent,
+            { sandboxId, packageIds: [] },
+          );
+    const [changed, next] = await latch.during(change, () =>
+      live.service[action](live.agent, { sandboxId }),
+    );
+    if (changed.status === "rejected") throw changed.reason;
+    if (next.status === "rejected") throw next.reason;
+    const runs = sandboxRepository(orm);
+    expect((await runs.findRun(next.value.runId))?.build).toEqual(build);
+    expect((await runs.find(sandboxId))?.build).toEqual(build);
+  },
+);
 
 test("a touch committed while idle stop waits preserves the live run", async ({
   live,

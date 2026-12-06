@@ -91,21 +91,16 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
-      const build = packageIds
-        ? await builds.resolve(ctx, sandbox.slot, packageIds)
-        : await builds.admitted(sandbox.slot, sandbox.build);
-      const run = newRun(sandbox, build, starterOf(ctx, sandbox), clock());
-      const slot = { slot: sandbox.slot, replaceRunId, alsoLock: sandboxId };
-      await occupation.occupy(ctx, slot, async (tx) => {
-        const runs = sandboxRepository(tx);
-        if (!(await runs.find(sandboxId))) throw notFound();
-        if (await runs.findLiveRun(sandboxId)) {
-          throw new ApplicationError(
-            "CONFLICT",
-            "This sandbox is already running; use sandbox_update.",
-          );
-        }
-        await startRunIn(live, tx, run);
+      const chosen = packageIds && (await builds.resolve(ctx, sandbox.slot, packageIds));
+      const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
+      const run = await occupation.occupy(ctx, slot, async (tx) => {
+        // The build as it is under the lock, so a concurrent update is never undone.
+        const locked = await sandboxRepository(tx).find(sandboxId);
+        if (!locked) throw notFound();
+        const build = chosen ?? (await builds.admitted(locked.slot, locked.build));
+        const next = newRun(locked, build, starterOf(ctx, locked), clock());
+        await startRunIn(live, tx, next);
+        return next;
       });
       return startedOf(run);
     },

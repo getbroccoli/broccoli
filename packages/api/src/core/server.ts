@@ -148,7 +148,7 @@ export async function startServer(
     });
     // A sandbox tells its runner what the step applied; live and self-hosted write nothing.
     await (env.deployment.mode === "sandbox"
-      ? recordReleaseStep(env.dataDir, releaseStep)
+      ? recordReleaseStep(env.dataDir, releaseStep, logger)
       : releaseStep);
     modules = manifests;
     loadCustomFields = loadFields;
