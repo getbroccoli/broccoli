@@ -23,6 +23,7 @@ const open = `mutation($id: ID!) { sandboxes { openSandbox(id: $id) { url ${erro
 const stored = `query($id: ID!) { storedSandbox(id: $id) { ${fields} } }`;
 const overview = `{ sandboxes { release slots { slot url readout sharedSite } items { ${fields} } packages { id module version digest submittedAt submittedBy } } }`;
 const input = { name: "People demo", startingData: "DEMO_DATA" } as const;
+const people = { ...demoSandbox, slot: "PEOPLE" } as const;
 
 test("Settings lists every stored sandbox newest first and the available packages", async ({
   browser,
@@ -101,13 +102,16 @@ test("Settings lists a package uploader without a name by email", async ({
 });
 
 test("creating a people sandbox replaces the named run", async ({ browser, live }) => {
-  const first = await live.service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
-  const result = await browser.graphql(create, { input: { ...input, replaceRunId: first.runId } });
+  const first = await live.service.start(live.owner, people);
+  const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE";
+  const result = await browser.graphql(create, {
+    input: { ...input, startingData, replaceRunId: first.runId },
+  });
   expect(await result.json()).toMatchObject({
     data: {
       sandboxes: {
         createSandbox: {
-          sandbox: { slot: "PEOPLE", packages: [], run: { state: "PREPARING" } },
+          sandbox: { slot: "PEOPLE", startingData, packages: [], run: { state: "PREPARING" } },
           error: null,
         },
       },
@@ -120,9 +124,9 @@ test("restarting a stored people sandbox can replace the occupant and choose a p
   browser,
   live,
 }) => {
-  const first = await live.service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
+  const first = await live.service.start(live.owner, people);
   await live.service.stop(live.owner, first);
-  const occupant = await live.service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
+  const occupant = await live.service.start(live.owner, people);
   const { entry, packageId } = await storeSandboxExample(live);
   const result = await browser.graphql(restart, {
     input: { id: first.sandboxId, replaceRunId: occupant.runId, packageIds: [packageId] },
@@ -146,35 +150,36 @@ test("restarting a stored people sandbox can replace the occupant and choose a p
   );
 });
 
-test("resetting a people sandbox starts a fresh run of the same build", async ({
-  browser,
-  live,
-}) => {
-  const first = await live.service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
-  const result = await browser.graphql(reset, { id: first.sandboxId });
-  expect(await result.json()).toMatchObject({
-    data: {
-      sandboxes: {
-        resetSandbox: {
-          sandbox: {
-            id: first.sandboxId,
-            name: demoSandbox.name,
-            packages: [],
-            run: { state: "PREPARING" },
+test.for(["DEMO_DATA", "LIVE_SETTINGS_WITH_DEMO_PEOPLE"] as const)(
+  "resetting a %s people sandbox starts a fresh run of the same build",
+  async (startingData, { browser, live }) => {
+    const first = await live.service.start(live.owner, { ...people, startingData });
+    const result = await browser.graphql(reset, { id: first.sandboxId });
+    expect(await result.json()).toMatchObject({
+      data: {
+        sandboxes: {
+          resetSandbox: {
+            sandbox: {
+              id: first.sandboxId,
+              name: demoSandbox.name,
+              startingData,
+              packages: [],
+              run: { state: "PREPARING" },
+            },
+            error: null,
           },
-          error: null,
         },
       },
-    },
-  });
-  expect((await live.service.read(live.owner, first.sandboxId)).run?.id).not.toBe(first.runId);
-});
+    });
+    expect((await live.service.read(live.owner, first.sandboxId)).run?.id).not.toBe(first.runId);
+  },
+);
 
 test("opening a ready people sandbox uses the current run's dedicated site", async ({
   browser,
   live,
 }) => {
-  const first = await live.service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
+  const first = await live.service.start(live.owner, people);
   await live.prepare(first.runId);
   const claim = await live.control.claim(SYSTEM, "PEOPLE");
   await live.control.reportRunState(SYSTEM, claim!.credential, { state: "READY" });
@@ -234,7 +239,7 @@ test("a stale replacement returns a conflict payload and leaves the people slot 
   browser,
   live,
 }) => {
-  const first = await live.service.start(live.owner, { ...demoSandbox, slot: "PEOPLE" });
+  const first = await live.service.start(live.owner, people);
   const result = await browser.graphql(create, { input: { ...input, replaceRunId: randomUUID() } });
   expect(await result.json()).toEqual({
     data: {
@@ -266,10 +271,7 @@ test("Act as blocks opening and stopping a sandbox", async ({ browser, env, live
 });
 
 test("opening a preparing sandbox returns a conflict", async ({ browser, live }) => {
-  const { sandboxId: id } = await live.service.start(live.owner, {
-    ...demoSandbox,
-    slot: "PEOPLE",
-  });
+  const { sandboxId: id } = await live.service.start(live.owner, people);
   expect(await (await browser.graphql(open, { id })).json()).toEqual(
     openConflict("The sandbox isn't running yet."),
   );

@@ -24,3 +24,4 @@ export { timeOffDays } from "./timeOffDaysTable";
 export { timeOffPolicies } from "./timeOffPoliciesTable";
 export { timeOffPolicyVersions } from "./timeOffPolicyVersionsTable";
 export { timeOffPolicyAssignments } from "./timeOffPolicyAssignmentsTable";
+export { timeOffSandboxSeed } from "./timeOffSandboxSeed";

@@ -9,6 +9,8 @@ export {
   SANDBOX_RUN_STATES,
   SANDBOX_SLOT_READOUTS,
   STARTING_DATA,
+  SUPPORTED_STARTING_DATA,
+  supportsStartingData,
 } from "./sandboxValues";
 export { RUNNER_CONTACT_WITHIN_MS, slotReadout } from "./slotReadout";
 export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
@@ -121,6 +123,7 @@ export type {
   SandboxRunState,
   SandboxSlotReadout,
   StartingData,
+  SupportedStartingData,
 } from "./sandboxValues";
 export type {
   CapturedMail,

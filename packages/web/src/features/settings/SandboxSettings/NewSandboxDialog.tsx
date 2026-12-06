@@ -28,6 +28,7 @@ import { lastUsedText, slotHost } from "./sandboxText";
 
 /** The longest name the server takes. */
 const NAME_MAX_LENGTH = 100;
+const STARTING_DATA = ["DEMO_DATA", "LIVE_SETTINGS_WITH_DEMO_PEOPLE"] as const;
 
 type Props = {
   open: boolean;
@@ -40,7 +41,7 @@ type Props = {
   onCreated: (sandboxId: string) => void;
 };
 
-/** Creates and starts a sandbox in the people slot, on demo data; possible only while the slot is free. */
+/** Creates and starts a sandbox while the people slot is free. */
 export function NewSandboxDialog({
   open,
   onOpenChange,
@@ -50,6 +51,7 @@ export function NewSandboxDialog({
   onCreated,
 }: Props) {
   const [name, setName] = useState("");
+  const [startingData, setStartingData] = useState<(typeof STARTING_DATA)[number]>("DEMO_DATA");
   const [packageIds, setPackageIds] = useState<ReadonlySet<string>>(new Set());
   const [createSandbox, creation] = usePayloadMutation(CreateSandboxDocument, {
     refetch: [SandboxSettingsDocument],
@@ -59,7 +61,7 @@ export function NewSandboxDialog({
   const create = async (event: FormEvent) => {
     event.preventDefault();
     const created = await createSandbox({
-      variables: { input: { name, startingData: "DEMO_DATA", packageIds: [...packageIds] } },
+      variables: { input: { name, startingData, packageIds: [...packageIds] } },
     }).catch(() => null);
     if (!created?.sandbox) return;
     clear();
@@ -69,6 +71,7 @@ export function NewSandboxDialog({
   // The dialog stays mounted under the list, so each opening starts empty.
   const clear = () => {
     setName("");
+    setStartingData("DEMO_DATA");
     setPackageIds(new Set());
     creation.reset();
   };
@@ -135,14 +138,17 @@ export function NewSandboxDialog({
                 {t("sandboxes.dialog.startingData")}
               </legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                <OptionCard
-                  name="sandbox-starting-data"
-                  value="DEMO_DATA"
-                  selected="DEMO_DATA"
-                  onSelect={() => {}}
-                  title={t("sandboxes.dialog.demoData")}
-                  hint={t("sandboxes.dialog.demoDataBody")}
-                />
+                {STARTING_DATA.map((mode) => (
+                  <OptionCard
+                    key={mode}
+                    name="sandbox-starting-data"
+                    value={mode}
+                    selected={startingData}
+                    onSelect={() => setStartingData(mode)}
+                    title={t(`sandboxes.startingData.${mode}`)}
+                    hint={t(`sandboxes.dialog.startingDataHint.${mode}`)}
+                  />
+                ))}
               </div>
             </fieldset>
             <p className="flex items-start gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-sm">

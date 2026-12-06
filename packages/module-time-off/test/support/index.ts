@@ -37,6 +37,7 @@ export {
   workingPatternService,
   seedEmploymentEnd,
 } from "@broccoli/api/testing";
+export { timeOffPolicyRepository } from "../../src/db";
 export { allowanceInputs, balanceOf, calculatedRowsOf, onTopPolicy } from "./allowanceCalculator";
 export { allowanceIdentitySums, allowanceSnapshot } from "./allowanceSnapshot";
 export { leaveRequestSetup, pendingRequest } from "./leaveRequests";

@@ -70,17 +70,23 @@ test("reserves the people slot for a person session", async ({ live }) => {
   });
 });
 
-test.for(["LIVE_SETTINGS_WITH_DEMO_PEOPLE", "MASKED_SNAPSHOT", "FULL_SNAPSHOT"] as const)(
+test.for(["MASKED_SNAPSHOT", "FULL_SNAPSHOT"] as const)(
   "refuses %s as starting data",
-  async (startingData, { live }) => {
+  async (startingData, { live, orm }) => {
     await expect(
       live.service.start(live.agent, { ...demoSandbox, startingData }),
     ).rejects.toMatchObject({
       code: "UNAVAILABLE",
-      message: "Only demo data is available as starting data.",
+      message: "Only demo data or live settings with demo people are available as starting data.",
     });
+    expect(await orm.select().from(sandboxes)).toEqual([]);
+    expect(await orm.select().from(sandboxRuns)).toEqual([]);
+    expect(
+      (await orm.execute(sql`select id from pgboss.job where name='sandboxes.prepareRun'`)).rows,
+    ).toEqual([]);
   },
 );
+
 test("a second start leaves the occupied slot and its prepare job unchanged", async ({
   live,
   orm,

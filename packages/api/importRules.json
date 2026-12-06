@@ -13,7 +13,8 @@
       "src/modules",
       "src/modules/modulePackages",
       "src/prepareSandbox",
-      "src/sandboxMigrations"
+      "src/sandboxMigrations",
+      "src/sandboxSeed"
     ],
     "src/configureDevelopmentMail": [
       "src/core/db",
@@ -35,10 +36,13 @@
       "src/core/events",
       "src/core/instance",
       "src/core/jobs",
+      "src/core/sandboxes",
       "src/core/secrets",
       "src/modules",
       "src/modules/demo",
-      "src/modules/employees"
+      "src/modules/employees",
+      "src/modules/imports",
+      "src/sandboxSeed"
     ],
     "src/sandboxMigrations": [
       "src/core/db",
@@ -46,6 +50,7 @@
       "src/modules/modulePackages",
       "src/modules/optionalModule"
     ],
+    "src/sandboxSeed": ["src/core/sandboxes", "src/modules/employees"],
     "src/modules": [
       "src/core/agentAccess",
       "src/core/appPages",

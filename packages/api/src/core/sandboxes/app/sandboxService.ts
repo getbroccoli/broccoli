@@ -22,6 +22,7 @@ import {
 import type {
   CandidateAdmission,
   ModulePackageCatalog,
+  LiveSettingsSeed,
   PrepareLauncher,
   SandboxDatabases,
   SlotReadouts,
@@ -153,6 +154,7 @@ interface SandboxServiceDependencies {
   releaseIdentity?: string;
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
+  exportLiveSettings?: () => Promise<LiveSettingsSeed>;
   /** Each slot's run URL, `https://*.<parent>`; a slot without one opens runs on its port. */
   runUrls?: Partial<Record<SandboxSlot, string>>;
   /** The slots whose runs share one site; tests leave it out for none. */

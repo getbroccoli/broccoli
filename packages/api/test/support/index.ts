@@ -221,6 +221,7 @@ export { startFakeMailRelay } from "./fakeMailRelay";
 export { startMailTestEnv, SAVE_MAIL_SETTINGS, RESEND_CHOICE } from "./mailTestEnv";
 
 export { createGraphqlContext } from "./graphqlContext";
+export { demoPeople } from "../../src/modules/demo";
 export { demoFillService } from "./demoFillService";
 export { deleteAllEmployees } from "./deleteAllEmployees";
 export { perRequest } from "../../src/core/graphql";
@@ -296,7 +297,7 @@ export {
   liveWithRequestedRelease,
   RESTORE_FAILED_MIGRATION,
 } from "./releaseRestoreFixture";
-export { sandboxRows } from "./sandboxRows";
+export { sandboxRows, sandboxRunState } from "./sandboxRows";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";
 export type { SandboxLive } from "./sandboxes";

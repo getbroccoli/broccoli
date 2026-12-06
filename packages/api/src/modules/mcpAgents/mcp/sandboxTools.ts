@@ -7,6 +7,7 @@ import {
   type SandboxService,
   type SandboxStatus,
   SandboxSlotBusy,
+  type SupportedStartingData,
 } from "../../../core/sandboxes";
 import type { ModulePackageService } from "../../modulePackages";
 import type { SandboxReviewService } from "../app";
@@ -162,10 +163,20 @@ function startOf(
     packageIds,
     sandboxId,
     replaceRunId,
-  }: { name?: string; packageIds?: string[]; sandboxId?: string; replaceRunId?: string },
+    startingData,
+  }: {
+    name?: string;
+    packageIds?: string[];
+    sandboxId?: string;
+    replaceRunId?: string;
+    startingData?: SupportedStartingData;
+  },
 ) {
   if (sandboxId !== undefined) {
     if (name !== undefined) throw invalidInput([{ field: "name", code: "not_with_sandbox_id" }]);
+    if (startingData !== undefined) {
+      throw invalidInput([{ field: "startingData", code: "not_with_sandbox_id" }]);
+    }
     return sandboxes.startStored(ctx, { sandboxId, packageIds, replaceRunId });
   }
   if (name === undefined) throw invalidInput([{ field: "name", code: "required" }]);
@@ -173,7 +184,7 @@ function startOf(
   return sandboxes.start(ctx, {
     name,
     slot: "AGENT",
-    startingData: "DEMO_DATA",
+    startingData: startingData ?? "DEMO_DATA",
     packageIds: packageIds ?? [],
     replaceRunId,
   });

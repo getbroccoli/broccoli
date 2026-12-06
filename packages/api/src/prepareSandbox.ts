@@ -6,34 +6,39 @@ import { connectDatabase, createBeforeCommitBus, transactor } from "./core/db";
 import { createEventBus } from "./core/events";
 import { createSetupDemoService } from "./core/instance";
 import { createJobRunner } from "./core/jobs";
+import type { PrepareSeed } from "./core/sandboxes";
 import { createSecretBox, ensureSecret } from "./core/secrets";
 import { createModules, type ModuleSettings, type OptionalModule } from "./modules";
-import { demoPeople } from "./modules/demo";
+import { demoPeople, prepareDemoPeople } from "./modules/demo";
 import { createEmployeeSetupService } from "./modules/employees";
+import { demoStartWith } from "./modules/imports";
+import { prepareSettingsImport } from "./sandboxSeed";
 
 /** Unused addresses: prepare reaches no service, and a sandbox deployment sends no mail and asks no AI. */
 const UNREACHED = "http://127.0.0.1:9";
 
-/**
- * Prepares a new sandbox database as the release does: applies every journal, then in one
- * transaction finishes setup with the demo company, owned by a credentialless user with live's
- * owner id, and gives every demo person a credentialless user. Addresses are `<user id>@sandbox.invalid`.
- */
-export async function prepareSandbox({
-  databaseUrl,
-  dataDir,
-  ownerUserId,
-  release,
-  modules,
-  logger,
-}: {
+interface PrepareSandboxInput {
   databaseUrl: string;
   dataDir: string;
   ownerUserId: string;
   release: string;
   modules: readonly OptionalModule[];
   logger: Logger;
-}): Promise<void> {
+  seed?: PrepareSeed;
+  timeOffSeed?: Parameters<typeof prepareSettingsImport>[1];
+}
+
+/**
+ * Prepares a new sandbox database as the release does: applies every journal, then in one
+ * transaction sets up demo people on the selected settings. The credentialless sample owner
+ * takes live's owner id. All user addresses are `<user id>@sandbox.invalid`.
+ */
+export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> {
+  const { databaseUrl, dataDir, ownerUserId, release, modules, logger } = input;
+  const importSettings = prepareSettingsImport(
+    input.seed ?? { startingData: "DEMO_DATA" },
+    input.timeOffSeed,
+  );
   const system = PrincipalSecurityContext.system();
   const database = connectDatabase(databaseUrl, logger);
   const beforeCommit = createBeforeCommitBus();
@@ -52,7 +57,7 @@ export async function prepareSandbox({
       sandboxSettings(release, modules),
     );
     await database.migrate(created.migrations);
-    // Demo changes start processes and approvals as they do in setup; the child works their jobs.
+    // Setup uses the release's normal before-commit handlers. Jobs wait for the serving process.
     for (const { eventsBeforeCommit } of created.manifests) {
       if (eventsBeforeCommit) beforeCommit.subscribe(eventsBeforeCommit);
     }
@@ -60,15 +65,30 @@ export async function prepareSandbox({
       created.manifests.flatMap(({ jobs }) => (jobs ? [jobs] : [])),
       { work: false },
     );
-    const startDemo = await created.setupDemo.prepareStart();
+    const startDemo = importSettings
+      ? await prepareSettingsDemo(importSettings)
+      : await created.setupDemo.prepareStart();
     await transact(async (tx) => {
       await createSetupDemoService().startSandboxDemo(system, tx, ownerOf(ownerUserId), startDemo);
       await createEmployeeSetupService().linkDemoPeopleToUsers(system, tx, sandboxEmail);
     });
   } finally {
-    await jobRunner.stop();
-    await database.close();
+    try {
+      await jobRunner.stop();
+    } finally {
+      await database.close();
+    }
   }
+}
+
+async function prepareSettingsDemo(
+  importSettings: NonNullable<ReturnType<typeof prepareSettingsImport>>,
+) {
+  const fillPeople = await prepareDemoPeople();
+  return demoStartWith(async (tx) => {
+    await importSettings(tx);
+    await fillPeople(tx);
+  });
 }
 
 /** What prepare composes: a sandbox, which reaches no integration, running `modules`. */

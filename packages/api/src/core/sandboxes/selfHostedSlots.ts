@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { EventHandlers } from "@broccoli/sdk/events";
 import type { JobHandlers } from "@broccoli/sdk/jobs";
+import type { Orm } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { Router } from "express";
@@ -27,7 +28,12 @@ import {
   startSlotIngress,
   unixSocketControlTransport,
 } from "./http";
-import type { CandidateAdmission, ModulePackageCatalog, SlotReadouts } from "./ports";
+import type {
+  CandidateAdmission,
+  LiveSettingsSeed,
+  ModulePackageCatalog,
+  SlotReadouts,
+} from "./ports";
 
 /** Live's sandbox slots: the one sandbox service of a composition, and the slots' jobs and servers. */
 export interface SandboxSlots {
@@ -64,6 +70,8 @@ interface SelfHostedSlotOptions {
   releaseIdentity?: string;
   /** Runs prepare, the release's own entry, in a process of its own. */
   prepareCommand: readonly string[];
+  /** Reads live's allowed settings for a fresh live-settings sandbox. */
+  exportLiveSettings?: (orm: Orm) => () => Promise<LiveSettingsSeed>;
   /** Live's configured address, which a run URL needs. */
   publicUrl?: string;
   /** Whether a build may name module packages. */
@@ -83,6 +91,7 @@ export function selfHostedSlots({
   release,
   releaseIdentity,
   prepareCommand,
+  exportLiveSettings,
   publicUrl,
   admission,
   packages,
@@ -101,6 +110,7 @@ export function selfHostedSlots({
         releaseIdentity,
         databases,
         prepareLauncher: createProcessPrepareLauncher({ command: prepareCommand }),
+        exportLiveSettings: exportLiveSettings?.(core.orm),
         runUrls: Object.fromEntries(slots.map(({ slot, runUrl }) => [slot, runUrl])),
         sharedSiteSlots: slots.filter(({ sharedSite }) => sharedSite).map(({ slot }) => slot),
         runners: {

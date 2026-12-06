@@ -10,6 +10,7 @@ export {
   createSandboxService,
   nextSandboxRun,
   createSecretBox,
+  demoPeople,
   demoSandbox,
   readRunnerHealth,
   sandboxes,
@@ -240,3 +241,4 @@ export {
   taskPage,
   taskStatus,
 } from "./assignedItemReview";
+export { seedLiveSettings } from "./liveSettingsFixture";

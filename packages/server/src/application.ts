@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   acquireJobOwner,
   configuredCandidateAdmission,
+  createLiveSettingsExporter,
   createLogger,
   createModules,
   LiveBuildStartupError,
@@ -22,7 +23,7 @@ import {
 } from "@broccoli/api";
 
 import { ENABLED_MODULES } from "./enabledModules";
-import { optionalModules } from "./modules";
+import { builtInTimeOffSeed, optionalModules } from "./modules";
 
 export async function startApplication(entryUrl: string) {
   const env = loadEnv();
@@ -60,6 +61,8 @@ export async function startApplication(entryUrl: string) {
           release,
           releaseIdentity,
           prepareCommand: entryCommand("sandboxPrepare", entryUrl),
+          exportLiveSettings: (orm) =>
+            createLiveSettingsExporter(orm, builtInTimeOffSeed(ENABLED_MODULES)),
           publicUrl: selfHosted?.publicUrl,
           admission: configuredCandidateAdmission(deployment),
           packages: modulePackageCatalog,

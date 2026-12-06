@@ -55,8 +55,9 @@ export const sandboxesEn = {
     "Broccoli {release}, the release live runs, with Time off built in. Add module packages:",
   "sandboxes.dialog.uploadedBy": "· uploaded by {who} {when}",
   "sandboxes.dialog.startingData": "Starting data",
-  "sandboxes.dialog.demoData": "Demo data",
-  "sandboxes.dialog.demoDataBody": "The demo company. Nothing comes from live.",
+  "sandboxes.dialog.startingDataHint.DEMO_DATA": "The demo company. Nothing comes from live.",
+  "sandboxes.dialog.startingDataHint.LIVE_SETTINGS_WITH_DEMO_PEOPLE":
+    "Your terms, working weeks and time off types, with sample people.",
   "sandboxes.dialog.slotNote": "Runs in the people slot at {host}.",
   "sandboxes.dialog.peopleSlot": "people slot",
   "sandboxes.dialog.signedIn": "You'll be signed in as yourself.",

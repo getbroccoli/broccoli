@@ -1,3 +1,6 @@
+import { eq } from "drizzle-orm";
+import type { Orm } from "@broccoli/sdk/db";
+import { sandboxes, sandboxRuns } from "../../src/core/sandboxes";
 import pg from "pg";
 
 /** Opens a short-lived inspection connection, including when a later job must drop this database. */
@@ -13,4 +16,19 @@ export async function sandboxRows<Row extends pg.QueryResultRow = Record<string,
   } finally {
     await client.end();
   }
+}
+
+export async function sandboxRunState(orm: Orm, runId: string) {
+  const [row] = await orm
+    .select({
+      sandboxId: sandboxes.id,
+      preparedAt: sandboxes.preparedAt,
+      state: sandboxRuns.state,
+      endReason: sandboxRuns.endReason,
+      endedAt: sandboxRuns.endedAt,
+    })
+    .from(sandboxRuns)
+    .innerJoin(sandboxes, eq(sandboxes.id, sandboxRuns.sandboxId))
+    .where(eq(sandboxRuns.id, runId));
+  return row;
 }

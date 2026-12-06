@@ -4,8 +4,19 @@ import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { SecretBox } from "@broccoli/sdk/module";
 
 import { sandboxRepository, type StoredSandboxRun } from "../db";
-import type { PackageBudgetRefusal, RunMigrations } from "../domain";
-import type { ModulePackageCatalog, PrepareLauncher, SandboxDatabases } from "../ports";
+import {
+  type PackageBudgetRefusal,
+  type RunMigrations,
+  type StartingData,
+  supportsStartingData,
+} from "../domain";
+import {
+  type LiveSettingsSeed,
+  type ModulePackageCatalog,
+  type PrepareLauncher,
+  type SandboxDatabases,
+  prepareSeedError,
+} from "../ports";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, readSandboxSecrets, sealSandboxSecrets } from "./sandboxSecrets";
 
@@ -24,6 +35,7 @@ interface PreparationDependencies {
   secretBox: SecretBox;
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
+  exportLiveSettings?: () => Promise<LiveSettingsSeed>;
   packages: ModulePackageCatalog;
   migrationPlanSizeLimit?: number;
   logger: Logger;
@@ -109,14 +121,22 @@ async function prepareDatabase(
   runId: string,
   generation: string | null,
 ): Promise<PreparationOutcome | null> {
-  const { databases, prepareLauncher, logger } = dependencies;
+  const { transact, databases, prepareLauncher, logger } = dependencies;
   const opened = await openDatabase(dependencies, runId, generation);
   if (!opened) return null;
   if (opened === "OVER_SIZE_LIMIT") return "FAILED";
   if (!generation) return "PREPARED";
+  const seed = await readLiveSettingsSeed(dependencies, opened.sandbox.startingData);
+  const stillOwns = await transact((tx) =>
+    sandboxRepository(tx)
+      .findRun(runId)
+      .then((run) => ownsPreparation(run, generation)),
+  );
+  if (!stillOwns) return null;
   const exit = await prepareLauncher.run({
     databaseUrl: databases.roleUrl(opened.sandbox.id, opened.password),
     ownerUserId: opened.sandbox.createdBy,
+    ...(seed && { seed }),
   });
   if (exit.code === 0) return "PREPARED";
   logger.warn({ runId, code: exit.code, signal: exit.signal }, "Sandbox prepare exited");
@@ -138,6 +158,10 @@ function openDatabase(
     const current = await lockPreparing(tx, runId);
     if (!isCurrentPreparation(current, generation)) return null;
     const { runs, sandbox } = current;
+    // A stored mode no release supports fails closed; it never becomes demo data.
+    if (!sandbox.preparedAt && !supportsStartingData(sandbox.startingData)) {
+      throw prepareSeedError("INVALID_SEED");
+    }
     const sizes = { runId, sandboxId: sandbox.id, limitBytes: sizeLimit };
     if (!sandbox.preparedAt) {
       // A failed attempt's database is rebuilt, so its room counts; a refusal drops nothing.
@@ -161,11 +185,9 @@ function openDatabase(
     }
     await databases.allowLogin(sandbox.id, password);
     const secrets = readSandboxSecrets(secretBox, sandbox.secrets);
-    await runs.saveSecrets(
-      sandbox.id,
-      sealSandboxSecrets(secretBox, { ...secrets, databasePassword: password }),
-    );
-    return { sandbox, password };
+    const sealedSecrets = sealSandboxSecrets(secretBox, { ...secrets, databasePassword: password });
+    await runs.saveSecrets(sandbox.id, sealedSecrets);
+    return { sandbox, password, sealedSecrets };
   });
 }
 
@@ -246,6 +268,18 @@ function ownsPreparation(run: StoredSandboxRun | null, generation: string): bool
     witness?.state === "PREPARING" &&
     witness.preparationGeneration === generation
   );
+}
+
+async function readLiveSettingsSeed(
+  dependencies: PreparationDependencies,
+  startingData: StartingData,
+): Promise<LiveSettingsSeed | undefined> {
+  if (startingData !== "LIVE_SETTINGS_WITH_DEMO_PEOPLE") return undefined;
+  const seed = await dependencies.exportLiveSettings?.();
+  if (seed?.startingData !== "LIVE_SETTINGS_WITH_DEMO_PEOPLE") {
+    throw prepareSeedError("SEED_SOURCE_FAILED");
+  }
+  return seed;
 }
 
 function errorCode(error: unknown): unknown {

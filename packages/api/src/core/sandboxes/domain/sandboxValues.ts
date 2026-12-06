@@ -1,4 +1,4 @@
-/** What a new sandbox's database starts with; only demo data exists so far. */
+/** What a new sandbox's database starts with. */
 export const STARTING_DATA = [
   "DEMO_DATA",
   "LIVE_SETTINGS_WITH_DEMO_PEOPLE",
@@ -6,6 +6,13 @@ export const STARTING_DATA = [
   "FULL_SNAPSHOT",
 ] as const;
 export type StartingData = (typeof STARTING_DATA)[number];
+
+export const SUPPORTED_STARTING_DATA = ["DEMO_DATA", "LIVE_SETTINGS_WITH_DEMO_PEOPLE"] as const;
+export type SupportedStartingData = (typeof SUPPORTED_STARTING_DATA)[number];
+
+export function supportsStartingData(mode: StartingData): mode is SupportedStartingData {
+  return SUPPORTED_STARTING_DATA.some((supported) => supported === mode);
+}
 
 /** A run's life: live prepares its database, hands it to the runner, the child serves it, then it ends. */
 export const SANDBOX_RUN_STATES = ["PREPARING", "RELEASING", "READY", "ENDED", "FAILED"] as const;

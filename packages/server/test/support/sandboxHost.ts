@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { onTestFinished } from "vitest";
-import { selfHostedSlots } from "@broccoli/api";
+import { createLiveSettingsExporter, selfHostedSlots } from "@broccoli/api";
+import { timeOffSandboxSeed } from "@broccoli/module-time-off";
 import {
   configuredCandidateAdmission,
   createProcessPrepareLauncher,
@@ -132,13 +133,19 @@ export async function sandboxGraphql(url: string, query: string, cookie?: string
   return response.json();
 }
 
-export async function prepare(live: SandboxLive, slot: "AGENT" | "PEOPLE" = "AGENT") {
+export async function prepare(
+  live: SandboxLive,
+  slot: "AGENT" | "PEOPLE" = "AGENT",
+  startingData: "DEMO_DATA" | "LIVE_SETTINGS_WITH_DEMO_PEOPLE" = "DEMO_DATA",
+) {
   const ids = await live.service.start(slot === "AGENT" ? live.agent : live.owner, {
     ...demoSandbox,
     slot,
+    startingData,
   });
   const service = createSandboxService({
     ...live.dependencies,
+    exportLiveSettings: createLiveSettingsExporter(live.dependencies.orm, timeOffSandboxSeed),
     prepareLauncher: createProcessPrepareLauncher({ command: sandboxPrepareCommand }),
   });
   await service.prepareRun(SYSTEM, ids.runId);

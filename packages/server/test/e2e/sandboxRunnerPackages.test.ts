@@ -9,7 +9,9 @@ import { onTestFinished } from "vitest";
 import {
   dedicatedSandboxService,
   expect,
+  prepareSandbox,
   preparedSandboxTest,
+  sandboxTest,
   runnerSlot,
   startTestBroccoliServer,
   storeSandboxExample,
@@ -123,39 +125,40 @@ test.for(["changed bytes", "unavailable fetch"] as const)(
   },
 );
 
-test("the dedicated run site serves Example's page and asset while live serves neither", async ({
-  databaseUrl,
-  live,
-  example,
-}) => {
-  const slot = await runnerSlot(live, true);
-  const webDir = join(slot.slotFolder, "web");
-  await mkdir(webDir);
-  await writeFile(join(webDir, "index.html"), "<html><head></head><body></body></html>");
-  const server = await startTestBroccoliServer(databaseUrl, { webDir });
-  onTestFinished(() => server.stop());
-  expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
-  await slot.start({ childCommandEnv: { ...slot.childCommandEnv, WEB_DIR: webDir } });
-  await waitForRun(live, example.runId, "READY");
-  const asset =
-    "/module-packages/" + example.entry.digest.slice("sha256:".length) + "/web/index.js";
-  const request = async (path: string) => {
-    const response = await new Promise<IncomingMessage>((resolve, reject) =>
-      get(
-        { socketPath: slot.ingress, path, headers: { host: example.runId + ".runs.test" } },
-        resolve,
-      ).once("error", reject),
-    );
-    return { status: response.statusCode, body: await buffer(response) };
-  };
-  await expect.poll(async () => (await request("/example")).status).toBe(200);
-  const page = await request("/example");
-  expect(page.body.toString()).toContain("acme.example");
-  expect(page.body.toString()).toContain(asset);
-  expect(await request(asset)).toEqual({
-    status: 200,
-    body: execFileSync("tar", ["-xOzf", "-", "web/index.js"], { input: example.bytes }),
-  });
-  expect(await (await fetch(server.url + "/example")).text()).not.toContain("acme.example");
-  expect((await fetch(server.url + asset)).status).toBe(404);
-});
+sandboxTest.for(["DEMO_DATA", "LIVE_SETTINGS_WITH_DEMO_PEOPLE"] as const)(
+  "the %s run site serves Example's page and asset while live serves neither",
+  async (startingData, { databaseUrl, live }) => {
+    const { sandboxId } = await prepareSandbox(live, "AGENT", startingData);
+    const example = await selectExample(live, sandboxId);
+    const slot = await runnerSlot(live, true);
+    const webDir = join(slot.slotFolder, "web");
+    await mkdir(webDir);
+    await writeFile(join(webDir, "index.html"), "<html><head></head><body></body></html>");
+    const server = await startTestBroccoliServer(databaseUrl, { webDir });
+    onTestFinished(() => server.stop());
+    expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
+    await slot.start({ childCommandEnv: { ...slot.childCommandEnv, WEB_DIR: webDir } });
+    await waitForRun(live, example.runId, "READY");
+    const asset =
+      "/module-packages/" + example.entry.digest.slice("sha256:".length) + "/web/index.js";
+    const request = async (path: string) => {
+      const response = await new Promise<IncomingMessage>((resolve, reject) =>
+        get(
+          { socketPath: slot.ingress, path, headers: { host: example.runId + ".runs.test" } },
+          resolve,
+        ).once("error", reject),
+      );
+      return { status: response.statusCode, body: await buffer(response) };
+    };
+    await expect.poll(async () => (await request("/example")).status).toBe(200);
+    const page = await request("/example");
+    expect(page.body.toString()).toContain("acme.example");
+    expect(page.body.toString()).toContain(asset);
+    expect(await request(asset)).toEqual({
+      status: 200,
+      body: execFileSync("tar", ["-xOzf", "-", "web/index.js"], { input: example.bytes }),
+    });
+    expect(await (await fetch(server.url + "/example")).text()).not.toContain("acme.example");
+    expect((await fetch(server.url + asset)).status).toBe(404);
+  },
+);

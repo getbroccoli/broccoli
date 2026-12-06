@@ -16,6 +16,7 @@ import {
   type SandboxRunState,
   type SandboxSlot,
   type StartingData,
+  supportsStartingData,
 } from "../domain";
 import type { ModulePackageCatalog } from "../ports";
 import type { SandboxAccess } from "./sandboxAccess";
@@ -252,8 +253,11 @@ function requireStart(
     throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
   }
   requireAgentWriteScope(ctx);
-  if (startingData !== "DEMO_DATA") {
-    throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
+  if (!supportsStartingData(startingData)) {
+    throw new ApplicationError(
+      "UNAVAILABLE",
+      "Only demo data or live settings with demo people are available as starting data.",
+    );
   }
   return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection?.id ?? null };
 }

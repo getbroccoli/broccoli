@@ -80,6 +80,8 @@ export {
   signSandboxTicket,
   slotOrigin,
   STARTING_DATA,
+  SUPPORTED_STARTING_DATA,
+  supportsStartingData,
 } from "./domain";
 
 // Public types.
@@ -113,6 +115,7 @@ export type {
   SandboxSlot,
   SandboxTicket,
   StartingData,
+  SupportedStartingData,
 } from "./domain";
 export type { ControlRequest, ControlTransport } from "./http";
 export type {
@@ -126,6 +129,14 @@ export type {
   SlotReadouts,
 } from "./ports";
 export type { ChildExit, ChildLauncher, SlotRunnerOptions } from "./runner";
+export {
+  encodePrepareSeed,
+  MAX_PREPARE_SEED_BYTES,
+  prepareSeedError,
+  readPrepareSeed,
+  type LiveSettingsSeed,
+  type PrepareSeed,
+} from "./ports";
 export type { ModuleBuild } from "./db";
 export { reconcileReleaseForJobAdmission, type JobAdmissionRelease } from "./db";
 export {
