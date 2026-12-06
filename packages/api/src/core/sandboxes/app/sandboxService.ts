@@ -182,7 +182,6 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
   const clock = dependencies.clock ?? (() => new Date());
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
   const ending = createRunEnding({ transact, jobs, logger, clock });
-  const preparation = createSandboxPreparation({ ...dependencies, clock, ending, sizeLimit });
   const access = createSandboxAccess(orm);
   const builds = createSandboxBuilds(dependencies);
   const occupation = createSlotOccupation({ orm, transact, ending, access });
@@ -207,6 +206,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     composedSlots: runners.composed,
     listPackages,
   };
+  const preparation = createSandboxPreparation(live);
   const sampleTicket = createSampleTicketIssuer({ orm, access, secretBox, clock });
 
   return {

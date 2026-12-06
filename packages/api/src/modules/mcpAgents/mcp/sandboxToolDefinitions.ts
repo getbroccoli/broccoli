@@ -69,7 +69,7 @@ export const SANDBOX_SUBMIT_CANDIDATE = {
 export const SANDBOX_START = {
   title: "Start a sandbox",
   description:
-    "Starts a new sandbox in your agent slot by name, with optional uploaded packageIds. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Packages require DEMO_DATA. To start a stored sandbox again, pass sandboxId, omit startingData and optionally pass packageIds to change its build. If the slot is busy, pass its run ID as replaceRunId to replace exactly that run.",
+    "Starts a new sandbox in your agent slot by name. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail require DEMO_DATA. To start a stored sandbox again, pass sandboxId, omit startingData and optionally pass packageIds to change its build. If the slot is busy, pass its run ID as replaceRunId to replace exactly that run.",
   inputSchema: {
     name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
     packageIds: PACKAGE_IDS.optional(),

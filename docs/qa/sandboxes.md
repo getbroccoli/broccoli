@@ -33,6 +33,7 @@ A manual check that the self-hosted Compose stack starts demo sandboxes in both 
 - [ ] Create with Live settings with demo people and open the sandbox. The list and panel show the stored choice. The terms, published weeks and time off rules match live. In Employment terms, check that only the published versions appear and the draft is absent. In People, check the sample roster and the absence of employee-only working weeks and time off exceptions. Live still shows the synthetic employee and their exception.
 - [ ] Change a published setting on live and add a sample record in the sandbox. Stop and start preserves both the original setting and the new sandbox record. Reset copies the changed live setting, replaces the sample records and keeps the starting-data choice, name and build.
 - [ ] In the agent slot, a scoped write connection can create a sandbox with the same starting data. A stored start keeps the original choice and refuses an explicit replacement choice.
+- [ ] On that ready run, the same connection can use `sandbox_status`. Sample sign-in, sandbox API calls, logs and mail return "This sandbox run doesn't exist." The owner can read back the settings and verify the same exclusions through Open.
 
 ## Start and open a sandbox
 
