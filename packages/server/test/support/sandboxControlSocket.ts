@@ -11,7 +11,12 @@ import {
 } from "@broccoli/api/testing";
 import { tempSandboxFolder } from "./sandboxHost";
 
-export async function sandboxControlSocket(live: SandboxLive, folder?: string, dedicated = false) {
+export async function sandboxControlSocket(
+  live: SandboxLive,
+  folder?: string,
+  dedicated = false,
+  slot: "AGENT" | "PEOPLE" = "AGENT",
+) {
   const slotFolder = folder ?? (await tempSandboxFolder());
   const socketPath = join(slotFolder, "control.sock");
   const keyFile = join(slotFolder, "slot-credential");
@@ -36,6 +41,7 @@ export async function sandboxControlSocket(live: SandboxLive, folder?: string, d
     startSlotControl({
       transport,
       control,
+      slot,
       readSlotCredential: async () =>
         readFile(keyFile, "utf8")
           .then((key) => key.trim())

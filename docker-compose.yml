@@ -39,17 +39,22 @@ services:
       # https://*.<name> gives each sandbox run its own site, where <name> is your entry in the
       # Public Suffix List's private section; unset serves runs on port 8082 (docs/guides/setup-guide.md).
       SELF_HOSTED_AGENT_SANDBOX_RUN_URL: ${SELF_HOSTED_AGENT_SANDBOX_RUN_URL:-}
+      # The people slot, where the owner starts sandboxes from Settings; the same rules, on port 8081.
+      SELF_HOSTED_PEOPLE_SLOT_FOLDER: /run/broccoli/slots/people
+      SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL: ${SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL:-}
     volumes:
       # Secrets such as the session signing key; back it up with the database.
       - broccoli-data:/data
       - agent-slot-sockets:/run/broccoli/slots/agent
+      - people-slot-sockets:/run/broccoli/slots/people
       - sandbox-postgres-admin:/run/broccoli/sandbox-postgres:ro
       # Only to measure the free room a new sandbox database needs.
       - postgres-sandbox-data:/run/broccoli/sandbox-postgres-data:ro
     ports:
       # HOST_WEB_PORT=0 picks a free port, so worktrees run side by side.
       - ${HOST_WEB_PORT:-8080}:3000
-      # The agent slot's sandboxes; their sign-in links name port 8082.
+      # The people slot's and the agent slot's sandboxes; their sign-in links name these ports.
+      - 8081:8081
       - 8082:8082
     networks: [default, sandbox-admin]
     depends_on:
@@ -92,7 +97,7 @@ services:
     restart: unless-stopped
 
   # Holds only sandbox databases, one bounded role each, with password authentication; live's
-  # `postgres` keeps trust. Reachable only on the two internal sandbox networks.
+  # `postgres` keeps trust. Reachable only on the internal sandbox networks.
   postgres-sandbox:
     image: postgres:18-alpine
     entrypoint: *sandboxPostgresEntrypoint
@@ -101,7 +106,7 @@ services:
     volumes:
       - postgres-sandbox-data:/var/lib/postgresql
       - sandbox-postgres-admin:/run/sandbox-postgres
-    networks: [sandbox-admin, agent-slot]
+    networks: [sandbox-admin, agent-slot, people-slot]
     healthcheck:
       test: [CMD-SHELL, pg_isready -U postgres -d postgres]
       interval: 2s
@@ -113,7 +118,7 @@ services:
   # uid 10001, reachable only through live's sockets. It exits after each run without signalling
   # its child (no CAP_KILL), so its init ends every process left behind and the restart brings
   # fresh tmpfs; never share its PID or IPC namespace.
-  sandbox-agent-slot:
+  sandbox-agent-slot: &sandboxSlotRunner
     image: ${COMPOSE_PROJECT_NAME}-broccoli
     pull_policy: never
     user: "0:0"
@@ -141,6 +146,14 @@ services:
       postgres-sandbox:
         condition: service_healthy
     restart: unless-stopped
+
+  # The people slot's runner: the agent slot's, with its own sockets and network.
+  sandbox-people-slot:
+    <<: *sandboxSlotRunner
+    command: [node, dist/sandboxRunner.js, people]
+    volumes:
+      - people-slot-sockets:/run/broccoli/slots/people
+    networks: [people-slot]
 
   # Throwaway Postgres for end-to-end tests: data on tmpfs, durability off.
   # Start it with `docker compose up -d --wait postgres-test`.
@@ -175,6 +188,8 @@ networks:
     internal: true
   agent-slot:
     internal: true
+  people-slot:
+    internal: true
 
 volumes:
   broccoli-data:
@@ -182,3 +197,4 @@ volumes:
   postgres-sandbox-data:
   sandbox-postgres-admin:
   agent-slot-sockets:
+  people-slot-sockets:

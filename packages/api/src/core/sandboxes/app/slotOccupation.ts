@@ -20,7 +20,7 @@ export interface SlotOccupation {
     insert: (tx: Tx) => Promise<T>,
   ): Promise<T>;
   /** Maps losing the slot to another start, after any check, to the busy refusal. */
-  inserting<T>(work: () => Promise<T>): Promise<T>;
+  inserting<T>(slot: SandboxSlot, work: () => Promise<T>): Promise<T>;
 }
 
 export function createSlotOccupation({
@@ -38,9 +38,9 @@ export function createSlotOccupation({
     async occupy(ctx, { slot, replaceRunId, restarting }, insert) {
       const seen = await sandboxRepository(orm).findSlotRun(slot);
       if (seen && !replaceRunId && seen.sandboxId !== restarting) {
-        throw new SandboxSlotBusy((await access.mayStop(orm, ctx, seen)) ? seen.id : null);
+        throw new SandboxSlotBusy(slot, (await access.mayStop(orm, ctx, seen)) ? seen.id : null);
       }
-      const { replaced, inserted } = await occupation.inserting(() =>
+      const { replaced, inserted } = await occupation.inserting(slot, () =>
         transact(async (tx) => {
           const runs = sandboxRepository(tx);
           await runs.lockInOrder([
@@ -61,11 +61,11 @@ export function createSlotOccupation({
       return inserted;
     },
 
-    async inserting(work) {
+    async inserting(slot, work) {
       try {
         return await work();
       } catch (error) {
-        if (isUniqueViolation(error, ONE_LIVE_RUN_PER_SLOT)) throw new SandboxSlotBusy(null);
+        if (isUniqueViolation(error, ONE_LIVE_RUN_PER_SLOT)) throw new SandboxSlotBusy(slot, null);
         throw error;
       }
     },
@@ -81,7 +81,7 @@ export function createSlotOccupation({
     const current = await sandboxRepository(tx).findSlotRun(slot);
     const stoppable = current !== null && (await access.mayStop(tx, ctx, current));
     if (!current || current.id !== replaceRunId || !stoppable) {
-      throw new SandboxSlotBusy(stoppable ? current.id : null);
+      throw new SandboxSlotBusy(slot, stoppable ? current.id : null);
     }
     return ending.endIn(tx, { runId: current.id, reason: "SLOT_TAKEN" });
   }

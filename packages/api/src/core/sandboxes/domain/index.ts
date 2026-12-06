@@ -5,8 +5,10 @@ export {
   SANDBOX_ROLE_CONNECTION_LIMIT,
   SANDBOX_RUN_FAILURES,
   SANDBOX_RUN_STATES,
+  SANDBOX_SLOT_READOUTS,
   STARTING_DATA,
 } from "./sandboxValues";
+export { RUNNER_CONTACT_WITHIN_MS, slotReadout } from "./slotReadout";
 export {
   requireSandboxAction,
   requireSandboxCaller,
@@ -47,10 +49,10 @@ export {
   utf8Prefix,
 } from "./sandboxReadout";
 export {
-  AGENT_SLOT_PORT,
   buildDigest,
   runOrigin,
   sandboxDatabaseName,
+  SLOT_NAMES,
   slotOrigin,
 } from "./sandboxNames";
 // The slots and their run sites, shared with the environment.
@@ -59,7 +61,9 @@ export {
   PUBLIC_SUFFIX_SITES,
   readRunUrl,
   runHostOrigin,
+  runUrlsOverlap,
   SANDBOX_SLOTS,
+  SLOT_PORTS,
 } from "../../sandboxSites";
 export {
   MAX_SANDBOX_TICKET_LENGTH,
@@ -74,6 +78,7 @@ export type {
   SandboxEndReason,
   SandboxRunFailure,
   SandboxRunState,
+  SandboxSlotReadout,
   StartingData,
 } from "./sandboxValues";
 export type {

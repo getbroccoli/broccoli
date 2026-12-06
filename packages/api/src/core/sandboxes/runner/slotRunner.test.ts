@@ -44,11 +44,30 @@ it("requests secrets and starts a demo build without its own site", async () => 
   expect(start).toHaveBeenCalledTimes(1);
 });
 
-async function runClaim(fields: Pick<ClaimedRun, "ownSite" | "origin" | "packages">) {
+it("refuses a claim for the other slot before launch", async () => {
+  const { requests, start } = await runClaim(
+    { ownSite: false, origin: null, packages: [] },
+    "PEOPLE",
+  );
+
+  expect(requests).toContainEqual({
+    method: "POST",
+    path: "/v1/run/state",
+    credential,
+    body: { state: "FAILED", failure: "START_FAILED" },
+  });
+  expect(start).not.toHaveBeenCalled();
+});
+
+async function runClaim(
+  fields: Pick<ClaimedRun, "ownSite" | "origin" | "packages">,
+  slot: ClaimedRun["slot"] = "AGENT",
+) {
   const slotFolder = await mkdtemp(join(tmpdir(), "broccoli-runner-"));
   onTestFinished(() => rm(slotFolder, { recursive: true, force: true }));
   await writeFile(join(slotFolder, "slot-credential"), "slot-credential", { mode: 0o600 });
   const run: ClaimedRun = {
+    slot,
     ...fields,
     id: "run",
     sandboxId: "sandbox",

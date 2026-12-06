@@ -38,6 +38,7 @@ try {
       openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
       broccoliAiUrl: env.broccoliAiUrl,
       resendApiUrl: "https://api.resend.com",
+      release: "qa",
       modules: [{ definition: timeOffModule, migrations: timeOffMigrations }, ...loaded.modules],
     });
   });

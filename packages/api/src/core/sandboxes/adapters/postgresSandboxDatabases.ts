@@ -50,11 +50,15 @@ export function createPostgresSandboxDatabases({
         if (role.rowCount === 0) {
           await client.query(createRole(name, password));
         }
+        // Closed until only its role may connect: another slot's run must not slip in meanwhile.
         await ignoreCode(DUPLICATE_DATABASE, () =>
-          client.query(`create database ${quoted(name)} owner ${quoted(name)}`),
+          client.query(
+            `create database ${quoted(name)} owner ${quoted(name)} allow_connections false`,
+          ),
         );
         await client.query(`revoke connect, temporary on database ${quoted(name)} from public`);
         await client.query(`grant connect on database ${quoted(name)} to ${quoted(name)}`);
+        await client.query(`alter database ${quoted(name)} allow_connections true`);
         // Every database, the maintenance one included, so a role reaches only its own.
         await client.query("revoke connect on database postgres from public");
         await client.query("revoke connect on database template1 from public");

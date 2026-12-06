@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { AppWindow, CaretLeft, CheckSquare, House, Robot, Users } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { type ReactNode } from "react";
 import { useViewer } from "@broccoli/web-sdk/people";
 import { cn } from "@broccoli/web-sdk/ui";
@@ -19,9 +19,9 @@ import { NavList, type NavItem } from "./NavList";
 
 const TERMS_ITEM: NavItem = { to: "/settings/terms", label: t("terms.title") };
 const LOCATIONS_ITEM: NavItem = { to: "/settings/locations", label: t("settings.locations.title") };
-const SETTINGS_SYSTEM_ITEMS: NavItem[] = [
-  { to: "/settings/email", label: t("settings.email.title") },
-];
+const EMAIL_ITEM: NavItem = { to: "/settings/email", label: t("settings.email.title") };
+/** For the owner on live, never in a sandbox. */
+const SANDBOXES_ITEM: NavItem = { to: "/settings/sandboxes", label: t("sandboxes.title") };
 /** For the owner outside the demo, whose owner exits the demo instead. */
 const WORKSPACE_ITEM: NavItem = { to: "/settings/workspace", label: t("settings.workspace.title") };
 
@@ -36,6 +36,7 @@ type Props = {
  */
 export function LeftNav({ agentActivity }: Props) {
   const me = useViewer();
+  const { mode } = useRouteContext({ from: "__root__" });
   const demoPresent = useDemoPresent();
   const inSettings = useInSettings();
   const tasksNeedingYou = useTasksNeedingYou() ?? 0;
@@ -64,10 +65,11 @@ export function LeftNav({ agentActivity }: Props) {
     },
   ];
   const areaItems = [TERMS_ITEM, ...settingsMenuItems.useParts().flat(), LOCATIONS_ITEM];
-  const systemItems =
-    me.operations.includes("RESET_WORKSPACE") && demoPresent === false
-      ? [...SETTINGS_SYSTEM_ITEMS, WORKSPACE_ITEM]
-      : SETTINGS_SYSTEM_ITEMS;
+  const systemItems = [
+    EMAIL_ITEM,
+    ...(me.operations.includes("DEVELOP_MODULES") && mode !== "SANDBOX" ? [SANDBOXES_ITEM] : []),
+    ...(me.operations.includes("RESET_WORKSPACE") && demoPresent === false ? [WORKSPACE_ITEM] : []),
+  ];
   return (
     <aside className="shrink-0 md:h-full md:w-56 md:overflow-hidden">
       <div

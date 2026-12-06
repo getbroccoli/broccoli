@@ -5,7 +5,7 @@ import type { Logger } from "@broccoli/sdk";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import type { SlotControlService } from "../app";
-import { reportedMigrations, SANDBOX_RUN_FAILURES } from "../domain";
+import { reportedMigrations, SANDBOX_RUN_FAILURES, type SandboxSlot } from "../domain";
 import type { ControlTransport } from "./controlTransport";
 
 /** Control requests carry no body but the state report; anything longer is refused unread. */
@@ -33,12 +33,18 @@ class NotFound extends Error {}
 export async function startSlotControl({
   transport,
   control,
+  slot,
   readSlotCredential,
+  onContact,
   logger,
 }: {
   transport: ControlTransport;
   control: SlotControlService;
+  /** The slot whose runs a claim here takes. */
+  slot: SandboxSlot;
   readSlotCredential: () => Promise<string | null>;
+  /** Called for every request it answers with success, so live knows the slot's runner calls. */
+  onContact?: () => void;
   logger?: Logger;
 }): Promise<{ close(): Promise<void> }> {
   const system = PrincipalSecurityContext.system();
@@ -52,7 +58,7 @@ export async function startSlotControl({
       const expected = await readSlotCredential();
       const given = bearerOf(request);
       if (!expected || !given || !sameSecret(given, expected)) throw new Unauthorized();
-      return { run: await control.claim(system, "AGENT") };
+      return { run: await control.claim(system, slot) };
     },
     "GET /v1/run/secrets": async (request) =>
       known(await control.readRunSecrets(system, runCredential(request))),
@@ -79,7 +85,10 @@ export async function startSlotControl({
     readBody(request, limit)
       .then((body) => handle(request, body))
       .then(
-        (body) => reply(response, 200, body),
+        (body) => {
+          onContact?.();
+          reply(response, 200, body);
+        },
         (error: unknown) => {
           if (error instanceof Unauthorized) return reply(response, 401, {});
           if (error instanceof BadRequest) return reply(response, 400, {});

@@ -1,0 +1,196 @@
+query SandboxSettings {
+  sandboxes {
+    release
+    slots {
+      slot
+      url
+      readout
+    }
+    items {
+      id
+      name
+      slot
+      startingData
+      release
+      packages {
+        module
+        version
+        digest
+      }
+      createdBy
+      createdByAgent
+      lastUsedAt
+      run {
+        id
+        state
+        endReason
+      }
+    }
+    packages {
+      id
+      module
+      version
+      submittedAt
+      submittedBy
+    }
+  }
+}
+
+query StoredSandbox($id: ID!) {
+  storedSandbox(id: $id) {
+    id
+    name
+    slot
+    startingData
+    release
+    packages {
+      module
+      version
+      digest
+    }
+    createdBy
+    createdByAgent
+    lastUsedAt
+    run {
+      id
+      state
+      endReason
+    }
+  }
+}
+
+mutation CreateSandbox($input: CreateSandboxInput!) {
+  sandboxes {
+    createSandbox(input: $input) {
+      sandbox {
+        id
+        lastUsedAt
+        packages {
+          module
+          version
+          digest
+        }
+        run {
+          id
+          state
+          endReason
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation RestartSandbox($input: RestartSandboxInput!) {
+  sandboxes {
+    restartSandbox(input: $input) {
+      sandbox {
+        id
+        lastUsedAt
+        packages {
+          module
+          version
+          digest
+        }
+        run {
+          id
+          state
+          endReason
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation ResetSandbox($id: ID!) {
+  sandboxes {
+    resetSandbox(id: $id) {
+      sandbox {
+        id
+        lastUsedAt
+        packages {
+          module
+          version
+          digest
+        }
+        run {
+          id
+          state
+          endReason
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation StopSandbox($id: ID!) {
+  sandboxes {
+    stopSandbox(id: $id) {
+      sandbox {
+        id
+        lastUsedAt
+        packages {
+          module
+          version
+          digest
+        }
+        run {
+          id
+          state
+          endReason
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteSandbox($id: ID!) {
+  sandboxes {
+    deleteSandbox(id: $id) {
+      sandboxId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation OpenSandbox($id: ID!) {
+  sandboxes {
+    openSandbox(id: $id) {
+      url
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

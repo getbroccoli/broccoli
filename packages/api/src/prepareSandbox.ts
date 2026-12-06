@@ -90,6 +90,7 @@ function sandboxSettings(release: string, modules: readonly OptionalModule[]): M
     broccoliAiUrl: null,
     resendApiUrl: UNREACHED,
     modules: [...modules],
+    release,
   };
 }
 

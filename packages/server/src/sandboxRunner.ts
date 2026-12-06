@@ -1,5 +1,5 @@
-// The trusted parent of a sandbox slot, run as root in its own container: `agent` runs the agent
-// slot, `health` answers its Compose healthcheck.
+// The trusted parent of a sandbox slot, run as root in its own container: `agent` or `people` runs
+// that slot, `health` answers its Compose healthcheck.
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,10 +23,12 @@ const NODE_GID = 1000;
 /** What the child gets of the runner's own environment, which the image and Compose fix. */
 const PASSED_TO_CHILD = ["WEB_DIR", "NODE_ENV", "LOG_LEVEL"];
 
+const SLOT_COMMANDS = { agent: "AGENT", people: "PEOPLE" } as const;
+
 const [command] = process.argv.slice(2);
 if (command === "health") {
   process.exitCode = (await readRunnerHealth(STATUS_FILE, new Date())) === "HEALTHY" ? 0 : 1;
-} else if (command === "agent") {
+} else if (command === "agent" || command === "people") {
   const slotFolder = join(SLOTS_FOLDER, command);
   const logger = createLogger("info");
   // The runner's own copy of the web shell, never the child's; without exactly one import map it
@@ -44,7 +46,7 @@ if (command === "health") {
       process.exit(1);
     });
   const runner = await startSlotRunner({
-    slot: "AGENT",
+    slot: SLOT_COMMANDS[command],
     importMapHash: shellHash,
     slotFolder,
     runsFolder: join(RUNNER_FOLDER, "runs"),
@@ -71,7 +73,7 @@ if (command === "health") {
     },
   );
 } else {
-  process.stderr.write("Usage: node sandboxRunner.js agent|health\n");
+  process.stderr.write("Usage: node sandboxRunner.js agent|people|health\n");
   process.exitCode = 2;
 }
 

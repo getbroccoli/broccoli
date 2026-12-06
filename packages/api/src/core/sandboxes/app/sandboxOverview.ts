@@ -1,0 +1,223 @@
+import { ApplicationError, parseUuid } from "@broccoli/sdk";
+import type { Orm } from "@broccoli/sdk/db";
+import type { SecurityContext } from "@broccoli/sdk/security";
+
+import { sandboxRepository, type StoredSandbox } from "../db";
+import {
+  guidanceOf,
+  requireSandboxCaller,
+  SANDBOX_NOT_FOUND,
+  SANDBOX_SLOTS,
+  type SandboxEndReason,
+  type SandboxRunState,
+  type SandboxSlot,
+  type SandboxSlotReadout,
+  slotOrigin,
+  slotReadout,
+  type StartingData,
+} from "../domain";
+import type { BuildPackageEntry, SandboxBuilds } from "./sandboxBuilds";
+import type { SandboxPackage, SandboxStatus } from "./sandboxService";
+
+/** The owner's view of sandboxes in Settings: each slot's state and every sandbox the caller may see. */
+export interface SandboxOverview {
+  /** Every slot's state and the sandboxes, newest use first. */
+  overview(ctx: SecurityContext, liveOrigin: () => Promise<string>): Promise<SandboxesOverview>;
+  /** One sandbox as the overview lists it. */
+  read(ctx: SecurityContext, sandboxId: string): Promise<SandboxSummary>;
+}
+
+export interface SandboxesOverview {
+  /** Live's release, which every new sandbox runs. */
+  release: string;
+  slots: SandboxSlotStatus[];
+  items: SandboxSummary[];
+  /** The module packages the caller may build with, newest first. */
+  packages: PackageChoice[];
+}
+
+/** A stored module package as the owner picks it for a build. */
+export interface PackageChoice extends BuildPackageEntry {
+  id: string;
+  submittedAt: Date;
+  /** Who uploaded it, by name or else email. */
+  submittedBy: string;
+}
+
+/** Where a slot's runs open, and whether it can take a new sandbox now. */
+export interface SandboxSlotStatus {
+  slot: SandboxSlot;
+  /** Live's host on the slot's port, or the slot's run URL pattern. */
+  url: string;
+  readout: SandboxSlotReadout;
+}
+
+/** A stored sandbox as the owner sees it: its build, newest run and creator. */
+export interface SandboxSummary {
+  id: string;
+  name: string;
+  slot: SandboxSlot;
+  startingData: StartingData;
+  release: string;
+  packages: BuildPackageEntry[];
+  /** The creator's name, or their email when they have none. */
+  createdBy: string;
+  createdByAgent: boolean;
+  lastUsedAt: Date;
+  run: {
+    id: string;
+    state: SandboxRunState;
+    endReason: SandboxEndReason | null;
+    startedAt: Date;
+    endedAt: Date | null;
+  } | null;
+}
+
+/** The slots this installation serves, and when each runner last called live. */
+export interface SlotRunners {
+  composed: readonly SandboxSlot[];
+  lastContactAt(slot: SandboxSlot): Date | null;
+}
+
+interface OverviewDependencies {
+  orm: Orm;
+  release: string;
+  clock: () => Date;
+  builds: SandboxBuilds;
+  runners: SlotRunners;
+  runUrls: Partial<Record<SandboxSlot, string>>;
+  listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
+}
+
+export function createSandboxOverview(live: OverviewDependencies): SandboxOverview {
+  const { orm, release, clock, runners, runUrls } = live;
+  return {
+    async overview(ctx, liveOrigin) {
+      requireSandboxCaller(ctx);
+      const runs = sandboxRepository(orm);
+      const origin = await liveOrigin();
+      const now = clock();
+      const slots: SandboxSlotStatus[] = [];
+      for (const slot of SANDBOX_SLOTS) {
+        const readout = slotReadout({
+          composed: runners.composed.includes(slot),
+          busy: (await runs.findSlotRun(slot)) !== null,
+          lastContactAt: runners.lastContactAt(slot),
+          now,
+        });
+        slots.push({ slot, url: runUrls[slot] ?? slotOrigin(origin, slot), readout });
+      }
+      const shown = await runs.listSandboxes({ createdVia: ctx.agentConnection?.id });
+      const offered = await live.listPackages(ctx);
+      return {
+        release,
+        slots,
+        items: await summariesOf(live, shown),
+        packages: await packageChoicesOf(orm, offered),
+      };
+    },
+
+    async read(ctx, sandboxId) {
+      requireSandboxCaller(ctx);
+      const id = parseUuid(sandboxId);
+      const createdVia = ctx.agentConnection?.id;
+      const shown = id
+        ? await sandboxRepository(orm).listSandboxes({ createdVia, sandboxId: id })
+        : [];
+      const [summary] = await summariesOf(live, shown);
+      if (!summary) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
+      return summary;
+    },
+  };
+}
+
+/** Each sandbox's status: its build's packages and its live, else latest, run. */
+export async function statusesOf(
+  { orm, builds }: { orm: Orm; builds: SandboxBuilds },
+  shown: readonly StoredSandbox[],
+): Promise<SandboxStatus[]> {
+  const runs = await sandboxRepository(orm).findCurrentRuns(shown.map(({ id }) => id));
+  const entries = await builds.entriesOf(orm, [
+    ...new Set(shown.flatMap(({ build }) => build.packages)),
+  ]);
+  return shown.map((sandbox) => {
+    const run = runs.find(({ sandboxId }) => sandboxId === sandbox.id);
+    return {
+      sandboxId: sandbox.id,
+      name: sandbox.name,
+      lastUsedAt: sandbox.lastUsedAt,
+      build: {
+        release: sandbox.build.release,
+        packages: sandbox.build.packages.map((digest) =>
+          entries.find((entry) => entry.digest === digest)!,
+        ),
+      },
+      buildDigest: sandbox.buildDigest,
+      run: run
+        ? {
+            runId: run.id,
+            state: run.state,
+            endReason: run.endReason,
+            startedAt: run.startedAt,
+            endedAt: run.endedAt,
+            migrations: run.migrations,
+            guidance: guidanceOf(run.migrations),
+          }
+        : null,
+    };
+  });
+}
+
+async function summariesOf(
+  live: OverviewDependencies,
+  shown: readonly StoredSandbox[],
+): Promise<SandboxSummary[]> {
+  const statuses = await statusesOf(live, shown);
+  const creators = await sandboxRepository(live.orm).findCreators([
+    ...new Set(shown.map(({ createdBy }) => createdBy)),
+  ]);
+  return shown.map((sandbox, index) => {
+    const { build, run } = statuses[index]!;
+    const creator = creators.find(({ id }) => id === sandbox.createdBy);
+    return {
+      id: sandbox.id,
+      name: sandbox.name,
+      slot: sandbox.slot,
+      startingData: sandbox.startingData,
+      release: build.release,
+      packages: build.packages,
+      createdBy: personName(creator),
+      createdByAgent: sandbox.slot === "AGENT",
+      lastUsedAt: sandbox.lastUsedAt,
+      run: run && {
+        id: run.runId,
+        state: run.state,
+        endReason: run.endReason,
+        startedAt: run.startedAt,
+        endedAt: run.endedAt,
+      },
+    };
+  });
+}
+
+async function packageChoicesOf(
+  orm: Orm,
+  offered: readonly SandboxPackage[],
+): Promise<PackageChoice[]> {
+  const uploaders = await sandboxRepository(orm).findCreators([
+    ...new Set(offered.map(({ submittedBy }) => submittedBy.userId)),
+  ]);
+  return offered.map((entry) => ({
+    id: entry.packageId,
+    module: entry.module,
+    version: entry.version,
+    digest: entry.digest,
+    submittedAt: entry.submittedAt,
+    submittedBy: personName(uploaders.find(({ id }) => id === entry.submittedBy.userId)),
+  }));
+}
+
+/** How Settings names a person: their name, or their email when they have none. */
+function personName(person: { name: string; email: string } | undefined): string {
+  return person?.name || (person?.email ?? "");
+}

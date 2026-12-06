@@ -72,6 +72,11 @@ export function isOwnSite(origin: string, liveUrl: string, policy: SitePolicy): 
   return site === host && site !== siteOf(dnsName(new URL(liveUrl).hostname), policy);
 }
 
+/** Whether two normalized run URLs' parents overlap, one the other or under it, so their runs could be confused. */
+export function runUrlsOverlap(first: string, second: string): boolean {
+  return overlaps(runUrlParent(first), runUrlParent(second));
+}
+
 /** A run id of the longest form, to check the run hosts a parent gives. */
 const SAMPLE_RUN_ID = "00000000-0000-4000-8000-000000000000";
 
@@ -91,4 +96,9 @@ function dnsName(host: string): string {
 /** Whether either host is the other or lies under it. */
 function overlaps(host: string, parent: string): boolean {
   return host === parent || host.endsWith(`.${parent}`) || parent.endsWith(`.${host}`);
+}
+
+/** The parent after `*.` of a normalized run URL. */
+function runUrlParent(runUrl: string): string {
+  return new URL(runUrl.replace("://*.", "://")).hostname;
 }

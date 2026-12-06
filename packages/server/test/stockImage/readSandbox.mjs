@@ -15,7 +15,7 @@ import {
   loadEnv,
   modulePackageCatalog,
   PrincipalSecurityContext,
-  selfHostedAgentSlot,
+  selfHostedSlots,
   selfHostedSandboxDatabases,
   transactor,
 } from "@broccoli/api";
@@ -79,14 +79,14 @@ try {
 
 /** Live's readout service for the agent slot; nothing here listens or works jobs. */
 function readouts() {
-  const slot = selfHostedAgentSlot({
-    slotFolder: agentSlotFolder,
+  const slot = selfHostedSlots({
+    slots: [{ slot: "AGENT", slotFolder: agentSlotFolder }],
     release: "qa",
     prepareCommand: [],
     admission: configuredCandidateAdmission(env.deployment),
     packages: modulePackageCatalog,
   });
-  return slot.slots(core()).readouts;
+  return slot.readouts(core());
 }
 
 /** Live's sandbox service, only to sign tickets; it starts and prepares nothing here. */
@@ -97,7 +97,10 @@ function sandboxes() {
     databases: selfHostedSandboxDatabases(),
     prepareLauncher: { run: () => Promise.reject(new Error("Not prepared here")) },
     // Links name the run's own host when the agent slot has a run URL.
-    runUrl: env.deployment.agentSandboxRunUrl,
+    runUrls: {
+      AGENT: env.deployment.agentSandboxRunUrl,
+      PEOPLE: env.deployment.peopleSandboxRunUrl,
+    },
     admission: configuredCandidateAdmission(env.deployment),
     packages: modulePackageCatalog,
   });

@@ -17,11 +17,12 @@ Broccoli sends no email until you choose how in **Settings → Email**: your own
 
 # Sandbox run hosts
 
-Sandboxes run in the agent slot on port 8082 with no setup. To give each run its own HTTPS site, so a run's page can't read or act on another run's or live's session:
+Sandboxes run with no setup: the people slot, which the owner starts from **Settings → Sandboxes**, on port 8081, and the agent slot on port 8082. To give each run its own HTTPS site, so a run's page can't read or act on another run's or live's session:
 
 - Choose a name that is itself a public suffix in the private section of the [Public Suffix List](https://publicsuffix.org), such as your own entry there, apart from live's host and its registrable domain. Any other name, such as `sandbox.example.com`, is refused, because browsers would treat every run under it as one site. Broccoli checks the list it shipped with and browsers check their own, so use an entry both already include.
 - Point wildcard DNS for `*.<name>` at your proxy, with a wildcard certificate for it.
-- Have the proxy pass `*.<name>` to port 8082 unchanged, keeping the `Host` header with its port, if any.
+- Have the proxy pass `*.<name>` to the slot's port unchanged, keeping the `Host` header with its port, if any.
 - Set `SELF_HOSTED_PUBLIC_URL` and `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.<name>` (a port may follow), then apply them with `docker compose up -d`.
+- For the people slot, do the same with a second name and `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL`. The two names may not be the same or one under the other.
 
-Each run then opens at `https://<run id>.<name>`. A ready run keeps the host it started with, so after changing the setting also restart the agent slot (`docker compose restart sandbox-agent-slot`), which gives the run its new host.
+Each run then opens at `https://<run id>.<name>`. A ready run keeps the host it started with, so after changing the setting also restart that slot (`docker compose restart sandbox-agent-slot` or `sandbox-people-slot`), which gives the run its new host.

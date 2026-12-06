@@ -1,7 +1,10 @@
-import { connect, createServer, type Socket } from "node:net";
+import { connect, createServer, type Server, type Socket } from "node:net";
 
 /** Browser traffic moves a sandbox's last use at most this often. */
 export const ACTIVITY_THROTTLE_MS = 60_000;
+
+/** Browser connections a slot relays at once, so one slot can't spend live's descriptors. */
+const MAX_BROWSER_CONNECTIONS = 64;
 
 export interface SlotIngress {
   /** Opens or closes to match `isReady()`; a `close()` while it reads wins, so a stale read never reopens. */
@@ -23,6 +26,7 @@ export async function startSlotIngress({
   socketPath,
   isReady,
   onActivity = () => Promise.resolve(),
+  maxConnections = MAX_BROWSER_CONNECTIONS,
 }: {
   port: number;
   host?: string;
@@ -31,6 +35,8 @@ export async function startSlotIngress({
   isReady: () => Promise<boolean>;
   /** Called on a new browser connection and on its data, at most once a minute; must not reject. */
   onActivity?: () => Promise<void>;
+  /** Connections beyond it close before reaching the runner; tests pass a small one. */
+  maxConnections?: number;
 }): Promise<SlotIngress & { port: number }> {
   let isOpen = false;
   let lastActivity = -Infinity;
@@ -39,8 +45,8 @@ export async function startSlotIngress({
     lastActivity = Date.now();
     void onActivity();
   };
-  /** Bumped by every close, so a refresh that read before it never opens. */
-  let closes = 0;
+  /** Bumped by every close and refresh, so a read that a later one overtook never decides. */
+  let generation = 0;
   const browsers = new Set<Socket>();
   const server = createServer((browser) => {
     if (!isOpen) {
@@ -53,24 +59,21 @@ export async function startSlotIngress({
     browsers.add(browser);
     browser.on("close", () => browsers.delete(browser));
   });
+  // Node closes a connection over the cap before the handler runs, and frees its place on close.
+  server.maxConnections = maxConnections;
   const close = () => {
-    closes++;
+    generation++;
     isOpen = false;
     for (const browser of browsers) browser.destroy();
   };
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject).listen(port, host, () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
+  await listenOn(server, port, host);
   const address = server.address();
   return {
     port: typeof address === "object" && address ? address.port : port,
     refresh: async () => {
-      const closesBefore = closes;
+      const read = ++generation;
       const ready = await isReady();
-      if (closes !== closesBefore) return;
+      if (read !== generation) return;
       if (ready) isOpen = true;
       else close();
     },
@@ -81,6 +84,16 @@ export async function startSlotIngress({
         close();
       }),
   };
+}
+
+/** Binds the server, rejecting if the port is taken. */
+function listenOn(server: Server, port: number, host: string | undefined): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    server.once("error", reject).listen(port, host, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
 }
 
 /** Pipes `a` and `b` into each other; an error or close on either side destroys both. */

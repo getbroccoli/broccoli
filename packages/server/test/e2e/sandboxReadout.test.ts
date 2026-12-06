@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { eq } from "drizzle-orm";
 import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
-import { selfHostedAgentSlot } from "@broccoli/api";
+import { selfHostedSlots } from "@broccoli/api";
 import {
   startSlotIngress,
   unixSocketControlTransport,
@@ -285,13 +285,13 @@ function readout(live: SandboxLive, runId: string, folder: string) {
   const client = unixSocketReadoutTransport(socketPath, async () =>
     (await readFile(join(folder, "slot-credential"), "utf8")).trim(),
   );
-  const { readouts: service } = selfHostedAgentSlot({
+  const service = selfHostedSlots({
     admission: live.dependencies.admission,
-    slotFolder: folder,
+    slots: [{ slot: "AGENT", slotFolder: folder }],
     release: live.dependencies.release,
     packages: live.dependencies.packages,
     prepareCommand: sandboxPrepareCommand,
-  }).slots({ ...live.dependencies, dataDir: folder });
+  }).readouts({ ...live.dependencies, dataDir: folder });
   return {
     socketPath,
     client,

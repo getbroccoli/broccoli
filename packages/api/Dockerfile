@@ -20,8 +20,9 @@ COPY --from=build /out/server ./
 COPY --from=build /repo/packages/web/dist /app/web
 # A new named volume copies this folder's owner, so the app can write its secrets.
 RUN mkdir /data && chown node:node /data
-# The agent slot's sockets: live (group node) and the runner (root) meet here; a sandbox's uid can't.
-RUN mkdir -p -m 0770 /run/broccoli/slots/agent && chown root:node /run/broccoli/slots/agent
+# Each slot's sockets: live (group node) and the slot's runner (root) meet here; a sandbox's uid can't.
+RUN mkdir -p -m 0770 /run/broccoli/slots/agent /run/broccoli/slots/people \
+  && chown root:node /run/broccoli/slots/agent /run/broccoli/slots/people
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=30s \

@@ -11,7 +11,7 @@ import {
   MigrationFailed,
   migrationExitCode,
   modulePackageCatalog,
-  selfHostedAgentSlot,
+  selfHostedSlots,
   startServer,
 } from "@broccoli/api";
 
@@ -22,15 +22,29 @@ const env = loadEnv();
 const logger = createLogger(env.logLevel);
 const deployment = env.deployment;
 const selfHosted = deployment.mode === "self_hosted" ? deployment : undefined;
-const agentSlotFolder = selfHosted?.agentSlotFolder;
-const agentSlot =
-  agentSlotFolder === undefined
+const slotSetups = selfHosted
+  ? [
+      {
+        slot: "AGENT" as const,
+        slotFolder: selfHosted.agentSlotFolder,
+        runUrl: selfHosted.agentSandboxRunUrl,
+      },
+      {
+        slot: "PEOPLE" as const,
+        slotFolder: selfHosted.peopleSlotFolder,
+        runUrl: selfHosted.peopleSandboxRunUrl,
+      },
+    ].flatMap(({ slotFolder, ...setup }) =>
+      slotFolder === undefined ? [] : [{ ...setup, slotFolder }],
+    )
+  : [];
+const sandboxSlots =
+  slotSetups.length === 0
     ? undefined
-    : selfHostedAgentSlot({
-        slotFolder: agentSlotFolder,
+    : selfHostedSlots({
+        slots: slotSetups,
         release: releaseIdentity(),
         prepareCommand: entryCommand("sandboxPrepare"),
-        runUrl: selfHosted?.agentSandboxRunUrl,
         publicUrl: selfHosted?.publicUrl,
         admission: configuredCandidateAdmission(deployment),
         packages: modulePackageCatalog,
@@ -52,10 +66,11 @@ const server = await startServer(
       broccoliAiUrl: env.broccoliAiUrl,
       resendApiUrl: "https://api.resend.com",
       modules: [...optionalModules(ENABLED_MODULES), ...loaded.modules],
-      sandboxes: agentSlot?.sandboxes(core),
+      sandboxes: sandboxSlots?.sandboxes(core),
+      release: releaseIdentity(),
     });
   },
-  { slots: agentSlot?.slots },
+  { slots: sandboxSlots?.slots },
 ).catch(stopOnFailedMigrations);
 
 if (server) {

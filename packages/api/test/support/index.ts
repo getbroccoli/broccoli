@@ -243,6 +243,7 @@ export {
   testSandboxDatabases,
 } from "./sandboxes";
 export {
+  configuredCandidateAdmission,
   createProcessPrepareLauncher,
   createSlotControlService,
   createSandboxService,

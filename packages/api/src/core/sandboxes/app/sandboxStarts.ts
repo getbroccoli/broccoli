@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { ApplicationError } from "@broccoli/sdk";
+import { z } from "zod";
+import { ApplicationError, fieldErrorsOf, invalidInput } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
@@ -9,6 +10,7 @@ import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "..
 import {
   buildDigest,
   SANDBOX_NOT_FOUND,
+  SLOT_NAMES,
   type SandboxBuild,
   type SandboxRunState,
   type SandboxSlot,
@@ -64,6 +66,8 @@ interface StartsDependencies {
   access: SandboxAccess;
   builds: SandboxBuilds;
   occupation: SlotOccupation;
+  /** The slots this installation serves; a start in another is refused. */
+  composedSlots: readonly SandboxSlot[];
 }
 
 export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
@@ -71,9 +75,11 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   return {
     async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
       const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
+      const sandboxName = parseSandboxName(name);
+      requireComposed(live.composedSlots, slot);
       const build = await builds.resolve(ctx, slot, packageIds);
       const rows = newSandbox(
-        { name, slot, startingData, build, userId, agentConnectionId },
+        { name: sandboxName, slot, startingData, build, userId, agentConnectionId },
         {
           secrets: sealSandboxSecrets(secretBox, {
             databasePassword: randomSecret(),
@@ -91,6 +97,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
+      requireComposed(live.composedSlots, sandbox.slot);
       const chosen = packageIds && (await builds.resolve(ctx, sandbox.slot, packageIds));
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
       const run = await occupation.occupy(ctx, slot, async (tx) => {
@@ -125,8 +132,9 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     },
 
     async reset(ctx, { sandboxId }) {
-      await access.requireSandbox(ctx, sandboxId, "RESET");
-      const { run, ended } = await occupation.inserting(() =>
+      const { slot } = await access.requireSandbox(ctx, sandboxId, "RESET");
+      requireComposed(live.composedSlots, slot);
+      const { run, ended } = await occupation.inserting(slot, () =>
         transact(async (tx) => {
           const runs = sandboxRepository(tx);
           // The build as it is under the lock, so a concurrent update is never undone.
@@ -148,6 +156,15 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   };
 }
 
+const sandboxNameSchema = z.object({ name: z.string().trim().min(1).max(100) });
+
+/** A trimmed sandbox name; throws `INVALID_INPUT` on the `name` field when blank or too long. */
+function parseSandboxName(name: string): string {
+  const result = sandboxNameSchema.safeParse({ name });
+  if (!result.success) throw invalidInput(fieldErrorsOf(result.error));
+  return result.data.name;
+}
+
 function notFound(): ApplicationError {
   return new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
 }
@@ -156,24 +173,37 @@ function notRunning(): ApplicationError {
   return new ApplicationError("CONFLICT", "This sandbox isn't running; use sandbox_start.");
 }
 
-/** The refusals of a new sandbox, in order; the starting user and their agent connection when it may start. */
+/** Refuses a run in a slot this installation doesn't serve, which no runner would claim. */
+function requireComposed(composedSlots: readonly SandboxSlot[], slot: SandboxSlot): void {
+  if (!composedSlots.includes(slot)) {
+    throw new ApplicationError("UNAVAILABLE", `This installation has no ${SLOT_NAMES[slot]} slot.`);
+  }
+}
+
+/**
+ * Who may start in the slot: people in the people slot from their own session, agents with write
+ * scope in the agent slot; both on demo data only.
+ */
 function requireStart(
   ctx: SecurityContext,
   { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
-): { userId: string; agentConnectionId: string } {
+): { userId: string; agentConnectionId: string | null } {
   ctx.requireOwnIdentity();
   ctx.require("DEVELOP_MODULES");
-  if (slot === "PEOPLE") {
-    throw new ApplicationError("UNAVAILABLE", "The people slot isn't available yet.");
+  if (!ctx.user) {
+    throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
   }
-  if (!ctx.user || !ctx.agentConnection) {
+  if (slot === "PEOPLE" && ctx.agentConnection) {
+    throw new ApplicationError("FORBIDDEN", "Only people can start a sandbox in the people slot.");
+  }
+  if (slot === "AGENT" && !ctx.agentConnection) {
     throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
   }
   requireAgentWriteScope(ctx);
   if (startingData !== "DEMO_DATA") {
     throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
   }
-  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection.id };
+  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection?.id ?? null };
 }
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare. */
@@ -238,7 +268,7 @@ function newSandbox(
     startingData: StartingData;
     build: SandboxBuild;
     userId: string;
-    agentConnectionId: string;
+    agentConnectionId: string | null;
   },
   { secrets, now }: { secrets: string; now: Date },
 ): { sandbox: StoredSandbox; run: StoredSandboxRun } {

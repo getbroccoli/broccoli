@@ -53,6 +53,7 @@ import {
   type TriggeringEventRegistration,
 } from "../core/processes";
 import { createSlack, slackModule, type SlackUrls } from "./slack";
+import { sandboxesModule } from "./sandboxes";
 import { systemModule } from "./system";
 import {
   moduleFiles,
@@ -71,12 +72,8 @@ import {
 import type { SandboxService } from "../core/sandboxes";
 import { collectRegistrations } from "../utils";
 
-export type {
-  OptionalModule,
-  OptionalModuleContribution,
-  OptionalModuleDependencies,
-  ResetPart,
-} from "./optionalModule";
+export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependencies };
+export type { ResetPart } from "./optionalModule";
 
 const employeeSetup = createEmployeeSetupService();
 
@@ -94,8 +91,10 @@ export interface ModuleSettings {
   resendApiUrl: string;
   /** The modules this build runs, of those it may leave out. */
   modules: readonly OptionalModule[];
-  /** Live's sandboxes, where it has an agent slot; their tools and upload need them. */
+  /** Live's sandboxes, where it serves a slot: Settings needs them, agent tools and upload the agent slot. */
   sandboxes?: SandboxService;
+  /** Live's release, which Settings shows where live serves no slot. */
+  release: string;
 }
 
 /** Every module of the API, each given only the dependencies it uses. */
@@ -111,6 +110,7 @@ export function createModules(
     resendApiUrl,
     modules,
     sandboxes,
+    release,
   }: ModuleSettings,
 ): Modules {
   // Built once: the Slack module serves it and the import reads Slack through it.
@@ -297,8 +297,9 @@ export function createModules(
       ...core,
       tasks,
       toolParts: partsOf("agentTools"),
-      sandboxes,
+      sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
     }),
+    sandboxesModule(deployment.mode === "sandbox" ? null : { service: sandboxes ?? null, release }),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
     processesModule({ logger: core.logger, processes, manualProcesses, tasks }),

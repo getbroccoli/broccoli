@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import { user } from "../../auth";
 
 import type {
   RunMigrations,
@@ -35,6 +36,8 @@ export interface SandboxRepository {
   listSandboxes(filter: { createdVia?: string; sandboxId?: string }): Promise<StoredSandbox[]>;
   /** Each sandbox's live run, else its most recent one; sandboxes without runs are missing. */
   findCurrentRuns(sandboxIds: readonly string[]): Promise<StoredSandboxRun[]>;
+  /** The name and email of each user who created a sandbox. */
+  findCreators(userIds: readonly string[]): Promise<{ id: string; name: string; email: string }[]>;
   setBuild(sandboxId: string, build: SandboxBuild, buildDigest: string): Promise<void>;
   clearPreparedAt(sandboxId: string): Promise<void>;
   /** Moves `lastUsedAt` to `now` unless it is later already; takes no lock. */
@@ -141,6 +144,13 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
           desc(sandboxRuns.startedAt),
           desc(sandboxRuns.id),
         );
+    },
+    async findCreators(userIds) {
+      if (userIds.length === 0) return [];
+      return orm()
+        .select({ id: user.id, name: user.name, email: user.email })
+        .from(user)
+        .where(inArray(user.id, [...userIds]));
     },
     async setBuild(sandboxId, build, buildDigest) {
       await orm().update(sandboxes).set({ build, buildDigest }).where(eq(sandboxes.id, sandboxId));
