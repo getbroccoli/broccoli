@@ -110,10 +110,8 @@ test("keeps the first load's server entry when loading again", async () => {
 });
 
 test("removes the failed load and keeps the earlier load when a later file is missing", async () => {
-  const { loader, dataDir } = packageLoader((id) =>
-    Promise.resolve(id === "example" ? bytes : null),
-  );
-  const example = examplePackage("example");
+  const { loader, dataDir } = packageLoader((id) => Promise.resolve(id === "file" ? bytes : null));
+  const example = examplePackage("file");
   await loader.load([example]);
   const [first] = loadFolders(dataDir);
 
@@ -353,12 +351,8 @@ test("refuses an incompatible Example web SDK range and removes its staging", as
 }, 60_000);
 
 function examplePackage(fileId: string) {
-  return {
-    moduleId: exampleModule.id,
-    version: exampleModule.version,
-    digest: built.digest,
-    fileId,
-  };
+  const { id: moduleId, version } = exampleModule;
+  return { moduleId, version, digest: built.digest, fileId };
 }
 
 function packageLoader(
@@ -366,8 +360,6 @@ function packageLoader(
 ) {
   const dataDir = mkdtempSync(join(tmpdir(), "module-packages-"));
   onTestFinished(() => rmSync(dataDir, { recursive: true, force: true }));
-  return {
-    loader: createModulePackageLoader({ dataDir, readFile, logger: createLogger("silent") }),
-    dataDir,
-  };
+  const loader = createModulePackageLoader({ dataDir, readFile, logger: createLogger("silent") });
+  return { loader, dataDir };
 }
