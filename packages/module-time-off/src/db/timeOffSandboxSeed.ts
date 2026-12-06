@@ -9,8 +9,6 @@ import {
   type OrmTransaction,
   type Tx,
 } from "@broccoli/sdk/db";
-import { parseCalendarDate, type CalendarDate } from "@broccoli/sdk/dates";
-import { z } from "zod";
 
 import { STANDARD_TIME_OFF_TYPES } from "../domain";
 
@@ -18,6 +16,7 @@ import { timeOffAllowanceRules } from "./timeOffAllowanceRulesTable";
 import { timeOffPolicies } from "./timeOffPoliciesTable";
 import { timeOffPolicyAssignments } from "./timeOffPolicyAssignmentsTable";
 import { timeOffPolicyVersions } from "./timeOffPolicyVersionsTable";
+import { timeOffSeed, type TimeOffSeed } from "./timeOffSeedRows";
 import { timeOffTypeColumns } from "./timeOffTypeColumns";
 import { timeOffTypes } from "./timeOffTypesTable";
 
@@ -25,69 +24,6 @@ type ReadRows = <Row extends object>(query: {
   limit(size: number): PromiseLike<Row[]> & { getSQL(): ReturnType<typeof sql> };
 }) => Promise<Row[]>;
 
-const id = z.guid();
-const date = z.custom<CalendarDate>(
-  (value) => typeof value === "string" && parseCalendarDate(value) !== undefined,
-);
-const decimal = z
-  .string()
-  .regex(/^-?\d+(\.\d+)?$/)
-  .nullable();
-const timeOffSeed = z.strictObject({
-  timeOffTypes: z.array(
-    z.strictObject({
-      id,
-      name: z.string(),
-      typeKey: z.enum(timeOffTypes.typeKey.enumValues).nullable(),
-      approvalProcessKey: z.enum(timeOffTypes.approvalProcessKey.enumValues).nullable(),
-      private: z.boolean(),
-      unit: z.enum(timeOffTypes.unit.enumValues),
-      icon: z.enum(timeOffTypes.icon.enumValues).nullable(),
-      colour: z.enum(timeOffTypes.colour.enumValues).nullable(),
-      defaultBalance: z.enum(timeOffTypes.defaultBalance.enumValues),
-      defaultEntitlementDays: decimal,
-      defaultBankHolidays: z.enum(timeOffTypes.defaultBankHolidays.enumValues).nullable(),
-    }),
-  ),
-  timeOffPolicies: z.array(z.strictObject({ id, timeOffTypeId: id, name: z.string().nullable() })),
-  timeOffPolicyVersions: z.array(
-    z.strictObject({
-      id,
-      timeOffPolicyId: id,
-      status: z.literal("published"),
-      revision: z.int(),
-      balance: z.enum(timeOffPolicyVersions.balance.enumValues),
-      bankHolidays: z.enum(timeOffPolicyVersions.bankHolidays.enumValues).nullable(),
-      leaveYearStart: z.enum(timeOffPolicyVersions.leaveYearStart.enumValues).nullable(),
-      leaveYearStartMonth: z.int().nullable(),
-      leaveYearStartDay: z.int().nullable(),
-    }),
-  ),
-  timeOffPolicyAssignments: z.array(
-    z.strictObject({
-      id,
-      termsId: id,
-      timeOffTypeId: id,
-      timeOffPolicyId: id,
-      timeOffPolicyVersionId: id,
-      startDate: date,
-      endDate: date.nullable(),
-    }),
-  ),
-  timeOffAllowanceRules: z.array(
-    z.strictObject({
-      id,
-      timeOffPolicyVersionId: id,
-      kind: z.enum(timeOffAllowanceRules.kind.enumValues),
-      entitlementDays: decimal,
-      entitlementDaysPerWeek: z.int().nullable(),
-      maxDays: decimal,
-      afterYears: z.int().nullable(),
-      extraDays: decimal,
-    }),
-  ),
-});
-type TimeOffSeed = z.infer<typeof timeOffSeed>;
 type InsertRows = <Row>(
   rows: readonly Row[],
   insert: (batch: Row[]) => PromiseLike<unknown>,
@@ -169,6 +105,7 @@ function requirePolicyClosure(seed: TimeOffSeed, termsIds: ReadonlySet<string>):
       (row) =>
         !termsIds.has(row.termsId) ||
         !types.has(row.timeOffTypeId) ||
+        (row.endDate !== null && row.endDate < row.startDate) ||
         versions.get(row.timeOffPolicyVersionId) !== row.timeOffPolicyId ||
         policies.get(row.timeOffPolicyId) !== row.timeOffTypeId,
     ) ||
@@ -187,12 +124,34 @@ function requireAllowanceRules(seed: TimeOffSeed): void {
   if (
     ruleIds.size !== seed.timeOffAllowanceRules.length ||
     yearlyVersions.size !== yearly.length ||
+    seed.timeOffAllowanceRules.some((row) => !validAllowanceRule(row)) ||
     seed.timeOffPolicyVersions.some(
       ({ id, balance }) => (balance === "balance_from_allowance") !== yearlyVersions.has(id),
     )
   ) {
     throw new Error("INVALID_TIME_OFF_SEED");
   }
+}
+
+function validAllowanceRule(row: TimeOffSeed["timeOffAllowanceRules"][number]): boolean {
+  if (row.kind === "yearly_entitlement") {
+    return (
+      row.entitlementDays !== null &&
+      row.entitlementDaysPerWeek !== null &&
+      row.entitlementDaysPerWeek >= 1 &&
+      row.entitlementDaysPerWeek <= 7 &&
+      row.afterYears === null &&
+      row.extraDays === null
+    );
+  }
+  return (
+    row.afterYears !== null &&
+    row.afterYears >= 1 &&
+    row.extraDays !== null &&
+    row.entitlementDays === null &&
+    row.entitlementDaysPerWeek === null &&
+    row.maxDays === null
+  );
 }
 
 async function importTimeOffSettings(

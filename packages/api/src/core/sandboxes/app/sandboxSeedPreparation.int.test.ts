@@ -1,3 +1,4 @@
+import type { Orm } from "@broccoli/sdk/db";
 import { eq, sql } from "drizzle-orm";
 import {
   demoSandbox,
@@ -25,12 +26,7 @@ test.for(["free", "occupied"] as const)(
   async (slot, { live, orm }) => {
     const occupant = slot === "occupied" ? await live.start() : undefined;
     const service = createSandboxService({ ...live.dependencies, exportLiveSettings: undefined });
-    const snapshot = async () => ({
-      stored: await orm.select().from(sandboxes),
-      runs: await orm.select().from(sandboxRuns),
-      jobs: (await orm.execute(sql`select id, name, data from pgboss.job order by id`)).rows,
-    });
-    const before = await snapshot();
+    const before = await snapshot(orm);
     await expect(
       service.start(live.agent, {
         ...demoSandbox,
@@ -41,70 +37,137 @@ test.for(["free", "occupied"] as const)(
       code: "UNAVAILABLE",
       message: "Live settings are unavailable as starting data.",
     });
-    expect(await snapshot()).toEqual(before);
+    expect(await snapshot(orm)).toEqual(before);
   },
 );
 
-test("a late export failure leaves the newer preparation of the same run in control", async ({
+test("without an exporter a prepared sandbox can restart but refuses reset", async ({
   live,
   orm,
 }) => {
-  const { runId } = await live.service.start(live.agent, { ...demoSandbox, startingData });
-  const exporting = Promise.withResolvers<void>();
-  const firstExport = Promise.withResolvers<typeof settings>();
-  const launching = Promise.withResolvers<void>();
-  const secondExit = Promise.withResolvers<{ code: number; signal: null }>();
-  let reads = 0;
-  let launches = 0;
-  const service = createSandboxService({
+  const prepare = createSandboxService({
     ...live.dependencies,
-    exportLiveSettings: () => {
-      if (++reads === 1) {
-        exporting.resolve();
-        return firstExport.promise;
-      }
-      return Promise.resolve(settings);
-    },
-    prepareLauncher: {
-      run: () => {
-        launches++;
-        launching.resolve();
-        return secondExit.promise;
-      },
-    },
+    prepareLauncher: { run: () => Promise.resolve({ code: 0, signal: null }) },
   });
-  const first = service.prepareRun(SYSTEM, runId);
-  let second: Promise<void> | undefined;
-  try {
-    await Promise.race([
-      exporting.promise,
-      first.then(() => {
-        throw new Error("First export skipped");
-      }),
-    ]);
-    second = service.prepareRun(SYSTEM, runId);
-    await Promise.race([
-      launching.promise,
-      second.then(() => {
-        throw new Error("Second launch skipped");
-      }),
-    ]);
-    firstExport.reject(new Error("Earlier source read failed"));
-    await first;
-    expect(await state(orm, runId)).toMatchObject({ state: "PREPARING", preparedAt: null });
-    expect(await live.control.claim(SYSTEM, "AGENT")).toBeNull();
-  } finally {
-    firstExport.resolve(settings);
-    secondExit.resolve({ code: 0, signal: null });
-    await Promise.all([first, second]);
-  }
-  expect(launches).toBe(1);
-  expect(await state(orm, runId)).toMatchObject({
-    state: "RELEASING",
-    preparedAt: expect.any(Date) as Date,
+  const first = await prepare.start(live.agent, { ...demoSandbox, startingData });
+  await prepare.prepareRun(SYSTEM, first.runId);
+  const marker = (await state(orm, first.runId))!.preparedAt;
+  expect(marker).toBeInstanceOf(Date);
+
+  const service = createSandboxService({ ...live.dependencies, exportLiveSettings: undefined });
+  const before = await snapshot(orm);
+  await expect(service.reset(live.agent, first)).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+    message: "Live settings are unavailable as starting data.",
   });
-  expect((await live.control.claim(SYSTEM, "AGENT"))?.id).toBe(runId);
+  expect(await snapshot(orm)).toEqual(before);
+  await service.stop(live.agent, first);
+  const next = await service.startStored(live.agent, first);
+  await service.prepareRun(SYSTEM, next.runId);
+  expect(await state(orm, next.runId)).toMatchObject({ state: "RELEASING", preparedAt: marker });
 });
+
+test.for(["startStored", "update"] as const)(
+  "without an exporter %s cannot replace a run for an unprepared live-settings sandbox",
+  async (action, { live, orm }) => {
+    const first = await live.service.start(live.agent, { ...demoSandbox, startingData });
+    const service = createSandboxService({ ...live.dependencies, exportLiveSettings: undefined });
+    let occupant = first;
+    if (action === "startStored") {
+      await live.service.stop(live.agent, first);
+      occupant = await live.start();
+    }
+    const before = await snapshot(orm);
+    const attempt =
+      action === "update"
+        ? service.update(live.agent, { sandboxId: first.sandboxId, packageIds: [] })
+        : service.startStored(live.agent, {
+            sandboxId: first.sandboxId,
+            replaceRunId: occupant.runId,
+          });
+    await expect(attempt).rejects.toMatchObject({
+      code: "UNAVAILABLE",
+      message: "Live settings are unavailable as starting data.",
+    });
+    expect(await snapshot(orm)).toEqual(before);
+  },
+);
+
+test.for(["opening the database", "exporting settings"] as const)(
+  "a late failure while %s leaves the newer preparation of the same run in control",
+  async (stage, { live, orm }) => {
+    const { runId } = await live.service.start(live.agent, { ...demoSandbox, startingData });
+    const error = new Error("Earlier preparation failed");
+    const waiting = Promise.withResolvers<void>();
+    const failFirst = Promise.withResolvers<void>();
+    const launching = Promise.withResolvers<void>();
+    const secondExit = Promise.withResolvers<{ code: number; signal: null }>();
+    let launches = 0;
+    async function delayedFailure(): Promise<never> {
+      waiting.resolve();
+      await failFirst.promise;
+      throw error;
+    }
+    const dependencies = {
+      ...live.dependencies,
+      exportLiveSettings: () => Promise.resolve(settings),
+      prepareLauncher: {
+        run: () => {
+          launches++;
+          launching.resolve();
+          return secondExit.promise;
+        },
+      },
+    };
+    const firstService =
+      stage === "exporting settings"
+        ? createSandboxService({ ...dependencies, exportLiveSettings: delayedFailure })
+        : createSandboxService({
+            ...dependencies,
+            databases: { ...dependencies.databases, freeBytes: () => Promise.reject(error) },
+            transact: async (work, options) => {
+              try {
+                return await dependencies.transact(work, options);
+              } catch (failure) {
+                if (failure !== error) throw failure;
+                // Postgres has rolled back and released the sandbox lock before the second delivery.
+                return delayedFailure();
+              }
+            },
+          });
+    const first = firstService.prepareRun(SYSTEM, runId);
+    let second: Promise<void> | undefined;
+    try {
+      await Promise.race([
+        waiting.promise,
+        first.then(() => {
+          throw new Error("First preparation finished early");
+        }),
+      ]);
+      second = createSandboxService(dependencies).prepareRun(SYSTEM, runId);
+      await Promise.race([
+        launching.promise,
+        second.then(() => {
+          throw new Error("Second launch skipped");
+        }),
+      ]);
+      failFirst.resolve();
+      await first;
+      expect(await state(orm, runId)).toMatchObject({ state: "PREPARING", preparedAt: null });
+      expect(await live.control.claim(SYSTEM, "AGENT")).toBeNull();
+    } finally {
+      failFirst.resolve();
+      secondExit.resolve({ code: 0, signal: null });
+      await Promise.all([first, second]);
+    }
+    expect(launches).toBe(1);
+    expect(await state(orm, runId)).toMatchObject({
+      state: "RELEASING",
+      preparedAt: expect.any(Date) as Date,
+    });
+    expect((await live.control.claim(SYSTEM, "AGENT"))?.id).toBe(runId);
+  },
+);
 
 test("export failure leaves the sandbox unprepared and a fresh start can retry", async ({
   live,
@@ -185,3 +248,11 @@ test("a stored snapshot cannot be prepared as demo data", async ({ live, orm }) 
   expect(await state(orm, ids.runId)).toMatchObject({ state: "FAILED", preparedAt: null });
   expect(await live.control.claim(SYSTEM, "AGENT")).toBeNull();
 });
+
+async function snapshot(orm: Orm) {
+  return {
+    stored: await orm.select().from(sandboxes).orderBy(sandboxes.id),
+    runs: await orm.select().from(sandboxRuns).orderBy(sandboxRuns.id),
+    jobs: (await orm.execute(sql`select id, name, data from pgboss.job order by id`)).rows,
+  };
+}

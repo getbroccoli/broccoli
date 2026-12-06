@@ -1,6 +1,7 @@
 import { sql, type SQLWrapper } from "drizzle-orm";
 import type { Orm, OrmTransaction, Tx } from "@broccoli/sdk/db";
 
+import { readOnlySnapshot } from "./core/db";
 import {
   encodePrepareSeed,
   MAX_PREPARE_SEED_BYTES,
@@ -8,11 +9,7 @@ import {
   type LiveSettingsSeed,
   type PrepareSeed,
 } from "./core/sandboxes";
-import {
-  importEmployeeSandboxSeed,
-  parseEmployeeSandboxSeed,
-  readEmployeeSandboxSeed,
-} from "./modules/employees";
+import { prepareEmployeeSandboxImport, readEmployeeSandboxSeed } from "./modules/employees";
 
 type ReadRows = <Row extends object>(query: {
   limit(size: number): PromiseLike<Row[]> & SQLWrapper;
@@ -37,7 +34,9 @@ export function createLiveSettingsExporter(orm: Orm, timeOff?: TimeOffSeedPart) 
   return async (): Promise<LiveSettingsSeed> => {
     const deadline = performance.now() + SOURCE_READ_TIMEOUT_MS;
     try {
-      return await orm.transaction(
+      return await readOnlySnapshot(
+        orm,
+        AbortSignal.timeout(SOURCE_READ_TIMEOUT_MS),
         async (tx) => {
           const read = boundedRead(tx, deadline);
           const employees = await readEmployeeSandboxSeed(tx, read);
@@ -51,7 +50,6 @@ export function createLiveSettingsExporter(orm: Orm, timeOff?: TimeOffSeedPart) 
           remainingSourceTime(deadline);
           return seed;
         },
-        { isolationLevel: "repeatable read", accessMode: "read only" },
       );
     } catch (error) {
       const code = error instanceof Error && "code" in error ? error.code : undefined;
@@ -72,11 +70,10 @@ export function prepareSettingsImport(seed: PrepareSeed, timeOff?: TimeOffSeedPa
     ) {
       throw prepareSeedError("INVALID_SEED");
     }
-    const employees = parseEmployeeSandboxSeed(seed.employees);
-    const termsIds = new Set(employees.terms.map(({ id }) => id));
-    const importTimeOff = timeOff?.prepareImport(seed.timeOff, termsIds);
+    const employees = prepareEmployeeSandboxImport(seed.employees);
+    const importTimeOff = timeOff?.prepareImport(seed.timeOff, employees.termsIds);
     return async (tx: Tx) => {
-      await importEmployeeSandboxSeed(tx, employees, insertRows);
+      await employees.apply(tx, insertRows);
       await importTimeOff?.(tx, insertRows);
     };
   } catch {

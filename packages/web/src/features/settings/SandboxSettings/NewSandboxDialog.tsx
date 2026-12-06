@@ -56,10 +56,17 @@ export function NewSandboxDialog({
   const [createSandbox, creation] = usePayloadMutation(CreateSandboxDocument, {
     refetch: [SandboxSettingsDocument],
   });
-  const canCreate = peopleSlot.readout === "SLOT_FREE" && name.trim() !== "" && !creation.loading;
+  const incompatibleBuild =
+    startingData === "LIVE_SETTINGS_WITH_DEMO_PEOPLE" && packageIds.size > 0;
+  const canCreate =
+    peopleSlot.readout === "SLOT_FREE" &&
+    name.trim() !== "" &&
+    !creation.loading &&
+    !incompatibleBuild;
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
+    if (!canCreate) return;
     const created = await createSandbox({
       variables: { input: { name, startingData, packageIds: [...packageIds] } },
     }).catch(() => null);
@@ -151,6 +158,11 @@ export function NewSandboxDialog({
                 ))}
               </div>
             </fieldset>
+            {incompatibleBuild && (
+              <p role="status" className="text-sm text-destructive">
+                {t("sandboxes.dialog.incompatibleStartingData")}
+              </p>
+            )}
             <p className="flex items-start gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-sm">
               <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <span>

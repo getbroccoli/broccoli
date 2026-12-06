@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm, OrmTransaction } from "@broccoli/sdk/db";
 
 import {
   type JournalCount,
@@ -35,6 +35,40 @@ export interface Database {
   checkConnection(): Promise<void>;
   /** Closes all connections and aborts a migration that is still running. */
   close(): Promise<void>;
+}
+
+/** Reads one snapshot on the existing pool, discarding a connection if its deadline expires. */
+export async function readOnlySnapshot<T>(
+  orm: Orm,
+  signal: AbortSignal,
+  read: (tx: OrmTransaction) => Promise<T>,
+): Promise<T> {
+  const { $client: pool } = orm as Orm & { $client?: pg.Pool };
+  if (!(pool instanceof pg.Pool)) throw new Error("A live database pool is required.");
+  signal.throwIfAborted();
+  const client = await pool.connect();
+  let discarded = false;
+  const discard = () => {
+    if (discarded) return;
+    discarded = true;
+    client.release(true);
+  };
+  // A checked-out client has no pool error handler until it is released.
+  client.on("error", discard);
+  signal.addEventListener("abort", discard, { once: true });
+  try {
+    signal.throwIfAborted();
+    const result = await drizzle({ client }).transaction(read, {
+      isolationLevel: "repeatable read",
+      accessMode: "read only",
+    });
+    signal.throwIfAborted();
+    return result;
+  } finally {
+    signal.removeEventListener("abort", discard);
+    if (!discarded) client.release();
+    client.off("error", discard);
+  }
 }
 
 /** `maxConnections` caps the application pool; node-postgres's default is 10. */

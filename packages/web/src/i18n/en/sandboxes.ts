@@ -58,6 +58,8 @@ export const sandboxesEn = {
   "sandboxes.dialog.startingDataHint.DEMO_DATA": "The demo company. Nothing comes from live.",
   "sandboxes.dialog.startingDataHint.LIVE_SETTINGS_WITH_DEMO_PEOPLE":
     "Your terms, working weeks and time off types, with sample people.",
+  "sandboxes.dialog.incompatibleStartingData":
+    "Live settings with demo people require the built-in build.",
   "sandboxes.dialog.slotNote": "Runs in the people slot at {host}.",
   "sandboxes.dialog.peopleSlot": "people slot",
   "sandboxes.dialog.signedIn": "You'll be signed in as yourself.",

@@ -69,7 +69,7 @@ export const SANDBOX_SUBMIT_CANDIDATE = {
 export const SANDBOX_START = {
   title: "Start a sandbox",
   description:
-    "Starts a new sandbox in your agent slot by name, with optional uploaded packageIds. Choose startingData DEMO_DATA (default) or LIVE_SETTINGS_WITH_DEMO_PEOPLE. To start a stored sandbox again, pass sandboxId, omit startingData and optionally pass packageIds to change its build. A build can read the stored sandbox’s data, including any copied live settings. If the slot is busy, pass its run ID as replaceRunId to replace exactly that run.",
+    "Starts a new sandbox in your agent slot by name, with optional uploaded packageIds. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Packages require DEMO_DATA. To start a stored sandbox again, pass sandboxId, omit startingData and optionally pass packageIds to change its build. If the slot is busy, pass its run ID as replaceRunId to replace exactly that run.",
   inputSchema: {
     name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
     packageIds: PACKAGE_IDS.optional(),
@@ -84,7 +84,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Swaps the running sandbox's build for these uploaded packages, keeping its data, including any copied live settings. Only new migrations run. If it changed a migration the sandbox already applied, sandbox_status tells you to reset.",
+    "Swaps the running sandbox's build for these uploaded packages, keeping its data. Packages require a demo-data sandbox. Only new migrations run. If it changed a migration the sandbox already applied, sandbox_status tells you to reset.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,

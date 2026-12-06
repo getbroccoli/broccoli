@@ -8,7 +8,6 @@ import {
   createLogger,
   createProcessPrepareLauncher,
   createSandboxService,
-  dedicatedSandboxService,
   demoPeople,
   demoSandbox,
   expect,
@@ -17,7 +16,6 @@ import {
   sandboxRows,
   sandboxTest,
   seedLiveSettings,
-  storeSandboxExample,
   SYSTEM,
   test,
   timeOffService,
@@ -259,24 +257,22 @@ sandboxTest(
     const restarted = await service.startStored(live.agent, first);
     const kept = [{ name: "Local edit" }, { name: "Terms A" }];
     expect(await names(await prepare(restarted.runId))).toEqual(kept);
-    const example = await storeSandboxExample(live);
-    const dedicated = dedicatedSandboxService(live);
-    const updated = await dedicated.update(live.agent, {
+    const updated = await service.update(live.agent, {
       sandboxId: first.sandboxId,
-      packageIds: [example.packageId],
+      packageIds: [],
     });
     expect(await names(await prepare(updated.runId))).toEqual(kept);
     expect(reads).toBe(1);
-    const reset = await dedicated.reset(live.agent, first);
+    const reset = await service.reset(live.agent, first);
     const resetUrl = await prepare(reset.runId);
     expect(await names(resetUrl)).toEqual([{ name: "Terms B" }]);
     expect(
       await sandboxRows(resetUrl, "select count(*)::int as n from employees where is_demo"),
     ).toEqual([{ n: 40 }]);
-    expect(await dedicated.read(live.agent, first.sandboxId)).toMatchObject({
+    expect(await service.read(live.agent, first.sandboxId)).toMatchObject({
       name: demoSandbox.name,
       startingData,
-      packages: [{ module: example.entry.moduleId, digest: example.entry.digest }],
+      packages: [],
     });
     expect(reads).toBe(2);
   },

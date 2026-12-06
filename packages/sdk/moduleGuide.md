@@ -876,12 +876,12 @@ The web app refuses a web entry the same way at its start:
 
 ## Try it in your sandbox
 
-When your Broccoli has an agent slot, its sandbox tools run the package without touching live's data. Packages run only where the owner gave each run its own host (`SELF_HOSTED_AGENT_SANDBOX_RUN_URL`); without it, `sandbox_start` refuses them and starts only demo sandboxes:
+When your Broccoli has an agent slot, its sandbox tools run the package without touching live's data. Packages run on demo data and only where the owner gave each run its own host (`SELF_HOSTED_AGENT_SANDBOX_RUN_URL`); without it, `sandbox_start` refuses them and starts only demo sandboxes. A built-in build can also start with published live settings and demo people.
 
 1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`. Never put the package's bytes in a tool call.
-2. `sandbox_start` with a `name` and the `packageIds` starts a new sandbox with demo data and those packages. Each package's demo part runs once here, after its migrations, so its screens open with the rows it wrote. If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
+2. `sandbox_start` with a `name` and the `packageIds` starts a new sandbox with demo data and those packages. Demo data is the default; choose `LIVE_SETTINGS_WITH_DEMO_PEOPLE` without packages to use the built-in build and copy allowed settings. Each package's demo part runs once here, after its migrations, so its screens open with the rows it wrote. If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
 3. `sandbox_update` swaps the running sandbox's build for new packages and keeps its data; only new migrations run, and no package's demo part does.
-4. `sandbox_reset` starts the sandbox again on fresh demo data, for example after you changed a migration it already applied; every package's demo part runs again, so changes to its sample rows are gone.
+4. `sandbox_reset` erases the sandbox's data and starts it again with its stored starting-data choice and build, for example after you changed a migration it already applied; every package's demo part runs again, so changes to its sample rows are gone. A live-settings sandbox takes a fresh copy of the allowed settings and adds new demo people.
 5. `sandbox_status` shows the build, the run's state and the migrations the sandbox applied, with what to do next.
 6. `sandbox_request_review` asks the owner to review the ready sandbox. You can't approve or release it yourself.
 

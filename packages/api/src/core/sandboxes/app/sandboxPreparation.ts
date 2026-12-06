@@ -8,6 +8,7 @@ import {
   type PackageBudgetRefusal,
   type RunMigrations,
   type StartingData,
+  supportsSandboxPackages,
   supportsStartingData,
 } from "../domain";
 import {
@@ -161,6 +162,12 @@ function openDatabase(
     // A stored mode no release supports fails closed; it never becomes demo data.
     if (!sandbox.preparedAt && !supportsStartingData(sandbox.startingData)) {
       throw prepareSeedError("UNSUPPORTED_STARTING_DATA");
+    }
+    if (
+      !sandbox.preparedAt &&
+      !supportsSandboxPackages(sandbox.startingData, sandbox.build.packages)
+    ) {
+      throw prepareSeedError("UNSUPPORTED_STARTING_BUILD");
     }
     const sizes = { runId, sandboxId: sandbox.id, limitBytes: sizeLimit };
     if (!sandbox.preparedAt) {

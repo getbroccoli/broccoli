@@ -14,6 +14,14 @@ export function supportsStartingData(mode: StartingData): mode is SupportedStart
   return SUPPORTED_STARTING_DATA.some((supported) => supported === mode);
 }
 
+/** Uploaded packages may run only on demo data. */
+export function supportsSandboxPackages(
+  startingData: StartingData,
+  packages: readonly string[],
+): boolean {
+  return packages.length === 0 || startingData === "DEMO_DATA";
+}
+
 /** A run's life: live prepares its database, hands it to the runner, the child serves it, then it ends. */
 export const SANDBOX_RUN_STATES = ["PREPARING", "RELEASING", "READY", "ENDED", "FAILED"] as const;
 export type SandboxRunState = (typeof SANDBOX_RUN_STATES)[number];

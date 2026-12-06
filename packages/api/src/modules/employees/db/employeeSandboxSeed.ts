@@ -19,7 +19,7 @@ type InsertRows = <Row>(
   insert: (batch: Row[]) => PromiseLike<unknown>,
 ) => Promise<void>;
 
-const id = z.guid();
+const id = z.guid().toLowerCase();
 const date = z.custom<CalendarDate>(
   (value) => typeof value === "string" && parseCalendarDate(value) !== undefined,
 );
@@ -98,7 +98,7 @@ export async function readEmployeeSandboxSeed(tx: OrmTransaction, read: ReadRows
   };
 }
 
-export function parseEmployeeSandboxSeed(input: unknown): EmployeeSeed {
+export function prepareEmployeeSandboxImport(input: unknown) {
   const seed = employeeSeed.parse(input);
   const versions = new Set(
     seed.workingPatternAssignments.map((row) => row.workingPatternVersionId),
@@ -110,17 +110,22 @@ export function parseEmployeeSandboxSeed(input: unknown): EmployeeSeed {
     seed.terms.filter(({ key }) => key === "default_terms").length !== 1 ||
     termsIds.size !== seed.terms.length ||
     assignmentIds.size !== seed.workingPatternAssignments.length ||
-    seed.workingPatternAssignments.some((row) => !termsIds.has(row.termsId)) ||
+    seed.workingPatternAssignments.some(
+      (row) => !termsIds.has(row.termsId) || (row.endDate !== null && row.endDate < row.startDate),
+    ) ||
     !exactIds(versions, seed.workingPatternVersions) ||
     !exactIds(patterns, seed.workingPatterns)
   ) {
     throw new Error("INVALID_EMPLOYEE_SEED");
   }
-  return seed;
+  return {
+    termsIds,
+    apply: (tx: Tx, insertRows: InsertRows) => importEmployeeSandboxSeed(tx, seed, insertRows),
+  };
 }
 
 /** Replaces only the fresh baseline; the source IDs are the new workspace's IDs. */
-export async function importEmployeeSandboxSeed(
+async function importEmployeeSandboxSeed(
   tx: Tx,
   seed: EmployeeSeed,
   insertRows: InsertRows,

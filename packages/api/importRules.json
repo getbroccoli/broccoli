@@ -50,7 +50,7 @@
       "src/modules/modulePackages",
       "src/modules/optionalModule"
     ],
-    "src/sandboxSeed": ["src/core/sandboxes", "src/modules/employees"],
+    "src/sandboxSeed": ["src/core/db", "src/core/sandboxes", "src/modules/employees"],
     "src/modules": [
       "src/core/agentAccess",
       "src/core/appPages",

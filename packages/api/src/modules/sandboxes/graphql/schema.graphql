@@ -4,7 +4,7 @@ enum SandboxSlot {
   PEOPLE
 }
 
-"What a sandbox's database starts with; only demo data exists so far."
+"What a sandbox's database starts with. New sandboxes support demo data, or live settings with demo people on the built-in build."
 enum StartingData {
   DEMO_DATA
   LIVE_SETTINGS_WITH_DEMO_PEOPLE

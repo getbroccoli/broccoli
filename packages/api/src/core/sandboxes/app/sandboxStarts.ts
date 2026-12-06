@@ -17,6 +17,7 @@ import {
   type SandboxSlot,
   type StartingData,
   supportsStartingData,
+  supportsSandboxPackages,
 } from "../domain";
 import type { LiveSettingsSeed, ModulePackageCatalog } from "../ports";
 import type { SandboxAccess } from "./sandboxAccess";
@@ -82,16 +83,13 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   return {
     async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
       const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
-      if (startingData === "LIVE_SETTINGS_WITH_DEMO_PEOPLE" && !live.exportLiveSettings) {
-        throw new ApplicationError(
-          "UNAVAILABLE",
-          "Live settings are unavailable as starting data.",
-        );
-      }
+      requireStartingDataBuild(startingData, packageIds);
+      requireSettingsExporter(live, startingData);
       const sandboxName = parseSandboxName(name);
       requireComposed(live.composedSlots, slot);
       const { run } = await occupation.occupy(ctx, { slot, replaceRunId }, async (tx) => {
         const selected = await builds.resolve(tx, ctx, slot, packageIds);
+        requireStartingDataBuild(startingData, selected.build.packages);
         const rows = newSandbox(
           { name: sandboxName, slot, startingData, selected, userId, agentConnectionId },
           {
@@ -112,6 +110,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
       requireComposed(live.composedSlots, sandbox.slot);
+      requireStartingDataBuild(sandbox.startingData, packageIds ?? sandbox.build.packages);
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
       const run = await occupation.occupy(ctx, slot, async (tx, previous) => {
         // The build as it is under the lock, so a concurrent update is never undone.
@@ -121,6 +120,8 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         const selected = packageIds
           ? await builds.resolve(tx, ctx, locked.slot, packageIds)
           : await builds.stored(tx, locked, previous);
+        requireStartingDataBuild(locked.startingData, selected.build.packages);
+        if (!locked.preparedAt) requireSettingsExporter(live, locked.startingData);
         const next = newRun(locked, selected, starterOf(ctx, locked), clock());
         await startRunIn(live, tx, next);
         return next;
@@ -140,7 +141,10 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         requireReusableSandbox(locked, current ?? (await runs.findCurrentRuns([sandboxId]))[0]);
         if (!current) throw notRunning();
         const selected = await builds.resolve(tx, ctx, sandbox.slot, packageIds);
+        requireStartingDataBuild(sandbox.startingData, selected.build.packages);
         const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
+        requireStartingDataBuild(locked.startingData, selected.build.packages);
+        if (!locked.preparedAt) requireSettingsExporter(live, locked.startingData);
         const slotTaken = await ending.endIn(tx, { runId: current.id, reason: "SLOT_TAKEN" });
         await startRunIn(live, tx, run);
         return { ended: slotTaken, run };
@@ -170,6 +174,8 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
             const runs = sandboxRepository(tx);
             const sandbox = await runs.lock(sandboxId);
             if (!sandbox) throw notFound();
+            requireStartingDataBuild(sandbox.startingData, sandbox.build.packages);
+            requireSettingsExporter(live, sandbox.startingData);
             const [tested] = await runs.findCurrentRuns([sandboxId]);
             const current = tested?.endedAt === null ? tested : null;
             requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "RESET");
@@ -201,8 +207,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         ending.logEnded([result.ended]);
         return startedOf(result.run);
       }
-      throw changed();
-    },
+      throw changed();    },
   };
 }
 
@@ -267,6 +272,21 @@ function requireStart(
     );
   }
   return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection?.id ?? null };
+}
+
+function requireStartingDataBuild(startingData: StartingData, packages: readonly string[]) {
+  if (!supportsSandboxPackages(startingData, packages)) {
+    throw new ApplicationError(
+      "UNAVAILABLE",
+      "Live settings with demo people require the built-in build.",
+    );
+  }
+}
+
+function requireSettingsExporter(live: StartsDependencies, startingData: StartingData) {
+  if (startingData === "LIVE_SETTINGS_WITH_DEMO_PEOPLE" && !live.exportLiveSettings) {
+    throw new ApplicationError("UNAVAILABLE", "Live settings are unavailable as starting data.");
+  }
 }
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare. */

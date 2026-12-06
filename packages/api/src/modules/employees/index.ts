@@ -149,4 +149,4 @@ export function employeesModule({
         .use(avatarRouter(services, resolveSecurity)),
   };
 }
-export { importEmployeeSandboxSeed, parseEmployeeSandboxSeed, readEmployeeSandboxSeed } from "./db";
+export { prepareEmployeeSandboxImport, readEmployeeSandboxSeed } from "./db";
