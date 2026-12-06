@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { expect, inject, it, onTestFinished } from "vitest";
 
 import { createEmptyTestDatabase, createLogger } from "#test/support";
-import { connectDatabase, MigrationFailed } from ".";
+import { connectDatabase, migrateBeforeServing, MigrationFailed, SANDBOX_JOURNAL } from ".";
 
 const run = inject("testRun");
 
@@ -19,6 +19,7 @@ it("names core when a core migration fails to apply", async () => {
     journal: "__drizzle_migrations",
     moduleId: undefined,
     reason: "JOURNAL_APPLY_FAILED",
+    journals: [],
     sqlState: "42P07",
     message: "Core migrations failed",
   });
@@ -35,8 +36,11 @@ it("names the module when its journal cannot be read", async () => {
   ]);
 
   await expect(migration).rejects.toBeInstanceOf(MigrationFailed);
+  const { rows } = await database.orm.execute(sql`
+    select '__drizzle_migrations' as journal, count(*)::int as applied from drizzle.__drizzle_migrations`);
   await expect(migration).rejects.toMatchObject({
     journal: "__broken_migrations",
+    journals: rows,
     moduleId: "acme.broken",
     reason: "JOURNAL_APPLY_FAILED",
     message: "Migrations of module acme.broken failed",
@@ -90,7 +94,21 @@ it("accepts an edited hash when lineage checking is omitted", async () => {
   const database = await emptyDatabase();
   await database.migrate([]);
   await database.orm.execute(sql`update drizzle.__drizzle_migrations set hash = repeat('0',64)`);
-  await expect(database.migrate([])).resolves.toBeUndefined();
+  await database.migrate([]);
+});
+
+it("returns the recorded counts in apply order, including journals already applied", async () => {
+  const database = await emptyDatabase();
+  const first = await database.migrate([SANDBOX_JOURNAL]);
+  const { rows } = await database.orm.execute(sql`
+    select '__drizzle_migrations' as journal, count(*)::int as applied from drizzle.__drizzle_migrations
+    union all
+    select '__sandbox_migrations', count(*)::int from drizzle.__sandbox_migrations
+    order by journal`);
+  expect(first).toEqual(rows);
+  await expect(
+    migrateBeforeServing(database, [SANDBOX_JOURNAL], createLogger("silent"), {}),
+  ).resolves.toEqual(rows);
 });
 
 async function emptyDatabase() {

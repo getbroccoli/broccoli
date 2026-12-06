@@ -16,7 +16,7 @@ import {
   type SandboxSlot,
   type SitePolicy,
 } from "../domain";
-import type { SandboxDatabases } from "../ports";
+import type { ModulePackageCatalog, SandboxDatabases } from "../ports";
 import { createRunEnding } from "./sandboxRunEnding";
 import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 
@@ -38,6 +38,11 @@ export interface SlotControlService {
     report: ({ state: "READY" } | { state: "FAILED"; failure: SandboxRunFailure }) &
       ReportedMigrations,
   ): Promise<boolean>;
+  /**
+   * The stored bytes of a package in the run's own build, rechecking the run is live once they are
+   * read, so a run that ended meanwhile gets none.
+   */
+  readRunPackage(ctx: SecurityContext, credential: string, digest: string): Promise<RunPackageRead>;
   readRunState(
     ctx: SecurityContext,
     credential: string,
@@ -57,7 +62,15 @@ export interface ClaimedRun {
   origin: string | null;
   /** True only when `origin` is a site of its own. */
   ownSite: boolean;
+  /** The packages of `build`, in its order, which the runner fetches by digest. */
+  packages: { moduleId: string; version: string; digest: string }[];
 }
+
+/** A runner's package fetch: the bytes, or why it gets none. */
+export type RunPackageRead =
+  | { outcome: "PACKAGE_SENT"; bytes: Buffer }
+  | { outcome: "NOT_IN_RUN_BUILD" }
+  | { outcome: "NO_LIVE_RUN" };
 
 /** The slot's run hosts: `runUrl` is `https://*.<parent>`, each run's host a site apart from live's. */
 export interface RunHosts {
@@ -71,6 +84,7 @@ export function createSlotControlService({
   transact,
   secretBox,
   databases,
+  packages,
   jobs,
   logger,
   runHosts,
@@ -80,6 +94,8 @@ export function createSlotControlService({
   transact: Transact;
   secretBox: SecretBox;
   databases: SandboxDatabases;
+  /** The stored module packages builds name. */
+  packages: ModulePackageCatalog;
   jobs: JobQueue;
   logger: Logger;
   /** Unset serves every run on the slot port. */
@@ -120,6 +136,7 @@ export function createSlotControlService({
         credential,
         origin,
         ownSite: origin !== null,
+        packages: await packagesOf(packages, orm, run.build),
       };
     },
 
@@ -161,6 +178,16 @@ export function createSlotControlService({
       return ended !== null;
     },
 
+    async readRunPackage(ctx, credential, digest) {
+      const found = await runOf(ctx, credential);
+      if (!found) return { outcome: "NO_LIVE_RUN" };
+      if (!found.run.build.packages.includes(digest)) return { outcome: "NOT_IN_RUN_BUILD" };
+      const bytes = await packages.readBytes(orm, digest);
+      if ((await runOf(ctx, credential))?.run.id !== found.run.id)
+        return { outcome: "NO_LIVE_RUN" };
+      return bytes ? { outcome: "PACKAGE_SENT", bytes } : { outcome: "NOT_IN_RUN_BUILD" };
+    },
+
     async readRunState(ctx, credential) {
       const found = await runOf(ctx, credential);
       return found && { state: found.run.state };
@@ -171,6 +198,20 @@ export function createSlotControlService({
       return (await runs.findSlotRun(slot))?.state === "READY";
     },
   };
+}
+
+/** The build's packages as the runner fetches them; packages are never deleted, so each is stored. */
+async function packagesOf(
+  catalog: ModulePackageCatalog,
+  orm: Orm,
+  build: SandboxBuild,
+): Promise<ClaimedRun["packages"]> {
+  const stored = await catalog.findByDigests(orm, build.packages);
+  return build.packages.map((digest) => {
+    const found = stored.find((entry) => entry.digest === digest);
+    if (!found) throw new Error(`The build names a package that isn't stored: ${digest}`);
+    return { moduleId: found.module, version: found.version, digest };
+  });
 }
 
 function credentialHash(credential: string): string {

@@ -213,3 +213,4 @@ export {
 } from "./sandboxHost";
 export { sandboxControlSocket } from "./sandboxControlSocket";
 export { demoPerson, freePort, runnerSlot, waitForRun } from "./runnerSlot";
+export { dedicatedSandboxService, sandboxFleetArchive, storeSandboxFleet } from "./sandboxFleet";

@@ -16,7 +16,13 @@ export {
 } from "./app";
 export { captureMailFor, ONE_LIVE_RUN_PER_SLOT, sandboxRuns, sandboxes } from "./db";
 export { startSlotControl, startSlotIngress, unixSocketControlTransport } from "./http";
-export { readRunnerHealth, SANDBOX_CHILD_UID, startSlotRunner, uidChildLauncher } from "./runner";
+export {
+  readRunnerHealth,
+  recordReleaseStep,
+  SANDBOX_CHILD_UID,
+  startSlotRunner,
+  uidChildLauncher,
+} from "./runner";
 export { sandboxServer } from "./sandboxServer";
 export { selfHostedAgentSlot } from "./selfHostedAgentSlot";
 export {

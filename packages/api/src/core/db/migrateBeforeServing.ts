@@ -2,25 +2,33 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@broccoli/sdk";
 
 import type { Database } from "./database";
-import { MigrationFailed, type MigrationOptions, type ModuleJournal } from "./migrationRun";
+import {
+  type JournalCount,
+  MigrationFailed,
+  type MigrationOptions,
+  type ModuleJournal,
+} from "./migrationRun";
 
 /** How long to wait before retrying a start that could not reach the database, e.g. while Postgres boots. */
 const MIGRATION_RETRY_MS = 1_000;
 
-/** Waits for the database and the migration lock; only a failing or incomplete journal stops start. */
+/**
+ * Waits for the database and the migration lock; only a failing or incomplete journal stops start.
+ * Returns each journal's count, core's first.
+ */
 export async function migrateBeforeServing(
   database: Database,
   journals: readonly ModuleJournal[],
   logger: Logger,
   options: MigrationOptions,
-): Promise<void> {
+): Promise<JournalCount[]> {
   const moduleIds = journals.map(({ moduleId }) => moduleId);
   logger.info({ moduleIds }, "Migrating the database before serving");
   for (;;) {
     try {
-      await database.migrate(journals, options);
+      const counts = await database.migrate(journals, options);
       logger.info("Database migrations applied");
-      return;
+      return counts;
     } catch (error) {
       if (error instanceof MigrationFailed) {
         throw error;

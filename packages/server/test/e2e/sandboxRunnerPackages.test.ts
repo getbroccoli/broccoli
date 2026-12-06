@@ -1,0 +1,158 @@
+import { readFileSync } from "node:fs";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { get, type IncomingMessage } from "node:http";
+import { join } from "node:path";
+import { buffer } from "node:stream/consumers";
+import { sql } from "drizzle-orm";
+import { onTestFinished } from "vitest";
+import {
+  dedicatedSandboxService,
+  expect,
+  preparedSandboxTest,
+  runnerSlot,
+  startTestBroccoliServer,
+  storeSandboxFleet,
+  waitForRun,
+  type SandboxLive,
+} from "#test/support";
+
+async function selectFleet(live: SandboxLive, sandboxId: string) {
+  const fleet = await storeSandboxFleet(live);
+  const { runId } = await dedicatedSandboxService(live).update(live.agent, {
+    sandboxId,
+    packageIds: [fleet.packageId],
+  });
+  await live.prepare(runId);
+  return { ...fleet, runId };
+}
+const test = preparedSandboxTest.extend<{ fleet: Awaited<ReturnType<typeof selectFleet>> }>({
+  fleet: async ({ live, prepared }, use) => use(await selectFleet(live, prepared.sandboxId)),
+});
+
+test("hand-over includes the verified private archive and the selection the child will load", async ({
+  live,
+  fleet,
+}) => {
+  const slot = await runnerSlot(live, true);
+  const hex = fleet.entry.digest.slice("sha256:".length);
+  let snapshot: unknown;
+  await slot.start({
+    launcher: {
+      ...slot.launcher,
+      handOver: async (folder) => {
+        const archive = join(folder, "packages", hex + ".tgz");
+        snapshot = {
+          selection: JSON.parse(
+            await readFile(join(folder, "packages", "selection.json"), "utf8"),
+          ) as unknown,
+          bytes: await readFile(archive),
+          mode: (await stat(archive)).mode & 0o777,
+        };
+        await slot.launcher.handOver(folder);
+      },
+    },
+  });
+  await waitForRun(live, fleet.runId, "READY");
+  expect(snapshot).toEqual({
+    selection: [{ ...fleet.entry, fileId: hex }],
+    bytes: fleet.bytes,
+    mode: 0o600,
+  });
+});
+
+preparedSandboxTest("the demo child's selection is empty at launch", async ({ live, prepared }) => {
+  const slot = await runnerSlot(live);
+  let selection: unknown;
+  await slot.start({
+    launcher: {
+      ...slot.launcher,
+      start: (env, cwd) => {
+        selection = JSON.parse(
+          readFileSync(join(cwd, "packages", "selection.json"), "utf8"),
+        ) as unknown;
+        return slot.launcher.start(env, cwd);
+      },
+    },
+  });
+  await waitForRun(live, prepared.runId, "READY");
+  expect(selection).toEqual([]);
+});
+
+test.for(["changed bytes", "unavailable fetch"] as const)(
+  "%s fails the run before the child starts",
+  async (failure, { live, orm, fleet }) => {
+    const slot = await runnerSlot(live, true);
+    if (failure === "changed bytes") {
+      await orm.execute(
+        sql`update files set content = ${Buffer.from("changed stored bytes")} where id = ${fleet.fileId}`,
+      );
+    }
+    let starts = 0;
+    const runner = await slot.start({
+      control: {
+        ...slot.control,
+        fetchBytes: async (request) => {
+          if (failure === "changed bytes") return slot.control.fetchBytes(request);
+          await slot.channel.close();
+          try {
+            return await slot.control.fetchBytes(request);
+          } finally {
+            await slot.channel.restart();
+          }
+        },
+      },
+      launcher: {
+        ...slot.launcher,
+        start: (env, cwd) => {
+          starts++;
+          return slot.launcher.start(env, cwd);
+        },
+      },
+    });
+    await waitForRun(live, fleet.runId, "FAILED");
+    await runner.retired;
+    expect(starts).toBe(0);
+    expect(await live.service.status(live.owner, {})).toMatchObject({
+      sandboxes: [{ run: { runId: fleet.runId, migrations: { releaseStep: "START_FAILED" } } }],
+    });
+    await expect(stat(join(slot.runsFolder, fleet.runId))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  },
+);
+
+test("the dedicated run site serves Fleet's page and asset while live serves neither", async ({
+  databaseUrl,
+  live,
+  fleet,
+}) => {
+  const slot = await runnerSlot(live, true);
+  const webDir = join(slot.slotFolder, "web");
+  await mkdir(webDir);
+  await writeFile(join(webDir, "index.html"), "<html><head></head><body></body></html>");
+  const server = await startTestBroccoliServer(databaseUrl, { webDir });
+  onTestFinished(() => server.stop());
+  await slot.start({ childCommandEnv: { ...slot.childCommandEnv, WEB_DIR: webDir } });
+  await waitForRun(live, fleet.runId, "READY");
+  const asset = "/module-packages/" + fleet.entry.digest.slice("sha256:".length) + "/web/index.js";
+  const request = async (path: string) => {
+    const response = await new Promise<IncomingMessage>((resolve, reject) =>
+      get(
+        { socketPath: slot.ingress, path, headers: { host: fleet.runId + ".runs.test" } },
+        resolve,
+      ).once("error", reject),
+    );
+    return { status: response.statusCode, body: await buffer(response) };
+  };
+  await expect.poll(async () => (await request("/fleet")).status).toBe(200);
+  const page = await request("/fleet");
+  expect(page.body.toString()).toContain("acme.fleet");
+  expect(page.body.toString()).toContain(asset);
+  expect(await request(asset)).toEqual({
+    status: 200,
+    body: execFileSync("tar", ["-xOzf", fleet.path, "web/index.js"]),
+  });
+  expect(await (await fetch(server.url + "/fleet")).text()).not.toContain("acme.fleet");
+  expect((await fetch(server.url + asset)).status).toBe(404);
+});

@@ -13,6 +13,8 @@ const MAX_BODY_BYTES = 1024;
 /** A state report with up to 32 journal counts. */
 const MAX_STATE_REPORT_BYTES = 4096;
 const STATE_ROUTE = "POST /v1/run/state";
+/** A package of the run's build, by its exact digest; any other path under it is unknown. */
+const PACKAGE_PATH = /^\/v1\/run\/packages\/(sha256:[0-9a-f]{64})$/;
 
 const stateReport = z.discriminatedUnion("state", [
   reportedMigrations.extend({ state: z.literal("READY") }),
@@ -22,6 +24,7 @@ const stateReport = z.discriminatedUnion("state", [
 /** A credential that names nothing, the same answer whether it is missing, unknown or revoked. */
 class Unauthorized extends Error {}
 class BadRequest extends Error {}
+class NotFound extends Error {}
 
 /**
  * Live's control server with only the /v1 routes, never the main app. Reads the slot credential at
@@ -39,11 +42,6 @@ export async function startSlotControl({
   logger?: Logger;
 }): Promise<{ close(): Promise<void> }> {
   const system = PrincipalSecurityContext.system();
-  const runCredential = (request: IncomingMessage) => {
-    const credential = bearerOf(request);
-    if (!credential) throw new Unauthorized();
-    return credential;
-  };
   const known = <T>(value: T | null | false): T => {
     if (!value) throw new Unauthorized();
     return value;
@@ -71,7 +69,8 @@ export async function startSlotControl({
 
   return transport.serve((request, response) => {
     const route = `${request.method} ${request.url}`;
-    const handle = routes[route];
+    const digest = request.method === "GET" ? PACKAGE_PATH.exec(request.url ?? "")?.[1] : undefined;
+    const handle = digest ? packageRoute(control, digest) : routes[route];
     if (!handle) {
       reply(response, 404, {});
       return;
@@ -84,11 +83,32 @@ export async function startSlotControl({
         (error: unknown) => {
           if (error instanceof Unauthorized) return reply(response, 401, {});
           if (error instanceof BadRequest) return reply(response, 400, {});
+          if (error instanceof NotFound) return reply(response, 404, {});
           logger?.error({ route, err: (error as Error).name }, "Sandbox control route failed");
           reply(response, 500, {});
         },
       );
   });
+}
+
+/** The run's package bytes; a digest outside its build is unknown, and an ended run is refused. */
+function packageRoute(control: SlotControlService, digest: string) {
+  return async (request: IncomingMessage) => {
+    const read = await control.readRunPackage(
+      PrincipalSecurityContext.system(),
+      runCredential(request),
+      digest,
+    );
+    if (read.outcome === "NO_LIVE_RUN") throw new Unauthorized();
+    if (read.outcome === "NOT_IN_RUN_BUILD") throw new NotFound();
+    return read.bytes;
+  };
+}
+
+function runCredential(request: IncomingMessage): string {
+  const credential = bearerOf(request);
+  if (!credential) throw new Unauthorized();
+  return credential;
 }
 
 /** The `Authorization: Bearer` value, if any. */
@@ -122,6 +142,11 @@ function parseJson(body: Buffer): unknown {
   }
 }
 
+/** A package's bytes as they are; every other answer as JSON. */
 function reply(response: ServerResponse, status: number, body: unknown): void {
+  if (Buffer.isBuffer(body)) {
+    response.writeHead(status, { "content-type": "application/octet-stream" }).end(body);
+    return;
+  }
   response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
 }

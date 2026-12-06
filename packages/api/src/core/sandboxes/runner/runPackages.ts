@@ -1,0 +1,45 @@
+import { createHash } from "node:crypto";
+import type { Logger } from "@broccoli/sdk";
+
+import type { ClaimedRun } from "../app";
+import type { ControlTransport } from "../http";
+
+/** A package of the run's build, fetched from live and checked against its digest. */
+export interface RunPackage {
+  moduleId: string;
+  version: string;
+  digest: string;
+  bytes: Buffer;
+}
+
+/**
+ * Fetches each package of the claimed run over the control channel; throws when live refuses one
+ * or its bytes don't match its digest, so the child never starts on them.
+ */
+export async function fetchRunPackages(
+  control: ControlTransport,
+  run: ClaimedRun,
+  logger: Logger,
+): Promise<RunPackage[]> {
+  const fetched: RunPackage[] = [];
+  for (const entry of run.packages) {
+    const { status, bytes } = await control.fetchBytes({
+      path: `/v1/run/packages/${entry.digest}`,
+      credential: run.credential,
+    });
+    if (status !== 200) throw new Error(`Live refused the package fetch with ${status}`);
+    if (digestOf(bytes) !== entry.digest) {
+      logger.warn(
+        { runId: run.id, digest: entry.digest },
+        "Sandbox package doesn't match its digest",
+      );
+      throw new Error("A fetched package doesn't match its digest");
+    }
+    fetched.push({ ...entry, bytes });
+  }
+  return fetched;
+}
+
+function digestOf(bytes: Buffer): string {
+  return "sha256:" + createHash("sha256").update(bytes).digest("hex");
+}

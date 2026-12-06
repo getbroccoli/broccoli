@@ -1,6 +1,7 @@
 // Public values.
 export { modulePackageCatalog } from "./modulePackageCatalog";
 export { createModulePackageLoader } from "./modulePackageLoader";
+export { loadSandboxPackages } from "./sandboxPackages";
 export {
   createModulePackageService,
   MODULE_PACKAGES_PATH,

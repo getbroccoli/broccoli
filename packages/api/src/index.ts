@@ -17,6 +17,7 @@ export { startServer } from "./core/server";
 export { createModules, type OptionalModule, type OptionalModuleDependencies } from "./modules";
 export {
   createModulePackageLoader,
+  loadSandboxPackages,
   modulePackageCatalog,
   ModulePackageRefused,
 } from "./modules/modulePackages";

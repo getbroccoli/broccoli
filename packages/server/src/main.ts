@@ -7,6 +7,7 @@ import {
   createLogger,
   createModules,
   loadEnv,
+  loadSandboxPackages,
   MigrationFailed,
   migrationExitCode,
   modulePackageCatalog,
@@ -37,8 +38,10 @@ const agentSlot =
 const server = await startServer(
   env,
   logger,
-  (core) =>
-    createModules(core, {
+  async (core) => {
+    // Only a sandbox loads packages: those of its run's build. Its staging ends with its run folder.
+    const loaded = await loadSandboxPackages({ deployment, dataDir: env.dataDir, logger });
+    return createModules(core, {
       deployment,
       brandLookupUrl: env.brandLookupUrl,
       slack:
@@ -48,9 +51,10 @@ const server = await startServer(
       openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
       broccoliAiUrl: env.broccoliAiUrl,
       resendApiUrl: "https://api.resend.com",
-      modules: optionalModules(ENABLED_MODULES),
+      modules: [...optionalModules(ENABLED_MODULES), ...loaded.modules],
       sandboxes: agentSlot?.sandboxes(core),
-    }),
+    });
+  },
   { slots: agentSlot?.slots },
 ).catch(stopOnFailedMigrations);
 

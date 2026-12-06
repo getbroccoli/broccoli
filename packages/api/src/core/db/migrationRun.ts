@@ -54,6 +54,14 @@ export interface MigrationFailure {
   sqlState?: string;
   /** The first known entry an incomplete journal has not recorded. */
   missingTag?: string;
+  /** The journals completed before this one, with their counts. */
+  journals?: readonly JournalCount[];
+}
+
+/** How many migrations a journal table records once its step is done. */
+export interface JournalCount {
+  journal: string;
+  applied: number;
 }
 
 /** A journal that failed or stayed incomplete: this start stops without retrying, naming its module. */
@@ -63,6 +71,7 @@ export class MigrationFailed extends Error implements MigrationFailure {
   readonly reason: MigrationFailureReason;
   readonly sqlState: string | undefined;
   readonly missingTag: string | undefined;
+  readonly journals: readonly JournalCount[];
 
   constructor(failure: MigrationFailure, cause?: unknown) {
     super(failureMessage(failure), cause === undefined ? undefined : { cause });
@@ -72,6 +81,7 @@ export class MigrationFailed extends Error implements MigrationFailure {
     this.reason = failure.reason;
     this.sqlState = failure.sqlState;
     this.missingTag = failure.missingTag;
+    this.journals = failure.journals ?? [];
   }
 }
 
@@ -118,15 +128,26 @@ export class MigrationRun {
   /**
    * Applies core's migrations, then each module journal's, in order, and checks each history is
    * complete before the next; a journal that fails or stays incomplete throws `MigrationFailed`.
+   * Returns each journal's count, in that order.
    */
-  async apply(journals: readonly ModuleJournal[], options: MigrationOptions = {}): Promise<void> {
+  async apply(
+    journals: readonly ModuleJournal[],
+    options: MigrationOptions = {},
+  ): Promise<JournalCount[]> {
     try {
       await this.#connected;
       await this.#client.query("select pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
       const db = drizzle({ client: this.#client });
+      const counts: JournalCount[] = [];
       for (const owned of [{ moduleId: undefined, journal: CORE_JOURNAL }, ...journals]) {
-        await migrateJournal(db, owned, options);
+        try {
+          counts.push(await migrateJournal(db, owned, options));
+        } catch (error) {
+          if (!(error instanceof MigrationFailed)) throw error;
+          throw new MigrationFailed({ ...error, journals: counts }, error.cause);
+        }
       }
+      return counts;
     } finally {
       await this.#client.end();
     }
@@ -151,14 +172,14 @@ async function migrateJournal(
   db: NodePgDatabase,
   owned: OwnedJournal,
   { checkLineage = false }: MigrationOptions,
-): Promise<void> {
+): Promise<JournalCount> {
   try {
     const folder = fileURLToPath(owned.journal.folder);
     if (checkLineage) {
       await checkRecordedLineage(db, folder, owned);
     }
     await migrate(db, { migrationsFolder: folder, migrationsTable: owned.journal.table });
-    await checkComplete(db, folder, owned);
+    return { journal: owned.journal.table, applied: await checkComplete(db, folder, owned) };
   } catch (error) {
     if (error instanceof MigrationFailed) {
       throw error;
@@ -176,14 +197,15 @@ async function migrateJournal(
 }
 
 /**
- * Throws for the first known entry the journal table has not recorded. Drizzle compares only with
+ * Returns how many migrations the journal table records; throws for the first known entry it has
+ * not recorded. Drizzle compares only with
  * the latest recorded row, so an earlier entry can be missing after a run that succeeded.
  */
 async function checkComplete(
   db: NodePgDatabase,
   folder: string,
   { moduleId, journal }: OwnedJournal,
-): Promise<void> {
+): Promise<number> {
   const entries = await readJournalEntries(folder);
   const recorded = pgSchema(MIGRATIONS_SCHEMA).table(journal.table, {
     createdAt: bigint("created_at", { mode: "number" }),
@@ -199,6 +221,7 @@ async function checkComplete(
       missingTag: missing.tag,
     });
   }
+  return rows.length;
 }
 
 /** Throws when a recorded row matches no journal entry by time and by the SHA-256 of its SQL, as Drizzle records them. */

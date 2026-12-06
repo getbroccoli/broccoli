@@ -5,12 +5,13 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@broccoli/sdk";
 
-import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE } from "../../db";
 import type { ClaimedRun } from "../app";
-import type { SandboxRunFailure, SandboxSlot } from "../domain";
+import type { ReportedMigrations, SandboxRunFailure, SandboxSlot } from "../domain";
 import type { ControlRequest, ControlTransport } from "../http";
 import { startChildIngress } from "./childIngress";
 import { type ChildExit, type ChildLauncher, childEnvironment } from "./childLauncher";
+import { failureOf, readReleaseStep } from "./releaseStepFile";
+import { fetchRunPackages } from "./runPackages";
 import { readoutRunOf, startRunReadout } from "./runReadout";
 import {
   createRunFolder,
@@ -93,13 +94,14 @@ export async function startSlotRunner(
   const removeRunFolder = (name: string) =>
     rm(join(runsFolder, name), { recursive: true, force: true });
 
-  /** Writes the run folder and starts the child in it. */
+  /** Fetches the build's packages, writes the run folder and starts the child in it. */
   const launch = async (
     run: ClaimedRun,
     { databaseUrl, sandboxKey }: RunSecrets,
     readoutToken: string,
   ) => {
-    const folder = await createRunFolder(runsFolder, run.id, sandboxKey, launcher);
+    const packages = await fetchRunPackages(control, run, logger);
+    const folder = await createRunFolder(runsFolder, run.id, { sandboxKey, packages }, launcher);
     return launcher.start(
       childEnvironment(run, {
         slot: options.slot,
@@ -113,8 +115,13 @@ export async function startSlotRunner(
     );
   };
 
-  const reportFailure = (credential: string, failure: SandboxRunFailure) =>
-    send({ method: "POST", path: "/v1/run/state", credential, body: { state: "FAILED", failure } });
+  const reportFailure = async (run: ClaimedRun, failure: SandboxRunFailure) =>
+    send({
+      method: "POST",
+      path: "/v1/run/state",
+      credential: run.credential,
+      body: { state: "FAILED", failure, ...(await readReleaseStep(join(runsFolder, run.id))) },
+    });
 
   /** Starts the run's child and serves it until the run is revoked, the child exits or the runner halts. */
   const serveRun = async (run: ClaimedRun): Promise<void> => {
@@ -128,7 +135,7 @@ export async function startSlotRunner(
     const child = await launch(run, secrets.body as RunSecrets, readoutToken).catch(() => null);
     if (!child) {
       logger.warn({ runId: run.id }, "Sandbox child did not start");
-      await reportFailure(credential, "START_FAILED");
+      await reportFailure(run, "START_FAILED");
       await removeRunFolder(run.id);
       return;
     }
@@ -157,6 +164,7 @@ export async function startSlotRunner(
           ownSite: run.ownSite,
           importMapHash: options.importMapHash,
         }),
+      releaseStep: () => readReleaseStep(join(runsFolder, run.id)),
       endOf: () => watched.end,
       ended: watched.signal,
       send,
@@ -176,7 +184,7 @@ export async function startSlotRunner(
         "Sandbox child exited",
       );
       if (!wasReady) {
-        await reportFailure(credential, failureOf(exit));
+        await reportFailure(run, failureOf(exit));
       }
     }
     // The child may still run, so its folder stays: both end with the container once the runner retires.
@@ -254,6 +262,7 @@ async function superviseChild({
   run,
   serving,
   openIngress,
+  releaseStep,
   endOf,
   ended,
   send,
@@ -264,6 +273,8 @@ async function superviseChild({
   serving: { ready: boolean };
   /** Lets browsers in, once live has the run as ready. */
   openIngress: () => void;
+  /** What the child wrote of its release step, sent with the ready report. */
+  releaseStep: () => Promise<ReportedMigrations>;
   /** Why the run ended, once it has. */
   endOf: () => RunEnd | undefined;
   /** Aborted when the run ends, which wakes the loop. */
@@ -280,7 +291,7 @@ async function superviseChild({
         method: "POST",
         path: "/v1/run/state",
         credential,
-        body: { state: "READY" },
+        body: { state: "READY", ...(await releaseStep()) },
       });
       if (response?.status === 401) return "revoked";
       if (response?.status === 200) {
@@ -344,10 +355,4 @@ function isReady(port: number): Promise<boolean> {
     );
     request.on("error", () => resolve(false));
   });
-}
-
-function failureOf(exit: ChildExit | undefined): SandboxRunFailure {
-  return exit?.code === APPLIED_MIGRATION_DIFFERS_EXIT_CODE
-    ? "APPLIED_MIGRATION_DIFFERS"
-    : "START_FAILED";
 }

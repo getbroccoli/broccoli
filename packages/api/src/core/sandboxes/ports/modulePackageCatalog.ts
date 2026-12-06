@@ -15,6 +15,8 @@ export interface ModulePackageCatalog {
   findByIds(db: Orm | Tx, packageIds: readonly string[]): Promise<CatalogPackage[]>;
   /** One digest may have rows from several connections; each is returned. */
   findByDigests(db: Orm | Tx, digests: readonly string[]): Promise<CatalogPackage[]>;
+  /** The stored bytes of the package with `digest`, or null when none is stored. */
+  readBytes(db: Orm | Tx, digest: string): Promise<Buffer | null>;
   /** The newest packages, one connection's when given, with who uploaded them. */
   listNewest(
     db: Orm | Tx,

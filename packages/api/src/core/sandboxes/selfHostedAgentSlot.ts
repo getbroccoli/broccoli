@@ -95,6 +95,7 @@ export function selfHostedAgentSlot({
       const control = createSlotControlService({
         ...core,
         databases,
+        packages,
         // Startup refuses a run URL without live's address.
         runHosts:
           runUrl === undefined

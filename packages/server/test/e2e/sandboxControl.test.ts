@@ -46,6 +46,7 @@ test("claim over the private socket stores only the new credential's hash", asyn
   expect((await stat(channel.socketPath)).mode & 0o777).toBe(0o660);
   expect(run).toMatchObject({
     name: demoSandbox.name,
+    packages: [],
     build: { release: live.dependencies.release, packages: [] },
   });
   const next = await channel.claim(slot);

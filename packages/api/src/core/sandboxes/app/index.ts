@@ -13,4 +13,9 @@ export type { BuildPackageEntry } from "./sandboxBuilds";
 export type { SandboxPackage, SandboxService, SandboxStatus } from "./sandboxService";
 export type { SandboxReadoutRefusal, SandboxReadoutService } from "./sandboxReadoutService";
 export type { StartedRun } from "./sandboxStarts";
-export type { ClaimedRun, RunHosts, SlotControlService } from "./slotControlService";
+export type {
+  ClaimedRun,
+  RunHosts,
+  RunPackageRead,
+  SlotControlService,
+} from "./slotControlService";
