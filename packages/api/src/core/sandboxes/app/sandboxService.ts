@@ -25,7 +25,7 @@ import type {
   PrepareLauncher,
   SandboxDatabases,
 } from "../ports";
-import { createSandboxAccess, RUN_NOT_FOUND } from "./sandboxAccess";
+import { createSandboxAccess } from "./sandboxAccess";
 import {
   createSandboxOverview,
   type SandboxOverview,
@@ -266,9 +266,6 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
 
     async readRun(ctx, runId, liveOrigin) {
       const run = await access.requireRun(ctx, runId, "READ_RUN");
-      if (run.slot !== "AGENT") {
-        throw new ApplicationError("NOT_FOUND", RUN_NOT_FOUND);
-      }
       return {
         state: run.state,
         endReason: run.endReason,
