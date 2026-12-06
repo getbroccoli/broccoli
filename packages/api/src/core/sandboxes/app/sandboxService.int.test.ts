@@ -283,7 +283,8 @@ test("a ticket that expires while storage waits for its connection is refused", 
 }) => {
   let now = new Date("2026-01-01T00:00:00Z");
   const { service, ticket } = await uploadTicket(live, () => now);
-  const bytes = readFileSync(buildExampleVersion({ version: "0.1.0" }).path);
+  using archive = buildExampleVersion({ version: "0.1.0" });
+  const bytes = readFileSync(archive.path);
   const latch = lockWait(orm);
   const [held, stored] = await latch.during(
     transact(async (tx) => {

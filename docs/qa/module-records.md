@@ -4,8 +4,8 @@ A manual check that screens' generic record queries list and read a module's rec
 
 ## Setup
 
-1. Build and load the example module as in [module packages](module-packages.md#run-a-package-on-the-stock-image).
-2. Use a fresh database and explore the demo as in [QA setup](setup.md) so you are the demo's owner with seeded people.
+1. Start a fresh [ordinary stock-image stack](module-packages.md#an-ordinary-broccoli). Import sample people from the terminal and create a regular [owner account](setup.md#create-the-owner) on that database.
+2. Keep the same database and [load the example package](module-packages.md#run-a-package-on-the-stock-image). Sign in as the owner at the test server's address.
 3. Pick two seeded people, Samuel Adeyemi and Ben Foster, and note their employee ids (the People page's panel URL holds them). Add sample assets and items in the Compose database (`docker compose -p package-qa exec postgres psql -U broccoli -d broccoli`):
 
    ```sql
@@ -39,7 +39,7 @@ A manual check that screens' generic record queries list and read a module's rec
 - [ ] It marks every Item field `filterable`, only `date` `sortable`, and Asset's `name` `filterable`.
 - [ ] `filter: [{field: "status", inJson: ["planned", "active"]}, {field: "date", fromJson: "2026-12-04", toJson: "2026-12-04"}], order: {field: "date", direction: ASC}, first: 1` returns I-1; the same query with `after` set to its `endCursor` returns I-2 with `hasNextPage: false`. I-4 (done), I-3 (another day) and I-5 (no date) never appear.
 - [ ] `order: {field: "date", direction: ASC}, first: 2`, repeated with only `after` changed to each `endCursor` until `hasNextPage` is false, pages I-1, I-2, I-4, I-3, I-5: I-5, without a date, comes last. The same from the start with `direction: DESC`: I-3, then I-1, I-2, I-4, and I-5 still last.
-- [ ] `titleContains: "j-2"` returns I-2; `filter: [{field: "reference", contains: "%"}]` returns nothing; `filter: [{field: "date", isEmpty: true}]` returns I-5; `filter: [{field: "status", inJson: "done"}]` returns I-4.
+- [ ] `titleContains: "i-2"` returns I-2; `filter: [{field: "reference", contains: "%"}]` returns nothing; `filter: [{field: "date", isEmpty: true}]` returns I-5; `filter: [{field: "status", inJson: "done"}]` returns I-4.
 - [ ] `filter: [{field: "nope", isEmpty: true}]` is refused as invalid input with the field error `filter.nope` `not_filterable`; `order: {field: "status", direction: ASC}` with `order.status` `not_sortable`; `filter: [{field: "date", equalsJson: "2026-02-30"}]` and `filter: [{field: "status", contains: "p"}]` with `filter.date` and `filter.status` `invalid`.
 - [ ] `fields: ["status"]` limits `valuesJson` to `status`; `fields: ["nope"]` and `first: 101` are refused as invalid input naming the argument.
 - [ ] `recordsByIds(recordType: "acme.example.Item", ids: [...])` with I-3's, I-1's, a made-up uuid and `"x"` returns I-3 then I-1.
@@ -59,7 +59,7 @@ Act as Samuel from the People page ([Acting as](act-as.md)), then:
 
 ## Module profiles
 
-As the owner, on a joined person who isn't an admin (Ana; invite and join someone first if nobody has joined):
+As the owner, create Ana as a new employee, then invite her and accept the invitation in a private browser profile. Use her joined account for the Coordinator checks.
 
 - [ ] `{ moduleProfiles { id label description } }` returns `acme.example.COORDINATOR`, Coordinator, "Coordinates all items."
 - [ ] Ana's Permissions in her panel offers Admin, then Coordinator with its description; ticking Coordinator and saving shows "Employee, Coordinator" and adds a history line from "Employee" to "Employee, Coordinator".

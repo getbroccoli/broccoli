@@ -32,7 +32,7 @@ test("reassigning an item commits when its assignee finishes the review at the s
 }) => {
   const example = await openReassignment(orm, seed);
   const next = await seed.employee();
-  const itemLocked = Promise.withResolvers<void>();
+  const processLocked = Promise.withResolvers<void>();
   let firstReassignment = true;
   example.beforeCommit.subscribe(async (tx, events) => {
     if (
@@ -45,8 +45,8 @@ test("reassigning an item commits when its assignee finishes the review at the s
       const { rows } = await ormOf(tx).execute<{ pid: number }>(
         sql`select pg_backend_pid() as pid`,
       );
-      // Items holds the item. Let the review take its task and wait for that item before Items takes the task.
-      itemLocked.resolve();
+      // Finished waits for the review process row before it can mark the original task done.
+      processLocked.resolve();
       await expectBlockedBy(orm, rows[0]!.pid);
     }
     await example.service.refuseDonePageTasks(tx, events);
@@ -54,7 +54,7 @@ test("reassigning an item commits when its assignee finishes the review at the s
   });
 
   const reassign = example.giveResult(3, "save", { form: { assignee: next.id } });
-  const answer = Promise.race([itemLocked.promise, reassign]).then(() =>
+  const answer = Promise.race([processLocked.promise, reassign]).then(() =>
     example.service.submitTaskPageResult(example.assignee, {
       taskId: example.taskId,
       visit: 1,
@@ -67,24 +67,26 @@ test("reassigning an item commits when its assignee finishes the review at the s
   if (saved.status === "rejected") throw saved.reason;
   expect(firstReassignment).toBe(false);
   expect(saved.value.screenRun?.page.stepKey).toBe("board");
-  if (answered.status === "fulfilled")
+  const open = await orm.execute(sql`
+    select id, assignee_employee_id from tasks where record_type = 'acme.example.Item' and record_id = ${example.itemId}
+      and type = 'process_page_to_do' and status = 'to_do'
+  `);
+  if (answered.status === "fulfilled") {
     expect(answered.value).toEqual({ taskId: example.taskId, nextTaskId: null });
-  else {
+    expect(open.rows.length).toBeLessThanOrEqual(1);
+    for (const task of open.rows) expect(task.assignee_employee_id).toBe(next.id);
+  } else {
     if (!(answered.reason instanceof ApplicationError)) throw answered.reason;
     expect(answered.reason).toMatchObject({
       code: "CONFLICT",
       message: "This page has already been answered.",
     });
+    expect(open.rows.map((task) => task.assignee_employee_id)).toEqual([next.id]);
+    expect(open.rows[0]!.id).not.toBe(example.taskId);
   }
   expect(await itemRepository(orm).findByIds([example.itemId])).toMatchObject([
     { assigneeId: next.id, status: answered.status === "fulfilled" ? "done" : "planned" },
   ]);
-  const open = await orm.execute(sql`
-    select assignee_employee_id from tasks where record_type = 'acme.example.Item' and record_id = ${example.itemId}
-      and type = 'process_page_to_do' and status = 'to_do'
-  `);
-  expect(open.rows.length).toBeLessThanOrEqual(1);
-  for (const task of open.rows) expect(task.assignee_employee_id).toBe(next.id);
 });
 
 test("reassignment after an assignee's pending problem answer gives the new assignee one review task", async ({

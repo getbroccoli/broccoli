@@ -134,7 +134,7 @@ export const reassignPage: PageDeclaration = {
       save: {
         type: "Button",
         props: { label: "Save" },
-        // Shown once the form has loaded, including when its value is empty.
+        // The form writes this binding after an explicit pick, including None.
         visible: { $state: "/form" },
         on: { press: { action: "result", params: { code: "save" } } },
       },

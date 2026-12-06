@@ -4,8 +4,8 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## Setup
 
-1. Load the example module and seed assets and items as in [module records](module-records.md#setup), with today's London date for I-1, I-2 and I-4 and the next London date for I-3. For the signed-out check, start the demo from a terminal and create the owner account as in [QA setup](setup.md#create-the-owner), rather than exploring the demo without an account.
-2. Give Ben Foster the Coordinator profile (People › his panel › Permissions), and keep Samuel Adeyemi on Employee only. Act as each from the People page ([Acting as](act-as.md)), or sign in as them.
+1. Set up the regular owner and load the example module as in [module records](module-records.md#setup). Add and invite two new employees, Ben Abbott and Samuel Abbott. Give Ben the Coordinator profile and keep Samuel on Employee only. Accept their invitations in separate browser profiles, and use each person's own account for the checks below.
+2. Seed the assets and items as in [module records](module-records.md#setup) with those two employee IDs, today's London date for I-1, I-2 and I-4 and the next London date for I-3.
 3. Before opening anything, note the counts in the Compose database:
 
    ```sql
@@ -47,14 +47,14 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## Reassigning an item, as Ben
 
-- [ ] Open Items afresh (a new run, from the menu) and pick I-1. On its page, Reassign shows "Reassign item": I-1's reference and an Assignee input showing Samuel, and Back; Save appears only once the form has loaded, including when None is selected.
+- [ ] Open Items afresh (a new run, from the menu) and pick I-1. On its page, Reassign shows "Reassign item": I-1's reference and an Assignee input showing Samuel, and Back; Save appears once you pick an assignee or explicitly select None.
 - [ ] Without picking, Back returns to I-1's page with Samuel still its assignee; the counts noted in setup are unchanged.
-- [ ] Reassign again, pick Ben in the Assignee input (search "Ben"), and Save: "Items today" shows again with Ben as I-1's assignee. Note the run id: `screenRun.id` in the Save response (network panel).
-- [ ] I-1's history (GraphiQL: `recordHistory(recordType: "acme.example.Item", recordId: "<I-1 id>")`) has one new line: author Ben, cause `PROCESS_RUN_STEP` with ref `<run id>/6`, Assignee from Samuel to Ben with their names.
+- [ ] Reassign again, pick Ben in the Assignee input (search "Ben Abbott"), and Save: "Items today" shows again with Ben as I-1's assignee. Note the run id: `screenRun.id` in the Save response (network panel).
+- [ ] I-1's history (`recordHistory(recordType: "acme.example.Item", recordId: "<I-1 id>")` from the [browser's GraphQL console request](module-records.md#setup)) has one new line: author Ben, cause `PROCESS_RUN_STEP` with ref `<run id>/6`, Assignee from Samuel to Ben with their names.
 - [ ] `manualProcessRun(id: "<run id>")` shows status IN_PROGRESS and visits board (open), item (reassign), reassign (back), item (reassign), reassign (save, assignee Ben's id), save, board, in that order; as Samuel it is null.
 - [ ] The counts show three more runs (the board's, I-1's review for its new assignee, and the notice of Ben's new task), one more step progress (that notice's), two more history lines (I-1's assignee and Ben's new task) and one more task (Ben's review).
 - [ ] Leaving the board then makes the board's run CANCELLED, its visits kept; the review's run stays IN_PROGRESS.
-- [ ] With the record's read slowed (devtools › Network › Slow 3G) on the reassign page, the input shows a loading placeholder and no Save until it loads. On Slow 3G, block `/api/graphql` (devtools › Network › Block request URL) once Reassign has opened the page but before its record loads, so only the `PageRecord` request fails: the page shows "The record could not load." and Try again, and no Save. Unblock: Try again loads the item, and Back still works.
+- [ ] With the record's read slowed (devtools › Network › Slow 3G) on the reassign page, the input shows a loading placeholder and no Save until it loads. On Slow 3G, block `/api/graphql` (devtools › Network › Block request URL) once Reassign has opened the page but before its record loads, so only the `PageRecord` request fails: the page shows "The record could not load." and Try again, and no Save. Unblock the request and retry. The input loads, Back works and Save appears after an explicit pick.
 - [ ] At 390 px, the Assignee input, Save and Back span the page's width, and the search list fits the screen.
 
 ## A review task
@@ -65,22 +65,22 @@ Changing an item's assignee gives the new assignee a Review item task, whose pag
 - [ ] Reassign I-1 back to Samuel: Ben's Review item task is CANCELLED and Samuel has a new one; `manualProcessRun` of the review's run (`process_runs` where `start_cause` is `started_on_event`) still shows one open visit, review.
 - [ ] As Ben, `/tasks/<Samuel's task id>/page` shows Page not found.
 - [ ] As Samuel, "Open page" opens `/tasks/<task id>/page` full screen, as the review's layout asks, with "Back to Broccoli" and no app menu: "Review item" with I-1's reference, its status and date, and Finished and Problem.
-- [ ] `markTaskDone` on that task in GraphiQL is refused with "Open this task's page to finish it."; the task stays to do.
+- [ ] Submit `mutation { tasks { markDone(input: { id: "<task id>" }) { error { ... on Error { message } } } } }` from Samuel’s browser console as in [module records](module-records.md#setup). It returns "Open this task's page to finish it."; the task stays to do.
 - [ ] Finished opens Today. The task is DONE, I-1's status is done, its history has a line by Samuel with cause `PROCESS_RUN_STEP` and ref `<review run id>/2`, and the run is FINISHED.
 - [ ] Reopening the task's page shows Page not found.
-- [ ] As Ben, reassign I-4 to Samuel, then, as Samuel, press Problem on its review page: the task is DONE, I-4's status is unchanged and its run FINISHED.
 - [ ] As Ben, reassign I-2 to Samuel, then to None: Samuel's I-2 Review item task is CANCELLED and its run CANCELLED with `cancelled_because_step_assignee_was_removed`.
 - [ ] With two windows, Samuel on I-2's Review item page (reassign it to him again) and Ben on the Reassign page: Ben saves Ben as assignee, then Samuel presses Finished: Samuel sees "This page is no longer yours to answer. It may have been answered or given to someone else.", and I-2's status is unchanged.
+- [ ] As Ben, reassign the Active item I-2 to Samuel. As Samuel, press Problem on its review page. The task is DONE, I-2 stays Active and the run is FINISHED.
 - [ ] At 390 px, the Review item page fits the screen and its buttons span the page's width.
 
 ## With navigation
 
-- [ ] With `layout: "full_screen"` removed from the Items trigger in `packages/module-example/src/app/items.ts`, the board opens beside the app menu, with the demo banner and profile menu as on other pages; at 390 px the menu sits above the page. Restore the line afterwards.
-- [ ] As the owner, with your agent connected ([Connect your agent](connect-your-agent.md)), going from People to that board and on to Today keeps the app menu and the dot beside Your agent on screen without flashing.
+- [ ] Remove `layout: "full_screen"` from the Items trigger in `packages/module-example/src/app/items.ts`. Rebuild, store and [run the package](module-packages.md#run-a-package-on-the-stock-image) with its new file ID and digest. The board opens beside the app menu and the profile menu is visible. At 390 px the app menu sits above the page.
+- [ ] As the owner, with your agent connected ([Connect your agent](connect-your-agent.md)), going from People to that board and on to Today keeps the app menu and the dot beside Your agent on screen without flashing. Restore the source line and restart with the original package file ID and digest.
 
 ## Acting as
 
-- [ ] Acting as Samuel, the full-screen board shows the "Acting as Samuel Adeyemi" banner above the frame. "Stop acting as" opens your own Today, without the banner.
+- [ ] Acting as Samuel, the full-screen board shows the "Acting as Samuel Abbott" banner above the frame. "Stop acting as" opens your own Today, without the banner.
 - [ ] Act as Samuel again and open Items. With `/api/auth/act-as/stop` blocked (devtools › Network › Block request URL), "Stop acting as" opens Today, still acting as Samuel, with the toast "Couldn’t stop acting. Try again." Remove the block and stop acting.
 
 ## Signed out

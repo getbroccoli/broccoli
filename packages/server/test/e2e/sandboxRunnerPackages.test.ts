@@ -154,7 +154,7 @@ test("the dedicated run site serves Example's page and asset while live serves n
   expect(page.body.toString()).toContain(asset);
   expect(await request(asset)).toEqual({
     status: 200,
-    body: execFileSync("tar", ["-xOzf", example.path, "web/index.js"]),
+    body: execFileSync("tar", ["-xOzf", "-", "web/index.js"], { input: example.bytes }),
   });
   expect(await (await fetch(server.url + "/example")).text()).not.toContain("acme.example");
   expect((await fetch(server.url + asset)).status).toBe(404);

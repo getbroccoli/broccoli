@@ -226,7 +226,7 @@ Ana opens Items from the menu (`processes.startScreenRun`, `{ "moduleId": "acme.
 ```json
 {
   "screenRun": {
-    "id": "sr1",
+    "id": "00000000-0000-4000-8000-000000000010",
     "process": { "id": "acme.example/items" },
     "page": {
       "visit": 1,
@@ -243,10 +243,10 @@ The list reads `records` as Ana. She picks I-1, and the page sends its result wi
 
 ```json
 {
-  "screenRunId": "sr1",
+  "screenRunId": "00000000-0000-4000-8000-000000000010",
   "visit": 1,
   "result": "open",
-  "stateJson": { "selected": { "itemId": "i1" }, "…": "…" }
+  "stateJson": { "selected": { "itemId": "00000000-0000-4000-8000-000000000001" }, "…": "…" }
 }
 ```
 
@@ -255,7 +255,7 @@ The server checks the visit is the run's open one and Ana's, that the board offe
 ```json
 {
   "screenRun": {
-    "id": "run-1",
+    "id": "00000000-0000-4000-8000-000000000010",
     "page": {
       "visit": 2,
       "stepKey": "item",
@@ -263,7 +263,7 @@ The server checks the visit is the run's open one and Ana's, that the board offe
       "stateJson": {
         "run": { "subject": null },
         "me": "ana",
-        "steps": { "board": { "values": { "itemId": "i1" } } }
+        "steps": { "board": { "values": { "itemId": "00000000-0000-4000-8000-000000000001" } } }
       }
     }
   },
@@ -271,7 +271,7 @@ The server checks the visit is the run's open one and Ana's, that the board offe
 }
 ```
 
-`back` opens visit 3 at the board; picking I-2 there opens visit 4, whose state holds the board's latest value, `i2`. Leaving the page closes the run (`processes.closeScreenRun`); a run idle for a day is dropped, and so is a person's least recently used one beyond their 20.
+`back` opens visit 3 at the board; picking I-2 there opens visit 4, whose state holds I-2’s ID. Leaving the page closes the run (`processes.closeScreenRun`); a run idle for a day is dropped, and so is a person's least recently used one beyond their 20.
 
 Items goes on to reassign an item. The item page's `reassign` shows a page with a `RecordForm` for the item's assignee, whose `save` leads to an action step that runs the example module's `acme.example.reassignItem`, after which the board shows again:
 
@@ -294,7 +294,7 @@ Ana picks I-1, chooses Reassign, picks Sam and saves. That result is the run's f
 { "visit": 5, "step_key": "board", "result": null, "values": {} }
 ```
 
-The item's history line reads `{ "author": { "kind": "SIGNED_IN_USER", "id": "ana" }, "cause": { "kind": "PROCESS_RUN_STEP", "ref": "sr1/4" } }`, and `manualProcessRun(id: "sr1")` gives Ana, and those who read every run, its visits in order.
+The item's history line reads `{ "author": { "kind": "SIGNED_IN_USER", "id": "ana" }, "cause": { "kind": "PROCESS_RUN_STEP", "ref": "00000000-0000-4000-8000-000000000010/4" } }`, and `manualProcessRun(id: "00000000-0000-4000-8000-000000000010")` gives Ana, and those who read every run, its visits in order.
 
 ### A page for someone else: a task
 
@@ -331,13 +331,13 @@ A page step may name an `assignee`, with the same rules as a task step's. Its pa
 }
 ```
 
-Ana reassigns I-1 to Sam in Items. The module's action publishes `acme.example.item_updated` with `{ "itemId": "i1", "fields": ["assignee"] }`; a declared process's `when` on a list field matches when any of its items is listed. Before the change commits, processes stores the run (`start_cause` `started_on_event`) with its first visit open and Sam's task on it:
+Ana reassigns I-1 to Sam in Items. The module's action publishes `acme.example.item_updated` with `{ "itemId": "00000000-0000-4000-8000-000000000001", "fields": ["assignee"] }`; a declared process's `when` on a list field matches when any of its items is listed. Before the change commits, processes stores the run (`start_cause` `started_on_event`) with its first visit open and Sam's task on it:
 
 ```json
 { "visit": 1, "step_key": "review", "result": null, "values": {}, "task_id": "t1" }
 ```
 
-Sam opens the task's page (`taskPage(taskId: "t1")`, with `stateJson` `{ "run": { "subject": "i1" }, "me": "sam", "steps": {} }`) and presses Finished (`processes.submitTaskPageResult`, `{ "taskId": "t1", "visit": 1, "result": "finished", "stateJson": {} }`). In one transaction the task is marked done, the visit answered, and `setItemStatus` runs as Broccoli with Sam as the history's author and cause `PROCESS_RUN_STEP` `<run>/2`; no step follows, so the run finishes:
+Sam opens the task's page (`taskPage(taskId: "t1")`, with `stateJson` `{ "run": { "subject": "00000000-0000-4000-8000-000000000001" }, "me": "sam", "steps": {} }`) and presses Finished (`processes.submitTaskPageResult`, `{ "taskId": "t1", "visit": 1, "result": "finished", "stateJson": {} }`). In one transaction the task is marked done, the visit answered, and `setItemStatus` runs as Broccoli with Sam as the history's author and cause `PROCESS_RUN_STEP` `<run>/2`; no step follows, so the run finishes:
 
 ```json
 { "task": { "id": "t1", "status": "DONE" }, "nextTaskId": null }

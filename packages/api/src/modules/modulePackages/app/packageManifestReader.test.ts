@@ -8,7 +8,8 @@ import { readPackageManifest } from "./packageManifestReader";
 
 let archive: Buffer;
 beforeAll(() => {
-  archive = readFileSync(buildExamplePackage().path);
+  using built = buildExamplePackage();
+  archive = readFileSync(built.path);
 }, 60_000);
 
 it("reads the manifest from Example's packaged archive", async () => {

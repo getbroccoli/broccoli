@@ -6,7 +6,7 @@ A test-only module for the record port, permission profiles, manual pages and ac
 
 Run `pnpm --filter @broccoli/module-example package` from the workspace. It uses GNU tar and prints the path to `packages/module-example/dist/broccoli-module.tgz` followed by its SHA-256 digest. The same sources give the same digest.
 
-The archive contains:
+The archive has these entries.
 
 - `broccoli-module.json` with module ID `acme.example` and the SDK ranges and entry paths.
 - `server/index.mjs`, which exports `{ definition, migrations }` as its default.

@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
 import { PassThrough } from "node:stream";
 import { sql } from "drizzle-orm";
 import { beforeAll } from "vitest";
-import { buildExampleVersion } from "@broccoli/module-example/testing";
 import {
   streamUpload,
   expectEmptyUpload,
@@ -12,13 +10,14 @@ import {
   expect,
   modulePackages,
   sandboxAgentTest as test,
+  sandboxExampleArchive,
   storedFileIds,
   type Browser,
 } from "#test/support";
 
 let bytes: Buffer<ArrayBuffer>;
 beforeAll(() => {
-  bytes = Buffer.from(readFileSync(buildExampleVersion({ version: "0.1.0" }).path));
+  bytes = sandboxExampleArchive().bytes;
 }, 60_000);
 
 const expired = { error: "This upload link has expired or was already used." };

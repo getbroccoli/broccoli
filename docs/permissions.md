@@ -32,7 +32,7 @@ A module adds grants to the built-in profiles in its manifest, as `permissions.g
 
 ## Module profiles
 
-A module declares its own profiles in `permissions.profiles`: `{ key, label, description, grants }`, such as `acme.example.COORDINATOR`, "Coordinator", "Coordinates all items.", reading every item and asset. Admins give them where they give Admin, the person's Permissions and the invite, which list them after Admin with their description; they add up with every other profile held. The start refuses, naming the module and profile:
+A module declares its own profiles in `permissions.profiles`: `{ key, label, description, grants }`, such as `acme.example.COORDINATOR`, "Coordinator", "Coordinates all items.". It grants read and update on every item and read on every asset. Admins give them where they give Admin, the person's Permissions and the invite, which list them after Admin with their description; they add up with every other profile held. The start refuses, naming the module and profile:
 
 - a key that is not `<module id>.<NAME>`, `NAME` in capitals, or a key declared twice;
 - an `operations` property: only built-in profiles hold operations;

@@ -45,6 +45,7 @@ beforeAll(() => {
   bytes = readFileSync(built.path);
   prefix = `/module-packages/${built.digest.slice("sha256:".length)}`;
 }, 60_000);
+afterAll(() => built?.[Symbol.dispose]());
 
 test("runs a module package from the file store next to time off", async () => {
   const env = await TestEnv.start({ modules: optionalModules({ timeOff: true }) });

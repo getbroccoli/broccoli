@@ -18,11 +18,13 @@ import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
 import { buildDigest } from "../domain";
 
-let example: ReturnType<typeof buildExampleVersion>;
+let example: { bytes: Buffer; digest: string };
 let nextExample: typeof example;
 beforeAll(() => {
-  example = buildExampleVersion({ version: "0.1.0" });
-  nextExample = buildExampleVersion({ version: "0.1.1", addMigration: true });
+  using base = buildExampleVersion({ version: "0.1.0" });
+  using compatible = buildExampleVersion({ version: "0.1.1", addMigration: true });
+  example = { bytes: readFileSync(base.path), digest: base.digest };
+  nextExample = { bytes: readFileSync(compatible.path), digest: compatible.digest };
 }, 60_000);
 
 test.for(["missing", "foreign"] as const)(
@@ -150,9 +152,9 @@ async function storeExample(
   live: SandboxLive,
   options: { connection?: string; next?: boolean } = {},
 ) {
-  const { path, digest } = options.next ? nextExample : example;
+  const { bytes, digest } = options.next ? nextExample : example;
   const fileId = await fileStorage.storeFile(orm, {
-    content: readFileSync(path),
+    content: bytes,
     mimeType: "application/gzip",
   });
   const packageId = randomUUID();

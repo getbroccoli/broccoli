@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import { buildExamplePackage } from "#test/support";
 
@@ -36,9 +36,7 @@ beforeAll(() => {
   ) as typeof manifest;
 }, 60_000);
 
-afterAll(() => {
-  if (unpacked) rmSync(unpacked, { recursive: true, force: true });
-});
+afterAll(() => built?.[Symbol.dispose]());
 
 it("names Example, its SDK ranges, dependencies and entries in the packed manifest", () => {
   expect(manifest).toEqual({
@@ -191,24 +189,30 @@ it("prints the absolute archive path and the SHA-256 of its bytes", () => {
   const digest = createHash("sha256").update(readFileSync(built.path)).digest("hex");
 
   expect(isAbsolute(built.path)).toBe(true);
-  expect(built).toEqual({
+  expect(built).toMatchObject({
     path: join(packageDir, "dist/broccoli-module.tgz"),
     digest: `sha256:${digest}`,
   });
 });
 
 it("prints the same digest from independent scratch builds", () => {
-  const rebuilt = buildExamplePackage();
+  using rebuilt = buildExamplePackage();
 
   expect(dirname(rebuilt.path)).not.toBe(dirname(built.path));
   expect(rebuilt.digest).toBe(built.digest);
 }, 60_000);
 
-describe("packaging with changed inputs", () => {
-  afterEach(() => {
-    pack();
-  }, 60_000);
+it("removes the scratch package directory when the build leaves scope", () => {
+  let scratchDir: string;
+  {
+    using archive = buildExamplePackage();
+    scratchDir = dirname(dirname(archive.path));
+    expect(existsSync(archive.path)).toBe(true);
+  }
+  expect(existsSync(scratchDir)).toBe(false);
+}, 60_000);
 
+describe("packaging with changed inputs", () => {
   it("prints the same digest when GZIP asks for another compression level", () => {
     const rebuilt = pack({ GZIP: "-1" });
 
@@ -290,7 +294,7 @@ exit 1
 `,
       { mode: 0o755 },
     );
-    rmSync(built.path);
+    rmSync(built.path, { force: true });
 
     expect(() => pack({ PATH: `${stubDir}:${process.env.PATH}` })).toThrow();
     expect(existsSync(built.path)).toBe(false);

@@ -3,7 +3,6 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import { beforeAll } from "vitest";
 import { SDK_VERSION } from "@broccoli/sdk/module";
 import { fileStorage } from "@broccoli/api/testing";
-import { buildExampleVersion } from "@broccoli/module-example/testing";
 import {
   archiveWithManifest,
   digestOf,
@@ -11,6 +10,7 @@ import {
   expectEmptyUpload,
   modulePackages,
   sandboxAgentTest as test,
+  sandboxExampleArchive,
   storedFileIds,
   uploadLink,
   uploadPackage,
@@ -18,7 +18,7 @@ import {
 
 let bytes: Buffer<ArrayBuffer>;
 beforeAll(() => {
-  bytes = Buffer.from(readFileSync(buildExampleVersion({ version: "0.1.0" }).path));
+  bytes = sandboxExampleArchive().bytes;
 }, 60_000);
 
 test.for(["non-gzip", "checksum", "missing web", "SDK range", "web SDK range", "size"] as const)(
