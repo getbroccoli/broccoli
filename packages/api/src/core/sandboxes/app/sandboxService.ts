@@ -196,8 +196,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     composedSlots: runners.composed,
     listPackages,
   };
-  const sampleTicket: SandboxService["sampleTicket"] = (ctx, input, checkDeadline) =>
-    issueSampleTicket(ctx, input, { orm, access, secretBox, clock }, checkDeadline);
+  const sampleTicket = createSampleTicketIssuer({ orm, access, secretBox, clock });
 
   return {
     ...createSandboxStarts(live),
@@ -277,12 +276,8 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     sampleTicket,
     async openSampleTicket(ctx, input, liveOrigin) {
       const { ticket, runId } = await sampleTicket(ctx, input);
-      const link = ticketUrl(
-        ticket,
-        { id: runId, slot: "AGENT" },
-        await liveOrigin(),
-        runUrls.AGENT,
-      );
+      const run = { id: runId, slot: "AGENT" } as const;
+      const link = ticketUrl(ticket, run, await liveOrigin(), runUrls.AGENT);
       await checkReadoutRun(orm, runId);
       return link;
     },
@@ -313,27 +308,28 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
   };
 }
 
-async function issueSampleTicket(
-  ctx: SecurityContext,
-  { runId, personName }: { runId: string; personName: string },
-  dependencies: Pick<SandboxServiceDependencies, "orm" | "secretBox"> & {
-    access: SandboxAccess;
-    clock: () => Date;
-  },
-  checkDeadline?: () => void,
-): Promise<{ runId: string; ticket: string }> {
-  const { orm, access, secretBox, clock } = dependencies;
-  const { run, sandbox } = await access.requireAgentDemoRun(ctx, runId, checkDeadline);
-  requireReadyReadoutRun(run);
-  checkDeadline?.();
-  await sandboxRepository(orm).touch(sandbox.id, clock());
-  checkDeadline?.();
-  const ticket = signSandboxTicket(
-    { sandboxId: sandbox.id, runId: run.id, personName },
-    readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
-    clock(),
-  );
-  return { runId: run.id, ticket };
+function createSampleTicketIssuer({
+  orm,
+  access,
+  secretBox,
+  clock,
+}: Pick<SandboxServiceDependencies, "orm" | "secretBox"> & {
+  access: SandboxAccess;
+  clock: () => Date;
+}): SandboxService["sampleTicket"] {
+  return async (ctx, { runId, personName }, checkDeadline) => {
+    const { run, sandbox } = await access.requireAgentDemoRun(ctx, runId, checkDeadline);
+    requireReadyReadoutRun(run);
+    checkDeadline?.();
+    await sandboxRepository(orm).touch(sandbox.id, clock());
+    checkDeadline?.();
+    const ticket = signSandboxTicket(
+      { sandboxId: sandbox.id, runId: run.id, personName },
+      readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
+      clock(),
+    );
+    return { runId: run.id, ticket };
+  };
 }
 
 function ticketUrl(
