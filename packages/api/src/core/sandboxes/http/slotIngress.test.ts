@@ -25,6 +25,25 @@ it("pipes a browser connection to the runner once open", async () => {
   expect(await once(socket, "data")).toEqual([byte]);
 });
 
+it("refuses a second browser until the first frees its place", async () => {
+  const { browser, relay, runnerConnections } = await slotWithEchoRunner({ maxConnections: 1 });
+  await relay.refresh();
+  const first = browser();
+  const byte = Buffer.from([0xa5]);
+  first.write(byte);
+  expect(await once(first, "data")).toEqual([byte]);
+
+  expect(await buffer(browser())).toHaveLength(0);
+  expect(runnerConnections()).toBe(1);
+
+  first.end();
+  await once(first, "close");
+  const next = browser();
+  next.write(byte);
+  expect(await once(next, "data")).toEqual([byte]);
+  expect(runnerConnections()).toBe(2);
+});
+
 it("closing destroys open browser connections at once, while the runner side stays open", async () => {
   const { browser, relay } = await slotWithEchoRunner();
   await relay.refresh();
@@ -50,9 +69,11 @@ it("refuses new browser connections after closing", async () => {
 it("a close while readiness is read keeps the slot closed", async () => {
   const reading = Promise.withResolvers<void>();
   const readiness = Promise.withResolvers<boolean>();
-  const { browser, relay } = await slotWithEchoRunner(() => {
-    reading.resolve();
-    return readiness.promise;
+  const { browser, relay } = await slotWithEchoRunner({
+    isReady: () => {
+      reading.resolve();
+      return readiness.promise;
+    },
   });
 
   const refreshing = relay.refresh();
@@ -66,7 +87,7 @@ it("a close while readiness is read keeps the slot closed", async () => {
 
 it("a refresh that finds no ready run closes open browser connections", async () => {
   let ready = true;
-  const { browser, relay } = await slotWithEchoRunner(() => Promise.resolve(ready));
+  const { browser, relay } = await slotWithEchoRunner({ isReady: () => Promise.resolve(ready) });
   await relay.refresh();
   const socket = browser();
   socket.write("a");
@@ -88,9 +109,11 @@ it("records activity on an open connection at most once per minute", async () =>
   const start = Date.UTC(2026, 0, 15, 10);
   vi.setSystemTime(start);
   const calls: number[] = [];
-  const { browser, relay } = await slotWithEchoRunner(undefined, () => {
-    calls.push(Date.now());
-    return Promise.resolve();
+  const { browser, relay } = await slotWithEchoRunner({
+    onActivity: () => {
+      calls.push(Date.now());
+      return Promise.resolve();
+    },
   });
   await relay.refresh();
   const socket = browser();
@@ -105,14 +128,19 @@ it("records activity on an open connection at most once per minute", async () =>
 });
 
 async function slotWithEchoRunner(
-  isReady = () => Promise.resolve(true),
-  onActivity = async () => {},
+  options: {
+    isReady?: () => Promise<boolean>;
+    onActivity?: () => Promise<void>;
+    maxConnections?: number;
+  } = {},
 ) {
   const folder = await mkdtemp(join(tmpdir(), "broccoli-relay-"));
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
   const socketPath = join(folder, "ingress.sock");
   const connections = new Set<Socket>();
+  let accepted = 0;
   const runner = createServer({ allowHalfOpen: true }, (socket) => {
+    accepted++;
     connections.add(socket);
     socket.once("close", () => connections.delete(socket));
     socket.on("data", (chunk: Buffer) => socket.write(chunk));
@@ -130,12 +158,13 @@ async function slotWithEchoRunner(
     port: 0,
     host: "127.0.0.1",
     socketPath,
-    isReady,
-    onActivity,
+    isReady: () => Promise.resolve(true),
+    ...options,
   });
   onTestFinished(() => relay.stop());
   return {
     relay,
+    runnerConnections: () => accepted,
     browser: () => {
       const socket = connect(relay.port, "127.0.0.1");
       onTestFinished(() => {
