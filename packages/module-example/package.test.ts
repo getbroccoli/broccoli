@@ -195,22 +195,30 @@ it("prints the absolute archive path and the SHA-256 of its bytes", () => {
   });
 });
 
-it("prints the same digest from independent scratch builds", () => {
-  using rebuilt = buildExamplePackage();
-
-  expect(dirname(rebuilt.path)).not.toBe(dirname(built.path));
-  expect(rebuilt.digest).toBe(built.digest);
-}, 60_000);
-
-it("removes the scratch package directory when the build leaves scope", () => {
+it("rebuilds the same digest in an independent scratch directory and removes it on disposal", () => {
   let scratchDir: string;
   {
-    using archive = buildExamplePackage();
-    scratchDir = dirname(dirname(archive.path));
-    expect(existsSync(archive.path)).toBe(true);
+    using rebuilt = buildExamplePackage();
+    scratchDir = dirname(dirname(rebuilt.path));
+    expect(scratchDir).not.toBe(packageDir);
+    expect(existsSync(rebuilt.path)).toBe(true);
+    expect(rebuilt.digest).toBe(built.digest);
   }
   expect(existsSync(scratchDir)).toBe(false);
 }, 60_000);
+
+it("removes the scratch directory when preparing the package fails", () => {
+  const failure = new Error("Preparation failed");
+  let scratchDir = "";
+  expect(() =>
+    buildExamplePackage((cwd) => {
+      scratchDir = cwd;
+      expect(existsSync(cwd)).toBe(true);
+      throw failure;
+    }),
+  ).toThrow(failure);
+  expect(existsSync(scratchDir)).toBe(false);
+});
 
 describe("packaging with changed inputs", () => {
   it("prints the same digest when GZIP asks for another compression level", () => {

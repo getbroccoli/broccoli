@@ -4,8 +4,8 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## Setup
 
-1. Set up the regular owner and load the example module as in [module records](module-records.md#setup). Add and invite two new employees, Ben Abbott and Samuel Abbott. Give Ben the Coordinator profile and keep Samuel on Employee only. Accept their invitations in separate browser profiles, and use each person's own account for the checks below.
-2. Seed the assets and items as in [module records](module-records.md#setup) with those two employee IDs, today's London date for I-1, I-2 and I-4 and the next London date for I-3.
+1. Follow steps 1 and 2 in [module records](module-records.md#setup) to set up the owner and load the example. Add two new employees, Ben Abbott and Samuel Abbott. Select Coordinator in Ben's invite dialog and leave Samuel on Employee. Accept the copied invitations in separate browser profiles. Verify Ben has Coordinator after joining and use each person's own signed-in session.
+2. Run the seed SQL from step 3 of [module records](module-records.md#setup) once, with Ben Abbott's and Samuel Abbott's employee IDs, today's London date for I-1, I-2 and I-4 and the next London date for I-3.
 3. Before opening anything, note the counts in the Compose database:
 
    ```sql
@@ -54,29 +54,29 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] `manualProcessRun(id: "<run id>")` shows status IN_PROGRESS and visits board (open), item (reassign), reassign (back), item (reassign), reassign (save, assignee Ben's id), save, board, in that order; as Samuel it is null.
 - [ ] The counts show three more runs (the board's, I-1's review for its new assignee, and the notice of Ben's new task), one more step progress (that notice's), two more history lines (I-1's assignee and Ben's new task) and one more task (Ben's review).
 - [ ] Leaving the board then makes the board's run CANCELLED, its visits kept; the review's run stays IN_PROGRESS.
-- [ ] With the record's read slowed (devtools › Network › Slow 3G) on the reassign page, the input shows a loading placeholder and no Save until it loads. On Slow 3G, block `/api/graphql` (devtools › Network › Block request URL) once Reassign has opened the page but before its record loads, so only the `PageRecord` request fails: the page shows "The record could not load." and Try again, and no Save. Unblock the request and retry. The input loads, Back works and Save appears after an explicit pick.
+- [ ] Slow the record read to see the input's loading placeholder with Save hidden. Use browser request interception to fail only the next GraphQL `PageRecord` query, letting Reassign open the form. It shows "The record could not load." and Try again. Remove the interception and retry. The input loads with Save hidden, Back works and an explicit choice of a person or None reveals Save.
 - [ ] At 390 px, the Assignee input, Save and Back span the page's width, and the search list fits the screen.
 
 ## A review task
 
-Changing an item's assignee gives the new assignee a Review item task, whose page they answer.
+Changing an item's assignee gives them a Review item task. Use the assignee's browser profile to answer it. While the task is open, note its ID from Tasks. Find its run with `select run_id from process_run_visits where task_id = '<task id>'` in the Compose database, then read the run with `manualProcessRun` in the owner's session.
 
 - [ ] As Ben, after the reassignment above, Tasks lists "Review item" of type Page with "Open page". Its panel shows "Open page" and no "Mark done".
-- [ ] Reassign I-1 back to Samuel: Ben's Review item task is CANCELLED and Samuel has a new one; `manualProcessRun` of the review's run (`process_runs` where `start_cause` is `started_on_event`) still shows one open visit, review.
+- [ ] Reassign I-1 back to Samuel: Ben's Review item task is CANCELLED and Samuel has a different task ID. As owner, use the new ID to find the same run and verify that it still has one open review visit.
 - [ ] As Ben, `/tasks/<Samuel's task id>/page` shows Page not found.
 - [ ] As Samuel, "Open page" opens `/tasks/<task id>/page` full screen, as the review's layout asks, with "Back to Broccoli" and no app menu: "Review item" with I-1's reference, its status and date, and Finished and Problem.
-- [ ] Submit `mutation { tasks { markDone(input: { id: "<task id>" }) { error { ... on Error { message } } } } }` from Samuel’s browser console as in [module records](module-records.md#setup). It returns "Open this task's page to finish it."; the task stays to do.
+- [ ] Submit `mutation { tasks { markDone(input: { id: "<task id>" }) { error { __typename ... on Error { message } } } } }` from Samuel’s browser console as in [module records](module-records.md#setup). Expect `ConflictError` with "Open this task's page to finish it." Then query `task(id: "<task id>") { status }` as Samuel and expect `TO_DO`.
 - [ ] Finished opens Today. The task is DONE, I-1's status is done, its history has a line by Samuel with cause `PROCESS_RUN_STEP` and ref `<review run id>/2`, and the run is FINISHED.
 - [ ] Reopening the task's page shows Page not found.
-- [ ] As Ben, reassign I-2 to Samuel, then to None: Samuel's I-2 Review item task is CANCELLED and its run CANCELLED with `cancelled_because_step_assignee_was_removed`.
+- [ ] As Ben, reassign I-2 to Samuel and note the task and run IDs while the task is open. Reassign to None. Samuel's task is CANCELLED and the owner sees the run CANCELLED with `cancelled_because_step_assignee_was_removed`.
 - [ ] With two windows, Samuel on I-2's Review item page (reassign it to him again) and Ben on the Reassign page: Ben saves Ben as assignee, then Samuel presses Finished: Samuel sees "This page is no longer yours to answer. It may have been answered or given to someone else.", and I-2's status is unchanged.
 - [ ] As Ben, reassign the Active item I-2 to Samuel. As Samuel, press Problem on its review page. The task is DONE, I-2 stays Active and the run is FINISHED.
 - [ ] At 390 px, the Review item page fits the screen and its buttons span the page's width.
 
 ## With navigation
 
-- [ ] Remove `layout: "full_screen"` from the Items trigger in `packages/module-example/src/app/items.ts`. Rebuild, store and [run the package](module-packages.md#run-a-package-on-the-stock-image) with its new file ID and digest. The board opens beside the app menu and the profile menu is visible. At 390 px the app menu sits above the page.
-- [ ] As the owner, with your agent connected ([Connect your agent](connect-your-agent.md)), going from People to that board and on to Today keeps the app menu and the dot beside Your agent on screen without flashing. Restore the source line and restart with the original package file ID and digest.
+- [ ] Stop `package-qa-run` with Ctrl-C and keep its database and original file ID and digest. Remove `layout: "full_screen"` from the Items trigger in `packages/module-example/src/app/items.ts`. Rebuild, store and [run the package](module-packages.md#run-a-package-on-the-stock-image) with its new file ID and digest. Get its current address with `docker port package-qa-run 3000`. The board opens beside the app menu and the profile menu is visible. At 390 px the app menu sits above the page.
+- [ ] As the owner, with your agent connected ([Connect your agent](connect-your-agent.md)), going from People to that board and on to Today keeps the app menu and the dot beside Your agent on screen without flashing. Stop `package-qa-run` again, restore the source line and start it with the original file ID and digest. Use the port printed for the new container.
 
 ## Acting as
 
@@ -92,13 +92,13 @@ Changing an item's assignee gives the new assignee a Review item task, whose pag
 The example module's request form is public at `/f/acme.example/request`. Use a private window, signed out.
 
 - [ ] The page shows the company's name and logo (Broccoli's sprout when it has none), no "Back to Broccoli" and no menu; its heading "Send a request", followed by the "Your name", "Email" and "What do you need?" inputs and Send.
-- [ ] In the network panel, opening or reloading the link makes one `POST …/screen-runs` and no `/api/graphql` request, also in a tab signed in as Ben; the logo loads from `/api/public-processes/acme.example/request/logo/<id>`.
+- [ ] In the network panel, opening or reloading the link makes one `POST …/screen-runs` and no `/api/graphql` request, also in a tab signed in as Ben. With a company logo configured, it loads from `/api/public-processes/acme.example/request/logo/<id>`. With no logo configured, the page shows Broccoli's sprout.
 - [ ] Send with "Your name" empty: the browser names that field and focuses it, the network panel shows no result `POST`, and no count changes. With all filled, Send shows "Sent" and the counts show one more run and one more service request (`select count(*) from example_requests`); the request's history line names "A visitor to a public form" as author.
 - [ ] Opening the link and leaving changes no count.
 - [ ] In a fresh minute, the 31st start or send from one address (count every `POST …/screen-runs` and result in the network panel; logo reads do not count; reload the page quickly, or `curl -X POST` the start) shows "Too many tries just now. Wait a minute, then try again." (the start answers 429); another address still opens it.
 - [ ] Signed in as Ben in another tab, the link still shows the public form without his menu or name, and his menu has no request form.
 - [ ] At 390 px, the inputs and Send span the page's width and nothing overflows.
-- [ ] Against the composed server (`pnpm build`, then the API serving the built web app; `pnpm dev` serves `/f/…` from Vite, without the frame policy): the link's document has `Content-Security-Policy: frame-ancestors https://acme.example`, any other `/f/…` path has `frame-ancestors 'none'`, and `/apps/acme.example/items` has none from this feature. A page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.example/request">`) shows the browser's refusal. On a controlled local page served at `https://acme.example`, the same frame loads.
+- [ ] On the published `package-qa-run` address, check that the link's document has `Content-Security-Policy: frame-ancestors https://acme.example`, any other `/f/…` path has `frame-ancestors 'none'`, and `/apps/acme.example/items` has none from this feature. A page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.example/request">`) shows the browser's refusal. On a controlled local page served at `https://acme.example`, the same frame loads. This policy comes from the built server; Vite's development page has no frame policy.
 
 ## Without the example module
 

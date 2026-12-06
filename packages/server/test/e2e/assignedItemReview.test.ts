@@ -17,8 +17,9 @@ exampleTest(
   async ({ env }) => {
     const { sam, itemId, taskId, runId, owner } = await reviewForSam(env);
     const response = await sam.browser.graphql(taskPage, { taskId });
+    type ReviewPageSpec = { root: string; elements: Record<string, { children?: string[] }> };
     const body = (await response.json()) as {
-      data: { taskPage: { page: { specJson: { elements: Record<string, unknown> } } } };
+      data: { taskPage: { page: { specJson: ReviewPageSpec } } };
     };
     expect(body).toMatchObject({
       data: {
@@ -34,12 +35,13 @@ exampleTest(
         },
       },
     });
-    const elements = Object.values(body.data.taskPage.page.specJson.elements);
+    const { elements, root } = body.data.taskPage.page.specJson;
+    const children = elements[root]?.children?.map((id) => elements[id]);
     for (const [label, code] of [
       ["Finished", "finished"],
       ["Problem", "problem"],
     ]) {
-      expect(elements).toContainEqual(
+      expect(children).toContainEqual(
         expect.objectContaining({
           type: "Button",
           props: expect.objectContaining({ label }) as unknown,
@@ -175,20 +177,17 @@ exampleTest(
 exampleTest("a change to status alone starts no further review", async ({ env }) => {
   const { orm, sam, itemId, taskId, runId } = await reviewForSam(env);
   expect(await answer(sam.browser, taskId, "finished")).toMatchObject({ error: null });
-  expect(
-    (
-      await orm.execute(sql`
+  expect(await readItem(sam.browser, itemId)).toMatchObject({
+    data: { recordsByIds: [{ valuesJson: { status: "done" } }] },
+  });
+  const runs = await orm.execute(sql`
     select id from process_runs where record_id = ${itemId} and record_type = 'acme.example.Item' and start_cause = 'started_on_event'
-  `)
-    ).rows,
-  ).toEqual([{ id: runId }]);
-  expect(
-    (
-      await orm.execute(
-        sql`select id from tasks where type = 'process_page_to_do' and record_id = ${itemId}`,
-      )
-    ).rows,
-  ).toEqual([{ id: taskId }]);
+  `);
+  expect(runs.rows).toEqual([{ id: runId }]);
+  const tasks = await orm.execute(
+    sql`select id from tasks where type = 'process_page_to_do' and record_id = ${itemId}`,
+  );
+  expect(tasks.rows).toEqual([{ id: taskId }]);
 });
 
 exampleTest(

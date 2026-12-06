@@ -4,7 +4,7 @@ A manual check that screens' generic record queries list and read a module's rec
 
 ## Setup
 
-1. Start a fresh [ordinary stock-image stack](module-packages.md#an-ordinary-broccoli). Import sample people from the terminal and create a regular [owner account](setup.md#create-the-owner) on that database.
+1. Start the Compose services in [An ordinary Broccoli](module-packages.md#an-ordinary-broccoli) on a fresh database. Set `URL` to the published address. Use one terminal cookie jar to [hold setup](setup.md#hold-setup), [name the company](setup.md#name-the-company), [import the demo data](setup.md#skip-the-import) with `imports.startDemo`, and [create the owner](setup.md#create-the-owner).
 2. Keep the same database and [load the example package](module-packages.md#run-a-package-on-the-stock-image). Sign in as the owner at the test server's address.
 3. Pick two seeded people, Samuel Adeyemi and Ben Foster, and note their employee ids (the People page's panel URL holds them). Add sample assets and items in the Compose database (`docker compose -p package-qa exec postgres psql -U broccoli -d broccoli`):
 

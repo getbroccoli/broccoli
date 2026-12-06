@@ -12,7 +12,6 @@ import {
   employeeRecordType,
   employeesHandle,
   expect,
-  expectBlockedBy,
   exampleModule,
   lockWait,
   recordsHandle,
@@ -32,61 +31,69 @@ test("reassigning an item commits when its assignee finishes the review at the s
 }) => {
   const example = await openReassignment(orm, seed);
   const next = await seed.employee();
-  const processLocked = Promise.withResolvers<void>();
-  let firstReassignment = true;
+  const openVisit = async (taskId: string) => {
+    const { rows } = await orm.execute(sql`
+      select run_id, visit from process_run_visits where task_id = ${taskId} and result is null
+    `);
+    return rows;
+  };
+  const originalVisit = await openVisit(example.taskId);
+  expect(originalVisit).toHaveLength(1);
+  const wait = lockWait(orm);
   example.beforeCommit.subscribe(async (tx, events) => {
     if (
-      firstReassignment &&
       events.some(
         (e) => e.type === "acme.example.item_updated" && e.payload.fields.includes("assignee"),
       )
     ) {
-      firstReassignment = false;
-      const { rows } = await ormOf(tx).execute<{ pid: number }>(
-        sql`select pg_backend_pid() as pid`,
-      );
       // Finished waits for the review process row before it can mark the original task done.
-      processLocked.resolve();
-      await expectBlockedBy(orm, rows[0]!.pid);
+      await wait.hold(tx);
     }
     await example.service.refuseDonePageTasks(tx, events);
     await example.service.startRunsOnEvents(SYSTEM, tx, events);
   });
 
-  const reassign = example.giveResult(3, "save", { form: { assignee: next.id } });
-  const answer = Promise.race([processLocked.promise, reassign]).then(() =>
-    example.service.submitTaskPageResult(example.assignee, {
-      taskId: example.taskId,
-      visit: 1,
-      result: "finished",
-      state: {},
-    }),
+  const [saved, answered] = await wait.during(
+    example.giveResult(3, "save", { form: { assignee: next.id } }),
+    () =>
+      example.service.submitTaskPageResult(example.assignee, {
+        taskId: example.taskId,
+        visit: 1,
+        result: "finished",
+        state: {},
+      }),
   );
-  const [saved, answered] = await Promise.allSettled([reassign, answer]);
 
   if (saved.status === "rejected") throw saved.reason;
-  expect(firstReassignment).toBe(false);
   expect(saved.value.screenRun?.page.stepKey).toBe("board");
-  const open = await orm.execute(sql`
+  assert(answered.status === "rejected");
+  expect(answered.reason).toBeInstanceOf(ApplicationError);
+  expect(answered.reason).toMatchObject({
+    code: "CONFLICT",
+    message: "This page has already been answered.",
+  });
+  expect(await itemRepository(orm).findByIds([example.itemId])).toMatchObject([
+    { assigneeId: next.id, status: "planned" },
+  ]);
+  const open = await orm.execute<{ id: string; assignee_employee_id: string }>(sql`
     select id, assignee_employee_id from tasks where record_type = 'acme.example.Item' and record_id = ${example.itemId}
       and type = 'process_page_to_do' and status = 'to_do'
   `);
-  if (answered.status === "fulfilled") {
-    expect(answered.value).toEqual({ taskId: example.taskId, nextTaskId: null });
-    expect(open.rows.length).toBeLessThanOrEqual(1);
-    for (const task of open.rows) expect(task.assignee_employee_id).toBe(next.id);
-  } else {
-    if (!(answered.reason instanceof ApplicationError)) throw answered.reason;
-    expect(answered.reason).toMatchObject({
-      code: "CONFLICT",
-      message: "This page has already been answered.",
-    });
-    expect(open.rows.map((task) => task.assignee_employee_id)).toEqual([next.id]);
-    expect(open.rows[0]!.id).not.toBe(example.taskId);
-  }
-  expect(await itemRepository(orm).findByIds([example.itemId])).toMatchObject([
-    { assigneeId: next.id, status: answered.status === "fulfilled" ? "done" : "planned" },
-  ]);
+  expect(open.rows.map((task) => task.assignee_employee_id)).toEqual([next.id]);
+  const replacementId = open.rows[0]!.id;
+  expect(replacementId).not.toBe(example.taskId);
+  expect(await openVisit(replacementId)).toEqual(originalVisit);
+  expect(
+    await example.service.readTaskPage(example.asAssignee(next.id), replacementId),
+  ).toMatchObject({
+    taskId: replacementId,
+    process: { id: "acme.example/review-item" },
+    page: {
+      visit: 1,
+      stepKey: "review",
+      stateJson: { run: { subject: example.itemId }, me: next.id },
+    },
+  });
 });
 
 test("reassignment after an assignee's pending problem answer gives the new assignee one review task", async ({
@@ -233,10 +240,12 @@ async function openReassignment(orm: Orm, seed: TestSeed) {
     recordTypes: () => recordTypes,
   });
   const employee = await seed.employee();
-  const assignee = signedIn(orm, {
-    employeeId: employee.id,
-    grants: example.permissions.grants!.EMPLOYEE!,
-  });
+  const asAssignee = (employeeId: string) =>
+    signedIn(orm, {
+      employeeId,
+      grants: example.permissions.grants!.EMPLOYEE!,
+    });
+  const assignee = asAssignee(employee.id);
   const coordinator = signedIn(orm, {
     employeeId: (await seed.employee()).id,
     grants: example.permissions.profiles!.find(({ key }) => key === "acme.example.COORDINATOR")!
@@ -264,5 +273,14 @@ async function openReassignment(orm: Orm, seed: TestSeed) {
     service.submitScreenRunResult(coordinator, { screenRunId: screenRun.id, visit, result, state });
   await giveResult(1, "open", { selected: { itemId } });
   await giveResult(2, "reassign", {});
-  return { service, beforeCommit, transact, itemId, assignee, taskId: task.id, giveResult };
+  return {
+    service,
+    beforeCommit,
+    transact,
+    itemId,
+    assignee,
+    asAssignee,
+    taskId: task.id,
+    giveResult,
+  };
 }

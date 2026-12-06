@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeAll } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { Orm } from "@broccoli/sdk/db";
 
 import {
@@ -16,7 +16,6 @@ import {
 import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
-import { buildDigest } from "../domain";
 
 let example: { bytes: Buffer; digest: string };
 let nextExample: typeof example;
@@ -92,21 +91,22 @@ test("the owner sees only the newest 100 uploads", async ({ live, orm }) => {
 test.for(["start", "startStored", "update", "reset"] as const)(
   "a refused %s leaves sandboxes, runs and queued work unchanged",
   async (action, { live, orm }) => {
-    const { packageId, digest } = await storeExample(orm, live);
+    const { packageId } = await storeExample(orm, live);
     let now = new Date("2026-01-15T10:00:00Z");
-    const service = createSandboxService({ ...live.dependencies, clock: () => now });
+    const clock = () => now;
+    const service = createSandboxService({ ...live.dependencies, clock });
     let sandboxId = "";
-    if (action !== "start") {
-      const first = await service.start(live.agent, demoSandbox);
+    if (action === "startStored" || action === "reset") {
+      const admitted = createSandboxService({
+        ...live.dependencies,
+        clock,
+        admission: { requireAdmitted: () => Promise.resolve() },
+      });
+      const first = await admitted.start(live.agent, { ...demoSandbox, packageIds: [packageId] });
       sandboxId = first.sandboxId;
       if (action === "startStored") await live.end(first.runId);
-      if (action === "reset" || action === "startStored") {
-        const build = { release: live.dependencies.release, packages: [digest] };
-        await orm
-          .update(sandboxes)
-          .set({ build, buildDigest: buildDigest(build) })
-          .where(eq(sandboxes.id, sandboxId));
-      }
+    } else if (action === "update") {
+      sandboxId = (await service.start(live.agent, demoSandbox)).sandboxId;
     }
     const before = await snapshot(orm);
     now = new Date(+now + 1000);

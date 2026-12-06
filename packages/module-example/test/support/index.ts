@@ -9,7 +9,6 @@ export {
   employeeRecordType,
   employeesHandle,
   expect,
-  expectBlockedBy,
   lockWait,
   recordsHandle,
   signedIn,
