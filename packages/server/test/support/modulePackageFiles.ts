@@ -18,7 +18,7 @@ export function archiveWithWebSdk(bytes: Buffer, dataDir: string, webSdk: string
   return archiveWithManifest(bytes, dataDir, { webSdk });
 }
 
-/** Repackages trusted Fleet test bytes after changing only the specified manifest fields. */
+/** Repackages trusted Example test bytes after changing only the specified manifest fields. */
 export function archiveWithManifest(
   bytes: Buffer,
   dataDir: string,

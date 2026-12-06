@@ -8,7 +8,7 @@ import { sql } from "drizzle-orm";
 import pg from "pg";
 import { expect, inject, it, onTestFinished } from "vitest";
 import { createModules, MigrationFailed } from "@broccoli/api";
-import { fleetMigrations, fleetModule } from "@broccoli/module-fleet";
+import { exampleMigrations, exampleModule } from "@broccoli/module-example";
 import type { Orm } from "@broccoli/sdk/db";
 import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
 
@@ -125,12 +125,12 @@ it("starts listening once the database comes up", async () => {
   await expect.poll(() => fetchReadiness(server), { timeout: 10_000 }).toEqual(READY);
 });
 
-it("rejects startup and releases the pool and lock when Fleet migrations fail", async () => {
+it("rejects startup and releases the pool and lock when Example migrations fail", async () => {
   const database = await emptyDatabase();
   const client = new pg.Client({ connectionString: database.url });
   await client.connect();
   onTestFinished(() => client.end());
-  await client.query("create table fleet_jobs (id uuid)");
+  await client.query("create table example_items (id uuid)");
   const port = await findFreePort();
   const dataDir = await mkdtemp(join(tmpdir(), "broccoli-data-"));
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
@@ -147,7 +147,7 @@ it("rejects startup and releases the pool and lock when Fleet migrations fail", 
         deployment,
         modules: [
           ...optionalModules({ timeOff: true }),
-          { definition: fleetModule, migrations: fleetMigrations },
+          { definition: exampleModule, migrations: exampleMigrations },
         ],
         brandLookupUrl: null,
         broccoliAiUrl: unusedUrl,
@@ -161,11 +161,11 @@ it("rejects startup and releases the pool and lock when Fleet migrations fail", 
 
   await expect(startup).rejects.toBeInstanceOf(MigrationFailed);
   await expect(startup).rejects.toMatchObject({
-    journal: "__fleet_migrations",
-    moduleId: fleetModule.id,
+    journal: "__example_migrations",
+    moduleId: exampleModule.id,
     reason: "JOURNAL_APPLY_FAILED",
     sqlState: "42P07",
-    message: `Migrations of module ${fleetModule.id} failed`,
+    message: `Migrations of module ${exampleModule.id} failed`,
   });
   await expect(connectToPort(port)).rejects.toMatchObject({ code: "ECONNREFUSED" });
   await expect(orm.execute(sql`select 1`)).rejects.toMatchObject({

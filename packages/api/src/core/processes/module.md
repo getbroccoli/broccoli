@@ -180,30 +180,30 @@ When it is ready, the step completes, without a task, in the transaction that ma
 
 ### Opened by a person: a manual process
 
-A module declares a manual process and its pages in its code (`processes` and `pages` beside its record types). The fleet's Dispatch starts with two page steps: the board, whose result `open` returns the picked job's id as `jobId`, and the job, whose `back` leads to the board again:
+A module declares a manual process and its pages in its code (`processes` and `pages` beside its record types). The example module's Items process starts with two page steps: the board, whose result `open` returns the picked item's id as `itemId`, and the item, whose `back` leads to the board again:
 
 ```json
 {
-  "key": "dispatch",
+  "key": "items",
   "trigger": {
     "kind": "manual",
     "visibility": ["in_app"],
-    "menu": { "label": "Dispatch", "position": 10 }
+    "menu": { "label": "Items", "position": 10 }
   },
-  "subject": { "recordType": "acme.fleet.Job" },
+  "subject": { "recordType": "acme.example.Item" },
   "steps": [
     {
       "key": "board",
       "kind": "page",
       "page": "board",
-      "after": [{ "step": "job", "when": { "result": "back" } }],
+      "after": [{ "step": "item", "when": { "result": "back" } }],
       "results": ["open"],
-      "values": { "jobId": "/selected/jobId" }
+      "values": { "itemId": "/selected/itemId" }
     },
     {
-      "key": "job",
+      "key": "item",
       "kind": "page",
-      "page": "job",
+      "page": "item",
       "after": [{ "step": "board", "when": { "result": "open" } }],
       "results": ["back"]
     }
@@ -211,27 +211,27 @@ A module declares a manual process and its pages in its code (`processes` and `p
 }
 ```
 
-The board's list writes the picked row's id to `/selected/jobId` and gives `open`:
+The board's list writes the picked row's id to `/selected/itemId` and gives `open`:
 
 ```json
-"jobs": { "type": "RecordList",
-  "props": { "recordType": "acme.fleet.Job", "columns": ["truck", "driver", "status"],
+"items": { "type": "RecordList",
+  "props": { "recordType": "acme.example.Item", "columns": ["asset", "assignee", "status"],
              "filter": [{ "field": "date", "from": "$today", "to": "$today" }],
-             "selection": { "$bindState": "/selected/jobId" } },
+             "selection": { "$bindState": "/selected/itemId" } },
   "on": { "select": { "action": "result", "params": { "code": "open" } } } }
 ```
 
-Ana opens Dispatch from the menu (`processes.startScreenRun`, `{ "moduleId": "acme.fleet", "processKey": "dispatch" }`). The server keeps a screen run in memory and returns its first visit's page, `$today` filled in, with the state the page starts with; nothing is stored:
+Ana opens Items from the menu (`processes.startScreenRun`, `{ "moduleId": "acme.example", "processKey": "items" }`). The server keeps a screen run in memory and returns its first visit's page, `$today` filled in, with the state the page starts with; nothing is stored:
 
 ```json
 {
   "screenRun": {
-    "id": "sr1",
-    "process": { "id": "acme.fleet/dispatch" },
+    "id": "00000000-0000-4000-8000-000000000010",
+    "process": { "id": "acme.example/items" },
     "page": {
       "visit": 1,
       "stepKey": "board",
-      "title": "Jobs today",
+      "title": "Items today",
       "specJson": { "…": "…" },
       "stateJson": { "run": { "subject": null }, "me": "ana", "steps": {} }
     }
@@ -239,31 +239,31 @@ Ana opens Dispatch from the menu (`processes.startScreenRun`, `{ "moduleId": "ac
 }
 ```
 
-The list reads `records` as Ana. She picks J-1, and the page sends its result with its state (`processes.submitScreenRunResult`):
+The list reads `records` as Ana. She picks I-1, and the page sends its result with its state (`processes.submitScreenRunResult`):
 
 ```json
 {
-  "screenRunId": "sr1",
+  "screenRunId": "00000000-0000-4000-8000-000000000010",
   "visit": 1,
   "result": "open",
-  "stateJson": { "selected": { "jobId": "j1" }, "…": "…" }
+  "stateJson": { "selected": { "itemId": "00000000-0000-4000-8000-000000000001" }, "…": "…" }
 }
 ```
 
-The server checks the visit is the run's open one and Ana's, that the board offers `open`, and that `jobId` has the form of a job id, which it stores in its canonical form; whether the job exists and Ana may read it is up to the next page, whose components read it as her. It keeps the visit's result and values and opens visit 2 at the job page, whose components read `/steps/board/values/jobId`:
+The server checks the visit is the run's open one and Ana's, that the board offers `open`, and that `itemId` has the form of an item id, which it stores in its canonical form; whether the item exists and Ana may read it is up to the next page, whose components read it as her. It keeps the visit's result and values and opens visit 2 at the item page, whose components read `/steps/board/values/itemId`:
 
 ```json
 {
   "screenRun": {
-    "id": "run-1",
+    "id": "00000000-0000-4000-8000-000000000010",
     "page": {
       "visit": 2,
-      "stepKey": "job",
-      "title": "Job",
+      "stepKey": "item",
+      "title": "Item",
       "stateJson": {
         "run": { "subject": null },
         "me": "ana",
-        "steps": { "board": { "values": { "jobId": "j1" } } }
+        "steps": { "board": { "values": { "itemId": "00000000-0000-4000-8000-000000000001" } } }
       }
     }
   },
@@ -271,79 +271,79 @@ The server checks the visit is the run's open one and Ana's, that the board offe
 }
 ```
 
-`back` opens visit 3 at the board; picking J-2 there opens visit 4, whose state holds the board's latest value, `j2`. Leaving the page closes the run (`processes.closeScreenRun`); a run idle for a day is dropped, and so is a person's least recently used one beyond their 20.
+`back` opens visit 3 at the board; picking I-2 there opens visit 4, whose state holds I-2’s ID. Leaving the page closes the run (`processes.closeScreenRun`); a run idle for a day is dropped, and so is a person's least recently used one beyond their 20.
 
-Dispatch goes on to reassign a job. The job page's `reassign` shows a page with a `RecordForm` for the job's driver, whose `save` leads to an action step that runs Fleet's registered `acme.fleet.reassignJob`, after which the board shows again:
+Items goes on to reassign an item. The item page's `reassign` shows a page with a `RecordForm` for the item's assignee, whose `save` leads to an action step that runs the example module's `acme.example.reassignItem`, after which the board shows again:
 
 ```json
 { "key": "reassign", "kind": "page", "page": "reassign",
-  "after": [{ "step": "job", "when": { "result": "reassign" } }],
-  "results": ["save", "back"], "values": { "driver": "/form/driver" } },
+  "after": [{ "step": "item", "when": { "result": "reassign" } }],
+  "results": ["save", "back"], "values": { "assignee": "/form/assignee" } },
 { "key": "save", "kind": "action",
   "after": [{ "step": "reassign", "when": { "result": "save" } }],
-  "action": { "name": "acme.fleet.reassignJob",
-              "params": { "jobId": { "$step": "board.values.jobId" },
-                          "driverId": { "$step": "reassign.values.driver" } } } }
+  "action": { "name": "acme.example.reassignItem",
+              "params": { "itemId": { "$step": "board.values.itemId" },
+                          "assigneeId": { "$step": "reassign.values.assignee" } } } }
 ```
 
-Ana picks J-1, chooses Reassign, picks Sam and saves. That result is the run's first change: in one transaction the server stores the run (`start_cause` `started_by_person`) with every visit so far, re-reads each list selection the action reads as Ana, runs the action as Broccoli with Ana as the history's author and the visit as its cause, stores the action's visit, and opens the board's visit:
+Ana picks I-1, chooses Reassign, picks Sam and saves. That result is the run's first change: in one transaction the server stores the run (`start_cause` `started_by_person`) with every visit so far, re-reads each list selection the action reads as Ana, runs the action as Broccoli with Ana as the history's author and the visit as its cause, stores the action's visit, and opens the board's visit:
 
 ```json
-{ "visit": 3, "step_key": "reassign", "result": "save", "values": { "driver": "sam" } }
+{ "visit": 3, "step_key": "reassign", "result": "save", "values": { "assignee": "sam" } }
 { "visit": 4, "step_key": "save", "result": null, "values": {} }
 { "visit": 5, "step_key": "board", "result": null, "values": {} }
 ```
 
-The job's history line reads `{ "author": { "kind": "SIGNED_IN_USER", "id": "ana" }, "cause": { "kind": "PROCESS_RUN_STEP", "ref": "sr1/4" } }`, and `manualProcessRun(id: "sr1")` gives Ana, and those who read every run, its visits in order.
+The item's history line reads `{ "author": { "kind": "SIGNED_IN_USER", "id": "ana" }, "cause": { "kind": "PROCESS_RUN_STEP", "ref": "00000000-0000-4000-8000-000000000010/4" } }`, and `manualProcessRun(id: "00000000-0000-4000-8000-000000000010")` gives Ana, and those who read every run, its visits in order.
 
 ### A page for someone else: a task
 
-A page step may name an `assignee`, with the same rules as a task step's. Its page then reaches that person as a task (`process_page_to_do`, titled with the page's title, about the run's record), and they give it a result from that page. A module may also declare a process that an event starts (`trigger.kind` `on_event`); every page step of such a process needs an assignee, as nobody runs it. Fleet gives a job's driver its journey:
+A page step may name an `assignee`, with the same rules as a task step's. Its page then reaches that person as a task (`process_page_to_do`, titled with the page's title, about the run's record), and they give it a result from that page. A module may also declare a process that an event starts (`trigger.kind` `on_event`); every page step of such a process needs an assignee, as nobody runs it. The example module gives the item's assignee a review task:
 
 ```json
 {
-  "key": "job-journey",
+  "key": "review-item",
   "trigger": {
     "kind": "on_event",
-    "event": "acme.fleet.job_updated",
-    "when": { "field": "fields", "in": ["driver"] },
+    "event": "acme.example.item_updated",
+    "when": { "field": "fields", "in": ["assignee"] },
     "layout": "full_screen"
   },
-  "subject": { "recordType": "acme.fleet.Job" },
+  "subject": { "recordType": "acme.example.Item" },
   "steps": [
     {
-      "key": "journey",
+      "key": "review",
       "kind": "page",
-      "page": "journey",
-      "assignee": { "kind": "record_employee", "field": "driver" },
+      "page": "review",
+      "assignee": { "kind": "record_employee", "field": "assignee" },
       "results": ["finished", "problem"]
     },
     {
       "key": "finish",
       "kind": "action",
-      "after": [{ "step": "journey", "when": { "result": "finished" } }],
+      "after": [{ "step": "review", "when": { "result": "finished" } }],
       "action": {
-        "name": "acme.fleet.setJobStatus",
-        "params": { "jobId": { "$run": "subject" }, "status": "done" }
+        "name": "acme.example.setItemStatus",
+        "params": { "itemId": { "$run": "subject" }, "status": "done" }
       }
     }
   ]
 }
 ```
 
-Ana reassigns J-1 to Sam in Dispatch. Fleet's action publishes `acme.fleet.job_updated` with `{ "jobId": "j1", "fields": ["driver"] }`; a declared process's `when` on a list field matches when any of its items is listed. Before the change commits, processes stores the run (`start_cause` `started_on_event`) with its first visit open and Sam's task on it:
+Ana reassigns I-1 to Sam in Items. The module's action publishes `acme.example.item_updated` with `{ "itemId": "00000000-0000-4000-8000-000000000001", "fields": ["assignee"] }`; a declared process's `when` on a list field matches when any of its items is listed. Before the change commits, processes stores the run (`start_cause` `started_on_event`) with its first visit open and Sam's task on it:
 
 ```json
-{ "visit": 1, "step_key": "journey", "result": null, "values": {}, "task_id": "t1" }
+{ "visit": 1, "step_key": "review", "result": null, "values": {}, "task_id": "t1" }
 ```
 
-Sam opens the task's page (`taskPage(taskId: "t1")`, with `stateJson` `{ "run": { "subject": "j1" }, "me": "sam", "steps": {} }`) and presses Finished (`processes.submitTaskPageResult`, `{ "taskId": "t1", "visit": 1, "result": "finished", "stateJson": {} }`). In one transaction the task is marked done, the visit answered, and `setJobStatus` runs as Broccoli with Sam as the history's author and cause `PROCESS_RUN_STEP` `<run>/2`; no step follows, so the run finishes:
+Sam opens the task's page (`taskPage(taskId: "t1")`, with `stateJson` `{ "run": { "subject": "00000000-0000-4000-8000-000000000001" }, "me": "sam", "steps": {} }`) and presses Finished (`processes.submitTaskPageResult`, `{ "taskId": "t1", "visit": 1, "result": "finished", "stateJson": {} }`). In one transaction the task is marked done, the visit answered, and `setItemStatus` runs as Broccoli with Sam as the history's author and cause `PROCESS_RUN_STEP` `<run>/2`; no step follows, so the run finishes:
 
 ```json
 { "task": { "id": "t1", "status": "DONE" }, "nextTaskId": null }
 ```
 
-Reassigning J-1 to Ben while Sam's task is open cancels Sam's task and gives Ben a new one on the same visit; taking the driver away cancels the task and the run (`cancelled_because_step_assignee_was_removed`).
+Reassigning I-1 to Ben while Sam's task is open cancels Sam's task and gives Ben a new one on the same visit; taking the assignee away cancels the task and the run (`cancelled_because_step_assignee_was_removed`).
 
 - An automatic process is off until an admin turns it on (`MANAGE_WORKSPACE`); turning it on or off appends a history line for record type `process`, which only those who manage the workspace read. Turning it on starts today's due runs at once, and never anyone whose date was before that day.
 - What a process does lives in its published version's definition (JSON, read by `parseProcessDefinition` for the `definition_schema_version` it was written in). A published version never changes; a new release ships a new version. The trigger fires on a record's date plus an offset (`on_record_date`, a date field its record type registered, such as an employee's `startDate` or a custom date field), or on a domain event (`on_event`); schedule triggers are refused. A definition naming a record type, date field or event nobody registered is refused.

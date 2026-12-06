@@ -1,6 +1,6 @@
 import { todayInLondon } from "@broccoli/sdk/dates";
 import { sql } from "@broccoli/sdk/db";
-import { seedJob } from "@broccoli/module-fleet/testing";
+import { seedItem } from "@broccoli/module-example/testing";
 import {
   type Browser,
   closeScreenRun,
@@ -8,39 +8,39 @@ import {
   databaseFor,
   expect,
   expectBlockedBy,
-  fleetTest,
-  openDispatch,
+  exampleTest,
+  openItems,
   signInEmployee,
   submitScreenRunResult,
 } from "#test/support";
 
-fleetTest(
-  "Ana reassigns a job and the run names every visit back to the board",
+exampleTest(
+  "Ana reassigns an item and the run names every visit back to the board",
   async ({ env }) => {
     const owner = await env.signInAsOwner();
-    const ana = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
+    const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
     const sam = await signInEmployee(env, "Samuel");
-    const jobId = await seedJob(databaseFor(env), {
-      reference: "J-1",
+    const itemId = await seedItem(databaseFor(env), {
+      reference: "I-1",
       date: todayInLondon(),
-      driverId: ana.id,
+      assigneeId: ana.id,
     });
 
-    const id = await openReassignment(ana.browser, jobId);
+    const id = await openReassignment(ana.browser, itemId);
     expect(
       await submitScreenRunResult(ana.browser, {
         screenRunId: id,
         visit: 3,
         result: "save",
-        stateJson: { form: { driver: sam.id } },
+        stateJson: { form: { assignee: sam.id } },
       }),
     ).toMatchObject({
       screenRun: { id, page: { visit: 5, stepKey: "board" } },
       error: null,
     });
-    expect(await readJob(ana.browser, jobId)).toEqual({
+    expect(await readItem(ana.browser, itemId)).toEqual({
       data: {
-        recordsByIds: [{ access: { canUpdate: true }, valuesJson: { driver: sam.id } }],
+        recordsByIds: [{ access: { canUpdate: true }, valuesJson: { assignee: sam.id } }],
         recordHistory: {
           edges: [
             {
@@ -48,7 +48,7 @@ fleetTest(
                 operation: "UPDATED",
                 author: { kind: "SIGNED_IN_USER", email: "ana@example.com" },
                 cause: { kind: "PROCESS_RUN_STEP", ref: `${id}/4` },
-                changes: [{ field: "driver", oldValue: ana.id, newValue: sam.id }],
+                changes: [{ field: "assignee", oldValue: ana.id, newValue: sam.id }],
               },
             },
           ],
@@ -59,12 +59,12 @@ fleetTest(
       data: {
         manualProcessRun: {
           id,
-          process: { id: "acme.fleet/dispatch" },
+          process: { id: "acme.example/items" },
           status: "IN_PROGRESS",
           visits: [
-            { visit: 1, stepKey: "board", result: "open", valuesJson: { jobId } },
-            { visit: 2, stepKey: "job", result: "reassign", valuesJson: {} },
-            { visit: 3, stepKey: "reassign", result: "save", valuesJson: { driver: sam.id } },
+            { visit: 1, stepKey: "board", result: "open", valuesJson: { itemId } },
+            { visit: 2, stepKey: "item", result: "reassign", valuesJson: {} },
+            { visit: 3, stepKey: "reassign", result: "save", valuesJson: { assignee: sam.id } },
             { visit: 4, stepKey: "save", result: null, valuesJson: {} },
             { visit: 5, stepKey: "board", result: null, valuesJson: {} },
           ],
@@ -79,77 +79,87 @@ fleetTest(
   },
 );
 
-fleetTest("Ana can clear a driver only after the reassignment form has loaded", async ({ env }) => {
-  await env.seed.owner();
-  const ana = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
-  const orm = databaseFor(env);
-  const jobId = await seedJob(orm, { reference: "J-1", date: todayInLondon(), driverId: ana.id });
-  const screenRunId = await openReassignment(ana.browser, jobId);
-  const save = { screenRunId, visit: 3, result: "save" };
-  const before = await counts(orm);
+exampleTest(
+  "Ana can clear an assignee only after the reassignment form has loaded",
+  async ({ env }) => {
+    await env.seed.owner();
+    const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
+    const orm = databaseFor(env);
+    const itemId = await seedItem(orm, {
+      reference: "I-1",
+      date: todayInLondon(),
+      assigneeId: ana.id,
+    });
+    const screenRunId = await openReassignment(ana.browser, itemId);
+    const save = { screenRunId, visit: 3, result: "save" };
+    const before = await counts(orm);
 
-  const response = await ana.browser.graphql(
-    `mutation($input: ScreenRunResultInput!) {
+    const response = await ana.browser.graphql(
+      `mutation($input: ScreenRunResultInput!) {
       processes { submitScreenRunResult(input: $input) {
         screenRun { id }
         error { __typename ... on InvalidInputError { message fields { field code } } }
       } }
     }`,
-    { input: { ...save, stateJson: {} } },
-  );
-  expect(await response.json()).toEqual({
-    data: {
-      processes: {
-        submitScreenRunResult: {
-          screenRun: null,
-          error: {
-            __typename: "InvalidInputError",
-            message: "The form has not loaded: try again once it shows.",
-            fields: [{ field: "stateJson", code: "missing_value" }],
+      { input: { ...save, stateJson: {} } },
+    );
+    expect(await response.json()).toEqual({
+      data: {
+        processes: {
+          submitScreenRunResult: {
+            screenRun: null,
+            error: {
+              __typename: "InvalidInputError",
+              message: "The form has not loaded: try again once it shows.",
+              fields: [{ field: "stateJson", code: "missing_value" }],
+            },
           },
         },
       },
-    },
-  });
-  expect(await counts(orm)).toEqual(before);
-  expect(await readJob(ana.browser, jobId)).toEqual({
-    data: {
-      recordsByIds: [{ access: { canUpdate: true }, valuesJson: { driver: ana.id } }],
-      recordHistory: { edges: [] },
-    },
-  });
-
-  expect(
-    await submitScreenRunResult(ana.browser, { ...save, stateJson: { form: { driver: null } } }),
-  ).toMatchObject({
-    screenRun: { id: screenRunId, page: { visit: 5, stepKey: "board" } },
-    error: null,
-  });
-  expect(await readJob(ana.browser, jobId)).toMatchObject({
-    data: {
-      recordsByIds: [{ valuesJson: { driver: null } }],
-      recordHistory: {
-        edges: [{ node: { changes: [{ field: "driver", oldValue: ana.id, newValue: null }] } }],
+    });
+    expect(await counts(orm)).toEqual(before);
+    expect(await readItem(ana.browser, itemId)).toEqual({
+      data: {
+        recordsByIds: [{ access: { canUpdate: true }, valuesJson: { assignee: ana.id } }],
+        recordHistory: { edges: [] },
       },
-    },
-  });
-});
+    });
 
-fleetTest("browsing the reassignment form and backing out stores nothing", async ({ env }) => {
+    expect(
+      await submitScreenRunResult(ana.browser, {
+        ...save,
+        stateJson: { form: { assignee: null } },
+      }),
+    ).toMatchObject({
+      screenRun: { id: screenRunId, page: { visit: 5, stepKey: "board" } },
+      error: null,
+    });
+    expect(await readItem(ana.browser, itemId)).toMatchObject({
+      data: {
+        recordsByIds: [{ valuesJson: { assignee: null } }],
+        recordHistory: {
+          edges: [{ node: { changes: [{ field: "assignee", oldValue: ana.id, newValue: null }] } }],
+        },
+      },
+    });
+  },
+);
+
+exampleTest("browsing the reassignment form and backing out stores nothing", async ({ env }) => {
   await env.seed.owner();
-  const ana = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
+  const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
   const orm = databaseFor(env);
-  const jobId = await seedJob(orm, { reference: "Browse", date: todayInLondon() });
+  const itemId = await seedItem(orm, { reference: "Browse", date: todayInLondon() });
   const before = await counts(orm);
-  const id = await openReassignment(ana.browser, jobId);
+  const id = await openReassignment(ana.browser, itemId);
   expect(
     await submitScreenRunResult(ana.browser, {
       screenRunId: id,
       visit: 3,
       result: "back",
-      stateJson: { form: { driver: ana.id } },
+      stateJson: { form: { assignee: ana.id } },
     }),
-  ).toMatchObject({ screenRun: { page: { visit: 4, stepKey: "job" } }, error: null });
+  ).toMatchObject({ screenRun: { page: { visit: 4, stepKey: "item" } }, error: null });
   expect(await closeScreenRun(ana.browser, id)).toMatchObject({
     closedScreenRunId: id,
     error: null,
@@ -157,15 +167,19 @@ fleetTest("browsing the reassignment form and backing out stores nothing", async
   expect(await counts(orm)).toEqual(before);
 });
 
-fleetTest(
-  "refuses Samuel's save on his own job before waiting for employment writes",
+exampleTest(
+  "refuses Samuel's save on his own item before waiting for employment writes",
   async ({ env }) => {
     await env.seed.owner();
     const sam = await signInEmployee(env, "Samuel");
     const orm = databaseFor(env);
-    const jobId = await seedJob(orm, { reference: "Own", date: todayInLondon(), driverId: sam.id });
+    const itemId = await seedItem(orm, {
+      reference: "Own",
+      date: todayInLondon(),
+      assigneeId: sam.id,
+    });
     const before = await counts(orm);
-    const id = await openReassignment(sam.browser, jobId);
+    const id = await openReassignment(sam.browser, itemId);
     const save = () =>
       sam.browser.graphql(
         `mutation($input: ScreenRunResultInput!) {
@@ -176,7 +190,7 @@ fleetTest(
             screenRunId: id,
             visit: 3,
             result: "save",
-            stateJson: { form: { driver: null } },
+            stateJson: { form: { assignee: null } },
           },
         },
       );
@@ -195,18 +209,18 @@ fleetTest(
     });
     expect(refusedWhileLocked).toBe(true);
     expect(await counts(orm)).toEqual(before);
-    expect(await readJob(sam.browser, jobId)).toEqual({
+    expect(await readItem(sam.browser, itemId)).toEqual({
       data: {
-        recordsByIds: [{ access: { canUpdate: false }, valuesJson: { driver: sam.id } }],
+        recordsByIds: [{ access: { canUpdate: false }, valuesJson: { assignee: sam.id } }],
         recordHistory: { edges: [] },
       },
     });
   },
 );
 
-fleetTest("allows a screen result client to request UnavailableError", async ({ env }) => {
+exampleTest("allows a screen result client to request UnavailableError", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
-  const id = await openDispatch(browser);
+  const id = await openItems(browser);
   const response = await browser.graphql(
     `mutation($input: ScreenRunResultInput!) {
       processes { submitScreenRunResult(input: $input) {
@@ -220,29 +234,29 @@ fleetTest("allows a screen result client to request UnavailableError", async ({ 
   });
 });
 
-async function readJob(browser: Browser, jobId: string): Promise<unknown> {
+async function readItem(browser: Browser, itemId: string): Promise<unknown> {
   const response = await browser.graphql(
-    `query($job: ID!) {
-    recordsByIds(recordType: "acme.fleet.Job", ids: [$job], fields: ["driver"]) { access { canUpdate } valuesJson }
-    recordHistory(recordType: "acme.fleet.Job", recordId: $job, first: 1) {
+    `query($item: ID!) {
+    recordsByIds(recordType: "acme.example.Item", ids: [$item], fields: ["assignee"]) { access { canUpdate } valuesJson }
+    recordHistory(recordType: "acme.example.Item", recordId: $item, first: 1) {
       edges { node { operation author { kind email } cause { kind ref } changes { field oldValue newValue } } }
     }
   }`,
-    { job: jobId },
+    { item: itemId },
   );
   return response.json();
 }
 
-async function openReassignment(browser: Browser, jobId: string) {
-  const id = await openDispatch(browser);
+async function openReassignment(browser: Browser, itemId: string) {
+  const id = await openItems(browser);
   expect(
     await submitScreenRunResult(browser, {
       screenRunId: id,
       visit: 1,
       result: "open",
-      stateJson: { selected: { jobId } },
+      stateJson: { selected: { itemId } },
     }),
-  ).toMatchObject({ screenRun: { page: { visit: 2, stepKey: "job" } }, error: null });
+  ).toMatchObject({ screenRun: { page: { visit: 2, stepKey: "item" } }, error: null });
   expect(
     await submitScreenRunResult(browser, {
       screenRunId: id,

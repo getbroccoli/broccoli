@@ -10,7 +10,7 @@ Broccoli is a single-tenant modular monolith. Each company gets one Postgres dat
 - [web](../packages/web) owns the app shell, router, Apollo client and built-in screens. It mounts enabled modules’ pages and contributions.
 - [web-sdk](../packages/web-sdk) provides the shared UI, GraphQL and router helpers, the contracts for extending app screens, and the page catalog, which the API also reads.
 - [module-time-off](../packages/module-time-off) owns time off policies, allowances, bookings and requests, including their tables, migrations and screens.
-- [module-fleet](../packages/module-fleet) is an example module with its own tables, trucks and jobs, offered through the record port, and the Dispatch manual process. Only tests and QA compose it.
+- [module-example](../packages/module-example) is a test-only module with records, pages and actions used by integration tests and opt-in QA. The production server and web app exclude it.
 - [config](../packages/config) shares TypeScript, ESLint and Prettier configuration and the checks for import boundaries and SDK contracts.
 
 ## Layout of the API
@@ -108,7 +108,7 @@ Most behavior is tested at the use-case boundary against real Postgres, with a d
 
 ## 10. Tooling and layout
 
-pnpm workspaces and Turborepo coordinate builds. Vite builds the web app and tsdown builds the server packages. A module also builds into one package file: a gzip tar of a static manifest, its built server and web code and its migrations. The built code leaves the SDKs and Zod unbundled, so it shares Broccoli's copies and their types. A composition can also load module packages it is given by file and digest: the digest is checked before the archive is read, and only regular files under the package's documented roots are unpacked, one package at a time and within per-package and total bounds, into staging the load owns. Links share the server's SDK and Zod, and the server entry then passes the usual start checks. The server serves only the `.js` and `.css` files the loader accepted under a loaded package's `web/`, at `/module-packages/<digest hex>/<path>`. [Module package](../packages/module-fleet/README.md#module-package) CI checks import boundaries and compares both SDKs’ exported signatures with their checked-in API reports so contract changes are visible in review.
+pnpm workspaces and Turborepo coordinate builds. Vite builds the web app and tsdown builds the server packages. A module also builds into one package file: a gzip tar of a static manifest, its built server and web code and its migrations. The built code leaves the SDKs and Zod unbundled, so it shares Broccoli's copies and their types. A composition can also load module packages it is given by file and digest: the digest is checked before the archive is read, and only regular files under the package's documented roots are unpacked, one package at a time and within per-package and total bounds, into staging the load owns. Links share the server's SDK and Zod, and the server entry then passes the usual start checks. The server serves only the `.js` and `.css` files the loader accepted under a loaded package's `web/`, at `/module-packages/<digest hex>/<path>`. [Module package](../packages/module-example/README.md#module-package) CI checks import boundaries and compares both SDKs’ exported signatures with their checked-in API reports so contract changes are visible in review.
 
 ## 11. Development environment
 

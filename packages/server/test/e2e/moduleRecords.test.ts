@@ -1,14 +1,15 @@
 import { sql } from "drizzle-orm";
 import { onTestFinished } from "vitest";
 import { recordsHandle } from "@broccoli/api/testing";
-import { seedJob, seedTruck } from "@broccoli/module-fleet/testing";
+import { seedItem, seedAsset } from "@broccoli/module-example/testing";
 
 import {
   connectDatabase,
   createLogger,
+  databaseFor,
   expect,
-  fleetJobs,
-  fleetTest as test,
+  exampleItems,
+  exampleTest as test,
   signInEmployee,
   SYSTEM,
   test as baseTest,
@@ -30,22 +31,22 @@ test("describes only the record types the caller may read", async ({ env }) => {
     data: {
       recordTypes: [
         {
-          recordType: "acme.fleet.Job",
-          module: "acme.fleet",
-          label: "Job",
-          labelPlural: "Jobs",
+          recordType: "acme.example.Item",
+          module: "acme.example",
+          label: "Item",
+          labelPlural: "Items",
           titleField: "reference",
           fields: [
             { ...fieldDefaults, name: "reference", label: "Reference", kind: "TEXT" },
             {
               ...fieldDefaults,
-              name: "truck",
-              label: "Truck",
+              name: "asset",
+              label: "Asset",
               kind: "LINK",
-              to: "acme.fleet.Truck",
+              to: "acme.example.Asset",
             },
-            { ...fieldDefaults, name: "driver", label: "Driver", kind: "PERSON" },
-            { ...fieldDefaults, name: "dispatcher", label: "Dispatcher", kind: "PERSON" },
+            { ...fieldDefaults, name: "assignee", label: "Assignee", kind: "PERSON" },
+            { ...fieldDefaults, name: "coordinator", label: "Coordinator", kind: "PERSON" },
             { ...fieldDefaults, name: "date", label: "Date", kind: "DATE", sortable: true },
             {
               ...fieldDefaults,
@@ -54,7 +55,7 @@ test("describes only the record types the caller may read", async ({ env }) => {
               kind: "CHOICE",
               options: [
                 { id: "planned", label: "Planned" },
-                { id: "driving", label: "Driving" },
+                { id: "active", label: "Active" },
                 { id: "done", label: "Done" },
               ],
             },
@@ -65,24 +66,24 @@ test("describes only the record types the caller may read", async ({ env }) => {
   });
 });
 
-test("lists the signed-in driver's jobs and jobs with no driver", async ({ env }) => {
-  const { sam, own, unassigned } = await fleetJobs(env);
+test("lists the employee's assigned items and unassigned items", async ({ env }) => {
+  const { sam, own, unassigned } = await exampleItems(env);
 
-  const response = await sam.browser.graphql(listJobs);
+  const response = await sam.browser.graphql(listItems);
 
   expect(await response.json()).toEqual({
     data: { records: { edges: [{ node: { id: unassigned } }, { node: { id: own } }] } },
   });
 });
 
-test("returns readable jobs in the order requested, skipping malformed and missing ids", async ({
+test("returns readable items in the order requested, skipping malformed and missing ids", async ({
   env,
 }) => {
-  const { sam, own, other, unassigned } = await fleetJobs(env);
+  const { sam, own, other, unassigned } = await exampleItems(env);
 
   const response = await sam.browser.graphql(
-    `query Jobs($ids: [ID!]!) {
-    recordsByIds(recordType: "acme.fleet.Job", ids: $ids) { id }
+    `query Items($ids: [ID!]!) {
+    recordsByIds(recordType: "acme.example.Item", ids: $ids) { id }
   }`,
     { ids: [own, other, unassigned, missingId, "not-a-uuid"] },
   );
@@ -92,12 +93,12 @@ test("returns readable jobs in the order requested, skipping malformed and missi
   });
 });
 
-test("refuses a driver who asks to list trucks", async ({ env }) => {
+test("refuses an assignee who asks to list assets", async ({ env }) => {
   await env.seed.owner();
   const sam = await signInEmployee(env, "Sam");
 
   const response = await sam.browser.graphql(
-    '{ records(recordType: "acme.fleet.Truck") { edges { node { id } } } }',
+    '{ records(recordType: "acme.example.Asset") { edges { node { id } } } }',
   );
 
   expect(await response.json()).toMatchObject({
@@ -112,7 +113,7 @@ test("refuses more than 1,000 record ids before removing repeats", async ({ env 
   const ids = Array<string>(1001).fill(missingId);
 
   const response = await sam.browser.graphql(
-    `query($ids: [ID!]!) { recordsByIds(recordType: "acme.fleet.Job", ids: $ids) { id } }`,
+    `query($ids: [ID!]!) { recordsByIds(recordType: "acme.example.Item", ids: $ids) { id } }`,
     { ids },
   );
 
@@ -124,10 +125,10 @@ test("refuses more than 1,000 record ids before removing repeats", async ({ env 
   });
 });
 
-test("lists every driver's jobs for an admin", async ({ env }) => {
-  const { admin, own, other, unassigned } = await fleetJobs(env);
+test("lists every assignee's items for an admin", async ({ env }) => {
+  const { admin, own, other, unassigned } = await exampleItems(env);
 
-  const response = await admin.browser.graphql(listJobs);
+  const response = await admin.browser.graphql(listItems);
 
   expect(await response.json()).toEqual({
     data: {
@@ -138,26 +139,26 @@ test("lists every driver's jobs for an admin", async ({ env }) => {
   });
 });
 
-test("an admin may delete jobs and trucks and update only the job's driver, read in the same query", async ({
+test("an admin may delete items and assets and update only the item's assignee, read in the same query", async ({
   env,
 }) => {
-  const { admin, own, truck } = await fleetJobs(env);
+  const { admin, own, asset } = await exampleItems(env);
 
   const response = await admin.browser.graphql(
-    `query Access($job: ID!, $truck: ID!) {
-    jobs: recordsByIds(recordType: "acme.fleet.Job", ids: [$job]) { ...Access }
-    trucks: recordsByIds(recordType: "acme.fleet.Truck", ids: [$truck]) { ...Access }
+    `query Access($item: ID!, $asset: ID!) {
+    items: recordsByIds(recordType: "acme.example.Item", ids: [$item]) { ...Access }
+    assets: recordsByIds(recordType: "acme.example.Asset", ids: [$asset]) { ...Access }
   }
   fragment Access on RecordRow { id recordType access { canUpdate canDelete editableFields } }`,
-    { job: own, truck },
+    { item: own, asset },
   );
 
-  const jobAccess = { canUpdate: true, canDelete: true, editableFields: ["driver"] };
-  const truckAccess = { canUpdate: false, canDelete: true, editableFields: [] };
+  const itemAccess = { canUpdate: true, canDelete: true, editableFields: ["assignee"] };
+  const assetAccess = { canUpdate: false, canDelete: true, editableFields: [] };
   expect(await response.json()).toEqual({
     data: {
-      jobs: [{ id: own, recordType: "acme.fleet.Job", access: jobAccess }],
-      trucks: [{ id: truck, recordType: "acme.fleet.Truck", access: truckAccess }],
+      items: [{ id: own, recordType: "acme.example.Item", access: itemAccess }],
+      assets: [{ id: asset, recordType: "acme.example.Asset", access: assetAccess }],
     },
   });
 });
@@ -193,12 +194,12 @@ test.for(["CONSTRUCTOR", "__PROTO__", "HAS_OWN_PROPERTY"])(
   },
 );
 
-test("refuses a page of more than one hundred jobs", async ({ env }) => {
+test("refuses a page of more than one hundred items", async ({ env }) => {
   await env.seed.owner();
   const sam = await signInEmployee(env, "Sam");
 
   const response = await sam.browser.graphql(
-    '{ records(recordType: "acme.fleet.Job", first: 101) { edges { node { id } } } }',
+    '{ records(recordType: "acme.example.Item", first: 101) { edges { node { id } } } }',
   );
 
   expect(await response.json()).toMatchObject({
@@ -217,12 +218,13 @@ test("refuses a page of more than one hundred jobs", async ({ env }) => {
 test.for([
   {
     name: "records",
-    selection: 'records(recordType: "acme.fleet.Job", fields: $fields) { edges { node { id } } }',
+    selection:
+      'records(recordType: "acme.example.Item", fields: $fields) { edges { node { id } } }',
   },
   {
     name: "recordsByIds",
     selection:
-      'recordsByIds(recordType: "acme.fleet.Job", ids: ["00000000-0000-4000-8000-000000000001"], fields: $fields) { id }',
+      'recordsByIds(recordType: "acme.example.Item", ids: ["00000000-0000-4000-8000-000000000001"], fields: $fields) { id }',
   },
 ])("$name refuses more than 100 fields before removing repeats", async ({ selection }, { env }) => {
   const { browser } = await env.signInAsOwner();
@@ -241,12 +243,12 @@ test.for([
   });
 });
 
-test("names the fields argument when a requested job field is unknown", async ({ env }) => {
+test("names the fields argument when a requested item field is unknown", async ({ env }) => {
   await env.seed.owner();
   const sam = await signInEmployee(env, "Sam");
 
   const response = await sam.browser.graphql(
-    '{ records(recordType: "acme.fleet.Job", fields: ["nope"]) { edges { node { valuesJson } } } }',
+    '{ records(recordType: "acme.example.Item", fields: ["nope"]) { edges { node { valuesJson } } } }',
   );
 
   expect(await response.json()).toMatchObject({
@@ -259,11 +261,11 @@ test("names the fields argument when a requested job field is unknown", async ({
   });
 });
 
-test("returns only the requested job fields in valuesJson", async ({ env }) => {
-  const { sam, own, unassigned } = await fleetJobs(env);
+test("returns only the requested item fields in valuesJson", async ({ env }) => {
+  const { sam, own, unassigned } = await exampleItems(env);
 
   const response = await sam.browser.graphql(
-    '{ records(recordType: "acme.fleet.Job", fields: ["status"]) { edges { node { id valuesJson } } } }',
+    '{ records(recordType: "acme.example.Item", fields: ["status"]) { edges { node { id valuesJson } } } }',
   );
 
   expect(await response.json()).toEqual({
@@ -271,32 +273,32 @@ test("returns only the requested job fields in valuesJson", async ({ env }) => {
       records: {
         edges: [
           { node: { id: unassigned, valuesJson: { status: "planned" } } },
-          { node: { id: own, valuesJson: { status: "driving" } } },
+          { node: { id: own, valuesJson: { status: "active" } } },
         ],
       },
     },
   });
 });
 
-test("resetting the demo workspace removes its jobs and trucks", async ({ env }) => {
+test("resetting the demo workspace removes its items and assets", async ({ env }) => {
   const { browser } = await env.startDemo();
   const database = connectDatabase(env.db.url, createLogger("silent"));
   onTestFinished(() => database.close());
-  const driver = await env.seed.employee();
-  const truckId = await seedTruck(database.orm, { plate: "ACME 1" });
+  const assignee = await env.seed.employee();
+  const assetId = await seedAsset(database.orm, { name: "Asset 1" });
   const date = "2026-12-04";
-  const jobId = await seedJob(database.orm, {
-    reference: "J-1",
+  const itemId = await seedItem(database.orm, {
+    reference: "I-1",
     date,
-    driverId: driver.id,
-    truckId,
+    assigneeId: assignee.id,
+    assetId,
   });
-  await seedJob(database.orm, { reference: "J-2", date, truckId });
+  await seedItem(database.orm, { reference: "I-2", date, assetId });
   await testTransactor(database.orm)(async (tx) => {
     const records = recordsHandle(database.orm).trusted(tx);
     for (const [recordType, recordId, field, newValue] of [
-      ["acme.fleet.Job", jobId, "reference", "J-1"],
-      ["acme.fleet.Truck", truckId, "plate", "ACME 1"],
+      ["acme.example.Item", itemId, "reference", "I-1"],
+      ["acme.example.Asset", assetId, "name", "Asset 1"],
     ] as const) {
       await records.appendHistory(SYSTEM, {
         recordType,
@@ -311,22 +313,29 @@ test("resetting the demo workspace removes its jobs and trucks", async ({ env })
 
   expect(response.status).toBe(200);
   const remaining = await database.orm.execute(sql`
-    select (select count(*)::int from fleet_jobs) as jobs,
-           (select count(*)::int from fleet_trucks) as trucks,
-           (select count(*)::int from record_history where record_type in ('acme.fleet.Job', 'acme.fleet.Truck')) as history
+    select (select count(*)::int from example_items) as items,
+           (select count(*)::int from example_assets) as assets,
+           (select count(*)::int from record_history where record_type in ('acme.example.Item', 'acme.example.Asset')) as history
   `);
-  expect(remaining.rows).toEqual([{ jobs: 0, trucks: 0, history: 0 }]);
+  expect(remaining.rows).toEqual([{ items: 0, assets: 0, history: 0 }]);
 });
 
-baseTest("a build without the fleet lists no record types for an admin", async ({ env }) => {
-  await env.seed.owner();
-  const admin = await signInEmployee(env, "Ben", ["ADMIN"]);
+baseTest(
+  "without the example module an admin sees no record types and its migration journal is absent",
+  async ({ env }) => {
+    await env.seed.owner();
+    const admin = await signInEmployee(env, "Ben", ["ADMIN"]);
 
-  const response = await admin.browser.graphql("{ recordTypes { recordType } }");
+    const response = await admin.browser.graphql("{ recordTypes { recordType } }");
 
-  expect(await response.json()).toEqual({ data: { recordTypes: [] } });
-});
+    expect(await response.json()).toEqual({ data: { recordTypes: [] } });
+    const result = await databaseFor(env).execute(
+      sql`select to_regclass('drizzle.__example_migrations') as journal`,
+    );
+    expect(result.rows).toEqual([{ journal: null }]);
+  },
+);
 
-const listJobs = '{ records(recordType: "acme.fleet.Job") { edges { node { id } } } }';
+const listItems = '{ records(recordType: "acme.example.Item") { edges { node { id } } } }';
 const missingId = "00000000-0000-4000-8000-000000000001";
 const fieldDefaults = { options: [], to: null, filterable: true, sortable: false };

@@ -1,5 +1,0 @@
-/* Fleet's module stylesheet: only the acmefleet: utilities its screens use, against the app's theme and tokens. */
-@import "tailwindcss/theme.css" theme(reference inline) prefix(acmefleet);
-@import "@broccoli/web-sdk/styles.css" reference;
-@import "tailwindcss/utilities.css" layer(utilities) source(none);
-@source "./";

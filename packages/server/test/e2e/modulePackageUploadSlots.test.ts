@@ -1,10 +1,8 @@
 import { channel } from "node:diagnostics_channel";
-import { readFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { PassThrough } from "node:stream";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, onTestFinished } from "vitest";
-import { buildFleetVersion } from "@broccoli/module-fleet/testing";
 import {
   streamUpload,
   uploadLink,
@@ -12,12 +10,13 @@ import {
   expect,
   expectBlockedBy,
   sandboxAgentTest as test,
+  sandboxExampleArchive,
   user,
 } from "#test/support";
 
 let bytes: Buffer<ArrayBuffer>;
 beforeAll(() => {
-  bytes = Buffer.from(readFileSync(buildFleetVersion({ version: "0.1.0" }).path));
+  bytes = sandboxExampleArchive().bytes;
 }, 60_000);
 
 test("a third upload can retry once the two admitted uploads finish", async ({

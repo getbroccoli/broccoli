@@ -1,27 +1,27 @@
 import { todayInLondon } from "@broccoli/sdk/dates";
-import { seedJob } from "@broccoli/module-fleet/testing";
+import { seedItem } from "@broccoli/module-example/testing";
 import {
   closeScreenRun,
   counts,
   databaseFor,
   expect,
-  fleetTest,
+  exampleTest,
   notFound,
-  openDispatch,
+  openItems,
   signInEmployee,
   startScreenRun,
   submitScreenRunResult,
 } from "#test/support";
 
-fleetTest(
-  "Ana can pick a job, go back and pick another without storing process progress",
+exampleTest(
+  "Ana can pick an item, go back and pick another without storing process progress",
   async ({ env }) => {
     await env.seed.owner();
-    const ana = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
+    const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
     const orm = databaseFor(env);
     const date = todayInLondon();
-    const jobA = await seedJob(orm, { reference: "J-1", date });
-    const jobB = await seedJob(orm, { reference: "J-2", date });
+    const itemA = await seedItem(orm, { reference: "I-1", date });
+    const itemB = await seedItem(orm, { reference: "I-2", date });
     const before = await counts(orm);
 
     const { screenRun, error } = await startScreenRun(ana.browser);
@@ -37,16 +37,16 @@ fleetTest(
         screenRunId,
         visit: 1,
         result: "open",
-        stateJson: { selected: { jobId: jobA } },
+        stateJson: { selected: { itemId: itemA } },
       }),
     ).toMatchObject({
       screenRun: {
         id: screenRunId,
         page: {
           visit: 2,
-          stepKey: "job",
-          title: "Job",
-          stateJson: { steps: { board: { values: { jobId: jobA } } } },
+          stepKey: "item",
+          title: "Item",
+          stateJson: { steps: { board: { values: { itemId: itemA } } } },
         },
       },
       endedScreenRunId: null,
@@ -68,15 +68,15 @@ fleetTest(
         screenRunId,
         visit: 3,
         result: "open",
-        stateJson: { selected: { jobId: jobB } },
+        stateJson: { selected: { itemId: itemB } },
       }),
     ).toMatchObject({
       screenRun: {
         id: screenRunId,
         page: {
           visit: 4,
-          stepKey: "job",
-          stateJson: { steps: { board: { values: { jobId: jobB } } } },
+          stepKey: "item",
+          stateJson: { steps: { board: { values: { itemId: itemB } } } },
         },
       },
       error: null,
@@ -85,17 +85,17 @@ fleetTest(
   },
 );
 
-fleetTest("returns InvalidInputError for a selection that is not a job id", async ({ env }) => {
+exampleTest("returns InvalidInputError for a selection that is not an item id", async ({ env }) => {
   await env.seed.owner();
-  const { browser } = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
-  const screenRunId = await openDispatch(browser);
+  const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
+  const screenRunId = await openItems(browser);
 
   expect(
     await submitScreenRunResult(browser, {
       screenRunId,
       visit: 1,
       result: "open",
-      stateJson: { selected: { jobId: 42 } },
+      stateJson: { selected: { itemId: 42 } },
     }),
   ).toMatchObject({
     screenRun: null,
@@ -104,11 +104,11 @@ fleetTest("returns InvalidInputError for a selection that is not a job id", asyn
   });
 });
 
-fleetTest("keeps Ana's visit open when Sam gives her run a result", async ({ env }) => {
+exampleTest("keeps Ana's visit open when Sam gives her run a result", async ({ env }) => {
   await env.seed.owner();
-  const ana = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
+  const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
   const sam = await signInEmployee(env, "Sam");
-  const screenRunId = await openDispatch(ana.browser);
+  const screenRunId = await openItems(ana.browser);
   const input = { screenRunId, visit: 1, result: "open", stateJson: {} };
 
   expect(await submitScreenRunResult(sam.browser, input)).toEqual({
@@ -117,15 +117,15 @@ fleetTest("keeps Ana's visit open when Sam gives her run a result", async ({ env
     error: notFound(),
   });
   expect(await submitScreenRunResult(ana.browser, input)).toMatchObject({
-    screenRun: { page: { visit: 2, stepKey: "job" } },
+    screenRun: { page: { visit: 2, stepKey: "item" } },
     error: null,
   });
 });
 
-fleetTest("two concurrent submissions open exactly one new visit", async ({ env }) => {
+exampleTest("two concurrent submissions open exactly one new visit", async ({ env }) => {
   await env.seed.owner();
-  const { browser } = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
-  const screenRunId = await openDispatch(browser);
+  const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
+  const screenRunId = await openItems(browser);
   const input = { screenRunId, visit: 1, result: "open", stateJson: {} };
 
   const results = await Promise.all([
@@ -134,7 +134,7 @@ fleetTest("two concurrent submissions open exactly one new visit", async ({ env 
   ]);
 
   expect(results.find(({ error }) => error === null)).toMatchObject({
-    screenRun: { id: screenRunId, page: { visit: 2, stepKey: "job" } },
+    screenRun: { id: screenRunId, page: { visit: 2, stepKey: "item" } },
     endedScreenRunId: null,
   });
   expect(results.find(({ error }) => error !== null)).toMatchObject({
@@ -144,10 +144,10 @@ fleetTest("two concurrent submissions open exactly one new visit", async ({ env 
   });
 });
 
-fleetTest("returns NotFoundError for a result on a closed run", async ({ env }) => {
+exampleTest("returns NotFoundError for a result on a closed run", async ({ env }) => {
   await env.seed.owner();
-  const { browser } = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
-  const screenRunId = await openDispatch(browser);
+  const { browser } = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
+  const screenRunId = await openItems(browser);
   expect(await closeScreenRun(browser, screenRunId)).toEqual({
     closedScreenRunId: screenRunId,
     error: null,

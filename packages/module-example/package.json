@@ -1,0 +1,44 @@
+{
+  "name": "@broccoli/module-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A test-only module for records, pages, actions and module packages.",
+  "imports": {
+    "#test/support": "./test/support/index.ts"
+  },
+  "exports": {
+    ".": {
+      "development": "./src/index.ts"
+    },
+    "./testing": {
+      "development": "./test/support/index.ts"
+    }
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "test": "vitest run --maxWorkers=2 --passWithNoTests",
+    "test:integration": "vitest run --maxWorkers=2 -c vitest.integration.config.ts",
+    "db:generate": "NODE_OPTIONS=--conditions=development drizzle-kit generate",
+    "package": "./package.sh"
+  },
+  "devDependencies": {
+    "@apollo/client": "4.3.3",
+    "@broccoli/api": "workspace:*",
+    "@broccoli/config": "workspace:*",
+    "@broccoli/web-sdk": "workspace:*",
+    "@tailwindcss/cli": "4.3.3",
+    "@types/node": "24.19.1",
+    "@types/react": "19.3.0",
+    "drizzle-kit": "0.31.11",
+    "eslint": "10.12.0",
+    "tsdown": "0.23.0",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  },
+  "dependencies": {
+    "@broccoli/sdk": "workspace:*",
+    "zod": "4.6.5"
+  }
+}

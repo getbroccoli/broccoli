@@ -1,38 +1,41 @@
 import { onTestFinished } from "vitest";
-import { seedJob } from "@broccoli/module-fleet/testing";
+import { seedItem } from "@broccoli/module-example/testing";
 
 import {
   connectDatabase,
   copyInvite,
   createLogger,
   expect,
-  fleetTest,
+  exampleTest,
   signInEmployee,
   test,
   TEST_OWNER,
 } from "#test/support";
 
-fleetTest("a signed-in employee sees the profiles the loaded modules declare", async ({ env }) => {
-  await env.seed.owner();
-  const ana = await signInEmployee(env, "Ana");
+exampleTest(
+  "a signed-in employee sees the profiles the loaded modules declare",
+  async ({ env }) => {
+    await env.seed.owner();
+    const ana = await signInEmployee(env, "Ana");
 
-  const response = await ana.browser.graphql("{ moduleProfiles { id label description } }");
+    const response = await ana.browser.graphql("{ moduleProfiles { id label description } }");
 
-  expect(await response.json()).toEqual({
-    data: {
-      moduleProfiles: [
-        {
-          id: "acme.fleet.DISPATCHER",
-          label: "Dispatcher",
-          description: "Plans every truck's jobs.",
-        },
-      ],
-    },
-  });
-});
+    expect(await response.json()).toEqual({
+      data: {
+        moduleProfiles: [
+          {
+            id: "acme.example.COORDINATOR",
+            label: "Coordinator",
+            description: "Coordinates all items.",
+          },
+        ],
+      },
+    });
+  },
+);
 
-fleetTest(
-  "giving a driver the Dispatcher profile lets them see every driver's jobs",
+exampleTest(
+  "giving an employee the Coordinator profile lets them see everyone's items",
   async ({ env }) => {
     const { browser: owner } = await env.signInAsOwner();
     const ana = await signInEmployee(env, "Ana");
@@ -40,20 +43,20 @@ fleetTest(
     const db = connectDatabase(env.db.url, createLogger("silent"));
     onTestFinished(() => db.close());
     const date = "2026-12-04";
-    const ownJob = await seedJob(db.orm, { reference: "J-1", date, driverId: ana.id });
-    const otherJob = await seedJob(db.orm, { reference: "J-2", date, driverId: other.id });
+    const ownItem = await seedItem(db.orm, { reference: "I-1", date, assigneeId: ana.id });
+    const otherItem = await seedItem(db.orm, { reference: "I-2", date, assigneeId: other.id });
 
     const assigned = await owner.graphql(
       `mutation($input: EmployeeSetPermissionProfilesInput!) {
     employees { setPermissionProfiles(input: $input) { employee { permissionProfiles } error { __typename } } }
   }`,
-      { input: { id: ana.id, profiles: ["acme.fleet.DISPATCHER"] } },
+      { input: { id: ana.id, profiles: ["acme.example.COORDINATOR"] } },
     );
     expect(await assigned.json()).toEqual({
       data: {
         employees: {
           setPermissionProfiles: {
-            employee: { permissionProfiles: ["EMPLOYEE", "acme.fleet.DISPATCHER"] },
+            employee: { permissionProfiles: ["EMPLOYEE", "acme.example.COORDINATOR"] },
             error: null,
           },
         },
@@ -62,24 +65,32 @@ fleetTest(
 
     const response = await ana.browser.graphql(`{
     me { permissionProfiles }
-    records(recordType: "acme.fleet.Job") { edges { node { id } } }
+    recordTypes { recordType titleField fields { name label } }
+    records(recordType: "acme.example.Item") { edges { node { id } } }
   }`);
     expect(await response.json()).toEqual({
       data: {
-        me: { permissionProfiles: ["EMPLOYEE", "acme.fleet.DISPATCHER"] },
-        records: { edges: [{ node: { id: ownJob } }, { node: { id: otherJob } }] },
+        me: { permissionProfiles: ["EMPLOYEE", "acme.example.COORDINATOR"] },
+        recordTypes: expect.arrayContaining([
+          {
+            recordType: "acme.example.Asset",
+            titleField: "name",
+            fields: [{ name: "name", label: "Name" }],
+          },
+        ]) as unknown,
+        records: { edges: [{ node: { id: ownItem } }, { node: { id: otherItem } }] },
       },
     });
   },
 );
 
-fleetTest(
-  "accepting a Dispatcher invite gives the signed-in user that profile",
+exampleTest(
+  "accepting a Coordinator invite gives the signed-in user that profile",
   async ({ env }) => {
     const { browser: owner } = await env.signInAsOwner();
     await env.seed.setupStep("done");
     const employee = await env.seed.employee();
-    const token = await copyInvite(owner, employee.id, ["acme.fleet.DISPATCHER"]);
+    const token = await copyInvite(owner, employee.id, ["acme.example.COORDINATOR"]);
     const browser = env.browser();
 
     const accepted = await browser.post("/api/auth/invite/accept", {
@@ -89,16 +100,16 @@ fleetTest(
 
     expect(accepted.status).toBe(200);
     expect(await (await browser.graphql("{ me { permissionProfiles } }")).json()).toEqual({
-      data: { me: { permissionProfiles: ["EMPLOYEE", "acme.fleet.DISPATCHER"] } },
+      data: { me: { permissionProfiles: ["EMPLOYEE", "acme.example.COORDINATOR"] } },
     });
   },
 );
 
-test("without Fleet a signed-in Dispatcher sees only EMPLOYEE and no module profiles", async ({
+test("with the example module absent a signed-in Coordinator sees only EMPLOYEE and no module profiles", async ({
   env,
 }) => {
   await env.seed.owner();
-  const ana = await signInEmployee(env, "Ana", ["acme.fleet.DISPATCHER"]);
+  const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
 
   const response = await ana.browser.graphql("{ me { permissionProfiles } moduleProfiles { id } }");
 

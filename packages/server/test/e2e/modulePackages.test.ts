@@ -18,7 +18,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, onTestFinished } from "vitest";
 import { createModulePackageLoader, ModulePackageRefused } from "@broccoli/api";
 import { fileStorage as files } from "@broccoli/api/testing";
-import { buildFleetPackage, fleetModule } from "@broccoli/module-fleet/testing";
+import { buildExamplePackage, exampleModule } from "@broccoli/module-example/testing";
 
 import {
   archiveWithWebSdk,
@@ -36,15 +36,16 @@ import {
 } from "#test/support";
 
 const mimeType = "application/gzip";
-let built: ReturnType<typeof buildFleetPackage>;
+let built: ReturnType<typeof buildExamplePackage>;
 let bytes: Buffer;
 let prefix: string;
 
 beforeAll(() => {
-  built = buildFleetPackage();
+  built = buildExamplePackage();
   bytes = readFileSync(built.path);
   prefix = `/module-packages/${built.digest.slice("sha256:".length)}`;
 }, 60_000);
+afterAll(() => built?.[Symbol.dispose]());
 
 test("runs a module package from the file store next to time off", async () => {
   const env = await TestEnv.start({ modules: optionalModules({ timeOff: true }) });
@@ -53,7 +54,7 @@ test("runs a module package from the file store next to time off", async () => {
   const orm = databaseFor(env);
   const fileId = await files.storeFile(orm, { content: bytes, mimeType });
 
-  await env.restart({ modulePackages: [fleetPackage(fileId)] });
+  await env.restart({ modulePackages: [examplePackage(fileId)] });
 
   const sam = await signInEmployee(env, "Sam");
   const response = await sam.browser.graphql(
@@ -62,15 +63,15 @@ test("runs a module package from the file store next to time off", async () => {
   expect(await response.json()).toMatchObject({
     data: {
       enabledModules: expect.arrayContaining([{ id: "timeOff" }]) as unknown,
-      recordTypes: expect.arrayContaining([{ recordType: "acme.fleet.Job" }]) as unknown,
+      recordTypes: expect.arrayContaining([{ recordType: "acme.example.Item" }]) as unknown,
     },
   });
   const result = await orm.execute(
-    sql`select count(*)::int as count from drizzle.__fleet_migrations`,
+    sql`select count(*)::int as count from drizzle.__example_migrations`,
   );
-  const file = new URL("../../../module-fleet/drizzle/meta/_journal.json", import.meta.url);
-  const fleetJournal = JSON.parse(readFileSync(file, "utf8")) as { entries: unknown[] };
-  expect(result.rows).toEqual([{ count: fleetJournal.entries.length }]);
+  const file = new URL("../../../module-example/drizzle/meta/_journal.json", import.meta.url);
+  const exampleJournal = JSON.parse(readFileSync(file, "utf8")) as { entries: unknown[] };
+  expect(result.rows).toEqual([{ count: exampleJournal.entries.length }]);
   const stored = await files.readFile(orm, fileId);
   expect(digestOf(stored!.content)).toBe(built.digest);
 });
@@ -83,15 +84,15 @@ test("refuses a package with one changed byte, naming it", async ({ env }) => {
   changed[middle] = changed[middle]! ^ 1;
   const fileId = await files.storeFile(orm, { content: changed, mimeType });
 
-  const restart = env.restart({ modulePackages: [fleetPackage(fileId)] });
+  const restart = env.restart({ modulePackages: [examplePackage(fileId)] });
 
   await expect(restart).rejects.toBeInstanceOf(ModulePackageRefused);
   await expect(restart).rejects.toMatchObject({
     reason: "DIGEST_MISMATCH",
-    moduleId: "acme.fleet",
+    moduleId: "acme.example",
     digest: built.digest,
   });
-  await expect(restart).rejects.toThrow("acme.fleet");
+  await expect(restart).rejects.toThrow("acme.example");
   await expect(restart).rejects.toThrow(built.digest);
   expect(loadFolders(env.dataDir)).toEqual([]);
   const stored = await files.readFile(orm, original);
@@ -100,22 +101,22 @@ test("refuses a package with one changed byte, naming it", async ({ env }) => {
 
 test("keeps the first load's server entry when loading again", async () => {
   const { loader, dataDir } = packageLoader();
-  await loader.load([fleetPackage("fleet")]);
+  await loader.load([examplePackage("example")]);
   const [first] = loadFolders(dataDir);
 
-  await loader.load([fleetPackage("fleet")]);
+  await loader.load([examplePackage("example")]);
 
   expect(loadFolders(dataDir)).toHaveLength(2);
   expect(statSync(join(first!, "package-0/server/index.mjs")).isFile()).toBe(true);
 });
 
 test("removes the failed load and keeps the earlier load when a later file is missing", async () => {
-  const { loader, dataDir } = packageLoader((id) => Promise.resolve(id === "fleet" ? bytes : null));
-  const fleet = fleetPackage("fleet");
-  await loader.load([fleet]);
+  const { loader, dataDir } = packageLoader((id) => Promise.resolve(id === "file" ? bytes : null));
+  const example = examplePackage("file");
+  await loader.load([example]);
   const [first] = loadFolders(dataDir);
 
-  await expect(loader.load([fleet, fleetPackage("missing")])).rejects.toMatchObject({
+  await expect(loader.load([example, examplePackage("missing")])).rejects.toMatchObject({
     reason: "PACKAGE_FILE_MISSING",
     fileId: "missing",
   });
@@ -126,13 +127,13 @@ test("removes the failed load and keeps the earlier load when a later file is mi
 
 test("removes only its own staging and preserves the shared packages", async () => {
   const { loader, dataDir } = packageLoader();
-  const fleet = fleetPackage("fleet");
-  const first = await loader.load([fleet]);
+  const example = examplePackage("example");
+  const first = await loader.load([example]);
   const [folder] = loadFolders(dataDir);
   const targets = ["@broccoli/sdk", "zod"].map((name) =>
     realpathSync(join(folder!, "node_modules", name)),
   );
-  await loader.load([fleet]);
+  await loader.load([example]);
   const others = loadFolders(dataDir).filter((path) => path !== folder);
 
   await first.removeStaging();
@@ -162,7 +163,7 @@ test("reads only the selected files in selection order", async () => {
     return Promise.resolve(bytes);
   });
 
-  await loader.load([fleetPackage("second"), fleetPackage("first")]);
+  await loader.load([examplePackage("second"), examplePackage("first")]);
 
   expect(reads).toEqual(["second", "first"]);
 });
@@ -170,19 +171,19 @@ test("reads only the selected files in selection order", async () => {
 test("refuses a selected version that differs from the packed manifest", async () => {
   const { loader } = packageLoader();
 
-  await expect(loader.load([{ ...fleetPackage("fleet"), version: "0.1.1" }])).rejects.toMatchObject(
-    {
-      reason: "MANIFEST_DIFFERS_FROM_BUILD",
-    },
-  );
+  await expect(
+    loader.load([{ ...examplePackage("example"), version: "0.1.1" }]),
+  ).rejects.toMatchObject({
+    reason: "MANIFEST_DIFFERS_FROM_BUILD",
+  });
 });
 
-test("loads the Fleet definition from its genuine archive", async () => {
+test("loads the Example definition from its genuine archive", async () => {
   const { loader } = packageLoader();
 
-  const { modules } = await loader.load([fleetPackage("fleet")]);
+  const { modules } = await loader.load([examplePackage("example")]);
 
-  expect(modules.map(({ definition }) => definition.id)).toEqual(["acme.fleet"]);
+  expect(modules.map(({ definition }) => definition.id)).toEqual(["acme.example"]);
 });
 
 test("refuses a mismatched tar header checksum even when the package digest matches", async () => {
@@ -193,7 +194,7 @@ test("refuses a mismatched tar header checksum even when the package digest matc
   const { loader, dataDir } = packageLoader(() => Promise.resolve(changed));
 
   await expect(
-    loader.load([{ ...fleetPackage("fleet"), digest: digestOf(changed) }]),
+    loader.load([{ ...examplePackage("example"), digest: digestOf(changed) }]),
   ).rejects.toMatchObject({
     reason: "ARCHIVE_INVALID",
   });
@@ -201,7 +202,7 @@ test("refuses a mismatched tar header checksum even when the package digest matc
   expect(loadFolders(dataDir)).toEqual([]);
 });
 
-describe("with Fleet selected in the web app", () => {
+describe("with Example selected in the web app", () => {
   let env: TestEnv;
   let entry: Buffer;
   const shell = '<html><head><script src="/app.js"></script></head><body></body></html>';
@@ -217,7 +218,7 @@ describe("with Fleet selected in the web app", () => {
     const db = connectDatabase(env.db.url, createLogger("silent"));
     try {
       const fileId = await files.storeFile(db.orm, { content: bytes, mimeType });
-      await env.restart({ modulePackages: [fleetPackage(fileId)], webDir });
+      await env.restart({ modulePackages: [examplePackage(fileId)], webDir });
     } finally {
       await db.close();
     }
@@ -226,14 +227,14 @@ describe("with Fleet selected in the web app", () => {
   afterAll(() => env?.stop());
 
   const shellPaths = ["/", "/index.html", "/%69ndex.html", "/people/123"];
-  test.each(shellPaths)("lists Fleet in the HTML at %s", async (path) => {
+  test.each(shellPaths)("lists Example in the HTML at %s", async (path) => {
     const response = await fetch(env.url + path);
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toMatch(/^text\/html\b/);
     const entry = `${prefix}/web/index.js`;
     const stylesheet = `${prefix}/web/styles.css`;
-    const json = JSON.stringify([{ id: "acme.fleet", entry, stylesheet }]);
+    const json = JSON.stringify([{ id: "acme.example", entry, stylesheet }]);
     const meta = `<meta name="broccoli-module-packages" content="${json.replaceAll('"', "&quot;")}">`;
     expect(await response.text()).toBe(shell.replace("</head>", meta + "</head>"));
   });
@@ -255,15 +256,15 @@ describe("with Fleet selected in the web app", () => {
     expect(Buffer.from(await response.arrayBuffer())).toEqual(entry);
   });
 
-  test("serves the Fleet stylesheet as CSS", async () => {
+  test("serves the Example stylesheet as CSS", async () => {
     const response = await fetch(`${env.url}${prefix}/web/styles.css`);
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("text/css; charset=utf-8");
   });
 
-  test("serves the lazy Fleet page imported by the packed entry", async () => {
-    const chunk = /import\(\s*["']\.\/(FleetPage-[\w-]+\.js)["']\s*\)/.exec(entry.toString());
+  test("serves the lazy Example page imported by the packed entry", async () => {
+    const chunk = /import\(\s*["']\.\/(ExamplePage-[\w-]+\.js)["']\s*\)/.exec(entry.toString());
     expect(chunk).not.toBeNull();
 
     const response = await fetch(`${env.url}${prefix}/web/${chunk![1]}`);
@@ -273,7 +274,7 @@ describe("with Fleet selected in the web app", () => {
     expect(Buffer.from(await response.arrayBuffer())).toEqual(packed);
   });
 
-  test("serves the app's own built file unchanged with Fleet selected", async () => {
+  test("serves the app's own built file unchanged with Example selected", async () => {
     const response = await fetch(`${env.url}/app.js`);
 
     expect(response.status).toBe(200);
@@ -283,7 +284,7 @@ describe("with Fleet selected in the web app", () => {
   test.each([
     ["a missing web file", "web/missing.js"],
     ["the server entry", "server/index.mjs"],
-    ["a migration", "drizzle/0000_fleet.sql"],
+    ["a migration", "drizzle/0000_example.sql"],
     ["the package manifest", "broccoli-module.json"],
     ["a malformed percent escape", "web/%E0%A4%A.js"],
     ["an encoded slash", "web%2Findex.js"],
@@ -308,12 +309,12 @@ describe("with Fleet selected in the web app", () => {
   });
 });
 
-test("serves the Fleet entry from a relative data directory", async ({ orm, databaseUrl }) => {
-  using folder = mkdtempDisposableSync(join(tmpdir(), "fleet-data-"));
+test("serves the Example entry from a relative data directory", async ({ orm, databaseUrl }) => {
+  using folder = mkdtempDisposableSync(join(tmpdir(), "example-data-"));
   const fileId = await files.storeFile(orm, { content: bytes, mimeType });
   const server = await startTestBroccoliServer(databaseUrl, {
     dataDir: relative(process.cwd(), folder.path),
-    modulePackages: [fleetPackage(fileId)],
+    modulePackages: [examplePackage(fileId)],
   });
   try {
     const response = await fetch(`${server.url}${prefix}/web/index.js`);
@@ -325,7 +326,7 @@ test("serves the Fleet entry from a relative data directory", async ({ orm, data
   }
 });
 
-test("returns 404 for the Fleet entry when Fleet is not selected", async ({ env }) => {
+test("returns 404 for the Example entry when Example is not selected", async ({ env }) => {
   const webDir = mkdtempSync(join(env.dataDir, "web-"));
   writeFileSync(join(webDir, "index.html"), "<html><head></head><body></body></html>");
   await env.restart({ webDir });
@@ -335,23 +336,24 @@ test("returns 404 for the Fleet entry when Fleet is not selected", async ({ env 
   expect(response.status).toBe(404);
 });
 
-test("refuses an incompatible Fleet web SDK range and removes its staging", async ({ env }) => {
+test("refuses an incompatible Example web SDK range and removes its staging", async ({ env }) => {
   const incompatible = archiveWithWebSdk(bytes, env.dataDir, "^9.0.0");
   const fileId = await files.storeFile(databaseFor(env), { content: incompatible, mimeType });
   const digest = digestOf(incompatible);
 
-  const restart = env.restart({ modulePackages: [{ ...fleetPackage(fileId), digest }] });
+  const restart = env.restart({ modulePackages: [{ ...examplePackage(fileId), digest }] });
 
   await expect(restart).rejects.toBeInstanceOf(ModulePackageRefused);
   await expect(restart).rejects.toMatchObject({
     reason: "WEB_SDK_RANGE_UNMET",
-    message: `Module package acme.fleet 0.1.0 (${digest}) was refused: its web SDK range doesn't include this server's web SDK 0.1.4.`,
+    message: `Module package acme.example 0.1.0 (${digest}) was refused: its web SDK range doesn't include this server's web SDK 0.1.4.`,
   });
   expect(loadFolders(env.dataDir)).toEqual([]);
 }, 60_000);
 
-function fleetPackage(fileId: string) {
-  return { moduleId: fleetModule.id, version: fleetModule.version, digest: built.digest, fileId };
+function examplePackage(fileId: string) {
+  const { id: moduleId, version } = exampleModule;
+  return { moduleId, version, digest: built.digest, fileId };
 }
 
 function packageLoader(
@@ -359,8 +361,6 @@ function packageLoader(
 ) {
   const dataDir = mkdtempSync(join(tmpdir(), "module-packages-"));
   onTestFinished(() => rmSync(dataDir, { recursive: true, force: true }));
-  return {
-    loader: createModulePackageLoader({ dataDir, readFile, logger: createLogger("silent") }),
-    dataDir,
-  };
+  const loader = createModulePackageLoader({ dataDir, readFile, logger: createLogger("silent") });
+  return { loader, dataDir };
 }

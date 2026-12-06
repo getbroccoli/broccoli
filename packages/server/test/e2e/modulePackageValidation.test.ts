@@ -3,7 +3,6 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import { beforeAll } from "vitest";
 import { SDK_VERSION } from "@broccoli/sdk/module";
 import { fileStorage } from "@broccoli/api/testing";
-import { buildFleetVersion } from "@broccoli/module-fleet/testing";
 import {
   archiveWithManifest,
   digestOf,
@@ -11,6 +10,7 @@ import {
   expectEmptyUpload,
   modulePackages,
   sandboxAgentTest as test,
+  sandboxExampleArchive,
   storedFileIds,
   uploadLink,
   uploadPackage,
@@ -18,7 +18,7 @@ import {
 
 let bytes: Buffer<ArrayBuffer>;
 beforeAll(() => {
-  bytes = Buffer.from(readFileSync(buildFleetVersion({ version: "0.1.0" }).path));
+  bytes = sandboxExampleArchive().bytes;
 }, 60_000);
 
 test.for(["non-gzip", "checksum", "missing web", "SDK range", "web SDK range", "size"] as const)(
@@ -77,7 +77,7 @@ test("stores the exact archive, its manifest requirements and its uploader", asy
   const digest = digestOf(bytes);
   expect(saved).toEqual({
     packageId: expect.any(String) as string,
-    module: "acme.fleet",
+    module: "acme.example",
     version: "0.1.0",
     digest,
   });
@@ -89,7 +89,7 @@ test("stores the exact archive, its manifest requirements and its uploader", asy
   expect(rows).toEqual([
     {
       id: saved.packageId,
-      module: "acme.fleet",
+      module: "acme.example",
       version: "0.1.0",
       digest,
       manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },

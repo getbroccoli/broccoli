@@ -12,31 +12,31 @@ import {
   preparedSandboxTest,
   runnerSlot,
   startTestBroccoliServer,
-  storeSandboxFleet,
+  storeSandboxExample,
   waitForRun,
   waitForStartup,
   type SandboxLive,
 } from "#test/support";
 
-async function selectFleet(live: SandboxLive, sandboxId: string) {
-  const fleet = await storeSandboxFleet(live);
+async function selectExample(live: SandboxLive, sandboxId: string) {
+  const example = await storeSandboxExample(live);
   const { runId } = await dedicatedSandboxService(live).update(live.agent, {
     sandboxId,
-    packageIds: [fleet.packageId],
+    packageIds: [example.packageId],
   });
   await live.prepare(runId);
-  return { ...fleet, runId };
+  return { ...example, runId };
 }
-const test = preparedSandboxTest.extend<{ fleet: Awaited<ReturnType<typeof selectFleet>> }>({
-  fleet: async ({ live, prepared }, use) => use(await selectFleet(live, prepared.sandboxId)),
+const test = preparedSandboxTest.extend<{ example: Awaited<ReturnType<typeof selectExample>> }>({
+  example: async ({ live, prepared }, use) => use(await selectExample(live, prepared.sandboxId)),
 });
 
 test("hand-over includes the verified private archive and the selection the child will load", async ({
   live,
-  fleet,
+  example,
 }) => {
   const slot = await runnerSlot(live, true);
-  const hex = fleet.entry.digest.slice("sha256:".length);
+  const hex = example.entry.digest.slice("sha256:".length);
   let snapshot: unknown;
   await slot.start({
     launcher: {
@@ -54,10 +54,10 @@ test("hand-over includes the verified private archive and the selection the chil
       },
     },
   });
-  await waitForRun(live, fleet.runId, "READY");
+  await waitForRun(live, example.runId, "READY");
   expect(snapshot).toEqual({
-    selection: [{ ...fleet.entry, fileId: hex }],
-    bytes: fleet.bytes,
+    selection: [{ ...example.entry, fileId: hex }],
+    bytes: example.bytes,
     mode: 0o600,
   });
 });
@@ -82,11 +82,11 @@ preparedSandboxTest("the demo child's selection is empty at launch", async ({ li
 
 test.for(["changed bytes", "unavailable fetch"] as const)(
   "%s fails the run before the child starts",
-  async (failure, { live, orm, fleet }) => {
+  async (failure, { live, orm, example }) => {
     const slot = await runnerSlot(live, true);
     if (failure === "changed bytes") {
       await orm.execute(
-        sql`update files set content = ${Buffer.from("changed stored bytes")} where id = ${fleet.fileId}`,
+        sql`update files set content = ${Buffer.from("changed stored bytes")} where id = ${example.fileId}`,
       );
     }
     let starts = 0;
@@ -111,22 +111,22 @@ test.for(["changed bytes", "unavailable fetch"] as const)(
         },
       },
     });
-    await waitForRun(live, fleet.runId, "FAILED");
+    await waitForRun(live, example.runId, "FAILED");
     await runner.retired;
     expect(starts).toBe(0);
     expect(await live.service.status(live.owner, {})).toMatchObject({
-      sandboxes: [{ run: { runId: fleet.runId, migrations: { releaseStep: "START_FAILED" } } }],
+      sandboxes: [{ run: { runId: example.runId, migrations: { releaseStep: "START_FAILED" } } }],
     });
-    await expect(stat(join(slot.runsFolder, fleet.runId))).rejects.toMatchObject({
+    await expect(stat(join(slot.runsFolder, example.runId))).rejects.toMatchObject({
       code: "ENOENT",
     });
   },
 );
 
-test("the dedicated run site serves Fleet's page and asset while live serves neither", async ({
+test("the dedicated run site serves Example's page and asset while live serves neither", async ({
   databaseUrl,
   live,
-  fleet,
+  example,
 }) => {
   const slot = await runnerSlot(live, true);
   const webDir = join(slot.slotFolder, "web");
@@ -136,25 +136,26 @@ test("the dedicated run site serves Fleet's page and asset while live serves nei
   onTestFinished(() => server.stop());
   expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
   await slot.start({ childCommandEnv: { ...slot.childCommandEnv, WEB_DIR: webDir } });
-  await waitForRun(live, fleet.runId, "READY");
-  const asset = "/module-packages/" + fleet.entry.digest.slice("sha256:".length) + "/web/index.js";
+  await waitForRun(live, example.runId, "READY");
+  const asset =
+    "/module-packages/" + example.entry.digest.slice("sha256:".length) + "/web/index.js";
   const request = async (path: string) => {
     const response = await new Promise<IncomingMessage>((resolve, reject) =>
       get(
-        { socketPath: slot.ingress, path, headers: { host: fleet.runId + ".runs.test" } },
+        { socketPath: slot.ingress, path, headers: { host: example.runId + ".runs.test" } },
         resolve,
       ).once("error", reject),
     );
     return { status: response.statusCode, body: await buffer(response) };
   };
-  await expect.poll(async () => (await request("/fleet")).status).toBe(200);
-  const page = await request("/fleet");
-  expect(page.body.toString()).toContain("acme.fleet");
+  await expect.poll(async () => (await request("/example")).status).toBe(200);
+  const page = await request("/example");
+  expect(page.body.toString()).toContain("acme.example");
   expect(page.body.toString()).toContain(asset);
   expect(await request(asset)).toEqual({
     status: 200,
-    body: execFileSync("tar", ["-xOzf", fleet.path, "web/index.js"]),
+    body: execFileSync("tar", ["-xOzf", "-", "web/index.js"], { input: example.bytes }),
   });
-  expect(await (await fetch(server.url + "/fleet")).text()).not.toContain("acme.fleet");
+  expect(await (await fetch(server.url + "/example")).text()).not.toContain("acme.example");
   expect((await fetch(server.url + asset)).status).toBe(404);
 });
