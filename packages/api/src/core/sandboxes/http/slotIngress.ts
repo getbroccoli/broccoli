@@ -1,5 +1,8 @@
 import { connect, createServer, type Socket } from "node:net";
 
+/** Browser traffic moves a sandbox's last use at most this often. */
+export const ACTIVITY_THROTTLE_MS = 60_000;
+
 export interface SlotIngress {
   /** Opens or closes to match `isReady()`; a `close()` while it reads wins, so a stale read never reopens. */
   refresh(): Promise<void>;
@@ -19,14 +22,23 @@ export async function startSlotIngress({
   host,
   socketPath,
   isReady,
+  onActivity = () => Promise.resolve(),
 }: {
   port: number;
   host?: string;
   socketPath: string;
   /** Whether live has the slot's run as ready, read from its database. */
   isReady: () => Promise<boolean>;
+  /** Called on a new browser connection and on its data, at most once a minute; must not reject. */
+  onActivity?: () => Promise<void>;
 }): Promise<SlotIngress & { port: number }> {
   let isOpen = false;
+  let lastActivity = -Infinity;
+  const noteActivity = () => {
+    if (Date.now() - lastActivity < ACTIVITY_THROTTLE_MS) return;
+    lastActivity = Date.now();
+    void onActivity();
+  };
   /** Bumped by every close, so a refresh that read before it never opens. */
   let closes = 0;
   const browsers = new Set<Socket>();
@@ -36,6 +48,8 @@ export async function startSlotIngress({
       return;
     }
     pipeBothWays(browser, connect(socketPath));
+    noteActivity();
+    browser.on("data", noteActivity);
     browsers.add(browser);
     browser.on("close", () => browsers.delete(browser));
   });

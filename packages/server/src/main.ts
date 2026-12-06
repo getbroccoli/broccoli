@@ -3,11 +3,14 @@ import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  configuredCandidateAdmission,
   createLogger,
   createModules,
   loadEnv,
+  loadSandboxPackages,
   MigrationFailed,
   migrationExitCode,
+  modulePackageCatalog,
   selfHostedAgentSlot,
   startServer,
 } from "@broccoli/api";
@@ -20,11 +23,25 @@ const logger = createLogger(env.logLevel);
 const deployment = env.deployment;
 const selfHosted = deployment.mode === "self_hosted" ? deployment : undefined;
 const agentSlotFolder = selfHosted?.agentSlotFolder;
+const agentSlot =
+  agentSlotFolder === undefined
+    ? undefined
+    : selfHostedAgentSlot({
+        slotFolder: agentSlotFolder,
+        release: releaseIdentity(),
+        prepareCommand: entryCommand("sandboxPrepare"),
+        runUrl: selfHosted?.agentSandboxRunUrl,
+        publicUrl: selfHosted?.publicUrl,
+        admission: configuredCandidateAdmission(deployment),
+        packages: modulePackageCatalog,
+      });
 const server = await startServer(
   env,
   logger,
-  (core) =>
-    createModules(core, {
+  async (core) => {
+    // Only a sandbox loads packages: those of its run's build. Its staging ends with its run folder.
+    const loaded = await loadSandboxPackages({ deployment, dataDir: env.dataDir, logger });
+    return createModules(core, {
       deployment,
       brandLookupUrl: env.brandLookupUrl,
       slack:
@@ -34,20 +51,11 @@ const server = await startServer(
       openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
       broccoliAiUrl: env.broccoliAiUrl,
       resendApiUrl: "https://api.resend.com",
-      modules: optionalModules(ENABLED_MODULES),
-    }),
-  {
-    slots:
-      agentSlotFolder === undefined
-        ? undefined
-        : selfHostedAgentSlot({
-            slotFolder: agentSlotFolder,
-            release: releaseIdentity(),
-            prepareCommand: entryCommand("sandboxPrepare"),
-            runUrl: selfHosted?.agentSandboxRunUrl,
-            publicUrl: selfHosted?.publicUrl,
-          }),
+      modules: [...optionalModules(ENABLED_MODULES), ...loaded.modules],
+      sandboxes: agentSlot?.sandboxes(core),
+    });
   },
+  { slots: agentSlot?.slots },
 ).catch(stopOnFailedMigrations);
 
 if (server) {

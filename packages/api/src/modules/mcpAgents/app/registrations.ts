@@ -1,0 +1,10 @@
+// What MCP agents add to core's shared registries.
+
+declare module "@broccoli/sdk/records" {
+  interface CauseKinds {
+    /** An agent asked the owner to review its sandbox's build; the ref is the reviewed run. */
+    SANDBOX_REVIEW_REQUESTED: true;
+  }
+}
+
+export {};

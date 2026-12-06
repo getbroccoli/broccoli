@@ -1,15 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { inject, onTestFinished } from "vitest";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
+import { modulePackageCatalog } from "../../src/modules/modulePackages";
 import { createJobRunner } from "../../src/core/jobs";
 import { createLogger } from "../../src/core/logger";
 import {
   sandboxRuns,
+  selfHostedAgentSlot,
   createSandboxService,
   createPostgresSandboxDatabases,
   createProcessPrepareLauncher,
@@ -23,10 +28,13 @@ import { connectDatabase } from "../../src/core/db";
 import { seedAgentConnection } from "./seedAgentConnection";
 import { emptyEmployeeDirectory, SYSTEM } from "./testSecurityContext";
 import { TEST_SECRET_BOX } from "./testSecretBox";
+import { connectAgent, registerAgentClient } from "./agentClient";
+import { TestEnv, TEST_OWNER } from "./testEnv";
 import { TestSeed } from "./testSeed";
 
 export const demoSandbox = {
   name: "Demo company",
+  packageIds: [],
   slot: "AGENT",
   startingData: "DEMO_DATA",
 } as const;
@@ -47,6 +55,57 @@ export const sandboxTest = test.extend<{ live: SandboxLive; databaseUrl: string;
     await use(await sandboxLive(orm, databaseUrl));
   },
 });
+
+/** MCP and upload routes backed by the same live database, with prepare jobs driven by the test. */
+export const sandboxAgentTest = sandboxTest.extend<{
+  env: TestEnv;
+  databaseUrl: string;
+  live: SandboxLive;
+  slotAgent: Awaited<ReturnType<typeof connectSlotAgent>>;
+}>({
+  // eslint-disable-next-line no-empty-pattern -- Vitest reads fixture dependencies from this pattern.
+  env: async ({}, use) => {
+    const env = await TestEnv.start();
+    onTestFinished(() => env.stop());
+    await use(env);
+  },
+  databaseUrl: async ({ env }, use) => {
+    await use(env.db.url);
+  },
+  live: async ({ orm, databaseUrl }, use) => {
+    await use(await sandboxLive(orm, databaseUrl, TEST_OWNER.password));
+  },
+  slotAgent: async ({ env, live }, use) => {
+    const slotFolder = join(env.dataDir, "agent-slot");
+    await mkdir(slotFolder);
+    const slot = selfHostedAgentSlot({
+      admission: live.dependencies.admission,
+      slotFolder,
+      port: 0,
+      packages: modulePackageCatalog,
+      release: live.dependencies.release,
+      prepareCommand: [process.execPath, "-e", "process.exit(0)"],
+    });
+    await env.restart({
+      agentSlot: {
+        sandboxes: (core) =>
+          createSandboxService({ ...live.dependencies, transact: core.transact }),
+        slots: (core) => ({ ...slot.slots(core), jobs: {} }),
+      },
+    });
+    await use(await connectSlotAgent(env));
+  },
+});
+
+async function connectSlotAgent(env: TestEnv) {
+  const { browser, user } = await env.signIn(TEST_OWNER);
+  const clientId = await registerAgentClient(env, "Sandbox developer");
+  const { accessToken } = await connectAgent(env, browser, {
+    clientId,
+    scope: "broccoli:read broccoli:write offline_access",
+  });
+  return { browser, user, clientId, accessToken };
+}
 
 export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabases {
   const url = new URL(databaseServerUrl);
@@ -73,9 +132,9 @@ export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabase
   };
 }
 
-async function sandboxLive(orm: Orm, databaseUrl: string) {
+async function sandboxLive(orm: Orm, databaseUrl: string, password?: string) {
   const { transact, events } = domainEvents(orm);
-  const owner = await new TestSeed(orm).owner();
+  const owner = await new TestSeed(orm).owner({ password });
   const { connectionId } = await seedAgentConnection(orm, { userId: owner.user!.userId });
   const agent = PrincipalSecurityContext.user(owner.user!, emptyEmployeeDirectory, {
     agentConnection: { id: connectionId, scopes: new Set(["broccoli:read", "broccoli:write"]) },
@@ -83,7 +142,17 @@ async function sandboxLive(orm: Orm, databaseUrl: string) {
   const logger = createLogger("silent");
   const databases = testSandboxDatabases(databaseUrl);
   const jobs = await sandboxJobQueue(databaseUrl);
+  let admissionCalls = 0;
   const dependencies = {
+    packages: modulePackageCatalog,
+    admission: {
+      requireAdmitted: () => {
+        admissionCalls++;
+        return Promise.reject(
+          new ApplicationError("UNAVAILABLE", "Sandboxes can't run uploaded modules yet."),
+        );
+      },
+    },
     orm,
     transact,
     jobs,
@@ -96,9 +165,12 @@ async function sandboxLive(orm: Orm, databaseUrl: string) {
     }),
   };
   const service = createSandboxService(dependencies);
-  const control = createSlotControlService({ ...dependencies, sandboxes: service });
+  const control = createSlotControlService(dependencies);
   return {
     owner,
+    get admissionCalls() {
+      return admissionCalls;
+    },
     agent,
     events,
     service,

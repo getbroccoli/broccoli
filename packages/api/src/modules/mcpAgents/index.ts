@@ -8,8 +8,13 @@ import {
   createAgentConnectionService,
   deleteOldAgentActivityJob,
 } from "../../core/agentAccess";
+import { createFileStorageService } from "../../core/files";
+import type { SandboxService } from "../../core/sandboxes";
+import { ensureSecret } from "../../core/secrets";
 import type { TaskService } from "../../core/tasks";
-import { createMcpAgentToolService } from "./app";
+import { employeeDirectory } from "../employees";
+import { createModulePackageService } from "../modulePackages";
+import { createMcpAgentToolService, createSandboxReviewService } from "./app";
 import { createResolvers } from "./graphql";
 import { mcpAgentRouter } from "./mcp";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
@@ -22,25 +27,43 @@ export { createMcpAgentToolService } from "./app";
  * acts as that person, with their permissions, through the tools offered here.
  */
 export function mcpAgentsModule(
-  dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
+  dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger" | "dataDir"> & {
     /** The tools of the modules the build runs. */
     toolParts: readonly AgentToolPart[];
-    tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone">;
+    tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask">;
+    /** Live's sandboxes, where it has an agent slot; without them no sandbox tool is offered. */
+    sandboxes?: SandboxService;
   },
 ): BuiltInModuleManifest {
-  const { logger } = dependencies;
+  const { logger, sandboxes } = dependencies;
   const tools = createMcpAgentToolService(dependencies);
   const activity = createAgentActivityService(dependencies);
+  const connections = createAgentConnectionService(dependencies);
+  const sandboxTools = sandboxes && {
+    sandboxes,
+    packages: createModulePackageService({
+      ...dependencies,
+      files: createFileStorageService(),
+      connections,
+      uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
+    }),
+    review: createSandboxReviewService({
+      ...dependencies,
+      sandboxes,
+      directoryOf: employeeDirectory,
+    }),
+  };
   return {
     name: "mcpAgents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(createAgentConnectionService(dependencies), activity),
+    resolvers: createResolvers(connections, activity),
     router: (_resolveSecurity, publicOrigin, resolveAgentSecurity) =>
       mcpAgentRouter(publicOrigin, resolveAgentSecurity, {
         tools,
         toolParts: dependencies.toolParts,
         activity,
         logger,
+        sandboxes: sandboxTools,
       }),
     jobs: deleteOldAgentActivityJob({ activity, logger }),
   };

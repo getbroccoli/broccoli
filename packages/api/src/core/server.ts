@@ -43,7 +43,7 @@ import { managedServer } from "./managedSignIn";
 import type { BuiltInModuleManifest, ModulePackageWeb, Modules } from "./moduleManifest";
 import { packageWebRouter } from "./modulePackageWeb";
 import { Readiness } from "./readiness";
-import { SANDBOX_ROLE_CONNECTION_LIMIT, sandboxServer } from "./sandboxes";
+import { recordReleaseStep, SANDBOX_ROLE_CONNECTION_LIMIT, sandboxServer } from "./sandboxes";
 import { readWebShell, webAppRouter } from "./webApp";
 import { createSecretBox, ensureSecret } from "./secrets";
 import type { SecurityResolver } from "./security";
@@ -143,9 +143,13 @@ export async function startServer(
     } = await createModules(moduleDependencies);
     slotServers = slots?.(moduleDependencies);
     if (slotServers) eventBus.subscribe(slotServers.events);
-    await migrateBeforeServing(database, migrations, logger, {
+    const releaseStep = migrateBeforeServing(database, migrations, logger, {
       checkLineage: env.deployment.mode === "sandbox",
     });
+    // A sandbox tells its runner what the step applied; live and self-hosted write nothing.
+    await (env.deployment.mode === "sandbox"
+      ? recordReleaseStep(env.dataDir, releaseStep, logger)
+      : releaseStep);
     modules = manifests;
     loadCustomFields = loadFields;
     publicProcesses = publicRoutes;

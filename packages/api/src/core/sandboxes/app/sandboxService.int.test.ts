@@ -1,7 +1,18 @@
-import { eq, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { ormOf } from "@broccoli/sdk/db";
+import { sql } from "drizzle-orm";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import {
   ADMIN,
+  agentConnectionService,
+  createModulePackageService,
+  UploadLinkRefused,
+  fileStorage,
+  lockWait,
+  modulePackages,
+  storedFileIds,
+  type SandboxLive,
   demoSandbox,
   emptyEmployeeDirectory,
   expect,
@@ -9,6 +20,8 @@ import {
   SYSTEM,
   TEST_SECRET_BOX,
 } from "#test/support";
+// eslint-disable-next-line boundaries/no-unknown-dependencies -- Package the trusted Fleet fixture used by sandbox integration tests.
+import { buildFleetVersion } from "../../../../../module-fleet/test/support/buildFleetVersion";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
 import { buildDigest } from "../domain";
@@ -96,7 +109,9 @@ test("records the requested build, starter and encrypted sandbox secrets at star
   expect(stored).toEqual([
     {
       id: sandboxId,
-      ...demoSandbox,
+      name: demoSandbox.name,
+      startingData: demoSandbox.startingData,
+      slot: demoSandbox.slot,
       createdBy: userId,
       build,
       buildDigest: digest,
@@ -230,36 +245,69 @@ test("only the owner can open a ready sandbox", async ({ live }) => {
   ).rejects.toMatchObject({ code: "FORBIDDEN", message: "Only the owner can develop modules." });
 });
 
-test.for(["READY", "RELEASING"] as const)(
-  "fails an oversized %s run, queues its login to end and preserves its database",
-  async (state, { live, orm }) => {
-    const { runId, sandboxId } = await live.start();
-    await live.prepare(runId);
-    if (state === "READY") {
-      const run = await live.control.claim(SYSTEM, "AGENT");
-      await live.control.reportRunState(SYSTEM, run!.credential, { state });
-    }
-    const service = createSandboxService({ ...live.dependencies, sizeLimit: 1 });
-    await service.checkSizes(SYSTEM);
-    expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId))).toMatchObject([
-      { state: "FAILED", endReason: "FAILED" },
-    ]);
-    expect(
-      (
-        await orm.execute(
-          sql`select data from pgboss.job where name='sandboxes.endLogin' and data->>'sandboxId'=${sandboxId}`,
-        )
-      ).rows,
-    ).toEqual([{ data: { sandboxId } }]);
-    expect(await live.dependencies.databases.sizeBytes(sandboxId)).toBeGreaterThan(1);
-  },
-);
+async function uploadTicket(live: SandboxLive, clock = () => new Date()) {
+  const { orm } = live.dependencies;
+  const connectionId = live.agent.agentConnection!.id;
+  const { rows } = await orm.execute<{ client_id: string }>(sql`
+    update oauth_consent set scopes = array['broccoli:read','broccoli:write']
+    where id = ${connectionId} returning client_id`);
+  const service = createModulePackageService({
+    ...live.dependencies,
+    files: fileStorage,
+    connections: agentConnectionService(orm),
+    uploadKey: () => Promise.resolve(Buffer.alloc(32, 1).toString("base64url")),
+    clock,
+  });
+  const link = await service.issueUploadLink(live.agent, {
+    origin: "http://localhost",
+    clientId: rows[0]!.client_id,
+  });
+  const token = /\\n' '([^']+)' \| curl/.exec(link.command)?.[1];
+  if (!token) throw new Error("Missing upload ticket");
+  const ticket = await service.readUploadTicket(token);
+  if (!ticket) throw new Error("Expected a valid upload ticket");
+  return { service, ticket };
+}
 
-test("leaves a preparing run alone even when its database is oversized", async ({ live, orm }) => {
-  const { runId, sandboxId } = await live.start();
-  await live.dependencies.databases.create(sandboxId, "fixture-password");
-  await createSandboxService({ ...live.dependencies, sizeLimit: 1 }).checkSizes(SYSTEM);
-  expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId))).toMatchObject([
-    { state: "PREPARING", endedAt: null },
-  ]);
+async function expectNoUpload(live: SandboxLive) {
+  const { orm } = live.dependencies;
+  expect(await storedFileIds(orm)).toEqual([]);
+  expect(await orm.select().from(modulePackages)).toEqual([]);
+  expect((await orm.execute(sql`select jti from managed_ticket`)).rows).toEqual([]);
+}
+
+test("a ticket that expires while storage waits for its connection is refused", async ({
+  live,
+  orm,
+  transact,
+}) => {
+  let now = new Date("2026-01-01T00:00:00Z");
+  const { service, ticket } = await uploadTicket(live, () => now);
+  const bytes = readFileSync(buildFleetVersion({ version: "0.1.0" }).path);
+  const latch = lockWait(orm);
+  const [held, stored] = await latch.during(
+    transact(async (tx) => {
+      await ormOf(tx).execute(sql`select id from "user" where id = ${ticket.userId} for update`);
+      await latch.hold(tx);
+      now = new Date(ticket.expiresAt.getTime() + 1);
+    }),
+    () => service.storeUpload(live.agent, { ticket, bytes }),
+  );
+  if (held.status === "rejected") throw held.reason;
+  if (stored.status === "fulfilled") throw new Error("Stored a package after its ticket expired");
+  expect(stored.reason).toBeInstanceOf(UploadLinkRefused);
+  await expectNoUpload(live);
+});
+
+test("storage refuses a different connection's ticket before reading the package", async ({
+  live,
+}) => {
+  const { service, ticket } = await uploadTicket(live);
+  const other = PrincipalSecurityContext.user(live.owner.user!, emptyEmployeeDirectory, {
+    agentConnection: { ...live.agent.agentConnection!, id: randomUUID() },
+  });
+  await expect(
+    service.storeUpload(other, { ticket, bytes: Buffer.from("unreadable package") }),
+  ).rejects.toBeInstanceOf(UploadLinkRefused);
+  await expectNoUpload(live);
 });

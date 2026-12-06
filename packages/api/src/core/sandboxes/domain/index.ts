@@ -8,6 +8,14 @@ export {
   STARTING_DATA,
 } from "./sandboxValues";
 export {
+  requireSandboxAction,
+  requireSandboxCaller,
+  SANDBOX_ACTIONS,
+  SANDBOX_NOT_FOUND,
+} from "./sandboxAuthority";
+export { guidanceOf, reportedMigrations } from "./runMigrations";
+export { SandboxSlotBusy } from "./sandboxSlotBusy";
+export {
   admitRequest,
   childAnswerHeaders,
   contentSecurityPolicy,
@@ -80,3 +88,5 @@ export type {
 export type { SandboxTicket } from "./sandboxTicket";
 export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
 export type { SandboxSlot, SitePolicy } from "../../sandboxSites";
+export type { SandboxAction, SandboxOwnership } from "./sandboxAuthority";
+export type { ReportedMigrations, RunMigrations } from "./runMigrations";

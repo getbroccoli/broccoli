@@ -1,0 +1,66 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { expect, it, onTestFinished } from "vitest";
+import { createLogger, loadSandboxPackages } from "@broccoli/api";
+import { sandboxFleetArchive, tempSandboxFolder } from "#test/support";
+
+const sandbox = {
+  mode: "sandbox",
+  sandboxId: randomUUID(),
+  runId: randomUUID(),
+  name: "Demo",
+  readoutToken: randomUUID(),
+  release: "1.0",
+  slot: "AGENT",
+} as const;
+const logger = createLogger("silent");
+
+it.each(["sandbox", "self_hosted", "managed"] as const)(
+  "loads only the modules selected for %s mode",
+  async (mode) => {
+    const dataDir = await tempSandboxFolder();
+    const folder = join(dataDir, "packages");
+    await mkdir(folder);
+    const { entry, bytes } = sandboxFleetArchive();
+    const fileId = entry.digest.slice("sha256:".length);
+    await writeFile(join(folder, fileId + ".tgz"), bytes);
+    await writeFile(join(folder, "selection.json"), JSON.stringify([{ ...entry, fileId }]));
+    const deployment =
+      mode === "sandbox"
+        ? sandbox
+        : mode === "self_hosted"
+          ? { mode }
+          : {
+              mode,
+              instanceId: randomUUID(),
+              accountsOrigin: "https://accounts.example",
+              mailRelayUrl: "https://mail.example",
+            };
+
+    const loaded = await loadSandboxPackages({ deployment, dataDir, logger });
+    onTestFinished(loaded.removeStaging);
+    expect(loaded.modules.map(({ definition }) => definition.id)).toEqual(
+      mode === "sandbox" ? ["acme.fleet"] : [],
+    );
+  },
+);
+
+it("an empty selection loads no modules in sandbox mode", async () => {
+  const dataDir = await tempSandboxFolder();
+  await mkdir(join(dataDir, "packages"));
+  await writeFile(join(dataDir, "packages", "selection.json"), "[]");
+  const loaded = await loadSandboxPackages({ deployment: sandbox, dataDir, logger });
+  onTestFinished(loaded.removeStaging);
+  expect(loaded.modules).toEqual([]);
+});
+
+it.each(["missing", "not an array"] as const)(
+  "sandbox startup refuses a selection that is %s",
+  async (kind) => {
+    const dataDir = await tempSandboxFolder();
+    await mkdir(join(dataDir, "packages"));
+    if (kind === "not an array") await writeFile(join(dataDir, "packages", "selection.json"), "{}");
+    await expect(loadSandboxPackages({ deployment: sandbox, dataDir, logger })).rejects.toThrow();
+  },
+);

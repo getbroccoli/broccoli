@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import {
+  createSlotControlService,
   startSlotControl,
   unixSocketControlTransport,
   type ClaimedRun,
@@ -10,15 +11,31 @@ import {
 } from "@broccoli/api/testing";
 import { tempSandboxFolder } from "./sandboxHost";
 
-export async function sandboxControlSocket(live: SandboxLive, folder?: string) {
+export async function sandboxControlSocket(live: SandboxLive, folder?: string, dedicated = false) {
   const slotFolder = folder ?? (await tempSandboxFolder());
   const socketPath = join(slotFolder, "control.sock");
   const keyFile = join(slotFolder, "slot-credential");
   const transport = unixSocketControlTransport(socketPath);
+  const control = dedicated
+    ? createSlotControlService({
+        ...live.dependencies,
+        runHosts: {
+          liveUrl: "https://live.test",
+          runUrl: "https://*.runs.test",
+          sites: {
+            parse: (host) => ({
+              domain: host,
+              publicSuffix: host.endsWith(".runs.test") ? "runs.test" : "test",
+              isPrivate: host.endsWith(".runs.test"),
+            }),
+          },
+        },
+      })
+    : live.control;
   const serve = () =>
     startSlotControl({
       transport,
-      control: live.control,
+      control,
       readSlotCredential: async () =>
         readFile(keyFile, "utf8")
           .then((key) => key.trim())

@@ -4,20 +4,34 @@ import type { Server } from "node:net";
 import { join } from "node:path";
 
 import type { ChildLauncher } from "./childLauncher";
+import type { RunPackage } from "./runPackages";
 
 /** The runner is healthy while its last claim or heartbeat succeeded within this long. */
 const HEALTHY_WITHIN_MS = 15_000;
 
-/** A fresh run folder with the sandbox key, 0600 in a 0700 folder, then handed to the child. */
+/**
+ * A fresh run folder with the sandbox key, 0600 in a 0700 folder, and the build's packages as
+ * `packages/<hex>.tgz` with the `packages/selection.json` the child loads, then handed to the child.
+ */
 export async function createRunFolder(
   runsFolder: string,
   runId: string,
-  sandboxKey: string,
+  { sandboxKey, packages }: { sandboxKey: string; packages: readonly RunPackage[] },
   launcher: ChildLauncher,
 ): Promise<string> {
   const folder = join(runsFolder, runId);
   await mkdir(join(folder, "secrets"), { recursive: true, mode: 0o700 });
   await writeFile(join(folder, "secrets", "encryption-key"), sandboxKey, { mode: 0o600 });
+  await mkdir(join(folder, "packages"), { mode: 0o700 });
+  const selection = [];
+  for (const { bytes, ...entry } of packages) {
+    const fileId = entry.digest.slice("sha256:".length);
+    await writeFile(join(folder, "packages", `${fileId}.tgz`), bytes, { mode: 0o600 });
+    selection.push({ ...entry, fileId });
+  }
+  await writeFile(join(folder, "packages", "selection.json"), JSON.stringify(selection), {
+    mode: 0o600,
+  });
   await launcher.handOver(folder);
   return folder;
 }

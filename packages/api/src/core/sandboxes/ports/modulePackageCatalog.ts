@@ -1,0 +1,27 @@
+import type { Orm, Tx } from "@broccoli/sdk/db";
+
+/** A stored module package as a build names it. */
+export interface CatalogPackage {
+  packageId: string;
+  module: string;
+  version: string;
+  digest: string;
+  /** The agent connection it was uploaded through. */
+  viaAgentConnection: string;
+}
+
+/** The stored module packages sandboxes build with, read in the caller's `db` or `tx`. */
+export interface ModulePackageCatalog {
+  findByIds(db: Orm | Tx, packageIds: readonly string[]): Promise<CatalogPackage[]>;
+  /** One digest may have rows from several connections; each is returned. */
+  findByDigests(db: Orm | Tx, digests: readonly string[]): Promise<CatalogPackage[]>;
+  /** The stored bytes of the package with `digest`, or null when none is stored. */
+  readBytes(db: Orm | Tx, digest: string): Promise<Buffer | null>;
+  /** The newest packages, one connection's when given, with who uploaded them. */
+  listNewest(
+    db: Orm | Tx,
+    input: { viaAgentConnection?: string; limit: number },
+  ): Promise<
+    (CatalogPackage & { submittedBy: { userId: string; displayName: string }; submittedAt: Date })[]
+  >;
+}

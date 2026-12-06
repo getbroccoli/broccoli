@@ -71,3 +71,15 @@ Keep the package running as in "Run a package on the stock image", and stop it o
 - [ ] A file id that does not exist (any other UUID) is refused: `its file is missing`.
 - [ ] Version `0.1.1` with the original id is refused: `its manifest differs from the build`.
 - [ ] `docker compose -p package-qa start broccoli` starts the ordinary server, on a new port (`docker compose -p package-qa port broccoli 3000`): Time off runs and `recordTypes` has no Fleet record types.
+
+## Upload a package as an agent
+
+On a stack with an agent slot, as in [QA: sandboxes](sandboxes.md#start-the-stack), connect an agent with write access as in [QA: connect your agent](connect-your-agent.md). Build Fleet first.
+
+- [ ] Its instructions name `sandbox_submit_candidate` and `sandbox_start`; an agent connected to a Broccoli without an agent slot has no `sandbox_` tools but the module guide.
+- [ ] `sandbox_submit_candidate` answers an upload link for ten minutes and a command; run from `packages/module-fleet`, the command answers 201 with a `packageId`, `acme.fleet`, `0.1.0` and the digest the build printed.
+- [ ] Running the same command again answers 401 "This upload link has expired or was already used."; a new link with the same package answers 200 with the same `packageId`.
+- [ ] Uploading with `-H 'content-encoding: gzip'` answers 415 "Upload the package as it is, without a content encoding.", and a file over 16 MiB answers 413 "This package is larger than 16 MiB.", each without storing anything.
+- [ ] A text file answers 400 "This package isn't a valid module package: …", and a Fleet copy with `sdk` `^9.0.0` answers 400 "This package needs SDK ^9.0.0, but Broccoli runs <SDK version>."
+- [ ] Ending the agent's connection in Settings before running a new link's command answers 401 with the link refusal.
+- [ ] The server log has "Module package stored" with the package's id and digest, and no ticket, link or archive content.

@@ -14,4 +14,9 @@ export { transactor } from "./transaction";
 
 // Public types.
 export type { Database } from "./database";
-export type { MigrationJournal, MigrationOptions, ModuleJournal } from "./migrationRun";
+export type {
+  JournalCount,
+  MigrationJournal,
+  MigrationOptions,
+  ModuleJournal,
+} from "./migrationRun";

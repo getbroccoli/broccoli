@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  configuredCandidateAdmission,
   connectDatabase,
   createEventBus,
   createLogger,
@@ -12,6 +13,7 @@ import {
   createSecretBox,
   ensureSecret,
   loadEnv,
+  modulePackageCatalog,
   PrincipalSecurityContext,
   selfHostedAgentSlot,
   selfHostedSandboxDatabases,
@@ -81,8 +83,10 @@ function readouts() {
     slotFolder: agentSlotFolder,
     release: "qa",
     prepareCommand: [],
+    admission: configuredCandidateAdmission(env.deployment),
+    packages: modulePackageCatalog,
   });
-  return slot(core()).readouts;
+  return slot.slots(core()).readouts;
 }
 
 /** Live's sandbox service, only to sign tickets; it starts and prepares nothing here. */
@@ -94,6 +98,8 @@ function sandboxes() {
     prepareLauncher: { run: () => Promise.reject(new Error("Not prepared here")) },
     // Links name the run's own host when the agent slot has a run URL.
     runUrl: env.deployment.agentSandboxRunUrl,
+    admission: configuredCandidateAdmission(env.deployment),
+    packages: modulePackageCatalog,
   });
 }
 

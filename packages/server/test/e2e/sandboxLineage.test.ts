@@ -73,7 +73,14 @@ preparedSandboxTest.for([
     expect(await Promise.all(exits)).toEqual([{ code, signal: null }]);
     expect(ports.length).toBeGreaterThan(0);
     expect(new Set(await Promise.all(ports))).toEqual(new Set(["ECONNREFUSED"]));
-    expect(reports).toEqual([{ state: "FAILED", failure }]);
+    expect(reports).toEqual([
+      {
+        state: "FAILED",
+        failure,
+        journals: [],
+        ...(failure === "APPLIED_MIGRATION_DIFFERS" ? { differs: "__drizzle_migrations" } : {}),
+      },
+    ]);
   },
 );
 

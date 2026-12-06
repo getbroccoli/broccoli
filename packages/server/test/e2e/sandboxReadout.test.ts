@@ -286,10 +286,12 @@ function readout(live: SandboxLive, runId: string, folder: string) {
     (await readFile(join(folder, "slot-credential"), "utf8")).trim(),
   );
   const { readouts: service } = selfHostedAgentSlot({
+    admission: live.dependencies.admission,
     slotFolder: folder,
     release: live.dependencies.release,
+    packages: live.dependencies.packages,
     prepareCommand: sandboxPrepareCommand,
-  })({ ...live.dependencies, dataDir: folder });
+  }).slots({ ...live.dependencies, dataDir: folder });
   return {
     socketPath,
     client,

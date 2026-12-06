@@ -65,6 +65,20 @@ A third test-only script, `packages/server/test/stockImage/sandboxReach.mjs`, ch
 - [ ] `docker compose -p sandbox-qa exec sandbox-agent-slot cat /proc/mounts` shows the tmpfs sizes 1m for `/run/broccoli/runner`, 512m for its `runs` and 64m for `/tmp`; the runner stays healthy.
 - [ ] `docker compose -p sandbox-qa exec broccoli ls /run/broccoli/sandbox-postgres-data` works and the mount is read-only.
 
+## The agent loop
+
+With an agent connected with write access as in [QA: connect your agent](connect-your-agent.md), and Fleet uploaded as in [QA: module packages](module-packages.md#upload-a-package-as-an-agent):
+
+- [ ] Without `SELF_HOSTED_AGENT_SANDBOX_RUN_URL`, `sandbox_start` with a name and the Fleet `packageId` is refused: "Candidate packages need the agent slot's own run sites. Set SELF_HOSTED_AGENT_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example."; nothing starts.
+- [ ] With the run hosts of [Run hosts](#run-hosts) set, `sandbox_start` with the Fleet `packageId` starts; once `READY`, a link from `readSandbox.mjs ticket` as in [Mail and logs](#mail-and-logs) signs in on the run's own host, which shows the Fleet page, `sandbox_status` lists `acme.fleet` with its digest and the migrations the sandbox reported, and live at `http://localhost:8080` still has no Fleet.
+- [ ] `sandbox_update` with a newer Fleet `packageId` keeps the sandbox's data; one that edits an applied migration ends the run `FAILED` with the reset guidance, and `sandbox_reset` then starts it.
+- [ ] After `sandbox_stop` on the Fleet sandbox, `sandbox_start` with a name and no `packageIds` starts a demo sandbox; `sandbox_status` shows it `PREPARING`, then `READY` with its build, the release and the migrations it applied.
+- [ ] A second `sandbox_start` is refused "The agent slot is busy; stop its sandbox first. To replace it, call sandbox_start again with replaceRunId <run id>."; calling it with that id ends the first run and starts the new one.
+- [ ] `sandbox_update` keeps the sandbox's data and starts a new run; `sandbox_reset` starts it again on fresh demo data.
+- [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Review the sandbox build of <name>" on the owner's Today, with the run, release and note; an owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
+- [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
+- [ ] Another agent connection of the same owner sees none of these sandboxes in `sandbox_status`, and its calls with their ids answer "This sandbox doesn't exist."
+
 ## End and clean up
 
 - [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; once it is ready again, reloading the signed-in sandbox tab lands on its `/login`, `mail` still lists the run's emails and `logs` starts with the new child's lines.

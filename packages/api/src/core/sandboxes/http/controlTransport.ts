@@ -5,6 +5,11 @@ import { createServer, request, type RequestListener } from "node:http";
 export interface ControlTransport {
   serve(handler: RequestListener): Promise<{ close(): Promise<void> }>;
   send(request: ControlRequest): Promise<{ status: number; body: unknown }>;
+  /** A GET whose answer is raw bytes, such as a package; rejects above 16 MiB. */
+  fetchBytes(request: { path: string; credential: string }): Promise<{
+    status: number;
+    bytes: Buffer;
+  }>;
 }
 
 export interface ControlRequest {
@@ -16,6 +21,10 @@ export interface ControlRequest {
 
 /** A control call live has not answered within this long counts as live unreachable, so a stalled live never holds up the runner. */
 const SEND_TIMEOUT_MS = 10_000;
+/** A package fetch has this long to finish. */
+const FETCH_TIMEOUT_MS = 60_000;
+/** The largest module package, the loader's own limit. */
+const MAX_FETCHED_BYTES = 16 * 1024 * 1024;
 
 /** Serves on a Unix socket: removes a stale file first, then mode 0660 for the runner's group. */
 export function unixSocketControlTransport(socketPath: string): ControlTransport {
@@ -69,6 +78,37 @@ export function unixSocketControlTransport(socketPath: string): ControlTransport
         call.on("timeout", () => call.destroy(new Error("Live did not answer in time")));
         call.on("error", reject);
         call.end(payload);
+      }),
+    fetchBytes: ({ path, credential }) =>
+      new Promise((resolve, reject) => {
+        const call = request(
+          {
+            socketPath,
+            method: "GET",
+            path,
+            headers: { authorization: `Bearer ${credential}` },
+            // A whole-request deadline, so a trickled answer can't hold the runner.
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          },
+          (response) => {
+            const chunks: Buffer[] = [];
+            let length = 0;
+            response.on("data", (chunk: Buffer) => {
+              length += chunk.length;
+              if (length > MAX_FETCHED_BYTES) {
+                call.destroy(new Error("Live's answer is larger than a package may be"));
+                return;
+              }
+              chunks.push(chunk);
+            });
+            response.on("error", reject);
+            response.on("end", () =>
+              resolve({ status: response.statusCode ?? 0, bytes: Buffer.concat(chunks) }),
+            );
+          },
+        );
+        call.on("error", reject);
+        call.end();
       }),
   };
 }

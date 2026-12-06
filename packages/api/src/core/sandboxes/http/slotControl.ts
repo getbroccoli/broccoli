@@ -5,20 +5,26 @@ import type { Logger } from "@broccoli/sdk";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import type { SlotControlService } from "../app";
-import { SANDBOX_RUN_FAILURES } from "../domain";
+import { reportedMigrations, SANDBOX_RUN_FAILURES } from "../domain";
 import type { ControlTransport } from "./controlTransport";
 
-/** A state report is a few dozen bytes; anything longer is refused unread. */
+/** Control requests carry no body but the state report; anything longer is refused unread. */
 const MAX_BODY_BYTES = 1024;
+/** A state report with up to 32 journal counts. */
+const MAX_STATE_REPORT_BYTES = 4096;
+const STATE_ROUTE = "POST /v1/run/state";
+/** A package of the run's build, by its exact digest; any other path under it is unknown. */
+const PACKAGE_PATH = /^\/v1\/run\/packages\/(sha256:[0-9a-f]{64})$/;
 
 const stateReport = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("READY") }),
-  z.object({ state: z.literal("FAILED"), failure: z.enum(SANDBOX_RUN_FAILURES) }),
+  reportedMigrations.extend({ state: z.literal("READY") }),
+  reportedMigrations.extend({ state: z.literal("FAILED"), failure: z.enum(SANDBOX_RUN_FAILURES) }),
 ]);
 
 /** A credential that names nothing, the same answer whether it is missing, unknown or revoked. */
 class Unauthorized extends Error {}
 class BadRequest extends Error {}
+class NotFound extends Error {}
 
 /**
  * Live's control server with only the /v1 routes, never the main app. Reads the slot credential at
@@ -36,17 +42,12 @@ export async function startSlotControl({
   logger?: Logger;
 }): Promise<{ close(): Promise<void> }> {
   const system = PrincipalSecurityContext.system();
-  const runCredential = (request: IncomingMessage) => {
-    const credential = bearerOf(request);
-    if (!credential) throw new Unauthorized();
-    return credential;
-  };
   const known = <T>(value: T | null | false): T => {
     if (!value) throw new Unauthorized();
     return value;
   };
 
-  const routes: Record<string, (request: IncomingMessage) => Promise<unknown>> = {
+  const routes: Record<string, (request: IncomingMessage, body: Buffer) => Promise<unknown>> = {
     "POST /v1/claim": async (request) => {
       const expected = await readSlotCredential();
       const given = bearerOf(request);
@@ -55,9 +56,9 @@ export async function startSlotControl({
     },
     "GET /v1/run/secrets": async (request) =>
       known(await control.readRunSecrets(system, runCredential(request))),
-    "POST /v1/run/state": async (request) => {
+    [STATE_ROUTE]: async (request, body) => {
       const credential = runCredential(request);
-      const report = stateReport.safeParse(await readJson(request));
+      const report = stateReport.safeParse(parseJson(body));
       if (!report.success) throw new BadRequest();
       known(await control.reportRunState(system, credential, report.data));
       return {};
@@ -68,21 +69,46 @@ export async function startSlotControl({
 
   return transport.serve((request, response) => {
     const route = `${request.method} ${request.url}`;
-    const handle = routes[route];
+    const digest = request.method === "GET" ? PACKAGE_PATH.exec(request.url ?? "")?.[1] : undefined;
+    const handle = digest ? packageRoute(control, digest) : routes[route];
     if (!handle) {
       reply(response, 404, {});
       return;
     }
-    handle(request).then(
-      (body) => reply(response, 200, body),
-      (error: unknown) => {
-        if (error instanceof Unauthorized) return reply(response, 401, {});
-        if (error instanceof BadRequest) return reply(response, 400, {});
-        logger?.error({ route, err: (error as Error).name }, "Sandbox control route failed");
-        reply(response, 500, {});
-      },
-    );
+    const limit = route === STATE_ROUTE ? MAX_STATE_REPORT_BYTES : MAX_BODY_BYTES;
+    readBody(request, limit)
+      .then((body) => handle(request, body))
+      .then(
+        (body) => reply(response, 200, body),
+        (error: unknown) => {
+          if (error instanceof Unauthorized) return reply(response, 401, {});
+          if (error instanceof BadRequest) return reply(response, 400, {});
+          if (error instanceof NotFound) return reply(response, 404, {});
+          logger?.error({ route, err: (error as Error).name }, "Sandbox control route failed");
+          reply(response, 500, {});
+        },
+      );
   });
+}
+
+/** The run's package bytes; a digest outside its build is unknown, and an ended run is refused. */
+function packageRoute(control: SlotControlService, digest: string) {
+  return async (request: IncomingMessage) => {
+    const read = await control.readRunPackage(
+      PrincipalSecurityContext.system(),
+      runCredential(request),
+      digest,
+    );
+    if (read.outcome === "NO_LIVE_RUN") throw new Unauthorized();
+    if (read.outcome === "NOT_IN_RUN_BUILD") throw new NotFound();
+    return read.bytes;
+  };
+}
+
+function runCredential(request: IncomingMessage): string {
+  const credential = bearerOf(request);
+  if (!credential) throw new Unauthorized();
+  return credential;
 }
 
 /** The `Authorization: Bearer` value, if any. */
@@ -97,21 +123,30 @@ export function sameSecret(given: string, expected: string): boolean {
   return timingSafeEqual(digest(given), digest(expected));
 }
 
-async function readJson(request: IncomingMessage): Promise<unknown> {
+async function readBody(request: IncomingMessage, limit: number): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let length = 0;
   for await (const chunk of request as AsyncIterable<Buffer>) {
     length += chunk.length;
-    if (length > MAX_BODY_BYTES) throw new BadRequest();
+    if (length > limit) throw new BadRequest();
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+function parseJson(body: Buffer): unknown {
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse(body.toString("utf8"));
   } catch {
     throw new BadRequest();
   }
 }
 
+/** A package's bytes as they are; every other answer as JSON. */
 function reply(response: ServerResponse, status: number, body: unknown): void {
+  if (Buffer.isBuffer(body)) {
+    response.writeHead(status, { "content-type": "application/octet-stream" }).end(body);
+    return;
+  }
   response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
 }

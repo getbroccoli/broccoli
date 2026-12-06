@@ -11,7 +11,7 @@ import { randomSecret, readSandboxSecrets, sealSandboxSecrets } from "./sandboxS
 export interface SandboxPreparation {
   /** Prepares the run's database and hands the run over; a failure ends the run FAILED. */
   prepareRun(runId: string): Promise<void>;
-  /** Stops the sandbox's role logging in, unless a run of it is live. */
+  /** Stops the sandbox's role logging in, unless a run of it is live or it was deleted. */
   endLogin(sandboxId: string): Promise<void>;
 }
 
@@ -47,9 +47,8 @@ export function createSandboxPreparation(
     async endLogin(sandboxId) {
       const ended = await transact(async (tx) => {
         const runs = sandboxRepository(tx);
-        await runs.lock(sandboxId);
-        // A live run's prepare job owns the login now.
-        if (await runs.findLiveRun(sandboxId)) {
+        // A deleted sandbox's role went with it; a live run's prepare job owns the login now.
+        if (!(await runs.lock(sandboxId)) || (await runs.findLiveRun(sandboxId))) {
           return false;
         }
         await databases.endLogin(sandboxId);

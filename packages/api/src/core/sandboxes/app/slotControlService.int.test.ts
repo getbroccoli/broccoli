@@ -9,7 +9,6 @@ test("claims a run on its own configured host", async ({ live }) => {
   await live.prepare(runId);
   const control = createSlotControlService({
     ...live.dependencies,
-    sandboxes: live.service,
     runHosts: {
       runUrl: "https://*.pages.dev:8443",
       liveUrl: "https://live.test",
@@ -38,7 +37,6 @@ test("fails the run when the generated host would share a site", async ({ live, 
   await live.prepare(runId);
   const control = createSlotControlService({
     ...live.dependencies,
-    sandboxes: live.service,
     runHosts: {
       runUrl: "https://*.acme.pages.dev",
       liveUrl: "https://live.test",

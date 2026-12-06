@@ -1,0 +1,15 @@
+import { ApplicationError } from "@broccoli/sdk";
+
+/**
+ * A start found the slot taken by another run. It names that run only to a caller who may stop
+ * it, so the caller can confirm replacing exactly that run.
+ */
+export class SandboxSlotBusy extends ApplicationError {
+  readonly runningRunId: string | null;
+
+  constructor(runningRunId: string | null) {
+    super("CONFLICT", "The agent slot is busy; stop its sandbox first.");
+    this.name = "SandboxSlotBusy";
+    this.runningRunId = runningRunId;
+  }
+}

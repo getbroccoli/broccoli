@@ -1,0 +1,83 @@
+import { constants } from "node:fs";
+import { open, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Logger } from "@broccoli/sdk";
+
+import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, type JournalCount, MigrationFailed } from "../../db";
+import { reportedMigrations, type ReportedMigrations, type SandboxRunFailure } from "../domain";
+import type { ChildExit } from "./childLauncher";
+
+/** The child's account of its release step, in its run folder, which the runner passes on to live. */
+const RELEASE_STEP_FILE = "release-step.json";
+/** As much as a state report carries. */
+const MAX_RELEASE_STEP_BYTES = 4096;
+
+/**
+ * Runs the child's release step and writes its counts, and the journal whose applied history
+ * changed, to `<dataDir>/release-step.json`; a failed step still throws. The report is display
+ * data, so a failed write only warns.
+ */
+export async function recordReleaseStep(
+  dataDir: string,
+  step: Promise<JournalCount[]>,
+  logger: Logger,
+): Promise<void> {
+  const write = (report: ReportedMigrations) =>
+    writeFile(join(dataDir, RELEASE_STEP_FILE), JSON.stringify(report), { mode: 0o600 }).catch(
+      (error: unknown) =>
+        logger.warn(
+          { code: (error as NodeJS.ErrnoException).code },
+          "Release-step report not written",
+        ),
+    );
+  try {
+    await write({ journals: await step });
+  } catch (error) {
+    if (error instanceof MigrationFailed) {
+      await write({
+        journals: [...error.journals],
+        ...(error.reason === "APPLIED_MIGRATION_DIFFERS" ? { differs: error.journal } : {}),
+      });
+    }
+    throw error;
+  }
+}
+
+/**
+ * The runner's read of the child's file: only a regular file of at most 4 KiB that parses exactly,
+ * opened without following links or waiting; anything else is no report.
+ */
+export async function readReleaseStep(runFolder: string): Promise<ReportedMigrations> {
+  const file = await open(
+    join(runFolder, RELEASE_STEP_FILE),
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  ).catch(() => null);
+  if (!file) return {};
+  try {
+    if (!(await file.stat()).isFile()) return {};
+    const buffer = Buffer.alloc(MAX_RELEASE_STEP_BYTES + 1);
+    const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
+    if (bytesRead > MAX_RELEASE_STEP_BYTES) return {};
+    const parsed = reportedMigrations.strict().safeParse(parseJson(buffer.subarray(0, bytesRead)));
+    return parsed.success ? parsed.data : {};
+  } catch {
+    return {};
+  } finally {
+    await file.close();
+  }
+}
+
+/** The failure kind of a child that exited before it was ready, which only its exit code tells. */
+export function failureOf(exit: ChildExit | undefined): SandboxRunFailure {
+  return exit?.code === APPLIED_MIGRATION_DIFFERS_EXIT_CODE
+    ? "APPLIED_MIGRATION_DIFFERS"
+    : "START_FAILED";
+}
+
+function parseJson(bytes: Buffer): unknown {
+  try {
+    return JSON.parse(bytes.toString("utf8"));
+  } catch {
+    return null;
+  }
+}

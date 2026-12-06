@@ -22,8 +22,8 @@ export interface BuiltInModuleManifest extends ModuleManifest {
   recordTypes?: RecordTypeRegistry;
   /**
    * HTTP routes under `/api/` that GraphQL cannot serve, such as images; `publicOrigin` is the
-   * origin browsers reach the instance at, and `resolveAgentSecurity` checks the token of a
-   * person's own agent.
+   * origin browsers reach the instance at, and `resolveAgentSecurity` resolves a
+   * person's own agent from its token or from its connection.
    */
   router?: (
     resolveSecurity: SecurityResolver,

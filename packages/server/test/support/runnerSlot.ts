@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { onTestFinished, expect } from "vitest";
 import {
   createLogger,
-  createSlotControlService,
   sandboxRows,
   sessionCookieOf,
   signSandboxTicket,
@@ -22,24 +21,7 @@ export const TEST_IMPORT_MAP_HASH = "dGVzdC1pbXBvcnQtbWFw";
 
 export async function runnerSlot(live: SandboxLive, dedicated = false) {
   const root = await tempSandboxFolder();
-  const control = dedicated
-    ? createSlotControlService({
-        ...live.dependencies,
-        sandboxes: live.service,
-        runHosts: {
-          liveUrl: "https://live.test",
-          runUrl: "https://*.runs.test",
-          sites: {
-            parse: (host) => ({
-              domain: host,
-              publicSuffix: host.endsWith(".runs.test") ? "runs.test" : "test",
-              isPrivate: host.endsWith(".runs.test"),
-            }),
-          },
-        },
-      })
-    : live.control;
-  const channel = await sandboxControlSocket({ ...live, control }, root);
+  const channel = await sandboxControlSocket(live, root, dedicated);
   const runsFolder = join(root, "runs"),
     statusFile = join(root, "status");
   await mkdir(runsFolder);
