@@ -14,6 +14,7 @@ import {
   startTestBroccoliServer,
   storeSandboxFleet,
   waitForRun,
+  waitForStartup,
   type SandboxLive,
 } from "#test/support";
 
@@ -133,6 +134,7 @@ test("the dedicated run site serves Fleet's page and asset while live serves nei
   await writeFile(join(webDir, "index.html"), "<html><head></head><body></body></html>");
   const server = await startTestBroccoliServer(databaseUrl, { webDir });
   onTestFinished(() => server.stop());
+  expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
   await slot.start({ childCommandEnv: { ...slot.childCommandEnv, WEB_DIR: webDir } });
   await waitForRun(live, fleet.runId, "READY");
   const asset = "/module-packages/" + fleet.entry.digest.slice("sha256:".length) + "/web/index.js";

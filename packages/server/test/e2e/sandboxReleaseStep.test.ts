@@ -4,7 +4,13 @@ import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { sql } from "drizzle-orm";
 import { MigrationFailed } from "@broccoli/api";
-import { expect, startTestBroccoliServer, tempSandboxFolder, test } from "#test/support";
+import {
+  expect,
+  startTestBroccoliServer,
+  tempSandboxFolder,
+  test,
+  waitForStartup,
+} from "#test/support";
 
 const sandbox = () => ({
   sandboxId: randomUUID(),
@@ -24,6 +30,7 @@ test("a sandbox records all migration counts before startup resolves", async ({
   const dataDir = await tempSandboxFolder();
   const server = await startTestBroccoliServer(databaseUrl, { sandbox: sandbox(), dataDir });
   onTestFinished(() => server.stop());
+  expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
   const {
     rows: [counts],
   } = await orm.execute<{ core: number; sandbox: number; time_off: number }>(sql`
@@ -65,6 +72,7 @@ test("self-hosted startup leaves the release-step file absent", async ({ databas
   const dataDir = await tempSandboxFolder();
   const server = await startTestBroccoliServer(databaseUrl, { dataDir });
   onTestFinished(() => server.stop());
+  expect(await waitForStartup(server)).toEqual({ httpStatus: 200, status: "ready" });
   await expect(readFile(join(dataDir, "release-step.json"))).rejects.toMatchObject({
     code: "ENOENT",
   });
