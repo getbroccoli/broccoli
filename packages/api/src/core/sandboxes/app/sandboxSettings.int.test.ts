@@ -75,6 +75,7 @@ test("the owner sees every stored sandbox newest first with only its public fiel
       { slot: "PEOPLE", url: "https://hr.example.com:8081", readout: "SLOT_BUSY" },
     ],
     items: [secondSummary, firstSummary],
+    packages: [],
   });
   expect(await service.read(live.owner, second.sandboxId)).toEqual(secondSummary);
 });
