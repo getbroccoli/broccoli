@@ -3,6 +3,12 @@ import { EXAMPLE_JOB, expect, test as baseTest } from "#test/support";
 import { createLogger } from "../logger";
 import { createJobRunner, type JobRunner } from ".";
 
+declare module "@broccoli/sdk/jobs" {
+  interface Jobs {
+    moduleId: Jobs["example.ran"];
+  }
+}
+
 const test = baseTest.extend<{ runner: JobRunner }>({
   runner: async ({ databaseUrl }, use) => {
     const runner = createJobRunner(databaseUrl, createLogger("silent"), {
@@ -37,11 +43,11 @@ test("runs a scheduled job with its payload on its schedule", async ({ runner })
   await expect.poll(() => ran, { timeout: 10_000 }).toContainEqual(EXAMPLE_JOB);
 });
 
-test("runs a job sent in a committed transaction once", async ({ runner, transact }) => {
+test("runs the ownerless job moduleId once after commit", async ({ runner, transact }) => {
   const ran: (typeof EXAMPLE_JOB)[] = [];
   await runner.start([
     {
-      "example.ran": {
+      moduleId: {
         run: (payload) => {
           ran.push(payload);
           return Promise.resolve();
@@ -53,7 +59,7 @@ test("runs a job sent in a committed transaction once", async ({ runner, transac
     },
   ]);
 
-  await transact((tx) => runner.queue.send(tx, "example.ran", EXAMPLE_JOB));
+  await transact((tx) => runner.queue.send(tx, "moduleId", EXAMPLE_JOB));
 
   await expect.poll(() => ran, { timeout: 5_000 }).toEqual([EXAMPLE_JOB]);
   await runner.stop();

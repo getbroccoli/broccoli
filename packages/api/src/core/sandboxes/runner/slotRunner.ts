@@ -129,11 +129,12 @@ export async function startSlotRunner(
 
   /** Starts the run's child and serves it until the run is revoked, the child exits or the runner halts. */
   const serveRun = async (run: ClaimedRun): Promise<void> => {
-    const credential = run.credential;
-    const secrets = await send({ method: "GET", path: "/v1/run/secrets", credential });
-    if (secrets?.status !== 200) {
-      return;
-    }
+    const secrets = await send({
+      method: "GET",
+      path: "/v1/run/secrets",
+      credential: run.credential,
+    });
+    if (secrets?.status !== 200) return;
     // In memory only: the child's environment is the one other place it exists.
     const readoutToken = randomBytes(32).toString("base64url");
     const child = await launch(run, secrets.body as RunSecrets, readoutToken).catch(() => null);
@@ -148,13 +149,18 @@ export async function startSlotRunner(
     const revoke = new AbortController();
     const watched = watchRunEnd(child.exited, halted, revoke.signal);
     readout.serve(
-      readoutRunOf(run.id, child, {
+      readoutRunOf(run, child, {
         childPort,
         readoutToken,
         // Not through `send`: only claim and heartbeat write the health file, so reads never race it.
-        askLive: () =>
-          control.send({ method: "GET", path: "/v1/run", credential }).catch(() => null),
+        askLive: (signal) =>
+          control
+            .send({ method: "GET", path: "/v1/run", credential: run.credential, signal })
+            .catch(() => null),
         revoke: () => revoke.abort(),
+        slot: options.slot,
+        runSignal: watched.signal,
+        isReady: () => serving.ready,
       }),
     );
     const end = await superviseChild({
@@ -175,20 +181,16 @@ export async function startSlotRunner(
       childPort,
       logger,
     });
-    const exit = watched.exit;
-    if (isAbandoned()) {
-      return;
-    }
-    const wasReady = serving.ready;
+    if (isAbandoned()) return;
     readout.unserve();
     ingress.close();
     if (end === "exited") {
       logger.info(
-        { runId: run.id, code: exit?.code, signal: exit?.signal },
+        { runId: run.id, code: watched.exit?.code, signal: watched.exit?.signal },
         "Sandbox child exited",
       );
-      if (!wasReady) {
-        await reportFailure(run, failureOf(exit));
+      if (!serving.ready) {
+        await reportFailure(run, failureOf(watched.exit));
       }
     }
     // The child may still run, so its folder stays: both end with the container once the runner retires.

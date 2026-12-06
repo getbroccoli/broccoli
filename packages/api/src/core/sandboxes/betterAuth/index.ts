@@ -1,2 +1,2 @@
 // Public values.
-export { sandboxSignInPlugin } from "./sandboxSignInPlugin";
+export { sandboxSignInPlugin, type SandboxSignInOptions } from "./sandboxSignInPlugin";

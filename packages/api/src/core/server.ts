@@ -31,7 +31,7 @@ import type { Env } from "./env";
 import { createEventBus } from "./events";
 import { type GraphqlApi, startGraphqlApi } from "./graphql";
 import { healthRouter, refuseUntilStarted } from "./health";
-import { createJobRunner, JOB_RUNNER_CONNECTIONS } from "./jobs";
+import { createJobRunner, JOB_RUNNER_CONNECTIONS, type ModuleJobs } from "./jobs";
 import {
   actingAsPlugin,
   createActingAsService,
@@ -134,6 +134,7 @@ export async function startServer(
       setupDemo,
       addApprovedPeople,
       employeeDirectory,
+      findSandboxSampleUserId,
       profiles,
       passwordResetEmail,
       migrations,
@@ -190,6 +191,7 @@ export async function startServer(
           ...services,
           deployment: env.deployment,
           sandboxKey: encryptionKey,
+          findSampleUserId: findSandboxSampleUserId,
           clock,
         });
         break;
@@ -260,7 +262,7 @@ export async function startServer(
 
   const stopped = new AbortController();
   const jobHandlers = [
-    ...modules.flatMap((module) => (module.jobs ? [module.jobs] : [])),
+    ...modules.flatMap(({ name, jobs }) => (jobs ? [[name, jobs] satisfies ModuleJobs] : [])),
     ...(slotServers ? [slotServers.jobs] : []),
   ];
   const finishing = finishStart(readiness, logger, stopped.signal, async () => {
@@ -312,9 +314,7 @@ async function finishStart(
       readiness.markStarted();
       return;
     } catch (error) {
-      if (stopped.aborted) {
-        return;
-      }
+      if (stopped.aborted) return;
       readiness.markFailed();
       if (error instanceof CustomFieldDefinitionsRefused) {
         const { moduleId, fieldId } = error;

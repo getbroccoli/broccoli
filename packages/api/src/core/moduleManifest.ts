@@ -4,6 +4,7 @@ import { satisfies } from "semver";
 import { type ModuleDefinition, type ModuleManifest, SDK_VERSION } from "@broccoli/sdk/module";
 import type { EmployeeDirectory, ProfileDefinitions } from "@broccoli/sdk/security";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { Tx } from "@broccoli/sdk/db";
 
 import type { AgentSecurityResolver } from "./agentAccess";
 import { CORE_JOURNAL_TABLE, type ModuleJournal, SANDBOX_JOURNAL_TABLE } from "./db";
@@ -41,6 +42,8 @@ export interface Modules {
   addApprovedPeople: AddApprovedPeople;
   /** What permission checks read about people. */
   employeeDirectory: EmployeeDirectory;
+  /** The unique credentialless sample account with this display name in the sandbox database. */
+  findSandboxSampleUserId?: (tx: Tx, name: string) => Promise<string | null>;
   /** The built-in permission profiles with the grants the build's modules add. */
   profiles: ProfileDefinitions;
   passwordResetEmail: Pick<PasswordResetEmailService, "queue">;

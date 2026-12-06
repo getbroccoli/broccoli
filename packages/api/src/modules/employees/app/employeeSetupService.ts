@@ -17,6 +17,7 @@ import type { RasterImage } from "../../../utils";
 import {
   employeeRepository,
   employmentRepository,
+  findSandboxSampleUserId,
   locationRepository,
   termsRepository,
   workingPatternRepository,
@@ -94,6 +95,8 @@ export interface EmployeeSetupService {
     tx: Tx,
     emailOf: (userId: string) => string,
   ) => Promise<void>;
+  /** Resolves a credentialless demo person's name in the sandbox's own transaction. */
+  findSandboxSampleUserId: (ctx: SecurityContext, tx: Tx, name: string) => Promise<string | null>;
   /** Whether the instance holds demo employees, such as when setup leaves the demo. */
   hasDemoEmployees: (ctx: SecurityContext, db: Orm | Tx) => Promise<boolean>;
   /** The emails among these that an employee already has, so an import adds no one with them. */
@@ -184,6 +187,11 @@ export function createEmployeeSetupService(): EmployeeSetupService {
     async linkDemoPeopleToUsers(ctx, tx, emailOf) {
       ctx.requireSystem();
       await employeeRepository(tx).linkNewUsersToDemo(emailOf);
+    },
+    async findSandboxSampleUserId(ctx, tx, name) {
+      ctx.requireSystem();
+      const owner = await owners.readOwner(tx);
+      return owner ? findSandboxSampleUserId(tx, name, owner.userId) : null;
     },
     hasDemoEmployees(ctx, db) {
       ctx.requireSetupAccess("MANAGE_WORKSPACE");

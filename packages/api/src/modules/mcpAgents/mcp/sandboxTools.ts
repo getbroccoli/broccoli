@@ -2,13 +2,22 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { AgentToolRun } from "@broccoli/sdk/agents";
 
-import { type SandboxService, type SandboxStatus, SandboxSlotBusy } from "../../../core/sandboxes";
+import {
+  type SandboxReadoutService,
+  type SandboxService,
+  type SandboxStatus,
+  SandboxSlotBusy,
+} from "../../../core/sandboxes";
 import type { ModulePackageService } from "../../modulePackages";
 import type { SandboxReviewService } from "../app";
 import type { AgentCaller } from "./mcpAgentTools";
 import {
+  SANDBOX_CALL,
+  SANDBOX_LOGS,
+  SANDBOX_MAIL,
   SANDBOX_REQUEST_REVIEW,
   SANDBOX_RESET,
+  SANDBOX_SIGN_IN_AS,
   SANDBOX_START,
   SANDBOX_STATUS,
   SANDBOX_STOP,
@@ -21,15 +30,17 @@ export interface SandboxTools {
   sandboxes: SandboxService;
   packages: ModulePackageService;
   review: SandboxReviewService;
+  readouts?: SandboxReadoutService;
 }
 
 /** Adds the sandbox tools, each acting as the person behind `caller` and recording its call. */
 export function registerSandboxTools(
   server: McpServer,
-  { ctx, clientId, origin }: AgentCaller,
-  { sandboxes, packages, review }: SandboxTools,
+  caller: AgentCaller,
+  { sandboxes, packages, review, readouts }: SandboxTools,
   run: AgentToolRun,
 ): void {
+  const { ctx, clientId, origin } = caller;
   server.registerTool("sandbox_submit_candidate", SANDBOX_SUBMIT_CANDIDATE, () =>
     run({
       tool: "sandbox_submit_candidate",
@@ -68,6 +79,47 @@ export function registerSandboxTools(
   );
   server.registerTool("sandbox_request_review", SANDBOX_REQUEST_REVIEW, (input) =>
     run({ tool: "sandbox_request_review", answer: () => review.requestReview(ctx, input) }),
+  );
+  if (readouts) registerRunTools(server, caller, { sandboxes, readouts }, run);
+}
+
+function registerRunTools(
+  server: McpServer,
+  { ctx, origin }: AgentCaller,
+  { sandboxes, readouts }: { sandboxes: SandboxService; readouts: SandboxReadoutService },
+  run: AgentToolRun,
+): void {
+  server.registerTool("sandbox_sign_in_as", SANDBOX_SIGN_IN_AS, (input) =>
+    run({
+      tool: "sandbox_sign_in_as",
+      answer: () => sandboxes.openSampleTicket(ctx, input, () => Promise.resolve(origin)),
+    }),
+  );
+  server.registerTool("sandbox_call", SANDBOX_CALL, (input, { signal }) =>
+    run({
+      tool: "sandbox_call",
+      answer: () => readouts.callGraphql(ctx, input, sandboxes.sampleTicket, signal),
+    }),
+  );
+  server.registerTool("sandbox_logs", SANDBOX_LOGS, ({ since, before, minLevel, ...input }) =>
+    run({
+      tool: "sandbox_logs",
+      answer: () =>
+        readouts.readLogs(ctx, {
+          ...input,
+          since: since === undefined ? null : new Date(since),
+          before: before ?? null,
+          minLevel: minLevel ?? null,
+        }),
+      countOf: ({ entries }) => entries.length,
+    }),
+  );
+  server.registerTool("sandbox_mail", SANDBOX_MAIL, ({ before, ...input }) =>
+    run({
+      tool: "sandbox_mail",
+      answer: () => readouts.readMail(ctx, { ...input, before: before ?? null }),
+      countOf: ({ mail }) => mail.length,
+    }),
   );
 }
 

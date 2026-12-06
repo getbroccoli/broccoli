@@ -69,7 +69,7 @@ import {
   taskRecordType,
   tasksModule,
 } from "../core/tasks";
-import type { SandboxService } from "../core/sandboxes";
+import type { SandboxReadoutService, SandboxService } from "../core/sandboxes";
 import { collectRegistrations } from "../utils";
 
 export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependencies };
@@ -93,6 +93,7 @@ export interface ModuleSettings {
   modules: readonly OptionalModule[];
   /** Live's sandboxes, where it serves a slot: Settings needs them, agent tools and upload the agent slot. */
   sandboxes?: SandboxService;
+  sandboxReadouts?: SandboxReadoutService;
   /** Live's release, which Settings shows where live serves no slot. */
   release: string;
 }
@@ -110,16 +111,15 @@ export function createModules(
     resendApiUrl,
     modules,
     sandboxes,
+    sandboxReadouts,
     release,
   }: ModuleSettings,
 ): Modules {
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
-  const { mailSettings, passwordResetEmail } = createInstanceMail(core, {
-    deployment,
-    resendApiUrl,
-  });
+  const mail = createInstanceMail(core, { deployment, resendApiUrl });
+  const { mailSettings, passwordResetEmail } = mail;
   const company = createCompany({ ...core, brandLookupUrl });
   const bankHolidays = createBankHolidayService({
     bankHolidaySource: createStaticBankHolidaySource(),
@@ -182,16 +182,14 @@ export function createModules(
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
   const notificationPeople = createNotificationPeopleAdapter(core);
+  const { readEmployeeNames } = notificationPeople;
   const system = PrincipalSecurityContext.system();
   const notifications = createNotifications({
     ...core,
     recordTypes: recordTypesWithFields,
     // The emails notify steps may name, registered by the modules that own their records.
     emailTemplates: collectRegistrations("notification email template", [
-      taskEmailTemplates({
-        orm: core.orm,
-        readEmployeeNames: notificationPeople.readEmployeeNames,
-      }),
+      taskEmailTemplates({ orm: core.orm, readEmployeeNames }),
     ]),
     people: notificationPeople,
     readMailer: () => mailSettings.readMailer(system),
@@ -298,6 +296,7 @@ export function createModules(
       tasks,
       toolParts: partsOf("agentTools"),
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
+      sandboxReadouts,
     }),
     sandboxesModule(deployment.mode === "sandbox" ? null : { service: sandboxes ?? null, release }),
     ...optionalModules,
@@ -321,6 +320,7 @@ export function createModules(
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     employeeDirectory: employeeDirectory(core.orm),
+    findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
     profiles,
     passwordResetEmail,
     // Only a sandbox database holds the sandbox's own tables, right after core's.

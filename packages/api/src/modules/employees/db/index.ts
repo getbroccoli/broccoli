@@ -1,4 +1,5 @@
 export { employeeRepository, type EmployeeRepository } from "./employeeRepository";
+export { findSandboxSampleUserId } from "./findSandboxSampleUserId";
 export { employeeSortValues } from "./employeeOrder";
 export type { EmployeeCustomQuery } from "./employeeCustomFieldQuery";
 export { employmentRepository, type EmploymentRepository } from "./employmentRepository";

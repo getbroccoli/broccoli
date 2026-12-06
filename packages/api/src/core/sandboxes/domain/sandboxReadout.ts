@@ -10,7 +10,7 @@ export const LOG_LEVELS = {
   fatal: 60,
 } as const;
 export type LogLevelLabel = keyof typeof LOG_LEVELS;
-const LOG_LEVEL_LABELS = Object.keys(LOG_LEVELS) as [LogLevelLabel, ...LogLevelLabel[]];
+export const sandboxLogLevel = z.enum(Object.keys(LOG_LEVELS) as LogLevelLabel[]);
 
 /** Pino writes one line per entry; a longer line is runaway output, cut so one entry stays small. */
 export const MAX_LOG_LINE_BYTES = 16 * 1024;
@@ -23,7 +23,7 @@ export const MAX_CAPTURED_TEXT_BYTES = 64 * 1024;
 
 /** Log entries one read returns at most, and by default. */
 export const MAX_LOG_ENTRIES_PER_READ = 200;
-const DEFAULT_LOG_ENTRIES_PER_READ = 100;
+export const DEFAULT_LOG_ENTRIES_PER_READ = 100;
 /** Captured mails one read returns at most, and by default. */
 export const MAX_MAILS_PER_READ = 50;
 
@@ -32,6 +32,8 @@ export const MAX_MAILS_PER_READ = 50;
  * the largest mail escaped (about 394 KiB) both fit, so every page carries at least one.
  */
 export const MAX_READOUT_PAGE_BYTES = 1024 * 1024;
+/** A readout page with room for its envelope on the runner socket. */
+export const MAX_READOUT_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 /** One line the child wrote, as its runner keeps it. */
 export interface LogEntry {
@@ -59,6 +61,8 @@ export interface LogQuery {
   since: Date | null;
   /** Keeps entries with a lower `seq`. */
   before: number | null;
+  /** Keeps only entries with this exact structured module id. */
+  module?: string;
   limit: number;
 }
 
@@ -119,7 +123,7 @@ const logEntrySchema = z.strictObject({
   seq: z.number().int().positive(),
   at: z.iso.datetime(),
   stream: z.enum(["stdout", "stderr"]),
-  level: z.enum(LOG_LEVEL_LABELS).nullable(),
+  level: sandboxLogLevel.nullable(),
   text: boundedBytes(MAX_LOG_LINE_BYTES),
   truncated: z.boolean(),
 });
@@ -131,7 +135,7 @@ export const logPageSchema: z.ZodType<LogPage> = z.strictObject({
   nextBefore: z.number().int().positive().nullable(),
 });
 
-const mailCursorSchema = z.string().refine((cursor) => readMailCursor(cursor) !== null);
+export const sandboxMailCursor = z.string().refine((cursor) => readMailCursor(cursor) !== null);
 
 const capturedMailSchema = z.strictObject({
   id: z.uuid(),
@@ -147,7 +151,7 @@ const capturedMailSchema = z.strictObject({
 /** A mail page as a child or runner may send it: exact keys, bounded mail and strings. */
 export const mailPageSchema: z.ZodType<MailPage> = z.strictObject({
   mail: z.array(capturedMailSchema).max(MAX_MAILS_PER_READ),
-  nextBefore: mailCursorSchema.nullable(),
+  nextBefore: sandboxMailCursor.nullable(),
 });
 
 /**
@@ -192,10 +196,14 @@ export function utf8Prefix(text: string, max: number): string {
   return bytes.subarray(0, end).toString("utf8");
 }
 
+/** A registered module id as a log filter. */
+export const sandboxLogModule = z.string().min(1).max(128);
+
 const logQuerySchema = z.strictObject({
-  minLevel: z.enum(LOG_LEVEL_LABELS).optional(),
+  minLevel: sandboxLogLevel.optional(),
   since: z.iso.datetime().optional(),
   before: z.coerce.number().int().positive().optional(),
+  module: sandboxLogModule.optional(),
   limit: z.coerce
     .number()
     .int()
@@ -205,7 +213,7 @@ const logQuerySchema = z.strictObject({
 });
 
 const mailQuerySchema = z.strictObject({
-  before: mailCursorSchema.optional(),
+  before: sandboxMailCursor.optional(),
   limit: z.coerce.number().int().min(1).max(MAX_MAILS_PER_READ).default(MAX_MAILS_PER_READ),
 });
 
@@ -213,11 +221,12 @@ const mailQuerySchema = z.strictObject({
 export function readLogQuery(params: URLSearchParams): LogQuery | null {
   const parsed = logQuerySchema.safeParse(Object.fromEntries(params));
   if (!parsed.success) return null;
-  const { minLevel, since, before, limit } = parsed.data;
+  const { minLevel, since, before, limit, module } = parsed.data;
   return {
     minLevel: minLevel ?? null,
     since: since === undefined ? null : new Date(since),
     before: before ?? null,
+    ...(module === undefined ? {} : { module }),
     limit,
   };
 }
@@ -229,11 +238,18 @@ export function readMailQuery(params: URLSearchParams): MailQuery | null {
 }
 
 /** The URL query of a log read, the inverse of `readLogQuery`. */
-export function logQueryParams({ minLevel, since, before, limit }: LogQuery): URLSearchParams {
+export function logQueryParams({
+  minLevel,
+  since,
+  before,
+  limit,
+  module,
+}: LogQuery): URLSearchParams {
   return new URLSearchParams({
     ...(minLevel === null ? {} : { minLevel }),
     ...(since === null ? {} : { since: since.toISOString() }),
     ...(before === null ? {} : { before: String(before) }),
+    ...(module === undefined ? {} : { module }),
     limit: String(limit),
   });
 }

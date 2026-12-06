@@ -1,27 +1,39 @@
+import {
+  MAX_GRAPHQL_RELAY_REQUEST_BYTES,
+  MAX_READOUT_RESPONSE_BYTES,
+  READOUT_TIMEOUT_MS,
+  requireRelayTime,
+  type GraphqlDeadline,
+} from "../domain";
 import { getJson } from "../helpers";
 import type { ReadoutTransport } from "../ports";
-
-/** A 1 MiB page plus room, so a valid page always fits and anything larger is refused unread. */
-const MAX_READOUT_RESPONSE_BYTES = 2 * 1024 * 1024;
-/** The runner's 5 s child call plus its 10 s control call, with room. */
-const READOUT_TIMEOUT_MS = 20_000;
 
 /** Reads `socketPath` with the slot credential, which shows the runner that live is calling. */
 export function unixSocketReadoutTransport(
   socketPath: string,
   readSlotCredential: () => Promise<string | null>,
 ): ReadoutTransport {
+  const request = async (path: string, payload?: string, deadline?: GraphqlDeadline) => {
+    const credential = await readSlotCredential();
+    if (!credential) throw new Error("The slot has no credential yet");
+    if (deadline) requireRelayTime(deadline);
+    return getJson({
+      socketPath,
+      path,
+      bearer: credential,
+      timeoutMs: READOUT_TIMEOUT_MS,
+      maxBytes: MAX_READOUT_RESPONSE_BYTES,
+      payload,
+      signal: deadline?.signal,
+    });
+  };
   return {
-    async get(path) {
-      const credential = await readSlotCredential();
-      if (!credential) throw new Error("The slot has no credential yet");
-      return getJson({
-        socketPath,
-        path,
-        bearer: credential,
-        timeoutMs: READOUT_TIMEOUT_MS,
-        maxBytes: MAX_READOUT_RESPONSE_BYTES,
-      });
+    get: (path) => request(path),
+    async postGraphql(runId, payload, deadline) {
+      if (Buffer.byteLength(payload) > MAX_GRAPHQL_RELAY_REQUEST_BYTES) {
+        throw new Error("The sandbox API request is too large");
+      }
+      return request(`/v1/runs/${runId}/graphql`, payload, deadline);
     },
   };
 }

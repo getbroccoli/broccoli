@@ -129,6 +129,7 @@ export async function startTestBroccoliServer(
         deployment,
         release: sandbox?.release ?? "1.0",
         sandboxes: sandboxSlots?.sandboxes(core),
+        sandboxReadouts: sandboxSlots?.readouts(core),
         brandLookupUrl,
         broccoliAiUrl: sandbox ? null : broccoliAiUrl,
         resendApiUrl,

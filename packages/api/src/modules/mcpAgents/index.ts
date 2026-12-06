@@ -9,7 +9,7 @@ import {
   deleteOldAgentActivityJob,
 } from "../../core/agentAccess";
 import { createFileStorageService } from "../../core/files";
-import type { SandboxService } from "../../core/sandboxes";
+import type { SandboxReadoutService, SandboxService } from "../../core/sandboxes";
 import { ensureSecret } from "../../core/secrets";
 import type { TaskService } from "../../core/tasks";
 import { employeeDirectory } from "../employees";
@@ -33,6 +33,7 @@ export function mcpAgentsModule(
     tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask">;
     /** Live's sandboxes, where it has an agent slot; without them no sandbox tool is offered. */
     sandboxes?: SandboxService;
+    sandboxReadouts?: SandboxReadoutService;
   },
 ): BuiltInModuleManifest {
   const { logger, sandboxes } = dependencies;
@@ -41,6 +42,7 @@ export function mcpAgentsModule(
   const connections = createAgentConnectionService(dependencies);
   const sandboxTools = sandboxes && {
     sandboxes,
+    readouts: dependencies.sandboxReadouts,
     packages: createModulePackageService({
       ...dependencies,
       files: createFileStorageService(),

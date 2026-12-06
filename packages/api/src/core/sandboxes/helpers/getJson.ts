@@ -1,16 +1,20 @@
-import { type IncomingMessage, request } from "node:http";
+import { request, type RequestOptions } from "node:http";
+
+import { readBody } from "./readBody";
 
 /**
  * One GET with a whole-request deadline and a byte bound on the answer, parsed as JSON; rejects
  * on anything else. Readouts cross a trust boundary, so neither side waits or reads without limit.
  */
-export function getJson({
+export async function getJson({
   socketPath,
   port,
   path,
   bearer,
   timeoutMs,
   maxBytes,
+  payload,
+  signal = AbortSignal.timeout(timeoutMs),
 }: {
   /** A Unix socket, or else `port` on loopback. */
   socketPath?: string;
@@ -19,45 +23,51 @@ export function getJson({
   bearer: string;
   timeoutMs: number;
   maxBytes: number;
+  payload?: string;
+  signal?: AbortSignal;
 }): Promise<{ status: number; body: unknown }> {
-  return new Promise((resolve, reject) => {
-    const call = request(
-      {
-        ...(socketPath ? { socketPath } : { host: "127.0.0.1", port }),
-        method: "GET",
-        path,
-        headers: { authorization: `Bearer ${bearer}` },
-        signal: AbortSignal.timeout(timeoutMs),
+  const { status, body } = await requestBody(
+    {
+      ...(socketPath ? { socketPath } : { host: "127.0.0.1", port }),
+      method: payload === undefined ? "GET" : "POST",
+      path,
+      headers: {
+        authorization: `Bearer ${bearer}`,
+        ...(payload === undefined ? {} : { "content-type": "application/json" }),
       },
-      (response) => {
-        readJson(response, maxBytes, () => call.destroy(new Error("The answer is too large"))).then(
-          (body) => resolve({ status: response.statusCode ?? 0, body }),
-          reject,
-        );
-      },
-    );
-    call.on("error", reject);
-    call.end();
-  });
+      signal,
+    },
+    { maxBytes, payload },
+  );
+  return { status, body: JSON.parse(body.toString("utf8")) as unknown };
 }
 
-/** The answer's JSON; calls `tooLarge` and stops reading once it passes `maxBytes`. */
-function readJson(response: IncomingMessage, maxBytes: number, tooLarge: () => void) {
-  return new Promise<unknown>((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    response.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > maxBytes) return tooLarge();
-      chunks.push(chunk);
+/** One HTTP request with a bounded response, without following a redirect. */
+export function requestBody(
+  options: RequestOptions,
+  { maxBytes, payload, discard }: { maxBytes: number; payload?: string; discard?: boolean },
+): Promise<{
+  status: number;
+  body: Buffer;
+  bytes: number;
+  cookies: string[];
+  contentType?: string;
+}> {
+  return new Promise((resolve, reject) => {
+    const call = request(options, (response) => {
+      readBody(response, maxBytes, { discard }).then(
+        ({ body, bytes }) =>
+          resolve({
+            status: response.statusCode ?? 0,
+            body,
+            bytes,
+            cookies: response.headers["set-cookie"] ?? [],
+            contentType: response.headers["content-type"],
+          }),
+        reject,
+      );
     });
-    response.on("error", reject);
-    response.on("end", () => {
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-      } catch (error) {
-        reject(new Error("The answer is not JSON", { cause: error }));
-      }
-    });
+    call.on("error", reject);
+    call.end(payload);
   });
 }

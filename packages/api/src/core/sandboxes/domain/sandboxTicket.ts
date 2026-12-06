@@ -9,23 +9,27 @@ export const SANDBOX_TICKET_LIFETIME_MS = 120_000;
 export const MAX_SANDBOX_TICKET_LENGTH = 2048;
 
 /** A one-time sign-in to a sandbox run as one of its users. */
-export interface SandboxTicket {
-  sandboxId: string;
-  runId: string;
-  userId: string;
+export type SandboxTicket = TicketSubject & {
   jti: string;
   expiresAt: Date;
-}
+};
+
+type TicketSubject = {
+  sandboxId: string;
+  runId: string;
+} & ({ userId: string; personName?: never } | { userId?: never; personName: string });
+
+/** The exact display name of a sample sandbox account. */
+export const sandboxPersonName = z.string().trim().min(1).max(200);
 
 /** Signs a ticket for `subject` with a key derived from the sandbox key; it expires two minutes after `now`. */
-export function signSandboxTicket(
-  subject: { sandboxId: string; runId: string; userId: string },
-  sandboxKey: string,
-  now: Date,
-): string {
+export function signSandboxTicket(subject: TicketSubject, sandboxKey: string, now: Date): string {
+  const { sandboxId, runId, userId, personName } = subject;
   const payload = {
     v: 1,
-    ...subject,
+    sandboxId,
+    runId,
+    ...(personName === undefined ? { userId } : { personName }),
     jti: randomBytes(16).toString("base64url"),
     exp: Math.floor((now.getTime() + SANDBOX_TICKET_LIFETIME_MS) / 1000),
   };
@@ -51,18 +55,25 @@ export function readSandboxTicket(ticket: string, sandboxKey: string): SandboxTi
   if (!claims.success) {
     return null;
   }
-  const { sandboxId, runId, userId, jti, exp } = claims.data;
-  return { sandboxId, runId, userId, jti, expiresAt: new Date(exp * 1000) };
+  const { sandboxId, runId, jti, exp } = claims.data;
+  const selector =
+    claims.data.userId !== undefined
+      ? { userId: claims.data.userId }
+      : { personName: claims.data.personName };
+  return { sandboxId, runId, jti, ...selector, expiresAt: new Date(exp * 1000) };
 }
 
-const ticketClaims = z.object({
+const baseClaims = z.object({
   v: z.literal(1),
   sandboxId: z.string(),
   runId: z.string(),
-  userId: z.string(),
   jti: z.string(),
   exp: z.number().int(),
 });
+const ticketClaims = z.union([
+  baseClaims.extend({ userId: z.string(), personName: z.never().optional() }),
+  baseClaims.extend({ userId: z.never().optional(), personName: sandboxPersonName }),
+]);
 
 /** The sandbox key is also the sandbox's encryption key, so tickets sign with a key derived for them alone. */
 function signature(payloadPart: string, sandboxKey: string): Buffer {

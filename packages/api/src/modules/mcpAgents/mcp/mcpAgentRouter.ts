@@ -13,7 +13,7 @@ import {
 import type { McpAgentToolService } from "../app";
 import { type AgentCaller, MCP_AGENT_TOOLS, registerMcpAgentTools } from "./mcpAgentTools";
 import { modulePackageUploadHandlers } from "./modulePackageUpload";
-import { SANDBOX_INSTRUCTION, SANDBOX_TOOLS } from "./sandboxToolDefinitions";
+import { SANDBOX_INSTRUCTION, SANDBOX_RUN_TOOLS, SANDBOX_TOOLS } from "./sandboxToolDefinitions";
 import type { SandboxTools } from "./sandboxTools";
 import { MODULE_GUIDE } from "./moduleGuide";
 
@@ -55,7 +55,7 @@ export function mcpAgentRouter(
     sandboxes?: SandboxTools;
   },
 ): express.Router {
-  const offered = offeredTools(toolParts, sandboxes !== undefined);
+  const offered = offeredTools(toolParts, sandboxes);
   const instructions = instructionsOf(toolParts, sandboxes !== undefined);
   const perPerson = rateLimit({
     windowMs: 60_000,
@@ -271,8 +271,12 @@ function toolCalledBy(
 type OfferedTools = typeof MCP_AGENT_TOOLS;
 
 /** The tools this build offers agents, with their scopes: the built-in ones, the sandbox ones and its modules'. */
-function offeredTools(toolParts: readonly AgentToolPart[], withSandboxes: boolean): OfferedTools {
-  const offered = { ...MCP_AGENT_TOOLS, ...(withSandboxes ? SANDBOX_TOOLS : {}) };
+function offeredTools(toolParts: readonly AgentToolPart[], sandboxes?: SandboxTools): OfferedTools {
+  const offered = {
+    ...MCP_AGENT_TOOLS,
+    ...(sandboxes ? SANDBOX_TOOLS : {}),
+    ...(sandboxes?.readouts ? SANDBOX_RUN_TOOLS : {}),
+  };
   for (const [name, scope] of toolParts.flatMap(({ scopes }) => Object.entries(scopes))) {
     // A second declaration would override a tool's scope while another handler answers.
     if (Object.hasOwn(offered, name)) throw new Error(`The agent tool ${name} is offered twice`);

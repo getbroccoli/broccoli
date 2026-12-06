@@ -67,6 +67,7 @@ const server = await startServer(
       resendApiUrl: "https://api.resend.com",
       modules: [...optionalModules(ENABLED_MODULES), ...loaded.modules],
       sandboxes: sandboxSlots?.sandboxes(core),
+      sandboxReadouts: sandboxSlots?.readouts(core),
       release: releaseIdentity(),
     });
   },
