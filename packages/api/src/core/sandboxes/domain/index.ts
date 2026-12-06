@@ -9,7 +9,6 @@ export {
   STARTING_DATA,
 } from "./sandboxValues";
 export { RUNNER_CONTACT_WITHIN_MS, slotReadout } from "./slotReadout";
-export { parseSandboxName } from "./sandboxName";
 export {
   requireSandboxAction,
   requireSandboxCaller,

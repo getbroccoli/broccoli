@@ -128,16 +128,21 @@ export function selfHostedSlots({
         async listen() {
           const live = { publicUrl, databases, packages, sandboxes, contacts };
           const servers: { close(): Promise<void> }[] = [];
-          for (const setup of slots) {
-            const server = await listenSlot(core, setup, live);
-            ingresses.set(setup.slot, server.ingress);
-            servers.push(server);
-          }
-          return {
-            close: async () => {
-              for (const server of servers) await server.close();
-            },
+          const close = async () => {
+            for (const server of servers) await server.close();
           };
+          try {
+            for (const setup of slots) {
+              const server = await listenSlot(core, setup, live);
+              ingresses.set(setup.slot, server.ingress);
+              servers.push(server);
+            }
+          } catch (error) {
+            // A slot that can't listen stops startup; the slots already listening close with it.
+            await close();
+            throw error;
+          }
+          return { close };
         },
       };
     },

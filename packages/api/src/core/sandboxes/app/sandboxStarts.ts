@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { ApplicationError } from "@broccoli/sdk";
+import { z } from "zod";
+import { ApplicationError, fieldErrorsOf, invalidInput } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
@@ -8,7 +9,6 @@ import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/secu
 import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
   buildDigest,
-  parseSandboxName,
   SANDBOX_NOT_FOUND,
   SLOT_NAMES,
   type SandboxBuild,
@@ -159,6 +159,15 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   };
 }
 
+const sandboxNameSchema = z.object({ name: z.string().trim().min(1).max(100) });
+
+/** A trimmed sandbox name; throws `INVALID_INPUT` on the `name` field when blank or too long. */
+function parseSandboxName(name: string): string {
+  const result = sandboxNameSchema.safeParse({ name });
+  if (!result.success) throw invalidInput(fieldErrorsOf(result.error));
+  return result.data.name;
+}
+
 function notFound(): ApplicationError {
   return new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
 }
@@ -167,7 +176,6 @@ function notRunning(): ApplicationError {
   return new ApplicationError("CONFLICT", "This sandbox isn't running; use sandbox_start.");
 }
 
-/** The refusals of a new sandbox, in order; the starting user and their agent connection when it may start. */
 /**
  * Who may start in the slot: people in the people slot from their own session, agents with write
  * scope in the agent slot; both on demo data only.
