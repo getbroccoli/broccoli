@@ -1,13 +1,28 @@
 # QA: sandboxes
 
-A manual check that the self-hosted Compose stack starts a demo sandbox in the agent slot, opens it with a one-time link and cleans up after it. Run it on a fresh project of its own, so its volumes are its own; it needs host ports 8080 and 8082 free, since the agent slot's links always name 8082.
+A manual check that the self-hosted Compose stack starts demo sandboxes in both slots, opens them with one-time links and cleans up after them. Run it on a fresh project of its own, so its volumes are its own; it needs host ports 8080, 8081 and 8082 free, since the slots' links name 8081 (people) and 8082 (agents).
 
 ## Start the stack
 
-- [ ] `docker compose -p sandbox-qa up -d --build --wait` starts `broccoli`, `postgres`, `postgres-sandbox` and `sandbox-agent-slot`, all healthy, without an `.env`. The one-shot `ready` service prints the address and exits, which can make `--wait` return 1; that is fine when `ready` exited 0 and every other service is healthy (`docker compose -p sandbox-qa ps -a`).
-- [ ] `docker compose -p sandbox-qa images` shows `broccoli` and `sandbox-agent-slot` on the same image ID, tagged `sandbox-qa-broccoli`; nothing was pulled for it.
+- [ ] `docker compose -p sandbox-qa up -d --build --wait` starts `broccoli`, `postgres`, `postgres-sandbox`, `sandbox-agent-slot` and `sandbox-people-slot`, all healthy, without an `.env`. The one-shot `ready` service prints the address and exits, which can make `--wait` return 1; that is fine when `ready` exited 0 and every other service is healthy (`docker compose -p sandbox-qa ps -a`).
+- [ ] `docker compose -p sandbox-qa images` shows `broccoli` and both runners on the same image ID, tagged `sandbox-qa-broccoli`; nothing was pulled for it.
+- [ ] `docker inspect` shows each runner only on its own slot network, and `postgres-sandbox` on `sandbox-admin`, `agent-slot` and `people-slot`, all three internal.
 - [ ] On this stack at `http://localhost:8080`, hold setup and create the owner as in [QA setup](setup.md#hold-setup), so the instance has an owner.
-- [ ] With no run, a connection to `http://localhost:8082` closes without an answer.
+- [ ] With no run, connections to `http://localhost:8081` and `http://localhost:8082` close without an answer.
+
+## People slot from Settings
+
+- [ ] As the owner, Settings shows Sandboxes under System, after Email. An admin sees no Sandboxes entry, and `/settings/sandboxes` sends them to Settings.
+- [ ] Settings › Sandboxes reads "Live runs Broccoli <release> with no module packages." and, with no sandbox, "No sandboxes yet."
+- [ ] New sandbox shows the people slot's address, `localhost:8081`, "It's free now." and "Mail is captured, never sent."; Create and start is disabled until the sandbox has a name.
+- [ ] Creating "QA people" on demo data opens its panel, which shows Starting, then Running; the list shows it in the People slot with "<release>, current release".
+- [ ] Open opens a new tab at `http://localhost:8081/sign-in`, signed in as the owner, with the sandbox banner; live's tab stays signed in and unchanged.
+- [ ] With pop-ups blocked for live's address, Open shows "Your browser blocked the new tab. Allow pop-ups for this site, then select Open again." and no new tab opens.
+- [ ] Stop in the panel shows Stopped and offers Start, Reset and Delete; `http://localhost:8081` closes connections at once. Start in the list row runs it again on the same data.
+- [ ] Reset asks "Reset QA people?"; confirming starts a fresh run, and data added before the reset is gone.
+- [ ] Delete asks "Delete QA people?"; confirming closes the panel and the list no longer shows it.
+- [ ] An agent's sandbox lists "Deleted after 7 days unused" and, stopped, offers only Delete; running, Open, Stop and Delete.
+- [ ] `docker compose -p sandbox-qa stop sandbox-people-slot` makes New sandbox say "Its runner isn't answering; check the sandbox-people-slot service." within 15 seconds, plus up to 2 while the dialog stays open and reloads; `start` brings back "It's free now.".
 
 ## Start and open a sandbox
 
@@ -52,6 +67,8 @@ Needs a wildcard DNS name and certificate under a private public suffix, and a p
 - [ ] With `SELF_HOSTED_AGENT_SANDBOX_RUN_URL` set, `startSandbox.mjs` prints a link `https://<run id>.<name>/sign-in#…`; it signs in with a `__Host-broccoli-sandbox-agent-<run id>.session_token` cookie that is `Secure`, `HttpOnly`, `SameSite=Strict` and has no `Domain`.
 - [ ] After a second run starts, the first run's host answers `421`, and a cross-site request to the new run's `/` gets `403` while a cross-site link to its `/sign-in` opens the page without cookies.
 - [ ] No request the runner forwards to the child carries live's, the other slot's or another run's cookie names.
+- [ ] With `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL` set on a second name, New sandbox shows that pattern as the people slot's address, and Open on a running people sandbox opens `https://<run id>.<people name>/sign-in`. Live refuses to start when the two run URLs are the same name or one is under the other: "Must not overlap SELF_HOSTED_AGENT_SANDBOX_RUN_URL".
+- [ ] With Fleet uploaded by the owner's agent, New sandbox lists "acme.fleet <version>" with who uploaded it and when. Without `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL`, creating with Fleet ticked shows "Candidate packages need the people slot's own run sites. Set SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example." and nothing starts; with it, the sandbox starts, the list reads "<release> + acme.fleet <version>", and the panel shows the Fleet package card with "Not on live".
 
 ## Reach
 
