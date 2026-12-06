@@ -1,4 +1,5 @@
 import { useQuery } from "@apollo/client/react";
+import { useRouteContext } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
 
@@ -64,6 +65,7 @@ export function useSetupInvites(
   const [links, setLinks] = useState<Links | null>(null);
   const byEmail = data?.setup.inviteDelivery === "SENT_BY_EMAIL";
   const parts = setupParts.useParts();
+  const { setupFlow } = useRouteContext({ from: "__root__" });
 
   const finish = async (invites: readonly SentSetupInvite[]) => {
     for (const part of parts) part.forget();
@@ -90,7 +92,8 @@ export function useSetupInvites(
       ownerEmployeeKey: search.me ?? null,
       inviteAudience: search.audience,
       inviteNote: byEmail ? note.trim() || null : null,
-      ...finishInputOf(parts),
+      // Fresh skips the modules' pages, so choices left in this tab must not reach setup.
+      ...(setupFlow.fresh ? {} : finishInputOf(parts)),
     },
     finish,
     linksDialog: <LinksDialog links={links} />,

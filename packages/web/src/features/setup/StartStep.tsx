@@ -86,7 +86,7 @@ export function StartStep() {
   return (
     <SetupLayout
       step="start"
-      fresh={choice === "FRESH"}
+      flow={{ fresh: choice === "FRESH", demo: choice === "DEMO" }}
       title={t("setup.start.title")}
       description={t("setup.start.description")}
     >

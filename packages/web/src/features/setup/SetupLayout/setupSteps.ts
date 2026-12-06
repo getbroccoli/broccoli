@@ -98,13 +98,15 @@ const FINISHED: SetupPath = "/";
 /**
  * Setup's pages depend on whether its last step creates an owner or uses the existing account,
  * on the setup pages of the modules the build runs, and on whether the approved import has any
- * people, as on the Fresh company path.
+ * people, as on the Fresh company path, or whether the owner chose the demo.
  */
 export interface SetupFlow {
   mode: Mode;
   hasOwner: boolean;
-  /** The approved import has no people, so the owner is alone and the import's pages never come up. */
+  /** The approved import has no people, so the owner is alone and the import's and modules' pages never come up. */
   fresh: boolean;
+  /** The demo opens straight from How to start, so only the pages before it are setup's. */
+  demo?: boolean;
   /** The modules' own pages, after Approve and before Who, in order. */
   modulePages: readonly ModuleSetupPage[];
 }
@@ -236,15 +238,24 @@ function stepsOf({
   mode,
   hasOwner,
   fresh,
+  demo,
   modulePages,
 }: SetupFlow): readonly (PageDefinition | StepDefinition)[] {
-  // Before Approve the page decides; on the Fresh company path, Start leads straight to the
-  // modules' pages, so Back from them must land on Start and reopen the review.
+  // On the Fresh company path, Start leads straight to the owner or ready page, so Back from
+  // them must land on Start and reopen the review.
   const start = fresh ? { ...START, reopensAt: hasOwner ? "READY" : "OWNER" } : START;
-  const importStep = fresh ? [] : mode === "SELF_HOSTED" ? [AI, PEOPLE] : [PEOPLE];
+  // The demo opens straight from How to start, so nothing after it belongs to setup.
+  if (demo) {
+    return [COMPANY, start];
+  }
+  // Fresh lists the pages the owner sees alone: no import, modules or Who page.
+  if (fresh) {
+    return hasOwner ? [COMPANY, start, READY] : [COMPANY, start, OWNER];
+  }
+  const importStep = mode === "SELF_HOSTED" ? [AI, PEOPLE] : [PEOPLE];
   const first = [COMPANY, start, ...importStep];
   const own = modulePages.map((page) => ({ ...page, step: hasOwner ? "READY" : "OWNER" }) as const);
-  const who = fresh ? [] : [hasOwner ? WHO_WITH_OWNER : WHO_SELF_HOSTED];
+  const who = [hasOwner ? WHO_WITH_OWNER : WHO_SELF_HOSTED];
   return hasOwner ? [...first, ...own, ...who, READY] : [...first, ...own, ...who, OWNER];
 }
 

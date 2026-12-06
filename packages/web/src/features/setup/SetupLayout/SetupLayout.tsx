@@ -8,7 +8,7 @@ import { cn } from "@broccoli/web-sdk/ui";
 import { SetupWorkspaceDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { type SetupStepId, stepViews } from "./setupSteps";
+import { type SetupFlow, type SetupStepId, stepViews } from "./setupSteps";
 import { StepBars } from "./StepBars";
 import { StepList } from "./StepList";
 
@@ -18,7 +18,7 @@ interface SetupLayoutProps {
   description?: string;
   width?: SetupWidth;
   /** The flow to show instead of the session's, such as the card chosen before Approve. */
-  fresh?: boolean;
+  flow?: Partial<Pick<SetupFlow, "fresh" | "demo">>;
   children?: ReactNode;
 }
 
@@ -31,12 +31,12 @@ export function SetupLayout({
   title,
   description,
   width = "default",
-  fresh,
+  flow,
   children,
 }: SetupLayoutProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { setupFlow } = useRouteContext({ from: "__root__" });
-  const steps = stepViews(step, fresh === undefined ? setupFlow : { ...setupFlow, fresh });
+  const steps = stepViews(step, flow === undefined ? setupFlow : { ...setupFlow, ...flow });
   // Shares the company's cache entry, so a saved name or logo shows here at once.
   const company = useQuery(SetupWorkspaceDocument).data?.company;
 

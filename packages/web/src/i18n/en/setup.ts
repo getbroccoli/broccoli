@@ -76,7 +76,7 @@ export const setupEn = {
   "setup.start.demo": "Demo data",
   "setup.start.demoHint": "Look around with a sample company. No AI needed.",
   "setup.start.freshNote":
-    "You add your name when you create your account, so you are the first person in Broccoli and time off works for you.",
+    "You add your name when you create your account, so you are the first person in Broccoli. You can turn on time off later in Settings.",
   "setup.start.importNote":
     "Next you pick how Broccoli reads your files with AI. Your team hears nothing until you invite them.",
   "setup.start.demoNote": "Exit the demo any time to delete it and start setup again.",
