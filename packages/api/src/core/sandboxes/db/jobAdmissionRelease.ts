@@ -19,10 +19,7 @@ export async function reconcileReleaseForJobAdmission(
   selection?: JobAdmissionRelease,
 ): Promise<"register schedules" | "keep schedules"> {
   const expected = selection && releaseIdentity.parse(selection);
-  await tx.executeSql(
-    "select pg_catalog.pg_advisory_xact_lock($1::int, $2::int)",
-    [0x42524f, 0x52454c],
-  );
+  await lockReleasesOnWriter(tx);
   const { rows } = await tx.executeSql(readRelease);
   const state = releaseState.parse(rows[0]);
   if (state.otherPending) throw needsRecovery();
@@ -46,6 +43,15 @@ export async function reconcileReleaseForJobAdmission(
   ]);
   if (updated.length !== 1) throw needsRecovery();
   return "register schedules";
+}
+
+/** Call first so a waiter reads the ledger with a fresh snapshot after locking. */
+export async function lockReleasesOnWriter(tx: Db): Promise<void> {
+  await tx.executeSql("set transaction isolation level read committed");
+  await tx.executeSql(
+    "select pg_catalog.pg_advisory_xact_lock($1::int, $2::int)",
+    [0x42524f, 0x52454c],
+  );
 }
 
 const savedRelease = releaseIdentity.extend({

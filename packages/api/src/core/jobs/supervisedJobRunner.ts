@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { type ConstructorOptions, PgBoss } from "pg-boss";
+import { type ConstructorOptions, type Db, PgBoss } from "pg-boss";
+import { z } from "zod";
 import type { Logger } from "@broccoli/sdk";
 import type { JobHandlers, JobQueue } from "@broccoli/sdk/jobs";
 
@@ -89,12 +90,19 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
     if (!admitted) throw new Error("Jobs have not been admitted.");
   };
 
+  const queue = jobQueueOf(boss, () => {
+    owner.lost.throwIfAborted();
+    if (!handlersScope.isRunning()) requireAdmission();
+  });
+
   return {
     lost: owner.lost,
-    queue: jobQueueOf(boss, () => {
-      owner.lost.throwIfAborted();
-      if (!handlersScope.isRunning()) requireAdmission();
-    }),
+    queue: {
+      async send(tx, name, payload) {
+        await queue.send(tx, name, payload);
+        owner.lost.throwIfAborted();
+      },
+    },
     requireHealthy() {
       requireAdmission();
       owner.requireHealthy();
@@ -119,8 +127,10 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
         requireOwner();
         stage = "confirm release and schedules";
         await owner.transaction(async (tx) => {
-          if ((await reconcileReleaseForJobAdmission(tx, release)) === "keep schedules") return;
-          for (const schedule of schedules) await scheduleJob(boss, schedule, tx);
+          const mode = await reconcileReleaseForJobAdmission(tx, release);
+          const pending =
+            mode === "keep schedules" ? await missingSchedules(tx, schedules) : schedules;
+          for (const schedule of pending) await scheduleJob(boss, schedule, tx);
         });
         stage = "start initial processing";
         requireOwner();
@@ -138,6 +148,18 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
     drain,
     stop: () => (stopped ??= drain().finally(() => owner.close())),
   };
+}
+
+const scheduleNames = z.array(z.object({ name: z.string() }));
+
+async function missingSchedules(tx: Db, schedules: readonly ScheduledJob[]) {
+  if (schedules.length === 0) return schedules;
+  const { rows } = await tx.executeSql(
+    "select name from pgboss.schedule where key = '' and name = any($1::text[])",
+    [schedules.map(({ name }) => name)],
+  );
+  const existing = new Set(scheduleNames.parse(rows).map(({ name }) => name));
+  return schedules.filter(({ name }) => !existing.has(name));
 }
 
 function jobHandlerScope(lost: AbortSignal) {
