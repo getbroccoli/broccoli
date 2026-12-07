@@ -53,7 +53,7 @@ export function SandboxPanel({ sandboxId, onClose }: Props) {
         className="max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0"
       >
         {sandbox ? (
-          <SandboxDetails sandbox={sandbox} onDeleted={onClose} />
+          <SandboxDetails sandbox={sandbox} onDeleted={onClose} onRefresh={refetch} />
         ) : (
           <div className="flex flex-col gap-4 p-6">
             <div className="flex items-center justify-between">

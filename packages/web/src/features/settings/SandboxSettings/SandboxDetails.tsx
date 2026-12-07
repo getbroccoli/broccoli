@@ -16,10 +16,11 @@ import { useSandboxChanges } from "./useSandboxChanges";
 type Props = {
   sandbox: NonNullable<StoredSandboxQuery["storedSandbox"]>;
   onDeleted: () => void;
+  onRefresh: () => Promise<unknown>;
 };
 
 /** The panel's content for a sandbox: its header, build, and the actions its slot and state allow. */
-export function SandboxDetails({ sandbox, onDeleted }: Props) {
+export function SandboxDetails({ sandbox, onDeleted, onRefresh }: Props) {
   const state = sandboxState(sandbox.run);
   const live = useQuery(SandboxSettingsDocument, { fetchPolicy: "cache-first" }).data?.sandboxes
     .liveBuild;
@@ -97,7 +98,7 @@ export function SandboxDetails({ sandbox, onDeleted }: Props) {
             ))}
           </div>
         </section>
-        <BuildApproval sandbox={sandbox} live={live} />
+        <BuildApproval key={sandbox.id} sandbox={sandbox} onRefresh={onRefresh} />
       </div>
       <footer className="flex items-center justify-between gap-2 border-t border-border px-6 py-3">
         <SandboxActions sandbox={sandbox} state={state} changes={changes} onDeleted={onDeleted} />

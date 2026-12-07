@@ -7,10 +7,10 @@ import { useCopyToClipboard } from "@/lib/useCopyToClipboard";
 
 export function BuildContents({
   build,
-  live,
+  showAdditions,
 }: {
   build: SandboxBuildContentsFragment;
-  live?: SandboxBuildContentsFragment;
+  showAdditions?: boolean;
 }) {
   return (
     <dl className="divide-y rounded-xl border border-border">
@@ -23,7 +23,7 @@ export function BuildContents({
           key={digest}
           label={`${module} ${version}`}
           digest={digest}
-          isNew={live !== undefined && !live.packages.some((entry) => entry.digest === digest)}
+          isNew={showAdditions}
         />
       ))}
     </dl>

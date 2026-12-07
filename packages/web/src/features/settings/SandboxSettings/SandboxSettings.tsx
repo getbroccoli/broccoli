@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 
-import { SandboxApprovalsDocument, SandboxSettingsDocument } from "@/__generated__/graphql";
+import { SandboxSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { ApprovedBuilds } from "./ApprovedBuilds";
@@ -21,7 +21,6 @@ export function SandboxSettings() {
   const { data, error, refetch, startPolling, stopPolling } = useQuery(SandboxSettingsDocument, {
     fetchPolicy: "cache-and-network",
   });
-  const approvals = useQuery(SandboxApprovalsDocument);
   const overview = data?.sandboxes;
   const liveRelease = overview && t("sandboxes.release", { release: overview.release });
   const peopleSlot = overview?.slots.find(({ slot }) => slot === "PEOPLE");
@@ -56,39 +55,7 @@ export function SandboxSettings() {
           {t("sandboxes.new")}
         </Button>
       </div>
-      {approvals.error ? (
-        <div role="alert" className="flex flex-col items-start gap-3">
-          <p className="text-sm text-destructive">{t("sandboxes.approval.loadFailed")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void approvals.refetch().catch(() => {})}
-          >
-            {t("sandboxes.retry")}
-          </Button>
-        </div>
-      ) : (
-        <ApprovedBuilds
-          approvals={approvals.data?.sandboxes.approvedBuilds}
-          onMore={(after) =>
-            void approvals.fetchMore({
-              variables: { after },
-              updateQuery: (previous, { fetchMoreResult }) => ({
-                sandboxes: {
-                  ...previous.sandboxes,
-                  approvedBuilds: {
-                    ...fetchMoreResult.sandboxes.approvedBuilds,
-                    edges: [
-                      ...previous.sandboxes.approvedBuilds.edges,
-                      ...fetchMoreResult.sandboxes.approvedBuilds.edges,
-                    ],
-                  },
-                },
-              }),
-            })
-          }
-        />
-      )}
+      <ApprovedBuilds />
       {overview ? (
         <SandboxTable overview={overview} />
       ) : error ? (

@@ -1,12 +1,11 @@
 import { useRef, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
 import { Button } from "@broccoli/web-sdk/ui";
 
 import {
   ApproveSandboxBuildDocument,
   SandboxApprovalsDocument,
   StoredSandboxDocument,
-  type SandboxBuildContentsFragment,
   type StoredSandboxQuery,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -17,89 +16,149 @@ import { buildText } from "./sandboxText";
 
 type Sandbox = NonNullable<StoredSandboxQuery["storedSandbox"]>;
 
-export function BuildApproval({
-  sandbox,
-  live,
-}: {
+type Selection = Pick<NonNullable<Sandbox["buildApproval"]>, "runId" | "buildDigest">;
+
+type Props = {
   sandbox: Sandbox;
-  live?: SandboxBuildContentsFragment;
-}) {
+  onRefresh: () => Promise<unknown>;
+};
+
+export function BuildApproval({ sandbox, onRefresh }: Props) {
   const run = sandbox.run;
   const approval = sandbox.buildApproval?.runId === run?.id ? sandbox.buildApproval : null;
-  const [selected, setSelected] = useState<NonNullable<Sandbox["buildApproval"]> | null>(null);
+  const ready = run?.state === "READY";
+  const candidate = ready && approval && !approval.approval && !approval.refusal ? approval : null;
+  const [selected, setSelected] = useState<Selection | null>(null);
+  const [refresh, setRefresh] = useState<"loading" | "failed" | "done" | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [approve, mutation] = usePayloadMutation(ApproveSandboxBuildDocument, {
     refetch: [StoredSandboxDocument, SandboxApprovalsDocument],
   });
-  if (!approval?.approval && run?.state !== "READY") return null;
-  const label = buildText(sandbox.release, sandbox.packages);
+  const confirming =
+    selected !== null &&
+    candidate?.runId === selected.runId &&
+    candidate.buildDigest === selected.buildDigest;
+  if (selected && !confirming) setSelected(null);
+
+  const refreshReview = async () => {
+    setRefresh("loading");
+    try {
+      await onRefresh();
+      setRefresh("done");
+    } catch {
+      setRefresh("failed");
+    }
+  };
+  const closeConfirmation = () => {
+    mutation.reset();
+    setSelected(null);
+  };
+  const confirm = async () => {
+    if (!confirming) return false;
+    try {
+      const result = await approve({
+        variables: { input: { sandboxId: sandbox.id, ...selected } },
+      });
+      return Boolean(result?.approvedSandboxBuild);
+    } catch (error) {
+      if (staleApproval(error)) {
+        closeConfirmation();
+        await refreshReview();
+        return true;
+      }
+      return false;
+    }
+  };
+
+  if (!approval?.approval && !ready && !refresh) return null;
+  const canSelect = refresh !== "loading" && refresh !== "failed" && !mutation.loading;
   return (
     <section className="flex flex-col items-start gap-2 rounded-xl border border-border p-4">
       <h3 className="font-medium">{t("sandboxes.approval.heading")}</h3>
-      <p className="text-sm text-muted-foreground">
-        {approval?.approval
-          ? t("sandboxes.approval.approved")
-          : (approval?.refusal ??
-            (approval
-              ? t("sandboxes.approval.unapproved", { build: label })
-              : t(
-                  sandbox.releaseIdentity
-                    ? "sandboxes.approval.unavailable"
-                    : "sandboxes.approval.noImage",
-                )))}
-      </p>
-      {approval && !approval.approval && !approval.refusal && (
-        <Button ref={trigger} type="button" onClick={() => setSelected(approval)}>
+      {(ready || approval?.approval) && (
+        <p className="text-sm text-muted-foreground">{approvalText(sandbox, approval)}</p>
+      )}
+      {refresh && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(
+            refresh === "failed"
+              ? "sandboxes.approval.refreshFailed"
+              : "sandboxes.approval.changed",
+          )}
+        </p>
+      )}
+      {refresh === "failed" && (
+        <Button type="button" variant="outline" onClick={() => void refreshReview()}>
+          {t("sandboxes.retry")}
+        </Button>
+      )}
+      {candidate && (
+        <Button
+          ref={trigger}
+          type="button"
+          aria-disabled={!canSelect}
+          className="aria-disabled:opacity-50"
+          onClick={() => {
+            if (!canSelect) return;
+            mutation.reset();
+            setRefresh(null);
+            setSelected({ runId: candidate.runId, buildDigest: candidate.buildDigest });
+          }}
+        >
           {t("sandboxes.approval.action")}
         </Button>
       )}
-      {selected && run?.state === "READY" && selected.runId === run.id && (
+      {candidate && (
         <ConfirmSandboxDialog
-          open
+          key={`${candidate.runId}:${candidate.buildDigest}`}
+          open={confirming}
           returnFocus={trigger}
           onOpenChange={(open) => {
-            if (!open) {
-              mutation.reset();
-              setSelected(null);
-            }
+            if (!open) closeConfirmation();
           }}
           title={t("sandboxes.approval.title", {
-            build: buildText(selected.build.release, selected.build.packages),
+            build: buildText(candidate.build.release, candidate.build.packages),
           })}
           description={t("sandboxes.approval.description")}
           pending={mutation.loading}
           error={mutation.payloadError?.message ?? t("sandboxes.actionFailed")}
           confirmLabel={t("sandboxes.approval.action")}
-          onConfirm={async () =>
-            Boolean(
-              (
-                await approve({
-                  variables: {
-                    input: {
-                      sandboxId: sandbox.id,
-                      runId: selected.runId,
-                      buildDigest: selected.buildDigest,
-                    },
-                  },
-                }).catch(() => null)
-              )?.approvedSandboxBuild,
-            )
-          }
+          onConfirm={confirm}
         >
           <section className="flex flex-col gap-2">
             <h4 className="text-sm font-medium">{t("sandboxes.approval.contents")}</h4>
-            <BuildContents build={selected.build} live={live} />
+            <BuildContents build={candidate.build} showAdditions />
           </section>
           <p className="text-sm wrap-anywhere">
             {t("sandboxes.approval.provenance", {
               sandbox: sandbox.name,
-              run: selected.runId,
+              run: candidate.runId,
               data: t(`sandboxes.startingData.${sandbox.startingData}`).toLowerCase(),
             })}{" "}
-            {selected.startedByAgent && t("sandboxes.approval.agent")}
+            {candidate.startedByAgent && t("sandboxes.approval.agent")}
           </p>
         </ConfirmSandboxDialog>
       )}
     </section>
+  );
+}
+
+function approvalText(sandbox: Sandbox, approval: Sandbox["buildApproval"]) {
+  if (approval?.approval) return t("sandboxes.approval.approved");
+  if (!sandbox.releaseIdentity) return t("sandboxes.approval.noImage");
+  if (approval?.refusal) return approval.refusal;
+  if (!approval) return t("sandboxes.approval.unavailable");
+  return t("sandboxes.approval.unapproved", {
+    build: buildText(sandbox.release, sandbox.packages),
+  });
+}
+
+function staleApproval(error: unknown) {
+  const failure: unknown = error instanceof PayloadFailure ? error.payloadError : null;
+  return (
+    typeof failure === "object" &&
+    failure !== null &&
+    "__typename" in failure &&
+    (failure.__typename === "ConflictError" || failure.__typename === "NotFoundError")
   );
 }
