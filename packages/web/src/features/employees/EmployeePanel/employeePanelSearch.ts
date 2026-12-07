@@ -25,6 +25,6 @@ export function shownTab(
 }
 
 /** The People list's own search, leaving the panel's tab and filter behind when the panel closes. */
-export function listSearchOf({ q, sort, dir, after }: Partial<EmployeeListSearch>) {
-  return { q, sort, dir, after };
+export function listSearchOf({ q, sort, dir, after, department }: Partial<EmployeeListSearch>) {
+  return { q, sort, dir, after, department };
 }

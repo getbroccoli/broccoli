@@ -2,13 +2,19 @@ import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { BulkBar, Button, DataTable, TableSearchField, TableState } from "@broccoli/web-sdk/ui";
+import { BulkBar, Button, DataTable, TableState } from "@broccoli/web-sdk/ui";
 
-import { EmployeesDocument, PeopleCustomFieldsDocument } from "@/__generated__/graphql";
+import {
+  EmployeesDocument,
+  PeopleCustomFieldsDocument,
+  PeopleDepartmentsDocument,
+} from "@/__generated__/graphql";
 import { InviteDialog } from "@/features/invites";
 import { t } from "@/i18n";
-import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
+import { useListPage } from "@/lib/listPage";
 
+import { departmentColours } from "./departmentColour";
+import { PeopleToolbar } from "./PeopleToolbar";
 import {
   isCustomSort,
   toEmployeeListVariables,
@@ -16,7 +22,7 @@ import {
 } from "./employeeListSearch";
 import {
   customFieldColumn,
-  EMPLOYEE_COLUMNS,
+  employeeColumns,
   SIGN_IN_COLUMN,
   useCachedEmployeeRows,
   useEmployeeRows,
@@ -54,6 +60,9 @@ export function EmployeeDirectory() {
     [navigate],
   );
   const customFields = useQuery(PeopleCustomFieldsDocument, { fetchPolicy: "cache-and-network" });
+  const departments = useQuery(PeopleDepartmentsDocument, { fetchPolicy: "cache-and-network" });
+  // The same colours the chips and the filter use, assigned in department name order.
+  const departmentColourById = departmentColours(departments.data?.departments ?? []);
   const listed = customFields.data?.customFields.filter(({ inList }) => inList);
   const customSort = isCustomSort(search.sort);
   const sortListed = !!listed?.some(({ id }) => id === search.sort);
@@ -93,7 +102,7 @@ export function EmployeeDirectory() {
     <>
       <DataTable
         columns={[
-          ...EMPLOYEE_COLUMNS,
+          ...employeeColumns(departmentColourById),
           ...(canInvite ? [SIGN_IN_COLUMN] : []),
           ...(listed ?? []).map((field) => customFieldColumn(field, namesLoading)),
         ]}
@@ -142,24 +151,16 @@ export function EmployeeDirectory() {
         onSortChange={list.changeSort}
         isLoading={loading}
         toolbar={
-          <>
-            <TableSearchField
-              query={search.q}
-              onQueryChange={list.changeQuery}
-              label={t("people.search.label")}
-              placeholder={t("people.search.placeholder")}
-              maxLength={SEARCH_MAX_LENGTH}
-            />
-            {/* By name, People shows without its custom field columns and says so. */}
-            {!listed && !customSort && customFields.error && (
-              <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
-                {t("people.error.customFields")}
-                <Button variant="link" size="sm" onClick={() => void customFields.refetch()}>
-                  {t("people.error.retry")}
-                </Button>
-              </p>
-            )}
-          </>
+          <PeopleToolbar
+            query={search.q}
+            onQueryChange={list.changeQuery}
+            departments={departments.data?.departments ?? []}
+            colourById={departmentColourById}
+            department={search.department}
+            onDepartmentChange={(department) => writeSearch({ department, after: undefined }, true)}
+            customFieldsFailed={!listed && !customSort && !!customFields.error}
+            onRetryCustomFields={() => void customFields.refetch()}
+          />
         }
         notice={list.error ? errorNotice() : undefined}
         emptyState={

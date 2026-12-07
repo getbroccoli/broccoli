@@ -126,3 +126,30 @@ it("sends a custom field sort with its field ID and direction", () => {
     orderBy: { field: "CUSTOM_FIELD", customFieldId: "example.territory", direction: "DESC" },
   });
 });
+
+it("keeps the department a People URL narrows to", () => {
+  expect(peopleListSearch.parse({ department: "department-id" })).toEqual({
+    sort: "name",
+    dir: "asc",
+    department: "department-id",
+  });
+});
+
+it("drops an empty department", () => {
+  expect(peopleListSearch.parse({ department: "" })).toEqual({ sort: "name", dir: "asc" });
+});
+
+it("passes the department as a filter with the search text", () => {
+  const variables = toEmployeeListVariables({
+    q: "Avery",
+    sort: "name",
+    dir: "asc",
+    department: "department-id",
+  });
+
+  expect(variables).toEqual({
+    first: 50,
+    orderBy: { field: "NAME", direction: "ASC" },
+    filter: { search: "Avery", departmentId: "department-id" },
+  });
+});

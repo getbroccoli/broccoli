@@ -5,6 +5,15 @@ fragment EmployeeColumns_employee on Employee {
   lastName
   email
   jobTitle
+  department {
+    id
+    name
+  }
+  manager {
+    id
+    firstName
+    lastName
+  }
   startDate
   signInStatus {
     ...SignInStatus @unmask
