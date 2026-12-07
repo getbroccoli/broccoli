@@ -129,7 +129,10 @@ test("declining Slack authorization redirects with the cancelled error", async (
   expect(slack.requests).toEqual([]);
 });
 
-test("refresh returns the updated import and skipping completes setup", async ({ env, slack }) => {
+test("refresh returns the updated import and starting the demo is refused while it holds people", async ({
+  env,
+  slack,
+}) => {
   const { browser } = await env.signInAsOwner();
   await browser.graphql(SAVE_COMPANY);
   await connectAndReadSlack(browser);
@@ -156,13 +159,30 @@ test("refresh returns the updated import and skipping completes setup", async ({
     },
   });
 
-  const skipped = await browser.graphql("mutation { imports { startDemo { import { id } } } }");
+  const demo = await browser.graphql("mutation { imports { startDemo { import { id } } } }");
 
-  expect(await skipped.json()).toEqual({
-    data: { imports: { startDemo: { import: { id: "import" } } } },
+  expect(await demo.json()).toMatchObject({
+    data: null,
+    errors: [
+      {
+        message:
+          "Remove the people you added or finish reading the files before exploring the demo.",
+        extensions: { code: "CONFLICT" },
+      },
+    ],
   });
   const setup = await browser.graphql("query { setup { step } }");
-  expect(await setup.json()).toEqual({ data: { setup: { step: "DONE" } } });
+  expect(await setup.json()).toEqual({ data: { setup: { step: "IMPORT" } } });
+  const people = await browser.graphql(
+    "query { import { employees { edges { node { email { value } } } } } }",
+  );
+  expect(await people.json()).toEqual({
+    data: {
+      import: {
+        employees: { edges: [{ node: { email: { value: "avery@example.com" } } }] },
+      },
+    },
+  });
 });
 
 test("a malformed Slack response refuses refresh and preserves the imported employees", async ({
