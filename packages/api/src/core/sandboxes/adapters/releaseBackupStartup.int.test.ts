@@ -1,5 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
-import { type FileHandle, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import {
+  type FileHandle,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "@broccoli/sdk/db";
@@ -19,9 +27,17 @@ import {
 } from "#test/support";
 import { prepareSupervisedBuild } from "../app";
 import { activateRequestedRelease, moduleBuildsRepository } from "../db";
+import { syncBackupFolder } from "./releaseBackupFiles";
 import { createReleaseBackups } from "./releaseBackups";
 
-test.for(["full with a completed backup", "full without a backup", "dump error"] as const)(
+const orphanDump = "orphan dump before its completion record";
+
+test.for([
+  "full with a completed backup",
+  "full without a backup",
+  "dump error",
+  orphanDump,
+] as const)(
   "prepares the pending release when backup storage reports %s",
   async (scenario, { orm, databaseUrl }) => {
     const previous = await seedBuildApproval(orm, ["sha256:" + "b".repeat(64)], confirmedBuild(1n));
@@ -61,9 +77,18 @@ test.for(["full with a completed backup", "full without a backup", "dump error"]
         expect(await readFile(path)).toEqual(bytes);
       },
     });
-    const completed =
+    const folder = join(dir, "backups");
+    const archive = join(folder, `${releaseId}.dump`);
+    const existing =
       scenario === "full with a completed backup" ? await backups.publish(identity) : null;
-    hasSpace = scenario === "dump error";
+    if (scenario === orphanDump) {
+      await mkdir(folder, { mode: 0o700 });
+      await syncBackupFolder(dir);
+      await writeFile(archive, "orphaned release backup", { mode: 0o600, flush: true });
+      await syncBackupFolder(folder);
+      expect(await backups.read(identity)).toBeNull();
+    }
+    hasSpace = scenario === "dump error" || scenario === orphanDump;
     const owner = await acquireJobOwner(databaseUrl);
     onTestFinished(() => owner.close());
     const logger = createLogger("silent");
@@ -91,9 +116,9 @@ test.for(["full with a completed backup", "full without a backup", "dump error"]
              to_regclass('public.example_items') as items,
              to_regclass('public.example_requests') as requests`);
     expect(rows).toEqual([{ journal: null, items: null, requests: null }]);
-    const folder = join(dir, "backups");
-    expect(await backups.read(identity)).toEqual(completed);
-    if (scenario === "full with a completed backup") {
+    const completed = await backups.read(identity);
+    if (scenario === "full with a completed backup") expect(completed).toEqual(existing);
+    if (scenario === "full with a completed backup" || scenario === orphanDump) {
       expect(completed).toEqual({
         ...identity,
         formatVersion: 1,
@@ -115,8 +140,10 @@ test.for(["full with a completed backup", "full without a backup", "dump error"]
         activationOrder: 2n,
       });
       expect(dump).toHaveBeenCalledTimes(1);
+      expect(await readFile(archive)).toEqual(bytes);
       expect((await readdir(folder)).sort()).toEqual([`${releaseId}.dump`, `${releaseId}.json`]);
     } else {
+      expect(completed).toBeNull();
       expect(result).toEqual({ build: previous.build });
       expect(await builds.findApproval(pending.id)).toEqual({
         ...pending,
