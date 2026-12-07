@@ -290,8 +290,8 @@ type ImportsMutations {
   readSlack: ImportReadSlackPayload!
   "Leaves the import step of setup with the demo company instead of the import, which fills only an instance without employees; the import is deleted."
   startDemo: ImportMutationPayload!
-  "Completes the import step; the import employees that are not left out become employees, with the values and photos review shows, when setup completes, or right away when Approve completes it. The import is deleted then. Incomplete ones are not added. Approving again does nothing. Refused with a ConflictError while a file is being mapped, and when the import no longer has `version`, the `Import.version` the owner reviewed."
-  approve(version: String!): ImportApprovePayload!
+  "Completes the import step; the import employees that are not left out become employees, with the values and photos review shows, when setup completes, or right away when Approve completes it. The import is deleted then. Incomplete ones are not added. Approving again does nothing. Refused with a ConflictError while a file is being mapped, when the import no longer has `version`, the `Import.version` the owner reviewed, and when `onlyIf` is `WITHOUT_READY_PEOPLE` and the review has ready people."
+  approve(version: String!, onlyIf: ImportApprovalCondition): ImportApprovePayload!
   "Takes setup from the owner or ready step back to the import step, so the owner can change the review and approve again. Leaving a demo started instead of the import deletes its people. Does nothing at any other step."
   reopenReview: ImportMutationPayload!
   "Maps a failed file again, or has Broccoli's model map a file still waiting for the external agent's answers."
@@ -319,6 +319,12 @@ input ImportChooseEmployeeManagerInput {
   employeeIds: [ID!]!
   "An import employee; null for no manager."
   managerId: ID
+}
+
+"What Approve requires of the review beyond the version the owner saw."
+enum ImportApprovalCondition {
+  "Approve only when the review has no ready people."
+  WITHOUT_READY_PEOPLE
 }
 
 "The import after `chooseEmployeeManager`, or why the choice was refused."

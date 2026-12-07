@@ -183,17 +183,17 @@ enum SetupInviteAudience {
 input SetupCompleteInput {
   "The import employee the owner is; their user is linked to the employee it becomes. None links nobody."
   ownerEmployeeKey: ID
-  "The owner's name; required when the approved import has no people, to add them as the first employee."
+  "The owner's name, used when the approved import has no people; a blank part falls back to their user's name or email."
   ownerName: SetupOwnerNameInput
   inviteAudience: SetupInviteAudience = ONLY_ADMINS
   "Goes into every invite; plain text, up to 1,000 characters."
   inviteNote: String
 }
 
-"The owner's name, each part 1 to 100 characters."
+"The owner's name; each part is optional, up to 100 characters, and blank counts as not given."
 input SetupOwnerNameInput {
-  firstName: String!
-  lastName: String!
+  firstName: String
+  lastName: String
 }
 
 "An invite setup sent."

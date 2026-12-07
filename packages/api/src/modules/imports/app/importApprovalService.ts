@@ -17,7 +17,13 @@ import {
   parseNewEmployee,
 } from "../../employees";
 import { lockImport } from "../db";
-import { isReading, setupInvitees, toNewEmployeeInput } from "../domain";
+import {
+  type ImportApprovalCondition,
+  isReading,
+  ownerNameFrom,
+  setupInvitees,
+  toNewEmployeeInput,
+} from "../domain";
 import { type ImportReview, readImportReview } from "./importReview";
 import { requireImportAccess } from "./requireImportAccess";
 
@@ -48,10 +54,14 @@ export interface SetupPart {
 /** The owner's approval of the reviewed import, the people it adds, and reopening the review. */
 export interface ImportApprovalService {
   /**
-   * Approves the import; the last setup step adds its people (`addApprovedPeople`). Refused while a file is being mapped, and when
-   * the import no longer matches `version`, the `version` of `reads.readReview` the owner reviewed.
+   * Approves the import; the last setup step adds its people (`addApprovedPeople`). Refused while a file is being mapped, when
+   * the import no longer matches `version`, the `version` of `reads.readReview` the owner reviewed, and under `onlyIf`'s condition.
    */
-  approveImport: (ctx: SecurityContext, version: string) => Promise<void>;
+  approveImport: (
+    ctx: SecurityContext,
+    version: string,
+    onlyIf?: ImportApprovalCondition | null,
+  ) => Promise<void>;
   /**
    * Turns the ready import employees that are not left out into employees, with the values, photo
    * and manager review shows, joining `tx`, in which the caller completes setup; links the owner's
@@ -81,7 +91,7 @@ export function createImportApprovalService({
   deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
 }): ImportApprovalService {
   return {
-    async approveImport(ctx, version) {
+    async approveImport(ctx, version, onlyIf) {
       requireImportAccess(ctx);
       let peopleCount = 0;
       try {
@@ -100,6 +110,9 @@ export function createImportApprovalService({
             throw new ApplicationError("CONFLICT", "Your people changed while you were reviewing.");
           }
           peopleCount = review.readyEmployees.length;
+          if (onlyIf === "WITHOUT_READY_PEOPLE" && peopleCount > 0) {
+            throw new ApplicationError("CONFLICT", "Your import has people to review.");
+          }
           return true;
         });
         logger.info(
@@ -205,8 +218,9 @@ async function addApprovedPeople(
 
 /**
  * Adds the setup owner as the company's only employee when the approved import has no ready
- * people, on the default terms, with the name they gave and the owner's user; applying the
- * modules' choices after them puts them in the choices' terms, such as their allowance.
+ * people, on the default terms, named from what they gave, their user's name or their email,
+ * and linked to the owner's user; applying the modules' choices after them puts them in the
+ * choices' terms, such as their allowance.
  */
 async function addOwnerAsEmployee(
   invites: SetupInvites,
@@ -215,7 +229,8 @@ async function addOwnerAsEmployee(
   finish: SetupFinish,
   applyChoices: readonly ((ctx: SecurityContext, tx: Tx) => Promise<void>)[],
 ): Promise<SetupInvite[]> {
-  const owner = parseOwner(finish);
+  const ownerUser = (await owners.readOwner(tx))!;
+  const owner = parseOwner(finish, ownerUser.name);
   const { idsByEmail, ...counts } = await employeeSetup.createImportedEmployees(
     ctx,
     tx,
@@ -223,7 +238,10 @@ async function addOwnerAsEmployee(
     { kind: "ADDED_AS_OWNER_AT_SETUP" },
   );
   const ownerEmployeeId = idsByEmail.get(owner.email) ?? null;
-  await owners.setUserName(ctx, tx, finish.ownerUserId, `${owner.firstName} ${owner.lastName}`);
+  // An owner who signed up without a name gets the employee's.
+  if (!ownerUser.name.trim()) {
+    await owners.setUserName(ctx, tx, finish.ownerUserId, `${owner.firstName} ${owner.lastName}`);
+  }
   for (const apply of applyChoices) await apply(ctx, tx);
   const sent = await sendInvites(invites, ctx, tx, finish, []);
   tx.publish("imports.people_added", {
@@ -235,14 +253,10 @@ async function addOwnerAsEmployee(
   return sent;
 }
 
-/** The owner's employee, named on the last setup page; refused without a name. */
-function parseOwner(finish: SetupFinish) {
-  if (!finish.ownerName) {
-    throw invalidInput([{ field: "ownerName", code: "required" }]);
-  }
+/** The owner's employee, named from what they gave, their user's name or their email. */
+function parseOwner(finish: SetupFinish, userName: string) {
   return parseNewEmployee({
-    firstName: finish.ownerName.firstName,
-    lastName: finish.ownerName.lastName,
+    ...ownerNameFrom({ given: finish.ownerName, userName, email: finish.ownerEmail }),
     email: finish.ownerEmail,
   });
 }

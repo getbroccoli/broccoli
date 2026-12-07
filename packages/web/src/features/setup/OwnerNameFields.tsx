@@ -25,7 +25,7 @@ export function OwnerNameFields({ value, onChange, readOnly }: Props) {
           maxLength={OWNER_NAME_MAX_LENGTH}
           readOnly={readOnly}
           className="h-12 rounded-xl bg-muted/30 px-4"
-          value={value.firstName}
+          value={value.firstName ?? ""}
           onChange={(event) => onChange({ ...value, firstName: event.target.value })}
         />
       </div>
@@ -38,7 +38,7 @@ export function OwnerNameFields({ value, onChange, readOnly }: Props) {
           maxLength={OWNER_NAME_MAX_LENGTH}
           readOnly={readOnly}
           className="h-12 rounded-xl bg-muted/30 px-4"
-          value={value.lastName}
+          value={value.lastName ?? ""}
           onChange={(event) => onChange({ ...value, lastName: event.target.value })}
         />
       </div>

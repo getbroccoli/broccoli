@@ -9,9 +9,9 @@ export interface SetupChoices {
   ownerEmployeeKey: string | null;
   /**
    * The name the owner gave to become the first employee when the approved import has no people;
-   * null otherwise, as when they are already one of the import's people.
+   * null or a blank part means they gave none, and their user's name or email names them.
    */
-  ownerName: { firstName: string; lastName: string } | null;
+  ownerName: { firstName?: string | null; lastName?: string | null } | null;
   inviteAudience: SetupInviteAudience;
   inviteNote: string | null;
   /** Each module's choice from its own setup page, by the key the module reads, as sent. */

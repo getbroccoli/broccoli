@@ -112,8 +112,8 @@ export function ApprovedPeopleSummary({ showEmpty = false, ownerName }: Props) {
 
 /** The owner alone in the ring, their initials appearing as they type them. */
 function ownerSeat(name: SetupOwnerNameInput) {
-  const firstName = name.firstName.trim();
-  const lastName = name.lastName.trim();
+  const firstName = (name.firstName ?? "").trim();
+  const lastName = (name.lastName ?? "").trim();
   return (
     <span className="absolute top-1/2 left-1/2 -mt-[22px] -ml-[22px]" style={seatStyle(0, 1)}>
       <span className="block motion-safe:animate-[ring-turn_90s_linear_1.2s_infinite_reverse]">

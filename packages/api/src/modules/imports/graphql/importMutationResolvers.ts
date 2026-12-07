@@ -18,9 +18,9 @@ export function importMutationResolvers(services: ImportServices): Resolvers["Im
       mutationPayload<ResolversTypes["ImportMutationPayload"]>(() =>
         thenImportPayload(services.startDemo(context.getActor())),
       ),
-    approve: (_parent, { version }, context) =>
+    approve: (_parent, { version, onlyIf }, context) =>
       mutationPayload<ResolversTypes["ImportApprovePayload"]>(
-        () => thenImportPayload(services.approveImport(context.getActor(), version)),
+        () => thenImportPayload(services.approveImport(context.getActor(), version, onlyIf)),
         ["CONFLICT"],
       ),
     reopenReview: (_parent, _args, context) =>

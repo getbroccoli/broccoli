@@ -54,8 +54,8 @@ const setupBody = credentialsBody
     ownerEmployeeKey: z.string().nullish(),
     ownerName: z
       .object({
-        firstName: z.string().trim().min(1).max(100),
-        lastName: z.string().trim().min(1).max(100),
+        firstName: z.string().trim().max(100).optional(),
+        lastName: z.string().trim().max(100).optional(),
       })
       .nullish(),
     inviteAudience: z.enum(SETUP_INVITE_AUDIENCES).optional(),

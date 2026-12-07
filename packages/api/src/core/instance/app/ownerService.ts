@@ -23,8 +23,8 @@ export interface OwnerUser {
 
 /** The instance's owner, claimed once; claiming publishes `instance.owner_claimed`. */
 export interface OwnerService {
-  /** The owner's id and sign-in email, or null before an owner exists. Trusted read: no `ctx`. */
-  readOwner: (db: Orm | Tx) => Promise<{ userId: string; email: string } | null>;
+  /** The owner's id, sign-in email and display name, or null before an owner exists. Trusted read: no `ctx`. */
+  readOwner: (db: Orm | Tx) => Promise<{ userId: string; email: string; name: string } | null>;
   /** Sets the owner user's display name, such as the name setup gives its first employee. */
   setUserName: (ctx: SecurityContext, tx: Tx, userId: string, name: string) => Promise<void>;
   /**
