@@ -19,6 +19,9 @@ type Props = {
 
 const NODE_TYPES = { orgChartCard: OrgChartCard } satisfies NodeTypes;
 
+/** Fit shows the opening set on a narrow screen, below React Flow's 0.5 default minimum. */
+const MIN_ZOOM = 0.1;
+
 /** The chart's canvas: the visible branches, laid out once per shown set, with pan and zoom only. */
 export function OrgChartCanvas({ tree, peopleById, openIds, onToggle, onFollow }: Props) {
   const shownIds = visibleIds(tree, openIds);
@@ -41,7 +44,8 @@ export function OrgChartCanvas({ tree, peopleById, openIds, onToggle, onFollow }
       edges={graph.edges}
       nodeTypes={NODE_TYPES}
       fitView
-      fitViewOptions={{ padding: 0.2 }}
+      fitViewOptions={{ padding: 0.2, minZoom: MIN_ZOOM }}
+      minZoom={MIN_ZOOM}
       nodesDraggable={false}
       nodesConnectable={false}
       elementsSelectable={false}
@@ -73,6 +77,8 @@ function buildGraph(
         id,
         type: "orgChartCard",
         position: positions.get(id) ?? { x: 0, y: 0 },
+        // React Flow drops pointer events on a locked node, which would swallow the card's controls.
+        style: { pointerEvents: "all" },
         data: {
           person,
           reportCount: tree.childIds.get(id)?.length ?? 0,

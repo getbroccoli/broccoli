@@ -17,6 +17,9 @@ export type OrgChartPeopleLoad = {
 /** The largest page the employees connection takes, so a large company pages rather than stalls. */
 const CHART_PAGE_SIZE = 10000;
 
+/** Keeps each chart run separate, so a new open or Retry never joins an earlier request. */
+const CHART_QUERY_CONTEXT = { queryDeduplication: false };
+
 type LoadStatus = OrgChartPeopleLoad["status"];
 
 /** A run number in a ref, moved on by a retry or a close so an earlier run's page changes nothing. */
@@ -33,6 +36,7 @@ export function useOrgChartPeople(): OrgChartPeopleLoad {
   const { data, error, fetchMore, refetch } = useQuery(OrgChartPeopleDocument, {
     variables: { first: CHART_PAGE_SIZE },
     fetchPolicy: "network-only",
+    context: CHART_QUERY_CONTEXT,
   });
   const generationRef = useRef(0);
   const started = useRef(false);
@@ -41,6 +45,7 @@ export function useOrgChartPeople(): OrgChartPeopleLoad {
     (after, run) =>
       fetchMore({
         variables: { after },
+        context: CHART_QUERY_CONTEXT,
         updateQuery: (current, { fetchMoreResult }) =>
           run === generationRef.current && fetchMoreResult
             ? appendPage(current, fetchMoreResult)
