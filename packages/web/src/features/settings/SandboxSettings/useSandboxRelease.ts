@@ -28,7 +28,7 @@ export function useSandboxRelease(
     },
   });
   const status = useReleaseReadback(latest, submitted);
-  useReleaseCompletion(status.confirmed, submitted, () =>
+  useReleaseCompletion(status.confirmed, () =>
     refreshApprovals().then(() =>
       setSubmitted((current) => (current === submitted ? null : current)),
     ),
@@ -107,7 +107,6 @@ function useReleaseReadback(
 
 function useReleaseCompletion(
   readback: Readback | undefined,
-  submitted: Submission | null,
   refreshApprovals: () => Promise<unknown>,
 ) {
   const completed = useRef<string | null>(null);
@@ -115,12 +114,12 @@ function useReleaseCompletion(
     const attempt = readback?.releaseAttempt;
     if (!attempt || isPending(attempt) || completed.current === attempt.id) return;
     completed.current = attempt.id;
-    if (submitted?.approvedBuildId === attempt.approval.id && readyBuild(readback, attempt)) {
+    if (readyBuild(readback, attempt)) {
       window.location.reload();
     } else {
       void refreshApprovals().catch(() => undefined);
     }
-  }, [readback, submitted, refreshApprovals]);
+  }, [readback, refreshApprovals]);
 }
 
 function isPending(

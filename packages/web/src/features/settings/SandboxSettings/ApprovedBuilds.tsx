@@ -16,7 +16,9 @@ import { useSandboxRelease } from "./useSandboxRelease";
 
 type ReleaseChoice = SandboxApprovalsQuery["sandboxes"]["approvedBuilds"]["edges"][number]["node"];
 
-export function ApprovedBuilds({ liveBuild }: { liveBuild?: SandboxBuildContentsFragment }) {
+type Props = { liveBuild?: SandboxBuildContentsFragment };
+
+export function ApprovedBuilds({ liveBuild }: Props) {
   const { data, error, loading, refetch, fetchMore } = useQuery(SandboxApprovalsDocument, {
     fetchPolicy: "cache-and-network",
     nextFetchPolicy: "cache-first",
@@ -69,7 +71,7 @@ export function ApprovedBuilds({ liveBuild }: { liveBuild?: SandboxBuildContents
       ) : null}
       {approvals?.edges.map(({ node }) => {
         const label = buildText(node.build.release, node.build.packages);
-        const available = !error && node.canRelease && Boolean(liveBuild) && !release.busy;
+        const available = !error && node.canRelease && Boolean(liveBuild);
         return (
           <div
             key={node.id}
@@ -77,7 +79,9 @@ export function ApprovedBuilds({ liveBuild }: { liveBuild?: SandboxBuildContents
           >
             <details className="min-w-0 flex-1">
               <summary className="cursor-pointer text-sm font-medium wrap-anywhere">
-                {available ? t("sandboxes.releaseRequest.ready", { build: label }) : label}
+                {available && !release.busy
+                  ? t("sandboxes.releaseRequest.ready", { build: label })
+                  : label}
               </summary>
               <p className="my-2 text-sm text-muted-foreground wrap-anywhere">
                 {t("sandboxes.approval.approvedTested", {
@@ -92,6 +96,7 @@ export function ApprovedBuilds({ liveBuild }: { liveBuild?: SandboxBuildContents
               <Button
                 type="button"
                 variant="outline"
+                disabled={release.busy}
                 onClick={(event) => {
                   releaseTrigger.current = event.currentTarget;
                   release.reset();
@@ -142,7 +147,9 @@ export function ApprovedBuilds({ liveBuild }: { liveBuild?: SandboxBuildContents
   );
 }
 
-function ReleaseStatus({ release }: { release: ReturnType<typeof useSandboxRelease> }) {
+type ReleaseStatusProps = { release: ReturnType<typeof useSandboxRelease> };
+
+function ReleaseStatus({ release }: ReleaseStatusProps) {
   const { attempt } = release;
   return (
     <>
@@ -153,7 +160,11 @@ function ReleaseStatus({ release }: { release: ReturnType<typeof useSandboxRelea
               build: buildText(attempt.approval.build.release, attempt.approval.build.packages),
             })}
           </p>
-          <p className="mt-1 text-sm">{t(`sandboxes.releaseRequest.phase.${attempt.phase}`)}</p>
+          <p className="mt-1 text-sm">
+            {attempt.refusal
+              ? t(`sandboxes.releaseRequest.refusal.${attempt.refusal}`)
+              : t(`sandboxes.releaseRequest.phase.${attempt.phase}`)}
+          </p>
           <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">
             {attempt.phase === "RELEASED" && attempt.releasedAt
               ? t("sandboxes.releaseRequest.released", {

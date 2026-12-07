@@ -304,6 +304,7 @@ mutation OpenSandbox($id: ID!) {
 fragment SandboxBuildReleaseAttempt on SandboxBuildReleaseAttempt {
   id
   phase
+  refusal
   requestedBy
   requestedAt
   releasedAt

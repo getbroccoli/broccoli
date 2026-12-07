@@ -9,6 +9,16 @@ import { t } from "@/i18n";
 import { ConfirmSandboxDialog } from "./ConfirmSandboxDialog";
 import { buildText, formatReleaseTime } from "./sandboxText";
 
+type Props = {
+  approval: ApprovedSandboxBuildFragment;
+  liveBuild: SandboxBuildContentsFragment;
+  returnFocus: RefObject<HTMLElement | null>;
+  pending: boolean;
+  error?: string;
+  onClose: () => void;
+  onConfirm: () => Promise<boolean>;
+};
+
 export function ReleaseBuildDialog({
   approval,
   liveBuild,
@@ -17,15 +27,7 @@ export function ReleaseBuildDialog({
   error,
   onClose,
   onConfirm,
-}: {
-  approval: ApprovedSandboxBuildFragment;
-  liveBuild: SandboxBuildContentsFragment;
-  returnFocus: RefObject<HTMLElement | null>;
-  pending: boolean;
-  error?: string;
-  onClose: () => void;
-  onConfirm: () => Promise<boolean>;
-}) {
+}: Props) {
   const livePackages = new Map(liveBuild.packages.map((pkg) => [pkg.module, pkg.digest]));
   const changes = approval.build.packages.filter(
     ({ module, digest }) => livePackages.get(module) !== digest,

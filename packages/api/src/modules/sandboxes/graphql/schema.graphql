@@ -98,11 +98,18 @@ enum SandboxBuildReleasePhase {
   RELEASE_FAILED
 }
 
+enum SandboxBuildReleaseRefusal {
+  BACKUP_SPACE
+  LIVE_BUILD_CHANGED
+}
+
 "A persisted attempt to release an approved build."
 type SandboxBuildReleaseAttempt {
   id: ID!
   approval: ApprovedSandboxBuild!
   phase: SandboxBuildReleasePhase!
+  "An owner-facing reason when the release was refused before activation."
+  refusal: SandboxBuildReleaseRefusal
   requestedBy: String!
   requestedAt: DateTime!
   releasedAt: DateTime

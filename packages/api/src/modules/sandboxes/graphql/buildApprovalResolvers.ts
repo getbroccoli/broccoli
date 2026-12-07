@@ -146,10 +146,16 @@ function releaseAttemptOf(approval: ModuleBuild | null) {
   ) {
     return null;
   }
+  const { failure, phase } = approval;
+  const refusal =
+    phase === "RELEASE_REFUSED" && (failure === "BACKUP_SPACE" || failure === "LIVE_BUILD_CHANGED")
+      ? failure
+      : null;
   return {
     id: approval.releaseId,
     approval,
-    phase: approval.phase,
+    phase,
+    refusal,
     requestedBy: approval.releaseRequestedBy,
     requestedAt: approval.releaseRequestedAt,
     releasedAt: approval.releasedAt,

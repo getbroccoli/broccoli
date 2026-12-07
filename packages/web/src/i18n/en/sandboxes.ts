@@ -100,7 +100,7 @@ export const sandboxesEn = {
   "sandboxes.approval.changed":
     "The sandbox run changed or ended. Review the current run or start a new sandbox test.",
   "sandboxes.approval.refreshFailed": "Couldn't refresh this sandbox. Try again before approving.",
-  "sandboxes.approval.approvedTested": "Approved by {who} {when} · ran in {sandbox}",
+  "sandboxes.approval.approvedTested": "Approved by {who} {when} · tested in {sandbox}",
   "sandboxes.approval.more": "Show more approvals",
   "sandboxes.liveRunsBuild": "Live runs {build}.",
   "sandboxes.releaseRequest.action": "Release",
@@ -126,9 +126,12 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.phase.RELEASED": "Released",
   "sandboxes.releaseRequest.phase.RELEASE_REFUSED": "Release refused before live changed.",
   "sandboxes.releaseRequest.phase.RELEASE_FAILED": "Release failed.",
+  "sandboxes.releaseRequest.refusal.BACKUP_SPACE": "Not enough space to back up live’s database.",
+  "sandboxes.releaseRequest.refusal.LIVE_BUILD_CHANGED":
+    "Live’s build has changed. Run and approve the build again.",
   "sandboxes.releaseRequest.checking": "Checking whether live received the release request.",
   "sandboxes.releaseRequest.statusUnavailable": "Release status is temporarily unavailable.",
-  "sandboxes.releaseRequest.statusMissing": "No release request is visible for this approval.",
+  "sandboxes.releaseRequest.statusMissing": "No new release request is visible for this approval.",
   "sandboxes.releaseRequest.checkStatus": "Check release status",
   "sandboxes.confirm.cancel": "Cancel",
 } as const;
