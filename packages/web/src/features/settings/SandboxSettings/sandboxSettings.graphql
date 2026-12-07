@@ -46,7 +46,6 @@ query SandboxApprovals($after: String) {
   sandboxes {
     approvedBuilds(first: 20, after: $after) {
       edges {
-        cursor
         node {
           ...ApprovedSandboxBuild @unmask
         }
@@ -119,7 +118,9 @@ mutation ApproveSandboxBuild($input: SandboxBuildApproveInput!) {
   sandboxes {
     approveBuild(input: $input) {
       approvedSandboxBuild {
-        id
+        ...ApprovedSandboxBuild @unmask
+        testedInRun
+        buildDigest
       }
       error {
         __typename

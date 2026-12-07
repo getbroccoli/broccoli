@@ -1,0 +1,142 @@
+import { expect, it } from "vitest";
+
+import { SandboxApprovalsDocument, StoredSandboxDocument } from "@/__generated__/graphql";
+import { createApolloClient } from "@/apollo";
+
+import { rememberSandboxApproval } from "./cache";
+
+const input = { sandboxId: "sandbox-1", runId: "run-1", buildDigest: "sha256:" + "1".repeat(64) };
+const build = {
+  __typename: "SandboxBuildContents" as const,
+  release: "1.0",
+  releaseIdentity: "sha256:" + "2".repeat(64),
+  packages: [
+    {
+      __typename: "SandboxBuildPackage" as const,
+      module: "acme.example",
+      version: "0.1.0",
+      digest: "sha256:" + "3".repeat(64),
+    },
+  ],
+};
+const approval = {
+  __typename: "ApprovedSandboxBuild" as const,
+  id: "00000000-0000-4000-8000-000000000001",
+  sandboxName: "Example sandbox",
+  approvedBy: "Owner",
+  approvedAt: "2026-12-07T12:00:00.000Z",
+  build,
+};
+const result = { ...approval, testedInRun: input.runId, buildDigest: input.buildDigest };
+const detail = { query: StoredSandboxDocument, variables: { id: input.sandboxId } };
+const history = { query: SandboxApprovalsDocument };
+
+it("stores the approval on the reviewed run and preserves loaded history on an identical retry", () => {
+  const cache = loadedCache();
+  const previous = cache.readQuery(history)!.sandboxes.approvedBuilds;
+  rememberSandboxApproval(cache, input, result);
+
+  expect(cache.readQuery(detail)?.storedSandbox?.buildApproval?.approval?.id).toBe(approval.id);
+  const updated = cache.readQuery(history)!.sandboxes.approvedBuilds;
+  expect(updated.edges[0]?.node).toMatchObject(approval);
+  expect(updated.edges.slice(1)).toEqual(previous.edges);
+  expect(updated.pageInfo).toEqual(previous.pageInfo);
+
+  rememberSandboxApproval(cache, input, result);
+  expect(cache.readQuery(history)!.sandboxes.approvedBuilds).toEqual(updated);
+  expect(cache.readQuery(detail)?.storedSandbox?.buildApproval?.approval?.id).toBe(approval.id);
+});
+
+it.each([
+  { change: "the overview replaces the run", runId: "run-2", digest: input.buildDigest },
+  { change: "the review digest changes", runId: input.runId, digest: "sha256:" + "4".repeat(64) },
+])("keeps a late approval in history only when $change", ({ runId, digest }) => {
+  const cache = loadedCache(runId, digest);
+  const before = cache.readQuery(detail);
+  expect(before?.storedSandbox).toMatchObject({
+    run: { id: runId },
+    buildApproval: { runId: input.runId, buildDigest: digest, approval: null },
+  });
+
+  rememberSandboxApproval(cache, input, result);
+
+  expect(cache.readQuery(detail)).toEqual(before);
+  expect(cache.readQuery(history)?.sandboxes.approvedBuilds.edges[0]?.node.id).toBe(approval.id);
+});
+
+it("places delayed approvals in server order and leaves older pages for the server cursor", () => {
+  const cache = loadedCache();
+  const previous = cache.readQuery(history)!.sandboxes.approvedBuilds;
+  const [first, ...tail] = previous.edges;
+  // At equal times approval IDs sort descending, so this result belongs after the first edge.
+  const delayed = { ...result, approvedAt: first!.node.approvedAt };
+  rememberSandboxApproval(cache, input, delayed);
+  const updated = cache.readQuery(history)!.sandboxes.approvedBuilds;
+  expect(updated.edges.map(({ node }) => node.id)).toEqual([
+    first!.node.id,
+    delayed.id,
+    ...tail.map(({ node }) => node.id),
+  ]);
+  const older = {
+    ...result,
+    testedInRun: "older-run",
+    id: "00000000-0000-4000-8000-000000000002",
+    approvedAt: "2025-01-01T00:00:00.000Z",
+  };
+  rememberSandboxApproval(cache, { ...input, runId: older.testedInRun }, older);
+  expect(cache.readQuery(history)!.sandboxes.approvedBuilds).toEqual({
+    ...updated,
+    pageInfo: previous.pageInfo,
+  });
+});
+
+function loadedCache(runId = input.runId, buildDigest = input.buildDigest) {
+  const cache = createApolloClient({ onUnauthenticated: () => {}, moduleCaches: [] }).cache;
+  const sandbox = {
+    __typename: "StoredSandbox",
+    id: input.sandboxId,
+    name: approval.sandboxName,
+    slot: "AGENT" as const,
+    startingData: "DEMO_DATA" as const,
+    release: build.release,
+    releaseIdentity: build.releaseIdentity,
+    packages: build.packages,
+    createdBy: "Owner",
+    createdByAgent: true,
+    lastUsedAt: approval.approvedAt,
+    run: { __typename: "SandboxRun", id: runId, state: "READY" as const, endReason: null },
+    buildApproval: {
+      __typename: "SandboxBuildApproval",
+      runId: input.runId,
+      buildDigest,
+      build,
+      startedByAgent: true,
+      refusal: null,
+      approval: null,
+    },
+  };
+  // eslint-disable-next-line no-restricted-properties -- Seed the cache as if the detail query had returned.
+  cache.writeQuery({ ...detail, data: { storedSandbox: sandbox } });
+
+  // More than the 20 rows returned by the first page of SandboxApprovals.
+  const edges = Array.from({ length: 21 }, (_, i) => ({
+    __typename: "ApprovedSandboxBuildEdge",
+    cursor: `cursor-${i}`,
+    node: {
+      ...approval,
+      id: `00000000-0000-4000-8000-${String(10 + i).padStart(12, "0")}`,
+      approvedAt: new Date(Date.UTC(2026, 10, 30 - i)).toISOString(),
+    },
+  }));
+  const sandboxes = {
+    __typename: "SandboxesOverview",
+    approvedBuilds: {
+      __typename: "ApprovedSandboxBuildConnection",
+      edges,
+      pageInfo: { __typename: "PageInfo", endCursor: edges[20]!.cursor, hasNextPage: true },
+    },
+  };
+  // eslint-disable-next-line no-restricted-properties -- Seed the already-loaded history pages.
+  cache.writeQuery({ ...history, data: { sandboxes } });
+  return cache;
+}

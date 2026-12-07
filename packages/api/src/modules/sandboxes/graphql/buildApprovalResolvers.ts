@@ -3,7 +3,12 @@ import { ApplicationError } from "@broccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
 
 import { perRequest, type ResolversTypes } from "../../../core/graphql";
-import { type BuildApprovals, type ModuleBuild, type SandboxBuild } from "../../../core/sandboxes";
+import {
+  type BuildApprovals,
+  type ModuleBuild,
+  type SandboxBuild,
+  type SandboxRunState,
+} from "../../../core/sandboxes";
 
 const REFUSALS = ["CONFLICT", "NOT_FOUND", "UNAVAILABLE"] as const;
 
@@ -45,21 +50,22 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
     },
     StoredSandbox: {
       buildApproval: async (
-        { id, run }: { id: string; run?: { id: string } | null },
+        { id, run }: { id: string; run?: { id: string; state: SandboxRunState } | null },
         _args: unknown,
         context: GraphqlContext,
       ) => {
-        const value = await service().approvalForSandbox(context.getActor(), id, run?.id ?? null);
-        return (
-          value && {
-            runId: value.run.id,
-            build: value.run.build,
-            buildDigest: value.run.buildDigest,
-            startedByAgent: value.run.viaAgentConnection !== null,
-            refusal: value.refusal,
-            approval: value.approval,
-          }
-        );
+        const runId = run?.state === "PREPARING" ? null : (run?.id ?? null);
+        const value = await service().approvalForSandbox(context.getActor(), id, runId);
+        // Reclaim can return a previously approved run to RELEASING.
+        if (!value || (value.run.state === "RELEASING" && !value.approval)) return null;
+        return {
+          runId: value.run.id,
+          build: value.run.build,
+          buildDigest: value.run.buildDigest,
+          startedByAgent: value.run.viaAgentConnection !== null,
+          refusal: value.refusal,
+          approval: value.approval,
+        };
       },
     },
     SandboxBuildContents: {

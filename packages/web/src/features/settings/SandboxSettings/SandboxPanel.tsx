@@ -7,10 +7,6 @@ import { t } from "@/i18n";
 
 import { PanelCloseButton } from "./PanelCloseButton";
 import { SandboxDetails } from "./SandboxDetails";
-import { sandboxState } from "./sandboxText";
-
-/** How often the panel reloads while its sandbox starts. */
-const POLL_MS = 2_000;
 
 type Props = {
   sandboxId: string;
@@ -19,31 +15,27 @@ type Props = {
 
 /** One sandbox over the list: its build, and Open and Stop while it runs. */
 export function SandboxPanel({ sandboxId, onClose }: Props) {
-  const { data, error, loading, refetch, startPolling, stopPolling } = useQuery(
-    StoredSandboxDocument,
-    { variables: { id: sandboxId }, fetchPolicy: "cache-and-network" },
-  );
+  const { data, error, loading, refetch } = useQuery(StoredSandboxDocument, {
+    variables: { id: sandboxId },
+    fetchPolicy: "cache-and-network",
+  });
   const sandbox = data?.storedSandbox;
-  const starting = sandbox ? sandboxState(sandbox.run) === "starting" : false;
   const observedRun = useRef<{ id: string; state: string } | null>(null);
   const runId = sandbox?.run?.id;
   const runState = sandbox?.run?.state;
+  const needsApproval = Boolean(
+    sandbox?.releaseIdentity &&
+    (runState === "READY" || runState === "ENDED" || runState === "FAILED") &&
+    sandbox.buildApproval?.runId !== runId,
+  );
   useEffect(() => {
+    if (loading) return;
     const previous = observedRun.current;
     observedRun.current = runId && runState ? { id: runId, state: runState } : null;
-    if (
-      runState === "READY" &&
-      previous &&
-      (previous.id !== runId || previous.state !== runState)
-    ) {
+    if (needsApproval && previous && (previous.id !== runId || previous.state !== runState)) {
       void refetch().catch(() => {});
     }
-  }, [refetch, runId, runState]);
-  useEffect(() => {
-    if (!starting) return;
-    startPolling(POLL_MS);
-    return stopPolling;
-  }, [starting, startPolling, stopPolling]);
+  }, [loading, needsApproval, refetch, runId, runState]);
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
