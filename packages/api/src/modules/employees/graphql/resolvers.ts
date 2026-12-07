@@ -183,14 +183,14 @@ export function createResolvers(
         ),
       createDepartment: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["DepartmentCreatePayload"]>(async () => {
-          const { id } = await services.createDepartment(context.getActor(), input);
-          return { department: await loaders(context).department.load(id) };
+          const created = await services.createDepartment(context.getActor(), input);
+          return { department: { ...created, peopleCount: 0 } };
         }, ["INVALID_INPUT"]),
       updateDepartment: (_parent, { input }, context) =>
-        mutationPayload<ResolversTypes["DepartmentUpdatePayload"]>(async () => {
-          const { id } = await services.updateDepartment(context.getActor(), input);
-          return { department: await loaders(context).department.load(id) };
-        }, ["INVALID_INPUT", "NOT_FOUND"]),
+        mutationPayload<ResolversTypes["DepartmentUpdatePayload"]>(
+          async () => ({ department: await services.updateDepartment(context.getActor(), input) }),
+          ["INVALID_INPUT", "NOT_FOUND"],
+        ),
       deleteDepartment: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["DepartmentDeletePayload"]>(
           () => services.deleteDepartment(context.getActor(), input),

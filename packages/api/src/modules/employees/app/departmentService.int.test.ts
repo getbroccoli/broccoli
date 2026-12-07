@@ -49,8 +49,8 @@ test("renames a department without changing its id", async ({ orm, seed }) => {
     name: "  Platform  ",
   });
 
-  expect(renamed).toEqual({ id: department.id, name: "Platform" });
-  expect(await departments.listDepartments(OWNER)).toEqual([{ ...renamed, peopleCount: 0 }]);
+  expect(renamed).toEqual({ id: department.id, name: "Platform", peopleCount: 0 });
+  expect(await departments.listDepartments(OWNER)).toEqual([renamed]);
 });
 
 test("allows a department's own name in another case", async ({ orm, seed }) => {
@@ -64,7 +64,19 @@ test("allows a department's own name in another case", async ({ orm, seed }) => 
   ).toEqual({
     id: department.id,
     name: "Engineering",
+    peopleCount: 0,
   });
+});
+
+test("returns the people count of a renamed department", async ({ orm, seed }) => {
+  const department = await seed.department("Engineering");
+  await seed.employee({ departmentId: department.id });
+  await seed.employee({ departmentId: department.id });
+  const departments = employeeServices(orm);
+
+  expect(
+    await departments.updateDepartment(ADMIN, { id: department.id, name: "Platform" }),
+  ).toEqual({ id: department.id, name: "Platform", peopleCount: 2 });
 });
 
 test("refuses renaming a department to another department's name", async ({ orm, seed }) => {

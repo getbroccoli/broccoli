@@ -19,11 +19,14 @@ export interface DepartmentService {
   listDepartments: (ctx: SecurityContext) => Promise<DepartmentWithPeopleCount[]>;
   /** Adds a department; refuses a name another department has, ignoring case. Admins only. */
   createDepartment: (ctx: SecurityContext, input: { name: string }) => Promise<Department>;
-  /** Renames a department; a name another department has, ignoring case, is refused. Admins only. */
+  /**
+   * Renames a department and returns the row this call wrote with how many people are in it; a name
+   * another department has, ignoring case, is refused. Admins only.
+   */
   updateDepartment: (
     ctx: SecurityContext,
     input: { id: string; name?: string | null },
-  ) => Promise<Department>;
+  ) => Promise<DepartmentWithPeopleCount>;
   /** Deletes a department nobody is in; refuses one someone is in with CONFLICT. Admins only. */
   deleteDepartment: (
     ctx: SecurityContext,
@@ -72,7 +75,7 @@ export function createDepartmentService({
       if (changes.name !== undefined) {
         logger.info({ departmentId: id }, "Renamed a department");
       }
-      return { id, name: changes.name ?? before.name };
+      return { id, name: changes.name ?? before.name, peopleCount: before.peopleCount };
     },
     async deleteDepartment(ctx, input) {
       ctx.require("MANAGE_WORKSPACE");

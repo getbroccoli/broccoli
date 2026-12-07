@@ -1,6 +1,6 @@
 import { Buildings, X } from "@phosphor-icons/react";
 import { useBlocker } from "@tanstack/react-router";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import { Button, Input, Label, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
@@ -46,6 +46,14 @@ export function DepartmentEditor({ department, onClose }: Props) {
 
   // Set once saved or deleted, so leaving afterwards asks nothing.
   const done = useRef(false);
+  // A slow save may resolve after Back and another department is open, so it must not close that one.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const hasUnsavedChanges = () => !done.current && edited;
   const blocker = useBlocker({
     enableBeforeUnload: hasUnsavedChanges,
@@ -72,7 +80,7 @@ export function DepartmentEditor({ department, onClose }: Props) {
         await updateDepartment({ variables: { input } });
         toast(t("settings.departments.saved", { name: trimmedName }));
       }
-      finish();
+      if (mounted.current) finish();
     } catch {
       // The refusal shows under the form.
     }

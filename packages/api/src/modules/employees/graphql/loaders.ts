@@ -10,8 +10,6 @@ import { perRequest } from "../../../core/graphql";
 import type { ActingAsService } from "../../../core/instance";
 import { createWriteModeService, permissionObjectOf, registrationOf } from "../../../core/records";
 import type {
-  DepartmentService,
-  DepartmentWithPeopleCount,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
@@ -39,8 +37,6 @@ export interface EmployeeLoaders {
   actable: DataLoader<string, boolean>;
   /** A location by id; every location is read once per request, since a company has few. */
   location: DataLoader<string, LocationWithPeopleCount | null>;
-  /** A department by id; every department is read once per request, since a company has few. */
-  department: DataLoader<string, DepartmentWithPeopleCount | null>;
   /**
    * A set of terms by id, or the default terms by `DEFAULT_TERMS`; every set is read once per
    * request, since a company has few. Admins only.
@@ -58,7 +54,6 @@ export interface EmployeeLoaders {
 
 /** The module's services the loaders read through. */
 type LoadedServices = EmployeeReadService &
-  DepartmentService &
   EmployeeManagerService &
   EmployeePermissionService &
   LocationService &
@@ -105,7 +100,6 @@ export function employeeLoaders(
       const locations = await services.listLocations(context.getActor());
       return locationIds.map((id) => locations.find((location) => location.id === id) ?? null);
     }),
-    department: departmentLoader(services, context.getActor()),
     terms: new DataLoader<string, TermsOverview | null>(async (keys) => {
       const allTerms = await services.listTerms(context.getActor());
       return keys.map(
@@ -130,19 +124,6 @@ function fieldsLoader(
   return new DataLoader(async (employeeIds) => {
     const read = await customFields.readValues(ctx, "employee", employeeIds);
     return employeeIds.map((id) => read.get(id) ?? []);
-  });
-}
-
-/** `department`: every department a request asks about, in one read. */
-function departmentLoader(
-  services: DepartmentService,
-  ctx: SecurityContext,
-): DataLoader<string, DepartmentWithPeopleCount | null> {
-  return new DataLoader(async (departmentIds) => {
-    const departments = await services.listDepartments(ctx);
-    return departmentIds.map(
-      (id) => departments.find((department) => department.id === id) ?? null,
-    );
   });
 }
 
