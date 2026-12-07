@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { expect, inject, onTestFinished } from "vitest";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import { ApplicationError } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
@@ -31,7 +31,7 @@ import { connectDatabase } from "../../src/core/db";
 import { seedAgentConnection } from "./seedAgentConnection";
 import { emptyEmployeeDirectory, SYSTEM } from "./testSecurityContext";
 import { migrationPackage } from "./migrationPackage";
-import { fileStorage } from "./statelessServices";
+import { fileStorage, owners } from "./statelessServices";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { connectAgent, registerAgentClient } from "./agentClient";
 import { TestEnv, TEST_OWNER } from "./testEnv";
@@ -57,7 +57,7 @@ export const sandboxTest = test.extend<{ live: SandboxLive; databaseUrl: string;
     await use(db.orm);
   },
   live: async ({ orm, databaseUrl }, use) => {
-    await use(await sandboxLive(orm, databaseUrl));
+    await use(await sandboxLive(orm, databaseUrl, await new TestSeed(orm).owner()));
   },
 });
 
@@ -78,7 +78,8 @@ export const sandboxAgentTest = sandboxTest.extend<{
     await use(env.db.url);
   },
   live: async ({ orm, databaseUrl }, use) => {
-    await use(await sandboxLive(orm, databaseUrl, TEST_OWNER.password));
+    const owner = await new TestSeed(orm).owner({ password: TEST_OWNER.password });
+    await use(await sandboxLive(orm, databaseUrl, owner));
   },
   slotAgent: async ({ env, live }, use) => {
     const slotFolder = join(env.dataDir, "agent-slot");
@@ -137,9 +138,8 @@ export function testSandboxDatabases(databaseServerUrl: string): SandboxDatabase
   };
 }
 
-async function sandboxLive(orm: Orm, databaseUrl: string, password?: string) {
+async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext) {
   const { transact, events } = domainEvents(orm);
-  const owner = await new TestSeed(orm).owner({ password });
   const { connectionId } = await seedAgentConnection(orm, { userId: owner.user!.userId });
   const agent = PrincipalSecurityContext.user(owner.user!, emptyEmployeeDirectory, {
     agentConnection: { id: connectionId, scopes: new Set(["broccoli:read", "broccoli:write"]) },
@@ -243,6 +243,22 @@ export async function storedCandidate(
     submittedAt: new Date("2026-01-01T00:00:00Z"),
   });
   return { id, digest };
+}
+
+/** Stages a package run in the managed owner's database with the inert prepare launcher. */
+export async function readyManagedPackageRun(env: TestEnv, releaseIdentity: string) {
+  const db = connectDatabase(env.db.url, createLogger("silent"));
+  onTestFinished(() => db.close());
+  const owner = await owners.readOwner(db.orm);
+  if (!owner) throw new Error("Sign in the managed owner before preparing the run");
+  const ctx = PrincipalSecurityContext.setupOwner({ id: owner.userId, email: owner.email });
+  const live = await sandboxLive(db.orm, env.db.url, ctx);
+  const { claim, control, receipt } = await claimFreshPackageRun(live, releaseIdentity);
+  expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(true);
+  expect(
+    await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity }),
+  ).toBe(true);
+  return { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
 }
 
 export async function claimFreshPackageRun(

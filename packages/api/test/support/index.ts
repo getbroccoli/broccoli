@@ -238,6 +238,7 @@ export { startServer, type RunningServer } from "../../src/core/server";
 export { assembleProfiles } from "../../src/core/security";
 export {
   claimFreshPackageRun,
+  readyManagedPackageRun,
   storedCandidate,
   demoSandbox,
   nextSandboxRun,

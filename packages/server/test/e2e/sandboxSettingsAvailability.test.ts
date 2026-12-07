@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  readyManagedPackageRun,
   expect,
   preparedSandboxTest,
   sandboxAgentTest,
@@ -17,7 +18,6 @@ import {
 const overview = "{ sandboxes { release slots { slot readout } items { id } packages { id } } }";
 const error = "error { __typename ... on Error { message } }";
 const approvalHistory = "{ sandboxes { approvedBuilds(first: 1) { edges { node { id } } } } }";
-const releaseBuild = `mutation { sandboxes { releaseBuild(input: { approvedBuildId: "${randomUUID()}" }) { attempt { id } error { __typename } } } }`;
 const releaseStatus = "{ sandboxes { releaseAttempt { id } } }";
 const activeRelease = "{ sandboxes { activeRelease { id } } }";
 const unavailable = { __typename: "UnavailableError", message: "Sandboxes run only on live." };
@@ -47,19 +47,67 @@ test("only the signed-in owner reaches the approval lookup without configured sl
   });
 });
 
-test("a managed owner sees an empty overview without a sandbox service", async () => {
-  const { env, accounts } = await startManagedEnv();
+test("a managed owner can approve a tested build but cannot release it", async () => {
+  const releaseIdentity = "sha256:" + "1".repeat(64);
+  const { env, accounts } = await startManagedEnv({ releaseIdentity });
   const browser = await signInAsManagedOwner(env, accounts);
-  expect(await (await browser.graphql(activeRelease)).json()).toEqual({
-    data: { sandboxes: { activeRelease: null } },
-  });
-  expect(await (await browser.graphql(releaseBuild)).json()).toEqual({
-    data: {
-      sandboxes: { releaseBuild: { attempt: null, error: { __typename: "UnavailableError" } } },
-    },
-  });
   await expectEmptyOverview(browser);
   await expectUnavailableWrites(browser);
+  await expectReleaseRefusal(
+    browser,
+    randomUUID(),
+    "NotFoundError",
+    "This approval doesn't exist.",
+  );
+
+  const input = await readyManagedPackageRun(env, releaseIdentity);
+  const approved = await browser.graphql(
+    `mutation($input: SandboxBuildApproveInput!) { sandboxes { approveBuild(input: $input) {
+      approvedSandboxBuild { id testedInRun buildDigest } error { __typename }
+    } } }`,
+    { input },
+  );
+  const result = (await approved.json()) as {
+    data: { sandboxes: { approveBuild: { approvedSandboxBuild: { id: string } } } };
+  };
+  const { id } = result.data.sandboxes.approveBuild.approvedSandboxBuild;
+  expect(id).toBeTypeOf("string");
+  const approval = { id, testedInRun: input.runId, buildDigest: input.buildDigest };
+  expect(result).toEqual({
+    data: { sandboxes: { approveBuild: { approvedSandboxBuild: approval, error: null } } },
+  });
+  const settings = () =>
+    browser.graphql(
+      `query($id: ID!) { sandboxes {
+    liveBuild { release releaseIdentity packages { digest } }
+    releaseRefusal releaseAttempt { id } activeRelease { id }
+    exact: releaseAttempt(approvedBuildId: $id) { id }
+    approvedBuilds(first: 1) { edges { node { id testedInRun buildDigest canRelease releaseAttempt { id } } } }
+  } }`,
+      { id },
+    );
+  const refusal = "This installation cannot release builds.";
+  const before = await (await settings()).json();
+  expect(before).toEqual({
+    data: {
+      sandboxes: {
+        liveBuild: { release: "1.0", releaseIdentity, packages: [] },
+        releaseRefusal: refusal,
+        releaseAttempt: null,
+        activeRelease: null,
+        exact: null,
+        approvedBuilds: {
+          edges: [{ node: { ...approval, canRelease: false, releaseAttempt: null } }],
+        },
+      },
+    },
+  });
+
+  await expectReleaseRefusal(browser, id, "UnavailableError", refusal);
+  expect(await (await settings()).json()).toEqual(before);
+  const readiness = await browser.get("/readyz");
+  expect(readiness.status).toBe(200);
+  expect(await readiness.json()).toMatchObject({ status: "ready" });
 });
 
 test("the empty overview requires an owner session", async ({ env }) => {
@@ -126,7 +174,7 @@ sandboxAgentTest(
         ...mutations(),
         approve,
         approvalHistory,
-        releaseBuild,
+        releaseBuild(id),
         releaseStatus,
         activeRelease,
       ]) {
@@ -139,7 +187,13 @@ sandboxAgentTest(
     expect(
       (await slotAgent.browser.post("/api/auth/act-as", { employeeId: colleague.id })).status,
     ).toBe(200);
-    for (const query of [approve, approvalHistory, releaseBuild, releaseStatus, activeRelease]) {
+    for (const query of [
+      approve,
+      approvalHistory,
+      releaseBuild(id),
+      releaseStatus,
+      activeRelease,
+    ]) {
       expect(await (await slotAgent.browser.graphql(query)).json()).toMatchObject({
         errors: [{ extensions: { code: "FORBIDDEN" } }],
       });
@@ -241,6 +295,16 @@ function mutations() {
     `openSandbox(id:${id})`,
     `deleteSandbox(id:${id})`,
   ].map((field) => `mutation {sandboxes { result: ${field} { ${error} } }}`);
+}
+
+async function expectReleaseRefusal(browser: Browser, id: string, type: string, message: string) {
+  expect(await (await browser.graphql(releaseBuild(id))).json()).toEqual({
+    data: { sandboxes: { releaseBuild: { attempt: null, error: { __typename: type, message } } } },
+  });
+}
+
+function releaseBuild(id: string) {
+  return `mutation { sandboxes { releaseBuild(input: {approvedBuildId: ${JSON.stringify(id)}}) { attempt { id } ${error} } } }`;
 }
 
 function approveMissingBuild() {
