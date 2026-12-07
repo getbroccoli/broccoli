@@ -58,7 +58,7 @@ Sample sign-in, GraphQL, logs and captured mail require write scope and the conn
 
 An owner can approve the packaged release identity and ordered package digests of a current ready sandbox run. For approval-eligible package builds, the trusted runner checks every archived migration declaration and applies the declared SQL with the sandbox role. Live acknowledges the receipt before the package process starts. The approval retains the tested build and survives sandbox deletion. Live keeps running its existing build.
 
-Settings reads release eligibility and the persisted attempt through the same owner boundary as the request. When a trusted installation commits a new request, the GraphQL HTTP response finishing or disconnecting asks the existing server to stop gracefully. A repeated request returns the recorded status. After losing a response, Settings checks the chosen approval before letting the owner retry. Ordinary and managed deployments keep release unavailable.
+Settings reads release eligibility and the persisted attempt through the same owner boundary as the request. When a trusted installation commits a new request, the GraphQL HTTP response finishing or disconnecting asks the existing server to stop gracefully. Repeating a pending request returns that attempt without another shutdown. An eligible retry after a refusal creates a new attempt. After losing a response, Settings checks the chosen approval before letting the owner retry. Ordinary and managed deployments keep release unavailable.
 
 ## 4. Data access
 

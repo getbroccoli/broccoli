@@ -28,9 +28,9 @@ export function ReleaseBuildDialog({
   onClose,
   onConfirm,
 }: Props) {
-  const livePackages = new Map(liveBuild.packages.map((pkg) => [pkg.module, pkg.digest]));
+  const livePackages = new Map(liveBuild.packages.map((pkg) => [pkg.module, pkg]));
   const changes = approval.build.packages.filter(
-    ({ module, digest }) => livePackages.get(module) !== digest,
+    ({ module, digest }) => livePackages.get(module)?.digest !== digest,
   );
   return (
     <ConfirmSandboxDialog
@@ -54,16 +54,29 @@ export function ReleaseBuildDialog({
       <section className="flex flex-col gap-2">
         <h4 className="text-sm font-medium">{t("sandboxes.releaseRequest.changes")}</h4>
         <ul className="divide-y rounded-xl border border-border text-sm">
-          {changes.map(({ module, version }) => (
-            <li key={module} className="px-3 py-2 wrap-anywhere">
-              {t(
-                livePackages.has(module)
-                  ? "sandboxes.releaseRequest.updated"
-                  : "sandboxes.releaseRequest.added",
-                { module, version },
-              )}
-            </li>
-          ))}
+          {changes.map(({ module, version, digest }) => {
+            const current = livePackages.get(module);
+            return (
+              <li key={module} className="px-3 py-2 wrap-anywhere">
+                {current?.version === version ? (
+                  <>
+                    {t("sandboxes.releaseRequest.replaced", { module, version })}
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t("sandboxes.releaseRequest.currentDigest")} <code>{current.digest}</code>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {t("sandboxes.releaseRequest.testedDigest")} <code>{digest}</code>
+                    </p>
+                  </>
+                ) : (
+                  t(
+                    current ? "sandboxes.releaseRequest.updated" : "sandboxes.releaseRequest.added",
+                    { module, version },
+                  )
+                )}
+              </li>
+            );
+          })}
           <li className="px-3 py-2">{t("sandboxes.releaseRequest.migrations")}</li>
           <li className="px-3 py-2">{t("sandboxes.releaseRequest.restart")}</li>
         </ul>

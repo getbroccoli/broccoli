@@ -26,7 +26,8 @@ export function ApprovedBuilds({ liveBuild }: Props) {
   const loadingMore = useRef(false);
   const [failedCursor, setFailedCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReleaseChoice | null>(null);
-  const releaseTrigger = useRef<HTMLButtonElement>(null);
+  const releaseTrigger = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const release = useSandboxRelease(data?.sandboxes.releaseAttempt, refetch);
   const approvals = data?.sandboxes.approvedBuilds;
   const after = approvals?.pageInfo.endCursor;
@@ -62,7 +63,7 @@ export function ApprovedBuilds({ liveBuild }: Props) {
   if (!approvals?.edges.length && !hasStatus) return null;
   return (
     <section aria-labelledby="approved-builds-title" className="flex flex-col gap-3">
-      <h3 id="approved-builds-title" className="font-medium">
+      <h3 ref={heading} id="approved-builds-title" tabIndex={-1} className="font-medium">
         {t("sandboxes.approval.history")}
       </h3>
       <ReleaseStatus release={release} />
@@ -124,7 +125,16 @@ export function ApprovedBuilds({ liveBuild }: Props) {
             release.reset();
             setSelected(null);
           }}
-          onConfirm={() => release.confirm(selected.id, selected.releaseAttempt?.id ?? null)}
+          onConfirm={async () => {
+            const accepted = await release.confirm({
+              approvedBuildId: selected.id,
+              previousAttemptId: selected.releaseAttempt?.id ?? null,
+              build: buildText(selected.build.release, selected.build.packages),
+              sandbox: selected.sandboxName,
+            });
+            if (accepted) releaseTrigger.current = heading.current;
+            return accepted;
+          }}
         />
       )}
       {pageFailed && (
@@ -150,7 +160,7 @@ export function ApprovedBuilds({ liveBuild }: Props) {
 type ReleaseStatusProps = { release: ReturnType<typeof useSandboxRelease> };
 
 function ReleaseStatus({ release }: ReleaseStatusProps) {
-  const { attempt } = release;
+  const { attempt, watchedBuild } = release;
   return (
     <>
       {attempt && (
@@ -184,7 +194,7 @@ function ReleaseStatus({ release }: ReleaseStatusProps) {
           {t("sandboxes.releaseRequest.superseded")}
         </p>
       )}
-      {(release.statusUnavailable || release.statusMissing || release.checking) && (
+      {watchedBuild && (release.statusUnavailable || release.statusMissing || release.checking) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="status">
             {t(
@@ -193,6 +203,7 @@ function ReleaseStatus({ release }: ReleaseStatusProps) {
                 : release.statusMissing
                   ? "sandboxes.releaseRequest.statusMissing"
                   : "sandboxes.releaseRequest.checking",
+              watchedBuild,
             )}
           </p>
           {(release.statusUnavailable || release.statusMissing) && (

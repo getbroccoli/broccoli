@@ -8,38 +8,47 @@ import {
   SandboxReleaseStatusDocument,
   type SandboxBuildReleaseAttemptFragment,
 } from "@/__generated__/graphql";
+import { applicationErrorOf } from "@/apollo";
+import { t } from "@/i18n";
 
-import { rememberSandboxRelease } from "./cache";
-import { isReadyRelease, selectReleaseAttempt } from "./sandboxText";
+import { buildText, isReadyRelease, selectReleaseAttempt } from "./sandboxText";
 
 const POLL_MS = 2_000;
+const DISCOVERY_MS = 30_000;
 
 type Submission = {
   approvedBuildId: string;
   attemptId: string | null;
   previousAttemptId: string | null;
   awaitingRestart: boolean;
+  build: string;
+  sandbox: string;
 };
 
 export function useSandboxRelease(
   latest: SandboxBuildReleaseAttemptFragment | null | undefined,
   refreshApprovals: () => Promise<unknown>,
 ) {
-  const [submitted, setSubmitted] = useState<Submission | null>(null);
-  const [release, mutation] = usePayloadMutation(ReleaseSandboxBuildDocument, {
-    update: (cache, { data }) => {
-      const attempt = data?.sandboxes.releaseBuild.attempt;
-      if (attempt) rememberSandboxRelease(cache, attempt);
-    },
-  });
+  const { submitted, clearSubmission, ...request } = useReleaseRequest();
   const { matched, ...status } = useReleaseReadback(latest, submitted);
   useReleaseCompletion(matched, submitted?.awaitingRestart !== false, () =>
-    refreshApprovals().then(() =>
-      setSubmitted((current) => (current === submitted ? null : current)),
-    ),
+    refreshApprovals().then(clearSubmission),
   );
+  return { ...status, ...request, busy: status.busy || request.requestPending };
+}
 
-  const confirm = async (approvedBuildId: string, previousAttemptId: string | null) => {
+function useReleaseRequest() {
+  const [submitted, setSubmitted] = useState<Submission | null>(null);
+  const [authorityRefused, setAuthorityRefused] = useState(false);
+  const [release, mutation] = usePayloadMutation(ReleaseSandboxBuildDocument);
+
+  const confirm = async ({
+    approvedBuildId,
+    previousAttemptId,
+    build,
+    sandbox,
+  }: Pick<Submission, "approvedBuildId" | "previousAttemptId" | "build" | "sandbox">) => {
+    setAuthorityRefused(false);
     try {
       const result = await release({ variables: { input: { approvedBuildId } } });
       const attempt = result?.attempt;
@@ -48,21 +57,42 @@ export function useSandboxRelease(
         attemptId: attempt?.id ?? null,
         previousAttemptId: attempt ? null : previousAttemptId,
         awaitingRestart: !attempt || isPending(attempt),
+        build,
+        sandbox,
       });
       return true;
     } catch (error) {
       if (error instanceof PayloadFailure) return false;
-      setSubmitted({ approvedBuildId, attemptId: null, previousAttemptId, awaitingRestart: true });
+      const code = applicationErrorOf(error)?.code;
+      if (code === "FORBIDDEN" || code === "UNAUTHENTICATED") {
+        setAuthorityRefused(true);
+        return false;
+      }
+      setSubmitted({
+        approvedBuildId,
+        attemptId: null,
+        previousAttemptId,
+        awaitingRestart: true,
+        build,
+        sandbox,
+      });
       return true;
     }
   };
 
   return {
-    ...status,
-    busy: status.busy || mutation.loading,
+    submitted,
+    clearSubmission: () => {
+      setSubmitted((current) => (current === submitted ? null : current));
+    },
     requestPending: mutation.loading,
-    refusal: mutation.payloadError?.message,
-    reset: mutation.reset,
+    refusal: authorityRefused
+      ? t("sandboxes.releaseRequest.ownerOnly")
+      : mutation.payloadError?.message,
+    reset() {
+      setAuthorityRefused(false);
+      mutation.reset();
+    },
     confirm,
   };
 }
@@ -88,13 +118,16 @@ function useReleaseReadback(
       : undefined;
   const observed = exact?.releaseAttempt;
   const { attempt: matched, superseded } = selectReleaseAttempt(observed, submitted);
-  const attempt =
-    exact && latest?.approval.id === approvedBuildId ? observed : (observed ?? latest);
+  const latestMatches = latest?.approval.id === approvedBuildId;
+  const useLatest = (!exact || !latestMatches) && (!submitted || latestMatches);
+  const attempt = observed ?? (useLatest ? latest : null);
   const checking = submitted !== null && !exact;
   const statusMissing = submitted !== null && Boolean(exact) && !matched && !superseded;
   const pending =
     isPending(attempt) || (latest?.approval.id !== approvedBuildId && isPending(latest));
-  const polling = approvedBuildId !== null && (checking || pending || statusMissing);
+  const discover = useReleaseDiscovery(submitted);
+  const polling =
+    approvedBuildId !== null && (pending || (discover && (checking || statusMissing)));
   const { startPolling, stopPolling, refetch } = status;
 
   useEffect(() => {
@@ -112,7 +145,30 @@ function useReleaseReadback(
     checkStatus: () => void refetch().catch(() => undefined),
     matched,
     superseded,
+    watchedBuild: watchedBuild(submitted, latest),
   };
+}
+
+function watchedBuild(
+  submitted: Submission | null,
+  latest: SandboxBuildReleaseAttemptFragment | null | undefined,
+) {
+  if (submitted) return { build: submitted.build, sandbox: submitted.sandbox };
+  if (!isPending(latest)) return undefined;
+  return {
+    build: buildText(latest.approval.build.release, latest.approval.build.packages),
+    sandbox: latest.approval.sandboxName,
+  };
+}
+
+function useReleaseDiscovery(submitted: Submission | null) {
+  const [expired, setExpired] = useState<Submission | null>(null);
+  useEffect(() => {
+    if (!submitted) return;
+    const timer = setTimeout(() => setExpired(submitted), DISCOVERY_MS);
+    return () => clearTimeout(timer);
+  }, [submitted]);
+  return submitted !== null && expired !== submitted;
 }
 
 function useReleaseCompletion(
@@ -143,9 +199,9 @@ function useReleaseCompletion(
   }, [attempt, checkReady, data, error, loading, refreshApprovals]);
 }
 
-function isPending(
-  attempt: SandboxBuildReleaseAttemptFragment | null | undefined,
-): attempt is SandboxBuildReleaseAttemptFragment & {
+function isPending<T extends Pick<SandboxBuildReleaseAttemptFragment, "phase">>(
+  attempt: T | null | undefined,
+): attempt is T & {
   phase: "RELEASE_REQUESTED" | "RELEASE_ACTIVATED";
 } {
   return attempt?.phase === "RELEASE_REQUESTED" || attempt?.phase === "RELEASE_ACTIVATED";

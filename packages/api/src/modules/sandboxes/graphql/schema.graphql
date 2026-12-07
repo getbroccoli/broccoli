@@ -57,7 +57,7 @@ type SandboxesOverview {
   packages: [ModulePackageChoice!]!
   "The build running on live."
   liveBuild: SandboxBuildContents!
-  "The confirmed release of the build running on live."
+  "The confirmed release that supplied live's current packages. Use liveBuild for the build running now."
   activeRelease: SandboxBuildReleaseAttempt
   "Builds previously approved by an owner."
   approvedBuilds(first: Int, after: String): ApprovedSandboxBuildConnection!

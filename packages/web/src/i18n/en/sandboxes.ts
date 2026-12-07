@@ -112,6 +112,9 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.changes": "What changes",
   "sandboxes.releaseRequest.added": "{module} {version} is added.",
   "sandboxes.releaseRequest.updated": "{module} updates to {version}.",
+  "sandboxes.releaseRequest.replaced": "Replace {module} {version} with the tested package.",
+  "sandboxes.releaseRequest.currentDigest": "Live digest",
+  "sandboxes.releaseRequest.testedDigest": "Tested digest",
   "sandboxes.releaseRequest.migrations": "Package migrations run on live’s database.",
   "sandboxes.releaseRequest.restart": "Live restarts. It will be briefly unavailable.",
   "sandboxes.releaseRequest.baseline": "Live still runs {build}, the build this was approved on.",
@@ -129,9 +132,12 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.refusal.BACKUP_SPACE": "Not enough space to back up live’s database.",
   "sandboxes.releaseRequest.refusal.LIVE_BUILD_CHANGED":
     "Live’s build has changed. Run and approve the build again.",
-  "sandboxes.releaseRequest.checking": "Checking whether live received the release request.",
-  "sandboxes.releaseRequest.statusUnavailable": "Release status is temporarily unavailable.",
-  "sandboxes.releaseRequest.statusMissing": "No new release request is visible for this approval.",
+  "sandboxes.releaseRequest.checking": "Checking the release request for {build} from {sandbox}.",
+  "sandboxes.releaseRequest.statusUnavailable":
+    "Release status for {build} from {sandbox} is temporarily unavailable.",
+  "sandboxes.releaseRequest.statusMissing":
+    "No new release request is visible for {build} from {sandbox}.",
+  "sandboxes.releaseRequest.ownerOnly": "Sign in as the owner to release this build.",
   "sandboxes.releaseRequest.superseded":
     "A newer release request replaced the one you were watching.",
   "sandboxes.releaseRequest.checkStatus": "Check release status",

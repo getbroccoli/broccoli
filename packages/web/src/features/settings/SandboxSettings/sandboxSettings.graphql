@@ -148,6 +148,11 @@ mutation ApproveSandboxBuild($input: SandboxBuildApproveInput!) {
         ...ApprovedSandboxBuild @unmask
         testedInRun
         buildDigest
+        canRelease
+        releaseAttempt {
+          id
+          phase
+        }
       }
       error {
         __typename
@@ -317,7 +322,11 @@ mutation ReleaseSandboxBuild($input: SandboxBuildReleaseInput!) {
   sandboxes {
     releaseBuild(input: $input) {
       attempt {
-        ...SandboxBuildReleaseAttempt @unmask
+        id
+        phase
+        approval {
+          id
+        }
       }
       error {
         __typename

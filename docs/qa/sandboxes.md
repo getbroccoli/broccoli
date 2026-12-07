@@ -113,9 +113,9 @@ Use the live MCP connection with write access and a ready agent run with demo da
 ## Owner release readback
 
 - [ ] On ordinary self-hosted and managed installations, the owner can still approve and review builds. Settings explains that release is unavailable.
-- [ ] On an authorised release-capable local installation, confirm the chosen approval and compare the build and changes with live. Cancel restores focus to Release. Confirming shows the persisted request while live restarts. On return, Settings shows the result for that exact approval.
+- [ ] On an authorised release-capable local installation, select **Release** for the chosen approval and compare the build and changes with live. Select **Cancel** and check focus returns to **Release**. Reopen the dialog, select **Back up and release**, and check focus moves to the approved builds heading. On return, Settings shows the result for that exact approval.
 - [ ] In another owner tab watching the pending attempt, confirm Settings reloads the app when the ready live build matches the approval. Opening Settings after completion shows the active release without another reload.
-- [ ] If the release response is lost, Settings checks the recorded attempt when live answers. A refused attempt can be retried by the owner from the approval. Refreshing or reconnecting alone does not submit a release.
+- [ ] If the release response is lost, Settings checks the recorded attempt when live answers. After a backup-space refusal, the owner can retry once the installation is eligible. If live changed, start a fresh test on its new build and approve it. Refreshing or reconnecting alone does not submit a release.
 
 ## End and clean up
 

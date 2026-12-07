@@ -27,25 +27,37 @@ const approval = {
   approvedAt: "2026-12-07T12:00:00.000Z",
   build,
 };
-const result = { ...approval, testedInRun: input.runId, buildDigest: input.buildDigest };
+const result = {
+  ...approval,
+  testedInRun: input.runId,
+  buildDigest: input.buildDigest,
+  canRelease: true,
+  releaseAttempt: null,
+};
 const detail = { query: StoredSandboxDocument, variables: { id: input.sandboxId } };
 const history = { query: SandboxApprovalsDocument };
 
 it.each(["READY", "ENDED"] as const)("keeps %s approval in detail and history", (state) => {
+  const releaseAttempt = {
+    __typename: "SandboxBuildReleaseAttempt" as const,
+    id: "00000000-0000-4000-8000-000000000003",
+    phase: "RELEASE_REFUSED" as const,
+  };
+  const returned = { ...result, releaseAttempt };
   const cache = loadedCache(input.runId, input.buildDigest, state);
   const previous = cache.readQuery(history)!.sandboxes.approvedBuilds;
-  rememberSandboxApproval(cache, input, result);
+  rememberSandboxApproval(cache, input, returned);
 
   expect(cache.readQuery(detail)?.storedSandbox).toMatchObject({
     run: { id: input.runId, state },
     buildApproval: { approval: { id: approval.id } },
   });
   const updated = cache.readQuery(history)!.sandboxes.approvedBuilds;
-  expect(updated.edges[0]?.node).toMatchObject(approval);
+  expect(updated.edges[0]?.node).toMatchObject({ ...approval, canRelease: true, releaseAttempt });
   expect(updated.edges.slice(1)).toEqual(previous.edges);
   expect(updated.pageInfo).toEqual(previous.pageInfo);
 
-  rememberSandboxApproval(cache, input, result);
+  rememberSandboxApproval(cache, input, returned);
   expect(cache.readQuery(history)!.sandboxes.approvedBuilds).toEqual(updated);
   expect(cache.readQuery(detail)?.storedSandbox?.buildApproval?.approval?.id).toBe(approval.id);
 });

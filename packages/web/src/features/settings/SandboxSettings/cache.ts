@@ -3,12 +3,13 @@ import type { ApolloCache } from "@apollo/client";
 import {
   SandboxApprovalsDocument,
   StoredSandboxDocument,
-  type ApprovedSandboxBuildFragment,
+  type ApproveSandboxBuildMutation,
   type SandboxBuildApproveInput,
-  type SandboxBuildReleaseAttemptFragment,
 } from "@/__generated__/graphql";
 
-type Approval = ApprovedSandboxBuildFragment & { testedInRun: string; buildDigest: string };
+type Approval = NonNullable<
+  ApproveSandboxBuildMutation["sandboxes"]["approveBuild"]["approvedSandboxBuild"]
+>;
 
 /** Records a successful approval without replacing a changed review or reloading history pages. */
 export function rememberSandboxApproval(
@@ -49,7 +50,7 @@ export function rememberSandboxApproval(
     const at = after === -1 ? edges.length : after;
     const edge = {
       __typename: "ApprovedSandboxBuildEdge" as const,
-      node: { ...approved, canRelease: false, releaseAttempt: null },
+      node: approved,
     };
     return {
       sandboxes: {
@@ -60,18 +61,5 @@ export function rememberSandboxApproval(
         },
       },
     };
-  });
-}
-
-/** Records the confirmed response to a release request on the current approvals page. */
-export function rememberSandboxRelease(
-  cache: ApolloCache,
-  attempt: SandboxBuildReleaseAttemptFragment,
-) {
-  cache.updateQuery({ query: SandboxApprovalsDocument }, (data) => {
-    if (!data) return data;
-    const previous = data.sandboxes.releaseAttempt;
-    if (previous && previous.requestedAt > attempt.requestedAt) return data;
-    return { sandboxes: { ...data.sandboxes, releaseAttempt: attempt } };
   });
 }
