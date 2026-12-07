@@ -76,7 +76,7 @@ export interface ModuleProfile {
 export type Operation = (typeof OPERATIONS)[number];
 
 // @public
-export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "RESET_WORKSPACE", "DEVELOP_MODULES"];
+export const OPERATIONS: readonly ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "RESET_WORKSPACE", "DEVELOP_MODULES"];
 
 // @public
 export function parseGivenProfiles(profiles: readonly PermissionProfile[], definitions?: ProfileDefinitions): PermissionProfile[];
