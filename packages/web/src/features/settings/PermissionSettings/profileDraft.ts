@@ -2,18 +2,17 @@ import type { PermissionGrantInput, PermissionSettingsQuery } from "@/__generate
 
 import type { PermissionProfile } from "../cache";
 import {
+  ACTIONS,
   grantsOf,
   type ProfileGrant,
   type RecordAction,
+  SCOPES,
   type Scope,
   ticksOf,
   type Ticks,
 } from "./profileGrid";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
-
-const ACTIONS: readonly RecordAction[] = ["create", "read", "update", "delete", "act_as"];
-const SCOPES: readonly Scope[] = ["self", "direct_reports", "all_reports", "managers", "all"];
 
 /** Every object's ticks from a saved profile's grants. */
 export function ticksOfProfile(

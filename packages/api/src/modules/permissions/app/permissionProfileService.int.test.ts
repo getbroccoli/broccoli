@@ -6,7 +6,7 @@ test("creates an active custom profile with a generated key, trimmed label and n
   const created = await permissionProfileService(orm).createProfile(ADMIN, { label: "  HR  " });
 
   expect(created).toMatchObject({
-    key: expect.stringMatching(/^custom\.[0-9a-f-]{36}$/),
+    key: expect.stringMatching(/^custom\.[0-9a-f-]{36}$/) as string,
     label: "HR",
     description: null,
     builtIn: false,
@@ -80,20 +80,20 @@ test("saves grants and reads them back with generated keys", async ({ orm }) => 
 
   expect(saved.grants).toEqual([
     {
-      key: expect.stringMatching(/^custom\./),
+      key: expect.stringMatching(/^custom\./) as string,
       object: "employee",
       actions: ["read"],
       scope: "all",
     },
     {
-      key: expect.stringMatching(/^custom\./),
+      key: expect.stringMatching(/^custom\./) as string,
       object: "employee",
       actions: ["update"],
       scope: "direct_reports",
       fields: "*",
     },
     {
-      key: expect.stringMatching(/^custom\./),
+      key: expect.stringMatching(/^custom\./) as string,
       object: "employee",
       actions: ["delete"],
       scope: "direct_reports",
@@ -124,7 +124,7 @@ test("a second save replaces the first set of grants", async ({ orm }) => {
 
   expect(second.grants).toEqual([
     {
-      key: expect.stringMatching(/^custom\./),
+      key: expect.stringMatching(/^custom\./) as string,
       object: "employee",
       actions: ["delete"],
       scope: "direct_reports",

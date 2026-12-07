@@ -55,7 +55,6 @@ input PermissionGrantInput {
   scope: String!
   "The fields the listed write actions may change; `*` means every ordinary editable field."
   fields: [String!]
-  sensitiveFields: [String!]
 }
 
 input PermissionProfileCreateInput {

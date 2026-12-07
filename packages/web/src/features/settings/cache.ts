@@ -33,9 +33,7 @@ export function rememberProfile(cache: ApolloCache, profile: PermissionProfile):
   cache.updateQuery({ query: PermissionSettingsDocument }, (data) => {
     if (!data) return data;
     const profiles = data.permissionProfiles.profiles.filter(({ key }) => key !== profile.key);
-    const custom = [...profiles.filter(isCustomProfile), profile].sort((left, right) =>
-      left.label.localeCompare(right.label),
-    );
+    const custom = [...profiles.filter(isCustomProfile), profile].sort(byLabel);
     return {
       permissionProfiles: {
         ...data.permissionProfiles,
@@ -57,11 +55,14 @@ function rememberModuleProfile(cache: ApolloCache, profile: PermissionProfile): 
       label: profile.label,
       description: profile.description ?? "",
     };
-    const custom = [...others.filter(({ id }) => isCustomKey(id)), added].sort((left, right) =>
-      left.label.localeCompare(right.label),
-    );
+    const custom = [...others.filter(({ id }) => isCustomKey(id)), added].sort(byLabel);
     return { moduleProfiles: [...others.filter(({ id }) => !isCustomKey(id)), ...custom] };
   });
+}
+
+/** The server's label order for custom profiles, which the list shows until it next loads. */
+function byLabel(left: { label: string }, right: { label: string }): number {
+  return left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1;
 }
 
 function isCustomKey(key: string): boolean {

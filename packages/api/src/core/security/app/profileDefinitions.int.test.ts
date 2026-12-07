@@ -22,7 +22,7 @@ test("adds a stored custom profile beside the base definitions", async ({ orm, s
     operations: [],
     grants: [
       {
-        key: expect.stringMatching(/^custom\./),
+        key: expect.stringMatching(/^custom\./) as string,
         object: "employee",
         actions: ["read"],
         scope: "all",

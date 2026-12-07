@@ -43,7 +43,7 @@ A module that is off adds no profile: a profile it declared stays stored for who
 
 ## Custom profiles
 
-- An admin holding `MANAGE_PERMISSIONS` creates one in Settings › Permissions: a label, unique among profiles, a description, and the grants it gives. The same operation gives any profile from a person's panel, themselves included; without it the Permissions entry and the panel's picker are not shown.
+- An admin holding `MANAGE_PERMISSIONS` creates one in Settings › Permissions: a label, unique among profiles, a description, and the grants it gives. The same operation gives any profile from a person's panel, themselves included; without it Settings shows no Permissions entry and a person's panel does not edit their Permissions.
 - A custom profile is stored in `permission_profiles` under a key `custom.<id>` that never changes; its label and description stay editable. Its grants are its effective grants, and it holds no operations. Its key, like any other profile's, is what the person's `user_permission_profiles` rows store.
 - Every request reads the stored profiles into the build's definitions before the user's profiles are combined, so a holder gains exactly the stored grants and a person without the profile gains nothing.
 - The editor saves one grant per row and action group: a row's View, Delete and Act as ticks as one grant with no `fields`, and its Add and Edit ticks as one with `fields: "*"`, every ordinary editable field. Rows are Self, Everyone, Direct reports, All reports and Everyone above them; columns are View, Add, Edit, Delete, and Act as where the object has it. A tick another row already covers in the same column shows grey and is not saved: Everyone covers every other row, All reports covers Direct reports.

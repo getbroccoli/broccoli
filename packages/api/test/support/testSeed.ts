@@ -1,12 +1,9 @@
-import { randomUUID } from "node:crypto";
-
 import { todayInUtc } from "@broccoli/sdk/dates";
 import type { Orm } from "@broccoli/sdk/db";
-import { type Grant, PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import type { Employee } from "@broccoli/sdk/employees";
 
 import { files } from "../../src/core/files";
-import { permissionProfiles } from "../../src/core/security";
 import { instanceRepository } from "../../src/core/instance/db";
 import type { AiSource, MailSource, SetupStep } from "../../src/core/instance/domain";
 import { hashSetupToken } from "../../src/core/instance/helpers";
@@ -22,6 +19,7 @@ import { slackConnectionRepository } from "../../src/modules/slack/db";
 import { calendarDate } from "./calendarDate";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { defaultTermsId, insertTerms, leaveTerms, moveToTerms } from "./seedTerms";
+import { seedPermissionProfile } from "./seedPermissionProfile";
 import { seedUser } from "./seedUser";
 import { seedAgentConnection } from "./seedAgentConnection";
 import { seedTask } from "./seedTask";
@@ -66,29 +64,8 @@ export class TestSeed {
   }
 
   /** A stored custom permission profile, active and not built in, skipping the use cases. */
-  async permissionProfile({
-    label = "HR",
-    description = null,
-    grants = [],
-  }: {
-    label?: string;
-    description?: string | null;
-    grants?: Omit<Grant, "key">[];
-  } = {}): Promise<{ key: string }> {
-    const key = `custom.${randomUUID()}`;
-    const now = new Date();
-    await this.orm.insert(permissionProfiles).values({
-      key,
-      builtIn: false,
-      active: true,
-      label,
-      description,
-      added: grants.map((grant) => ({ ...grant, key: `custom.${randomUUID()}` })),
-      createdAt: now,
-      updatedAt: now,
-    });
-    return { key };
-  }
+  permissionProfile = (options: Parameters<typeof seedPermissionProfile>[1] = {}) =>
+    seedPermissionProfile(this.orm, options);
 
   manager = (employeeId: string, managerId: string | null) =>
     employmentRepository(this.orm).setManagers(new Map([[employeeId, managerId]]), todayInUtc());
