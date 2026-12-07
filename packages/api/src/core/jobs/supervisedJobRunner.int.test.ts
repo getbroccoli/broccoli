@@ -1,8 +1,7 @@
-import { sql } from "drizzle-orm";
 import pg from "pg";
 import { vi } from "vitest";
 import { getConstructionPlans, PgBoss, TestClock } from "pg-boss";
-import type { Orm } from "@broccoli/sdk/db";
+import { sql, type Orm } from "@broccoli/sdk/db";
 import type { JobHandlers } from "@broccoli/sdk/jobs";
 import {
   createLogger,
@@ -70,18 +69,19 @@ test("claims an existing job as owner and admits new sends only in their caller'
       }),
     ).rejects.toBe(rollback);
     await transact((tx) => runner.queue.send(tx, "example.ran", { id: "committed" }));
-    await expect.poll(() => ran, { timeout: 10_000 }).toEqual([EXAMPLE_JOB.id, "committed"]);
-    expect(
-      (
-        await orm.execute(
-          sql`select data->>'id' as id from pgboss.job where name='example.ran' order by id`,
-        )
-      ).rows,
-    ).toEqual([{ id: "committed" }, { id: EXAMPLE_JOB.id }]);
-    expect(
-      (await orm.execute(sql`select distinct owns_lock from admissions where lane = 'worker'`))
-        .rows,
-    ).toEqual([{ owns_lock: true }]);
+    const jobs = sql`select data->>'id' as id, state from pgboss.job where name='example.ran' order by id`;
+    await expect
+      .poll(async () => (await orm.execute(jobs)).rows, { timeout: 10_000 })
+      .toEqual([
+        { id: "committed", state: "completed" },
+        { id: EXAMPLE_JOB.id, state: "completed" },
+      ]);
+    expect(ran).toEqual([EXAMPLE_JOB.id, "committed"]);
+    const owners = await orm.execute(sql`
+      select count(*) filter (where lane='worker')::int as claims,
+        count(*) filter (where lane='settlement')::int as completions, bool_and(owns_lock) as owned
+      from admissions where lane in ('worker', 'settlement') group by pid`);
+    expect(owners.rows).toEqual([{ claims: 2, completions: 2, owned: true }]);
   } finally {
     await runner.stop();
   }

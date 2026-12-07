@@ -33,10 +33,10 @@ export async function seedReleaseAttempt(
 
 export async function observeJobAdmissions(orm: Orm) {
   await orm.execute(sql`
-    create table admissions (lane text, owns_lock boolean);
+    create table admissions (lane text, owns_lock boolean, pid integer default pg_backend_pid());
     create function observe_admission() returns trigger language plpgsql as $$
     begin
-      insert into admissions values (tg_argv[0], exists (
+      insert into admissions (lane, owns_lock) values (tg_argv[0], exists (
         select from pg_locks where pid=pg_backend_pid() and granted and locktype='advisory'
           and classid=0x42524F and objid=0x4C4956 and objsubid=2
       ));
@@ -44,6 +44,8 @@ export async function observeJobAdmissions(orm: Orm) {
     end $$;
     create trigger worker after update of state on pgboss.job for each row
       when (new.name='example.ran' and new.state='active') execute function observe_admission('worker');
+    create trigger settlement after update of state on pgboss.job for each row
+      when (new.name='example.ran' and old.state='active' and new.state='completed') execute function observe_admission('settlement');
     create trigger scheduled_send after insert on pgboss.job for each row
       when (new.name='__pgboss__send-it') execute function observe_admission('scheduled send');
     create trigger cron after update of cron_on on pgboss.version for each row execute function observe_admission('cron');
