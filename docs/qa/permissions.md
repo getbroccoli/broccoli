@@ -7,14 +7,16 @@ A manual check of custom permission profiles in Settings and of giving them from
 1. Start the stack and create the owner `owner@example.com`, then add Ana, Ben and Carl as [QA setup](setup.md) shows under Add employees. On Ben's panel, set his manager to Ana.
 2. Invite Ana (see [Invites](invites.md)) and join as her in a second browser, so the owner stays signed in.
 3. In the owner's browser, open `/settings/permissions`.
+4. For the Deactivated check, open the development database as [Departments](departments.md) shows. The check switches a custom profile off and back on there.
 
 ## The Profiles list
 
 - [ ] The Settings menu lists Permissions under Areas, after Locations, not under System.
 - [ ] The page reads "Profiles" and "What people can see and change. Give a profile to someone from their panel.", with "New profile".
-- [ ] Built-in lists Employee, Admin and Owner under "These come with Broccoli and cannot be changed here."; its rows do not open.
+- [ ] Built-in lists Employee, Admin and Owner under "These come with Broccoli and cannot be changed here."; each row shows "Built-in", a What it covers line and People, with "Everyone (N)" for Employee and 1 for Owner; its rows do not open.
 - [ ] Custom reads "No custom profiles yet. Add one with New profile."
-- [ ] At phone width the table scrolls sideways in its box.
+- [ ] At desktop width, Tab reaches each row's "More actions for …" button and Enter opens its menu.
+- [ ] At phone width the table scrolls sideways inside its box, and the page itself does not scroll sideways.
 
 ## The editor
 
@@ -27,13 +29,13 @@ A manual check of custom permission profiles in Settings and of giving them from
 ## Saving
 
 - [ ] Saving a new profile with a blank name says "Enter a name." and adds nothing.
-- [ ] With the new profile still open, name it "HR", describe it "Hires and manages people.", tick Direct reports › View, Edit and Delete on Profiles, then Everyone › View (which greys Direct reports › View), then Save toasts "HR added.", closes the stack and lists HR under Custom with its description.
-- [ ] Reopening HR at `/settings/permissions/custom.<id>` shows Everyone › View ticked and Direct reports › View grey and empty, so the covered tick was not saved, while Direct reports › Edit and Delete stay ticked.
+- [ ] With the new profile still open, name it "HR", describe it "Hires and manages people.", tick Direct reports › View, Edit and Delete on Profiles, then Everyone › View (which greys Direct reports › View), then Save toasts "HR added.", closes the stack and lists HR under Custom with "Custom", 0 People, the coverage "Profiles: Edit, Delete (Direct reports); View (Everyone)" and its description.
+- [ ] Reopening HR at `/settings/permissions/custom.<id>` shows Everyone › View ticked and Direct reports › View grey and empty, so the covered tick was not saved, while Direct reports › Edit and Delete stay ticked; History below the grids reads "You added HR with 1 field: Name".
 - [ ] A second profile called "hr" says "There is already a profile called hr."
-- [ ] Renaming HR to "People ops" and saving toasts "People ops saved." and the list shows the new name.
 - [ ] Closing with ×, Cancel or Escape after a change asks "Discard N unsaved changes?"; "Keep editing" stays, "Discard" closes without saving.
-- [ ] Editing People ops in two tabs, saving the later one, then saving the first says "Someone else saved this profile. Reload and try again."
-- [ ] At phone width the stack fills the screen and the Save bar stays at the bottom.
+- [ ] Editing HR in two tabs, saving the later one, then saving the first says "Someone changed this profile; reload to see their changes" and keeps the later change.
+- [ ] Ticking Everyone › Add on HR and saving adds one History line "You changed permissions", with the old and new grants in words; saving again with nothing changed adds no line.
+- [ ] At phone width the stack fills the screen, the Save bar stays at the bottom and History is reachable below the grids.
 
 ## Giving a profile
 
@@ -41,10 +43,30 @@ A manual check of custom permission profiles in Settings and of giving them from
 - [ ] Ticking HR and saving shows "Employee, HR" and History records "changed permissions Employee → Employee, HR".
 - [ ] Reopening the panel keeps "Employee, HR".
 - [ ] In Ana's browser, Ben's panel has "Remove Ben" in its ⋯ menu; Carl's panel has no Remove.
-- [ ] Back as the owner, unticking HR and saving removes it from the field.
 - [ ] At phone width the picker opens within the screen, its menu is reachable and the Save bar fits; Ben's Remove still shows and Carl's does not.
+
+## Duplicating and deleting
+
+- [ ] HR's ⋯ menu offers Duplicate and Delete; Delete is disabled and reads "Remove it from 1 person first", visibly and when reached with the keyboard or a touch.
+- [ ] Duplicate on HR adds "HR copy" under Custom with 0 People and HR's coverage, and toasts "HR copy added."; opening it shows the same grid as HR, and its History reads "You added HR copy with 1 field: Name".
+- [ ] Duplicate on HR again adds "HR copy 2", so a taken copy name gets the next number.
+- [ ] Duplicate on Admin adds "Admin copy" under Custom with 0 People; its coverage shows Admin's record grants but no "Also …" operations.
+- [ ] Built-in rows offer Duplicate but no Delete; custom rows offer both.
+- [ ] With two owner tabs, load "HR copy 2" at 0 People in the first and, after reloading the second, give it to Ana there; Delete from the first without reloading says "Remove it from 1 person first", keeps the profile and refreshes its People to 1. Removing it from Ana in the second tab returns it to 0.
+- [ ] After reloading the list, Delete on the unused "HR copy 2" toasts "HR copy 2 deleted.", removes it from the list and from the loaded picker.
+- [ ] Giving HR to Ben as well, then reloading, makes its People 2 and its Delete read "Remove it from 2 people first"; removing HR from Ben returns it to 1.
+- [ ] Switching "HR copy" off in the development database with `update permission_profiles set active = false where label = 'HR copy';` and reloading keeps its row with "Deactivated", its coverage and 0 People, and a freshly loaded picker does not offer it; switching it back on and reloading removes the status.
+- [ ] At desktop width, keyboard focus reaches HR's "More actions for HR" button and Duplicate does not open HR's editor. At phone width the row menu and its disabled reason stay reachable inside the screen, and the table scrolls sideways in its box.
+
+## Renaming and history
+
+- [ ] Renaming HR to "People ops" and saving toasts "People ops saved."; the list and the picker show People ops, Ana still holds it with People 1, and its URL keeps the same `custom.<id>`.
+- [ ] People ops' History shows "You changed name HR → People ops" under Today, and no permissions line.
+- [ ] Removing People ops from Ana, then reloading the list, makes its People 0, and Ana's own History records "changed permissions Employee, People ops → Employee".
+- [ ] Delete on People ops at 0 toasts "People ops deleted." and removes it from the list and the picker.
+- [ ] At desktop width, History sits below the last grid; at phone width the editor, bottom Save bar and History are usable.
 
 ## Access
 
-- [ ] Signed in as Ana, who does not hold `MANAGE_PERMISSIONS`, Settings has no Permissions entry, `/settings/permissions` opens Today, and no person's panel offers to edit Permissions.
-- [ ] At phone width the same holds.
+- [ ] Signed in as Ana, who does not hold `MANAGE_PERMISSIONS`, Settings has no Permissions entry, `/settings/permissions`, `/settings/permissions/new` and `/settings/permissions/custom.<id>` open Today, and no person's panel offers to edit Permissions.
+- [ ] At desktop and phone width the same holds.
