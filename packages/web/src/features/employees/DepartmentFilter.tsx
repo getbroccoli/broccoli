@@ -25,11 +25,15 @@ export function DepartmentFilter({
   onChange,
 }: Props) {
   const colour = value ? colourById.get(value) : undefined;
-  // A saved department the list no longer holds, such as a deleted one or a failed read: the control
-  // names it, so picking "All departments" clears it instead of leaving the list filtered.
-  const unavailableOption =
-    value !== undefined && !departmentsLoading && !departments.some(({ id }) => id === value) ? (
-      <option value={value}>{t("people.filter.department.unavailable")}</option>
+  // The control keeps the active department while the loaded names don't hold it, so picking "All
+  // departments" can still clear a saved filter; while names load it says so, not "unavailable".
+  const missingDepartmentOption =
+    value !== undefined && !departments.some(({ id }) => id === value) ? (
+      <option value={value}>
+        {departmentsLoading
+          ? t("people.filter.department.loading")
+          : t("people.filter.department.unavailable")}
+      </option>
     ) : undefined;
   return (
     <select
@@ -47,7 +51,7 @@ export function DepartmentFilter({
           {name}
         </option>
       ))}
-      {unavailableOption}
+      {missingDepartmentOption}
     </select>
   );
 }

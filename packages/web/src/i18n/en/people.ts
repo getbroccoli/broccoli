@@ -5,6 +5,7 @@ export const peopleEn = {
   "people.search.label": "Search people",
   "people.filter.department.label": "Filter by department",
   "people.filter.department.all": "All departments",
+  "people.filter.department.loading": "Loading…",
   "people.filter.department.unavailable": "Unavailable department",
   "people.column.name": "Name",
   "people.column.email": "Email",

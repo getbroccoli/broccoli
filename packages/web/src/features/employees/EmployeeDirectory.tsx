@@ -55,10 +55,11 @@ export function EmployeeDirectory() {
     ids: ReadonlySet<string>;
   }>({ filterKey, ids: NO_IDS });
   const select = (ids: ReadonlySet<string>) => setSelection({ filterKey, ids });
-  // As the cache holds them now, so a status changed elsewhere shows and a removed person drops out.
+  // As the cache holds them now, so a status changed elsewhere shows and a removed person drops out;
+  // a person moved out of the filtered department leaves it too, though the filter has not changed.
   const selected = useCachedEmployeeRows(
     selection.filterKey === filterKey ? selection.ids : NO_IDS,
-  );
+  ).filter(({ department }) => matchesDepartment(search.department, department?.id));
   const writeSearch = useCallback(
     (patch: Partial<EmployeeListSearch>, replace: boolean) =>
       void navigate({
@@ -225,6 +226,17 @@ export function EmployeeDirectory() {
 
 /** Nobody selected, for a selection that belongs to another filter. */
 const NO_IDS: ReadonlySet<string> = new Set();
+
+/** Whether a person's current department passes the filter; ids are lowercase and the URL's may not be. */
+function matchesDepartment(
+  filterDepartmentId: string | undefined,
+  employeeDepartmentId: string | null | undefined,
+): boolean {
+  return (
+    filterDepartmentId === undefined ||
+    employeeDepartmentId?.toLowerCase() === filterDepartmentId.toLowerCase()
+  );
+}
 
 /** The table's checkboxes: admins only, and nobody can be picked while another filter's rows show. */
 function employeeSelection(
