@@ -23,6 +23,8 @@ import { type LiveImage, liveBuildOf, matchesBaseline } from "./buildBaseline";
 import { hasCurrentMigrationWitness } from "./sandboxMigrationWitness";
 
 const CHANGED = "This sandbox build has changed. Open the sandbox again to review it.";
+const FRESH_TEST =
+  "Run a fresh sandbox test of this build on the current live release before approving it.";
 const ALREADY_LIVE = "This build already runs on live.";
 const identifier = z.uuid();
 
@@ -175,11 +177,14 @@ function approvalRefusal(run: StoredSandboxRun, live: ReturnType<typeof liveBuil
     !run.build.releaseIdentity ||
     !RELEASE_IDENTITY.test(run.build.releaseIdentity) ||
     run.attestedReleaseIdentity !== run.build.releaseIdentity ||
-    run.build.releaseIdentity !== live.build.releaseIdentity ||
-    buildDigest(run.build) !== run.buildDigest ||
-    !matchesBaseline(run, live.baseline)
+    buildDigest(run.build) !== run.buildDigest
   )
     return CHANGED;
+  if (
+    run.build.releaseIdentity !== live.build.releaseIdentity ||
+    !matchesBaseline(run, live.baseline)
+  )
+    return FRESH_TEST;
   if (run.buildDigest === live.baseline.baseBuildDigest) return ALREADY_LIVE;
   if (run.build.packages.length > 0 && !hasCurrentMigrationWitness(run)) {
     return "This run has no trusted package migration evidence.";

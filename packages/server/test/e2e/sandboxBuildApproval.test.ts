@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { selfHostedSlots } from "@broccoli/api";
 import {
   claimFreshPackageRun,
   demoSandbox,
@@ -28,7 +29,17 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
   expect(
     await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity }),
   ).toBe(true);
-  await env.restart({ releaseIdentity });
+  await env.restart({
+    releaseIdentity,
+    sandboxSlots: selfHostedSlots({
+      slots: [],
+      release: live.dependencies.release,
+      releaseIdentity,
+      admission: live.dependencies.admission,
+      packages: live.dependencies.packages,
+      prepareCommand: [process.execPath, "-e", "process.exit(0)"],
+    }),
+  });
   await env.changeUserName(TEST_OWNER.email, "Approval owner");
   const { browser } = await env.signIn(TEST_OWNER);
   const inventory = async () =>
@@ -41,11 +52,26 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
   const digest = (packages: string[]) =>
     "sha256:" +
     createHash("sha256").update(JSON.stringify({ packages, releaseIdentity })).digest("hex");
-  const input = {
-    sandboxId: claim.sandboxId,
+  const review = await browser.graphql(
+    `query($id: ID!) { storedSandbox(id: $id) { buildApproval { runId buildDigest refusal } } }`,
+    { id: claim.sandboxId },
+  );
+  const {
+    data: { storedSandbox },
+  } = (await review.json()) as {
+    data: {
+      storedSandbox: {
+        buildApproval: { runId: string; buildDigest: string; refusal: string | null };
+      };
+    };
+  };
+  expect(storedSandbox.buildApproval).toEqual({
     runId: claim.id,
     buildDigest: digest([entry.digest]),
-  };
+    refusal: null,
+  });
+  const { runId, buildDigest } = storedSandbox.buildApproval;
+  const input = { sandboxId: claim.sandboxId, runId, buildDigest };
   const approve = async () =>
     (
       await browser.graphql(
@@ -90,6 +116,7 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
     },
   });
   expect(await approve()).toEqual(first);
+  await env.restart({ releaseIdentity });
   const history = async () =>
     (
       await browser.graphql(`{ sandboxes {

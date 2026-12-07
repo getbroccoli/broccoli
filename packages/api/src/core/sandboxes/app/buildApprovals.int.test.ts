@@ -7,19 +7,23 @@ import { createBuildApprovals } from "./buildApprovals";
 const image = "sha256:" + "1".repeat(64);
 const other = "sha256:" + "2".repeat(64);
 const changed = "This sandbox build has changed. Open the sandbox again to review it.";
+const freshTest =
+  "Run a fresh sandbox test of this build on the current live release before approving it.";
 const unwitnessed = "This run has no trusted package migration evidence.";
 
 test.for([
-  "missing baseline",
-  "stale baseline",
-  "wrong digest",
-  "different image",
-  "superseded",
-  "not READY",
-  "not APPLIED",
-  "count only",
-  "reclaimed",
-] as const)("refuses approval of a package build with %s", async (reason, { live, orm }) => {
+  { reason: "missing baseline", message: freshTest },
+  { reason: "stale baseline", message: freshTest },
+  { reason: "different image", message: freshTest, releaseIdentity: other },
+  { reason: "unidentified live image", message: freshTest, releaseIdentity: undefined },
+  { reason: "wrong digest", message: changed },
+  { reason: "superseded", message: changed },
+  { reason: "not READY", message: changed },
+  { reason: "not APPLIED", message: changed },
+  { reason: "count only", message: unwitnessed },
+  { reason: "reclaimed", message: unwitnessed },
+])("refuses approval of a package build with $reason", async (row, { live, orm }) => {
+  const { reason, message } = row;
   const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
   const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
   if (reason !== "count only") {
@@ -58,19 +62,14 @@ test.for([
 
   const approvals = createBuildApprovals({
     ...live.dependencies,
-    releaseIdentity: reason === "different image" ? other : image,
+    releaseIdentity: "releaseIdentity" in row ? row.releaseIdentity : image,
   });
-  const message = reason === "count only" || reason === "reclaimed" ? unwitnessed : changed;
-  if (
-    reason === "count only" ||
-    reason === "reclaimed" ||
-    reason === "missing baseline" ||
-    reason === "stale baseline"
-  ) {
-    expect(await approvals.approvalForSandbox(live.owner, input.sandboxId)).toMatchObject({
-      run: { id: claim.id },
+  if (reason !== "superseded") {
+    const review = await approvals.approvalForSandbox(live.owner, input.sandboxId, claim.id);
+    expect.soft(review).toMatchObject({
+      run: { id: claim.id, buildDigest: receipt.buildDigest },
       approval: null,
-      refusal: message,
+      refusal: reason === "wrong digest" ? null : message,
     });
   }
   await expect(approvals.approveBuild(live.owner, input)).rejects.toMatchObject({
