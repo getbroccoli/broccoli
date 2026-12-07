@@ -83,47 +83,48 @@ export function employeeLoaders(
   customFields: CustomFields,
   recordTypes: () => RecordTypeRegistry,
 ): (context: GraphqlContext) => EmployeeLoaders {
-  return perRequest((context) => {
-    const departments = departmentListLoader(services, context.getActor());
-    return {
-      fields: fieldsLoader(customFields, context.getActor()),
-      employee: new DataLoader<string, Employee | null>(async (employeeIds) => {
-        const found = await services.readEmployees(context.getActor(), employeeIds);
-        return employeeIds.map((id) => found.get(id) ?? null);
-      }),
-      manager: new DataLoader<string, Employee | null>(async (employeeIds) => {
-        const managers = await services.readManagers(context.getActor(), employeeIds);
-        return employeeIds.map((id) => managers.get(id) ?? null);
-      }),
-      startDate: startDateLoader(services, context.getActor()),
-      permissionProfiles: permissionProfilesLoader(services, context.getActor()),
-      signInStatus: new DataLoader<string, SignInStatus | null>(async (employeeIds) => {
-        const statuses = await invites.readStatuses(context.getActor(), employeeIds);
-        return employeeIds.map((id) => statuses.get(id) ?? null);
-      }),
-      actable: actableLoader(actingAs, context.getActor()),
-      location: new DataLoader<string, LocationWithPeopleCount | null>(async (locationIds) => {
-        const locations = await services.listLocations(context.getActor());
-        return locationIds.map((id) => locations.find((location) => location.id === id) ?? null);
-      }),
-      department: departmentLoader(departments),
-      terms: new DataLoader<string, TermsOverview | null>(async (keys) => {
-        const allTerms = await services.listTerms(context.getActor());
-        return keys.map(
-          (key) =>
-            allTerms.find((terms) =>
-              key === DEFAULT_TERMS ? terms.isDefault : terms.id === key,
-            ) ?? null,
-        );
-      }),
-      employmentTerms: new DataLoader<string, EmploymentTerms | null>(async (employeeIds) => {
-        const read = await services.readEmploymentTerms(context.getActor(), { employeeIds });
-        return employeeIds.map((id) => read.get(id) ?? null);
-      }),
-      createMode: createModeLoader(context.getActor(), recordTypes()),
-      departments,
-    };
-  });
+  return perRequest((context) => ({
+    fields: fieldsLoader(customFields, context.getActor()),
+    employee: new DataLoader<string, Employee | null>(async (employeeIds) => {
+      const found = await services.readEmployees(context.getActor(), employeeIds);
+      return employeeIds.map((id) => found.get(id) ?? null);
+    }),
+    manager: new DataLoader<string, Employee | null>(async (employeeIds) => {
+      const managers = await services.readManagers(context.getActor(), employeeIds);
+      return employeeIds.map((id) => managers.get(id) ?? null);
+    }),
+    startDate: new DataLoader<string, CalendarDate | null>(async (employeeIds) => {
+      const startDates = await services.readStartDates(context.getActor(), employeeIds);
+      return employeeIds.map((id) => startDates.get(id) ?? null);
+    }),
+    permissionProfiles: new DataLoader<string, PermissionProfile[] | null>(async (employeeIds) => {
+      const profiles = await services.readPermissionProfiles(context.getActor(), employeeIds);
+      return employeeIds.map((id) => profiles.get(id) ?? null);
+    }),
+    signInStatus: new DataLoader<string, SignInStatus | null>(async (employeeIds) => {
+      const statuses = await invites.readStatuses(context.getActor(), employeeIds);
+      return employeeIds.map((id) => statuses.get(id) ?? null);
+    }),
+    actable: actableLoader(actingAs, context.getActor()),
+    location: new DataLoader<string, LocationWithPeopleCount | null>(async (locationIds) => {
+      const locations = await services.listLocations(context.getActor());
+      return locationIds.map((id) => locations.find((location) => location.id === id) ?? null);
+    }),
+    ...departmentLoaders(services, context.getActor()),
+    terms: new DataLoader<string, TermsOverview | null>(async (keys) => {
+      const allTerms = await services.listTerms(context.getActor());
+      return keys.map(
+        (key) =>
+          allTerms.find((terms) => (key === DEFAULT_TERMS ? terms.isDefault : terms.id === key)) ??
+          null,
+      );
+    }),
+    employmentTerms: new DataLoader<string, EmploymentTerms | null>(async (employeeIds) => {
+      const read = await services.readEmploymentTerms(context.getActor(), { employeeIds });
+      return employeeIds.map((id) => read.get(id) ?? null);
+    }),
+    createMode: createModeLoader(context.getActor(), recordTypes()),
+  }));
 }
 
 /** `fields`: the custom fields of every employee a request asks about, in one read. */
@@ -134,28 +135,6 @@ function fieldsLoader(
   return new DataLoader(async (employeeIds) => {
     const read = await customFields.readValues(ctx, "employee", employeeIds);
     return employeeIds.map((id) => read.get(id) ?? []);
-  });
-}
-
-/** `startDate`: the start of each person's first employment, in one read. */
-function startDateLoader(
-  services: EmployeeReadService,
-  ctx: SecurityContext,
-): DataLoader<string, CalendarDate | null> {
-  return new DataLoader(async (employeeIds) => {
-    const startDates = await services.readStartDates(ctx, employeeIds);
-    return employeeIds.map((id) => startDates.get(id) ?? null);
-  });
-}
-
-/** `permissionProfiles`: the profiles of each person's user, in one read. */
-function permissionProfilesLoader(
-  services: EmployeePermissionService,
-  ctx: SecurityContext,
-): DataLoader<string, PermissionProfile[] | null> {
-  return new DataLoader(async (employeeIds) => {
-    const profiles = await services.readPermissionProfiles(ctx, employeeIds);
-    return employeeIds.map((id) => profiles.get(id) ?? null);
   });
 }
 
@@ -170,25 +149,22 @@ function actableLoader(
   });
 }
 
-/** `departments`: every department in one read, since a company has few. */
-function departmentListLoader(
+/** `department` and `departments`: every department in one read, and a department by id from it. */
+function departmentLoaders(
   services: DepartmentService,
   ctx: SecurityContext,
-): DataLoader<string, DepartmentWithPeopleCount[]> {
-  return new DataLoader(async (keys) => {
-    const departments = await services.listDepartments(ctx);
-    return keys.map(() => departments);
+): Pick<EmployeeLoaders, "department" | "departments"> {
+  const departments = new DataLoader<string, DepartmentWithPeopleCount[]>(async (keys) => {
+    const all = await services.listDepartments(ctx);
+    return keys.map(() => all);
   });
-}
-
-/** `department`: a department looked up in the request's one read of the whole list. */
-function departmentLoader(
-  departments: DataLoader<string, DepartmentWithPeopleCount[]>,
-): DataLoader<string, DepartmentWithPeopleCount | null> {
-  return new DataLoader(async (departmentIds) => {
-    const all = await departments.load(ALL_DEPARTMENTS);
-    return departmentIds.map((id) => all.find((department) => department.id === id) ?? null);
-  });
+  return {
+    departments,
+    department: new DataLoader(async (departmentIds) => {
+      const all = await departments.load(ALL_DEPARTMENTS);
+      return departmentIds.map((id) => all.find((department) => department.id === id) ?? null);
+    }),
+  };
 }
 
 /** `createMode`: one write-modes read per record type, however many people a list holds. */
