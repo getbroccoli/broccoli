@@ -221,3 +221,4 @@ export {
   sandboxExampleArchive,
   storeSandboxExample,
 } from "./sandboxExample";
+export { holdStartupTable } from "./startupTableLock";

@@ -174,10 +174,13 @@ test.for(["missing", "different digest", "stale activation"] as const)(
         : reason === "different digest"
           ? { ...current, buildDigest: "sha256:" + "f".repeat(64) }
           : await seedReleaseAttempt(orm, current.activationOrder - 1n, "RELEASED");
-    await orm.execute(sql.raw(getConstructionPlans()));
     const runner = await createSupervisedJobRunner(databaseUrl, logger);
     try {
-      await expect(runner.start(handlers([], annual), attempt)).rejects.toThrow();
+      await expect(runner.start(handlers([], annual), attempt)).rejects.toThrow(
+        reason === "missing"
+          ? "A live release needs recovery before job admission."
+          : "The selected release does not match the latest live activation.",
+      );
       expect(
         (
           await orm.execute(

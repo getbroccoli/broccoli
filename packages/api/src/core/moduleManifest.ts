@@ -50,7 +50,7 @@ export interface Modules {
   /** The optional modules' own migrations, applied after core's. */
   migrations: readonly ModuleJournal[];
   /** Checks the modules' custom fields against the stored ones once migrated, then serves them. */
-  loadCustomFields: () => Promise<void>;
+  loadCustomFields: (signal?: AbortSignal) => Promise<void>;
   /** The public processes' links and routes, for visitors who do not sign in; mounted before the web app. */
   publicProcesses: express.RequestHandler;
   /** The web files of the module packages this start loaded, in composition order. */

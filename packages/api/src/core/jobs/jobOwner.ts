@@ -101,8 +101,9 @@ class NativeJobOwner implements JobOwner {
   #signalLoss() {
     clearInterval(this.#heartbeat);
     if (this.lost.aborted) return;
-    this.#loss.abort(new Error("Job owner session lost."));
-    for (const refuse of this.#pending) refuse(new Error("Job owner session lost."));
+    const reason = new Error("Job owner session lost.");
+    this.#loss.abort(reason);
+    for (const refuse of this.#pending) refuse(reason);
   }
 
   #lose() {
@@ -111,7 +112,6 @@ class NativeJobOwner implements JobOwner {
   }
 
   async #reserve<T>(work: () => Promise<T>): Promise<T> {
-    if (this.#closed) this.#signalLoss();
     this.#requireAlive();
     if (this.#pending.size >= MAX_QUEUED) throw new Error("Job owner queue is full.");
     const lost = Promise.withResolvers<never>();
@@ -161,11 +161,11 @@ class NativeJobOwner implements JobOwner {
     try {
       value = await work(db);
     } catch (error) {
+      open = false;
       if (!this.lost.aborted) await this.#rollback();
       throw error;
-    } finally {
-      open = false;
     }
+    open = false;
     await this.#commit();
     return value;
   }

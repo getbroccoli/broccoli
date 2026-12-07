@@ -32,7 +32,9 @@ export async function reconcileReleaseForJobAdmission(
   }
 
   const latest = state.latest;
-  if (expected && !sameRelease(latest, expected)) throw needsRecovery();
+  if (expected && !sameRelease(latest, expected)) {
+    throw new Error("The selected release does not match the latest live activation.");
+  }
   if (latest.phase === "RELEASED" && latest.released) return "keep schedules";
   if (!expected || latest.phase !== "RELEASE_ACTIVATED" || latest.released) throw needsRecovery();
 

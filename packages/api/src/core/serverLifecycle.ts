@@ -58,6 +58,7 @@ export async function finishStart(
   while (!stopped.aborted) {
     try {
       await steps();
+      stopped.throwIfAborted();
       readiness.markStarted();
       return;
     } catch (error) {
@@ -112,7 +113,9 @@ export async function listenOwnedSlots(
           (listener) => listener.close(),
           () => {},
         )
-        .catch(() => logger.error("Sandbox slots failed to close after the writer lock was lost"));
+        .catch(() =>
+          logger.error("Late sandbox slot listeners failed to close after startup was canceled"),
+        );
     }
     throw error;
   } finally {

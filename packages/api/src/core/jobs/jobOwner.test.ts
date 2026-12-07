@@ -1,3 +1,4 @@
+import type { Db } from "pg-boss";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { acquireJobOwner } from "./jobOwner";
@@ -217,6 +218,37 @@ it("rejects the active and queued reservations when a transaction waits on its o
     expect(query.mock.calls.map(([text]) => text)).not.toContain("select 'outside'");
   } finally {
     vi.useRealTimers();
+    await owner.close();
+  }
+});
+
+it("refuses a retained transaction adapter before acknowledging rollback", async () => {
+  const owner = await acquireJobOwner(databaseUrl);
+  const retained = Promise.withResolvers<Db>();
+  const rollingBack = Promise.withResolvers<void>();
+  const acknowledgement = Promise.withResolvers<void>();
+  const failure = new Error("Transaction callback failed");
+  const transaction = owner
+    .transaction((db) => {
+      retained.resolve(db);
+      query.mockImplementationOnce(async () => {
+        rollingBack.resolve();
+        await acknowledgement.promise;
+        return { command: "ROLLBACK", rows: [], rowCount: null };
+      });
+      throw failure;
+    })
+    .catch((error: unknown) => error);
+  try {
+    await rollingBack.promise;
+    const db = await retained.promise;
+    await expect(db.executeSql("select 'late'")).rejects.toThrow(/transaction ended/i);
+    expect(query.mock.calls.map(([text]) => text)).not.toContain("select 'late'");
+    acknowledgement.resolve();
+    expect(await transaction).toBe(failure);
+  } finally {
+    acknowledgement.resolve();
+    await transaction;
     await owner.close();
   }
 });

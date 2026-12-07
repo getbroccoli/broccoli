@@ -116,7 +116,7 @@ export async function startServer(
   app.disable("x-powered-by");
   const httpServer = createServer(app);
   let modules: readonly BuiltInModuleManifest[];
-  let loadCustomFields: () => Promise<void>;
+  let loadCustomFields: Modules["loadCustomFields"];
   let publicProcesses: express.RequestHandler;
   let packageWeb: readonly ModulePackageWeb[];
   let deployment: DeploymentServer;
@@ -270,7 +270,7 @@ export async function startServer(
       app.use(webAppRouter(webShell, packageWeb, env.deployment.mode === "sandbox"));
     }
     if (supervised) {
-      await loadCustomFields();
+      await loadCustomFields(supervised.lost);
       await supervised.start(jobHandlers(), supervisedJobs?.release);
       if (slotServers) {
         const slots = slotServers;
@@ -289,7 +289,8 @@ export async function startServer(
       slotListeners = await slotServers?.listen();
       const handlers = jobHandlers();
       finishing = finishStart(readiness, logger, stopped.signal, async () => {
-        await loadCustomFields();
+        await loadCustomFields(stopped.signal);
+        stopped.signal.throwIfAborted();
         await jobRunner.start(handlers);
       });
     }
@@ -314,9 +315,7 @@ export async function startServer(
       () => {
         if (stopped.signal.aborted) return;
         readiness.markFailed();
-        void stop().catch(() =>
-          logger.error("Server shutdown failed after the PostgreSQL writer lock was lost"),
-        );
+        void stop().catch(() => logger.error("Shutdown failed after writer session failure"));
       },
       { once: true },
     );

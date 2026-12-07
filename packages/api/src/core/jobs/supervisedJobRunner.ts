@@ -80,7 +80,7 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
     "abort",
     () => {
       if (stopping) return;
-      logger.error("Lost the PostgreSQL session holding the writer lock");
+      logger.error("The PostgreSQL writer session became unusable");
       void stop().catch(() => logger.error("Supervised job shutdown failed"));
     },
     { once: true },

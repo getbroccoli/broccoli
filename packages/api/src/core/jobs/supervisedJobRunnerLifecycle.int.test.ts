@@ -115,6 +115,50 @@ test("stopping during the first worker fetch prevents further fetches and readin
   }
 });
 
+test("stopping during a cron pass prevents due maintenance, flow and BAM polls", async ({
+  databaseUrl,
+}) => {
+  const timers = new TestClock(now);
+  // Advance JS timers without pushing clock updates onto the held PostgreSQL session.
+  const clock = {
+    now: timers.now.bind(timers),
+    setInterval: timers.setInterval.bind(timers),
+    clearInterval: timers.clearInterval.bind(timers),
+    setTimeout: timers.setTimeout.bind(timers),
+    clearTimeout: timers.clearTimeout.bind(timers),
+  };
+  using connects = vi.spyOn(pg.Client.prototype, "connect");
+  const runner = await createSupervisedJobRunner(databaseUrl, createLogger("silent"), {
+    clock,
+    cronMonitorIntervalSeconds: 1,
+  });
+  const [owner] = connects.mock.contexts;
+  if (!(owner instanceof pg.Client)) throw new Error("Missing owner client");
+  try {
+    await runner.start([]);
+    const cron = pauseJobWrite(owner, /update pgboss\.version\s+set cron_on/i);
+    try {
+      await timers.tick(1_000);
+      await cron.reached;
+      const stopping = runner.stop();
+      await timers.tick(60_000);
+      cron.release();
+      await stopping;
+      const driver: { query(text: string, values?: unknown[]): Promise<pg.QueryResult> } = owner;
+      const statements = vi.mocked(driver.query).mock.calls.map(([text]) => text);
+      expect(
+        statements.filter((text) =>
+          /select\s+q\.name,\s*q\.policy|set\s+(flow_on|bam_on)\s*=/i.test(text),
+        ),
+      ).toEqual([]);
+    } finally {
+      cron.release();
+    }
+  } finally {
+    await runner.stop();
+  }
+});
+
 function failedToHold(result: unknown): never {
   throw new Error("Startup ended before the first fetch was held", { cause: result });
 }

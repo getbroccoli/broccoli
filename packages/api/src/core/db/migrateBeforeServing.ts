@@ -13,8 +13,8 @@ import {
 const MIGRATION_RETRY_MS = 1_000;
 
 /**
- * Waits for the database and the migration lock; only a failing or incomplete journal stops start.
- * Returns each journal's count, core's first.
+ * Retries while the database or migration lock is unavailable. Stops on cancellation or a failed
+ * or incomplete journal. Returns each journal's count, core's first.
  */
 export async function migrateBeforeServing(
   database: Database,

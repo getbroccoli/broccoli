@@ -1,13 +1,15 @@
 diff --git a/dist/bam.js b/dist/bam.js
-index ec79544323489ddd600d8f57af65409ecf314b5b..4df648452683389767437e0dde1811e69add8033 100644
+index ec79544323489ddd600d8f57af65409ecf314b5b..3a32490af7875203c31057e1c9fc7f43e96bc3c5 100644
 --- a/dist/bam.js
 +++ b/dist/bam.js
-@@ -1,3 +1,4 @@
+@@ -1,5 +1,5 @@
 +import { startPolling } from "./processingGate.js";
  import EventEmitter from 'node:events';
- import { ClaimTimer } from "./claimTimer.js";
+-import { ClaimTimer } from "./claimTimer.js";
  import * as plans from "./plans.js";
-@@ -24,13 +25,13 @@ class Bam extends EventEmitter {
+ import { delay } from "./tools.js";
+ import * as types from "./types.js";
+@@ -24,13 +24,11 @@ class Bam extends EventEmitter {
      get working() {
          return this.#working;
      }
@@ -19,13 +21,11 @@ index ec79544323489ddd600d8f57af65409ecf314b5b..4df648452683389767437e0dde1811e6
 -        this.#pollTimer = new ClaimTimer(this.#config.clock, this.#config.bamIntervalSeconds, () => this.#onPoll());
 -        setImmediate(() => this.#onPoll());
 -        this.#pollTimer.start();
-+        const poll = (required) => this.#onPoll(required);
-+        this.#pollTimer = new ClaimTimer(this.#config.clock, this.#config.bamIntervalSeconds, poll);
-+        startPolling(gate, poll, this.#pollTimer);
++        this.#pollTimer = startPolling(gate, this.#config.clock, this.#config.bamIntervalSeconds, (required) => this.#onPoll(required));
      }
      async stop() {
          if (this.#stopped)
-@@ -42,7 +43,7 @@ class Bam extends EventEmitter {
+@@ -42,7 +40,7 @@ class Bam extends EventEmitter {
              await delay(10);
          }
      }
@@ -34,7 +34,7 @@ index ec79544323489ddd600d8f57af65409ecf314b5b..4df648452683389767437e0dde1811e6
          if (this.#stopped || this.#working || !this.#config.migrate)
              return;
          this.#working = true;
-@@ -63,6 +64,8 @@ class Bam extends EventEmitter {
+@@ -63,6 +61,8 @@ class Bam extends EventEmitter {
              }
          }
          catch (err) {
@@ -44,15 +44,17 @@ index ec79544323489ddd600d8f57af65409ecf314b5b..4df648452683389767437e0dde1811e6
          }
          finally {
 diff --git a/dist/boss.js b/dist/boss.js
-index 7d8698f228c0f951fdc364020827a81fb7f9e6ac..cd39e2801b9e8a88dab85eb7be5d5472b12cb294 100644
+index 7d8698f228c0f951fdc364020827a81fb7f9e6ac..3e595a20bfd47bee80039ee81193009b230d6b64 100644
 --- a/dist/boss.js
 +++ b/dist/boss.js
-@@ -1,3 +1,4 @@
+@@ -1,5 +1,5 @@
 +import { startPolling } from "./processingGate.js";
  import EventEmitter from 'node:events';
- import { ClaimTimer } from "./claimTimer.js";
+-import { ClaimTimer } from "./claimTimer.js";
  import * as plans from "./plans.js";
-@@ -125,12 +126,13 @@ class Boss extends EventEmitter {
+ import { delay, unwrapSQLResult } from "./tools.js";
+ import * as types from "./types.js";
+@@ -125,12 +125,11 @@ class Boss extends EventEmitter {
      }
      // Started with supervise disabled too, which only leaves the timer unarmed, so stop() still
      // reaches a supervise() call on an instance that drives maintenance itself.
@@ -63,13 +65,11 @@ index 7d8698f228c0f951fdc364020827a81fb7f9e6ac..cd39e2801b9e8a88dab85eb7be5d5472
              if (this.#config.supervise) {
 -                this.#superviseTimer = new ClaimTimer(this.#config.clock, this.#config.superviseIntervalSeconds, () => this.#onSupervise());
 -                this.#superviseTimer.start();
-+                const poll = (required) => this.#onSupervise(required);
-+                this.#superviseTimer = new ClaimTimer(this.#config.clock, this.#config.superviseIntervalSeconds, poll);
-+                startPolling(gate, poll, this.#superviseTimer, false);
++                this.#superviseTimer = startPolling(gate, this.#config.clock, this.#config.superviseIntervalSeconds, (required) => this.#onSupervise(required), false);
              }
              this.#stopped = false;
          }
-@@ -170,7 +172,7 @@ class Boss extends EventEmitter {
+@@ -170,7 +169,7 @@ class Boss extends EventEmitter {
          }
          return result;
      }
@@ -78,7 +78,7 @@ index 7d8698f228c0f951fdc364020827a81fb7f9e6ac..cd39e2801b9e8a88dab85eb7be5d5472
          // Outside the try, so an attempt that skips does not clear the flag the running pass is
          // holding and stop() waits on. See Timekeeper.onCron().
          if (this.#stopped || this.#maintaining)
-@@ -191,6 +193,8 @@ class Boss extends EventEmitter {
+@@ -191,6 +190,8 @@ class Boss extends EventEmitter {
              !this.#stopped && (await this.#supervisePass(queues, undefined, () => this.#superviseTimer?.anchor()));
          }
          catch (err) {
@@ -88,7 +88,7 @@ index 7d8698f228c0f951fdc364020827a81fb7f9e6ac..cd39e2801b9e8a88dab85eb7be5d5472
          }
          finally {
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index dcac278481e37dc7fe97033465775494850c385f..02115e248cb4f9d26086c91ed7a977e1b39387f8 100644
+index dcac278481e37dc7fe97033465775494850c385f..f39694fc921d8e176b649e893804e9901e3d410f 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -20,7 +20,14 @@ export declare class PgBoss extends EventEmitter<types.PgBossEventMap> {
@@ -100,8 +100,8 @@ index dcac278481e37dc7fe97033465775494850c385f..02115e248cb4f9d26086c91ed7a977e1
 +        deferred?: boolean;
 +    }): Promise<this>;
 +    /**
-+     * Starts deferred processing and awaits each staged worker's first fetch and each configured
-+     * background loop's first poll. Empty passes count. Repeated calls await the same result.
++     * On success, each staged worker has fetched and each configured background loop has polled.
++     * Empty passes count. An error can reject before other passes finish. Repeated calls await the same result.
 +     */
 +    enable(): Promise<void>;
      stop(options?: types.StopOptions): Promise<void>;
@@ -314,15 +314,17 @@ index d63a67c1e75338de4a287c83bd8202e7762cc033..9d9e426decf70581eaa87c632dd5d3c2
      }
      // Each transactional handler in flight holds a pool connection for its own duration, so a pool
 diff --git a/dist/navigator.js b/dist/navigator.js
-index 9f5bbbfbf9f82d7fb7b4908b1379b6ce94c7070e..1bd8c4b1aefd85c460bcf8931ebb8563efc641f0 100644
+index 9f5bbbfbf9f82d7fb7b4908b1379b6ce94c7070e..4c3316ac54e362de1e841b880e76cfe92361710d 100644
 --- a/dist/navigator.js
 +++ b/dist/navigator.js
-@@ -1,3 +1,4 @@
+@@ -1,5 +1,5 @@
 +import { startPolling } from "./processingGate.js";
  import EventEmitter from 'node:events';
- import { ClaimTimer } from "./claimTimer.js";
+-import { ClaimTimer } from "./claimTimer.js";
  import * as plans from "./plans.js";
-@@ -39,16 +40,16 @@ class Navigator extends EventEmitter {
+ import { delay } from "./tools.js";
+ import * as types from "./types.js";
+@@ -39,16 +39,14 @@ class Navigator extends EventEmitter {
      }
      // Started with supervise disabled too, which only leaves the poll unarmed, so stop() still
      // reaches a resolveNow() call on an instance that drives flows itself.
@@ -337,13 +339,11 @@ index 9f5bbbfbf9f82d7fb7b4908b1379b6ce94c7070e..1bd8c4b1aefd85c460bcf8931ebb8563
 -        this.#pollTimer = new ClaimTimer(this.#config.clock, this.#config.flowIntervalSeconds, () => this.#onPoll());
 -        setImmediate(() => this.#onPoll());
 -        this.#pollTimer.start();
-+        const poll = (required) => this.#onPoll(required);
-+        this.#pollTimer = new ClaimTimer(this.#config.clock, this.#config.flowIntervalSeconds, poll);
-+        startPolling(gate, poll, this.#pollTimer);
++        this.#pollTimer = startPolling(gate, this.#config.clock, this.#config.flowIntervalSeconds, (required) => this.#onPoll(required));
      }
      async stop() {
          if (this.#stopped)
-@@ -63,7 +64,7 @@ class Navigator extends EventEmitter {
+@@ -63,7 +61,7 @@ class Navigator extends EventEmitter {
              await delay(10);
          }
      }
@@ -352,7 +352,7 @@ index 9f5bbbfbf9f82d7fb7b4908b1379b6ce94c7070e..1bd8c4b1aefd85c460bcf8931ebb8563
          if (this.#stopped || this.#working)
              return;
          this.#working = true;
-@@ -84,6 +85,8 @@ class Navigator extends EventEmitter {
+@@ -84,6 +82,8 @@ class Navigator extends EventEmitter {
              }
          }
          catch (err) {
@@ -363,10 +363,11 @@ index 9f5bbbfbf9f82d7fb7b4908b1379b6ce94c7070e..1bd8c4b1aefd85c460bcf8931ebb8563
          finally {
 diff --git a/dist/processingGate.js b/dist/processingGate.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..88a02d0209a3fd9dea33325ec8af61222e00cd7c
+index 0000000000000000000000000000000000000000..8bc646c214c497cd4b6931d51e6efe40a633901f
 --- /dev/null
 +++ b/dist/processingGate.js
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,52 @@
++import { ClaimTimer } from "./claimTimer.js";
 +// Releasing deferred processing waits for real first passes, including empty ones.
 +export class ProcessingGate {
 +    #waiting;
@@ -402,28 +403,37 @@ index 0000000000000000000000000000000000000000..88a02d0209a3fd9dea33325ec8af6122
 +        this.#waiting = undefined;
 +    }
 +}
-+export function startPolling(gate, poll, timer, immediate = true) {
-+    if (gate?.defer(async () => {
++export function startPolling(gate, clock, seconds, poll, immediate = true) {
++    const run = (required) => {
++        if (gate?.enabled !== false)
++            return poll(required);
++    };
++    const timer = new ClaimTimer(clock, seconds, run);
++    if (!gate?.defer(async () => {
 +        timer.start();
-+        await poll(true);
-+    }))
-+        return;
-+    if (immediate)
-+        setImmediate(() => poll());
-+    timer.start();
++        await run(true);
++    })) {
++        if (immediate)
++            setImmediate(() => run());
++        timer.start();
++    }
++    return timer;
 +}
 diff --git a/dist/timekeeper.js b/dist/timekeeper.js
-index 85f41ea75076e1e5b18e9e7c8c9000be5b8c8ef7..40a0fe44f8316dc61d389e6785f0e793e7071b12 100644
+index 85f41ea75076e1e5b18e9e7c8c9000be5b8c8ef7..1fe62b99e6c20624a22d10f99983ac2014e24bae 100644
 --- a/dist/timekeeper.js
 +++ b/dist/timekeeper.js
-@@ -1,5 +1,6 @@
+@@ -1,8 +1,8 @@
  import { CronExpressionParser } from 'cron-parser';
  import assert from 'node:assert';
 +import { startPolling } from "./processingGate.js";
  import EventEmitter from 'node:events';
  import * as Attorney from "./attorney.js";
- import { ClaimTimer } from "./claimTimer.js";
-@@ -238,7 +239,7 @@ class Timekeeper extends EventEmitter {
+-import { ClaimTimer } from "./claimTimer.js";
+ import * as plans from "./plans.js";
+ import { isRrule, latestOccurrenceBefore, occurrencesInWindow, rruleWalker, assertRrule, assertRruleSends } from "./rrule.js";
+ import { assertTimezone } from "./timezone.js";
+@@ -238,7 +238,7 @@ class Timekeeper extends EventEmitter {
              errorEvent: this.events.error
          };
      }
@@ -432,7 +442,7 @@ index 85f41ea75076e1e5b18e9e7c8c9000be5b8c8ef7..40a0fe44f8316dc61d389e6785f0e793
          // As bam and the navigator do. Without it a second start takes a second reading and arms a
          // second cron timer and a second skew chain over the fields holding the first, which stop()
          // then cannot reach: the orphans keep polling until the process ends. The flag is set before
-@@ -248,16 +249,16 @@ class Timekeeper extends EventEmitter {
+@@ -248,17 +248,15 @@ class Timekeeper extends EventEmitter {
          this.stopped = false;
          // A restart should re-surface a row nobody has fixed yet
          this.warnedSchedules.clear();
@@ -447,13 +457,28 @@ index 85f41ea75076e1e5b18e9e7c8c9000be5b8c8ef7..40a0fe44f8316dc61d389e6785f0e793
 -        setImmediate(() => this.onCron());
 -        this.cronMonitorTimer = new ClaimTimer(this.config.clock, this.config.cronMonitorIntervalSeconds, () => this.onCron());
 -        this.cronMonitorTimer.start();
-+        const poll = (required) => this.onCron(required);
-+        this.cronMonitorTimer = new ClaimTimer(this.config.clock, this.config.cronMonitorIntervalSeconds, poll);
-+        startPolling(gate, poll, this.cronMonitorTimer);
-         this.scheduleSkewMonitor();
+-        this.scheduleSkewMonitor();
++        this.cronMonitorTimer = startPolling(gate, this.config.clock, this.config.cronMonitorIntervalSeconds, (required) => this.onCron(required));
++        this.scheduleSkewMonitor(gate);
      }
      async stop() {
-@@ -300,7 +301,7 @@ class Timekeeper extends EventEmitter {
+         if (this.stopped) {
+@@ -289,18 +287,19 @@ class Timekeeper extends EventEmitter {
+     // Unlike the interval claims this is not about when the check lands. Nothing is measured against
+     // the period, the reading is local to this instance, and a check a few milliseconds either side
+     // of ten minutes is the same reading. See ClaimTimer for the timers where the landing matters.
+-    scheduleSkewMonitor() {
++    scheduleSkewMonitor(gate) {
+         this.skewMonitorTimer = this.config.clock.setTimeout(async () => {
+             try {
+-                await this.cacheClockSkew();
++                if (gate?.enabled !== false)
++                    await this.cacheClockSkew();
+             }
+             finally {
+                 if (!this.stopped)
+-                    this.scheduleSkewMonitor();
++                    this.scheduleSkewMonitor(gate);
              }
          }, this.config.clockMonitorIntervalSeconds * 1000);
      }
@@ -462,7 +487,7 @@ index 85f41ea75076e1e5b18e9e7c8c9000be5b8c8ef7..40a0fe44f8316dc61d389e6785f0e793
          // One at a time. The timer above cannot overlap two of these now that it chains, but this is a
          // public method as well, and stop() waits on the flag below: with two in flight the first to
          // finish would clear it and let stop() return while the second still held a connection.
-@@ -326,13 +327,15 @@ class Timekeeper extends EventEmitter {
+@@ -326,13 +325,15 @@ class Timekeeper extends EventEmitter {
              this.clockSkew = skew;
          }
          catch (err) {
@@ -479,7 +504,7 @@ index 85f41ea75076e1e5b18e9e7c8c9000be5b8c8ef7..40a0fe44f8316dc61d389e6785f0e793
          // Outside the try: the pass that is running owns the flag, and finally runs for every path
          // through it, so an attempt that skips inside would clear the flag that pass is holding and let
          // stop() return while it is still going. Same shape as Bam.#onPoll and cacheClockSkew above.
-@@ -376,6 +379,8 @@ class Timekeeper extends EventEmitter {
+@@ -376,6 +377,8 @@ class Timekeeper extends EventEmitter {
              }
          }
          catch (err) {
@@ -488,7 +513,7 @@ index 85f41ea75076e1e5b18e9e7c8c9000be5b8c8ef7..40a0fe44f8316dc61d389e6785f0e793
              this.emit(this.events.error, err);
          }
          finally {
-@@ -812,7 +817,8 @@ class Timekeeper extends EventEmitter {
+@@ -812,7 +815,8 @@ class Timekeeper extends EventEmitter {
      async schedule(name, cron, data, options = {}) {
          // `missed` comes out with tz and key: it tells the pass what to do about a gap and is no more a
          // send option than they are, so the send-option check below is not handed it.
@@ -498,7 +523,7 @@ index 85f41ea75076e1e5b18e9e7c8c9000be5b8c8ef7..40a0fe44f8316dc61d389e6785f0e793
          // Any falsy zone is "none specified", not a zone to be judged: a destructuring default only
          // covers `undefined`, and a value threaded out of a config object or read back off the nullable
          // timezone column arrives as null. Coalescing it here is what keeps the two engines from
-@@ -838,7 +844,7 @@ class Timekeeper extends EventEmitter {
+@@ -838,7 +842,7 @@ class Timekeeper extends EventEmitter {
          assertMissedPolicy(missed);
          try {
              const sql = plans.schedule(this.config.schema);
