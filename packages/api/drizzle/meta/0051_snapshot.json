@@ -1,6 +1,6 @@
 {
-  "id": "9c959742-5b51-4e5b-8e35-efc3dc417111",
-  "prevId": "71cdcf48-1900-4860-bc35-3779e71495e1",
+  "id": "3a9b9aea-0149-463f-989b-583bb87e3112",
+  "prevId": "c7c5eb12-0a74-4738-aae8-2bb570f01ad8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2778,6 +2778,48 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "release_id": {
+          "name": "release_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "release_requested_by": {
+          "name": "release_requested_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "release_requested_at": {
+          "name": "release_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phase": {
+          "name": "phase",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failure": {
+          "name": "failure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "activation_order": {
+          "name": "activation_order",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "released_at": {
+          "name": "released_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2801,6 +2843,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "module_builds_one_release_in_progress": {
+          "name": "module_builds_one_release_in_progress",
+          "columns": [
+            {
+              "expression": "(true)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"module_builds\".\"phase\" in ('RELEASE_REQUESTED', 'RELEASE_ACTIVATED')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -2810,6 +2868,16 @@
           "name": "module_builds_tested_in_run_unique",
           "nullsNotDistinct": false,
           "columns": ["tested_in_run"]
+        },
+        "module_builds_release_id_unique": {
+          "name": "module_builds_release_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["release_id"]
+        },
+        "module_builds_activation_order_unique": {
+          "name": "module_builds_activation_order_unique",
+          "nullsNotDistinct": false,
+          "columns": ["activation_order"]
         }
       },
       "policies": {},

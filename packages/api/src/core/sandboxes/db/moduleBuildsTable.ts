@@ -1,9 +1,27 @@
-import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { jsonb } from "@broccoli/sdk/db";
 
 import { STARTING_DATA, type SandboxBuild } from "../domain";
 
-/** An immutable approval whose tested-run provenance survives sandbox deletion. */
+const RELEASE_PHASES = [
+  "RELEASE_REQUESTED",
+  "RELEASE_REFUSED",
+  "RELEASE_ACTIVATED",
+  "RELEASED",
+  "RELEASE_FAILED",
+] as const;
+
+/** Approval and its optional release. Sandbox deletion leaves the tested-run provenance intact. */
 export const moduleBuilds = pgTable(
   "module_builds",
   {
@@ -18,8 +36,20 @@ export const moduleBuilds = pgTable(
     approvedAt: timestamp("approved_at", { withTimezone: true }).notNull(),
     baseReleasedBuildId: uuid("base_released_build_id"),
     baseBuildDigest: text("base_build_digest").notNull(),
+    releaseId: uuid("release_id").unique(),
+    releaseRequestedBy: text("release_requested_by"),
+    releaseRequestedAt: timestamp("release_requested_at", { withTimezone: true }),
+    phase: text("phase", { enum: RELEASE_PHASES }),
+    failure: text("failure"),
+    activationOrder: bigint("activation_order", { mode: "bigint" }).unique(),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
   },
-  (table) => [index("module_builds_approved_order").on(table.approvedAt, table.id)],
+  (table) => [
+    index("module_builds_approved_order").on(table.approvedAt, table.id),
+    uniqueIndex("module_builds_one_release_in_progress")
+      .on(sql`(true)`)
+      .where(sql`${table.phase} in ('RELEASE_REQUESTED', 'RELEASE_ACTIVATED')`),
+  ],
 );
 
 export type ModuleBuild = typeof moduleBuilds.$inferSelect;
