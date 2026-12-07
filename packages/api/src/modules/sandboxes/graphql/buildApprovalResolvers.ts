@@ -42,8 +42,8 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
   };
   return {
     SandboxesOverview: {
-      liveBuild: (_parent: unknown, _args: unknown, context: GraphqlContext) =>
-        service().liveBuild(context.getActor()),
+      liveBuild: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
+        (await request(context).release()).liveBuild ?? service().liveBuild(context.getActor()),
       activeRelease: async (_parent: unknown, _args: unknown, context: GraphqlContext) => {
         const { confirmed } = await request(context).release();
         return confirmed?.phase === "RELEASED" ? releaseAttemptOf(confirmed) : null;
@@ -60,10 +60,11 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
         { approvedBuildId }: { approvedBuildId?: string | null },
         context: GraphqlContext,
       ) => {
-        const state = await (approvedBuildId == null
-          ? request(context).release()
-          : service().releaseReadback(context.getActor(), approvedBuildId));
-        return releaseAttemptOf(state.attempt);
+        return releaseAttemptOf(
+          approvedBuildId == null
+            ? (await request(context).release()).attempt
+            : await service().releaseAttempt(context.getActor(), approvedBuildId),
+        );
       },
     },
     StoredSandbox: {
