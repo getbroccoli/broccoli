@@ -1,0 +1,562 @@
+diff --git a/dist/bam.js b/dist/bam.js
+index ec79544323489ddd600d8f57af65409ecf314b5b..4df648452683389767437e0dde1811e69add8033 100644
+--- a/dist/bam.js
++++ b/dist/bam.js
+@@ -1,3 +1,4 @@
++import { startPolling } from "./processingGate.js";
+ import EventEmitter from 'node:events';
+ import { ClaimTimer } from "./claimTimer.js";
+ import * as plans from "./plans.js";
+@@ -24,13 +25,13 @@ class Bam extends EventEmitter {
+     get working() {
+         return this.#working;
+     }
+-    async start() {
++    async start(gate) {
+         if (!this.#stopped)
+             return;
+         this.#stopped = false;
+-        this.#pollTimer = new ClaimTimer(this.#config.clock, this.#config.bamIntervalSeconds, () => this.#onPoll());
+-        setImmediate(() => this.#onPoll());
+-        this.#pollTimer.start();
++        const poll = (required) => this.#onPoll(required);
++        this.#pollTimer = new ClaimTimer(this.#config.clock, this.#config.bamIntervalSeconds, poll);
++        startPolling(gate, poll, this.#pollTimer);
+     }
+     async stop() {
+         if (this.#stopped)
+@@ -42,7 +43,7 @@ class Bam extends EventEmitter {
+             await delay(10);
+         }
+     }
+-    async #onPoll() {
++    async #onPoll(required = false) {
+         if (this.#stopped || this.#working || !this.#config.migrate)
+             return;
+         this.#working = true;
+@@ -63,6 +64,8 @@ class Bam extends EventEmitter {
+             }
+         }
+         catch (err) {
++            if (required)
++                throw err;
+             this.emit(events.error, err);
+         }
+         finally {
+diff --git a/dist/boss.js b/dist/boss.js
+index 7d8698f228c0f951fdc364020827a81fb7f9e6ac..cd39e2801b9e8a88dab85eb7be5d5472b12cb294 100644
+--- a/dist/boss.js
++++ b/dist/boss.js
+@@ -1,3 +1,4 @@
++import { startPolling } from "./processingGate.js";
+ import EventEmitter from 'node:events';
+ import { ClaimTimer } from "./claimTimer.js";
+ import * as plans from "./plans.js";
+@@ -125,12 +126,13 @@ class Boss extends EventEmitter {
+     }
+     // Started with supervise disabled too, which only leaves the timer unarmed, so stop() still
+     // reaches a supervise() call on an instance that drives maintenance itself.
+-    async start() {
++    async start(gate) {
+         if (this.#stopped) {
+             this.#stopping = false;
+             if (this.#config.supervise) {
+-                this.#superviseTimer = new ClaimTimer(this.#config.clock, this.#config.superviseIntervalSeconds, () => this.#onSupervise());
+-                this.#superviseTimer.start();
++                const poll = (required) => this.#onSupervise(required);
++                this.#superviseTimer = new ClaimTimer(this.#config.clock, this.#config.superviseIntervalSeconds, poll);
++                startPolling(gate, poll, this.#superviseTimer, false);
+             }
+             this.#stopped = false;
+         }
+@@ -170,7 +172,7 @@ class Boss extends EventEmitter {
+         }
+         return result;
+     }
+-    async #onSupervise() {
++    async #onSupervise(required = false) {
+         // Outside the try, so an attempt that skips does not clear the flag the running pass is
+         // holding and stop() waits on. See Timekeeper.onCron().
+         if (this.#stopped || this.#maintaining)
+@@ -191,6 +193,8 @@ class Boss extends EventEmitter {
+             !this.#stopped && (await this.#supervisePass(queues, undefined, () => this.#superviseTimer?.anchor()));
+         }
+         catch (err) {
++            if (required)
++                throw err;
+             this.emit(events.error, err);
+         }
+         finally {
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index dcac278481e37dc7fe97033465775494850c385f..2294349d3d8572cff890bd18d9824e94b88255e5 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -20,7 +20,11 @@ export declare class PgBoss extends EventEmitter<types.PgBossEventMap> {
+     #private;
+     constructor(connectionString: string);
+     constructor(options: types.ConstructorOptions);
+-    start(): Promise<this>;
++    start({ deferred }?: {
++        deferred?: boolean;
++    }): Promise<this>;
++    /** Enables automatic processing and waits for the deferred workers' initial passes. */
++    enable(): Promise<void>;
+     stop(options?: types.StopOptions): Promise<void>;
+     send(request: types.Request): Promise<string | null>;
+     send(name: string, data?: object | null, options?: types.SendOptions): Promise<string | null>;
+diff --git a/dist/index.js b/dist/index.js
+index 8173f98095c3d5187e37b69c00decceffee65505..b12e4c04ec7cc839b2eb0bb36269232f63ff7cde 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -2,6 +2,7 @@ import assert from 'node:assert';
+ import EventEmitter from 'node:events';
+ import * as Attorney from "./attorney.js";
+ import Contractor from "./contractor.js";
++import { ProcessingGate } from "./processingGate.js";
+ import Manager from "./manager.js";
+ import Timekeeper from "./timekeeper.js";
+ import Boss from "./boss.js";
+@@ -44,6 +45,7 @@ export function getRollbackPlans(schema, version, options) {
+     return Contractor.rollbackPlans(schema, version, options);
+ }
+ export class PgBoss extends EventEmitter {
++    #processing;
+     #stopped;
+     #started;
+     #startingPromise = null;
+@@ -103,7 +105,8 @@ export class PgBoss extends EventEmitter {
+             emitter.on(event, arg => this.emit(event, arg));
+         }
+     }
+-    async start() {
++    async start({ deferred = false } = {}) {
++        assert(typeof deferred === 'boolean', 'start() deferred must be a boolean');
+         // A stop() already in flight must finish (clearing any resources it's tearing down) before a
+         // fresh start() begins, otherwise the two race over the same intervals/pool.
+         if (this.#stoppingPromise) {
+@@ -112,6 +115,9 @@ export class PgBoss extends EventEmitter {
+         // Return the SAME in-flight promise to a concurrent caller instead of a fresh `this`. A
+         // second caller must observe the actual outcome (including a rejection), not silently no-op
+         // while the first call is still mid-flight.
++        if ((this.#startingPromise || this.#started) && deferred) {
++            assert(this.#processing && !this.#processing.enabled, 'Processing is already enabled');
++        }
+         if (this.#startingPromise) {
+             return this.#startingPromise;
+         }
+@@ -121,8 +127,17 @@ export class PgBoss extends EventEmitter {
+         // Cleared to false before any subsystem is started (not just on success): if #doStart throws
+         // partway through, subsystems already started (e.g. manager's queueCacheInterval/wipInterval)
+         // must still be reachable by stop() for cleanup, and stop() no-ops whenever #stopped is true.
++        if (deferred) {
++            assert(this.#stopped && !this.#manager.workers.size, 'Start with deferred processing before registering workers');
++        }
++        if (this.#stopped)
++            this.#processing = new ProcessingGate(deferred);
+         this.#stopped = false;
+-        this.#startingPromise = this.#doStart();
++        const start = this.#doStart();
++        this.#startingPromise = deferred ? start.catch(async (err) => {
++            await this.#doStop(true, false, 1000);
++            throw err;
++        }) : start;
+         try {
+             return await this.#startingPromise;
+         }
+@@ -130,6 +145,11 @@ export class PgBoss extends EventEmitter {
+             this.#startingPromise = null;
+         }
+     }
++    /** Enables automatic processing on a started instance. Repeated calls have no effect. */
++    async enable() {
++        assert(this.#started && !this.#stoppingPromise, 'Enable processing after start() and before stop()');
++        await this.#processing?.enable();
++    }
+     async #doStart() {
+         // Before anything opens a connection or runs a statement. The schema clock is gated on a
+         // session setting, and a session that misses it reads real time while its peers read fake
+@@ -152,18 +172,18 @@ export class PgBoss extends EventEmitter {
+         if (isAttachable(this.#config.clock)) {
+             this.#attachedClock = await this.#config.clock.attach({ db: this.#db, schema: this.#config.schema, idle: this.#idle });
+         }
+-        await this.#manager.start();
++        await this.#manager.start(this.#processing);
+         if (this.#config.useListenNotify) {
+             await this.#notifier.start();
+         }
+         // Whether or not supervise is set, which only decides if their timers are armed
+-        await this.#boss.start();
+-        await this.#navigator.start();
++        await this.#boss.start(this.#processing);
++        await this.#navigator.start(this.#processing);
+         if (this.#config.schedule) {
+-            await this.#timekeeper.start();
++            await this.#timekeeper.start(this.#processing);
+         }
+         if (this.#config.migrate) {
+-            await this.#bam.start();
++            await this.#bam.start(this.#processing);
+         }
+         this.#started = true;
+         return this;
+@@ -225,6 +245,7 @@ export class PgBoss extends EventEmitter {
+         }
+     }
+     async #doStop(close, graceful, timeout) {
++        this.#processing?.stop();
+         await this.#notifier.stop();
+         await this.#manager.stop();
+         await this.#timekeeper.stop();
+@@ -309,6 +330,12 @@ export class PgBoss extends EventEmitter {
+         return this.#manager.fetch(name, options);
+     }
+     work(...args) {
++        if (this.#startingPromise && this.#processing?.enabled === false) {
++            return Promise.reject(new Error('Register workers after deferred start()'));
++        }
++        if (this.#stoppingPromise) {
++            return Promise.reject(new Error('Workers are disabled. pg-boss is stopped'));
++        }
+         return this.#manager.work(...args);
+     }
+     offWork(name, options) {
+diff --git a/dist/manager.js b/dist/manager.js
+index d63a67c1e75338de4a287c83bd8202e7762cc033..3f2129b5f32875e2ea8ee05f72c46e692b0aeccf 100644
+--- a/dist/manager.js
++++ b/dist/manager.js
+@@ -159,6 +159,7 @@ class Manager extends EventEmitter {
+     config;
+     wipTs;
+     workers;
++    #processing;
+     stopped;
+     queueCacheInterval;
+     wipInterval;
+@@ -820,7 +821,14 @@ class Manager extends EventEmitter {
+             return undefined;
+         return ids.map(id => claims.get(id));
+     }
+-    async start() {
++    async start(gate) {
++        this.#processing = gate;
++        gate?.defer(async () => {
++            for (const worker of this.workers.values()) {
++                if (worker.state === 'created')
++                    await worker.start(true);
++            }
++        });
+         this.stopped = false;
+         this.queueCacheInterval = this.config.clock.setInterval(() => this.onCacheQueues({ emit: true }), this.config.queueCacheIntervalSeconds * 1000);
+         this.wipInterval = this.config.clock.setInterval(() => {
+@@ -834,15 +842,17 @@ class Manager extends EventEmitter {
+                 this.wipTs = now;
+             }
+         }, 2000);
+-        await this.onCacheQueues();
++        await this.onCacheQueues({ required: gate && !gate.enabled });
+     }
+-    async onCacheQueues({ emit = false } = {}) {
++    async onCacheQueues({ emit = false, required = false } = {}) {
+         try {
+             assert(!this.config.__test__throw_queueCache, 'test error');
+             const queues = await this.getQueues();
+             this.queues = queues.reduce((acc, i) => { acc[i.name] = i; return acc; }, {});
+         }
+         catch (error) {
++            if (required)
++                throw error;
+             emit && this.emit(events.error, { ...error, message: error.message, stack: error.stack });
+         }
+     }
+@@ -912,13 +922,21 @@ class Manager extends EventEmitter {
+         if (this.stopped) {
+             throw new Error('Workers are disabled. pg-boss is stopped');
+         }
++        const gate = this.#processing;
++        let stagedQueue;
++        if (gate && !gate.enabled) {
++            stagedQueue = await this.getQueue(name);
++            assert(stagedQueue, `Queue ${name} does not exist`);
++            assert(!this.stopped && gate === this.#processing, 'Workers are disabled. pg-boss is stopped');
++        }
+         const { pollingInterval: interval, notifyPollingInterval: notifyInterval, burstWhenReadyExceeds, burstWhenBatchFull = false, batchSize = 1, includeMetadata = false, priority = true, localConcurrency = 1, localGroupConcurrency, groupConcurrency, orderByCreatedOn = true, heartbeatRefreshSeconds, minPriority, maxPriority, perJobResults = false, transactional = false, transactionTimeoutSeconds, } = options;
+         // Capability check rather than a check for the built-in pool, so a db adapter that implements
+         // beginTransaction can serve transactional workers too. Asserted at work() time so the mistake
+         // surfaces on the call rather than on the first fetch.
+         if (transactional) {
+             assert(typeof this.db.beginTransaction === 'function', 'transactional workers require a database connection pg-boss can open a transaction on: the built-in pool, or a db adapter implementing beginTransaction');
+-            await this.#assertTransactionalHeartbeatSupported(name);
++            await this.#assertTransactionalHeartbeatSupported(name, stagedQueue);
++            assert(!this.stopped && gate === this.#processing, 'Workers are disabled. pg-boss is stopped');
+             this.#warnOnTransactionalPoolHeadroom(localConcurrency);
+         }
+         if (localGroupConcurrency != null) {
+@@ -999,7 +1017,8 @@ class Manager extends EventEmitter {
+             const workerId = i === 0 ? firstWorkerId : randomUUID({ disableEntropyCache: true });
+             const worker = createWorker(workerId, firstWorkerId);
+             this.addWorker(worker);
+-            worker.start();
++            if (!gate || gate.enabled)
++                worker.start();
+         }
+         return firstWorkerId;
+     }
+@@ -1024,12 +1043,12 @@ class Manager extends EventEmitter {
+      * else. A per-job `heartbeatSeconds` can still override a queue that has none, which this call
+      * cannot see; #processJobs catches that from the batch itself.
+      */
+-    async #assertTransactionalHeartbeatSupported(name) {
++    async #assertTransactionalHeartbeatSupported(name, stagedQueue) {
+         if (!this.config.noTransactionalHeartbeat)
+             return;
+         // A queue that does not exist yet cannot be read, and work() has never required one. The batch
+         // check is the backstop either way.
+-        const queue = await this.getQueue(name).catch(() => null);
++        const queue = stagedQueue ?? await this.getQueue(name).catch(() => null);
+         assert(!queue?.heartbeatSeconds, TRANSACTIONAL_HEARTBEAT_UNSUPPORTED);
+     }
+     // Each transactional handler in flight holds a pool connection for its own duration, so a pool
+diff --git a/dist/navigator.js b/dist/navigator.js
+index 9f5bbbfbf9f82d7fb7b4908b1379b6ce94c7070e..1bd8c4b1aefd85c460bcf8931ebb8563efc641f0 100644
+--- a/dist/navigator.js
++++ b/dist/navigator.js
+@@ -1,3 +1,4 @@
++import { startPolling } from "./processingGate.js";
+ import EventEmitter from 'node:events';
+ import { ClaimTimer } from "./claimTimer.js";
+ import * as plans from "./plans.js";
+@@ -39,16 +40,16 @@ class Navigator extends EventEmitter {
+     }
+     // Started with supervise disabled too, which only leaves the poll unarmed, so stop() still
+     // reaches a resolveNow() call on an instance that drives flows itself.
+-    async start() {
++    async start(gate) {
+         if (!this.#stopped)
+             return;
+         this.#stopped = false;
+         this.#stopping = false;
+         if (!this.#config.supervise)
+             return;
+-        this.#pollTimer = new ClaimTimer(this.#config.clock, this.#config.flowIntervalSeconds, () => this.#onPoll());
+-        setImmediate(() => this.#onPoll());
+-        this.#pollTimer.start();
++        const poll = (required) => this.#onPoll(required);
++        this.#pollTimer = new ClaimTimer(this.#config.clock, this.#config.flowIntervalSeconds, poll);
++        startPolling(gate, poll, this.#pollTimer);
+     }
+     async stop() {
+         if (this.#stopped)
+@@ -63,7 +64,7 @@ class Navigator extends EventEmitter {
+             await delay(10);
+         }
+     }
+-    async #onPoll() {
++    async #onPoll(required = false) {
+         if (this.#stopped || this.#working)
+             return;
+         this.#working = true;
+@@ -84,6 +85,8 @@ class Navigator extends EventEmitter {
+             }
+         }
+         catch (err) {
++            if (required)
++                throw err;
+             this.emit(events.error, err);
+         }
+         finally {
+diff --git a/dist/processingGate.js b/dist/processingGate.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..88a02d0209a3fd9dea33325ec8af61222e00cd7c
+--- /dev/null
++++ b/dist/processingGate.js
+@@ -0,0 +1,45 @@
++// Releasing deferred processing waits for real first passes, including empty ones.
++export class ProcessingGate {
++    #waiting;
++    #stopped = false;
++    #admission;
++    constructor(deferred) {
++        if (deferred)
++            this.#waiting = [];
++    }
++    get enabled() {
++        return !this.#stopped && this.#waiting === undefined;
++    }
++    defer(task) {
++        if (!this.#waiting)
++            return false;
++        this.#waiting.push(task);
++        return true;
++    }
++    async enable() {
++        if (this.#stopped)
++            throw new Error('Processing stopped before admission');
++        if (this.#waiting) {
++            const waiting = this.#waiting;
++            this.#waiting = undefined;
++            this.#admission = Promise.all(waiting.map(task => task()));
++        }
++        await this.#admission;
++        if (this.#stopped)
++            throw new Error('Processing stopped before admission');
++    }
++    stop() {
++        this.#stopped = true;
++        this.#waiting = undefined;
++    }
++}
++export function startPolling(gate, poll, timer, immediate = true) {
++    if (gate?.defer(async () => {
++        timer.start();
++        await poll(true);
++    }))
++        return;
++    if (immediate)
++        setImmediate(() => poll());
++    timer.start();
++}
+diff --git a/dist/timekeeper.js b/dist/timekeeper.js
+index 85f41ea75076e1e5b18e9e7c8c9000be5b8c8ef7..40a0fe44f8316dc61d389e6785f0e793e7071b12 100644
+--- a/dist/timekeeper.js
++++ b/dist/timekeeper.js
+@@ -1,5 +1,6 @@
+ import { CronExpressionParser } from 'cron-parser';
+ import assert from 'node:assert';
++import { startPolling } from "./processingGate.js";
+ import EventEmitter from 'node:events';
+ import * as Attorney from "./attorney.js";
+ import { ClaimTimer } from "./claimTimer.js";
+@@ -238,7 +239,7 @@ class Timekeeper extends EventEmitter {
+             errorEvent: this.events.error
+         };
+     }
+-    async start() {
++    async start(gate) {
+         // As bam and the navigator do. Without it a second start takes a second reading and arms a
+         // second cron timer and a second skew chain over the fields holding the first, which stop()
+         // then cannot reach: the orphans keep polling until the process ends. The flag is set before
+@@ -248,16 +249,16 @@ class Timekeeper extends EventEmitter {
+         this.stopped = false;
+         // A restart should re-surface a row nobody has fixed yet
+         this.warnedSchedules.clear();
+-        await this.cacheClockSkew();
++        await this.cacheClockSkew(gate && !gate.enabled);
+         await this.manager.createQueue(QUEUES.SEND_IT);
+         const options = {
+             pollingIntervalSeconds: this.config.cronWorkerIntervalSeconds,
+             batchSize: 50
+         };
+         await this.manager.work(QUEUES.SEND_IT, options, (jobs) => this.onSendIt(jobs));
+-        setImmediate(() => this.onCron());
+-        this.cronMonitorTimer = new ClaimTimer(this.config.clock, this.config.cronMonitorIntervalSeconds, () => this.onCron());
+-        this.cronMonitorTimer.start();
++        const poll = (required) => this.onCron(required);
++        this.cronMonitorTimer = new ClaimTimer(this.config.clock, this.config.cronMonitorIntervalSeconds, poll);
++        startPolling(gate, poll, this.cronMonitorTimer);
+         this.scheduleSkewMonitor();
+     }
+     async stop() {
+@@ -300,7 +301,7 @@ class Timekeeper extends EventEmitter {
+             }
+         }, this.config.clockMonitorIntervalSeconds * 1000);
+     }
+-    async cacheClockSkew() {
++    async cacheClockSkew(required = false) {
+         // One at a time. The timer above cannot overlap two of these now that it chains, but this is a
+         // public method as well, and stop() waits on the flag below: with two in flight the first to
+         // finish would clear it and let stop() return while the second still held a connection.
+@@ -326,13 +327,15 @@ class Timekeeper extends EventEmitter {
+             this.clockSkew = skew;
+         }
+         catch (err) {
++            if (required)
++                throw err;
+             this.emit(this.events.error, err);
+         }
+         finally {
+             this._checkingSkew = false;
+         }
+     }
+-    async onCron() {
++    async onCron(required = false) {
+         // Outside the try: the pass that is running owns the flag, and finally runs for every path
+         // through it, so an attempt that skips inside would clear the flag that pass is holding and let
+         // stop() return while it is still going. Same shape as Bam.#onPoll and cacheClockSkew above.
+@@ -376,6 +379,8 @@ class Timekeeper extends EventEmitter {
+             }
+         }
+         catch (err) {
++            if (required)
++                throw err;
+             this.emit(this.events.error, err);
+         }
+         finally {
+@@ -812,7 +817,8 @@ class Timekeeper extends EventEmitter {
+     async schedule(name, cron, data, options = {}) {
+         // `missed` comes out with tz and key: it tells the pass what to do about a gap and is no more a
+         // send option than they are, so the send-option check below is not handed it.
+-        const { tz: requestedTz, key = '', missed, ...rest } = options;
++        const { db = this.db, ...stored } = options;
++        const { tz: requestedTz, key = '', missed, ...rest } = stored;
+         // Any falsy zone is "none specified", not a zone to be judged: a destructuring default only
+         // covers `undefined`, and a value threaded out of a config object or read back off the nullable
+         // timezone column arrives as null. Coalescing it here is what keeps the two engines from
+@@ -838,7 +844,7 @@ class Timekeeper extends EventEmitter {
+         assertMissedPolicy(missed);
+         try {
+             const sql = plans.schedule(this.config.schema);
+-            await this.db.executeSql(sql, [name, key, kind, cron, tz, data, options]);
++            await db.executeSql(sql, [name, key, kind, cron, tz, data, stored]);
+         }
+         catch (err) {
+             if (err.message.includes('foreign key')) {
+diff --git a/dist/worker.js b/dist/worker.js
+index e246aeab4322c76d87dc7b3b049b651b88051d95..052d80147b53958ebf303f6a20409747045130e2 100644
+--- a/dist/worker.js
++++ b/dist/worker.js
+@@ -47,10 +47,12 @@ class Worker {
+         this.onError = onError;
+         this.resolveInterval = resolveInterval;
+     }
+-    start() {
+-        this.runPromise = this.run();
++    start(waitForFirst = false) {
++        const first = waitForFirst ? Promise.withResolvers() : undefined;
++        this.runPromise = this.run(first);
++        return first?.promise;
+     }
+-    async run() {
++    async run(first) {
+         this.state = WORKER_STATES.active;
+         while (!this.stopping) {
+             const started = this.clock.now();
+@@ -60,6 +62,8 @@ class Worker {
+             try {
+                 this.beenNotified = false;
+                 const jobs = await this.fetch();
++                first?.resolve();
++                first = undefined;
+                 this.lastFetchedOn = this.clock.now();
+                 if (jobs) {
+                     fetchedCount = jobs.length;
+@@ -71,6 +75,8 @@ class Worker {
+                 }
+             }
+             catch (err) {
++                first?.reject(err);
++                first = undefined;
+                 this.lastErrorOn = this.clock.now();
+                 this.lastError = err;
+                 err.message = `${err.message} (Queue: ${this.name}, Worker: ${this.id})`;
+@@ -105,6 +111,11 @@ class Worker {
+         // fine - they all await the one `runPromise` - so only the settled case needs the guard.
+         if (this.stopped)
+             return;
++        if (!this.runPromise) {
++            this.stopped = true;
++            this.state = WORKER_STATES.stopped;
++            return;
++        }
+         this.stopping = true;
+         this.state = WORKER_STATES.stopping;
+         if (this.loopDelayPromise) {

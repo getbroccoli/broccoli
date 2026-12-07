@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { fromDrizzle, PgBoss } from "pg-boss";
+import { type Db, fromDrizzle, PgBoss } from "pg-boss";
 import type { Logger } from "@broccoli/sdk";
 import { ormOf } from "@broccoli/sdk/db";
 import type { JobHandler, JobHandlers, JobName, JobQueue, Jobs } from "@broccoli/sdk/jobs";
@@ -39,18 +39,12 @@ export function createJobRunner(
     schedule: true,
     cronMonitorIntervalSeconds,
   });
-  boss.on("error", (error) =>
-    logger.error({ kind: (error as Error | undefined)?.constructor?.name }, "Job runner failed"),
-  );
+  logJobRunnerErrors(boss, logger);
   let starting: Promise<void> | undefined;
   let stopping: Promise<void> | undefined;
 
   return {
-    queue: {
-      send: async (tx, name, payload) => {
-        await boss.send(name, payload, { db: fromDrizzle(ormOf(tx), sql) });
-      },
-    },
+    queue: jobQueueOf(boss),
 
     start: (handlers, { work = true } = {}) => {
       if (stopping) {
@@ -77,8 +71,25 @@ export function createJobRunner(
 /** Three attempts in all. */
 const RETRY_LIMIT = 2;
 const EXPIRE_IN_SECONDS = 120;
-const STOP_TIMEOUT_MS = 10_000;
+export const STOP_TIMEOUT_MS = 10_000;
 const CONCURRENCY = 2;
+
+export type ScheduledJob = { name: JobName } & NonNullable<JobHandler<JobName>["schedule"]>;
+
+export function logJobRunnerErrors(boss: PgBoss, logger: Logger) {
+  boss.on("error", (error) =>
+    logger.error({ kind: (error as Error | undefined)?.constructor?.name }, "Job runner failed"),
+  );
+}
+
+export function jobQueueOf(boss: PgBoss, requireAdmission?: () => void): JobQueue {
+  return {
+    async send(tx, name, payload) {
+      requireAdmission?.();
+      await boss.send(name, payload, { db: fromDrizzle(ormOf(tx), sql) });
+    },
+  };
+}
 
 async function startWorking(
   boss: PgBoss,
@@ -87,14 +98,27 @@ async function startWorking(
   logger: Logger,
 ): Promise<void> {
   await boss.start();
+  await registerJobs(boss, registrations, options, logger);
+}
+
+export async function registerJobs(
+  boss: PgBoss,
+  registrations: readonly (JobHandlers | ModuleJobs)[],
+  options: { retryDelaySeconds: number; work: boolean; schedules?: ScheduledJob[] },
+  logger: Logger,
+): Promise<void> {
   for (const registration of registrations) {
     const [moduleId, jobs] = Array.isArray(registration) ? registration : [null, registration];
     const jobLogger = moduleId === null ? logger : logger.child({ moduleId });
     for (const [name, handler] of Object.entries(jobs) as [JobName, JobHandler<JobName>][]) {
       await createQueues(boss, name, handler, options.retryDelaySeconds);
-      if (options.work) {
-        await workQueue(boss, name, handler, jobLogger);
+      if (!options.work) continue;
+      if (handler.schedule) {
+        const job = { name, ...handler.schedule };
+        if (options.schedules) options.schedules.push(job);
+        else await scheduleJob(boss, job);
       }
+      await workQueue(boss, name, handler, jobLogger);
     }
   }
 }
@@ -117,6 +141,14 @@ async function createQueues(
   });
 }
 
+export async function scheduleJob(
+  boss: PgBoss,
+  { name, cron, timeZone, payload }: ScheduledJob,
+  db?: Db,
+): Promise<void> {
+  await boss.schedule(name, cron, payload, { tz: timeZone, missed: "once", ...(db && { db }) });
+}
+
 async function workQueue(
   boss: PgBoss,
   name: JobName,
@@ -124,10 +156,6 @@ async function workQueue(
   logger: Logger,
 ): Promise<void> {
   const failedName = `${name}.failed`;
-  if (handler.schedule) {
-    const { cron, timeZone, payload } = handler.schedule;
-    await boss.schedule(name, cron, payload, { tz: timeZone, missed: "once" });
-  }
   await boss.work<Jobs[JobName]>(name, { localConcurrency: CONCURRENCY }, async ([job]) => {
     try {
       await handler.run(job!.data);
