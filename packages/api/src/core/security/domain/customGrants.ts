@@ -72,6 +72,13 @@ function parseGrant(
     errors.push({ field: `grants.${index}.scope`, code: "not_allowed" });
   }
   const fields = parseFields(input.fields, index, errors);
+  // A grant that writes must say which fields, so an absent list is refused.
+  if (
+    input.fields === undefined &&
+    actions?.some((action) => action === "create" || action === "update")
+  ) {
+    errors.push({ field: `grants.${index}.fields`, code: "invalid" });
+  }
   const sensitiveFields = input.sensitiveFields;
   if (
     sensitiveFields !== undefined &&
@@ -128,7 +135,7 @@ function parseScope(raw: unknown, index: number, errors: FieldError[]): Scope | 
   return raw as Scope;
 }
 
-/** `"*"` or absent; a named field list comes with the per-field editor later. */
+/** `"*"` or absent; absent is invalid on a grant that creates or updates, and a named field list comes with the per-field editor later. */
 function parseFields(
   raw: unknown,
   index: number,
