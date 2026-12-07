@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { sql } from "drizzle-orm";
 import pg from "pg";
-import { expect, inject, it, onTestFinished } from "vitest";
+import { expect, inject, it, onTestFinished, vi } from "vitest";
 import { createModules, MigrationFailed } from "@broccoli/api";
 import { exampleMigrations, exampleModule } from "@broccoli/module-example";
 import type { Orm } from "@broccoli/sdk/db";
@@ -99,6 +99,7 @@ test("opens HTTP only after supervised jobs gain admission", async ({ databaseUr
   const port = await findFreePort();
   const holder = new pg.Client({ connectionString: databaseUrl });
   await holder.connect();
+  using connections = vi.spyOn(pg.Client.prototype, "connect");
   let startup: Promise<RunningServer>;
   try {
     await holder.query("select pg_advisory_lock(0x42524F, 0x52454C)");
@@ -121,7 +122,24 @@ test("opens HTTP only after supervised jobs gain admission", async ({ databaseUr
   } finally {
     await holder.end();
   }
-  expect(await fetchReadiness(await startup)).toEqual(READY);
+  const server = await startup;
+  const { rows } = await orm.execute<{ pid: number }>(sql`
+    select pid from pg_locks where database=(select oid from pg_database where datname=current_database())
+      and locktype='advisory' and classid=0x42524F and objid=0x4C4956 and objsubid=2 and granted`);
+  expect(rows).toHaveLength(1);
+  const owner = connections.mock.contexts.find(
+    (client) =>
+      client instanceof pg.Client && "processID" in client && client.processID === rows[0]!.pid,
+  );
+  if (!(owner instanceof pg.Client)) throw new Error("Missing lock holder's client");
+  owner.connection.stream.pause();
+  try {
+    expect(
+      await Promise.all([fetchReadiness(server, 2_000), fetchReadiness(server, 2_000)]),
+    ).toEqual([READY, READY]);
+  } finally {
+    owner.connection.stream.resume();
+  }
 });
 
 it("starts listening once the database comes up", async () => {

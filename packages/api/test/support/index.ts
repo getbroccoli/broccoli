@@ -36,7 +36,13 @@ export {
 } from "./manualProcessFixtures";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
-export { jobAdmissionState, observeJobAdmissions, seedReleaseAttempt } from "./jobAdmission";
+export {
+  jobAdmissionState,
+  observeJobAdmissions,
+  pauseJobWrite,
+  queueExampleJob,
+  seedReleaseAttempt,
+} from "./jobAdmission";
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
 export { createRecordHistoryReaderService } from "../../src/core/records";
 export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";

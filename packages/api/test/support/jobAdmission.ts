@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { getConstructionPlans, PgBoss, type TestClock } from "pg-boss";
+import { vi } from "vitest";
 import { sql, type Orm } from "@broccoli/sdk/db";
 
 import { buildDigest } from "../../src/core/sandboxes";
+import { EXAMPLE_JOB } from "./exampleJob";
 import { demoSandbox } from "./sandboxes";
 import { OWNER } from "./testSecurityContext";
 
@@ -65,4 +69,43 @@ export async function jobAdmissionState(orm: Orm) {
         from pgboss.queue) as maintenance,
       cron_on, flow_on, bam_on from pgboss.version`);
   return result.rows[0];
+}
+
+export async function queueExampleJob(orm: Orm, databaseUrl: string, clock?: TestClock) {
+  await orm.execute(sql.raw(getConstructionPlans()));
+  const producer = new PgBoss({
+    connectionString: databaseUrl,
+    migrate: false,
+    clock,
+    schedule: false,
+    supervise: false,
+  });
+  try {
+    await producer.start();
+    await producer.createQueue("example.ran");
+    await producer.send("example.ran", EXAMPLE_JOB);
+  } finally {
+    await producer.stop();
+  }
+}
+
+export function pauseJobWrite(client: pg.Client, statement: RegExp) {
+  let matches = 0;
+  const reached = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  // The owner uses the driver's promise overload. All SQL still goes to its real backend.
+  const driver: { query(text: string, values?: unknown[]): Promise<pg.QueryResult> } = client;
+  const query = driver.query.bind(driver);
+  vi.spyOn(driver, "query").mockImplementation(async (text, values) => {
+    if (!statement.test(text)) return query(text, values);
+    matches++;
+    reached.resolve();
+    await resume.promise;
+    try {
+      return query(text, values);
+    } finally {
+      client.connection.stream.resume();
+    }
+  });
+  return { reached: reached.promise, release: resume.resolve, matches: () => matches };
 }

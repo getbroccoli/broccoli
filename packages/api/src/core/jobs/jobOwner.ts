@@ -5,6 +5,7 @@ import { z } from "zod";
 export interface JobOwner {
   readonly lost: AbortSignal;
   readonly db: Db;
+  requireHealthy(): void;
   transaction<T>(work: (db: Db) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
@@ -44,12 +45,14 @@ export async function acquireJobOwner(databaseUrl: string): Promise<JobOwner> {
 
 const MAX_QUEUED = 128;
 const TRANSACTION_TIMEOUT_MS = 30_000;
+const OWNER_MAX_SILENCE_MS = 15_000;
 
 class NativeJobOwner implements JobOwner {
   readonly #loss = new AbortController();
   readonly lost = this.#loss.signal;
   #tail = Promise.resolve();
   #pending = 0;
+  #lastReply = 0;
   #closed?: Promise<void>;
   #heartbeat?: NodeJS.Timeout;
 
@@ -74,6 +77,13 @@ class NativeJobOwner implements JobOwner {
         clearTimeout(deadline);
       }
     });
+  }
+
+  requireHealthy(): void {
+    this.#requireAlive();
+    if (performance.now() - this.#lastReply > OWNER_MAX_SILENCE_MS) {
+      throw new Error("Job owner has not answered recently.");
+    }
   }
 
   close(): Promise<void> {
@@ -184,6 +194,7 @@ class NativeJobOwner implements JobOwner {
     try {
       const result = await this.client.query<Record<string, unknown>>(sql, values);
       this.#requireAlive();
+      this.#lastReply = performance.now();
       if (!Array.isArray(result)) return result;
       const batch = result as pg.QueryResult<Record<string, unknown>>[];
       return { rows: batch.flatMap((part) => part.rows), command: batch.at(-1)?.command };

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { type ConstructorOptions, PgBoss } from "pg-boss";
 import type { Logger } from "@broccoli/sdk";
 import type { JobHandlers, JobQueue } from "@broccoli/sdk/jobs";
@@ -9,6 +10,7 @@ import {
   logJobRunnerErrors,
   type ModuleJobs,
   registerJobs,
+  type RunHandler,
   type ScheduledJob,
   scheduleJob,
   STOP_TIMEOUT_MS,
@@ -21,7 +23,7 @@ interface SupervisedJobRunner {
     handlers: readonly (JobHandlers | ModuleJobs)[],
     release?: JobAdmissionRelease,
   ): Promise<void>;
-  checkConnection(): Promise<void>;
+  requireHealthy(): void;
   stop(): Promise<void>;
 }
 
@@ -54,6 +56,7 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
   let draining: Promise<void> | undefined;
   let stopping = false;
   let admitted = false;
+  const handlersScope = jobHandlerScope(owner.lost);
   const requireOwner = () => {
     owner.lost.throwIfAborted();
     if (stopping) throw new Error("The job runner is stopping.");
@@ -70,9 +73,8 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
       }
     })());
   const stop = async () => {
-    stopping = true;
-    await starting?.catch(() => {});
-    await drain();
+    // pg-boss closes its processing gate before it drains work already dispatched.
+    await Promise.all([drain(), starting?.catch(() => {})]);
   };
   owner.lost.addEventListener(
     "abort",
@@ -91,10 +93,13 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
 
   return {
     lost: owner.lost,
-    queue: jobQueueOf(boss, requireAdmission),
-    async checkConnection() {
+    queue: jobQueueOf(boss, () => {
+      owner.lost.throwIfAborted();
+      if (!handlersScope.isRunning()) requireAdmission();
+    }),
+    requireHealthy() {
       requireAdmission();
-      await owner.db.executeSql("select 1");
+      owner.requireHealthy();
     },
     async start(handlers, release) {
       requireOwner();
@@ -104,7 +109,15 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
         buildId: release.approvedBuildId,
       };
       starting = (async () => {
-        await startOwnedJobs({ owner, boss, handlers, release, requireOwner, logger });
+        await startOwnedJobs({
+          owner,
+          boss,
+          handlers,
+          release,
+          requireOwner,
+          logger,
+          runHandler: handlersScope.run,
+        });
         requireOwner();
         admitted = true;
       })().catch(async (error) => {
@@ -118,6 +131,20 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
   };
 }
 
+function jobHandlerScope(lost: AbortSignal) {
+  const active = new AsyncLocalStorage<{ running: boolean }>();
+  const run: RunHandler = async (work) => {
+    lost.throwIfAborted();
+    const handler = { running: true };
+    try {
+      await active.run(handler, work);
+    } finally {
+      handler.running = false;
+    }
+  };
+  return { isRunning: () => active.getStore()?.running === true, run };
+}
+
 async function startOwnedJobs({
   owner,
   boss,
@@ -125,6 +152,7 @@ async function startOwnedJobs({
   release,
   requireOwner,
   logger,
+  runHandler,
 }: {
   owner: JobOwner;
   boss: PgBoss;
@@ -132,10 +160,16 @@ async function startOwnedJobs({
   release: JobAdmissionRelease | undefined;
   requireOwner: () => void;
   logger: Logger;
+  runHandler: RunHandler;
 }) {
   const schedules: ScheduledJob[] = [];
   await boss.start({ deferred: true });
-  await registerJobs(boss, handlers, { retryDelaySeconds: 5, work: true, schedules }, logger);
+  await registerJobs(
+    boss,
+    handlers,
+    { retryDelaySeconds: 5, work: true, schedules, runHandler },
+    logger,
+  );
   requireOwner();
   await owner.transaction(async (tx) => {
     if ((await reconcileReleaseForJobAdmission(tx, release)) === "keep schedules") return;

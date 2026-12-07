@@ -111,7 +111,11 @@ export async function startServer(
   const beforeCommit = createBeforeCommitBus();
   const transact = transactor(database.orm, eventBus, beforeCommit);
   const jobRunner = supervised ?? createJobRunner(env.databaseUrl, logger);
-  const readiness = new Readiness(() => (supervised ?? database).checkConnection());
+  const readiness = new Readiness(async () => {
+    supervised?.requireHealthy();
+    await database.checkConnection();
+    supervised?.requireHealthy();
+  });
   const app = express();
   app.disable("x-powered-by");
   const httpServer = createServer(app);

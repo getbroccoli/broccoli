@@ -104,7 +104,12 @@ async function startWorking(
 export async function registerJobs(
   boss: PgBoss,
   registrations: readonly (JobHandlers | ModuleJobs)[],
-  options: { retryDelaySeconds: number; work: boolean; schedules?: ScheduledJob[] },
+  options: {
+    retryDelaySeconds: number;
+    work: boolean;
+    schedules?: ScheduledJob[];
+    runHandler?: RunHandler;
+  },
   logger: Logger,
 ): Promise<void> {
   for (const registration of registrations) {
@@ -118,7 +123,7 @@ export async function registerJobs(
         if (options.schedules) options.schedules.push(job);
         else await scheduleJob(boss, job);
       }
-      await workQueue(boss, name, handler, jobLogger);
+      await workQueue(boss, name, handler, jobLogger, options.runHandler);
     }
   }
 }
@@ -149,16 +154,19 @@ export async function scheduleJob(
   await boss.schedule(name, cron, payload, { tz: timeZone, missed: "once", ...(db && { db }) });
 }
 
+export type RunHandler = (run: () => Promise<void>) => Promise<void>;
+
 async function workQueue(
   boss: PgBoss,
   name: JobName,
   handler: JobHandler<JobName>,
   logger: Logger,
+  runHandler: RunHandler = (run) => run(),
 ): Promise<void> {
   const failedName = `${name}.failed`;
   await boss.work<Jobs[JobName]>(name, { localConcurrency: CONCURRENCY }, async ([job]) => {
     try {
-      await handler.run(job!.data);
+      await runHandler(() => handler.run(job!.data));
     } catch (error) {
       logger.warn(
         {
@@ -176,7 +184,7 @@ async function workQueue(
     const failedLogger = logger.child({ jobId: job!.id, jobName: failedName });
     failedLogger.warn("Handling terminal job failure");
     try {
-      await handler.onFailed(job!.data);
+      await runHandler(() => handler.onFailed(job!.data));
     } catch (error) {
       failedLogger.error(
         { kind: (error as Error | undefined)?.constructor?.name },

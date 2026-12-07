@@ -221,7 +221,7 @@ index 8173f98095c3d5187e37b69c00decceffee65505..b12e4c04ec7cc839b2eb0bb36269232f
      }
      offWork(name, options) {
 diff --git a/dist/manager.js b/dist/manager.js
-index d63a67c1e75338de4a287c83bd8202e7762cc033..3f2129b5f32875e2ea8ee05f72c46e692b0aeccf 100644
+index d63a67c1e75338de4a287c83bd8202e7762cc033..9d9e426decf70581eaa87c632dd5d3c2e4a5308b 100644
 --- a/dist/manager.js
 +++ b/dist/manager.js
 @@ -159,6 +159,7 @@ class Manager extends EventEmitter {
@@ -232,7 +232,7 @@ index d63a67c1e75338de4a287c83bd8202e7762cc033..3f2129b5f32875e2ea8ee05f72c46e69
      stopped;
      queueCacheInterval;
      wipInterval;
-@@ -820,7 +821,14 @@ class Manager extends EventEmitter {
+@@ -820,7 +821,16 @@ class Manager extends EventEmitter {
              return undefined;
          return ids.map(id => claims.get(id));
      }
@@ -241,6 +241,8 @@ index d63a67c1e75338de4a287c83bd8202e7762cc033..3f2129b5f32875e2ea8ee05f72c46e69
 +        this.#processing = gate;
 +        gate?.defer(async () => {
 +            for (const worker of this.workers.values()) {
++                if (!gate.enabled)
++                    break;
 +                if (worker.state === 'created')
 +                    await worker.start(true);
 +            }
@@ -248,7 +250,7 @@ index d63a67c1e75338de4a287c83bd8202e7762cc033..3f2129b5f32875e2ea8ee05f72c46e69
          this.stopped = false;
          this.queueCacheInterval = this.config.clock.setInterval(() => this.onCacheQueues({ emit: true }), this.config.queueCacheIntervalSeconds * 1000);
          this.wipInterval = this.config.clock.setInterval(() => {
-@@ -834,15 +842,17 @@ class Manager extends EventEmitter {
+@@ -834,15 +844,17 @@ class Manager extends EventEmitter {
                  this.wipTs = now;
              }
          }, 2000);
@@ -268,15 +270,14 @@ index d63a67c1e75338de4a287c83bd8202e7762cc033..3f2129b5f32875e2ea8ee05f72c46e69
              emit && this.emit(events.error, { ...error, message: error.message, stack: error.stack });
          }
      }
-@@ -912,13 +922,21 @@ class Manager extends EventEmitter {
+@@ -912,13 +924,20 @@ class Manager extends EventEmitter {
          if (this.stopped) {
              throw new Error('Workers are disabled. pg-boss is stopped');
          }
 +        const gate = this.#processing;
 +        let stagedQueue;
 +        if (gate && !gate.enabled) {
-+            stagedQueue = await this.getQueue(name);
-+            assert(stagedQueue, `Queue ${name} does not exist`);
++            stagedQueue = await this.getQueueCache(name);
 +            assert(!this.stopped && gate === this.#processing, 'Workers are disabled. pg-boss is stopped');
 +        }
          const { pollingInterval: interval, notifyPollingInterval: notifyInterval, burstWhenReadyExceeds, burstWhenBatchFull = false, batchSize = 1, includeMetadata = false, priority = true, localConcurrency = 1, localGroupConcurrency, groupConcurrency, orderByCreatedOn = true, heartbeatRefreshSeconds, minPriority, maxPriority, perJobResults = false, transactional = false, transactionTimeoutSeconds, } = options;
@@ -291,7 +292,7 @@ index d63a67c1e75338de4a287c83bd8202e7762cc033..3f2129b5f32875e2ea8ee05f72c46e69
              this.#warnOnTransactionalPoolHeadroom(localConcurrency);
          }
          if (localGroupConcurrency != null) {
-@@ -999,7 +1017,8 @@ class Manager extends EventEmitter {
+@@ -999,7 +1018,8 @@ class Manager extends EventEmitter {
              const workerId = i === 0 ? firstWorkerId : randomUUID({ disableEntropyCache: true });
              const worker = createWorker(workerId, firstWorkerId);
              this.addWorker(worker);
@@ -301,7 +302,7 @@ index d63a67c1e75338de4a287c83bd8202e7762cc033..3f2129b5f32875e2ea8ee05f72c46e69
          }
          return firstWorkerId;
      }
-@@ -1024,12 +1043,12 @@ class Manager extends EventEmitter {
+@@ -1024,12 +1044,12 @@ class Manager extends EventEmitter {
       * else. A per-job `heartbeatSeconds` can still override a queue that has none, which this call
       * cannot see; #processJobs catches that from the batch itself.
       */

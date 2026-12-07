@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  pg-boss@12.35.1: f921b85f31b0298970bad14e04966540f77c54aedf89e3c1097a7dba9f334e62
+  pg-boss@12.35.1: 553178254656bb53cf9f2b3f13d3d2575f436d7bff7db63a6196c43572fe3f97
 
 importers:
 
@@ -97,7 +97,7 @@ importers:
         version: 8.23.1
       pg-boss:
         specifier: 12.35.1
-        version: 12.35.1(patch_hash=f921b85f31b0298970bad14e04966540f77c54aedf89e3c1097a7dba9f334e62)
+        version: 12.35.1(patch_hash=553178254656bb53cf9f2b3f13d3d2575f436d7bff7db63a6196c43572fe3f97)
       pino:
         specifier: 10.4.0
         version: 10.4.0
@@ -11220,7 +11220,7 @@ snapshots:
 
   pathe@2.0.3: {}
 
-  pg-boss@12.35.1(patch_hash=f921b85f31b0298970bad14e04966540f77c54aedf89e3c1097a7dba9f334e62):
+  pg-boss@12.35.1(patch_hash=553178254656bb53cf9f2b3f13d3d2575f436d7bff7db63a6196c43572fe3f97):
     dependencies:
       cron-parser: 5.10.2
       pg: 8.23.1
