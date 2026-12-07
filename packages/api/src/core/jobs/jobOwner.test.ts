@@ -192,3 +192,31 @@ it.each(["missing acknowledgement", "unknown tag"])(
     }
   },
 );
+
+it("rejects the active and queued reservations when a transaction waits on its own owner for 30 seconds", async () => {
+  vi.useFakeTimers();
+  const owner = await acquireJobOwner(databaseUrl);
+  const entered = Promise.withResolvers<void>();
+  const activeRejected = vi.fn();
+  const queuedRejected = vi.fn();
+  try {
+    const active = owner
+      .transaction(() => {
+        entered.resolve();
+        return owner.db.executeSql("select 'nested'");
+      })
+      .catch(activeRejected);
+    await entered.promise;
+    const queued = owner.db.executeSql("select 'outside'").catch(queuedRejected);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(owner.lost.aborted).toBe(true);
+    expect(activeRejected).toHaveBeenCalledOnce();
+    expect(queuedRejected).toHaveBeenCalledOnce();
+    await Promise.all([active, queued]);
+    expect(query.mock.calls.map(([text]) => text)).not.toContain("select 'outside'");
+  } finally {
+    vi.useRealTimers();
+    await owner.close();
+  }
+});

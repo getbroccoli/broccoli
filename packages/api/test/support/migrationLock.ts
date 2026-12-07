@@ -20,6 +20,7 @@ export async function holdMigrationLock(databaseUrl: string): Promise<MigrationL
         `select exists (
            select from pg_stat_activity
             where datname = current_database() and wait_event = 'advisory'
+              and pg_backend_pid() = any(pg_blocking_pids(pid))
          ) as waiting`,
       );
       return rows[0]?.waiting ?? false;

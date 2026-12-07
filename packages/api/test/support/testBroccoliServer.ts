@@ -31,6 +31,7 @@ export interface TestBroccoliServerOptions {
   port?: number;
   sandboxSlots?: SandboxSlots;
   supervisedJobs?: StartOptions["supervisedJobs"];
+  slots?: StartOptions["slots"];
   releaseIdentity?: string;
   /** The optional modules this build runs; those of `startServersWith` by default. */
   modules?: readonly OptionalModule[];
@@ -73,6 +74,7 @@ export async function startTestBroccoliServer(
     port = 0,
     sandboxSlots,
     supervisedJobs,
+    slots,
     releaseIdentity,
     modules = runModules,
     modulePackages = [],
@@ -147,7 +149,7 @@ export async function startTestBroccoliServer(
     },
     {
       clock: sandbox?.clock,
-      slots: sandboxSlots && ((core) => sandboxSlots.slots(core)),
+      slots: slots ?? (sandboxSlots && ((core) => sandboxSlots.slots(core))),
       supervisedJobs,
     },
   );

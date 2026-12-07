@@ -51,7 +51,7 @@ class NativeJobOwner implements JobOwner {
   readonly #loss = new AbortController();
   readonly lost = this.#loss.signal;
   #tail = Promise.resolve();
-  #pending = 0;
+  readonly #pending = new Set<(error: Error) => void>();
   #lastReply = 0;
   #closed?: Promise<void>;
   #heartbeat?: NodeJS.Timeout;
@@ -93,14 +93,16 @@ class NativeJobOwner implements JobOwner {
 
   watch() {
     this.#heartbeat = setInterval(() => {
-      if (this.#pending || this.lost.aborted) return;
+      if (this.#pending.size > 0 || this.lost.aborted) return;
       void this.db.executeSql("select 1").catch(() => this.#lose());
     }, 5_000).unref();
   }
 
   #signalLoss() {
     clearInterval(this.#heartbeat);
-    if (!this.lost.aborted) this.#loss.abort(new Error("Job owner session lost."));
+    if (this.lost.aborted) return;
+    this.#loss.abort(new Error("Job owner session lost."));
+    for (const refuse of this.#pending) refuse(new Error("Job owner session lost."));
   }
 
   #lose() {
@@ -111,12 +113,14 @@ class NativeJobOwner implements JobOwner {
   async #reserve<T>(work: () => Promise<T>): Promise<T> {
     if (this.#closed) this.#signalLoss();
     this.#requireAlive();
-    if (this.#pending >= MAX_QUEUED) throw new Error("Job owner queue is full.");
-    this.#pending++;
-    const result = this.#tail.then(() => {
+    if (this.#pending.size >= MAX_QUEUED) throw new Error("Job owner queue is full.");
+    const lost = Promise.withResolvers<never>();
+    this.#pending.add(lost.reject);
+    const scheduled = this.#tail.then(() => {
       this.#requireAlive();
       return work();
     });
+    const result = Promise.race([scheduled, lost.promise]);
     this.#tail = result.then(
       () => {},
       () => {},
@@ -124,7 +128,7 @@ class NativeJobOwner implements JobOwner {
     try {
       return await result;
     } finally {
-      this.#pending--;
+      this.#pending.delete(lost.reject);
     }
   }
 

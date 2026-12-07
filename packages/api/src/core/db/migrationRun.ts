@@ -44,6 +44,8 @@ export interface MigrationOptions {
   checkLineage?: boolean;
   /** Trusted preparation applies these prepared package journals once, from an absent history. */
   freshPackageJournals?: ReadonlySet<MigrationJournal>;
+  /** Loss of the live writer cancels supervised startup. */
+  signal?: AbortSignal;
 }
 
 /** The table, in the `drizzle` schema, that records a sandbox database's own migrations. */
@@ -75,6 +77,7 @@ const CORE_JOURNAL: MigrationJournal = {
 export class MigrationRun {
   readonly #client: pg.Client;
   readonly #connected: Promise<pg.Client>;
+  #closing?: Promise<void>;
 
   constructor(config: pg.ClientConfig) {
     this.#client = new pg.Client(config);
@@ -95,9 +98,17 @@ export class MigrationRun {
     journals: readonly ModuleJournal[],
     options: MigrationOptions = {},
   ): Promise<JournalCount[]> {
+    const { signal } = options;
+    const abort = () => {
+      void this.abort().catch(() => {});
+    };
+    signal?.addEventListener("abort", abort, { once: true });
     try {
+      signal?.throwIfAborted();
       await this.#connected;
+      signal?.throwIfAborted();
       await this.#client.query("select pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
+      signal?.throwIfAborted();
       const db = drizzle({ client: this.#client });
       const packageJournals = options.freshPackageJournals;
       const fresh = packageJournals
@@ -107,23 +118,25 @@ export class MigrationRun {
       const counts: JournalCount[] = [];
       for (const owned of [{ moduleId: undefined, journal: CORE_JOURNAL }, ...ordinary]) {
         try {
+          signal?.throwIfAborted();
           counts.push(await migrateJournal(db, owned, options));
         } catch (error) {
           if (!(error instanceof MigrationFailed)) throw error;
           throw new MigrationFailed({ ...error, journals: counts }, error.cause);
         }
       }
+      signal?.throwIfAborted();
       return [...counts, ...(await migrateFreshPrepared(db, fresh))];
     } finally {
-      await this.#client.end();
+      signal?.removeEventListener("abort", abort);
+      await this.abort();
     }
   }
 
   /** Ends the connection, which makes a pending `apply()` reject. */
-  async abort(): Promise<void> {
+  abort(): Promise<void> {
     // node-postgres cannot end a client that is still connecting.
-    await this.#connected.catch(() => {});
-    await this.#client.end();
+    return (this.#closing ??= this.#connected.catch(() => {}).then(() => this.#client.end()));
   }
 }
 

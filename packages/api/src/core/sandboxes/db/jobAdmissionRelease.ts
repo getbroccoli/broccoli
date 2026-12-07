@@ -3,9 +3,10 @@ import { z } from "zod";
 
 import { RELEASE_IDENTITY } from "../domain";
 
+const identifier = z.uuid().transform((id) => id.toLowerCase());
 const releaseIdentity = z.strictObject({
-  releaseId: z.uuid(),
-  approvedBuildId: z.uuid(),
+  releaseId: identifier,
+  approvedBuildId: identifier,
   activationOrder: z.bigint().positive(),
   buildDigest: z.string().regex(RELEASE_IDENTITY),
 });

@@ -102,7 +102,11 @@ test("opens HTTP only after supervised jobs gain admission", async ({ databaseUr
   using connections = vi.spyOn(pg.Client.prototype, "connect");
   let startup: Promise<RunningServer>;
   try {
-    await holder.query("select pg_advisory_lock(0x42524F, 0x52454C)");
+    const {
+      rows: [holderSession],
+    } = await holder.query<{ pid: number }>(
+      "select pg_backend_pid() as pid, pg_advisory_lock(0x42524F, 0x52454C)",
+    );
     startup = startTestBroccoliServer(databaseUrl, { port, supervisedJobs: {} });
     stopAfterTest(startup);
     await expect
@@ -111,8 +115,8 @@ test("opens HTTP only after supervised jobs gain admission", async ({ databaseUr
           const result = await orm.execute<{ waiting: boolean }>(sql`
         select exists (select from pg_locks
           where database=(select oid from pg_database where datname=current_database())
-            and locktype='advisory' and classid=0x42524F and objid=0x52454C
-            and objsubid=2 and not granted) as waiting`);
+            and locktype='advisory' and classid=0x42524F and objid=0x4C4956
+            and objsubid=2 and granted and ${holderSession!.pid} = any(pg_blocking_pids(pid))) as waiting`);
           return result.rows[0]!.waiting;
         },
         { timeout: 10_000 },

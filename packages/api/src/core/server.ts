@@ -49,7 +49,13 @@ import {
 import { readWebShell, webAppRouter } from "./webApp";
 import { createSecretBox, ensureSecret } from "./secrets";
 import type { SecurityResolver } from "./security";
-import { closeServerResources, finishStart, listen, stopStartupResources } from "./serverLifecycle";
+import {
+  closeServerResources,
+  finishStart,
+  listen,
+  listenOwnedSlots,
+  stopStartupResources,
+} from "./serverLifecycle";
 
 export type ServerEnv = Pick<Env, "databaseUrl" | "port" | "webDir" | "deployment" | "dataDir">;
 
@@ -57,7 +63,7 @@ export type ServerEnv = Pick<Env, "databaseUrl" | "port" | "webDir" | "deploymen
 export interface StartOptions {
   /** Now, for checks such as a sandbox ticket's expiry; tests pass their own. */
   clock?: () => Date;
-  /** Live's sandbox slots: their jobs, and the servers that start after listening and stop with it. */
+  /** Live's sandbox slots and their jobs. */
   slots?: (dependencies: ModuleDependencies) => SlotServers;
   /** A private live composition can select the held writer and its release before serving. */
   supervisedJobs?: { release?: JobAdmissionRelease };
@@ -67,7 +73,7 @@ export interface SlotServers {
   jobs: JobHandlers;
   /** Delivered after commit, like the modules' events. */
   events: EventHandlers;
-  listen(): Promise<{ close(): Promise<void> }>;
+  listen(signal?: AbortSignal): Promise<{ close(): Promise<void> }>;
 }
 
 export interface RunningServer {
@@ -79,7 +85,8 @@ export interface RunningServer {
 /**
  * Applies and checks the migrations, then listens; it waits while the database is unreachable or
  * another instance migrates, and rejects with `MigrationFailed` for a failing or incomplete journal.
- * Once listening it loads custom fields and starts the jobs; `/readyz` reports ready after them.
+ * Ordinary startup listens before custom fields and jobs start, and stays unready until they finish.
+ * Supervised startup waits for job admission and the slots before opening HTTP.
  * `createModules` may load module packages first; if it throws, nothing listens.
  */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per part it starts, in order.
@@ -156,6 +163,7 @@ export async function startServer(
     if (slotServers) eventBus.subscribe(slotServers.events);
     const releaseStep = migrateBeforeServing(database, migrations, logger, {
       checkLineage: env.deployment.mode === "sandbox",
+      signal: supervised?.lost,
     });
     // A sandbox tells its runner what the step applied; live and self-hosted write nothing.
     await (env.deployment.mode === "sandbox"
@@ -223,10 +231,21 @@ export async function startServer(
     await stopStartupResources(database, supervised);
     throw error;
   }
-  const jobHandlers = [
+  const jobHandlers = () => [
     ...modules.flatMap(({ name, jobs }) => (jobs ? [[name, jobs] satisfies ModuleJobs] : [])),
     ...(slotServers ? [slotServers.jobs] : []),
   ];
+  let slotListeners: { close(): Promise<void> } | undefined;
+  const stopServing = async () => {
+    try {
+      await slotListeners?.close();
+    } finally {
+      live.close();
+      await closeServerResources(graphql, database, jobRunner);
+    }
+  };
+  const stopped = new AbortController();
+  let finishing = Promise.resolve();
   try {
     app.use(healthRouter(readiness, deployment.initStatus));
     app.use([MCP_PATH, "/api/graphql", "/api/public-processes"], refuseUntilStarted(readiness));
@@ -263,48 +282,39 @@ export async function startServer(
     }
     if (supervised) {
       await loadCustomFields();
-      await supervised.start(jobHandlers, supervisedJobs?.release);
+      await supervised.start(jobHandlers(), supervisedJobs?.release);
+      if (slotServers) {
+        const slots = slotServers;
+        slotListeners = await listenOwnedSlots(
+          (signal) => slots.listen(signal),
+          supervised.lost,
+          logger,
+        );
+      }
       supervised.lost.throwIfAborted();
     }
     // A sandbox is reached only through its runner, which connects on loopback.
     await listen(httpServer, env.port, env.deployment.mode === "sandbox" ? "127.0.0.1" : undefined);
-  } catch (error) {
-    await closeServerResources(graphql, database, supervised);
-    throw error;
-  }
-  let slotListeners: { close(): Promise<void> } | undefined;
-  try {
     supervised?.lost.throwIfAborted();
-    slotListeners = await slotServers?.listen();
-    supervised?.lost.throwIfAborted();
-  } catch (error) {
-    try {
-      await slotListeners?.close();
-    } finally {
-      await closeServerResources(graphql, database, supervised);
+    if (!supervised) {
+      slotListeners = await slotServers?.listen();
+      const handlers = jobHandlers();
+      finishing = finishStart(readiness, logger, stopped.signal, async () => {
+        await loadCustomFields();
+        await jobRunner.start(handlers);
+      });
     }
+  } catch (error) {
+    await stopServing();
     throw error;
   }
 
-  const stopped = new AbortController();
-  const finishing = supervised
-    ? Promise.resolve()
-    : finishStart(readiness, logger, stopped.signal, async () => {
-        await loadCustomFields();
-        await jobRunner.start(jobHandlers);
-      });
   let stopping: Promise<void> | undefined;
   function stop() {
     stopping ??= (async () => {
       stopped.abort();
-      try {
-        await slotListeners?.close();
-      } finally {
-        live.close();
-        // Drains in-flight requests, then closes the HTTP server.
-        await closeServerResources(graphql, database, jobRunner);
-        await finishing;
-      }
+      await stopServing();
+      await finishing;
     })();
     return stopping;
   }
@@ -315,7 +325,9 @@ export async function startServer(
       () => {
         if (stopped.signal.aborted) return;
         readiness.markFailed();
-        void stop().catch(() => logger.error("Server shutdown after job owner loss failed"));
+        void stop().catch(() =>
+          logger.error("Server shutdown failed after the PostgreSQL writer lock was lost"),
+        );
       },
       { once: true },
     );

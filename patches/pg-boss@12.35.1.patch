@@ -88,10 +88,10 @@ index 7d8698f228c0f951fdc364020827a81fb7f9e6ac..cd39e2801b9e8a88dab85eb7be5d5472
          }
          finally {
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index dcac278481e37dc7fe97033465775494850c385f..2294349d3d8572cff890bd18d9824e94b88255e5 100644
+index dcac278481e37dc7fe97033465775494850c385f..02115e248cb4f9d26086c91ed7a977e1b39387f8 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -20,7 +20,11 @@ export declare class PgBoss extends EventEmitter<types.PgBossEventMap> {
+@@ -20,7 +20,14 @@ export declare class PgBoss extends EventEmitter<types.PgBossEventMap> {
      #private;
      constructor(connectionString: string);
      constructor(options: types.ConstructorOptions);
@@ -99,13 +99,16 @@ index dcac278481e37dc7fe97033465775494850c385f..2294349d3d8572cff890bd18d9824e94
 +    start({ deferred }?: {
 +        deferred?: boolean;
 +    }): Promise<this>;
-+    /** Enables automatic processing and waits for the deferred workers' initial passes. */
++    /**
++     * Starts deferred processing and awaits each staged worker's first fetch and each configured
++     * background loop's first poll. Empty passes count. Repeated calls await the same result.
++     */
 +    enable(): Promise<void>;
      stop(options?: types.StopOptions): Promise<void>;
      send(request: types.Request): Promise<string | null>;
      send(name: string, data?: object | null, options?: types.SendOptions): Promise<string | null>;
 diff --git a/dist/index.js b/dist/index.js
-index 8173f98095c3d5187e37b69c00decceffee65505..b12e4c04ec7cc839b2eb0bb36269232f63ff7cde 100644
+index 8173f98095c3d5187e37b69c00decceffee65505..d9b5be132a884a008c38ad0a37e937fa689be97d 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -2,6 +2,7 @@ import assert from 'node:assert';
@@ -144,7 +147,7 @@ index 8173f98095c3d5187e37b69c00decceffee65505..b12e4c04ec7cc839b2eb0bb36269232f
          if (this.#startingPromise) {
              return this.#startingPromise;
          }
-@@ -121,8 +127,17 @@ export class PgBoss extends EventEmitter {
+@@ -121,6 +127,11 @@ export class PgBoss extends EventEmitter {
          // Cleared to false before any subsystem is started (not just on success): if #doStart throws
          // partway through, subsystems already started (e.g. manager's queueCacheInterval/wipInterval)
          // must still be reachable by stop() for cleanup, and stop() no-ops whenever #stopped is true.
@@ -154,20 +157,13 @@ index 8173f98095c3d5187e37b69c00decceffee65505..b12e4c04ec7cc839b2eb0bb36269232f
 +        if (this.#stopped)
 +            this.#processing = new ProcessingGate(deferred);
          this.#stopped = false;
--        this.#startingPromise = this.#doStart();
-+        const start = this.#doStart();
-+        this.#startingPromise = deferred ? start.catch(async (err) => {
-+            await this.#doStop(true, false, 1000);
-+            throw err;
-+        }) : start;
+         this.#startingPromise = this.#doStart();
          try {
-             return await this.#startingPromise;
-         }
-@@ -130,6 +145,11 @@ export class PgBoss extends EventEmitter {
+@@ -130,6 +141,11 @@ export class PgBoss extends EventEmitter {
              this.#startingPromise = null;
          }
      }
-+    /** Enables automatic processing on a started instance. Repeated calls have no effect. */
++    /** Starts deferred processing. Repeated calls await the same first fetches and polls. */
 +    async enable() {
 +        assert(this.#started && !this.#stoppingPromise, 'Enable processing after start() and before stop()');
 +        await this.#processing?.enable();
@@ -175,7 +171,7 @@ index 8173f98095c3d5187e37b69c00decceffee65505..b12e4c04ec7cc839b2eb0bb36269232f
      async #doStart() {
          // Before anything opens a connection or runs a statement. The schema clock is gated on a
          // session setting, and a session that misses it reads real time while its peers read fake
-@@ -152,18 +172,18 @@ export class PgBoss extends EventEmitter {
+@@ -152,18 +168,18 @@ export class PgBoss extends EventEmitter {
          if (isAttachable(this.#config.clock)) {
              this.#attachedClock = await this.#config.clock.attach({ db: this.#db, schema: this.#config.schema, idle: this.#idle });
          }
@@ -199,7 +195,7 @@ index 8173f98095c3d5187e37b69c00decceffee65505..b12e4c04ec7cc839b2eb0bb36269232f
          }
          this.#started = true;
          return this;
-@@ -225,6 +245,7 @@ export class PgBoss extends EventEmitter {
+@@ -225,6 +241,7 @@ export class PgBoss extends EventEmitter {
          }
      }
      async #doStop(close, graceful, timeout) {
@@ -207,7 +203,7 @@ index 8173f98095c3d5187e37b69c00decceffee65505..b12e4c04ec7cc839b2eb0bb36269232f
          await this.#notifier.stop();
          await this.#manager.stop();
          await this.#timekeeper.stop();
-@@ -309,6 +330,12 @@ export class PgBoss extends EventEmitter {
+@@ -309,6 +326,12 @@ export class PgBoss extends EventEmitter {
          return this.#manager.fetch(name, options);
      }
      work(...args) {

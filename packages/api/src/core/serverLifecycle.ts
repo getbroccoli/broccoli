@@ -71,3 +71,36 @@ export function listen(server: Server, port: number, host?: string): Promise<voi
     });
   });
 }
+
+/** Cancels supervised slot startup and reaps any listener that finishes after loss. */
+export async function listenOwnedSlots(
+  open: (signal: AbortSignal) => Promise<{ close(): Promise<void> }>,
+  signal: AbortSignal,
+  logger: Logger,
+) {
+  signal.throwIfAborted();
+  const canceled = Promise.withResolvers<never>();
+  const abort = () => canceled.reject(signal.reason);
+  signal.addEventListener("abort", abort, { once: true });
+  const opening = Promise.resolve().then(() => {
+    signal.throwIfAborted();
+    return open(signal);
+  });
+  try {
+    const listener = await Promise.race([opening, canceled.promise]);
+    signal.throwIfAborted();
+    return listener;
+  } catch (error) {
+    if (signal.aborted) {
+      void opening
+        .then(
+          (listener) => listener.close(),
+          () => {},
+        )
+        .catch(() => logger.error("Sandbox slots failed to close after the writer lock was lost"));
+    }
+    throw error;
+  } finally {
+    signal.removeEventListener("abort", abort);
+  }
+}

@@ -36,7 +36,7 @@ export interface SandboxSlots {
   slots: (core: ModuleDependencies) => {
     jobs: JobHandlers;
     events: EventHandlers;
-    listen(): Promise<{ close(): Promise<void> }>;
+    listen(signal?: AbortSignal): Promise<{ close(): Promise<void> }>;
     readouts: SandboxReadoutService;
   };
 }
@@ -133,7 +133,7 @@ export function selfHostedSlots({
             return Promise.resolve();
           },
         },
-        async listen() {
+        async listen(signal) {
           const live = {
             publicUrl,
             releaseIdentity,
@@ -144,20 +144,28 @@ export function selfHostedSlots({
           };
           const servers: { close(): Promise<void> }[] = [];
           const close = async () => {
-            for (const server of servers) await server.close();
+            await Promise.all(servers.map((server) => server.close()));
           };
+          const abort = () => {
+            void close().catch(() => core.logger.error("Sandbox slots failed to close"));
+          };
+          signal?.addEventListener("abort", abort, { once: true });
           try {
             for (const setup of slots) {
+              signal?.throwIfAborted();
               const server = await listenSlot(core, setup, live);
               servers.push(server);
+              signal?.throwIfAborted();
               // Registered before its first read, so a ready event meanwhile still opens it.
               ingresses.set(setup.slot, server.ingress);
               await server.ingress.refresh();
+              signal?.throwIfAborted();
             }
           } catch (error) {
-            // A slot that can't listen stops startup; the slots already listening close with it.
             await close();
             throw error;
+          } finally {
+            signal?.removeEventListener("abort", abort);
           }
           return { close };
         },
@@ -212,12 +220,10 @@ async function listenSlot(
     await controlServer.close();
     throw error;
   });
+  let closing: Promise<void> | undefined;
   return {
     ingress,
-    close: async () => {
-      await ingress.stop();
-      await controlServer.close();
-    },
+    close: () => (closing ??= ingress.stop().finally(() => controlServer.close())),
   };
 }
 

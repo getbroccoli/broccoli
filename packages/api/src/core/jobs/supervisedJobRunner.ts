@@ -27,7 +27,7 @@ interface SupervisedJobRunner {
   stop(): Promise<void>;
 }
 
-/** The returned start promise is the barrier for callers to publish readiness. */
+/** Startup waits for initial processing passes. Dispatched handlers can finish independently. */
 export async function createSupervisedJobRunner(
   databaseUrl: string,
   logger: Logger,
@@ -80,7 +80,7 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
     "abort",
     () => {
       if (stopping) return;
-      logger.error("Job owner session lost");
+      logger.error("Lost the PostgreSQL session holding the writer lock");
       void stop().catch(() => logger.error("Supervised job shutdown failed"));
     },
     { once: true },
@@ -108,20 +108,30 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
         releaseId: release.releaseId,
         buildId: release.approvedBuildId,
       };
+      let stage = "register jobs";
       starting = (async () => {
-        await startOwnedJobs({
-          owner,
+        const schedules: ScheduledJob[] = [];
+        await boss.start({ deferred: true });
+        await registerJobs(
           boss,
           handlers,
-          release,
-          requireOwner,
+          { retryDelaySeconds: 5, work: true, schedules, runHandler: handlersScope.run },
           logger,
-          runHandler: handlersScope.run,
+        );
+        requireOwner();
+        stage = "confirm release and schedules";
+        await owner.transaction(async (tx) => {
+          if ((await reconcileReleaseForJobAdmission(tx, release)) === "keep schedules") return;
+          for (const schedule of schedules) await scheduleJob(boss, schedule, tx);
         });
+        stage = "start initial processing";
+        requireOwner();
+        await boss.enable();
         requireOwner();
         admitted = true;
+        logger.info(identifiers ?? {}, "Supervised jobs admitted");
       })().catch(async (error) => {
-        logger.warn(identifiers ?? {}, "Supervised job admission failed");
+        logger.warn({ ...identifiers, stage }, "Supervised job admission failed");
         await drain().catch(() => logger.error("Supervised job shutdown failed"));
         throw error;
       });
@@ -143,38 +153,4 @@ function jobHandlerScope(lost: AbortSignal) {
     }
   };
   return { isRunning: () => active.getStore()?.running === true, run };
-}
-
-async function startOwnedJobs({
-  owner,
-  boss,
-  handlers,
-  release,
-  requireOwner,
-  logger,
-  runHandler,
-}: {
-  owner: JobOwner;
-  boss: PgBoss;
-  handlers: readonly (JobHandlers | ModuleJobs)[];
-  release: JobAdmissionRelease | undefined;
-  requireOwner: () => void;
-  logger: Logger;
-  runHandler: RunHandler;
-}) {
-  const schedules: ScheduledJob[] = [];
-  await boss.start({ deferred: true });
-  await registerJobs(
-    boss,
-    handlers,
-    { retryDelaySeconds: 5, work: true, schedules, runHandler },
-    logger,
-  );
-  requireOwner();
-  await owner.transaction(async (tx) => {
-    if ((await reconcileReleaseForJobAdmission(tx, release)) === "keep schedules") return;
-    for (const schedule of schedules) await scheduleJob(boss, schedule, tx);
-  });
-  requireOwner();
-  await boss.enable();
 }

@@ -126,7 +126,12 @@ test("commits the exact release and its schedule together and preserves both on 
   databaseUrl,
   orm,
 }) => {
-  const attempt = await seedReleaseAttempt(orm);
+  const stored = await seedReleaseAttempt(orm);
+  const attempt = {
+    ...stored,
+    releaseId: stored.releaseId.toUpperCase(),
+    approvedBuildId: stored.approvedBuildId.toUpperCase(),
+  };
   const runner = await createSupervisedJobRunner(databaseUrl, logger);
   try {
     await runner.start(handlers([], annual), attempt);
