@@ -142,54 +142,70 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     },
 
     async reset(ctx, { sandboxId }) {
-      const observed = await access.requireSandbox(ctx, sandboxId, "RESET");
-      const { slot } = observed;
+      const sandbox = await access.requireSandbox(ctx, sandboxId, "RESET");
+      const { slot } = sandbox;
       requireComposed(live.composedSlots, slot);
-      const [observedRun] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
-      const checked = await builds.stored(slot, observed.build, observedRun);
-      const inspection = await live.packages.inspectFreshBuild(orm, checked.build, {
-        migrationPlanSizeLimit: live.migrationPlanSizeLimit,
-      });
-      if (inspection === "PLAN_TOO_LARGE" || inspection === "ARCHIVES_TOO_LARGE") {
-        throw new ApplicationError("CONFLICT", PACKAGE_BUDGET_GUIDANCE[inspection]);
-      }
+      const [tested] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
+      let snapshot = {
+        runFacts: resetRunFacts(sandbox, tested),
+        selected: await builds.stored(slot, sandbox.build, tested),
+      };
+      const changed = () =>
+        new ApplicationError("CONFLICT", "The sandbox changed. Review it before resetting.");
 
-      const { run, ended } = await occupation.inserting(slot, () =>
-        transact(async (tx) => {
-          const runs = sandboxRepository(tx);
-          // The build as it is under the lock, so a concurrent update is never undone.
-          const sandbox = await runs.lock(sandboxId);
-          if (!sandbox) throw notFound();
-          const [tested] = await runs.findCurrentRuns([sandboxId]);
-          const current = tested?.endedAt === null ? tested : null;
-          requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "RESET");
-          const selected = await builds.stored(sandbox.slot, sandbox.build, tested);
-          if (
-            tested?.id !== observedRun?.id ||
-            tested?.endedAt?.getTime() !== observedRun?.endedAt?.getTime() ||
-            tested?.credentialHash !== observedRun?.credentialHash ||
-            tested?.migrationWitness?.preparationGeneration !==
-              observedRun?.migrationWitness?.preparationGeneration ||
-            sandbox.preparedAt?.getTime() !== observed.preparedAt?.getTime() ||
-            buildDigest(selected.build) !== buildDigest(checked.build)
-          ) {
-            throw new ApplicationError(
-              "CONFLICT",
-              "The sandbox changed. Review it before resetting.",
-            );
-          }
-          const next = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
-          const reset = current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
-          // Committed with the new run, so its prepare drops and recreates the database.
-          await runs.clearPreparedAt(sandboxId);
-          await startRunIn(live, tx, next);
-          return { run: next, ended: reset ?? null };
-        }),
-      );
-      ending.logEnded([ended]);
-      return startedOf(run);
+      for (const canReinspect of [true, false]) {
+        const inspection = await live.packages.inspectFreshBuild(orm, snapshot.selected.build, {
+          migrationPlanSizeLimit: live.migrationPlanSizeLimit,
+        });
+        const result = await occupation.inserting(slot, () =>
+          transact(async (tx) => {
+            const runs = sandboxRepository(tx);
+            const sandbox = await runs.lock(sandboxId);
+            if (!sandbox) throw notFound();
+            const [tested] = await runs.findCurrentRuns([sandboxId]);
+            const current = tested?.endedAt === null ? tested : null;
+            requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "RESET");
+            const selected = await builds.stored(sandbox.slot, sandbox.build, tested);
+            const differentBuild =
+              buildDigest(selected.build) !== buildDigest(snapshot.selected.build);
+            const runFacts = resetRunFacts(sandbox, tested);
+            // An update can win the lock. Inspect its exact committed build outside the transaction.
+            if (canReinspect && differentBuild && current)
+              return { recheck: { runFacts, selected } };
+            if (differentBuild || runFacts.some((fact, i) => fact !== snapshot.runFacts[i]))
+              throw changed();
+            if (inspection === "PLAN_TOO_LARGE" || inspection === "ARCHIVES_TOO_LARGE")
+              throw new ApplicationError("CONFLICT", PACKAGE_BUDGET_GUIDANCE[inspection]);
+
+            const next = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
+            const ended =
+              current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
+            // Committed with the new run, so its prepare drops and recreates the database.
+            await runs.clearPreparedAt(sandboxId);
+            await startRunIn(live, tx, next);
+            return { run: next, ended: ended ?? null };
+          }),
+        );
+        if (result.recheck) {
+          snapshot = result.recheck;
+          continue;
+        }
+        ending.logEnded([result.ended]);
+        return startedOf(result.run);
+      }
+      throw changed();
     },
   };
+}
+
+function resetRunFacts(sandbox: StoredSandbox, run?: StoredSandboxRun) {
+  return [
+    run?.id,
+    run?.endedAt?.getTime(),
+    run?.credentialHash,
+    run?.migrationWitness?.preparationGeneration,
+    sandbox.preparedAt?.getTime(),
+  ];
 }
 
 const sandboxNameSchema = z.object({ name: z.string().trim().min(1).max(100) });

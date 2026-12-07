@@ -5,6 +5,7 @@ import {
   createSandboxService,
   demoSandbox,
   expect,
+  lockWait,
   migrationPackage,
   prepareClaimedPackageMigrations,
   sandboxTest as test,
@@ -88,6 +89,68 @@ test("Reset preserves the READY sandbox one byte over budget and accepts its exa
   });
 });
 
+test("Reset refuses the over-budget build an update commits while Reset waits for the sandbox lock", async ({
+  live,
+  orm,
+}) => {
+  const first = migrationPackage("acme.first", "none");
+  const limit = Buffer.byteLength(JSON.stringify(prepareClaimedPackageMigrations([first])));
+  const original = await storedCandidate(live, first);
+  const added = await storedCandidate(live, migrationPackage("acme.second"));
+  const service = serviceWithLimit(live, limit);
+  const { sandboxId, runId } = await service.start(live.agent, {
+    ...demoSandbox,
+    packageIds: [original.id],
+  });
+  await service.prepareRun(SYSTEM, runId);
+  const runs = sandboxRepository(orm);
+  const preparedAt = (await runs.find(sandboxId))!.preparedAt;
+  expect(preparedAt).toBeInstanceOf(Date);
+
+  const { databases, jobs, packages, transact } = live.dependencies;
+  using inspection = vi.spyOn(packages, "inspectFreshBuild");
+  using enqueue = vi.spyOn(jobs, "send");
+  using drop = vi.spyOn(databases, "drop");
+  using create = vi.spyOn(databases, "create");
+  using login = vi.spyOn(databases, "allowLogin");
+  const latch = lockWait(orm);
+  const updater = serviceWithLimit(live, limit, latch.beforeCommit(transact));
+  const [winner, reset] = await latch.during(
+    updater.update(live.agent, { sandboxId, packageIds: [added.id, original.id] }),
+    () => {
+      // The update has already enqueued its work and still holds the sandbox lock.
+      enqueue.mockClear();
+      return service.reset(live.agent, { sandboxId });
+    },
+  );
+  if (winner.status === "rejected") throw winner.reason;
+  expect(reset).toMatchObject({
+    status: "rejected",
+    reason: {
+      code: "CONFLICT",
+      message: expect.stringMatching(
+        /reduce the migration SQL or select fewer module packages/i,
+      ) as string,
+    },
+  });
+  const digests = [original.digest, added.digest];
+  expect(inspection.mock.calls.map(([, build]) => build.packages)).toEqual([
+    [original.digest],
+    digests,
+  ]);
+  expect(await runs.find(sandboxId)).toMatchObject({ preparedAt, build: { packages: digests } });
+  expect(await runs.findLiveRun(sandboxId)).toMatchObject({
+    id: winner.value.runId,
+    state: "PREPARING",
+    build: { packages: digests },
+  });
+  expect(await orm.$count(sandboxRuns)).toBe(2);
+  expect(enqueue).not.toHaveBeenCalled();
+  expect(drop).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+  expect(login).not.toHaveBeenCalled();
+});
+
 test("a new Start defers an oversized plan refusal to preparation before opening the database", async ({
   live,
 }) => {
@@ -161,9 +224,14 @@ test.for(["no packages", "legacy package last"] as const)(
   },
 );
 
-function serviceWithLimit(live: SandboxLive, migrationPlanSizeLimit: number) {
+function serviceWithLimit(
+  live: SandboxLive,
+  migrationPlanSizeLimit: number,
+  transact = live.dependencies.transact,
+) {
   return createSandboxService({
     ...live.dependencies,
+    transact,
     releaseIdentity,
     migrationPlanSizeLimit,
     admission: configuredCandidateAdmission({
