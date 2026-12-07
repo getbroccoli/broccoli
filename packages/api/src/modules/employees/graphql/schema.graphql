@@ -186,6 +186,12 @@ type EmployeesMutations {
   updateLocation(input: LocationUpdateInput!): LocationUpdatePayload!
   "Deletes a location nobody is in; refused with a conflict while someone is. Admins only."
   deleteLocation(input: LocationDeleteInput!): LocationDeletePayload!
+  "Adds a department. Admins only."
+  createDepartment(input: DepartmentCreateInput!): DepartmentCreatePayload!
+  "Renames a department. Admins only."
+  updateDepartment(input: DepartmentUpdateInput!): DepartmentUpdatePayload!
+  "Deletes a department nobody is in; refused with a conflict while someone is. Admins only."
+  deleteDepartment(input: DepartmentDeleteInput!): DepartmentDeletePayload!
   "Adds terms with an unpublished Mon–Fri week, 7.5 hours a day, on these bank holidays and no time off offered. Admins only."
   createTerms(input: TermsCreateInput!): TermsCreatePayload!
   "Changes terms' fields and records the change in their history; renaming is always allowed. Admins only."
@@ -468,6 +474,8 @@ type User {
 type Query {
   "Every location, by name ignoring case."
   locations: [Location!]!
+  "Every department, by name ignoring case."
+  departments: [Department!]!
   "The permission profiles the build's modules declare, in load order; a module that is off adds none."
   moduleProfiles: [ModuleProfile!]!
   "One employee; null when there is none."
@@ -668,6 +676,55 @@ type LocationDeletePayload {
 }
 
 union LocationDeleteError = NotFoundError | ConflictError
+
+"A named part of the company each person may belong to, one at a time."
+type Department {
+  id: ID!
+  "Unique, ignoring case and surrounding spaces."
+  name: String!
+  "How many people are in this department now."
+  peopleCount: Int!
+}
+
+input DepartmentCreateInput {
+  "1 to 100 characters; unique, ignoring case and surrounding spaces."
+  name: String!
+}
+
+"The fields to change; a field left out stays as it is."
+input DepartmentUpdateInput {
+  id: ID!
+  "1 to 100 characters; unique, ignoring case and surrounding spaces. People's history keeps the old name."
+  name: String
+}
+
+input DepartmentDeleteInput {
+  id: ID!
+}
+
+"The new department, or why it was refused."
+type DepartmentCreatePayload {
+  department: Department
+  error: DepartmentCreateError
+}
+
+union DepartmentCreateError = InvalidInputError
+
+"The renamed department, or why it was refused."
+type DepartmentUpdatePayload {
+  department: Department
+  error: DepartmentUpdateError
+}
+
+union DepartmentUpdateError = InvalidInputError | NotFoundError
+
+"The deleted department's id, or why it was refused."
+type DepartmentDeletePayload {
+  deletedDepartmentId: ID
+  error: DepartmentDeleteError
+}
+
+union DepartmentDeleteError = NotFoundError | ConflictError
 
 "A person's employment terms, earlier, today and planned, and their working week from today on."
 type EmployeeEmploymentTerms {
