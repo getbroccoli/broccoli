@@ -4,7 +4,7 @@ import type { Logger } from "@broccoli/sdk";
 import type { JobHandlers, JobQueue } from "@broccoli/sdk/jobs";
 
 import { type JobAdmissionRelease, reconcileReleaseForJobAdmission } from "../sandboxes";
-import { acquireJobOwner, type JobOwner } from "./jobOwner";
+import type { JobOwner } from "./jobOwner";
 import {
   jobQueueOf,
   logJobRunnerErrors,
@@ -24,16 +24,17 @@ interface SupervisedJobRunner {
     release?: JobAdmissionRelease,
   ): Promise<void>;
   requireHealthy(): void;
+  /** Stops processing while the server retains the writer through its database drain. */
+  drain(): Promise<void>;
   stop(): Promise<void>;
 }
 
 /** Startup waits for initial processing passes. Dispatched handlers can finish independently. */
 export async function createSupervisedJobRunner(
-  databaseUrl: string,
+  owner: JobOwner,
   logger: Logger,
   options: Pick<ConstructorOptions, "clock" | "cronMonitorIntervalSeconds"> = {},
 ): Promise<SupervisedJobRunner> {
-  const owner = await acquireJobOwner(databaseUrl);
   try {
     const boss = new PgBoss({
       db: owner.db,
@@ -54,6 +55,7 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
   logJobRunnerErrors(boss, logger);
   let starting: Promise<void> | undefined;
   let draining: Promise<void> | undefined;
+  let stopped: Promise<void> | undefined;
   let stopping = false;
   let admitted = false;
   const handlersScope = jobHandlerScope(owner.lost);
@@ -61,27 +63,23 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
     owner.lost.throwIfAborted();
     if (stopping) throw new Error("The job runner is stopping.");
   };
-  const drain = () =>
+  const stopBoss = () =>
     (draining ??= (async () => {
       stopping = true;
       try {
         await boss.stop({ graceful: true, timeout: STOP_TIMEOUT_MS });
       } catch (error) {
         if (!owner.lost.aborted) throw error;
-      } finally {
-        await owner.close();
       }
     })());
-  const stop = async () => {
-    // pg-boss closes its processing gate before it drains work already dispatched.
-    await Promise.all([drain(), starting?.catch(() => {})]);
-  };
+  // Close the processing gate before waiting for startup and admitted work.
+  const drain = () => stopBoss().finally(() => starting?.catch(() => {}));
   owner.lost.addEventListener(
     "abort",
     () => {
       if (stopping) return;
       logger.error("The PostgreSQL writer session became unusable");
-      void stop().catch(() => logger.error("Supervised job shutdown failed"));
+      void drain().catch(() => logger.error("Supervised job shutdown failed"));
     },
     { once: true },
   );
@@ -132,12 +130,13 @@ function supervisedRunner(owner: JobOwner, boss: PgBoss, logger: Logger): Superv
         logger.info(identifiers ?? {}, "Supervised jobs admitted");
       })().catch(async (error) => {
         logger.warn({ ...identifiers, stage }, "Supervised job admission failed");
-        await drain().catch(() => logger.error("Supervised job shutdown failed"));
+        await stopBoss().catch(() => logger.error("Supervised job shutdown failed"));
         throw error;
       });
       return starting;
     },
-    stop,
+    drain,
+    stop: () => (stopped ??= drain().finally(() => owner.close())),
   };
 }
 

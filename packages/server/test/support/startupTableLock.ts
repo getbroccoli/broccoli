@@ -1,19 +1,18 @@
 import pg from "pg";
 import { expect } from "vitest";
 
-export async function holdStartupTable(
-  databaseUrl: string,
-  table: "custom_field_definitions" | "sandbox_runs",
-) {
+const lockTable = {
+  custom_field_definitions: "lock table custom_field_definitions in exclusive mode",
+  sandbox_runs: "lock table sandbox_runs in access exclusive mode",
+  locations: "lock table locations in share mode",
+};
+
+export async function holdStartupTable(databaseUrl: string, table: keyof typeof lockTable) {
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   try {
     await client.query("begin");
-    await client.query(
-      table === "sandbox_runs"
-        ? "lock table sandbox_runs in access exclusive mode"
-        : "lock table custom_field_definitions in exclusive mode",
-    );
+    await client.query(lockTable[table]);
   } catch (error) {
     await client.end();
     throw error;

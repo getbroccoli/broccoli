@@ -11,6 +11,7 @@ import {
   queueExampleJob,
   test,
 } from "#test/support";
+import { acquireJobOwner } from "./jobOwner";
 import { createSupervisedJobRunner } from "./supervisedJobRunner";
 
 const now = "2030-07-08T12:00:00Z";
@@ -128,10 +129,14 @@ test("stopping during a cron pass prevents due maintenance, flow and BAM polls",
     clearTimeout: timers.clearTimeout.bind(timers),
   };
   using connects = vi.spyOn(pg.Client.prototype, "connect");
-  const runner = await createSupervisedJobRunner(databaseUrl, createLogger("silent"), {
-    clock,
-    cronMonitorIntervalSeconds: 1,
-  });
+  const runner = await createSupervisedJobRunner(
+    await acquireJobOwner(databaseUrl),
+    createLogger("silent"),
+    {
+      clock,
+      cronMonitorIntervalSeconds: 1,
+    },
+  );
   const [owner] = connects.mock.contexts;
   if (!(owner instanceof pg.Client)) throw new Error("Missing owner client");
   try {
@@ -166,9 +171,13 @@ function failedToHold(result: unknown): never {
 
 async function runnerWithHeldFetch(databaseUrl: string, fetch: RegExp) {
   using connects = vi.spyOn(pg.Client.prototype, "connect");
-  const runner = await createSupervisedJobRunner(databaseUrl, createLogger("silent"), {
-    clock: new TestClock(now),
-  });
+  const runner = await createSupervisedJobRunner(
+    await acquireJobOwner(databaseUrl),
+    createLogger("silent"),
+    {
+      clock: new TestClock(now),
+    },
+  );
   const [client] = connects.mock.contexts;
   if (!(client instanceof pg.Client)) throw new Error("Missing owner client");
   return { runner, gate: pauseJobWrite(client, fetch) };

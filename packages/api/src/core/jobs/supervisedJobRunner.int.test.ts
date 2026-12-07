@@ -15,6 +15,7 @@ import {
   test,
 } from "#test/support";
 
+import { acquireJobOwner } from "./jobOwner";
 import { createSupervisedJobRunner } from "./supervisedJobRunner";
 
 const logger = createLogger("silent");
@@ -25,7 +26,7 @@ test("finishes an empty first pass without advancing time or waiting for a job",
   databaseUrl,
   orm,
 }) => {
-  const runner = await createSupervisedJobRunner(databaseUrl, logger, {
+  const runner = await createSupervisedJobRunner(await acquireJobOwner(databaseUrl), logger, {
     clock: new TestClock(now),
   });
   try {
@@ -56,7 +57,7 @@ test("claims an existing job as owner and admits new sends only in their caller'
   await queueExampleJob(orm, databaseUrl);
   await observeJobAdmissions(orm);
   const ran: string[] = [];
-  const runner = await createSupervisedJobRunner(databaseUrl, logger);
+  const runner = await createSupervisedJobRunner(await acquireJobOwner(databaseUrl), logger);
   try {
     await expect(
       transact((tx) => runner.queue.send(tx, "example.ran", { id: "early" })),
@@ -96,7 +97,7 @@ test("uses the lock holder for a due cron occurrence and the first maintenance, 
   await orm.execute(sql.raw(getConstructionPlans()));
   await observeJobAdmissions(orm);
   const clock = new TestClock(now);
-  const runner = await createSupervisedJobRunner(databaseUrl, logger, {
+  const runner = await createSupervisedJobRunner(await acquireJobOwner(databaseUrl), logger, {
     clock,
     cronMonitorIntervalSeconds: 1,
   });
@@ -132,7 +133,7 @@ test("commits the exact release and its schedule together and preserves both on 
     releaseId: stored.releaseId.toUpperCase(),
     approvedBuildId: stored.approvedBuildId.toUpperCase(),
   };
-  const runner = await createSupervisedJobRunner(databaseUrl, logger);
+  const runner = await createSupervisedJobRunner(await acquireJobOwner(databaseUrl), logger);
   try {
     await runner.start(handlers([], annual), attempt);
   } finally {
@@ -155,7 +156,7 @@ test("commits the exact release and its schedule together and preserves both on 
       data: EXAMPLE_JOB,
     },
   ]);
-  const resumed = await createSupervisedJobRunner(databaseUrl, logger);
+  const resumed = await createSupervisedJobRunner(await acquireJobOwner(databaseUrl), logger);
   try {
     await resumed.start(handlers([], { ...annual, cron: "0 0 1 2 *" }), attempt);
     expect((await orm.execute(state)).rows).toEqual(confirmed);
@@ -174,7 +175,7 @@ test.for(["missing", "different digest", "stale activation"] as const)(
         : reason === "different digest"
           ? { ...current, buildDigest: "sha256:" + "f".repeat(64) }
           : await seedReleaseAttempt(orm, current.activationOrder - 1n, "RELEASED");
-    const runner = await createSupervisedJobRunner(databaseUrl, logger);
+    const runner = await createSupervisedJobRunner(await acquireJobOwner(databaseUrl), logger);
     try {
       await expect(runner.start(handlers([], annual), attempt)).rejects.toThrow(
         reason === "missing"
@@ -210,7 +211,7 @@ test.for([
     await successor.connect();
     try {
       using connects = vi.spyOn(pg.Client.prototype, "connect");
-      const runner = await createSupervisedJobRunner(databaseUrl, logger, {
+      const runner = await createSupervisedJobRunner(await acquireJobOwner(databaseUrl), logger, {
         clock: new TestClock(now),
         cronMonitorIntervalSeconds: 1,
       });

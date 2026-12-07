@@ -68,8 +68,11 @@ export function connectDatabase(
       await pool.query(CONNECTION_CHECK_QUERY);
     },
     close: async () => {
-      await migration?.abort();
-      await pool.end();
+      try {
+        await migration?.abort();
+      } finally {
+        await pool.end();
+      }
     },
   };
 }

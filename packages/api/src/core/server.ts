@@ -22,6 +22,7 @@ import { createEventBus } from "./events";
 import { type GraphqlApi, startGraphqlApi } from "./graphql";
 import { healthRouter, refuseUntilStarted } from "./health";
 import {
+  acquireJobOwner,
   createJobRunner,
   createSupervisedJobRunner,
   JOB_RUNNER_CONNECTIONS,
@@ -54,6 +55,7 @@ import {
   listenOwnedSlots,
   type RunningServer,
   type SlotServers,
+  stopOnWriterLoss,
   stopStartupResources,
 } from "./serverLifecycle";
 
@@ -94,7 +96,8 @@ export async function startServer(
   // A sandbox's encryption key is its sandbox key, which also signs its sign-in tickets.
   const encryptionKey = await ensureSecret(env.dataDir, "encryption-key");
   const secretBox = createSecretBox(encryptionKey);
-  const supervised = supervisedJobs && (await createSupervisedJobRunner(env.databaseUrl, logger));
+  const owner = supervisedJobs && (await acquireJobOwner(env.databaseUrl));
+  const supervised = owner && (await createSupervisedJobRunner(owner, logger));
   // A sandbox's role allows few connections: its job runner's and a migration's come first.
   const database = connectDatabase(
     env.databaseUrl,
@@ -217,7 +220,7 @@ export async function startServer(
       stop,
     );
   } catch (error) {
-    await stopStartupResources(database, supervised);
+    await stopStartupResources(database, jobRunner, owner);
     throw error;
   }
   const jobHandlers = () => [
@@ -230,7 +233,7 @@ export async function startServer(
       await slotListeners?.close();
     } finally {
       live.close();
-      await closeServerResources(graphql, database, jobRunner);
+      await closeServerResources(graphql, database, jobRunner, owner);
     }
   };
   const stopped = new AbortController();
@@ -310,15 +313,7 @@ export async function startServer(
   }
   if (supervised) {
     readiness.markStarted();
-    supervised.lost.addEventListener(
-      "abort",
-      () => {
-        if (stopped.signal.aborted) return;
-        readiness.markFailed();
-        void stop().catch(() => logger.error("Shutdown failed after writer session failure"));
-      },
-      { once: true },
-    );
+    stopOnWriterLoss(supervised.lost, stopped.signal, stop, readiness, logger);
   }
   return {
     url: `http://localhost:${(httpServer.address() as AddressInfo).port}`,

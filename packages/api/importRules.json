@@ -134,6 +134,7 @@
       "src/core/customFields",
       "src/core/db",
       "src/core/graphql",
+      "src/core/jobs",
       "src/core/readiness"
     ],
     "src/core/moduleManifest": [

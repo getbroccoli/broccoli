@@ -7,6 +7,7 @@ import type { JobHandlers } from "@broccoli/sdk/jobs";
 import { CustomFieldDefinitionsRefused } from "./customFields";
 import type { Database } from "./db";
 import type { GraphqlApi } from "./graphql";
+import type { JobOwner } from "./jobs";
 import type { Readiness } from "./readiness";
 
 export interface SlotServers {
@@ -22,26 +23,56 @@ export interface RunningServer {
   stop(): Promise<void>;
 }
 
+export function stopOnWriterLoss(
+  lost: AbortSignal,
+  stopped: AbortSignal,
+  stop: RunningServer["stop"],
+  readiness: Readiness,
+  logger: Logger,
+) {
+  lost.addEventListener(
+    "abort",
+    () => {
+      if (stopped.aborted) return;
+      readiness.markFailed();
+      void stop().catch(() => logger.error("Shutdown failed after writer session failure"));
+    },
+    { once: true },
+  );
+}
+
 const RETRY_MS = 1_000;
+
+type ServerJobs = { stop(): Promise<void>; drain?(): Promise<void> };
 
 /** Stops what startup opened, even when Apollo fails to stop. */
 export async function closeServerResources(
   graphql: GraphqlApi,
   database: Database,
-  jobs?: { stop(): Promise<void> },
+  jobs: ServerJobs,
+  owner?: Pick<JobOwner, "close">,
 ): Promise<void> {
   try {
     await graphql.stop();
   } finally {
-    await stopStartupResources(database, jobs);
+    await stopStartupResources(database, jobs, owner);
   }
 }
 
-export async function stopStartupResources(database: Database, jobs?: { stop(): Promise<void> }) {
+export async function stopStartupResources(
+  database: Database,
+  jobs: ServerJobs,
+  owner?: Pick<JobOwner, "close">,
+) {
   try {
-    await jobs?.stop();
+    await (jobs.drain?.() ?? jobs.stop());
   } finally {
-    await database.close();
+    try {
+      await database.close();
+    } finally {
+      // A checked-out transaction can outlive an HTTP connection that started it.
+      await owner?.close();
+    }
   }
 }
 
