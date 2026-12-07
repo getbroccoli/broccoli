@@ -25,7 +25,7 @@ export function permissionsModule({
     name: "permissions",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(createPermissionProfileService({ orm, transact, logger, profiles })),
-    recordTypes: { permissionProfile: permissionProfileRecordType(orm) },
+    recordTypes: { permission_profile: permissionProfileRecordType(orm) },
   };
 }
 

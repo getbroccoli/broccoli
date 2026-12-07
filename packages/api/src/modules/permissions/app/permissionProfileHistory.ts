@@ -18,7 +18,7 @@ export async function appendProfileChange(
 ): Promise<void> {
   if (changes.length === 0) return;
   await recordHistory.append(ctx, tx, {
-    recordType: "permissionProfile",
+    recordType: "permission_profile",
     operation,
     cause: { kind: "EDITED_DIRECTLY" },
     records: [{ recordId: profileKey, changes: [...changes] }],

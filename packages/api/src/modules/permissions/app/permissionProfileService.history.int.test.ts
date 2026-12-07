@@ -20,7 +20,7 @@ test("records a profile's creation on its stable key", async ({ orm, transact })
 
   const { key } = await service.createProfile(ADMIN, { label: "HR" });
 
-  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  const { edges } = await history.readHistory(ADMIN, "permission_profile", key, {});
   expect(edges).toMatchObject([
     { node: { recordId: key, operation: "CREATED", author: { id: ADMIN.user!.userId } } },
   ]);
@@ -33,9 +33,9 @@ test("records a duplicate's creation on the copy", async ({ orm, seed, transact 
 
   const copy = await service.duplicateProfile(ADMIN, { key });
 
-  const { edges } = await history.readHistory(ADMIN, "permissionProfile", copy.key, {});
+  const { edges } = await history.readHistory(ADMIN, "permission_profile", copy.key, {});
   expect(edges).toMatchObject([{ node: { recordId: copy.key, operation: "CREATED" } }]);
-  expect((await history.readHistory(ADMIN, "permissionProfile", key, {})).edges).toEqual([]);
+  expect((await history.readHistory(ADMIN, "permission_profile", key, {})).edges).toEqual([]);
 });
 
 test("records the old and new metadata when a profile is edited", async ({
@@ -55,7 +55,7 @@ test("records the old and new metadata when a profile is edited", async ({
     description: "People operations team",
   });
 
-  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  const { edges } = await history.readHistory(ADMIN, "permission_profile", key, {});
   expect(edges).toMatchObject([
     {
       node: {
@@ -84,7 +84,7 @@ test("describes a grant change in words", async ({ orm, seed, transact }) => {
     grants: [{ object: "employee", actions: ["delete"], scope: "direct_reports" }],
   });
 
-  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  const { edges } = await history.readHistory(ADMIN, "permission_profile", key, {});
   expect(edges).toMatchObject([
     {
       node: {
@@ -109,7 +109,7 @@ test("records no edit when a save only regenerates grant keys", async ({ orm, tr
 
   await service.saveProfile(ADMIN, { key, updatedAt, label: "HR", grants });
 
-  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  const { edges } = await history.readHistory(ADMIN, "permission_profile", key, {});
   expect(edges.map(({ node }) => node.operation)).toEqual(["CREATED"]);
 });
 
@@ -130,7 +130,7 @@ test("refuses a stale rename without overwriting the profile or adding history",
   });
 
   expect((await service.readProfiles(ADMIN)).find((profile) => profile.key === key)).toEqual(saved);
-  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  const { edges } = await history.readHistory(ADMIN, "permission_profile", key, {});
   expect(edges.map(({ node }) => node.operation)).toEqual(["UPDATED", "CREATED"]);
 });
 
@@ -141,7 +141,7 @@ test("keeps a deleted profile's history readable to an admin", async ({ orm, tra
 
   await service.deleteProfile(ADMIN, { key });
 
-  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  const { edges } = await history.readHistory(ADMIN, "permission_profile", key, {});
   expect(edges.map(({ node }) => node.operation)).toEqual(["DELETED", "CREATED"]);
 });
 
@@ -157,11 +157,11 @@ test.for(["without MANAGE_PERMISSIONS", "acting as an admin"] as const)(
     const history = profileHistory(orm, transact);
     const { key } = await service.createProfile(ADMIN, { label: "HR" });
 
-    await expect(history.readHistory(ctx, "permissionProfile", key, {})).rejects.toMatchObject({
+    await expect(history.readHistory(ctx, "permission_profile", key, {})).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
 
-    expect((await history.readHistory(ADMIN, "permissionProfile", key, {})).edges).toHaveLength(1);
+    expect((await history.readHistory(ADMIN, "permission_profile", key, {})).edges).toHaveLength(1);
   },
 );
 
@@ -184,7 +184,7 @@ test("keeps giving and removing a profile in Ana's employee history", async ({
     [{ field: "permissionProfiles", oldValue: "EMPLOYEE", newValue: `EMPLOYEE, ${key}` }],
   ]);
   expect(
-    (await profileHistory(orm, transact).readHistory(ADMIN, "permissionProfile", key, {})).edges,
+    (await profileHistory(orm, transact).readHistory(ADMIN, "permission_profile", key, {})).edges,
   ).toEqual([]);
 });
 

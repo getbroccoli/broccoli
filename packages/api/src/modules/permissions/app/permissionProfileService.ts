@@ -96,7 +96,7 @@ export function createPermissionProfileService({
   const catalog = permissionCatalog(definitions);
   const repository = permissionProfilesRepository(orm);
   const history = createRecordHistoryReaderService(orm, {
-    permissionProfile: permissionProfileRecordType(orm),
+    permission_profile: permissionProfileRecordType(orm),
   });
   return {
     async readProfiles(ctx) {
@@ -266,7 +266,7 @@ export function createPermissionProfileService({
     },
 
     readProfileHistory: (ctx, { key, first, after }) =>
-      history.readHistory(ctx, "permissionProfile", key, { first, after }),
+      history.readHistory(ctx, "permission_profile", key, { first, after }),
   };
 }
 

@@ -295,7 +295,7 @@ test("a save without grants shows the rename, author and time in profile history
 
   const response = await browser.graphql(
     `query ProfileHistory($id: ID!) {
-      recordHistory(recordType: "PERMISSIONPROFILE", recordId: $id, first: 1) {
+      recordHistory(recordType: "PERMISSION_PROFILE", recordId: $id, first: 1) {
         edges { node {
           record { __typename id }
           operation
