@@ -12,6 +12,12 @@ it("parses a known object, action and scope into a grant without a key", () => {
   ).toEqual([{ object: "employee", actions: ["read"], scope: "all" }]);
 });
 
+it("accepts delete without fields", () => {
+  const grant = { object: "employee", actions: ["delete"], scope: "all" };
+
+  expect(parseCustomGrants([grant], { employee: { actions: ["delete"] } })).toEqual([grant]);
+});
+
 it('accepts fields "*" for a write action', () => {
   expect(
     parseCustomGrants(
@@ -19,6 +25,17 @@ it('accepts fields "*" for a write action', () => {
       catalog,
     ),
   ).toEqual([{ object: "employee", actions: ["update"], scope: "direct_reports", fields: "*" }]);
+});
+
+it.each(["update", "create"])("refuses %s without fields on scope all", (action) => {
+  expect(() =>
+    parseCustomGrants([{ object: "employee", actions: [action], scope: "all" }], catalog),
+  ).toThrowError(
+    expect.objectContaining({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "grants.0.fields", code: "invalid" }],
+    }),
+  );
 });
 
 it("refuses an object the catalog does not offer", () => {
@@ -80,7 +97,10 @@ it.each(["self", "direct_reports", "all_reports", "managers"])(
   "refuses create among the actions on scope %s",
   (scope) => {
     expect(() =>
-      parseCustomGrants([{ object: "employee", actions: ["read", "create"], scope }], catalog),
+      parseCustomGrants(
+        [{ object: "employee", actions: ["read", "create"], scope, fields: "*" }],
+        catalog,
+      ),
     ).toThrowError(
       expect.objectContaining({
         code: "INVALID_INPUT",
