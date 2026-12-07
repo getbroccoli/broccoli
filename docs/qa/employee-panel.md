@@ -42,6 +42,15 @@ A manual check of opening a person from People, their tabs, editing them in plac
 - [ ] Renaming the location in Settings shows the new name on the panel; the history lines keep the old name.
 - [ ] Signed in as an employee who is not an admin, the location shows on any person's panel but cannot be edited, not even on their reports' panels.
 
+## Department
+
+Add "Engineering" in Settings › Departments first; the demo company has none.
+
+- [ ] Job shows Department under Location: "—" without one, else the department's name.
+- [ ] As the owner, clicking it opens a menu of the departments Settings lists and "No department"; picking one and saving adds "set department to <name>", then "changed department <old> → <new>"; "No department" reads "cleared department <old>".
+- [ ] Renaming the department in Settings shows the new name on the panel; the history lines keep the old name.
+- [ ] Signed in as an employee who is not an admin, the department shows on any person's panel but cannot be edited, not even on their reports' panels.
+
 ## Permissions
 
 Create a custom profile "HR" in Settings first, as [Permissions](permissions.md) describes.
@@ -140,4 +149,4 @@ Add terms "Scotland" in Settings › Employment terms first, and a location "Gla
 ## Keyboard and narrow screens
 
 - [ ] The whole flow works with the keyboard alone: open, edit, Add reason, Save, ⋯, Remove, Close.
-- [ ] At phone width the panel fills the screen, the Details sections stack and the edit bar wraps.
+- [ ] At phone width the panel fills the screen, the Details sections stack, the Department picker stacks with the other Job fields and the edit bar wraps.

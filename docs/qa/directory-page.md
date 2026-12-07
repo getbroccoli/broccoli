@@ -7,18 +7,22 @@ A manual check of the People page against a development stack.
 1. Start the stack and create the owner as in [QA setup](setup.md).
 2. Setup always leaves people behind. For the empty state "No people yet", delete them with `docker compose exec postgres psql -U broccoli -c 'DELETE FROM employees'`.
 3. Add about 60 employees, leaving some without a job title or start date.
+4. Add two departments in Settings › Departments, give a few people one on their panels, and give one of them a manager.
 
 ## List and paging
 
-- [ ] `/people` shows 50 people in name order, each with an avatar (initials when there is none), email link, job title and start date as DD/MM/YYYY ("04/03/2024" regardless of browser language; "—" when missing).
+- [ ] `/people` shows 50 people in name order, each with an avatar (initials when there is none), email link, job title, department, manager and start date as DD/MM/YYYY ("04/03/2024" regardless of browser language; "—" when missing).
+- [ ] The Department column shows the department's name as a chip in that department's colour; "—" without one. The Manager column shows the manager's full name; "—" without one.
 - [ ] "Next page" shows the rest; it is disabled on the last page, and "First page" is disabled on the first.
 - [ ] Reload keeps the page; the browser Back button returns to the previous page.
 - [ ] With 50 people or fewer the footer is hidden.
 
 ## Sort and search
 
-- [ ] Clicking Name, Email or Start date sorts ascending, clicking again sorts descending; the caret shows the direction and the URL holds `sort` and `dir`. Job title is not sortable.
+- [ ] Clicking Name, Email or Start date sorts ascending, clicking again sorts descending; the caret shows the direction and the URL holds `sort` and `dir`. Job title, Department and Manager are not sortable.
 - [ ] Sorting works from the keyboard (Tab to the header, Enter).
+- [ ] The Department filter sits beside search with "All departments" and the departments Settings lists; picking one shows only the people in it, puts `department` in the URL and goes back to the first page; the filter's colour matches the picked department's chip. "All departments" clears it and restores the full list.
+- [ ] The filter works with the search and sort and applies to every page.
 - [ ] Typing in the search filters by first name, last name, full name or email, ignoring case, after a short pause; the URL holds `q` and the list goes back to the first page.
 - [ ] A search without matches shows "No people match “…”"; "Clear search" empties the field and the URL.
 
@@ -46,7 +50,7 @@ As an admin, with terms "Scotland" added in Settings › Employment terms (the d
 
 - [ ] `/people?sort=bogus&dir=sideways&after=junk&q=` opens the normal list.
 - [ ] With the API failing, the page shows "Couldn’t load people" and "Try again" reloads the list once the API is back.
-- [ ] At a narrow canvas the table scrolls sideways inside its frame, the Name column and header row stay pinned.
+- [ ] At a narrow canvas the table scrolls sideways inside its frame, the Name column and header row stay pinned, the Department and Manager columns are readable, and the Department filter sits beside search.
 
 ## Reset setup
 
