@@ -1,5 +1,6 @@
 export { EmailSettings } from "./EmailSettings";
 export { LocationSettings, LocationStack } from "./LocationSettings";
+export { PermissionSettings, PermissionStack } from "./PermissionSettings";
 export { SandboxPanel, SandboxSettings } from "./SandboxSettings";
 export { TermsSettings, TermsStack } from "./TermsSettings";
 export { WorkspaceSettings } from "./WorkspaceSettings";

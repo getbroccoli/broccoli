@@ -1,6 +1,5 @@
 import { Info, MapPin, X } from "@phosphor-icons/react";
-import { useBlocker } from "@tanstack/react-router";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import { Button, Input, Label, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
@@ -23,6 +22,7 @@ import {
   termsNote,
 } from "./locationDraft";
 import { saveFailure } from "./saveFailure";
+import { useUnsavedChanges } from "../useUnsavedChanges";
 
 /** Full screen on a phone, as the terms stack is. */
 export const LOCATION_SHEET = "max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0";
@@ -59,17 +59,7 @@ export function LocationEditor({ location, allTerms, onClose }: Props) {
     draft.termsId !== (saved?.termsId ?? defaultTermsId),
   ].filter(Boolean).length;
 
-  // Set once saved or deleted, so leaving afterwards asks nothing.
-  const done = useRef(false);
-  const blocker = useBlocker({
-    shouldBlockFn: () => !done.current && changes > 0,
-    enableBeforeUnload: () => !done.current && changes > 0,
-    withResolver: true,
-  });
-  const finish = () => {
-    done.current = true;
-    onClose();
-  };
+  const { blocker, finish } = useUnsavedChanges(changes, onClose);
   // A save in flight keeps the stack open, so its refusal still shows.
   const close = () => !busy && onClose();
 

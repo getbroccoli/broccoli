@@ -1,0 +1,73 @@
+fragment PermissionProfileFields on PermissionProfile {
+  key
+  label
+  description
+  builtIn
+  active
+  updatedAt
+  grants {
+    key
+    object
+    actions
+    scope
+    fields
+    sensitiveFields
+  }
+}
+
+query PermissionSettings {
+  permissionProfiles {
+    profiles {
+      ...PermissionProfileFields @unmask
+    }
+    objects {
+      object
+      actions
+      editableFields
+    }
+  }
+}
+
+mutation CreatePermissionProfile($input: PermissionProfileCreateInput!) {
+  permissions {
+    createProfile(input: $input) {
+      profile {
+        ...PermissionProfileFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation SavePermissionProfile($input: PermissionProfileSaveInput!) {
+  permissions {
+    saveProfile(input: $input) {
+      profile {
+        ...PermissionProfileFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
