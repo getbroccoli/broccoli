@@ -16,6 +16,8 @@ type Employee implements AnyRecord {
   manager: Employee
   "Where the person works now; null without a location."
   location: Location
+  "The department the person works in; null without one."
+  department: Department
   "Path of the employee's avatar, such as `/api/employees/avatar/<id>`; null without one."
   avatarUrl: String
   createdAt: DateTime!
@@ -119,6 +121,8 @@ input EmployeeOrder {
 input EmployeeFilter {
   "Matches full name or email containing it, ignoring case; at most 100 characters."
   search: String
+  "Only people in this department; an id that is no uuid lists nobody."
+  departmentId: ID
   "Only employees matching every one, each on a custom field `customFields` lists; at most 20."
   fields: [CustomFieldFilter!]
 }
@@ -145,6 +149,8 @@ input EmployeeUpdateInput {
   managerId: ID
   "Where the person works; null for no location. Admins only."
   locationId: ID
+  "The department the person works in; null for no department. Admins only."
+  departmentId: ID
   "Why the change is made, kept on the history line as its reason; at most 500 characters."
   changeReason: String
   "Custom field values to set; a field left out stays as it is, and null or an empty list changes none."
