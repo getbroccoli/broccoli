@@ -3,8 +3,6 @@ import type { AddressInfo } from "node:net";
 
 import express from "express";
 import type { Logger } from "@broccoli/sdk";
-import type { EventHandlers } from "@broccoli/sdk/events";
-import type { JobHandlers } from "@broccoli/sdk/jobs";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import {
@@ -54,8 +52,12 @@ import {
   finishStart,
   listen,
   listenOwnedSlots,
+  type RunningServer,
+  type SlotServers,
   stopStartupResources,
 } from "./serverLifecycle";
+
+export type { RunningServer, SlotServers } from "./serverLifecycle";
 
 export type ServerEnv = Pick<Env, "databaseUrl" | "port" | "webDir" | "deployment" | "dataDir">;
 
@@ -67,19 +69,6 @@ export interface StartOptions {
   slots?: (dependencies: ModuleDependencies) => SlotServers;
   /** A private live composition can select the held writer and its release before serving. */
   supervisedJobs?: { release?: JobAdmissionRelease };
-}
-
-export interface SlotServers {
-  jobs: JobHandlers;
-  /** Delivered after commit, like the modules' events. */
-  events: EventHandlers;
-  listen(signal?: AbortSignal): Promise<{ close(): Promise<void> }>;
-}
-
-export interface RunningServer {
-  url: string;
-  /** Stops accepting requests, the jobs and the database; safe to call more than once. */
-  stop(): Promise<void>;
 }
 
 /**

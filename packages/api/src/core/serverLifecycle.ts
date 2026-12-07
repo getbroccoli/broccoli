@@ -1,11 +1,26 @@
 import type { Server } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@broccoli/sdk";
+import type { EventHandlers } from "@broccoli/sdk/events";
+import type { JobHandlers } from "@broccoli/sdk/jobs";
 
 import { CustomFieldDefinitionsRefused } from "./customFields";
 import type { Database } from "./db";
 import type { GraphqlApi } from "./graphql";
 import type { Readiness } from "./readiness";
+
+export interface SlotServers {
+  jobs: JobHandlers;
+  /** Delivered after commit, like the modules' events. */
+  events: EventHandlers;
+  listen(signal?: AbortSignal): Promise<{ close(): Promise<void> }>;
+}
+
+export interface RunningServer {
+  url: string;
+  /** Stops accepting requests, the jobs and the database; safe to call more than once. */
+  stop(): Promise<void>;
+}
 
 const RETRY_MS = 1_000;
 
@@ -74,7 +89,7 @@ export function listen(server: Server, port: number, host?: string): Promise<voi
 
 /** Cancels supervised slot startup and reaps any listener that finishes after loss. */
 export async function listenOwnedSlots(
-  open: (signal: AbortSignal) => Promise<{ close(): Promise<void> }>,
+  open: SlotServers["listen"],
   signal: AbortSignal,
   logger: Logger,
 ) {
