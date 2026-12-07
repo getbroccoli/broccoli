@@ -68,6 +68,8 @@ export const PACKAGE_ROOTS: readonly string[] = ["server", "web", "drizzle"];
 
 /** A package's file is several times its compressed code; upload checks use the same bound. */
 export const MAX_PACKAGE_BYTES = 16 * 1024 * 1024;
+/** The entire encoded declared migration plan passed to the trusted process. */
+export const MAX_MIGRATION_PLAN_BYTES = 16 * 1024 * 1024;
 /** As for workbooks: a few megabytes of gzip can expand to gigabytes. */
 export const MAX_UNPACKED_BYTES = 64 * 1024 * 1024;
 /** What one start may unpack and write for all of its packages together. */

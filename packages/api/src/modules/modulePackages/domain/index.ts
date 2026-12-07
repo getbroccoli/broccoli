@@ -2,6 +2,7 @@
 export {
   digestOf,
   MAX_BUILD_UNPACKED_BYTES,
+  MAX_MIGRATION_PLAN_BYTES,
   MAX_PACKAGE_BYTES,
   MAX_UNPACKED_BYTES,
   ModulePackageRefused,
@@ -13,7 +14,8 @@ export {
   signUploadTicket,
   UPLOAD_TICKET_LIFETIME_MS,
 } from "./uploadTicket";
-export { parseManifest, readPackageDeclaration } from "./packageManifest";
+export { encodeMigrationPlan, migrationPlanEntry, readMigrationPlan } from "./migrationPlan";
+export { measureMigrationPackage, parseManifest, readPackageDeclaration } from "./packageManifest";
 export { checkDefinitionMatchesManifest, parseServerEntry } from "./serverEntry";
 export { readTarArchive } from "./tarArchive";
 

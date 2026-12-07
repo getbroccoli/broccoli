@@ -14,6 +14,7 @@ import {
   MAX_BUILD_UNPACKED_BYTES,
   MAX_PACKAGE_BYTES,
   MAX_UNPACKED_BYTES,
+  migrationPlanEntry,
   ModulePackageRefused,
   readPackageDeclaration,
   parseServerEntry,
@@ -127,15 +128,13 @@ export function prepareClaimedPackageMigrations(
       room,
     );
     room -= checked.unpackedBytes;
-    const { id, dependsOn, sdk } = checked.manifest;
     return {
-      definition: { id, dependsOn, sdkRange: sdk },
-      migrations: checked.migrations,
+      entry: migrationPlanEntry(checked.manifest, checked.migrations),
       declared: checked.manifest.migrations !== undefined,
     };
   });
   if (declared.some(({ declared }) => !declared)) return null;
-  return declared.map(({ definition, migrations }) => ({ definition, migrations }));
+  return declared.map(({ entry }) => entry);
 }
 
 /** The package's tar, only once its bytes match the selected digest and unpack within the bounds. */
