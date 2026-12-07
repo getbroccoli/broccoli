@@ -218,6 +218,7 @@ export function createEmployeeSetupService(): EmployeeSetupService {
       await recordHistory.purge(tx, "employee");
       await recordHistory.purge(tx, "working_pattern");
       await recordHistory.purge(tx, "terms");
+      await recordHistory.purge(tx, "permissionProfile");
       await departmentRepository(tx).deleteAll();
       await locationRepository(tx).deleteAll();
       await permissionProfilesRepository(tx).deleteAll();

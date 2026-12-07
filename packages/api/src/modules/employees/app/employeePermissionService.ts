@@ -86,11 +86,15 @@ export function createEmployeePermissionService({
       const { employee, historyLine } = await transact(async (tx) => {
         const { employee, userId } = await readChangeableEmployee(tx, employeeId);
         // The set it replaces, not one read before, so two saves at once record one change.
-        const replaced = await permissionProfileRepository(tx).replaceProfiles(
+        const { replaced, missing } = await permissionProfileRepository(tx).replaceProfiles(
           userId,
           given,
           loaded,
         );
+        // A custom profile deleted since the definitions were read gives nothing.
+        if (missing.length > 0) {
+          throw invalidInput([{ field: "profiles", code: "not_assignable" }]);
+        }
         const before = profilesOf(replaced, false, merged).join(", ");
         const after = profilesOf(given, false, merged).join(", ");
         if (before === after) {

@@ -5,7 +5,7 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { ProfileDefinitions } from "@broccoli/sdk/security";
 
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
-import { createPermissionProfileService } from "./app";
+import { createPermissionProfileService, permissionProfileRecordType } from "./app";
 import { createResolvers } from "./graphql";
 
 // Public values.
@@ -25,6 +25,7 @@ export function permissionsModule({
     name: "permissions",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
     resolvers: createResolvers(createPermissionProfileService({ orm, transact, logger, profiles })),
+    recordTypes: { permissionProfile: permissionProfileRecordType(orm) },
   };
 }
 

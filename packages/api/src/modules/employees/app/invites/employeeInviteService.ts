@@ -19,7 +19,11 @@ import {
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import type { HistoryLine } from "@broccoli/sdk/records";
-import { permissionProfileRepository, readProfileDefinitions } from "../../../../core/security";
+import {
+  isCustomProfileKey,
+  permissionProfileRepository,
+  readProfileDefinitions,
+} from "../../../../core/security";
 import { employeeRepository, inviteRepository } from "../../db";
 import {
   canAccept,
@@ -71,14 +75,21 @@ export interface EmployeeInviteService {
   lookUp: (token: string) => Promise<InviteDetails | null>;
   /**
    * Joins the person behind the token in `tx`, which Better Auth's writes join: `createUser` makes
-   * their user, then they get the invite's profiles and their employee. Null for a token that does
-   * not open an invite, such as one used a moment ago.
+   * their user, then they get the invite's profiles and their employee. A custom profile deleted
+   * since the invite was sent gives nothing; the rest stay. Null for a token that does not open an
+   * invite, such as one used a moment ago.
    */
   accept: <Joined extends { user: { id: string } }>(
     tx: Tx,
     token: string,
     createUser: (account: { email: string; name: string }) => Promise<Joined>,
-  ) => Promise<{ joined: Joined; inviteId: string; employeeId: string } | null>;
+  ) => Promise<{
+    joined: Joined;
+    inviteId: string;
+    employeeId: string;
+    /** The profiles the new user was given, which the invite asked for and still exist. */
+    profiles: PermissionProfile[];
+  } | null>;
   jobs: JobHandlers;
 }
 
@@ -277,11 +288,17 @@ export function createEmployeeInviteService({
       });
       const userId = joined.user.id;
       const definitions = await readProfileDefinitions(tx, profiles);
-      await permissionProfileRepository(tx).replaceProfiles(
+      // An invite is prospective: a custom profile deleted since it was sent is dropped, while an
+      // off module's stays stored beside the ones that still exist.
+      const invited = invite.profiles.filter(
+        (profile) => !isCustomProfileKey(profile) || Object.hasOwn(definitions, profile),
+      );
+      const { missing } = await permissionProfileRepository(tx).replaceProfiles(
         userId,
-        invite.profiles,
+        invited,
         Object.keys(definitions),
       );
+      const persisted = invited.filter((profile) => !missing.includes(profile));
       await employeeRepository(tx).linkUser(employee.id, userId);
       await inviteRepository(tx).markAccepted(invite.id, new Date());
       // The new user writes their own line.
@@ -290,7 +307,7 @@ export function createEmployeeInviteService({
           userId,
           email: invite.email,
           isOwner: false,
-          permissionProfiles: profilesOf(invite.profiles, false, definitions),
+          permissionProfiles: profilesOf(persisted, false, definitions),
           employeeId: employee.id,
         },
         employeeDirectory(orm),
@@ -302,7 +319,7 @@ export function createEmployeeInviteService({
         from: "INVITED",
         to: "JOINED",
       });
-      return { joined, inviteId: invite.id, employeeId: employee.id };
+      return { joined, inviteId: invite.id, employeeId: employee.id, profiles: persisted };
     },
 
     jobs: sendInviteJob({ orm, logger, secretBox, readMailer, readCompanyName }),
