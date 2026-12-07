@@ -6,6 +6,8 @@ export interface SetupPart {
   page: ModuleSetupPage;
   /** What its pages chose, added to what finishing setup sends. */
   finishInput: () => Record<string, unknown>;
+  /** What a fresh company sends instead, whose own pages never come up: its defaults. */
+  freshFinishInput?: () => Record<string, unknown>;
   /** Forgets what its pages chose, once setup finishes. */
   forget: () => void;
 }

@@ -28,7 +28,7 @@ Name the company and start with just the owner in A ([QA setup](setup.md)): choo
 ## After setup
 
 - [ ] Submitting `Avery`, `Stone`, `owner@acme-corp.example` and a password ends on Today (`/`) with the app's navigation; the `broccoli_setup` cookie is gone.
-- [ ] Time off is off: nobody has an allowance, and nothing is booked or offered until the owner turns it on later in Settings.
+- [ ] Time off is on: the owner has an allowance on England and Wales terms, Mon–Fri 7.5 hours a day, on the "20 days plus bank holidays" policy.
 - [ ] `/setup` and `/setup/company` both end on Today.
 - [ ] In B, any path now lands on `/login`; signing in as the owner ends on Today.
 

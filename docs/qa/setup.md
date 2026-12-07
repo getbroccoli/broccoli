@@ -42,7 +42,7 @@ curl -b cookies -H 'content-type: application/json' "$URL/api/graphql" \
 
 After the company step, setup opens `/setup/start`, titled "How do you want to start?" ([QA: How to start](setup-start.md)).
 
-Choose "Fresh company" and "Continue" to start with the owner alone. Setup approves the empty import and opens `/setup` directly; no "Company defaults" page comes up, and time off stays off until the owner turns it on in Settings. On managed, the same choice opens `/setup/ready`. Create the owner below with a first and last name. Setup ends on Today (`/`), and the owner is on `/people` as the company's first employee.
+Choose "Fresh company" and "Continue" to start with the owner alone. Setup approves the empty import and opens `/setup` directly; no "Company defaults" page comes up, and finishing setup turns time off on with its defaults, so the owner starts with an allowance. On managed, the same choice opens `/setup/ready`. Create the owner below with a first and last name. Setup ends on Today (`/`), and the owner is on `/people` as the company's first employee.
 
 Choose "Demo data" and "Explore the demo" to look around the demo company instead: setup fills the demo company and signs you in as the demo's owner, without an account; `POST /api/auth/setup/demo` does the same. "Exit demo" in the green banner deletes the demo and takes setup back to the company step.
 

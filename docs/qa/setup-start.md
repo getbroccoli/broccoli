@@ -11,7 +11,7 @@ A manual check of choosing how a new company starts, on a development stack: jus
 
 - [ ] Saving the company opens `/setup/start`, titled "How do you want to start?", with "Pick one. You can add more people any time after setup." under it.
 - [ ] Three option cards read, top to bottom, "Fresh company" ("Just you for now. Add your team later from the People page."), "Import your people" ("Bring in your team from Slack and your files, then review them.") and "Demo data" ("Look around with a sample company. No AI needed.").
-- [ ] With no sources in the import, "Fresh company" is selected and the note under the cards reads "You add your name when you create your account, so you are the first person in Broccoli. You can turn on time off later in Settings."
+- [ ] With no sources in the import, "Fresh company" is selected and the note under the cards reads "You add your name when you create your account, so you are the first person in Broccoli and time off works for you."
 - [ ] Choosing "Import your people", by mouse or with the arrow keys, selects it and replaces the note with "Next you pick how Broccoli reads your files with AI. Your team hears nothing until you invite them."
 - [ ] Choosing "Demo data" selects it and replaces the note with "Exit the demo any time to delete it and start setup again."
 - [ ] The footer holds "Back" on the left and "Continue" on the right; with "Demo data" chosen, the primary button reads "Explore the demo".
@@ -31,7 +31,7 @@ A manual check of choosing how a new company starts, on a development stack: jus
 - [ ] "Create account" stays disabled until both names, the email and a password of at least 8 characters are filled in; a name of 100 characters fits, and a 101st is not accepted.
 - [ ] The ring shows the owner's initials alone as they type, such as "AS" for "Avery Stone", and the pill reads "Just you for now" instead of "N people · From N files".
 - [ ] Fill in `Avery`, `Stone`, `owner@acme-corp.example` and a password, then choose "Create account": it signs the owner in and ends on Today (`/`), and `/people` lists the owner, with "Workspace owner" on their panel.
-- [ ] Time off is off afterwards: nobody has an allowance, and nothing is booked or offered until the owner turns it on later in Settings.
+- [ ] Time off is on afterwards with the defaults: the owner has an allowance on England and Wales terms, Mon–Fri 7.5 hours a day, on the "20 days plus bank holidays" policy.
 - [ ] On managed, "Continue" opens "Ready to start" with "Setup Company" and "How to start" done. That page is headed "Acme Corp is ready", asks for the same two names with the same initials ring and "Just you for now" pill, and "Start using Broccoli" stays disabled until both are filled in.
 
 ## Import your people

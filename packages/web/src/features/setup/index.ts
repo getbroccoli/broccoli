@@ -9,5 +9,5 @@ export { SetupInProgress } from "./SetupInProgress";
 export { requireFinishedSetup, requireSetupPage, SetupLayout, setupStepPage } from "./SetupLayout";
 export { StartStep } from "./StartStep";
 export { useSetupPages } from "./useSetupPages";
-export { finishInputOf, setupParts } from "./setupParts";
+export { finishInputOf, freshFinishInputOf, setupParts } from "./setupParts";
 export { moduleSetupPage } from "./moduleSetupPage";

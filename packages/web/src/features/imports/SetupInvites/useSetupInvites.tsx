@@ -9,7 +9,7 @@ import {
   type SetupPersonFragment,
 } from "@/__generated__/graphql";
 import { toastSentInvites } from "@/features/invites";
-import { finishInputOf, setupParts } from "@/features/setup";
+import { finishInputOf, freshFinishInputOf, setupParts } from "@/features/setup";
 
 import { type Links, LinksDialog } from "./LinksDialog";
 
@@ -92,8 +92,8 @@ export function useSetupInvites(
       ownerEmployeeKey: search.me ?? null,
       inviteAudience: search.audience,
       inviteNote: byEmail ? note.trim() || null : null,
-      // Fresh skips the modules' pages, so choices left in this tab must not reach setup.
-      ...(setupFlow.fresh ? {} : finishInputOf(parts)),
+      // Fresh skips the modules' pages, so it sends their defaults instead of choices left in this tab.
+      ...(setupFlow.fresh ? freshFinishInputOf(parts) : finishInputOf(parts)),
     },
     finish,
     linksDialog: <LinksDialog links={links} />,

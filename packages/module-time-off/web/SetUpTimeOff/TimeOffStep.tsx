@@ -21,7 +21,12 @@ import { LocationCalendars } from "./LocationCalendars";
 import { NationCards } from "./NationCards";
 import { Question } from "./Question";
 import { readTimeOffSetup, saveTimeOffSetup, type TimeOffSetupState } from "./timeOffChoice";
-import { NATIONS, WEEKS } from "./timeOffOptions";
+import {
+  DEFAULT_ANNUAL_LEAVE_POLICY_KEY,
+  DEFAULT_NATION,
+  DEFAULT_WEEK,
+  NATIONS,
+} from "./timeOffOptions";
 import { WeekCards } from "./WeekCards";
 import { t } from "../i18n";
 
@@ -59,8 +64,7 @@ export function TimeOffStep({ search }: Props) {
   // Own keys only: a location may be named like an object's built-in property, such as "constructor".
   const isPicked = (name: string) => Object.hasOwn(picked, name);
   const nationOf = (name: string): BankHolidayCalendar =>
-    (isPicked(name) ? picked[name] : suggestionOf(name)?.bankHolidayCalendar) ??
-    "ENGLAND_AND_WALES";
+    (isPicked(name) ? picked[name] : suggestionOf(name)?.bankHolidayCalendar) ?? DEFAULT_NATION;
   // Without the model's answer, a location is England and Wales until the owner says otherwise.
   const unsure = (name: string) =>
     !isPicked(name) && !suggested.loading && (suggestionOf(name)?.unsure ?? true);
@@ -69,9 +73,9 @@ export function TimeOffStep({ search }: Props) {
   const policyKey =
     policies.find(({ key }) => key === state.policyKey)?.key ??
     policies[0]?.key ??
-    "UK_20_DAYS_PLUS_BANK_HOLIDAYS";
-  const week = state.week ?? WEEKS[0].week;
-  const nation = state.nation ?? "ENGLAND_AND_WALES";
+    DEFAULT_ANNUAL_LEAVE_POLICY_KEY;
+  const week = state.week ?? DEFAULT_WEEK;
+  const nation = state.nation ?? DEFAULT_NATION;
   const holidaysOf = (calendar: BankHolidayCalendar) =>
     data?.timeOffSetup.bankHolidayCalendars.find((entry) => entry.calendar === calendar)
       ?.countThisYear ?? 0;
@@ -82,9 +86,9 @@ export function TimeOffStep({ search }: Props) {
     locations
       .filter(({ name }) => nationOf(name) === calendar)
       .reduce((sum, { peopleCount: count }) => sum + count, 0) +
-    (calendar === "ENGLAND_AND_WALES" ? withoutLocation : 0);
+    (calendar === DEFAULT_NATION ? withoutLocation : 0);
   // People without a location start on England and Wales whenever the file has locations.
-  const defaultNation = hasLocations ? "ENGLAND_AND_WALES" : nation;
+  const defaultNation = hasLocations ? DEFAULT_NATION : nation;
   const calendarsInUse = hasLocations
     ? NATIONS.filter((calendar) => peopleIn(calendar) > 0)
     : [nation];
