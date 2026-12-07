@@ -21,7 +21,12 @@ import {
 } from "../db";
 import { buildDigest, RELEASE_IDENTITY, SANDBOX_NOT_FOUND, type SandboxBuild } from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
-import { type LiveImage, liveBuildOf, matchesBaseline } from "./buildBaseline";
+import {
+  type LiveImage,
+  liveBuildOf,
+  matchesBaseline,
+  requireCurrentRelease,
+} from "./buildBaseline";
 import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
 import { hasCurrentMigrationWitness } from "./sandboxMigrationWitness";
 
@@ -41,6 +46,7 @@ export interface BuildApprovalInput {
 /** Owners retain tested builds and can request release in a supported live installation. */
 export interface BuildApprovals {
   approveBuild(ctx: SecurityContext, input: BuildApprovalInput): Promise<ModuleBuild>;
+  /** Records intent. Requesting a refused approval again can create a fresh attempt. */
   releaseBuild(
     ctx: SecurityContext,
     input: { approvedBuildId: string },
@@ -281,36 +287,6 @@ function hasDurableAttempt(build: ModuleBuild) {
     build.phase === "RELEASED" ||
     (build.phase === "RELEASE_FAILED" && build.activationOrder !== null)
   );
-}
-
-function requireCurrentRelease(
-  approved: ModuleBuild,
-  latest: ModuleBuild | null,
-  live: ReturnType<typeof liveBuildOf>,
-) {
-  if (latest?.phase === "RELEASE_ACTIVATED") {
-    throw conflict("Live’s last activation is awaiting confirmation.");
-  }
-  if (latest && (latest.phase !== "RELEASED" || latest.releasedAt === null)) {
-    throw conflict("Live’s last activation needs recovery before releasing another build.");
-  }
-  const baseline = latest
-    ? {
-        baseReleasedBuildId: latest.id,
-        baseBuildDigest: buildDigest({ ...live.build, packages: latest.build.packages }),
-      }
-    : live.baseline;
-  if (buildDigest(approved.build) !== approved.buildDigest) {
-    throw conflict(
-      "This approval doesn’t match the build it records. Run a new sandbox test and approve that build.",
-    );
-  }
-  if (
-    approved.build.releaseIdentity !== live.build.releaseIdentity ||
-    !matchesBaseline(approved, baseline)
-  ) {
-    throw conflict("Live’s build has changed. Run and approve the build again.");
-  }
 }
 
 const ATTEMPT_CHANGED = "This release attempt changed. Review its status before trying again.";

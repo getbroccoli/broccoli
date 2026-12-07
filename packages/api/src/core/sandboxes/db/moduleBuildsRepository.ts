@@ -12,11 +12,11 @@ export interface ModuleBuildsRepository {
 }
 
 interface TransactionalModuleBuildsRepository extends ModuleBuildsRepository {
-  /** Serialises release transitions across the installation until the transaction ends. */
+  /** Call before any read in a fresh transaction. Waiters then read the latest committed release state. */
   lockReleases(): Promise<void>;
   latestActivation(): Promise<ModuleBuild | null>;
   pendingRelease(): Promise<ModuleBuild | null>;
-  /** Replaces only the observed pre-activation state while holding the release lock. */
+  /** Requires this transaction's release lock. Null expects no attempt; an ID expects exactly that refusal. */
   requestRelease(
     id: string,
     refusedReleaseId: string | null,
@@ -61,6 +61,7 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         .limit(limit);
     },
     async lockReleases() {
+      await orm.execute(sql`set transaction isolation level read committed`);
       await orm.execute(
         sql`select pg_advisory_xact_lock(${RELEASE_LOCK_NAMESPACE}::int, ${RELEASE_LOCK_KEY}::int)`,
       );
@@ -78,7 +79,11 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
       );
       return row ?? null;
     },
-    async requestRelease(id, refusedReleaseId, request) {
+    async requestRelease(
+      id,
+      refusedReleaseId,
+      { releaseId, releaseRequestedBy, releaseRequestedAt },
+    ) {
       const from =
         refusedReleaseId === null
           ? and(isNull(moduleBuilds.phase), isNull(moduleBuilds.releaseId))
@@ -88,7 +93,13 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
             );
       const [row] = await orm
         .update(moduleBuilds)
-        .set({ ...request, phase: "RELEASE_REQUESTED", failure: null })
+        .set({
+          releaseId,
+          releaseRequestedBy,
+          releaseRequestedAt,
+          phase: "RELEASE_REQUESTED",
+          failure: null,
+        })
         .where(
           and(
             eq(moduleBuilds.id, id),

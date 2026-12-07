@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { vi } from "vitest";
 import { z } from "zod";
-import { sql, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
+import { ormOf, sql, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
 
 import {
   buildApproval,
@@ -24,14 +25,21 @@ const stale = {
   code: "CONFLICT",
   message: "Live’s build has changed. Run and approve the build again.",
 };
+const corruptApproval =
+  "This approval doesn’t match the build it records. Run a new sandbox test and approve that build.";
+const needsRecovery = "Live’s last activation needs recovery before releasing another build.";
 const order = 2n ** 53n;
 
 test.for([
-  ["a different image with the same display version", { build: historical }, stale.message],
+  [
+    "a different image with the same display version",
+    { build: historical, baseBuildDigest: buildDigest({ ...build, packages: [] }) },
+    stale.message,
+  ],
   [
     "a target digest for the packages in a different order",
     { buildDigest: buildDigest({ ...build, packages: [...packages].reverse() }) },
-    "This approval doesn’t match the build it records. Run a new sandbox test and approve that build.",
+    corruptApproval,
   ],
 ] as const)("rejects an approval with %s", async ([, fields, message], { orm, transact }) => {
   const approval = await seedApproval(orm, fields);
@@ -40,6 +48,38 @@ test.for([
     releaseService(orm, transact).releaseBuild(OWNER, { approvedBuildId: approval.id }),
   ).rejects.toMatchObject({ code: "CONFLICT", message });
   expect(await stored(orm, approval)).toEqual(approval);
+});
+
+test("preserves an approval whose stored build is JSON null", async ({ orm, transact }) => {
+  const approval = await seedApproval(orm);
+  await orm.execute(sql`update module_builds set build = 'null'::jsonb where id = ${approval.id}`);
+
+  await expect(
+    releaseService(orm, transact).releaseBuild(OWNER, { approvedBuildId: approval.id }),
+  ).rejects.toMatchObject({ code: "CONFLICT", message: corruptApproval });
+  expect(await stored(orm, approval)).toEqual({ ...approval, build: null });
+});
+
+test("requires recovery when the highest confirmed predecessor has a corrupt digest", async ({
+  orm,
+  transact,
+}) => {
+  const latest = await seedApproval(orm, {
+    ...storedAttempt("RELEASED", order),
+    build: historical,
+    buildDigest: buildDigest(build),
+  });
+  const selection = await seedApproval(orm, {
+    build: expandedBuild,
+    baseReleasedBuildId: latest.id,
+    baseBuildDigest: buildDigest(build),
+  });
+
+  await expect(
+    releaseService(orm, transact).releaseBuild(OWNER, { approvedBuildId: selection.id }),
+  ).rejects.toMatchObject({ code: "CONFLICT", message: needsRecovery });
+  expect(await stored(orm, selection)).toEqual(selection);
+  expect(await stored(orm, latest)).toEqual(latest);
 });
 
 test.for(["current", "same digest, earlier predecessor", "same predecessor, stale full digest"])(
@@ -87,16 +127,18 @@ test.for(["RELEASE_REQUESTED", "RELEASE_ACTIVATED", "RELEASED", "RELEASE_FAILED"
       orm,
       storedAttempt(phase, phase === "RELEASE_REQUESTED" ? null : order + 1n),
     );
+    const refusal = vi.fn(available.refusal);
     const approvals = createBuildApprovals({
       ...buildApprovalDependencies(orm, transact),
       releaseIdentity: image,
-      releaseCapability: { refusal: () => Promise.reject(new Error("Unexpected preflight")) },
+      releaseCapability: { refusal },
     });
 
     await expect(approvals.releaseBuild(OWNER, { approvedBuildId: approval.id })).resolves.toEqual({
       attempt: approval,
       created: false,
     });
+    expect(refusal).not.toHaveBeenCalled();
     expect(await stored(orm, approval)).toEqual(approval);
   },
 );
@@ -122,7 +164,7 @@ test.for(["RELEASE_ACTIVATED", "RELEASE_FAILED", "RELEASED"] as const)(
       message:
         phase === "RELEASE_ACTIVATED"
           ? "Live’s last activation is awaiting confirmation."
-          : "Live’s last activation needs recovery before releasing another build.",
+          : needsRecovery,
     });
     expect(await stored(orm, selection)).toEqual(selection);
     expect(await stored(orm, active)).toEqual(active);
@@ -173,7 +215,7 @@ test.for(["different sandboxes", "same approval", "same refused attempt"])(
   },
 );
 
-test("rechecks the baseline committed while a refused retry waits on the installation release lock", async ({
+test("rechecks the committed baseline when a refused retry starts in repeatable read and waits on the release lock", async ({
   orm,
   transact,
 }) => {
@@ -183,9 +225,14 @@ test("rechecks the baseline committed while a refused retry waits on the install
     await moduleBuildsRepository(tx).lockReleases();
     return seedApproval(tx, storedAttempt("RELEASED", 1n));
   });
+  const repeatableRead: Transact = (work) =>
+    transact(async (tx) => {
+      await ormOf(tx).execute(sql`set transaction isolation level repeatable read`);
+      return work(tx);
+    });
 
   const [committed, retry] = await wait.during(activation, () =>
-    releaseService(orm, transact).releaseBuild(OWNER, { approvedBuildId: refused.id }),
+    releaseService(orm, repeatableRead).releaseBuild(OWNER, { approvedBuildId: refused.id }),
   );
   expect(committed.status).toBe("fulfilled");
   expect(retry).toMatchObject({ status: "rejected", reason: stale });
