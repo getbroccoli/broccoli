@@ -37,13 +37,15 @@ export async function describeImage(appDirectory, { platform, runtimeBase, postg
 }
 
 if (import.meta.main) {
-  const [, , platform, postgresClient] = process.argv;
-  const runtimeBase = {
-    "linux/amd64": "sha256:51b1100cc2a83d370c6a60952e3f2989c8a43159d0e38586e090f3b3326efefd",
-    "linux/arm64": "sha256:ba6b7d0ee561d9d49deb99e2b93c98632cc287b6cca1a6b18d66127054efa4dc",
-    "linux/arm64/v8": "sha256:ba6b7d0ee561d9d49deb99e2b93c98632cc287b6cca1a6b18d66127054efa4dc",
-  }[platform];
-  if (!runtimeBase || !postgresClient) throw new Error("Missing release packaging pins");
+  const [, , platform, runtimeReference, postgresClient] = process.argv;
+  const runtimeBase = runtimeReference?.match(/^[^@\s]+@(sha256:[0-9a-f]{64})$/)?.[1];
+  if (
+    !["linux/amd64", "linux/arm64", "linux/arm64/v8"].includes(platform) ||
+    !runtimeBase ||
+    !postgresClient
+  ) {
+    throw new Error("Missing or unsupported release packaging pins");
+  }
   const descriptor = await describeImage("/app", { platform, runtimeBase, postgresClient });
   await writeFile("/app/release-identity.json", JSON.stringify(descriptor) + "\n", {
     flag: "wx",
