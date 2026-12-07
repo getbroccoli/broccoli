@@ -144,7 +144,8 @@ test("stopping during a cron pass prevents due maintenance, flow and BAM polls",
       await timers.tick(60_000);
       cron.release();
       await stopping;
-      const driver: { query(text: string, values?: unknown[]): Promise<pg.QueryResult> } = owner;
+      const driver: { query: (text: string, values?: unknown[]) => Promise<pg.QueryResult> } =
+        owner;
       const statements = vi.mocked(driver.query).mock.calls.map(([text]) => text);
       expect(
         statements.filter((text) =>

@@ -254,11 +254,7 @@ test("losing the writer closes the production slot while its startup reads are l
     ]);
     const initial = await lock!.waitingPid();
     const browser = connect(slotPort, "127.0.0.1");
-    try {
-      await once(browser, "connect");
-    } finally {
-      browser.destroy();
-    }
+    await once(browser, "connect").finally(() => browser.destroy());
     const refresh = slot.events["sandboxes.run_claimed"]!;
     const refreshed = vi.fn();
     const claimed = { slot: "AGENT", runId: "00000000-0000-4000-8000-000000000001" } as const;
@@ -281,12 +277,9 @@ test("losing the writer closes the production slot while its startup reads are l
     });
     await expectHttpClosed(port);
     expect(performance.now()).toBeLessThan(deadline);
-    const delivered = vi.fn();
-    void refresh(claimed).then(
-      () => delivered("resolved"),
-      (error: unknown) => delivered(error),
-    );
-    await expect.poll(() => delivered.mock.calls, { timeout: 1_000 }).toEqual([["resolved"]]);
+    const delivered = vi.fn<(error?: unknown) => void>();
+    void refresh(claimed).then(() => delivered(), delivered);
+    await expect.poll(() => delivered.mock.calls, { timeout: 1_000 }).toEqual([[]]);
   } finally {
     await lock?.release();
     await startup.then(
