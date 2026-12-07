@@ -56,26 +56,39 @@ export function SandboxSettings() {
           {t("sandboxes.new")}
         </Button>
       </div>
-      <ApprovedBuilds
-        approvals={approvals.data?.sandboxes.approvedBuilds}
-        onMore={(after) =>
-          void approvals.fetchMore({
-            variables: { after },
-            updateQuery: (previous, { fetchMoreResult }) => ({
-              sandboxes: {
-                ...previous.sandboxes,
-                approvedBuilds: {
-                  ...fetchMoreResult.sandboxes.approvedBuilds,
-                  edges: [
-                    ...previous.sandboxes.approvedBuilds.edges,
-                    ...fetchMoreResult.sandboxes.approvedBuilds.edges,
-                  ],
+      {approvals.error ? (
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-sm text-destructive">{t("sandboxes.approval.loadFailed")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void approvals.refetch().catch(() => {})}
+          >
+            {t("sandboxes.retry")}
+          </Button>
+        </div>
+      ) : (
+        <ApprovedBuilds
+          approvals={approvals.data?.sandboxes.approvedBuilds}
+          onMore={(after) =>
+            void approvals.fetchMore({
+              variables: { after },
+              updateQuery: (previous, { fetchMoreResult }) => ({
+                sandboxes: {
+                  ...previous.sandboxes,
+                  approvedBuilds: {
+                    ...fetchMoreResult.sandboxes.approvedBuilds,
+                    edges: [
+                      ...previous.sandboxes.approvedBuilds.edges,
+                      ...fetchMoreResult.sandboxes.approvedBuilds.edges,
+                    ],
+                  },
                 },
-              },
-            }),
-          })
-        }
-      />
+              }),
+            })
+          }
+        />
+      )}
       {overview ? (
         <SandboxTable overview={overview} />
       ) : error ? (

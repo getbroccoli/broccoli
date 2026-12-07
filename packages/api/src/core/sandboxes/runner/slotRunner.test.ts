@@ -80,6 +80,7 @@ it.each([
   { outcome: "acknowledged", verified: true, status: 200, starts: 1 },
   { outcome: "refused", verified: true, status: 401, starts: 0 },
   { outcome: "legacy", verified: false, status: null, starts: 1 },
+  { outcome: "incomplete", verified: null, status: null, starts: 0 },
 ])(
   "hands over the run according to its $outcome migration proof",
   async ({ verified, status, starts }) => {
@@ -88,7 +89,11 @@ it.each([
       preparationGeneration: "00000000-0000-4000-8000-000000000002",
       launchGeneration: "2".repeat(64),
     };
-    const proveMigrations = vi.fn(() => Promise.resolve(verified));
+    const proveMigrations = vi.fn(() =>
+      verified === null
+        ? Promise.reject(new Error("Fresh package preparation did not finish"))
+        : Promise.resolve(verified),
+    );
     const received = Promise.withResolvers<void>();
     const answer = Promise.withResolvers<number>();
     const receipt = vi.fn(() => {

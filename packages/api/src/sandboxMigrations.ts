@@ -97,6 +97,6 @@ export async function applySandboxPackageMigrations({
     statement_timeout: 20_000,
   }).apply([SANDBOX_JOURNAL, ...migrations], {
     checkLineage: true,
-    strictModuleJournals: new Set(declared.map(({ definition }) => definition.id)),
+    freshPackageModules: new Set(declared.map(({ definition }) => definition.id)),
   });
 }

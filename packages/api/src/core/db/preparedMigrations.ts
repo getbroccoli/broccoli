@@ -1,6 +1,12 @@
-import { NodePgSession } from "drizzle-orm/node-postgres";
+import { sql } from "drizzle-orm";
+import { type NodePgDatabase, NodePgSession } from "drizzle-orm/node-postgres";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type pg from "pg";
+
+import { type JournalCount, MigrationFailed, sqlStateOf } from "./migrationFailure";
+
+/** The schema Drizzle keeps its journal tables in. */
+export const MIGRATIONS_SCHEMA = "drizzle";
 
 export interface PreparedMigration {
   readonly tag: string;
@@ -32,4 +38,102 @@ export function migratePrepared(
     new NodePgSession(client, dialect, undefined),
     { migrationsFolder: "", migrationsTable: table },
   );
+}
+
+export interface FreshMigrationJournal {
+  moduleId: string;
+  table: string;
+  prepared: readonly PreparedMigration[];
+}
+
+/** Submits the prepared plan as one transaction, without selecting work from its history. */
+export async function migrateFreshPrepared(
+  db: NodePgDatabase & { $client: pg.Client },
+  journals: readonly FreshMigrationJournal[],
+): Promise<JournalCount[]> {
+  let current = journals[0];
+  if (!current) return [];
+  const client = db.$client;
+  try {
+    await client.query("begin");
+    const transaction = await transactionId(client);
+    for (const journal of journals) {
+      current = journal;
+      const table = journalTable(journal.table);
+      await db.execute(sql`
+        create table ${table} (id serial primary key, hash text not null, created_at bigint)
+      `);
+    }
+    for (const journal of journals) {
+      current = journal;
+      for (const { sql: statements } of journal.prepared) {
+        for (const statement of statements) {
+          await client.query(statement);
+          if (client.getTransactionStatus() !== "T") {
+            throw new Error("Fresh package migration left its transaction");
+          }
+        }
+      }
+    }
+    if ((await transactionId(client)) !== transaction) {
+      throw new Error("Fresh package migration left its transaction");
+    }
+    // Record history only after the fixed plan has finished.
+    for (const journal of journals) {
+      current = journal;
+      const table = journalTable(journal.table);
+      for (const { hash, when } of journal.prepared) {
+        await db.execute(sql`insert into ${table} (hash, created_at) values (${hash}, ${when})`);
+      }
+      await checkFreshHistory(db, journal);
+    }
+    if (
+      client.getTransactionStatus() !== "T" ||
+      (await client.query("commit")).command !== "COMMIT"
+    ) {
+      throw new Error("Fresh package migration did not commit");
+    }
+    return journals.map(({ table, prepared }) => ({ journal: table, applied: prepared.length }));
+  } catch (error) {
+    // MigrationRun closes the dedicated client, rolling back any unfinished transaction.
+    if (error instanceof MigrationFailed) throw error;
+    throw new MigrationFailed(
+      {
+        journal: current.table,
+        moduleId: current.moduleId,
+        reason: "JOURNAL_APPLY_FAILED",
+        sqlState: sqlStateOf(error),
+      },
+      error,
+    );
+  }
+}
+
+function journalTable(table: string) {
+  return sql`${sql.identifier(MIGRATIONS_SCHEMA)}.${sql.identifier(table)}`;
+}
+
+async function transactionId(client: pg.Client): Promise<string> {
+  const { rows } = await client.query<{ id: string }>(
+    "select pg_catalog.pg_current_xact_id()::text as id",
+  );
+  return rows[0]!.id;
+}
+
+async function checkFreshHistory(
+  db: NodePgDatabase,
+  { moduleId, table, prepared }: FreshMigrationJournal,
+): Promise<void> {
+  const { rows } = await db.execute<{ hash: string; time: string }>(sql`
+    select hash, created_at::text as time from ${journalTable(table)} order by created_at
+  `);
+  if (
+    rows.length !== prepared.length ||
+    prepared.some(({ when, hash }, index) => {
+      const row = rows[index];
+      return row?.time !== String(when) || row.hash !== hash;
+    })
+  ) {
+    throw new MigrationFailed({ journal: table, moduleId, reason: "APPLIED_MIGRATION_DIFFERS" });
+  }
 }

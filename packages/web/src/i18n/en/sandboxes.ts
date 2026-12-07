@@ -96,6 +96,7 @@ export const sandboxesEn = {
   "sandboxes.approval.provenance": "Build from {sandbox}, run {run}, starting with {data}.",
   "sandboxes.approval.agent": "An agent started this run.",
   "sandboxes.approval.history": "Approved builds",
+  "sandboxes.approval.loadFailed": "Couldn't load approved builds.",
   "sandboxes.approval.approvedTested": "Approved by {who} {when} · ran in {sandbox}",
   "sandboxes.approval.more": "Show more approvals",
   "sandboxes.confirm.cancel": "Cancel",
