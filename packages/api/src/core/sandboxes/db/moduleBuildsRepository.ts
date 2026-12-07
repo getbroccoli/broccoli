@@ -9,13 +9,14 @@ export interface ModuleBuildsRepository {
   findApproval(id: string): Promise<ModuleBuild | null>;
   approve(approval: typeof moduleBuilds.$inferInsert): Promise<ModuleBuild>;
   approvals(limit: number, after?: Pick<ModuleBuild, "approvedAt" | "id">): Promise<ModuleBuild[]>;
+  latestActivation(): Promise<ModuleBuild | null>;
+  pendingRelease(): Promise<ModuleBuild | null>;
+  latestReleaseAttempt(): Promise<ModuleBuild | null>;
 }
 
 interface TransactionalModuleBuildsRepository extends ModuleBuildsRepository {
   /** Call before any read in a fresh transaction. Waiters then read the latest committed release state. */
   lockReleases(): Promise<void>;
-  latestActivation(): Promise<ModuleBuild | null>;
-  pendingRelease(): Promise<ModuleBuild | null>;
   /** Requires this transaction's release lock. Null expects no attempt; an ID expects exactly that refusal. */
   requestRelease(
     id: string,
@@ -68,7 +69,12 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
     },
     async latestActivation() {
       const [row] = await select()
-        .where(isNotNull(moduleBuilds.activationOrder))
+        .where(
+          or(
+            isNotNull(moduleBuilds.activationOrder),
+            inArray(moduleBuilds.phase, ["RELEASE_ACTIVATED", "RELEASED", "RELEASE_FAILED"]),
+          ),
+        )
         .orderBy(desc(moduleBuilds.activationOrder))
         .limit(1);
       return row ?? null;
@@ -77,6 +83,19 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
       const [row] = await select().where(
         inArray(moduleBuilds.phase, ["RELEASE_REQUESTED", "RELEASE_ACTIVATED"]),
       );
+      return row ?? null;
+    },
+    async latestReleaseAttempt() {
+      const [row] = await select()
+        .where(
+          and(
+            isNotNull(moduleBuilds.releaseId),
+            isNotNull(moduleBuilds.phase),
+            isNotNull(moduleBuilds.releaseRequestedAt),
+          ),
+        )
+        .orderBy(desc(moduleBuilds.releaseRequestedAt), desc(moduleBuilds.id))
+        .limit(1);
       return row ?? null;
     },
     async requestRelease(
@@ -112,6 +131,23 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
       return row ?? null;
     },
   };
+}
+
+/** Reads activation, attempt and requested approval pages from one snapshot. */
+export async function readReleaseOverview<T>(
+  orm: Orm,
+  { includeAttempt, readPages }: { includeAttempt: boolean; readPages: (db: Orm) => Promise<T> },
+) {
+  return orm.transaction(
+    async (db) => {
+      const builds = moduleBuildsRepository(db);
+      const latest = await builds.latestActivation();
+      const pending = includeAttempt ? await builds.pendingRelease() : null;
+      const attempt = includeAttempt ? (pending ?? (await builds.latestReleaseAttempt())) : null;
+      return { latest, pending, attempt, pages: await readPages(db) };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 }
 
 // "BRO", "REL": separate from the session-level writer and the core migration locks.

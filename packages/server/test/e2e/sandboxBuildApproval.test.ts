@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { createHash, randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 import { selfHostedSlots } from "@broccoli/api";
 import {
   claimFreshPackageRun,
@@ -13,8 +13,9 @@ import {
 } from "#test/support";
 
 const releaseIdentity = "sha256:" + "1".repeat(64);
+const buildFields = "release releaseIdentity packages { module version digest }";
 const fields = `id testedInRun sandboxName startingData startedByAgent approvedBy approvedAt buildDigest
-  build { release releaseIdentity packages { module version digest } }`;
+  build { ${buildFields} }`;
 
 test("the owner retains one exact Example approval after the sandbox is stopped and deleted", async ({
   env,
@@ -29,7 +30,7 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
   expect(
     await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity }),
   ).toBe(true);
-  await env.restart({
+  const sandboxServer = {
     releaseIdentity,
     sandboxSlots: selfHostedSlots({
       slots: [],
@@ -39,7 +40,8 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
       packages: live.dependencies.packages,
       prepareCommand: [process.execPath, "-e", "process.exit(0)"],
     }),
-  });
+  };
+  await env.restart(sandboxServer);
   await env.changeUserName(TEST_OWNER.email, "Approval owner");
   const { browser } = await env.signIn(TEST_OWNER);
   const inventory = async () =>
@@ -89,6 +91,11 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
     };
   };
   const approved = data.sandboxes.approveBuild.approvedSandboxBuild;
+  const image = { release: live.dependencies.release, releaseIdentity };
+  const exampleBuild = {
+    ...image,
+    packages: [{ module: entry.moduleId, version: entry.version, digest: entry.digest }],
+  };
   expect(approved.id).toBeTypeOf("string");
   expect(approved.approvedAt).toBeTypeOf("string");
   expect(first).toEqual({
@@ -105,11 +112,7 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
             startedByAgent: true,
             sandboxName: demoSandbox.name,
             startingData: demoSandbox.startingData,
-            build: {
-              release: live.dependencies.release,
-              releaseIdentity,
-              packages: [{ module: entry.moduleId, version: entry.version, digest: entry.digest }],
-            },
+            build: exampleBuild,
           },
         },
       },
@@ -117,6 +120,30 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
   });
   expect(await approve()).toEqual(first);
   await env.restart({ releaseIdentity });
+  const refused = await browser.graphql(
+    `mutation($id: ID!) { sandboxes { releaseBuild(input: {approvedBuildId: $id}) {
+      attempt { id phase approval { id } } error { __typename }
+    } } }`,
+    { id: approved.id },
+  );
+  expect(await refused.json()).toEqual({
+    data: {
+      sandboxes: { releaseBuild: { attempt: null, error: { __typename: "UnavailableError" } } },
+    },
+  });
+  const status = async (id: string) =>
+    (
+      await browser.graphql(
+        `query($id: ID!) { sandboxes {
+        activeRelease { id }
+        releaseAttempt(approvedBuildId: $id) { id phase refusal approval { id } }
+      } }`,
+        { id },
+      )
+    ).json();
+  expect(await status(approved.id)).toEqual({
+    data: { sandboxes: { activeRelease: null, releaseAttempt: null } },
+  });
   const history = async () =>
     (
       await browser.graphql(`{ sandboxes {
@@ -142,5 +169,87 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
   expect(ordinary).toMatchObject({
     build: { packages: [], releaseIdentity },
     baseBuildDigest: digest([]),
+  });
+  await env.restart(sandboxServer);
+  const liveBuilds = async () =>
+    (
+      await browser.graphql(`{ sandboxes {
+      liveBuild { ${buildFields} }
+      verifiedLiveBuild { ${buildFields} }
+    } }`)
+    ).json();
+  const builtInBuild = { ...image, packages: [] };
+  expect(await liveBuilds()).toEqual({
+    data: { sandboxes: { liveBuild: builtInBuild, verifiedLiveBuild: builtInBuild } },
+  });
+  // Stage startup's persisted outcomes on the real approval retained after sandbox deletion.
+  const activatedReleaseId = randomUUID();
+  for (const [phase, failure, refusal, activationOrder] of [
+    ["RELEASE_REFUSED", "BACKUP_SPACE", "BACKUP_SPACE", null],
+    ["RELEASE_REFUSED", "LIVE_BUILD_CHANGED", "LIVE_BUILD_CHANGED", null],
+    ["RELEASE_REFUSED", "unrecognised startup detail", null, null],
+    ["RELEASE_ACTIVATED", null, null, 1n],
+    ["RELEASE_FAILED", "BACKUP_SPACE", null, 1n],
+  ] as const) {
+    const releaseId = activationOrder === null ? randomUUID() : activatedReleaseId;
+    await orm.execute(sql`
+      update module_builds set release_id = ${releaseId}, phase = ${phase}, failure = ${failure},
+        release_requested_by = approved_by, release_requested_at = approved_at,
+        activation_order = ${activationOrder}
+      where id = ${approved.id}
+    `);
+
+    expect(await status(approved.id)).toEqual({
+      data: {
+        sandboxes: {
+          activeRelease: null,
+          releaseAttempt: {
+            id: releaseId,
+            phase,
+            refusal,
+            approval: { id: approved.id },
+          },
+        },
+      },
+    });
+    if (phase === "RELEASE_ACTIVATED" || phase === "RELEASE_FAILED") {
+      const overview = await browser.graphql(`{ sandboxes {
+        items { id }
+        liveBuild: verifiedLiveBuild { releaseIdentity }
+        activeRelease { id }
+        releaseAttempt { id phase }
+        approvedBuilds(first: 2) { edges { node { id releaseAttempt { id phase } canRelease } } }
+      } }`);
+      const attempt = { id: releaseId, phase };
+      expect(await overview.json()).toEqual({
+        data: {
+          sandboxes: {
+            items: [{ id: next.sandboxId }],
+            liveBuild: null,
+            activeRelease: null,
+            releaseAttempt: attempt,
+            approvedBuilds: {
+              edges: [{ node: { id: approved.id, releaseAttempt: attempt, canRelease: false } }],
+            },
+          },
+        },
+      });
+      const legacy = await browser.graphql("{ sandboxes { liveBuild { releaseIdentity } } }");
+      expect(await legacy.json()).toMatchObject({
+        data: null,
+        errors: [{ path: ["sandboxes", "liveBuild"] }],
+      });
+    }
+  }
+  // An unrelated ID must not fall back to the latest attempt.
+  expect(await status(next.runId)).toMatchObject({
+    data: { sandboxes: { releaseAttempt: null } },
+  });
+  await orm.execute(sql`
+    update module_builds set phase = 'RELEASED', failure = null, released_at = approved_at
+    where id = ${approved.id}
+  `);
+  expect(await liveBuilds()).toEqual({
+    data: { sandboxes: { liveBuild: exampleBuild, verifiedLiveBuild: exampleBuild } },
   });
 });

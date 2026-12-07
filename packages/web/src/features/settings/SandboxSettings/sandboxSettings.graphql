@@ -1,14 +1,32 @@
 query SandboxSettings {
   sandboxes {
     release
-    liveBuild {
+    liveBuild: verifiedLiveBuild {
       release
       releaseIdentity
+      packages {
+        module
+        version
+        digest
+      }
     }
     slots {
       slot
       url
       readout
+    }
+    activeRelease {
+      id
+      requestedBy
+      releasedAt
+      approval {
+        id
+        sandboxName
+        build {
+          release
+          releaseIdentity
+        }
+      }
     }
     items {
       id
@@ -42,12 +60,24 @@ query SandboxSettings {
   }
 }
 
-query SandboxApprovals($after: String) {
+query SandboxApprovals($first: Int = 20, $after: String) {
   sandboxes {
-    approvedBuilds(first: 20, after: $after) {
+    liveBuild: verifiedLiveBuild {
+      ...SandboxBuildContents @unmask
+    }
+    releaseRefusal
+    releaseAttempt {
+      ...SandboxBuildReleaseAttempt @unmask
+    }
+    approvedBuilds(first: $first, after: $after) {
       edges {
         node {
           ...ApprovedSandboxBuild @unmask
+          canRelease
+          releaseAttempt {
+            id
+            phase
+          }
         }
       }
       pageInfo {
@@ -121,6 +151,11 @@ mutation ApproveSandboxBuild($input: SandboxBuildApproveInput!) {
         ...ApprovedSandboxBuild @unmask
         testedInRun
         buildDigest
+        canRelease
+        releaseAttempt {
+          id
+          phase
+        }
       }
       error {
         __typename
@@ -269,6 +304,60 @@ mutation OpenSandbox($id: ID!) {
         ... on Error {
           message
         }
+      }
+    }
+  }
+}
+
+fragment SandboxBuildReleaseAttempt on SandboxBuildReleaseAttempt {
+  id
+  phase
+  refusal
+  requestedBy
+  requestedAt
+  releasedAt
+  approval {
+    ...ApprovedSandboxBuild @unmask
+  }
+}
+
+mutation ReleaseSandboxBuild($input: SandboxBuildReleaseInput!) {
+  sandboxes {
+    releaseBuild(input: $input) {
+      attempt {
+        id
+        phase
+        approval {
+          id
+        }
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+query SandboxReleaseStatus($approvedBuildId: ID!) {
+  sandboxes {
+    releaseAttempt(approvedBuildId: $approvedBuildId) {
+      ...SandboxBuildReleaseAttempt @unmask
+    }
+  }
+}
+
+query SandboxReleaseReadiness {
+  sandboxes {
+    activeRelease {
+      id
+    }
+    liveBuild: verifiedLiveBuild {
+      releaseIdentity
+      packages {
+        digest
       }
     }
   }

@@ -110,6 +110,13 @@ Use the live MCP connection with write access and a ready agent run with demo da
 - [ ] Stop the sandbox from its starting connection with `sandbox_stop` and its sandbox ID. Calls to the four tools with the ended run ID return a conflict.
 - [ ] Start another demo run. Connect a second agent for the same owner and confirm that all four tools return `NOT_FOUND` with the first connection's new run ID.
 
+## Owner release readback
+
+- [ ] With stock Compose defaults or an ordinary managed installation, the owner can still approve and review builds. Settings explains that release is unavailable. Use a separate authorised release-capable installation for the restart, response-loss, and retry cases below.
+- [ ] On an authorised release-capable local installation, select **Release** for the chosen approval and compare the build and changes with live. Select **Cancel** and check focus returns to **Release**. Reopen the dialog, select **Back up and release**, and check focus moves to the approved builds heading. On return, Settings shows the result for that exact approval.
+- [ ] In another owner tab watching the pending attempt, confirm Settings reloads the app when the ready live build matches the approval. Opening Settings after completion shows the active release without another reload.
+- [ ] If the release response is lost, Settings checks the recorded attempt when live answers. After a backup-space refusal, the owner can retry once the installation is eligible. If live changed, start a fresh test on its new build and approve it. Refreshing or reconnecting alone does not submit a release.
+
 ## End and clean up
 
 - [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; once it is ready again, reloading the signed-in sandbox tab lands on its `/login`, `mail` still lists the run's emails and `logs` starts with the new child's lines.

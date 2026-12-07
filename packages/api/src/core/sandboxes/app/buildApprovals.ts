@@ -6,7 +6,6 @@ import {
   isUniqueViolation,
   type Orm,
   type PageArgs,
-  paginate,
   type Transact,
   type Tx,
 } from "@broccoli/sdk/db";
@@ -22,12 +21,22 @@ import {
 import { buildDigest, RELEASE_IDENTITY, SANDBOX_NOT_FOUND, type SandboxBuild } from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
 import {
+  effectiveLiveBuildOf,
   type LiveImage,
   liveBuildOf,
   matchesBaseline,
-  requireCurrentRelease,
 } from "./buildBaseline";
 import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
+import {
+  type BuildReleaseReadback,
+  type BuildReleaseReadbackOptions,
+  canStartReleaseAttempt,
+  readApprovalPage,
+  readBuildRelease,
+  readBuildReleaseAttempt,
+  releaseTargetRefusal,
+} from "./buildReleaseReadback";
+
 import { hasCurrentMigrationWitness } from "./sandboxMigrationWitness";
 
 const CHANGED =
@@ -60,7 +69,12 @@ export interface BuildApprovals {
     approval: ModuleBuild | null;
     refusal: string | null;
   } | null>;
-  liveBuild(ctx: SecurityContext): SandboxBuild;
+  liveBuild(ctx: SecurityContext): Promise<SandboxBuild>;
+  releaseReadback(
+    ctx: SecurityContext,
+    options?: BuildReleaseReadbackOptions,
+  ): Promise<BuildReleaseReadback>;
+  releaseAttempt(ctx: SecurityContext, approvedBuildId: string): Promise<ModuleBuild | null>;
   approvals(ctx: SecurityContext, page: PageArgs): Promise<Connection<ModuleBuild>>;
   packageEntries(ctx: SecurityContext, digests: readonly string[]): Promise<CatalogPackage[]>;
   people(
@@ -87,7 +101,8 @@ export function createBuildApprovals({
   releaseCapability?: ReleaseCapability;
   clock?: () => Date;
 }): BuildApprovals {
-  const live = liveBuildOf({ release, releaseIdentity });
+  const image = { release, releaseIdentity };
+  const live = liveBuildOf(image);
   return {
     async approveBuild(ctx, input) {
       const owner = requireBuildOwner(ctx, "Only the owner can approve a build.");
@@ -136,9 +151,7 @@ export function createBuildApprovals({
 
     async releaseBuild(ctx, input) {
       const owner = requireBuildOwner(ctx, "Only the owner can release a build.");
-      const selection = identifier.safeParse(input.approvedBuildId);
-      if (!selection.success) throw approvalNotFound();
-      const buildId = selection.data;
+      const buildId = parseApprovalId(input.approvedBuildId);
       const seen = await moduleBuildsRepository(orm).findApproval(buildId);
       if (!seen) throw approvalNotFound();
 
@@ -160,12 +173,12 @@ export function createBuildApprovals({
         if (preflight.refusal !== null) {
           throw new ApplicationError("UNAVAILABLE", preflight.refusal);
         }
-        const refusedReleaseId = approved.phase === "RELEASE_REFUSED" ? approved.releaseId : null;
-        if (approved.phase !== null && refusedReleaseId === null) throw conflict(ATTEMPT_CHANGED);
-        requireCurrentRelease(approved, await releases.latestActivation(), live);
+        if (!canStartReleaseAttempt(approved)) throw conflict(ATTEMPT_CHANGED);
+        const targetRefusal = releaseTargetRefusal(approved, await effectiveLiveBuildOf(tx, image));
+        if (targetRefusal) throw conflict(targetRefusal);
         if (await releases.pendingRelease()) throw conflict(RELEASE_IN_PROGRESS);
 
-        const attempt = await releases.requestRelease(buildId, refusedReleaseId, {
+        const attempt = await releases.requestRelease(buildId, approved.releaseId, {
           releaseId: randomUUID(),
           releaseRequestedBy: owner.userId,
           releaseRequestedAt: clock(),
@@ -198,24 +211,24 @@ export function createBuildApprovals({
       return { run, approval, refusal: approvalRefusal(run, live) };
     },
 
-    liveBuild(ctx) {
+    async liveBuild(ctx) {
       requireBuildOwner(ctx, "Only the owner can review the live build.");
-      return live.build;
+      return (await effectiveLiveBuildOf(orm, image)).build;
+    },
+
+    async releaseReadback(ctx, options) {
+      requireBuildOwner(ctx, "Only the owner can review build releases.");
+      return readBuildRelease({ orm, image, releaseCapability, logger }, options);
+    },
+
+    async releaseAttempt(ctx, approvedBuildId) {
+      requireBuildOwner(ctx, "Only the owner can review build releases.");
+      return readBuildReleaseAttempt(orm, parseApprovalId(approvedBuildId));
     },
 
     approvals(ctx, page) {
       requireBuildOwner(ctx, "Only the owner can review build approvals.");
-      return paginate(page, {
-        order: { field: "APPROVED_AT", direction: "DESC" },
-        keysetValues: { APPROVED_AT: z.tuple([z.iso.datetime(), z.uuid()]) },
-        fetch: async ({ limit, after }) => {
-          const rows = await moduleBuildsRepository(orm).approvals(
-            limit,
-            after ? { approvedAt: new Date(after[0]), id: after[1] } : undefined,
-          );
-          return rows.map((node) => ({ node, values: [node.approvedAt.toISOString(), node.id] }));
-        },
-      });
+      return readApprovalPage(orm, page);
     },
 
     packageEntries(ctx, digests) {
@@ -278,6 +291,12 @@ function conflict(message: string) {
 
 function approvalNotFound() {
   return new ApplicationError("NOT_FOUND", "This approval doesn't exist.");
+}
+
+function parseApprovalId(value: string) {
+  const id = identifier.safeParse(value);
+  if (!id.success) throw approvalNotFound();
+  return id.data;
 }
 
 function hasDurableAttempt(build: ModuleBuild) {

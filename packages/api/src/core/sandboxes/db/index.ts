@@ -8,4 +8,4 @@ export { sandboxes } from "./sandboxesTable";
 export type { CapturedMailRepository, MailToCapture } from "./capturedMail";
 export type { SandboxRepository, StoredSandbox, StoredSandboxRun } from "./sandboxRepository";
 export { type ModuleBuild, ONE_RELEASE_IN_PROGRESS } from "./moduleBuildsTable";
-export { moduleBuildsRepository } from "./moduleBuildsRepository";
+export { moduleBuildsRepository, readReleaseOverview } from "./moduleBuildsRepository";

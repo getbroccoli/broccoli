@@ -1,4 +1,9 @@
-import type { SandboxRunState, SandboxSlot } from "@/__generated__/graphql";
+import type {
+  SandboxBuildReleaseAttemptFragment,
+  SandboxReleaseReadinessQuery,
+  SandboxRunState,
+  SandboxSlot,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 /** What a sandbox is doing, from its latest run; no run, or an ended one, is stopped. */
@@ -6,7 +11,7 @@ export type SandboxState = "running" | "starting" | "stopped" | "failed";
 
 type BroccoliImage = { release: string; releaseIdentity?: string | null };
 
-export function sameBroccoliImage(build: BroccoliImage, live?: BroccoliImage): boolean {
+export function sameBroccoliImage(build: BroccoliImage, live?: BroccoliImage | null): boolean {
   if (!live) return false;
   return build.releaseIdentity
     ? build.releaseIdentity === live.releaseIdentity
@@ -77,4 +82,74 @@ const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" })
 
 function sameDay(a: Date, b: Date): boolean {
   return a.toDateString() === b.toDateString();
+}
+
+const RELEASE_TIME = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+export function formatReleaseTime(value: string) {
+  return RELEASE_TIME.format(new Date(value));
+}
+
+/** Match the ready live build to the release the owner was watching. */
+export function isReadyRelease(
+  readback: SandboxReleaseReadinessQuery["sandboxes"] | undefined,
+  attempt: SandboxBuildReleaseAttemptFragment,
+) {
+  const live = readback?.liveBuild;
+  const build = attempt.approval.build;
+  return Boolean(
+    attempt.phase === "RELEASED" &&
+    readback?.activeRelease?.id === attempt.id &&
+    live?.releaseIdentity &&
+    live.releaseIdentity === build.releaseIdentity &&
+    live.packages.length === build.packages.length &&
+    live.packages.every(({ digest }, index) => digest === build.packages[index]?.digest),
+  );
+}
+
+/** Match an acknowledged attempt exactly, or rule out the old attempt after response loss. */
+export function selectReleaseAttempt(
+  attempt: SandboxBuildReleaseAttemptFragment | null | undefined,
+  submission?: { attemptId: string | null; previousAttemptId: string | null } | null,
+) {
+  if (!attempt || attempt.id === submission?.previousAttemptId) {
+    return { attempt: null, superseded: false };
+  }
+  const superseded = submission?.attemptId != null && submission.attemptId !== attempt.id;
+  return { attempt: superseded ? null : attempt, superseded };
+}
+
+export function watchReleaseAttempt(
+  pending: SandboxBuildReleaseAttemptFragment,
+  attempt: SandboxBuildReleaseAttemptFragment | null | undefined,
+) {
+  return selectReleaseAttempt(attempt, { attemptId: pending.id, previousAttemptId: null });
+}
+
+export function shouldPollReleaseStatus({
+  knownPending,
+  discovering,
+  missing,
+}: {
+  knownPending: boolean;
+  discovering: boolean;
+  missing: boolean;
+}) {
+  return knownPending || (discovering && missing);
+}
+
+export function releaseReadinessAction(
+  attempt: SandboxBuildReleaseAttemptFragment,
+  readiness: {
+    loading: boolean;
+    error: Error | undefined;
+    data: SandboxReleaseReadinessQuery["sandboxes"] | undefined;
+  },
+) {
+  if (readiness.loading) return "wait";
+  if (readiness.error) return "retry-readiness";
+  return isReadyRelease(readiness.data, attempt) ? "reload" : "finish";
 }

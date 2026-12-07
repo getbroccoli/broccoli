@@ -11,6 +11,7 @@ export {
   createSandboxReadoutService,
   createBuildApprovals,
   type BuildApprovals,
+  canStartReleaseAttempt,
   createSandboxService,
   createSlotControlService,
   SANDBOX_READOUT_REFUSALS,
