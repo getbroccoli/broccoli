@@ -5,8 +5,10 @@ import { t } from "@/i18n";
 import { type DepartmentColour } from "./departmentColour";
 
 type Props = {
-  /** Every department, in the order the query returned them; undefined until they have loaded. */
-  departments: readonly { id: string; name: string }[] | undefined;
+  /** Every department, in the order the query returned them; empty until they load or when they fail. */
+  departments: readonly { id: string; name: string }[];
+  /** Whether the departments still load, so a saved value is not yet known to be unavailable. */
+  departmentsLoading: boolean;
   /** Each department's colour, so the picked one colours the control as its chip does. */
   colourById: ReadonlyMap<string, DepartmentColour>;
   /** The department the list narrows to; undefined for all of them. */
@@ -15,13 +17,18 @@ type Props = {
 };
 
 /** The People toolbar's department filter: one department, or all of them. */
-export function DepartmentFilter({ departments, colourById, value, onChange }: Props) {
+export function DepartmentFilter({
+  departments,
+  departmentsLoading,
+  colourById,
+  value,
+  onChange,
+}: Props) {
   const colour = value ? colourById.get(value) : undefined;
-  // A department deleted while the URL still names it, so the control shows why the list is empty.
+  // A saved department the list no longer holds, such as a deleted one or a failed read: the control
+  // names it, so picking "All departments" clears it instead of leaving the list filtered.
   const unavailableOption =
-    value !== undefined &&
-    departments !== undefined &&
-    !departments.some(({ id }) => id === value) ? (
+    value !== undefined && !departmentsLoading && !departments.some(({ id }) => id === value) ? (
       <option value={value}>{t("people.filter.department.unavailable")}</option>
     ) : undefined;
   return (
@@ -35,7 +42,7 @@ export function DepartmentFilter({ departments, colourById, value, onChange }: P
       onChange={(event) => onChange(event.target.value || undefined)}
     >
       <option value="">{t("people.filter.department.all")}</option>
-      {(departments ?? []).map(({ id, name }) => (
+      {departments.map(({ id, name }) => (
         <option key={id} value={id}>
           {name}
         </option>

@@ -20,7 +20,7 @@ import type {
 import { employeeResolvers } from "./employeeResolvers";
 import { employmentTermsResolvers } from "./employmentTermsResolvers";
 import { WEEK_FIELDS } from "./weekFields";
-import { DEFAULT_TERMS, type EmployeeLoaders } from "./loaders";
+import { ALL_DEPARTMENTS, DEFAULT_TERMS, type EmployeeLoaders } from "./loaders";
 import { termsPublishResolvers } from "./termsPublishResolvers";
 import { parseAskedEmployeeIds } from "../domain";
 
@@ -46,7 +46,7 @@ export function createResolvers(
   return {
     Query: {
       locations: (_parent, _args, context) => services.listLocations(context.getActor()),
-      departments: (_parent, _args, context) => services.listDepartments(context.getActor()),
+      departments: (_parent, _args, context) => loaders(context).departments.load(ALL_DEPARTMENTS),
       moduleProfiles: (_parent, _args, context) => services.readModuleProfiles(context.getActor()),
       employee: (_parent, { id }, context) => services.readEmployee(context.getActor(), id),
       employeesByIds: async (_parent, { ids }, context) => {

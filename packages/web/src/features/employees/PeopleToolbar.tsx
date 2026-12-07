@@ -9,7 +9,9 @@ import { DepartmentFilter } from "./DepartmentFilter";
 type Props = {
   query: string | undefined;
   onQueryChange: (query: string | undefined) => void;
-  departments: readonly { id: string; name: string }[] | undefined;
+  departments: readonly { id: string; name: string }[];
+  /** Whether the departments still load, so the filter doesn't name a saved one unavailable yet. */
+  departmentsLoading: boolean;
   colourById: ReadonlyMap<string, DepartmentColour>;
   department: string | undefined;
   onDepartmentChange: (department: string | undefined) => void;
@@ -23,6 +25,7 @@ export function PeopleToolbar({
   query,
   onQueryChange,
   departments,
+  departmentsLoading,
   colourById,
   department,
   onDepartmentChange,
@@ -41,6 +44,7 @@ export function PeopleToolbar({
         />
         <DepartmentFilter
           departments={departments}
+          departmentsLoading={departmentsLoading}
           colourById={colourById}
           value={department}
           onChange={onDepartmentChange}

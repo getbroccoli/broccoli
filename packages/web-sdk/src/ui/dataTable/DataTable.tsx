@@ -30,6 +30,8 @@ export interface DataTableSelection<Row> {
   onChange: (selectedIds: ReadonlySet<string>) => void;
   /** Names a row for its checkbox, such as a person's name. */
   rowLabel: (row: Row) => string;
+  /** True while the rows are not the query's own, so nobody can be picked or acted on. */
+  disabled?: boolean;
 }
 
 interface DataTableProps<Row, SortKey extends string> {
@@ -87,7 +89,7 @@ export function DataTable<Row, SortKey extends string>({
   const comfortable = density === "comfortable";
   // The pager shows only when there is another page to move to.
   const showPager = pager && !notice && (pager.hasNextPage || !pager.isFirstPage);
-  const selecting = selection && selection.selectedIds.size > 0;
+  const selecting = selection && !selection.disabled && selection.selectedIds.size > 0;
   const pageRows = selection && rows && !placeholder ? rows : [];
   const pageSelected =
     pageRows.length > 0 && pageRows.every((row) => selection!.selectedIds.has(getRowId(row)));
@@ -138,7 +140,7 @@ export function DataTable<Row, SortKey extends string>({
                           !pageSelected &&
                           pageRows.some((row) => selection.selectedIds.has(getRowId(row)))
                         }
-                        disabled={pageRows.length === 0}
+                        disabled={selection.disabled || pageRows.length === 0}
                         onCheckedChange={(checked) => toggle(pageRows.map(getRowId), checked)}
                       />
                     )
@@ -189,6 +191,7 @@ export function DataTable<Row, SortKey extends string>({
                             <Checkbox
                               aria-label={t("table.selectRow", { name: selection.rowLabel(row) })}
                               checked={selection.selectedIds.has(getRowId(row))}
+                              disabled={selection.disabled}
                               onCheckedChange={(checked) => toggle([getRowId(row)], checked)}
                             />
                             <div className="min-w-0 flex-1">{column.cell(row)}</div>
