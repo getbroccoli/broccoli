@@ -13,10 +13,10 @@ import type {
 
 import { permissionObjectOf } from "../../../core/records";
 import {
+  mergeProfileDefinitions,
   parseCustomGrants,
   permissionProfilesRepository,
   type PermissionCatalog,
-  readProfileDefinitions,
   type StoredGrant,
   type StoredPermissionProfile,
 } from "../../../core/security";
@@ -153,10 +153,9 @@ export function createPermissionProfileService({
 
 /** The profiles the advanced editor lists: code and module definitions with every stored version's time. */
 async function readProfiles(orm: Orm, base: ProfileDefinitions): Promise<EditableProfile[]> {
-  const merged = await readProfileDefinitions(orm, base);
-  const stored = new Map(
-    (await permissionProfilesRepository(orm).list()).map((row) => [row.key, row]),
-  );
+  const rows = await permissionProfilesRepository(orm).list();
+  const merged = mergeProfileDefinitions(base, rows);
+  const stored = new Map(rows.map((row) => [row.key, row]));
   return Object.entries(merged).flatMap(([key, definition]) => {
     if (!definition) return [];
     const row = stored.get(key);

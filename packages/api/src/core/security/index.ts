@@ -1,5 +1,5 @@
 // Public values.
-export { readProfileDefinitions } from "./app";
+export { mergeProfileDefinitions, readProfileDefinitions } from "./app";
 export {
   permissionProfileRepository,
   permissionProfiles,

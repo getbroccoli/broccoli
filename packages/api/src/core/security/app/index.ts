@@ -1,1 +1,1 @@
-export { readProfileDefinitions } from "./profileDefinitions";
+export { mergeProfileDefinitions, readProfileDefinitions } from "./profileDefinitions";
