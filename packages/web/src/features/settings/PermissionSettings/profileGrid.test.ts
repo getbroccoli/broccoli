@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import * as profileGrid from "./profileGrid";
-import type { RecordAction, Scope, Ticks } from "./profileGrid";
+import type { Ticks } from "./profileGrid";
 
 const { grantsOf, isCovered, SCOPES, ticksOf } = profileGrid;
 
@@ -29,10 +29,7 @@ it("does not save a tick a wider row covers", () => {
 });
 
 it("offers Add only on the Everyone row", () => {
-  const isAvailable = Reflect.get(profileGrid, "isAvailable") as (
-    row: Scope,
-    column: RecordAction,
-  ) => boolean;
+  const isAvailable = Reflect.get(profileGrid, "isAvailable");
 
   expect(isAvailable).toBeTypeOf("function");
   expect(SCOPES.filter((scope) => isAvailable(scope, "create"))).toEqual(["all"]);
