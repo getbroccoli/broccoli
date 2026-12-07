@@ -64,7 +64,7 @@ export function requireReusableSandbox(sandbox: StoredSandbox, run?: StoredSandb
   if (sandbox.preparedAt && run && firstHandoverUncertain(run)) {
     throw new ApplicationError(
       "CONFLICT",
-      "This sandbox did not finish its first package startup. Reset it before starting or updating it again.",
+      "This sandbox did not finish its first package startup. Reset it before starting or updating it again. Reset replaces its data with fresh demo data.",
     );
   }
 }

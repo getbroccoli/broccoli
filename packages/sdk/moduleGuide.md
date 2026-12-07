@@ -140,7 +140,11 @@ A module with one table of parking spaces, one migration, and a web entry with o
   "webSdk": "^{{webSdkVersion}}",
   "dependsOn": [],
   "server": "server/index.mjs",
-  "web": "web/index.js"
+  "web": "web/index.js",
+  "migrations": {
+    "formatVersion": 1,
+    "journal": { "root": "drizzle", "table": "__parking_migrations" }
+  }
 }
 ```
 
