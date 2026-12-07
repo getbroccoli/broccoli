@@ -1,7 +1,7 @@
 query SandboxSettings {
   sandboxes {
     release
-    liveBuild {
+    liveBuild: verifiedLiveBuild {
       release
       releaseIdentity
       packages {
@@ -62,7 +62,7 @@ query SandboxSettings {
 
 query SandboxApprovals($first: Int = 20, $after: String) {
   sandboxes {
-    liveBuild {
+    liveBuild: verifiedLiveBuild {
       ...SandboxBuildContents @unmask
     }
     releaseRefusal
@@ -354,7 +354,7 @@ query SandboxReleaseReadiness {
     activeRelease {
       id
     }
-    liveBuild {
+    liveBuild: verifiedLiveBuild {
       releaseIdentity
       packages {
         digest
