@@ -106,7 +106,12 @@ export class MigrationRun {
     try {
       signal?.throwIfAborted();
       await this.#connected;
-      signal?.throwIfAborted();
+      if (signal) {
+        signal.throwIfAborted();
+        // Let PostgreSQL notice the closed connection even while waiting for a lock.
+        await this.#client.query("set client_connection_check_interval = '200ms'");
+        signal.throwIfAborted();
+      }
       await this.#client.query("select pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
       signal?.throwIfAborted();
       const db = drizzle({ client: this.#client });
