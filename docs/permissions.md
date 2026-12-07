@@ -9,7 +9,7 @@ Who may do what in Broccoli. Use cases ask their security context; nothing else 
 - **Action** (`create`, `read`, `update`, `delete`, `act_as`): what can be done to one record of an object; `act_as` uses Broccoli as that employee (see [Acting as](#acting-as)).
 - **Subject**: whom a record is about, which scopes are measured against. An employee is their own subject; a time off request's subject is the requester. A record about nobody is **public**: every read grant on its object reaches it, whatever its scope, and only grants on `all` write it. Subjects are employees today; a later kind, such as a legal entity, is fixed in core and resolved where scopes resolve, without changing a contract.
 - **Scope** (`self`, `direct_reports`, `all_reports`, `managers`, `all`): which subjects a grant reaches, relative to the caller's employee: the caller, people they manage directly, everyone below them in the reporting line, everyone above them in it, or everyone. Neither report scope includes the caller.
-- **Grant** (`{ key, object, actions, scope, fields?, sensitiveFields? }`): actions on one object within one scope. `fields` limits the write actions; `"*"` means every ordinary editable field. `sensitiveFields` names the sensitive custom fields the grant reaches: `read` reads them, `update` writes them; `"*"` never reaches one. `key` is stable, so later stored changes can name a built-in grant.
+- **Grant** (`{ key, object, actions, scope, fields?, sensitiveFields? }`): actions on one object within one scope. `fields` limits the write actions; `"*"` means every ordinary editable field, but on `self` and `managers` never the reporting line (`managerId`) or the invite address (`email`). `sensitiveFields` names the sensitive custom fields the grant reaches: `read` reads them, `update` writes them; `"*"` never reaches one. `key` is stable, so later stored changes can name a built-in grant.
 - **Operation** (`MANAGE_WORKSPACE`, `RESET_WORKSPACE`, `DEVELOP_MODULES`, `MANAGE_PERMISSIONS`): something done outside any record. `MANAGE_PERMISSIONS` edits custom profiles and gives any profile to a person, themselves included.
 
 ## Profiles
@@ -47,7 +47,7 @@ A module that is off adds no profile: a profile it declared stays stored for who
 - A custom profile is stored in `permission_profiles` under a key `custom.<id>` that never changes; its label and description stay editable. Its grants are its effective grants, and it holds no operations. Its key, like any other profile's, is what the person's `user_permission_profiles` rows store.
 - Every request reads the stored profiles into the build's definitions before the user's profiles are combined, so a holder gains exactly the stored grants and a person without the profile gains nothing.
 - The editor saves one grant per row and action group: a row's View, Delete and Act as ticks as one grant with no `fields`, and its Add and Edit ticks as one with `fields: "*"`, every ordinary editable field. Rows are Self, Everyone, Direct reports, All reports and Everyone above them; columns are View, Add, Edit, Delete, and Act as where the object has it. A tick another row already covers in the same column shows grey and is not saved: Everyone covers every other row, All reports covers Direct reports.
-- Saving checks every grant names a known object, an action that object supports, a scope, and fields among its editable fields, and carries the `updated_at` it loaded; a save after someone else's is refused.
+- Creating and saving check every grant names a known object, an action that object supports, a scope, and `fields` that is absent or `"*"`; named field lists come with the per-field editor later. `create` is granted only on `all` (nobody is the subject of a record being created), and `act_as` is offered only on employees. A save carries the `updated_at` it loaded, and a save after someone else's is refused. Both need the caller's own identity, never while acting as someone else.
 
 ## Sensitive custom fields
 
@@ -61,7 +61,7 @@ A sensitive custom field is read only through read grants naming it whose scopes
 
 ## How a check resolves
 
-For an action on a record, the caller's grants for that object that list the action and whose scope contains the record's subject are combined: allowed if any matches, and the writable fields are the union of their `fields`. An update that sends any other field is refused as a whole, naming each such field. For an operation, the profile holds it or not. Broccoli itself (system) passes every check; the setup holder and the owner's external agent have no profile.
+For an action on a record, the caller's grants for that object that list the action and whose scope contains the record's subject are combined: allowed if any matches, and the writable fields are the union of their `fields`; on `self` and `managers`, `"*"` leaves out the reporting line and the invite address. An update that sends any other field is refused as a whole, naming each such field. For an operation, the profile holds it or not. Broccoli itself (system) passes every check; the setup holder and the owner's external agent have no profile.
 
 `SecurityContext` answers in one call:
 

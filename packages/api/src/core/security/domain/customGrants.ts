@@ -2,11 +2,8 @@ import { invalidInput } from "@broccoli/sdk";
 import type { FieldError } from "@broccoli/sdk";
 import type { Grant, RecordAction, Scope } from "@broccoli/sdk/security";
 
-/** What the editor may grant on one object: the actions it supports and the fields its write actions may name. */
-export type PermissionCatalog = Record<
-  string,
-  { actions: readonly RecordAction[]; editableFields: readonly string[] }
->;
+/** What the editor may grant on one object: the actions it supports. */
+export type PermissionCatalog = Record<string, { actions: readonly RecordAction[] }>;
 
 /** A grant stored in a profile; its object may be one the catalog no longer offers, such as a switched-off module's. */
 export interface StoredGrant extends Omit<Grant, "object"> {
@@ -70,7 +67,11 @@ function parseGrant(
   }
   const actions = parseActions(input.actions, index, offered?.actions, errors);
   const scope = parseScope(input.scope, index, errors);
-  const fields = parseFields(input.fields, index, offered?.editableFields, errors);
+  // Nobody is the subject of a record being created, so only `all` may create.
+  if (scope !== null && scope !== "all" && actions?.includes("create")) {
+    errors.push({ field: `grants.${index}.scope`, code: "not_allowed" });
+  }
+  const fields = parseFields(input.fields, index, errors);
   const sensitiveFields = input.sensitiveFields;
   if (
     sensitiveFields !== undefined &&
@@ -127,21 +128,14 @@ function parseScope(raw: unknown, index: number, errors: FieldError[]): Scope | 
   return raw as Scope;
 }
 
-/** `"*"`, or names the object may edit; an unknown name is invalid. */
+/** `"*"` or absent; a named field list comes with the per-field editor later. */
 function parseFields(
   raw: unknown,
   index: number,
-  editableFields: readonly string[] | undefined,
   errors: FieldError[],
 ): readonly string[] | "*" | undefined {
   if (raw === undefined) return undefined;
   if (raw === "*") return "*";
-  if (
-    !Array.isArray(raw) ||
-    raw.some((field) => typeof field !== "string" || !(editableFields ?? []).includes(field))
-  ) {
-    errors.push({ field: `grants.${index}.fields`, code: "invalid" });
-    return undefined;
-  }
-  return raw as string[];
+  errors.push({ field: `grants.${index}.fields`, code: "not_allowed" });
+  return undefined;
 }

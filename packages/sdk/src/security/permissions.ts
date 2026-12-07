@@ -67,7 +67,10 @@ export interface Grant {
   object: PermissionObject;
   actions: readonly RecordAction[];
   scope: Scope;
-  /** The fields the listed write actions may change; "*" for every ordinary editable field. */
+  /**
+   * The fields the listed write actions may change; "*" for every ordinary editable field, but on
+   * `self` or `managers` never the reporting line (`managerId`) or the invite address (`email`).
+   */
   fields?: readonly string[] | "*";
   /**
    * The sensitive custom fields its actions reach, which "*" never does: read reads them, update

@@ -28,6 +28,7 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
             profile: await service.createProfile(context.getActor(), {
               label: input.label,
               description: input.description ?? undefined,
+              grants: input.grants == null ? undefined : grantsToSave(input.grants),
             }),
           }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],

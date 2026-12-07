@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type {
   BuiltInProfile,
   ProfileDefinitions,
@@ -11,7 +10,6 @@ import type {
   SecurityContext,
 } from "@broccoli/sdk/security";
 
-import { permissionObjectOf } from "../../../core/records";
 import {
   mergeProfileDefinitions,
   parseCustomGrants,
@@ -20,7 +18,6 @@ import {
   type StoredGrant,
   type StoredPermissionProfile,
 } from "../../../core/security";
-import { employeeRecordType, termsRecordType } from "../../employees";
 
 /** A permission profile the advanced editor lists and changes. */
 export interface EditableProfile {
@@ -38,16 +35,14 @@ export interface EditableProfile {
 export interface PermissionProfileService {
   /** Needs MANAGE_PERMISSIONS. Built-in profiles first (EMPLOYEE, ADMIN, OWNER, as code), then module profiles, then custom ones by label. */
   readProfiles(ctx: SecurityContext): Promise<EditableProfile[]>;
-  /** What the grid offers: every permission object with the actions it supports and its editable fields. Needs MANAGE_PERMISSIONS. */
-  readObjects(
-    ctx: SecurityContext,
-  ): Promise<{ object: string; actions: RecordAction[]; editableFields: string[] }[]>;
-  /** Needs MANAGE_PERMISSIONS. Creates an active custom profile with no grants. */
+  /** What the grid offers: every permission object with the actions it supports. Needs MANAGE_PERMISSIONS. */
+  readObjects(ctx: SecurityContext): Promise<{ object: string; actions: RecordAction[] }[]>;
+  /** Needs MANAGE_PERMISSIONS and the caller's own identity. Creates an active custom profile with its grants. */
   createProfile(
     ctx: SecurityContext,
-    input: { label: string; description?: string },
+    input: { label: string; description?: string; grants?: unknown },
   ): Promise<EditableProfile>;
-  /** Needs MANAGE_PERMISSIONS. Replaces a custom profile's label, description and the grants on objects the editor offers, and keeps its grants on objects it no longer offers, in one transaction. */
+  /** Needs MANAGE_PERMISSIONS and the caller's own identity. Replaces a custom profile's label, description and the grants on objects the editor offers, and keeps its grants on objects it no longer offers, in one transaction. */
   saveProfile(
     ctx: SecurityContext,
     input: {
@@ -78,7 +73,7 @@ export function createPermissionProfileService({
   /** The built-in and module profiles, which stored custom profiles join at read time. */
   profiles: ProfileDefinitions;
 }): PermissionProfileService {
-  const catalog = permissionCatalog(orm, definitions);
+  const catalog = permissionCatalog(definitions);
   return {
     async readProfiles(ctx) {
       ctx.require("MANAGE_PERMISSIONS");
@@ -88,15 +83,15 @@ export function createPermissionProfileService({
     // eslint-disable-next-line @typescript-eslint/require-await -- refusals reject, as callers await them.
     async readObjects(ctx) {
       ctx.require("MANAGE_PERMISSIONS");
-      return Object.entries(catalog).map(([object, { actions, editableFields }]) => ({
+      return Object.entries(catalog).map(([object, { actions }]) => ({
         object,
         actions: [...actions],
-        editableFields: [...editableFields],
       }));
     },
 
-    async createProfile(ctx, { label, description }) {
+    async createProfile(ctx, { label, description, grants }) {
       ctx.require("MANAGE_PERMISSIONS");
+      ctx.requireOwnIdentity();
       const trimmed = label.trim();
       assertLabelAvailable(definitions, trimmed);
       const key = `custom.${randomUUID()}`;
@@ -104,14 +99,18 @@ export function createPermissionProfileService({
         key,
         label: trimmed,
         description: description ?? null,
-        added: [],
+        added: grants === undefined ? [] : grantsToStore(grants, catalog),
       });
-      logger.info({ profileKey: key }, "Created a custom permission profile");
+      logger.info(
+        { profileKey: key, grantCount: profile.added.length },
+        "Created a custom permission profile",
+      );
       return storedProfile(profile);
     },
 
     async saveProfile(ctx, input) {
       ctx.require("MANAGE_PERMISSIONS");
+      ctx.requireOwnIdentity();
       const { key } = input;
       if (Object.hasOwn(definitions, key)) {
         throw invalidInput([{ field: "key", code: "not_allowed" }]);
@@ -123,13 +122,7 @@ export function createPermissionProfileService({
       const label = input.label.trim();
       assertLabelAvailable(definitions, label);
       const kept = stored.added.filter(({ object }) => !Object.hasOwn(catalog, object));
-      const added = [
-        ...kept,
-        ...parseCustomGrants(input.grants, catalog).map((grant) => ({
-          ...grant,
-          key: `custom.${randomUUID()}`,
-        })),
-      ];
+      const added = [...kept, ...grantsToStore(input.grants, catalog)];
       const updatedAt = parseUpdatedAt(input.updatedAt);
       const saved = await transact(async (tx) => {
         const row = await permissionProfilesRepository(tx).save(key, updatedAt, {
@@ -215,19 +208,13 @@ function parseUpdatedAt(value: string): Date {
   return date;
 }
 
-/** Every object Admin grants, with its actions and the editable fields its record type registers. */
-function permissionCatalog(orm: Orm, definitions: ProfileDefinitions): PermissionCatalog {
-  const registrations: RecordTypeRegistry = {
-    employee: employeeRecordType(orm),
-    terms: termsRecordType(orm),
-  };
-  const catalog = new Map<string, { actions: RecordAction[]; editableFields: string[] }>();
+/** Every object Admin grants, with its actions; `act_as` is offered only on employees. */
+function permissionCatalog(definitions: ProfileDefinitions): PermissionCatalog {
+  const catalog = new Map<string, { actions: RecordAction[] }>();
   for (const grant of definitions.ADMIN.grants) {
-    const entry = catalog.get(grant.object) ?? {
-      actions: [],
-      editableFields: editableFieldsOf(registrations, grant.object),
-    };
+    const entry = catalog.get(grant.object) ?? { actions: [] };
     for (const action of grant.actions) {
+      if (action === "act_as" && grant.object !== "employee") continue;
       if (!entry.actions.includes(action)) entry.actions.push(action);
     }
     catalog.set(grant.object, entry);
@@ -235,15 +222,10 @@ function permissionCatalog(orm: Orm, definitions: ProfileDefinitions): Permissio
   return Object.fromEntries(catalog);
 }
 
-function editableFieldsOf(registry: RecordTypeRegistry, object: string): string[] {
-  for (const [recordType, registration] of Object.entries(registry)) {
-    if (
-      registration &&
-      "permissions" in registration &&
-      permissionObjectOf(recordType as RecordType, registration) === object
-    ) {
-      return [...registration.permissions.editableFields];
-    }
-  }
-  return [];
+/** The validated draft grants as stored ones, each with its generated key. */
+function grantsToStore(input: unknown, catalog: PermissionCatalog): StoredGrant[] {
+  return parseCustomGrants(input, catalog).map((grant) => ({
+    ...grant,
+    key: `custom.${randomUUID()}`,
+  }));
 }

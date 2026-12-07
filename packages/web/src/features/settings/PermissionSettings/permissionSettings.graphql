@@ -23,7 +23,6 @@ query PermissionSettings {
     objects {
       object
       actions
-      editableFields
     }
   }
 }

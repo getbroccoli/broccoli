@@ -2,7 +2,7 @@
 type PermissionProfilesView {
   "Every profile: the built-in and module ones, then the stored custom ones by label."
   profiles: [PermissionProfile!]!
-  "Every object a grant may name, with the actions it supports and the fields it may edit."
+  "Every object a grant may name, with the actions it supports."
   objects: [PermissionObjectCatalogEntry!]!
 }
 
@@ -41,8 +41,6 @@ type PermissionObjectCatalogEntry {
   object: String!
   "The actions it supports."
   actions: [String!]!
-  "The fields its write actions may name."
-  editableFields: [String!]!
 }
 
 "One grant to save."
@@ -53,7 +51,7 @@ input PermissionGrantInput {
   actions: [String!]!
   "Such as `self`, `direct_reports`, `all_reports`, `managers` and `all`."
   scope: String!
-  "The fields the listed write actions may change; `*` means every ordinary editable field."
+  "The fields the listed write actions may change; only `*`, every ordinary editable field, today."
   fields: [String!]
 }
 
@@ -61,6 +59,8 @@ input PermissionProfileCreateInput {
   "At least one character; unique among profiles, ignoring case and surrounding spaces."
   label: String!
   description: String
+  "The grants the profile starts with, as a save takes them."
+  grants: [PermissionGrantInput!]
 }
 
 input PermissionProfileSaveInput {
@@ -91,7 +91,7 @@ union PermissionProfileSaveError = InvalidInputError | NotFoundError | ConflictE
 
 "The permission profiles' mutations; each needs MANAGE_PERMISSIONS."
 type PermissionsMutations {
-  "Creates an active custom profile with no grants."
+  "Creates an active custom profile with its grants."
   createProfile(input: PermissionProfileCreateInput!): PermissionProfileCreatePayload!
   "Replaces a custom profile's label, description and grants in one transaction."
   saveProfile(input: PermissionProfileSaveInput!): PermissionProfileSavePayload!

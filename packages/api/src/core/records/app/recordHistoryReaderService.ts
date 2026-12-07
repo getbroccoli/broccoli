@@ -2,7 +2,12 @@ import { ApplicationError } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 import type { Connection, PageArgs } from "@broccoli/sdk/db";
 
-import { isInRecordScope, type SecurityContext, type Subject } from "@broccoli/sdk/security";
+import {
+  isInRecordScope,
+  isWritableField,
+  type SecurityContext,
+  type Subject,
+} from "@broccoli/sdk/security";
 import type {
   FieldChange,
   HistoryLine,
@@ -245,9 +250,7 @@ export function createRecordHistoryReaderService(
               canUpdate: canUpdate && editableFields.length > 0,
               canDelete,
               editableFields: [
-                ...editableFields.filter(
-                  (field) => writableFields === "*" || writableFields.includes(field),
-                ),
+                ...editableFields.filter((field) => isWritableField(writableFields, field)),
                 ...sensitive,
               ],
             },

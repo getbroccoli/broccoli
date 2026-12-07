@@ -53,6 +53,9 @@ export function inRecordScope(scope: RecordScope, subjectColumn: Column | SQL): 
 export function isInRecordScope(scope: RecordScope, subject: Subject): boolean;
 
 // @public
+export function isWritableField(fields: WritableFields, field: string): boolean;
+
+// @public
 export interface ModuleGrant extends Grant {
     // (undocumented)
     profile: BuiltInProfile;
@@ -188,7 +191,7 @@ export interface RecordAccess {
     canDelete: boolean;
     // (undocumented)
     canUpdate: boolean;
-    writableFields: "*" | readonly string[];
+    writableFields: WritableFields;
 }
 
 // @public
@@ -245,6 +248,11 @@ export interface SignedInUser {
 
 // @public
 export type Subject = string;
+
+// @public
+export type WritableFields = "*" | readonly string[] | {
+    readonly except: readonly string[];
+};
 
 // (No @packageDocumentation comment for this package)
 

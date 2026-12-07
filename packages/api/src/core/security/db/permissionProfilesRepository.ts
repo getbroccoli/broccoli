@@ -43,6 +43,8 @@ export interface PermissionProfilesRepository {
     expectedUpdatedAt: Date,
     changes: PermissionProfileChanges,
   ): Promise<StoredPermissionProfile | null>;
+  /** Deletes every stored profile, a workspace reset giving the build's profiles back. */
+  deleteAll(): Promise<void>;
 }
 
 export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRepository {
@@ -104,6 +106,10 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       } catch (error) {
         throw labelTakenOr(error);
       }
+    },
+
+    async deleteAll() {
+      await orm().delete(permissionProfiles);
     },
   };
 }
