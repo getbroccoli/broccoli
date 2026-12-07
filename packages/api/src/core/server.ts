@@ -246,12 +246,8 @@ export async function startServer(
     app.use(agentDiscoveryRouter(deployment.auth, deployment.publicOrigin));
     // Before the auth handler, so a module's router can guard its own sign-in endpoints.
     for (const module of modules) {
-      if (module.events) {
-        eventBus.subscribe(module.events);
-      }
-      if (module.eventsBeforeCommit) {
-        beforeCommit.subscribe(module.eventsBeforeCommit);
-      }
+      if (module.events) eventBus.subscribe(module.events);
+      if (module.eventsBeforeCommit) beforeCommit.subscribe(module.eventsBeforeCommit);
       if (module.router) {
         app.use(
           "/api",
@@ -322,8 +318,5 @@ export async function startServer(
     stopOnWriterLoss(supervised.lost, stopped.signal, stop, readiness, logger);
     retention = releaseStartup?.retainBackups?.(stopped.signal);
   }
-  return {
-    url: `http://localhost:${(httpServer.address() as AddressInfo).port}`,
-    stop,
-  };
+  return { url: `http://localhost:${(httpServer.address() as AddressInfo).port}`, stop };
 }
