@@ -1,0 +1,39 @@
+import { randomUUID } from "node:crypto";
+import type { Orm, Transact } from "@broccoli/sdk/db";
+
+import { createLogger } from "../../src/core/logger";
+import { buildDigest, type SandboxBuild } from "../../src/core/sandboxes";
+import { modulePackageCatalog } from "../../src/modules/modulePackages";
+import { demoSandbox } from "./sandboxes";
+import { OWNER } from "./testSecurityContext";
+
+export const testedBuild = {
+  release: "1.0",
+  releaseIdentity: "sha256:" + "1".repeat(64),
+  packages: ["sha256:" + "b".repeat(64), "sha256:" + "a".repeat(64)],
+};
+
+export function buildApproval(build: SandboxBuild & { releaseIdentity: string } = testedBuild) {
+  return {
+    id: randomUUID(),
+    testedInRun: randomUUID(),
+    build,
+    buildDigest: buildDigest(build),
+    baseBuildDigest: buildDigest({ ...build, packages: [] }),
+    sandboxName: demoSandbox.name,
+    startingData: demoSandbox.startingData,
+    startedByAgent: true,
+    approvedAt: new Date("2026-11-30T00:00:00Z"),
+    approvedBy: OWNER.user!.userId,
+  };
+}
+
+export function buildApprovalDependencies(orm: Orm, transact: Transact) {
+  return {
+    orm,
+    transact,
+    logger: createLogger("silent"),
+    packages: modulePackageCatalog,
+    release: testedBuild.release,
+  };
+}

@@ -88,6 +88,74 @@ test("allows inserting a requested build after an activated build is marked rele
   expect(rows).toEqual([{ id: next.id }]);
 });
 
+test("records a release request without accepting activation or completion fields", async ({
+  orm,
+  transact,
+}) => {
+  const repository = moduleBuildsRepository(orm);
+  const approved = await repository.approve(approval({}));
+  const request = {
+    releaseId: randomUUID(),
+    releaseRequestedBy: OWNER.user!.userId,
+    releaseRequestedAt: new Date("2026-12-07T12:00:00Z"),
+    activationOrder: 1n,
+    releasedAt: new Date("2026-12-07T13:00:00Z"),
+  };
+
+  const attempt = await transact(async (tx) => {
+    const releases = moduleBuildsRepository(tx);
+    await releases.lockReleases();
+    return releases.requestRelease(approved.id, null, request);
+  });
+
+  expect(attempt).toEqual({
+    ...approved,
+    ...request,
+    phase: "RELEASE_REQUESTED",
+    activationOrder: null,
+    releasedAt: null,
+  });
+  expect(await repository.findApproval(approved.id)).toEqual(attempt);
+});
+
+test("preserves a replacement refusal when a request waiting on the row matches the prior release ID", async ({
+  orm,
+  transact,
+}) => {
+  const repository = moduleBuildsRepository(orm);
+  const priorId = randomUUID();
+  const refused = await repository.approve(
+    approval({ phase: "RELEASE_REFUSED", releaseId: priorId }),
+  );
+  const replacementId = randomUUID();
+  const wait = lockWait(orm);
+  const holder = wait.beforeCommit(transact)((tx) =>
+    ormOf(tx)
+      .update(moduleBuilds)
+      .set({ releaseId: replacementId })
+      .where(eq(moduleBuilds.id, refused.id)),
+  );
+
+  const [replacement, retry] = await wait.during(holder, () =>
+    transact(async (tx) => {
+      const releases = moduleBuildsRepository(tx);
+      await releases.lockReleases();
+      return releases.requestRelease(refused.id, priorId, {
+        releaseId: randomUUID(),
+        releaseRequestedBy: OWNER.user!.userId,
+        releaseRequestedAt: new Date("2026-12-07T12:00:00Z"),
+      });
+    }),
+  );
+
+  expect(replacement.status).toBe("fulfilled");
+  expect(retry).toEqual({ status: "fulfilled", value: null });
+  expect(await repository.findApproval(refused.id)).toEqual({
+    ...refused,
+    releaseId: replacementId,
+  });
+});
+
 async function expectConflict(
   orm: Orm,
   transact: Transact,

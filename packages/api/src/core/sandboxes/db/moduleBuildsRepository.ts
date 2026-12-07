@@ -1,14 +1,47 @@
-import { and, desc, eq, lt, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
 import { moduleBuilds, type ModuleBuild } from "./moduleBuildsTable";
 
-export function moduleBuildsRepository(db: Orm | Tx) {
+/** Stored approvals and their durable release state. */
+export interface ModuleBuildsRepository {
+  approvalForRun(runId: string): Promise<ModuleBuild | null>;
+  findApproval(id: string): Promise<ModuleBuild | null>;
+  approve(approval: typeof moduleBuilds.$inferInsert): Promise<ModuleBuild>;
+  approvals(limit: number, after?: Pick<ModuleBuild, "approvedAt" | "id">): Promise<ModuleBuild[]>;
+}
+
+interface TransactionalModuleBuildsRepository extends ModuleBuildsRepository {
+  /** Call before any read in a fresh transaction. Waiters then read the latest committed release state. */
+  lockReleases(): Promise<void>;
+  latestActivation(): Promise<ModuleBuild | null>;
+  pendingRelease(): Promise<ModuleBuild | null>;
+  /** Requires this transaction's release lock. Null expects no attempt; an ID expects exactly that refusal. */
+  requestRelease(
+    id: string,
+    refusedReleaseId: string | null,
+    request: ReleaseRequest,
+  ): Promise<ModuleBuild | null>;
+}
+
+type ReleaseRequest = {
+  releaseId: string;
+  releaseRequestedBy: string;
+  releaseRequestedAt: Date;
+};
+
+export function moduleBuildsRepository(db: Tx): TransactionalModuleBuildsRepository;
+export function moduleBuildsRepository(db: Orm | Tx): ModuleBuildsRepository;
+export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsRepository {
   const orm = ormOf(db);
   const select = () => orm.select().from(moduleBuilds);
   return {
     async approvalForRun(runId: string) {
       const [row] = await select().where(eq(moduleBuilds.testedInRun, runId));
+      return row ?? null;
+    },
+    async findApproval(id) {
+      const [row] = await select().where(eq(moduleBuilds.id, id));
       return row ?? null;
     },
     async approve(approval: typeof moduleBuilds.$inferInsert) {
@@ -27,5 +60,60 @@ export function moduleBuildsRepository(db: Orm | Tx) {
         .orderBy(desc(moduleBuilds.approvedAt), desc(moduleBuilds.id))
         .limit(limit);
     },
+    async lockReleases() {
+      await orm.execute(sql`set transaction isolation level read committed`);
+      await orm.execute(
+        sql`select pg_advisory_xact_lock(${RELEASE_LOCK_NAMESPACE}::int, ${RELEASE_LOCK_KEY}::int)`,
+      );
+    },
+    async latestActivation() {
+      const [row] = await select()
+        .where(isNotNull(moduleBuilds.activationOrder))
+        .orderBy(desc(moduleBuilds.activationOrder))
+        .limit(1);
+      return row ?? null;
+    },
+    async pendingRelease() {
+      const [row] = await select().where(
+        inArray(moduleBuilds.phase, ["RELEASE_REQUESTED", "RELEASE_ACTIVATED"]),
+      );
+      return row ?? null;
+    },
+    async requestRelease(
+      id,
+      refusedReleaseId,
+      { releaseId, releaseRequestedBy, releaseRequestedAt },
+    ) {
+      const from =
+        refusedReleaseId === null
+          ? and(isNull(moduleBuilds.phase), isNull(moduleBuilds.releaseId))
+          : and(
+              eq(moduleBuilds.phase, "RELEASE_REFUSED"),
+              eq(moduleBuilds.releaseId, refusedReleaseId),
+            );
+      const [row] = await orm
+        .update(moduleBuilds)
+        .set({
+          releaseId,
+          releaseRequestedBy,
+          releaseRequestedAt,
+          phase: "RELEASE_REQUESTED",
+          failure: null,
+        })
+        .where(
+          and(
+            eq(moduleBuilds.id, id),
+            from,
+            isNull(moduleBuilds.activationOrder),
+            isNull(moduleBuilds.releasedAt),
+          ),
+        )
+        .returning();
+      return row ?? null;
+    },
   };
 }
+
+// "BRO", "REL": separate from the session-level writer and the core migration locks.
+const RELEASE_LOCK_NAMESPACE = 0x42524f;
+const RELEASE_LOCK_KEY = 0x52454c;
