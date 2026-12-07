@@ -120,9 +120,9 @@ test.for(["RELEASE_ACTIVATED", "RELEASE_FAILED", "RELEASED"] as const)(
     ).rejects.toMatchObject({
       code: "CONFLICT",
       message:
-        phase === "RELEASE_FAILED"
-          ? "Live’s last activation needs recovery before releasing another build."
-          : "Live’s last activation is awaiting confirmation.",
+        phase === "RELEASE_ACTIVATED"
+          ? "Live’s last activation is awaiting confirmation."
+          : "Live’s last activation needs recovery before releasing another build.",
     });
     expect(await stored(orm, selection)).toEqual(selection);
     expect(await stored(orm, active)).toEqual(active);
