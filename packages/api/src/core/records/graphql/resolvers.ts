@@ -67,7 +67,7 @@ export function createResolvers(
     ...accessResolvers(registry, access),
     Query: {
       recordHistory: (_parent, { recordType, recordId, first, after, ...filter }, context) =>
-        reader.readHistory(context.getActor(), readableType(recordType), recordId, {
+        reader.readHistory(context.getActor(), readableType(recordType, registry), recordId, {
           first: first ?? undefined,
           after,
           changingAnyOf: filter.changingAnyOf ?? undefined,
@@ -76,13 +76,13 @@ export function createResolvers(
       recordTypes: (_parent, _args, context) => port.listRecordTypes(context.getActor()),
       records: (_parent, { recordType, first, ...args }, context) => {
         spendRecordPage(context);
-        return port.listRecords(context.getActor(), readableType(recordType), {
+        return port.listRecords(context.getActor(), readableType(recordType, registry), {
           ...args,
           first: first ?? undefined,
         });
       },
       recordsByIds: (_parent, { recordType, ids, fields }, context) =>
-        port.readRecordsByIds(context.getActor(), readableType(recordType), ids, fields),
+        port.readRecordsByIds(context.getActor(), readableType(recordType, registry), ids, fields),
     },
     Mutation: {
       records: () => ({}),
@@ -283,10 +283,15 @@ type RecordAccessView = { canUpdate: boolean; canDelete: boolean; editableFields
  * The stored record type a client names; one no type could have reads as a type nobody registered,
  * which every read refuses.
  */
-function readableType(publicId: string): RecordType {
+function readableType(publicId: string, registry: RecordTypeRegistry): RecordType {
   const recordType = parseRecordType(publicId);
   if (!recordType) throw new ApplicationError("FORBIDDEN", "You cannot read these records.");
-  return recordType;
+  if (Object.hasOwn(registry, recordType)) return recordType;
+  // A camelCase key, such as `permissionProfile`, spells its public id in capitals; resolve it back.
+  const registered = Object.keys(registry).find(
+    (type) => !type.includes(".") && type.toUpperCase() === publicId.toUpperCase(),
+  );
+  return (registered as RecordType | undefined) ?? recordType;
 }
 
 const FIELD_KINDS = {

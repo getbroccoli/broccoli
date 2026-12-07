@@ -10,6 +10,7 @@ export function storedProfile(
   peopleCount: number,
 ): EditableProfile {
   return {
+    id: key,
     key,
     label,
     description,

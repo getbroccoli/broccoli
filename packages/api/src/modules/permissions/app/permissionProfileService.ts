@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
+import type { Connection } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { HistoryLine } from "@broccoli/sdk/records";
 import type {
   Operation,
   ProfileDefinitions,
@@ -9,6 +11,7 @@ import type {
   SecurityContext,
 } from "@broccoli/sdk/security";
 
+import { createRecordHistoryReaderService } from "../../../core/records";
 import {
   customProfileKey,
   parseCustomGrants,
@@ -23,10 +26,13 @@ import { grantsToStore, permissionCatalog } from "./profileGrants";
 import { failureCode, logProfileChange } from "./profileLog";
 import { profileChanges, storedProfile } from "./profileMapping";
 import { appendProfileChange } from "./permissionProfileHistory";
+import { permissionProfileRecordType } from "./permissionProfileRecordType";
 import { listProfiles, readProfiles } from "./readProfiles";
 
 /** A permission profile the advanced editor lists and changes. */
 export interface EditableProfile {
+  /** The record identity, the same as `key`. */
+  id: string;
   key: string;
   label: string;
   description: string | null;
@@ -71,6 +77,11 @@ export interface PermissionProfileService {
   duplicateProfile(ctx: SecurityContext, input: { key: string }): Promise<EditableProfile>;
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Deletes an unused custom profile; refuses one somebody holds with CONFLICT. */
   deleteProfile(ctx: SecurityContext, input: { key: string }): Promise<{ key: string }>;
+  /** Needs MANAGE_PERMISSIONS and the caller's own identity. The profile's own history, newest first, readable also after it is deleted. */
+  readProfileHistory(
+    ctx: SecurityContext,
+    input: { key: string; first?: number; after?: string | null },
+  ): Promise<Connection<HistoryLine>>;
 }
 
 export function createPermissionProfileService({
@@ -84,6 +95,9 @@ export function createPermissionProfileService({
 }): PermissionProfileService {
   const catalog = permissionCatalog(definitions);
   const repository = permissionProfilesRepository(orm);
+  const history = createRecordHistoryReaderService(orm, {
+    permissionProfile: permissionProfileRecordType(orm),
+  });
   return {
     async readProfiles(ctx) {
       ctx.require("MANAGE_PERMISSIONS");
@@ -250,6 +264,9 @@ export function createPermissionProfileService({
       });
       return { key };
     },
+
+    readProfileHistory: (ctx, { key, first, after }) =>
+      history.readHistory(ctx, "permissionProfile", key, { first, after }),
   };
 }
 

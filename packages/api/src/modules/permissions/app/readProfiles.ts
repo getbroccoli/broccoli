@@ -60,6 +60,7 @@ function listedDefinition(
   row: StoredPermissionProfile | undefined,
 ): Omit<EditableProfile, "peopleCount"> {
   return {
+    id: key,
     key,
     label: definedLabel(key, definition.label),
     description: definition.description ?? null,
@@ -73,6 +74,7 @@ function listedDefinition(
 
 function listedCustomProfile(row: StoredPermissionProfile): Omit<EditableProfile, "peopleCount"> {
   return {
+    id: row.key,
     key: row.key,
     label: row.label,
     description: row.description,

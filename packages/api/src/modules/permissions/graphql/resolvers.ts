@@ -18,6 +18,10 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
       // The editor's `[String!]` spells the service's `"*"`, which means every ordinary editable field.
       fields: ({ fields }) => (fields === undefined ? null : fields === "*" ? ["*"] : [...fields]),
     },
+    PermissionProfile: {
+      history: ({ key }, { first, after }, context) =>
+        service.readProfileHistory(context.getActor(), { key, first, after }),
+    },
     Mutation: {
       permissions: () => ({}),
     },
@@ -41,11 +45,21 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
               updatedAt: input.updatedAt,
               label: input.label,
               description: input.description ?? undefined,
-              grants: grantsToSave(input.grants),
+              grants: input.grants == null ? undefined : grantsToSave(input.grants),
             }),
           }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
         ),
+      duplicateProfile: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["PermissionProfileCreatePayload"]>(
+          async () => ({ profile: await service.duplicateProfile(context.getActor(), input) }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
+      deleteProfile: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["PermissionProfileDeletePayload"]>(async () => {
+          const { key } = await service.deleteProfile(context.getActor(), input);
+          return { deletedProfileId: key };
+        }, ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"]),
     },
   };
 }
