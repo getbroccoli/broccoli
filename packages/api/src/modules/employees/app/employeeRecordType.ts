@@ -16,6 +16,7 @@ const EDITABLE_FIELDS = [
   "email",
   "jobTitle",
   "locationId",
+  "departmentId",
   "startDate",
   "managerId",
   "avatar",

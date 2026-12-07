@@ -4,7 +4,7 @@ import { type CalendarDate, todayInUtc } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
 import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
-import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import { isInRecordScope, type RecordAction, type SecurityContext } from "@broccoli/sdk/security";
 import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 import type { FieldChange, HistoryLine } from "@broccoli/sdk/records";
 
@@ -14,19 +14,12 @@ import {
   parseChangeReason,
   withReasonGuard,
 } from "../../../core/records";
-import {
-  type EmployeeRepository,
-  employeeRepository,
-  employmentRepository,
-  locationRepository,
-} from "../db";
+import { type EmployeeRepository, employeeRepository, employmentRepository } from "../db";
 import {
   EmailTakenError,
   employeeChanges,
   fieldsSent,
   type EmployeeUpdateInput,
-  type Location,
-  locationChanges,
   managerChanges,
   type NewEmployee,
   type NewEmployeeInput,
@@ -35,6 +28,7 @@ import {
 } from "../domain";
 import { changeCustomFields } from "./changeCustomFields";
 import { employeeDirectory } from "./employeeDirectory";
+import { holdDepartment, holdLocation, movedDepartment, movedLocation } from "./employeeMoves";
 import { changeManagers } from "./employeeManagerService";
 import { readableResult } from "./readableResult";
 import { recordCreatedEmployees } from "./recordCreatedEmployees";
@@ -93,36 +87,41 @@ export function createEmployeeService({
       }
     },
     async updateEmployee(ctx, { id, ...input }) {
-      const employeeId = parseUuid(id);
-      if (!employeeId) {
-        ctx.requireEveryRecord("employee", "update");
-        throw employeeNotFound();
-      }
+      const employeeId = parseUuid(id) ?? refuseEmployeeId(ctx, "update");
       const sent = fieldsSent(input);
       const sensitiveFields = customFields.sensitiveFieldIds("employee");
       await ctx.requireWrite("employee", [employeeId], sent, { sensitiveFields });
-      const { changes, managerId, locationId, reason } = parseEmployeeUpdate(input);
-      const customSent = input.fields ?? [];
+      const { changes, managerId, locationId, departmentId, reason } = parseEmployeeUpdate(input);
       const { employee, historyLine } = await transact(async (tx) => {
         // Before the employee row and the location, in the order a deletion or reset takes them, so they cannot deadlock.
         await employmentRepository(tx).lockForWrites();
         // The reporting line may have changed while the update waited for the lock.
         const directory = employeeDirectory(tx);
         await ctx.requireWrite("employee", [employeeId], sent, { sensitiveFields, directory });
-        const custom = await changeCustomFields(ctx, tx, customFields, employeeId, customSent);
+        const custom = await changeCustomFields(
+          ctx,
+          tx,
+          customFields,
+          employeeId,
+          input.fields ?? [],
+        );
         const { startDate, ...fields } = changes;
         const location = locationId === undefined ? undefined : await holdLocation(tx, locationId);
+        const department =
+          departmentId === undefined ? undefined : await holdDepartment(tx, departmentId);
         const { before, after } = await saveChanges(employeeRepository(tx), employeeId, {
           ...fields,
           ...(location !== undefined && { locationId: location?.id ?? null }),
+          ...(department !== undefined && { departmentId: department?.id ?? null }),
           ...custom.saved,
         });
-        const startDateChanges =
-          startDate === undefined ? [] : await changeStartDate(tx, employeeId, startDate);
         const changed = [
           ...employeeChanges(before, after),
           ...(location === undefined ? [] : await movedLocation(tx, before.locationId, location)),
-          ...startDateChanges,
+          ...(department === undefined
+            ? []
+            : await movedDepartment(tx, before.departmentId, department)),
+          ...(startDate === undefined ? [] : await changeStartDate(tx, employeeId, startDate)),
           ...(managerId === undefined
             ? []
             : (await changeManagers(tx, [employeeId], managerId)).get(employeeId)!),
@@ -134,10 +133,7 @@ export function createEmployeeService({
         };
       });
       if (historyLine) {
-        logger.info(
-          { employeeId, historyId: historyLine.id, fields: fieldsOf(historyLine) },
-          "Updated an employee",
-        );
+        logEmployeeUpdate(logger, employeeId, historyLine);
       }
       return readableResult(ctx, employee, historyLine);
     },
@@ -145,11 +141,7 @@ export function createEmployeeService({
       // Deleting someone also deletes their account and invite, which stay the signed-in user's call.
       ctx.requireOwnIdentity();
       const reason = parseChangeReason(changeReason);
-      const employeeId = parseUuid(id);
-      if (!employeeId) {
-        ctx.requireEveryRecord("employee", "delete");
-        throw employeeNotFound();
-      }
+      const employeeId = parseUuid(id) ?? refuseEmployeeId(ctx, "delete");
       await ctx.requireInScope("employee", "delete", employeeId);
       const { historyId, reportHistoryLines } = await transact((tx) =>
         deleteWithHistory(ctx, tx, employeeId, reason),
@@ -202,6 +194,7 @@ async function deleteWithHistory(
         changes: [
           ...employeeChanges({ ...deleted, startDate }, null),
           ...(await movedLocation(tx, deleted.locationId, null)),
+          ...(await movedDepartment(tx, deleted.departmentId, null)),
           ...managerChanges(manager, null),
         ],
       },
@@ -259,35 +252,13 @@ async function appendUpdate(
   return line!;
 }
 
-/** The location an update moves the person to, held until commit; refuses an id that names none. */
-async function holdLocation(tx: Tx, locationId: string | null): Promise<Location | null> {
-  if (locationId === null) {
-    return null;
-  }
-  const id = parseUuid(locationId);
-  const location = id ? await locationRepository(tx).findAndHold(id) : null;
-  if (!location) {
-    throw invalidInput([{ field: "locationId", code: "not_found" }]);
-  }
-  return location;
-}
-
-/** The history change of moving from the location `beforeId` to `after`. */
-async function movedLocation(
-  tx: Tx,
-  beforeId: string | null,
-  after: Location | null,
-): Promise<FieldChange[]> {
-  const [before] = beforeId ? await locationRepository(tx).findByIds([beforeId]) : [];
-  return locationChanges(before ?? null, after);
-}
-
 /** The employee before and after saving `changes`; refuses an unknown employee or a taken email. */
 async function saveChanges(
   employees: EmployeeRepository,
   employeeId: string,
   changes: Partial<
-    Omit<NewEmployee, "startDate"> & Pick<Employee, "locationId"> & { fields: CustomFieldValues }
+    Omit<NewEmployee, "startDate"> &
+      Pick<Employee, "locationId" | "departmentId"> & { fields: CustomFieldValues }
   >,
 ): Promise<{ before: Employee; after: Employee }> {
   if (Object.keys(changes).length === 0) {
@@ -313,6 +284,21 @@ async function saveChanges(
 
 function fieldsOf(line: HistoryLine): string[] {
   return line.changes.map(({ field }) => field);
+}
+
+/** Records the fields an employee update changed, once it committed. */
+function logEmployeeUpdate(
+  logger: ModuleDependencies["logger"],
+  employeeId: string,
+  line: HistoryLine,
+): void {
+  logger.info({ employeeId, historyId: line.id, fields: fieldsOf(line) }, "Updated an employee");
+}
+
+/** Never returns: refuses an employee id that is no uuid, after the caller may act on every employee. */
+function refuseEmployeeId(ctx: SecurityContext, action: RecordAction): never {
+  ctx.requireEveryRecord("employee", action);
+  throw employeeNotFound();
 }
 
 async function findManagerOf(tx: Tx, employeeId: string): Promise<Employee | null> {

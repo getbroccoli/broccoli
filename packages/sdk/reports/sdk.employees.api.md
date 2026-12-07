@@ -74,6 +74,7 @@ export interface Employee {
     avatarFileId: string | null;
     // (undocumented)
     createdAt: Date;
+    departmentId: string | null;
     email: string;
     // (undocumented)
     firstName: string;

@@ -10,6 +10,8 @@ import { perRequest } from "../../../core/graphql";
 import type { ActingAsService } from "../../../core/instance";
 import { createWriteModeService, permissionObjectOf, registrationOf } from "../../../core/records";
 import type {
+  DepartmentService,
+  DepartmentWithPeopleCount,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
@@ -37,6 +39,10 @@ export interface EmployeeLoaders {
   actable: DataLoader<string, boolean>;
   /** A location by id; every location is read once per request, since a company has few. */
   location: DataLoader<string, LocationWithPeopleCount | null>;
+  /** A department by id; every department is read once per request, since a company has few. */
+  department: DataLoader<string, DepartmentWithPeopleCount | null>;
+  /** Every department, read once per request and shared with `department`. */
+  departments: DataLoader<string, DepartmentWithPeopleCount[]>;
   /**
    * A set of terms by id, or the default terms by `DEFAULT_TERMS`; every set is read once per
    * request, since a company has few. Admins only.
@@ -56,6 +62,7 @@ export interface EmployeeLoaders {
 type LoadedServices = EmployeeReadService &
   EmployeeManagerService &
   EmployeePermissionService &
+  DepartmentService &
   LocationService &
   TermsService &
   EmployeeWorkingPatternService;
@@ -64,6 +71,9 @@ const writeModes = createWriteModeService();
 
 /** The `terms` loader's key for the default terms, which a location without terms starts people on. */
 export const DEFAULT_TERMS = "default";
+
+/** The `departments` loader's only key: a request reads every department at most once. */
+export const ALL_DEPARTMENTS = "all";
 
 /** One request's loaders: related data in one query per list, not one per item. Create once, in `createResolvers`. */
 export function employeeLoaders(
@@ -100,6 +110,7 @@ export function employeeLoaders(
       const locations = await services.listLocations(context.getActor());
       return locationIds.map((id) => locations.find((location) => location.id === id) ?? null);
     }),
+    ...departmentLoaders(services, context.getActor()),
     terms: new DataLoader<string, TermsOverview | null>(async (keys) => {
       const allTerms = await services.listTerms(context.getActor());
       return keys.map(
@@ -136,6 +147,24 @@ function actableLoader(
     const actable = await actingAs.actableEmployees(ctx, employeeIds);
     return employeeIds.map((id) => actable.has(id));
   });
+}
+
+/** `department` and `departments`: every department in one read, and a department by id from it. */
+function departmentLoaders(
+  services: DepartmentService,
+  ctx: SecurityContext,
+): Pick<EmployeeLoaders, "department" | "departments"> {
+  const departments = new DataLoader<string, DepartmentWithPeopleCount[]>(async (keys) => {
+    const all = await services.listDepartments(ctx);
+    return keys.map(() => all);
+  });
+  return {
+    departments,
+    department: new DataLoader(async (departmentIds) => {
+      const all = await departments.load(ALL_DEPARTMENTS);
+      return departmentIds.map((id) => all.find((department) => department.id === id) ?? null);
+    }),
+  };
 }
 
 /** `createMode`: one write-modes read per record type, however many people a list holds. */

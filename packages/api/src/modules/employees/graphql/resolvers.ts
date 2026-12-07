@@ -17,10 +17,10 @@ import type {
   TermsService,
   WorkingPatternService,
 } from "../app";
-import { avatarUrl } from "../http";
+import { employeeResolvers } from "./employeeResolvers";
 import { employmentTermsResolvers } from "./employmentTermsResolvers";
 import { WEEK_FIELDS } from "./weekFields";
-import { DEFAULT_TERMS, type EmployeeLoaders } from "./loaders";
+import { ALL_DEPARTMENTS, DEFAULT_TERMS, type EmployeeLoaders } from "./loaders";
 import { termsPublishResolvers } from "./termsPublishResolvers";
 import { parseAskedEmployeeIds } from "../domain";
 
@@ -46,7 +46,7 @@ export function createResolvers(
   return {
     Query: {
       locations: (_parent, _args, context) => services.listLocations(context.getActor()),
-      departments: (_parent, _args, context) => services.listDepartments(context.getActor()),
+      departments: (_parent, _args, context) => loaders(context).departments.load(ALL_DEPARTMENTS),
       moduleProfiles: (_parent, _args, context) => services.readModuleProfiles(context.getActor()),
       employee: (_parent, { id }, context) => services.readEmployee(context.getActor(), id),
       employeesByIds: async (_parent, { ids }, context) => {
@@ -260,36 +260,7 @@ export function createResolvers(
         return actor.actor ? services.readMyEmployee(actor) : null;
       },
     },
-    Employee: {
-      avatarUrl: ({ avatarFileId }) => avatarFileId && avatarUrl(avatarFileId),
-      startDate: (employee, _args, context) => loaders(context).startDate.load(employee.id),
-      fields: (employee, _args, context) => loaders(context).fields.load(employee.id),
-      managerId: async (employee, _args, context) =>
-        (await loaders(context).manager.load(employee.id))?.id ?? null,
-      manager: (employee, _args, context) => loaders(context).manager.load(employee.id),
-      location: ({ locationId }, _args, context) =>
-        locationId ? loaders(context).location.load(locationId) : null,
-      canActAs: (employee, _args, context) => loaders(context).actable.load(employee.id),
-      permissionProfiles: (employee, _args, context) =>
-        loaders(context).permissionProfiles.load(employee.id),
-      canCreate: async (employee, { recordType }, context) =>
-        PERMITS[await loaders(context).createMode.load({ recordType, employeeId: employee.id })],
-      signInStatus: async (employee, _args, context) => {
-        if (!context.getActor().can("MANAGE_WORKSPACE")) {
-          return null;
-        }
-        const status = await loaders(context).signInStatus.load(employee.id);
-        return status && { ...status, state: SIGN_IN_STATES[status.state] };
-      },
-      employmentTerms: (employee, _args, context) =>
-        loaders(context).employmentTerms.load(employee.id),
-      // shortcut: one query per employee; batch it when a list selects history.
-      history: (employee, { first, after }, context) =>
-        services.readEmployeeHistory(context.getActor(), employee.id, {
-          first: first ?? undefined,
-          after,
-        }),
-    },
+    Employee: employeeResolvers(services, loaders),
   };
 }
 
@@ -297,16 +268,4 @@ const DELIVERIES = { sent_by_email: "SENT_BY_EMAIL", copied_by_owner: "COPIED_BY
 const DELIVERY_INPUTS = {
   SENT_BY_EMAIL: "sent_by_email",
   COPIED_BY_OWNER: "copied_by_owner",
-} as const;
-const SIGN_IN_STATES = {
-  not_invited: "NOT_INVITED",
-  pending: "PENDING",
-  joined: "JOINED",
-} as const;
-
-/** A write mode as the API names it. */
-const PERMITS = {
-  direct: "ALLOWED",
-  request: "ALLOWED_WITH_APPROVAL",
-  refused: "NOT_ALLOWED",
 } as const;

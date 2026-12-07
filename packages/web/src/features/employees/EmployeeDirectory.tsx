@@ -2,13 +2,19 @@ import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { BulkBar, Button, DataTable, TableSearchField, TableState } from "@broccoli/web-sdk/ui";
+import { BulkBar, Button, DataTable, TableState } from "@broccoli/web-sdk/ui";
 
-import { EmployeesDocument, PeopleCustomFieldsDocument } from "@/__generated__/graphql";
+import {
+  EmployeesDocument,
+  PeopleCustomFieldsDocument,
+  PeopleDepartmentsDocument,
+} from "@/__generated__/graphql";
 import { InviteDialog } from "@/features/invites";
 import { t } from "@/i18n";
-import { SEARCH_MAX_LENGTH, useListPage } from "@/lib/listPage";
+import { useListPage } from "@/lib/listPage";
 
+import { departmentColours } from "./departmentColour";
+import { PeopleToolbar } from "./PeopleToolbar";
 import {
   isCustomSort,
   toEmployeeListVariables,
@@ -16,12 +22,14 @@ import {
 } from "./employeeListSearch";
 import {
   customFieldColumn,
-  EMPLOYEE_COLUMNS,
+  employeeColumns,
+  type EmployeeRow,
   SIGN_IN_COLUMN,
   useCachedEmployeeRows,
   useEmployeeRows,
 } from "./employeeColumns";
 import { ChangeTermsDialog } from "./ChangeTermsDialog";
+import { NoDepartmentEmployees } from "./NoDepartmentEmployees";
 import { NoMatchingEmployees } from "./NoMatchingEmployees";
 import { SetManagersButton } from "./SetManagersButton";
 import { useCustomFieldPeople } from "./useCustomFieldPeople";
@@ -35,14 +43,23 @@ export function EmployeeDirectory() {
   const isAdmin = me.operations.includes("MANAGE_WORKSPACE");
   // Nobody signs in as the sample company's people, and nobody invites while acting as someone.
   const canInvite = isAdmin && !demoExpiresAt && !me.actingAs;
-  // Kept across pages, so a selection can span them.
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
-  // As the cache holds them now, so a status changed elsewhere shows and a removed person drops out.
-  const selected = useCachedEmployeeRows(selectedIds);
   const [inviting, setInviting] = useState(false);
   const [changingTerms, setChangingTerms] = useState(false);
   const search = useSearch({ from: "/_authenticated/people" });
   const navigate = useNavigate({ from: "/people" });
+  // A selection belongs to the filter it was made under, so another filter starts a new one;
+  // it is kept across pages, so one selection can span them.
+  const filterKey = JSON.stringify([search.q ?? null, search.department ?? null]);
+  const [selection, setSelection] = useState<{
+    filterKey: string;
+    ids: ReadonlySet<string>;
+  }>({ filterKey, ids: NO_IDS });
+  const select = (ids: ReadonlySet<string>) => setSelection({ filterKey, ids });
+  // As the cache holds them now, so a status changed elsewhere shows and a removed person drops out;
+  // a person moved out of the filtered department leaves it too, though the filter has not changed.
+  const selected = useCachedEmployeeRows(
+    selection.filterKey === filterKey ? selection.ids : NO_IDS,
+  ).filter(({ department }) => matchesDepartment(search.department, department?.id));
   const writeSearch = useCallback(
     (patch: Partial<EmployeeListSearch>, replace: boolean) =>
       void navigate({
@@ -54,6 +71,9 @@ export function EmployeeDirectory() {
     [navigate],
   );
   const customFields = useQuery(PeopleCustomFieldsDocument, { fetchPolicy: "cache-and-network" });
+  const departments = useQuery(PeopleDepartmentsDocument, { fetchPolicy: "cache-and-network" });
+  // The same colours the chips and the filter use, assigned in department name order.
+  const departmentColourById = departmentColours(departments.data?.departments ?? []);
   const listed = customFields.data?.customFields.filter(({ inList }) => inList);
   const customSort = isCustomSort(search.sort);
   const sortListed = !!listed?.some(({ id }) => id === search.sort);
@@ -80,6 +100,8 @@ export function EmployeeDirectory() {
     error: error ?? (customSort && !sortListed ? customFields.error : undefined),
   });
   const rows = useEmployeeRows(list.rows);
+  // Until the current query returns, the table shows the previous filter's rows; nobody can act on them.
+  const selectable = data ? selected : [];
   const listedPeople = new Set(listed?.flatMap(({ id, type }) => (type === "PERSON" ? [id] : [])));
   // The names of the people the page's person columns hold, in one read.
   const namesLoading = useCustomFieldPeople(
@@ -93,31 +115,22 @@ export function EmployeeDirectory() {
     <>
       <DataTable
         columns={[
-          ...EMPLOYEE_COLUMNS,
+          ...employeeColumns(departmentColourById),
           ...(canInvite ? [SIGN_IN_COLUMN] : []),
           ...(listed ?? []).map((field) => customFieldColumn(field, namesLoading)),
         ]}
-        selection={
-          isAdmin
-            ? {
-                // The people still there, so removing the last one ends the selection.
-                selectedIds: new Set(selected.map(({ id }) => id)),
-                onChange: setSelectedIds,
-                rowLabel: ({ firstName, lastName }) => `${firstName} ${lastName}`,
-              }
-            : undefined
-        }
+        selection={employeeSelection(isAdmin, selectable, select, !data)}
         bulkBar={
           <BulkBar
-            count={selected.length}
+            count={selectable.length}
             actions={
               <>
                 <Button size="sm" variant="outline" onClick={() => setChangingTerms(true)}>
                   {t("changeTerms.bulk.button")}
                 </Button>
                 <SetManagersButton
-                  employeeIds={selected.map(({ id }) => id)}
-                  onSet={() => setSelectedIds(new Set())}
+                  employeeIds={selectable.map(({ id }) => id)}
+                  onSet={() => select(new Set())}
                 />
                 {canInvite && (
                   <Button size="sm" onClick={() => setInviting(true)}>
@@ -126,7 +139,7 @@ export function EmployeeDirectory() {
                 )}
               </>
             }
-            onClear={() => setSelectedIds(new Set())}
+            onClear={() => select(new Set())}
           />
         }
         rows={rows}
@@ -142,29 +155,26 @@ export function EmployeeDirectory() {
         onSortChange={list.changeSort}
         isLoading={loading}
         toolbar={
-          <>
-            <TableSearchField
-              query={search.q}
-              onQueryChange={list.changeQuery}
-              label={t("people.search.label")}
-              placeholder={t("people.search.placeholder")}
-              maxLength={SEARCH_MAX_LENGTH}
-            />
-            {/* By name, People shows without its custom field columns and says so. */}
-            {!listed && !customSort && customFields.error && (
-              <p role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
-                {t("people.error.customFields")}
-                <Button variant="link" size="sm" onClick={() => void customFields.refetch()}>
-                  {t("people.error.retry")}
-                </Button>
-              </p>
-            )}
-          </>
+          <PeopleToolbar
+            query={search.q}
+            onQueryChange={list.changeQuery}
+            departments={departments.data?.departments ?? []}
+            departmentsLoading={departments.loading}
+            colourById={departmentColourById}
+            department={search.department}
+            onDepartmentChange={(department) => writeSearch({ department, after: undefined }, true)}
+            customFieldsFailed={!listed && !customSort && !!customFields.error}
+            onRetryCustomFields={() => void customFields.refetch()}
+          />
         }
         notice={list.error ? errorNotice() : undefined}
         emptyState={
           search.q ? (
             <NoMatchingEmployees query={search.q} onClear={() => list.changeQuery(undefined)} />
+          ) : search.department ? (
+            <NoDepartmentEmployees
+              onClear={() => writeSearch({ department: undefined, after: undefined }, true)}
+            />
           ) : (
             <TableState
               icon={UserCircle}
@@ -177,17 +187,17 @@ export function EmployeeDirectory() {
       />
       {changingTerms && (
         <ChangeTermsDialog
-          employeeIds={selected.map(({ id }) => id)}
+          employeeIds={selectable.map(({ id }) => id)}
           open
           onOpenChange={setChangingTerms}
-          onChanged={() => setSelectedIds(new Set())}
+          onChanged={() => select(new Set())}
         />
       )}
       <InviteDialog
-        people={selected}
+        people={selectable}
         open={inviting}
         onOpenChange={setInviting}
-        onInvited={() => setSelectedIds(new Set())}
+        onInvited={() => select(new Set())}
       />
     </>
   );
@@ -212,4 +222,35 @@ export function EmployeeDirectory() {
       />
     );
   }
+}
+
+/** Nobody selected, for a selection that belongs to another filter. */
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** Whether a person's current department passes the filter; ids are lowercase and the URL's may not be. */
+function matchesDepartment(
+  filterDepartmentId: string | undefined,
+  employeeDepartmentId: string | null | undefined,
+): boolean {
+  return (
+    filterDepartmentId === undefined ||
+    employeeDepartmentId?.toLowerCase() === filterDepartmentId.toLowerCase()
+  );
+}
+
+/** The table's checkboxes: admins only, and nobody can be picked while another filter's rows show. */
+function employeeSelection(
+  isAdmin: boolean,
+  selectable: EmployeeRow[],
+  select: (ids: ReadonlySet<string>) => void,
+  disabled: boolean,
+) {
+  if (!isAdmin) return undefined;
+  return {
+    // The people still there, so removing the last one ends the selection.
+    selectedIds: new Set(selectable.map(({ id }) => id)),
+    onChange: select,
+    rowLabel: ({ firstName, lastName }: EmployeeRow) => `${firstName} ${lastName}`,
+    disabled,
+  };
 }

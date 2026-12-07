@@ -10,6 +10,8 @@ export interface Employee {
   jobTitle: string | null;
   /** Where they work now, or null. */
   locationId: string | null;
+  /** The department they are in now, or null. */
+  departmentId: string | null;
   /** The file holding their avatar, or null. */
   avatarFileId: string | null;
   createdAt: Date;

@@ -1,7 +1,7 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
 import { formatCalendarDate } from "@broccoli/web-sdk/format";
-import type { DataTableColumn } from "@broccoli/web-sdk/ui";
+import { type DataTableColumn, cn } from "@broccoli/web-sdk/ui";
 
 import {
   EmployeeColumns_EmployeeFragmentDoc,
@@ -12,6 +12,7 @@ import { SignInCell } from "@/features/invites";
 import { t } from "@/i18n";
 
 import { CustomFieldPersonName } from "./CustomFieldPersonName";
+import { type DepartmentColour } from "./departmentColour";
 import { customRecordFields } from "./EmployeePanel/customFieldDescription";
 import type { PeopleSortKey } from "./employeeListSearch";
 import { EmployeeNameCell } from "./EmployeeNameCell";
@@ -19,46 +20,78 @@ import { EmployeeNameCell } from "./EmployeeNameCell";
 /** A row of the employee table: the fields of the `EmployeeColumns_employee` fragment. */
 export type EmployeeRow = EmployeeColumns_EmployeeFragment;
 
-export const EMPLOYEE_COLUMNS: DataTableColumn<EmployeeRow, PeopleSortKey>[] = [
-  {
-    id: "name",
-    header: t("people.column.name"),
-    sortKey: "name",
-    className: "w-40 min-w-40 max-w-40 md:w-[220px] md:min-w-[220px] md:max-w-[220px]",
-    cell: (employee) => <EmployeeNameCell employee={employee} />,
-  },
-  {
-    id: "email",
-    header: t("people.column.email"),
-    sortKey: "email",
-    className: "min-w-48 max-w-[280px]",
-    cell: ({ email }) => (
-      <a
-        href={`mailto:${email}`}
-        className="block truncate text-muted-foreground hover:text-foreground hover:underline"
-      >
-        {email}
-      </a>
-    ),
-  },
-  {
-    id: "jobTitle",
-    header: t("people.column.jobTitle"),
-    className: "min-w-40 max-w-[240px] truncate",
-    cell: ({ jobTitle }) => jobTitle,
-  },
-  {
-    id: "startDate",
-    header: t("people.column.startDate"),
-    sortKey: "startDate",
-    cell: ({ startDate }) =>
-      startDate ? (
-        <span className="text-foreground/80 tabular-nums">{formatCalendarDate(startDate)}</span>
-      ) : (
-        <span className="text-muted-foreground">—</span>
+/**
+ * The directory's columns, built from every department's colour so a department's chip matches
+ * its filter.
+ */
+export function employeeColumns(
+  departmentColourById: ReadonlyMap<string, DepartmentColour>,
+): DataTableColumn<EmployeeRow, PeopleSortKey>[] {
+  return [
+    {
+      id: "name",
+      header: t("people.column.name"),
+      sortKey: "name",
+      className: "w-40 min-w-40 max-w-40 md:w-[220px] md:min-w-[220px] md:max-w-[220px]",
+      cell: (employee) => <EmployeeNameCell employee={employee} />,
+    },
+    {
+      id: "email",
+      header: t("people.column.email"),
+      sortKey: "email",
+      className: "min-w-48 max-w-[280px]",
+      cell: ({ email }) => (
+        <a
+          href={`mailto:${email}`}
+          className="block truncate text-muted-foreground hover:text-foreground hover:underline"
+        >
+          {email}
+        </a>
       ),
-  },
-];
+    },
+    {
+      id: "jobTitle",
+      header: t("people.column.jobTitle"),
+      className: "min-w-40 max-w-[240px] truncate",
+      cell: ({ jobTitle }) => jobTitle,
+    },
+    {
+      id: "department",
+      header: t("people.column.department"),
+      className: "min-w-36 max-w-[200px] truncate",
+      cell: ({ department }) =>
+        department ? (
+          <span
+            className={cn(
+              "inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[11px] font-medium",
+              departmentColourById.get(department.id) ?? UNCOLOURED_DEPARTMENT,
+            )}
+          >
+            {department.name}
+          </span>
+        ) : (
+          EMPTY_VALUE
+        ),
+    },
+    {
+      id: "manager",
+      header: t("people.column.manager"),
+      className: "min-w-36 max-w-[200px] truncate",
+      cell: ({ manager }) => (manager ? `${manager.firstName} ${manager.lastName}` : EMPTY_VALUE),
+    },
+    {
+      id: "startDate",
+      header: t("people.column.startDate"),
+      sortKey: "startDate",
+      cell: ({ startDate }) =>
+        startDate ? (
+          <span className="text-foreground/80 tabular-nums">{formatCalendarDate(startDate)}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
+  ];
+}
 
 /** Whether each person can sign in; only admins see it. */
 export const SIGN_IN_COLUMN: DataTableColumn<EmployeeRow, PeopleSortKey> = {
@@ -98,6 +131,9 @@ export function customFieldColumn(
 }
 
 const EMPTY_VALUE = <span className="text-muted-foreground">—</span>;
+
+/** A chip whose department is not in the loaded list yet, such as while departments load. */
+const UNCOLOURED_DEPARTMENT = "bg-muted text-muted-foreground";
 
 /**
  * Reads the table's fragment for the employees a query returned. Undefined while the

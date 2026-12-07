@@ -9,6 +9,10 @@ import { employees } from "./employeesTable";
 export interface DepartmentRepository {
   /** Every department with how many people are in it, by name ignoring case. */
   findAllWithPeopleCounts(): Promise<(Department & { peopleCount: number })[]>;
+  /** The departments among these ids that exist. */
+  findByIds(ids: readonly string[]): Promise<Department[]>;
+  /** The department, held until the caller commits so nobody deletes it meanwhile; null when there is none. */
+  findAndHold(id: string): Promise<Department | null>;
   /** Throws `DepartmentNameTakenError` when another department has the name. */
   insert(name: string): Promise<Department>;
   /** Writes the changes given; throws `DepartmentNameTakenError` like `insert`. */
@@ -34,6 +38,21 @@ export function departmentRepository(db: Orm | Tx): DepartmentRepository {
         .leftJoin(employees, eq(employees.departmentId, departments.id))
         .groupBy(departments.id)
         .orderBy(asc(sql`lower(${departments.name})`), asc(departments.id)),
+
+    findByIds: (ids) =>
+      orm()
+        .select(DEPARTMENT)
+        .from(departments)
+        .where(sql`${departments.id} = any(${sql.param([...ids])}::uuid[])`),
+
+    findAndHold: async (id) => {
+      const [department] = await orm()
+        .select(DEPARTMENT)
+        .from(departments)
+        .where(eq(departments.id, id))
+        .for("share");
+      return department ?? null;
+    },
 
     insert: async (name) => {
       try {

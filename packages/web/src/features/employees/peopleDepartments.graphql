@@ -1,0 +1,6 @@
+query PeopleDepartments {
+  departments {
+    id
+    name
+  }
+}

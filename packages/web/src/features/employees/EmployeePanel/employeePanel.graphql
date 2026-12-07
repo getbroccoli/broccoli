@@ -95,6 +95,9 @@ fragment EmployeePanel_employee on Employee {
   location {
     ...LocationName @unmask
   }
+  department {
+    ...DepartmentName @unmask
+  }
   avatarUrl
   permissionProfiles
   canActAs

@@ -241,6 +241,7 @@ const saved: EmployeeValues = {
   email: "avery@example.com",
   jobTitle: null,
   location: null,
+  department: null,
   manager: null,
   startDate: null,
   permissionProfiles: null,

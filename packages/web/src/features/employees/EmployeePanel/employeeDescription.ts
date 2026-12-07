@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 import { type CustomField, customRecordFields } from "./customFieldDescription";
 import type { EmployeeFieldKey } from "./employeeDraft";
 import { employeeChangeSentence } from "./employeeHistoryText";
+import { DepartmentPicker } from "../DepartmentPicker";
 import { EmployeePicker } from "../EmployeePicker";
 import { LocationPicker } from "../LocationPicker";
 import { PermissionProfilePicker } from "./PermissionProfilePicker";
@@ -35,6 +36,14 @@ export const EMPLOYEE_DESCRIPTION = {
       section: t("people.panel.section.job"),
       editor: LocationPicker,
       // History shows the location's name stored with the id; the panel looks the id up itself.
+      format: (id) => id,
+    },
+    {
+      key: "department",
+      label: t("people.panel.field.department"),
+      section: t("people.panel.section.job"),
+      editor: DepartmentPicker,
+      // History shows the department's name stored with the id; the panel looks the id up itself.
       format: (id) => id,
     },
     {

@@ -7,6 +7,7 @@ export const EMPLOYEE_FIELD_KEYS = [
   "email",
   "jobTitle",
   "location",
+  "department",
   "manager",
   "startDate",
   "permissionProfiles",
@@ -85,8 +86,12 @@ export function valueJsonOf(type: CustomFieldType, text: string | null | undefin
 }
 
 function inputKey(key: UpdatedFieldKey): keyof EmployeeUpdateInput {
-  return key === "manager" || key === "location" ? INPUT_KEYS[key] : key;
+  return key === "manager" || key === "location" || key === "department" ? INPUT_KEYS[key] : key;
 }
 
 /** The input name of each field the panel holds by id. */
-export const INPUT_KEYS = { manager: "managerId", location: "locationId" } as const;
+export const INPUT_KEYS = {
+  manager: "managerId",
+  location: "locationId",
+  department: "departmentId",
+} as const;

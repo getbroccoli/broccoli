@@ -146,6 +146,7 @@ interface DataTableProps<Row, SortKey extends string> {
 
 // @public
 interface DataTableSelection<Row> {
+    disabled?: boolean;
     // (undocumented)
     onChange: (selectedIds: ReadonlySet<string>) => void;
     rowLabel: (row: Row) => string;
