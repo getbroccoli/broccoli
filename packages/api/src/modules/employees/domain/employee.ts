@@ -29,7 +29,7 @@ export interface NewEmployeeInput {
 
 export type NewEmployee = Omit<
   Employee,
-  "id" | "avatarFileId" | "createdAt" | "userId" | "locationId"
+  "id" | "avatarFileId" | "createdAt" | "userId" | "locationId" | "departmentId"
 > & {
   /** First working day: the start of their first employment. */
   startDate: CalendarDate | null;
@@ -46,19 +46,23 @@ export interface EmployeeUpdateInput {
   managerId?: string | null;
   /** Their location's id; null for none. */
   locationId?: string | null;
+  /** Their department's id; null for none. */
+  departmentId?: string | null;
   /** Why the change is made, kept on its history line. */
   changeReason?: string | null;
   /** Custom field values to set, each null to empty it; null or absent changes none. */
   fields?: readonly { fieldId: string; valueJson?: unknown }[] | null;
 }
 
-/** A validated update: the fields to change, normalised, the manager, the location and the reason for its history line. */
+/** A validated update: the fields to change, normalised, the manager, the location, the department and the reason for its history line. */
 export interface EmployeeUpdate {
   changes: Partial<NewEmployee>;
   /** Absent: unchanged; null: no manager. Not checked to be an employee yet. */
   managerId?: string | null;
   /** Absent: unchanged; null: no location. Not checked to be a location yet. */
   locationId?: string | null;
+  /** Absent: unchanged; null: no department. Not checked to be a department yet. */
+  departmentId?: string | null;
   reason: string | null;
 }
 
@@ -100,6 +104,7 @@ const newEmployeeSchema = z.object({
 const employeeUpdateSchema = newEmployeeSchema.partial().extend({
   managerId: z.string().nullish(),
   locationId: z.string().nullish(),
+  departmentId: z.string().nullish(),
   changeReason: changeReasonSchema,
 });
 
@@ -124,12 +129,13 @@ export function parseEmployeeUpdate(input: EmployeeUpdateInput): EmployeeUpdate 
       ),
     );
   }
-  const { changeReason: reason, managerId, locationId, ...changes } = result.data;
+  const { changeReason: reason, managerId, locationId, departmentId, ...changes } = result.data;
   return {
     changes,
     reason,
     ...(managerId !== undefined && { managerId }),
     ...(locationId !== undefined && { locationId }),
+    ...(departmentId !== undefined && { departmentId }),
   };
 }
 

@@ -48,8 +48,8 @@ const allColumns = getTableColumns(employees);
 
 /**
  * The columns employee reads select: every one but the custom field values, which only custom
- * fields read, and the department, which only department counts read.
+ * fields read.
  */
 export const EMPLOYEE_COLUMNS = Object.fromEntries(
-  Object.entries(allColumns).filter(([name]) => name !== "fields" && name !== "departmentId"),
-) as Omit<typeof allColumns, "fields" | "departmentId">;
+  Object.entries(allColumns).filter(([name]) => name !== "fields"),
+) as Omit<typeof allColumns, "fields">;

@@ -37,6 +37,8 @@ export interface EmployeeListArgs extends ListArgs<EmployeeOrderField> {
   /** `fields`: custom field filters, every one of which must match. */
   filter?: {
     search?: string | null;
+    /** The department whose people to list; an id that is no uuid lists nobody. */
+    departmentId?: string | null;
     fields?: readonly CustomFieldFilterInput[] | null;
   } | null;
 }
@@ -95,6 +97,8 @@ export function createEmployeeReadService({
     async listEmployees(ctx, { filter, ...listArgs }) {
       const scope = await ctx.recordScope("employee", "read");
       const search = parseSearch(filter?.search);
+      const askedDepartmentId = filter?.departmentId ?? null;
+      const departmentId = askedDepartmentId === null ? undefined : parseUuid(askedDepartmentId);
       const custom = await customQuery(filter?.fields ?? [], listArgs.orderBy?.customFieldId, {
         sorted: listArgs.orderBy?.field === "CUSTOM_FIELD",
         readable: async () =>
@@ -103,7 +107,7 @@ export function createEmployeeReadService({
       return paginate(listArgs, {
         order: DEFAULT_ORDER,
         keysetValues: employeeSortValues(custom.sortField),
-        fetch: (query) => employees.findPage({ ...query, search, scope, ...custom }),
+        fetch: (query) => employees.findPage({ ...query, search, scope, departmentId, ...custom }),
       });
     },
     async readEmployees(ctx, employeeIds) {

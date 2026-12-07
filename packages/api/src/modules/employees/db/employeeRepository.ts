@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 
 import {
   afterKeyset,
-  containsPattern,
   isUniqueViolation,
   type Orm,
   ormOf,
@@ -11,18 +10,23 @@ import {
   type Tx,
 } from "@broccoli/sdk/db";
 import type { CalendarDate } from "@broccoli/sdk/dates";
-import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
+import { inRecordScope } from "@broccoli/sdk/security";
 import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { Employee } from "@broccoli/sdk/employees";
 
 import { user } from "../../../core/auth";
 import { createFileStorageService } from "../../../core/files";
-import type { KeysetQuery, KeysetRow } from "@broccoli/sdk/db";
+import type { KeysetRow } from "@broccoli/sdk/db";
 import type { RasterImage } from "../../../utils";
-import { EmailTakenError, type EmployeeOrderField, type NewEmployee } from "../domain";
+import { EmailTakenError, type NewEmployee } from "../domain";
 import { EMPLOYEE_COLUMNS, employees } from "./employeesTable";
 import { employmentRepository } from "./employmentRepository";
-import { customFieldCondition, type EmployeeCustomQuery } from "./employeeCustomFieldQuery";
+import { customFieldCondition } from "./employeeCustomFieldQuery";
+import {
+  employeeDepartmentCondition,
+  type EmployeePageQuery,
+  employeeSearchCondition,
+} from "./employeePageQuery";
 import { keysetColumns } from "./employeeOrder";
 import { termsRepository } from "./termsRepository";
 
@@ -85,14 +89,6 @@ export interface EmployeeRepository {
 }
 
 const EMAIL_UNIQUE_CONSTRAINT = "employees_email_unique";
-
-export interface EmployeePageQuery
-  extends KeysetQuery<EmployeeOrderField, unknown[]>, Partial<EmployeeCustomQuery> {
-  /** Trimmed and non-blank, or null for no filter. */
-  search: string | null;
-  /** The employees the caller may read; `inRecordScope` refuses "none". */
-  scope: RecordScope;
-}
 
 /** A demo employee to insert, with the avatar to store for them. */
 export interface NewDemoEmployee {
@@ -284,6 +280,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       after,
       limit,
       search,
+      departmentId,
       scope,
       conditions = [],
       sortField = null,
@@ -301,7 +298,8 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
           sql.join(
             [
               inRecordScope(scope, employees.id),
-              ...(search ? [matches(search)] : []),
+              ...(search ? [employeeSearchCondition(search)] : []),
+              ...employeeDepartmentCondition(departmentId),
               ...conditions.map(customFieldCondition),
               ...(after ? [afterKeyset(columns, after.slice(prefix.length))] : []),
             ],
@@ -326,26 +324,17 @@ const INSERT_BATCH_SIZE = 1_000;
 
 /** A new employee as stored, with the columns only the module itself sets. */
 type EmployeeRow = NewEmployee &
-  Partial<Pick<Employee, "avatarFileId" | "userId" | "locationId">> & {
+  Partial<Pick<Employee, "avatarFileId" | "userId" | "locationId" | "departmentId">> & {
     isDemo?: boolean;
-    departmentId?: string | null;
   };
 
 /** The fields an update changes on the employee's own row; the start date is on their employments. */
 type EmployeeFields = Omit<NewEmployee, "startDate"> &
-  Pick<Employee, "locationId"> & { fields: CustomFieldValues };
+  Pick<Employee, "locationId" | "departmentId"> & { fields: CustomFieldValues };
 
 async function exists(orm: ReturnType<typeof ormOf>, condition: SQL | undefined): Promise<boolean> {
   const rows = await orm.select({ id: employees.id }).from(employees).where(condition).limit(1);
   return rows.length > 0;
-}
-
-function matches(search: string): SQL {
-  const pattern = containsPattern(search);
-  return or(
-    ilike(sql`${employees.firstName} || ' ' || ${employees.lastName}`, pattern),
-    ilike(employees.email, pattern),
-  )!;
 }
 
 /**
