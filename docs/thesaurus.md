@@ -8,6 +8,7 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **User**: a person who can sign in (Better Auth's `user` table).
 - **Permission profile**: a named set of what a user may do, shown as "Permissions". Everyone has `EMPLOYEE`; a user may also have `ADMIN` or a module profile, and the owner has `OWNER`. Not "role", which sounds like a job, nor "access level". See [permissions](permissions.md).
 - **Module profile**: a permission profile a module declares, keyed `<module id>.<NAME>` (`acme.example.COORDINATOR`), with a label and description admins see where they give it; it grants only on the module's own objects. Its opposite is a built-in profile.
+- **Custom profile**: a permission profile an admin creates in Settings › Permissions, stored in the database under a key `custom.<id>` with its label, description and grants; it gives only what its editor saves, never operations, and takes effect for whoever holds it. Its opposite is a built-in profile, and unlike a module profile it comes from the workspace, not the build. See [permissions](permissions.md#custom-profiles).
 - **Module package**: one file carrying a module's manifest, its built server and web code and its migrations, named by its digest, the SHA-256 of its bytes. Broccoli can run a module package it is given without a new image.
 - **Build**: a release of Broccoli plus the exact module packages it runs, each by its digest.
 - **Release**: one version of Broccoli's own code, as live runs it; a new sandbox runs live's release.
