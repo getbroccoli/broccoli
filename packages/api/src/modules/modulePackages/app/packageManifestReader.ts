@@ -5,7 +5,7 @@ import { MAX_PACKAGE_BYTES, type ModulePackageRefusal, type PackageManifest } fr
 /** What the worker answers: the package's manifest, or why it cannot be read. */
 type Refusal = { refusal: ModulePackageRefusal };
 type ManifestResult = { manifest: PackageManifest };
-type MeasuredPlan = { encodedBytes: number } | { legacy: true };
+type MeasuredPlan = { unpackedBytes: number } & ({ encodedBytes: number } | { legacy: true });
 export type ManifestReading = ManifestResult | Refusal;
 export type PlanReading = MeasuredPlan | Refusal;
 export type ArchiveInspection = { bytes: Uint8Array; expectedDigest?: string };

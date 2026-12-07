@@ -32,6 +32,7 @@ it.each(["declared", "none"] as const)(
     expect(plan).toHaveLength(1);
     expect(await measurePackageMigrationPlan(pkg.bytes, pkg.digest)).toEqual({
       encodedBytes: Buffer.byteLength(JSON.stringify(plan![0]), "utf8"),
+      unpackedBytes: gunzipSync(pkg.bytes).byteLength,
     });
   },
 );
@@ -39,7 +40,10 @@ it.each(["declared", "none"] as const)(
 it("recognizes legacy metadata only in a valid archive matching the selected digest", async () => {
   const legacy = migrationPackage("acme.example", "legacy");
   const incomplete = migrationPackage("acme.example", "missing SQL");
-  expect(await measurePackageMigrationPlan(legacy.bytes, legacy.digest)).toEqual({ legacy: true });
+  expect(await measurePackageMigrationPlan(legacy.bytes, legacy.digest)).toEqual({
+    legacy: true,
+    unpackedBytes: gunzipSync(legacy.bytes).byteLength,
+  });
   expect(await measurePackageMigrationPlan(incomplete.bytes, incomplete.digest)).toEqual({
     refusal: "MANIFEST_INVALID",
   });

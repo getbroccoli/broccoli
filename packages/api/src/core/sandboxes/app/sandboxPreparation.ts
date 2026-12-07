@@ -3,7 +3,8 @@ import type { Logger } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { SecretBox } from "@broccoli/sdk/module";
 
-import { sandboxRepository } from "../db";
+import { sandboxRepository, type StoredSandboxRun } from "../db";
+import type { PackageBudgetRefusal, RunMigrations } from "../domain";
 import type { ModulePackageCatalog, PrepareLauncher, SandboxDatabases } from "../ports";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, readSandboxSecrets, sealSandboxSecrets } from "./sandboxSecrets";
@@ -56,24 +57,34 @@ export function createSandboxPreparation(
   };
 }
 
-type PreparationOutcome = "PREPARED" | "FAILED" | "PLAN_TOO_LARGE";
+type PreparationOutcome = "PREPARED" | "FAILED" | PackageBudgetRefusal;
 
 async function prepare(dependencies: PreparationDependencies, runId: string): Promise<void> {
   const { orm, transact, packages, migrationPlanSizeLimit, logger } = dependencies;
   const attempt = await beginPreparation(transact, runId);
   if (!attempt) return;
-  const { generation, digests } = attempt;
+  const { generation, build } = attempt;
   let outcome: PreparationOutcome | null = "FAILED";
+  let declared = false;
   try {
-    const overLimit =
-      digests.length > 0 &&
-      (await packages.migrationPlanExceedsLimit(orm, digests, migrationPlanSizeLimit));
-    outcome = overLimit ? "PLAN_TOO_LARGE" : await prepareDatabase(dependencies, runId, generation);
+    const inspection = generation
+      ? await packages.inspectFreshBuild(orm, build, {
+          migrationPlanSizeLimit,
+          stillCurrent: async () =>
+            ownsPreparation(await sandboxRepository(orm).findRun(runId), generation),
+        })
+      : "BROWSABLE";
+    if (inspection === "SUPERSEDED") return;
+    declared = inspection === "DECLARED";
+    outcome =
+      inspection === "PLAN_TOO_LARGE" || inspection === "ARCHIVES_TOO_LARGE"
+        ? inspection
+        : await prepareDatabase(dependencies, runId, generation);
   } catch (error) {
     // A SQLSTATE or system code only; a message can name the sandbox server.
     logger.warn({ runId, code: errorCode(error) }, "Sandbox prepare failed");
   }
-  if (outcome) await finishPreparation(dependencies, runId, generation, outcome);
+  if (outcome) await finishPreparation(dependencies, runId, generation, { outcome, declared });
 }
 
 function beginPreparation(transact: Transact, runId: string) {
@@ -89,8 +100,7 @@ function beginPreparation(transact: Transact, runId: string) {
         preparationGeneration: generation,
       });
     }
-    const { build } = current.current;
-    return { generation, digests: generation && build.releaseIdentity ? build.packages : [] };
+    return { generation, build: current.current.build };
   });
 }
 
@@ -164,7 +174,7 @@ async function finishPreparation(
   { transact, logger, clock, ending }: PreparationDependencies,
   runId: string,
   generation: string | null,
-  outcome: PreparationOutcome,
+  { outcome, declared }: { outcome: PreparationOutcome; declared: boolean },
 ) {
   const result = await transact(async (tx) => {
     const current = await lockPreparing(tx, runId);
@@ -174,30 +184,35 @@ async function finishPreparation(
         runId,
         reason: "FAILED",
         from: ["PREPARING"],
-        migrations:
-          outcome === "PLAN_TOO_LARGE"
-            ? { releaseStep: "START_FAILED", migrationPlanTooLarge: true }
-            : undefined,
+        migrations: budgetFailure(outcome),
       });
     }
     const { runs, sandbox } = current;
     if (!(await runs.moveRun(runId, ["PREPARING"], "RELEASING"))) return null;
     if (generation) {
       await runs.setPreparedAt(sandbox.id, clock());
-      await runs.setMigrationWitness(runId, {
-        formatVersion: 1,
-        state: "PREPARED",
-        preparationGeneration: generation,
-      });
+      await runs.setMigrationWitness(
+        runId,
+        declared
+          ? { formatVersion: 1, state: "PREPARED", preparationGeneration: generation }
+          : null,
+      );
     }
     return sandbox.id;
   });
   if (typeof result === "string") logger.info({ runId, sandboxId: result }, "Sandbox run prepared");
   else if (result) {
-    if (outcome === "PLAN_TOO_LARGE")
-      logger.warn({ runId }, "Sandbox migration plan exceeds its limit");
+    if (outcome === "PLAN_TOO_LARGE" || outcome === "ARCHIVES_TOO_LARGE")
+      logger.warn({ runId, outcome }, "Sandbox build exceeds its package budget");
     ending.logEnded([result]);
   }
+}
+
+function budgetFailure(outcome: PreparationOutcome): RunMigrations | undefined {
+  if (outcome === "PLAN_TOO_LARGE")
+    return { releaseStep: "START_FAILED", migrationPlanTooLarge: true };
+  if (outcome === "ARCHIVES_TOO_LARGE")
+    return { releaseStep: "START_FAILED", packageArchivesTooLarge: true };
 }
 
 async function lockPreparing(tx: Tx, runId: string) {
@@ -218,10 +233,19 @@ function isCurrentPreparation(
   generation: string | null,
 ): value is NonNullable<LockedPreparation> {
   if (!value) return false;
-  const witness = value.current.migrationWitness;
   return generation === null
     ? value.sandbox.preparedAt !== null
-    : witness?.state === "PREPARING" && witness.preparationGeneration === generation;
+    : ownsPreparation(value.current, generation);
+}
+
+function ownsPreparation(run: StoredSandboxRun | null, generation: string): boolean {
+  const witness = run?.migrationWitness;
+  return (
+    run?.state === "PREPARING" &&
+    run.endedAt === null &&
+    witness?.state === "PREPARING" &&
+    witness.preparationGeneration === generation
+  );
 }
 
 function errorCode(error: unknown): unknown {

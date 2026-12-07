@@ -20,15 +20,18 @@ function readArchive({
     return { refusal: "DIGEST_MISMATCH" };
   }
   let entries;
+  let unpackedBytes;
   try {
-    entries = readTarArchive(gunzipWithin(bytes, MAX_UNPACKED_BYTES));
+    const tar = gunzipWithin(bytes, MAX_UNPACKED_BYTES);
+    unpackedBytes = tar.length;
+    entries = readTarArchive(tar);
   } catch {
     return { refusal: "ARCHIVE_INVALID" };
   }
   try {
     return expectedDigest === undefined
       ? { manifest: parseManifest(entries) }
-      : measureMigrationPackage(entries);
+      : { ...measureMigrationPackage(entries), unpackedBytes };
   } catch {
     return { refusal: "MANIFEST_INVALID" };
   }

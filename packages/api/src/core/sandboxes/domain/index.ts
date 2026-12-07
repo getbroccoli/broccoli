@@ -16,7 +16,7 @@ export {
   SANDBOX_ACTIONS,
   SANDBOX_NOT_FOUND,
 } from "./sandboxAuthority";
-export { guidanceOf, reportedMigrations } from "./runMigrations";
+export { guidanceOf, PACKAGE_BUDGET_GUIDANCE, reportedMigrations } from "./runMigrations";
 export { SandboxSlotBusy } from "./sandboxSlotBusy";
 export {
   admitRequest,
@@ -112,7 +112,7 @@ export type { SandboxTicket } from "./sandboxTicket";
 export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
 export type { SandboxSlot, SitePolicy } from "../../sandboxSites";
 export type { SandboxAction, SandboxOwnership } from "./sandboxAuthority";
-export type { ReportedMigrations, RunMigrations } from "./runMigrations";
+export type { PackageBudgetRefusal, ReportedMigrations, RunMigrations } from "./runMigrations";
 export {
   migrationLaunchGeneration,
   migrationReceipt,

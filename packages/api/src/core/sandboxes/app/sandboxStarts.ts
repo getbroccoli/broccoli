@@ -9,12 +9,15 @@ import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/secu
 import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
   buildDigest,
+  PACKAGE_BUDGET_GUIDANCE,
+  requireSandboxAction,
   SANDBOX_NOT_FOUND,
   SLOT_NAMES,
   type SandboxRunState,
   type SandboxSlot,
   type StartingData,
 } from "../domain";
+import type { ModulePackageCatalog } from "../ports";
 import type { SandboxAccess } from "./sandboxAccess";
 import type { SandboxBuilds, SelectedBuild } from "./sandboxBuilds";
 import { requireReusableSandbox } from "./sandboxMigrationWitness";
@@ -65,6 +68,8 @@ interface StartsDependencies {
   ending: RunEnding;
   access: SandboxAccess;
   builds: SandboxBuilds;
+  packages: ModulePackageCatalog;
+  migrationPlanSizeLimit?: number;
   occupation: SlotOccupation;
   /** The slots this installation serves; a start in another is refused. */
   composedSlots: readonly SandboxSlot[];
@@ -137,8 +142,18 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     },
 
     async reset(ctx, { sandboxId }) {
-      const { slot } = await access.requireSandbox(ctx, sandboxId, "RESET");
+      const observed = await access.requireSandbox(ctx, sandboxId, "RESET");
+      const { slot } = observed;
       requireComposed(live.composedSlots, slot);
+      const [observedRun] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
+      const checked = await builds.stored(slot, observed.build, observedRun);
+      const inspection = await live.packages.inspectFreshBuild(orm, checked.build, {
+        migrationPlanSizeLimit: live.migrationPlanSizeLimit,
+      });
+      if (inspection === "PLAN_TOO_LARGE" || inspection === "ARCHIVES_TOO_LARGE") {
+        throw new ApplicationError("CONFLICT", PACKAGE_BUDGET_GUIDANCE[inspection]);
+      }
+
       const { run, ended } = await occupation.inserting(slot, () =>
         transact(async (tx) => {
           const runs = sandboxRepository(tx);
@@ -146,9 +161,24 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
           const sandbox = await runs.lock(sandboxId);
           if (!sandbox) throw notFound();
           const [tested] = await runs.findCurrentRuns([sandboxId]);
+          const current = tested?.endedAt === null ? tested : null;
+          requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "RESET");
           const selected = await builds.stored(sandbox.slot, sandbox.build, tested);
+          if (
+            tested?.id !== observedRun?.id ||
+            tested?.endedAt?.getTime() !== observedRun?.endedAt?.getTime() ||
+            tested?.credentialHash !== observedRun?.credentialHash ||
+            tested?.migrationWitness?.preparationGeneration !==
+              observedRun?.migrationWitness?.preparationGeneration ||
+            sandbox.preparedAt?.getTime() !== observed.preparedAt?.getTime() ||
+            buildDigest(selected.build) !== buildDigest(checked.build)
+          ) {
+            throw new ApplicationError(
+              "CONFLICT",
+              "The sandbox changed. Review it before resetting.",
+            );
+          }
           const next = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
-          const current = await runs.findLiveRun(sandboxId);
           const reset = current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
           // Committed with the new run, so its prepare drops and recreates the database.
           await runs.clearPreparedAt(sandboxId);

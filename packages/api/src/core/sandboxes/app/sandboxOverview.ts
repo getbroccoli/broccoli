@@ -177,9 +177,10 @@ export async function statusesOf(
           endReason: run.endReason,
           startedAt: run.startedAt,
           endedAt: run.endedAt,
-          migrations: run.migrations?.migrationPlanTooLarge
-            ? { releaseStep: run.migrations.releaseStep }
-            : run.migrations,
+          migrations:
+            run.migrations?.migrationPlanTooLarge || run.migrations?.packageArchivesTooLarge
+              ? { releaseStep: run.migrations.releaseStep }
+              : run.migrations,
           guidance:
             run.state === "READY" && !runBuildMatchesImage(build, releaseIdentity)
               ? RUN_IMAGE_CHANGED

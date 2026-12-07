@@ -55,7 +55,7 @@ export interface SandboxRepository {
   saveSecrets(sandboxId: string, secrets: string): Promise<void>;
   setPreparedAt(sandboxId: string, preparedAt: Date): Promise<void>;
   /** Called while holding the sandbox row lock. */
-  setMigrationWitness(runId: string, witness: MigrationWitness): Promise<void>;
+  setMigrationWitness(runId: string, witness: MigrationWitness | null): Promise<void>;
   /** Ends the run and clears its credential, unless it has ended; true when it ended now. */
   endRun(
     runId: string,
