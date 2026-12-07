@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
+
 import { todayInUtc } from "@broccoli/sdk/dates";
 import type { Orm } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import { type Grant, PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import type { Employee } from "@broccoli/sdk/employees";
 
 import { files } from "../../src/core/files";
+import { permissionProfiles } from "../../src/core/security";
 import { instanceRepository } from "../../src/core/instance/db";
 import type { AiSource, MailSource, SetupStep } from "../../src/core/instance/domain";
 import { hashSetupToken } from "../../src/core/instance/helpers";
@@ -60,6 +63,31 @@ export class TestSeed {
 
   user(options: Parameters<typeof seedUser>[1]): Promise<{ id: string; email: string }> {
     return seedUser(this.orm, options);
+  }
+
+  /** A stored custom permission profile, active and not built in, skipping the use cases. */
+  async permissionProfile({
+    label = "HR",
+    description = null,
+    grants = [],
+  }: {
+    label?: string;
+    description?: string | null;
+    grants?: Omit<Grant, "key">[];
+  } = {}): Promise<{ key: string }> {
+    const key = `custom.${randomUUID()}`;
+    const now = new Date();
+    await this.orm.insert(permissionProfiles).values({
+      key,
+      builtIn: false,
+      active: true,
+      label,
+      description,
+      added: grants.map((grant) => ({ ...grant, key: `custom.${randomUUID()}` })),
+      createdAt: now,
+      updatedAt: now,
+    });
+    return { key };
   }
 
   manager = (employeeId: string, managerId: string | null) =>

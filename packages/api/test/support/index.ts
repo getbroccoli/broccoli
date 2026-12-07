@@ -122,6 +122,7 @@ export {
   mailSettings,
   passwordResetEmail,
 } from "./services";
+export { permissionProfileService } from "./permissionProfileService";
 export type { EmployeeServices } from "./services";
 export type { ModuleTestParts } from "./moduleTestParts";
 export { systemService } from "./systemService";

@@ -33,6 +33,12 @@ it("refuses assigning the owner profile or an unknown profile", () => {
   }
 });
 
+it("gives ADMIN and OWNER the MANAGE_PERMISSIONS operation and not EMPLOYEE", () => {
+  expect(PERMISSION_PROFILES.ADMIN.operations).toContain("MANAGE_PERMISSIONS");
+  expect(PERMISSION_PROFILES.OWNER.operations).toContain("MANAGE_PERMISSIONS");
+  expect(PERMISSION_PROFILES.EMPLOYEE.operations).not.toContain("MANAGE_PERMISSIONS");
+});
+
 const moduleProfile = { builtIn: false, grants: [], operations: [] };
 const definitions = {
   ...PERMISSION_PROFILES,
