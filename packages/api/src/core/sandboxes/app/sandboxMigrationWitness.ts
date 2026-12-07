@@ -1,6 +1,7 @@
+import { ApplicationError } from "@broccoli/sdk";
 import type { Transact } from "@broccoli/sdk/db";
 
-import { sandboxRepository, type StoredSandboxRun } from "../db";
+import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
   migrationLaunchGeneration,
   MIGRATION_WITNESS_TTL_MS,
@@ -36,8 +37,11 @@ export async function claimRunWithWitness(
     if (!(await runs.lock(selected.sandboxId))) return null;
     const run = await runs.findRun(selected.id);
     if (!run) return null;
-    const firstClaimPending = run.migrationWitness?.state === "CLAIMED";
-    if (run.state === "RELEASING" && firstClaimPending) {
+    if (
+      run.state === "RELEASING" &&
+      run.migrationWitness?.state === "CLAIMED" &&
+      firstHandoverUncertain(run)
+    ) {
       // The first claim may already have reached the sandbox database.
       const ended = await ending.endIn(tx, {
         runId: run.id,
@@ -50,14 +54,43 @@ export async function claimRunWithWitness(
     const witness = claimMigrationWitness(run, hash, clock());
     const claimed = await runs.claimRun(run.id, hash, {
       exact,
-      // A READY legacy run completed its initial handover without a migration receipt.
-      witness: run.state === "READY" && firstClaimPending ? null : witness,
+      witness: witness ?? (run.state === "READY" ? witnessAfterReady(run) : undefined),
     });
     if (claimed && exact) tx.publish("sandboxes.run_claimed", { runId: run.id, slot: run.slot });
     return { ended: null, claimed: claimed && { ...claimed, witness } };
   });
   if (result?.ended) ending.logEnded([result.ended]);
   return result?.claimed ?? null;
+}
+
+/** A claimed first handover may already have changed the prepared database. */
+export function requireReusableSandbox(sandbox: StoredSandbox, run?: StoredSandboxRun | null) {
+  if (sandbox.preparedAt && run && firstHandoverUncertain(run)) {
+    throw new ApplicationError(
+      "CONFLICT",
+      "This sandbox did not finish its first package startup. Reset it before starting or updating it again.",
+    );
+  }
+}
+
+/** A genuine READY survives credential rotation and termination without attesting a new claim. */
+export function witnessAfterReady(run: StoredSandboxRun) {
+  const witness = run.migrationWitness;
+  if (witness?.state === "CLAIMED" || witness?.state === "ACKNOWLEDGED") {
+    return { ...witness, reachedReady: true as const };
+  }
+}
+
+function firstHandoverUncertain(run: StoredSandboxRun): boolean {
+  const witness = run.migrationWitness;
+  return (
+    (witness?.state === "CLAIMED" || witness?.state === "ACKNOWLEDGED") &&
+    !witness.reachedReady &&
+    run.state !== "READY" &&
+    // Older runs may retain the image attested only by READY before the marker was added.
+    (run.attestedReleaseIdentity === null ||
+      run.attestedReleaseIdentity !== run.build.releaseIdentity)
+  );
 }
 
 export function hasCurrentMigrationWitness(run: StoredSandboxRun): boolean {

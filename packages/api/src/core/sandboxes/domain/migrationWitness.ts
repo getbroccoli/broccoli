@@ -24,8 +24,10 @@ export type MigrationReceipt = z.infer<typeof migrationReceipt>;
 
 export type MigrationWitness = { formatVersion: 1 } & (
   | { state: "PREPARING" | "PREPARED"; preparationGeneration: string }
-  | (MigrationClaim & { state: "CLAIMED"; expiresAt: number })
-  | (Omit<MigrationReceipt, "runId"> & { state: "ACKNOWLEDGED" })
+  | ({ reachedReady?: true } & (
+      | (MigrationClaim & { state: "CLAIMED"; expiresAt: number })
+      | (Omit<MigrationReceipt, "runId"> & { state: "ACKNOWLEDGED" })
+    ))
 );
 
 /** Binds evidence to the current credential without exposing its hash. */

@@ -20,7 +20,11 @@ import {
 } from "../domain";
 import type { ModulePackageCatalog, SandboxDatabases } from "../ports";
 import { runBuildMatchesImage } from "./sandboxBuilds";
-import { claimRunWithWitness, recordMigrationWitness } from "./sandboxMigrationWitness";
+import {
+  claimRunWithWitness,
+  recordMigrationWitness,
+  witnessAfterReady,
+} from "./sandboxMigrationWitness";
 import { createRunEnding } from "./sandboxRunEnding";
 import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 
@@ -229,7 +233,8 @@ export function createSlotControlService({
         const runs = sandboxRepository(tx);
         await runs.lock(sandboxId);
         // A replaced claim cannot report on the current run.
-        if ((await runs.findByCredential(hash))?.run.id !== runId) return false;
+        const current = (await runs.findByCredential(hash))?.run;
+        if (current?.id !== runId) return false;
         if (report.state === "READY") {
           const moved = await runs.moveRun(
             runId,
@@ -238,8 +243,11 @@ export function createSlotControlService({
             { releaseStep: "APPLIED", journals, differs },
             found.run.build.releaseIdentity,
           );
-          if (moved) tx.publish("sandboxes.run_ready", { runId, slot });
-          return moved;
+          if (!moved) return false;
+          const witness = witnessAfterReady(current);
+          if (witness) await runs.setMigrationWitness(runId, witness);
+          tx.publish("sandboxes.run_ready", { runId, slot });
+          return true;
         }
         return ending.endIn(tx, {
           runId,

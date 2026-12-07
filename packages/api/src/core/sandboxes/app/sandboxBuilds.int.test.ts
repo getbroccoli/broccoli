@@ -5,18 +5,27 @@ import { sql } from "drizzle-orm";
 import type { Orm } from "@broccoli/sdk/db";
 
 import {
+  claimFreshPackageRun,
   configuredCandidateAdmission,
   demoSandbox,
   expect,
   fileStorage,
   modulePackages,
+  sandboxRows,
   sandboxTest as test,
+  SYSTEM,
   type SandboxLive,
 } from "#test/support";
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- Use Example's test-only packager without a runtime dependency from the API to Example.
 import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
+import { sandboxDatabaseName } from "../domain";
+
+const image = "sha256:" + "1".repeat(64);
+const resetRequired = { code: "CONFLICT", message: expect.stringMatching(/\breset\b/i) as string };
+const startFailed = { state: "FAILED", failure: "START_FAILED" } as const;
+const marker = "select to_regclass('reset_marker') as marker";
 
 let example: { bytes: Buffer; digest: string };
 let nextExample: typeof example;
@@ -139,6 +148,94 @@ test("starts, updates, resets and restarts a demo build without checking candida
   await live.service.startStored(live.agent, { sandboxId });
   expect(live.admissionCalls).toBe(0);
 });
+
+test("update refuses to replace a fresh claim before first READY", async ({ live, orm }) => {
+  const { claim, service, control } = await claimFreshPackageRun(live, image);
+  const input = { sandboxId: claim.sandboxId, packageIds: [] };
+  const secrets = await control.readRunSecrets(SYSTEM, claim.credential);
+  const before = await snapshot(orm);
+  await expect(service.update(live.agent, input)).rejects.toMatchObject(resetRequired);
+  expect(await snapshot(orm)).toEqual(before);
+  expect(await control.readRunSecrets(SYSTEM, claim.credential)).toEqual(secrets);
+  expect(await sandboxRows(secrets!.databaseUrl, "select 1 as value")).toEqual([{ value: 1 }]);
+});
+
+test.for(["Stop", "failure", "failure after ACK"])(
+  "%s before first READY keeps the package database until an explicit Reset",
+  async (ending, { live, orm, databaseUrl }) => {
+    const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
+    const { sandboxId, credential } = claim;
+    const secrets = await control.readRunSecrets(SYSTEM, credential);
+    await sandboxRows(secrets!.databaseUrl, "create table reset_marker(id int)");
+    if (ending === "failure after ACK") {
+      expect(await control.acknowledgeMigration(SYSTEM, credential, receipt)).toBe(true);
+    }
+    if (ending === "Stop") await service.stop(live.owner, { sandboxId });
+    else expect(await control.reportRunState(SYSTEM, credential, startFailed)).toBe(true);
+    await service.endLogin(SYSTEM, sandboxId);
+    const occupant = ending === "Stop" ? await live.start() : undefined;
+    const name = sandboxDatabaseName(sandboxId);
+    const login = () =>
+      orm.execute(sql`select rolcanlogin from pg_roles where rolname=${name}`).then((r) => r.rows);
+    expect(await login()).toEqual([{ rolcanlogin: false }]);
+    const before = await snapshot(orm);
+    await expect
+      .soft(service.update(live.agent, { sandboxId, packageIds: [] }))
+      .rejects.toMatchObject(resetRequired);
+    await expect(
+      service.startStored(live.agent, {
+        sandboxId,
+        replaceRunId: occupant?.runId,
+        ...(ending === "failure" ? { packageIds: [] } : {}),
+      }),
+    ).rejects.toMatchObject(resetRequired);
+    expect(await snapshot(orm)).toEqual(before);
+
+    expect(await login()).toEqual([{ rolcanlogin: false }]);
+    // The test database administrator can inspect the fixture while the sandbox login is disabled.
+    const inspection = new URL(databaseUrl);
+    inspection.pathname = "/" + name;
+    expect(await sandboxRows(inspection.href, marker)).toEqual([{ marker: "reset_marker" }]);
+
+    if (occupant) await live.service.stop(live.owner, { sandboxId: occupant.sandboxId });
+    const next = await service.reset(live.agent, { sandboxId });
+    expect(next.runId).not.toBe(claim.id);
+    await service.prepareRun(SYSTEM, next.runId);
+    const fresh = await control.claim(SYSTEM, "AGENT", image);
+    expect(fresh).toMatchObject({ id: next.runId, build: claim.build });
+    expect(fresh!.migrationWitness?.preparationGeneration).toEqual(expect.any(String));
+    expect(fresh!.migrationWitness!.preparationGeneration).not.toBe(receipt.preparationGeneration);
+    const reopened = await control.readRunSecrets(SYSTEM, fresh!.credential);
+    expect(await sandboxRows(reopened!.databaseUrl, marker)).toEqual([{ marker: null }]);
+  },
+);
+
+test.for(["legacy", "acknowledged"])(
+  "a stored start keeps the %s package database after READY and exact reclaim",
+  async (kind, { live }) => {
+    const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
+    const { sandboxId, credential } = claim;
+    const secrets = await control.readRunSecrets(SYSTEM, credential);
+    await sandboxRows(secrets!.databaseUrl, "create table reset_marker(id int)");
+    if (kind === "acknowledged") {
+      expect(await control.acknowledgeMigration(SYSTEM, credential, receipt)).toBe(true);
+    }
+    expect(
+      await control.reportRunState(SYSTEM, credential, { state: "READY", releaseIdentity: image }),
+    ).toBe(true);
+    const reclaimed = await control.claim(SYSTEM, "AGENT", image);
+    expect(reclaimed?.id).toBe(claim.id);
+    expect(reclaimed!.credential).not.toBe(credential);
+    await service.stop(live.owner, { sandboxId });
+    const next = await service.startStored(live.agent, { sandboxId });
+    await service.prepareRun(SYSTEM, next.runId);
+    const restarted = await control.claim(SYSTEM, "AGENT", image);
+    expect(restarted?.id).toBe(next.runId);
+    expect(restarted!.migrationWitness).toBeUndefined();
+    const reused = await control.readRunSecrets(SYSTEM, restarted!.credential);
+    expect(await sandboxRows(reused!.databaseUrl, marker)).toEqual([{ marker: "reset_marker" }]);
+  },
+);
 
 test("a people build with a package requires the people slot's run sites", async ({
   live,

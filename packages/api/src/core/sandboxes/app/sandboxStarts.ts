@@ -17,6 +17,7 @@ import {
 } from "../domain";
 import type { SandboxAccess } from "./sandboxAccess";
 import type { SandboxBuilds, SelectedBuild } from "./sandboxBuilds";
+import { requireReusableSandbox } from "./sandboxMigrationWitness";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, sealSandboxSecrets } from "./sandboxSecrets";
 import type { SlotOccupation } from "./slotOccupation";
@@ -99,18 +100,14 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
       requireComposed(live.composedSlots, sandbox.slot);
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
-      const run = await occupation.occupy(ctx, slot, async (tx) => {
+      const run = await occupation.occupy(ctx, slot, async (tx, previous) => {
         // The build as it is under the lock, so a concurrent update is never undone.
         const runs = sandboxRepository(tx);
         const locked = await runs.find(sandboxId);
         if (!locked) throw notFound();
         const selected = packageIds
           ? await builds.resolve(tx, ctx, locked.slot, packageIds)
-          : await builds.stored(
-              locked.slot,
-              locked.build,
-              (await runs.findCurrentRuns([sandboxId]))[0],
-            );
+          : await builds.stored(locked.slot, locked.build, previous);
         const next = newRun(locked, selected, starterOf(ctx, locked), clock());
         await startRunIn(live, tx, next);
         return next;
@@ -121,15 +118,17 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     async update(ctx, { sandboxId, packageIds }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "UPDATE");
       const acted = await sandboxRepository(orm).findLiveRun(sandboxId);
-      if (!acted) throw notRunning();
       const { ended, run } = await transact(async (tx) => {
         const runs = sandboxRepository(tx);
-        await runs.lock(sandboxId);
+        const locked = await runs.lock(sandboxId);
+        const current = locked && (await runs.findLiveRun(sandboxId));
         // The run the caller acted on, still live and still its own.
-        if ((await runs.findLiveRun(sandboxId))?.id !== acted.id) throw notRunning();
+        if (!locked || current?.id !== acted?.id) throw notRunning();
+        requireReusableSandbox(locked, current ?? (await runs.findCurrentRuns([sandboxId]))[0]);
+        if (!current) throw notRunning();
         const selected = await builds.resolve(tx, ctx, sandbox.slot, packageIds);
         const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
-        const slotTaken = await ending.endIn(tx, { runId: acted.id, reason: "SLOT_TAKEN" });
+        const slotTaken = await ending.endIn(tx, { runId: current.id, reason: "SLOT_TAKEN" });
         await startRunIn(live, tx, run);
         return { ended: slotTaken, run };
       });
