@@ -66,14 +66,7 @@ export async function migrateFreshPrepared(
     }
     for (const journal of journals) {
       current = journal;
-      for (const { sql: statements } of journal.prepared) {
-        for (const statement of statements) {
-          await client.query(statement);
-          if (client.getTransactionStatus() !== "T") {
-            throw new Error("Fresh package migration left its transaction");
-          }
-        }
-      }
+      await submitFreshStatements(client, journal.prepared);
     }
     if ((await transactionId(client)) !== transaction) {
       throw new Error("Fresh package migration left its transaction");
@@ -81,11 +74,7 @@ export async function migrateFreshPrepared(
     // Record history only after the fixed plan has finished.
     for (const journal of journals) {
       current = journal;
-      const table = journalTable(journal.table);
-      for (const { hash, when } of journal.prepared) {
-        await db.execute(sql`insert into ${table} (hash, created_at) values (${hash}, ${when})`);
-      }
-      await checkFreshHistory(db, journal);
+      await recordFreshHistory(db, journal);
     }
     if (
       client.getTransactionStatus() !== "T" ||
@@ -109,23 +98,41 @@ export async function migrateFreshPrepared(
   }
 }
 
+async function submitFreshStatements(
+  client: pg.Client,
+  prepared: readonly PreparedMigration[],
+): Promise<void> {
+  for (const { sql: statements } of prepared) {
+    for (const statement of statements) {
+      await client.query(statement);
+      if (client.getTransactionStatus() !== "T") {
+        throw new Error("Fresh package migration left its transaction");
+      }
+    }
+  }
+}
+
 function journalTable(table: string) {
   return sql`${sql.identifier(MIGRATIONS_SCHEMA)}.${sql.identifier(table)}`;
 }
 
 async function transactionId(client: pg.Client): Promise<string> {
   const { rows } = await client.query<{ id: string }>(
-    "select pg_catalog.pg_current_xact_id()::text as id",
+    "select pg_catalog.pg_current_xact_id()::pg_catalog.text as id",
   );
   return rows[0]!.id;
 }
 
-async function checkFreshHistory(
+async function recordFreshHistory(
   db: NodePgDatabase,
   { moduleId, table, prepared }: FreshMigrationJournal,
 ): Promise<void> {
+  const name = journalTable(table);
+  for (const { hash, when } of prepared) {
+    await db.execute(sql`insert into ${name} (hash, created_at) values (${hash}, ${when})`);
+  }
   const { rows } = await db.execute<{ hash: string; time: string }>(sql`
-    select hash, created_at::text as time from ${journalTable(table)} order by created_at
+    select hash, created_at::pg_catalog.text as time from ${name} order by created_at
   `);
   if (
     rows.length !== prepared.length ||
