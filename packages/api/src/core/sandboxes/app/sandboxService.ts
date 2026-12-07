@@ -159,27 +159,20 @@ interface SandboxServiceDependencies {
   /** Asked before any build with module packages starts. */
   admission: CandidateAdmission;
   packages: ModulePackageCatalog;
+  /** A smaller handoff budget for small test fixtures. */
+  migrationPlanSizeLimit?: number;
   /** Now; tests pass their own. */
   clock?: () => Date;
 }
 
 export function createSandboxService(dependencies: SandboxServiceDependencies): SandboxService {
-  const { orm, transact, secretBox, jobs, logger, databases, packages } = dependencies;
+  const { orm, transact, secretBox, jobs, logger, packages } = dependencies;
   const runUrls = dependencies.runUrls ?? {};
   const runners = dependencies.runners ?? EVERY_SLOT;
   const clock = dependencies.clock ?? (() => new Date());
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
   const ending = createRunEnding({ transact, jobs, logger, clock });
-  const preparation = createSandboxPreparation({
-    transact,
-    secretBox,
-    databases,
-    prepareLauncher: dependencies.prepareLauncher,
-    logger,
-    clock,
-    ending,
-    sizeLimit,
-  });
+  const preparation = createSandboxPreparation({ ...dependencies, clock, ending, sizeLimit });
   const access = createSandboxAccess(orm);
   const builds = createSandboxBuilds(dependencies);
   const occupation = createSlotOccupation({ orm, transact, ending, access });

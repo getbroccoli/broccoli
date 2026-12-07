@@ -17,6 +17,8 @@ export interface ModulePackageCatalog {
   findByDigests(db: Orm | Tx, digests: readonly string[]): Promise<CatalogPackage[]>;
   /** The stored bytes of the package with `digest`, or null when none is stored. */
   readBytes(db: Orm | Tx, digest: string): Promise<Buffer | null>;
+  /** Whether the exact fresh build's declared plan exceeds the trusted handoff budget. */
+  migrationPlanExceedsLimit(db: Orm, digests: readonly string[], limit?: number): Promise<boolean>;
   /** The newest packages, one connection's when given, with who uploaded them. */
   listNewest(
     db: Orm | Tx,

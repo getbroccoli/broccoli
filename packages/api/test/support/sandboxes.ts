@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,6 +30,7 @@ import { createTestDatabase } from "./testDatabases";
 import { connectDatabase } from "../../src/core/db";
 import { seedAgentConnection } from "./seedAgentConnection";
 import { emptyEmployeeDirectory, SYSTEM } from "./testSecurityContext";
+import { migrationPackage } from "./migrationPackage";
 import { fileStorage } from "./statelessServices";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { connectAgent, registerAgentClient } from "./agentClient";
@@ -219,21 +220,22 @@ export async function nextSandboxRun(orm: Orm, runId: string) {
   return id;
 }
 
-async function storedCandidate(live: SandboxLive) {
+export async function storedCandidate(
+  live: SandboxLive,
+  candidate = migrationPackage("acme.example"),
+) {
   const { orm } = live.dependencies;
-  const version = "0.1.0";
-  const content = Buffer.from(`Example package fixture ${version}`);
-  const digest = `sha256:${createHash("sha256").update(content).digest("hex")}`;
+  const { version, bytes: content, digest, moduleId } = candidate;
   const fileId = await fileStorage.storeFile(orm, {
     content,
-    mimeType: "application/octet-stream",
+    mimeType: "application/gzip",
   });
   const id = randomUUID();
   await orm.insert(modulePackages).values({
     id,
     fileId,
     digest,
-    module: "acme.example",
+    module: moduleId,
     version,
     manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
     submittedBy: live.owner.user!.userId,

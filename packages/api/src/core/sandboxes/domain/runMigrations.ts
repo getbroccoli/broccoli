@@ -29,10 +29,17 @@ export const reportedMigrations = z.object({
 export type ReportedMigrations = z.infer<typeof reportedMigrations>;
 
 /** A run's `migrations`: the trusted outcome of its release step beside what the child reported. */
-export type RunMigrations = { releaseStep: "APPLIED" | SandboxRunFailure } & ReportedMigrations;
+export type RunMigrations = {
+  releaseStep: "APPLIED" | SandboxRunFailure;
+  /** Set by live when fresh preparation refused the declared plan before opening the database. */
+  migrationPlanTooLarge?: true;
+} & ReportedMigrations;
 
 /** What the caller should do after the release step, from its trusted outcome only. */
 export function guidanceOf(migrations: RunMigrations | null): string | null {
+  if (migrations?.migrationPlanTooLarge) {
+    return "The declared migration plan is too large. Reduce the migration SQL or select fewer module packages before starting again.";
+  }
   return migrations?.releaseStep === "APPLIED_MIGRATION_DIFFERS" ? RESET_GUIDANCE : null;
 }
 

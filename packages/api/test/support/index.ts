@@ -237,6 +237,7 @@ export { startServer, type RunningServer } from "../../src/core/server";
 export { assembleProfiles } from "../../src/core/security";
 export {
   claimFreshPackageRun,
+  storedCandidate,
   demoSandbox,
   nextSandboxRun,
   sandboxAgentTest,
@@ -267,6 +268,7 @@ export {
   type ModulePackageCatalog,
   type SlotControlService,
 } from "../../src/core/sandboxes";
+export { migrationPackage } from "./migrationPackage";
 export { sandboxRows } from "./sandboxRows";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";
@@ -276,5 +278,6 @@ export { createSecretBox } from "../../src/core/secrets";
 export {
   createModulePackageService,
   modulePackages,
+  prepareClaimedPackageMigrations,
   UploadLinkRefused,
 } from "../../src/modules/modulePackages";
