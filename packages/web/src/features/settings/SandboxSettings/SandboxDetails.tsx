@@ -88,9 +88,11 @@ export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: 
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium">
                   {entry.module} {entry.version}
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                    {t("sandboxes.panel.notOnLive")}
-                  </span>
+                  {live && !live.packages.some(({ digest }) => digest === entry.digest) && (
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      {t("sandboxes.panel.notOnLive")}
+                    </span>
+                  )}
                 </div>
                 <div className="text-[12.5px] text-muted-foreground [overflow-wrap:anywhere]">
                   {entry.digest}

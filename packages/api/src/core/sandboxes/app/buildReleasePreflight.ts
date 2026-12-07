@@ -20,4 +20,4 @@ export async function readReleasePreflight(
   }
 }
 
-const RELEASE_UNAVAILABLE = "This installation cannot release builds.";
+export const RELEASE_UNAVAILABLE = "This installation cannot release builds.";

@@ -196,6 +196,7 @@
       "src/modules/imports/domain",
       "src/core/processes/db",
       "src/core/processes/domain",
+      "src/core/sandboxes/db",
       "src/modules/slack/db",
       "src/core/tasks/db",
       "src/core/tasks/domain",
