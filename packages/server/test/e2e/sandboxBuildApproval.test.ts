@@ -168,17 +168,19 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
     baseBuildDigest: digest([]),
   });
   // Stage startup's persisted outcomes on the real approval retained after sandbox deletion.
-  for (const [phase, failure, refusal] of [
-    ["RELEASE_REFUSED", "BACKUP_SPACE", "BACKUP_SPACE"],
-    ["RELEASE_REFUSED", "LIVE_BUILD_CHANGED", "LIVE_BUILD_CHANGED"],
-    ["RELEASE_REFUSED", "unrecognised startup detail", null],
-    ["RELEASE_FAILED", "BACKUP_SPACE", null],
+  const activatedReleaseId = randomUUID();
+  for (const [phase, failure, refusal, activationOrder] of [
+    ["RELEASE_REFUSED", "BACKUP_SPACE", "BACKUP_SPACE", null],
+    ["RELEASE_REFUSED", "LIVE_BUILD_CHANGED", "LIVE_BUILD_CHANGED", null],
+    ["RELEASE_REFUSED", "unrecognised startup detail", null, null],
+    ["RELEASE_ACTIVATED", null, null, 1n],
+    ["RELEASE_FAILED", "BACKUP_SPACE", null, 1n],
   ] as const) {
-    const releaseId = randomUUID();
+    const releaseId = activationOrder === null ? randomUUID() : activatedReleaseId;
     await orm.execute(sql`
       update module_builds set release_id = ${releaseId}, phase = ${phase}, failure = ${failure},
         release_requested_by = approved_by, release_requested_at = approved_at,
-        activation_order = ${phase === "RELEASE_FAILED" ? 1n : null}
+        activation_order = ${activationOrder}
       where id = ${approved.id}
     `);
 

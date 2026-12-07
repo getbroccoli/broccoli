@@ -179,6 +179,11 @@ function ReleaseStatus({ release }: ReleaseStatusProps) {
           </p>
         </div>
       )}
+      {release.superseded && (
+        <p role="status" className="text-sm">
+          {t("sandboxes.releaseRequest.superseded")}
+        </p>
+      )}
       {(release.statusUnavailable || release.statusMissing || release.checking) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="status">

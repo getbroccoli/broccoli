@@ -1,6 +1,28 @@
 import { expect, it } from "vitest";
 
-import { isReadyRelease, slotHost } from "./sandboxText";
+import { isReadyRelease, selectReleaseAttempt, slotHost } from "./sandboxText";
+
+const packages = [
+  { module: "acme.first", version: "1.0", digest: "first-digest" },
+  { module: "acme.second", version: "1.0", digest: "second-digest" },
+];
+const build = { release: "1.0", releaseIdentity: "image-one", packages };
+const time = "2026-12-07T12:00:00Z";
+const attempt = {
+  id: "original-release",
+  phase: "RELEASED" as const,
+  refusal: null,
+  requestedBy: "Owner",
+  requestedAt: time,
+  releasedAt: time,
+  approval: {
+    id: "approval",
+    sandboxName: "Example",
+    approvedBy: "Owner",
+    approvedAt: time,
+    build,
+  },
+};
 
 it("shows the wildcard and port of a run site", () => {
   expect(slotHost("https://*.pages.dev:8443")).toBe("*.pages.dev:8443");
@@ -11,27 +33,6 @@ it("shows the host and port of a local slot", () => {
 });
 
 it("reloads only the active release with its exact live image and ordered packages", () => {
-  const packages = [
-    { module: "acme.first", version: "1.0", digest: "first-digest" },
-    { module: "acme.second", version: "1.0", digest: "second-digest" },
-  ];
-  const build = { release: "1.0", releaseIdentity: "image-one", packages };
-  const time = "2026-12-07T12:00:00Z";
-  const attempt = {
-    id: "original-release",
-    phase: "RELEASED" as const,
-    refusal: null,
-    requestedBy: "Owner",
-    requestedAt: time,
-    releasedAt: time,
-    approval: {
-      id: "approval",
-      sandboxName: "Example",
-      approvedBy: "Owner",
-      approvedAt: time,
-      build,
-    },
-  };
   const readback = { activeRelease: { id: attempt.id }, releaseAttempt: attempt, liveBuild: build };
 
   expect(isReadyRelease(readback, attempt)).toBe(true);
@@ -47,4 +48,20 @@ it("reloads only the active release with its exact live image and ordered packag
       attempt,
     ),
   ).toBe(false);
+});
+
+it("recognises the acknowledged attempt and reports a later attempt as superseding it", () => {
+  const submission = { attemptId: attempt.id, previousAttemptId: null };
+  const later = { ...attempt, id: "replacement-release" };
+
+  expect(selectReleaseAttempt(attempt, submission)).toEqual({ attempt, superseded: false });
+  expect(selectReleaseAttempt(later, submission)).toEqual({ attempt: null, superseded: true });
+});
+
+it("reconciles an ambiguous release only when the observed attempt differs from the previous one", () => {
+  const submission = { attemptId: null, previousAttemptId: attempt.id };
+  const later = { ...attempt, id: "replacement-release" };
+
+  expect(selectReleaseAttempt(attempt, submission)).toEqual({ attempt: null, superseded: false });
+  expect(selectReleaseAttempt(later, submission)).toEqual({ attempt: later, superseded: false });
 });

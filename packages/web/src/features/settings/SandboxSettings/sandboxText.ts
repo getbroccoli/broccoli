@@ -1,6 +1,6 @@
 import type {
   SandboxBuildReleaseAttemptFragment,
-  SandboxReleaseStatusQuery,
+  SandboxReleaseReadinessQuery,
   SandboxRunState,
   SandboxSlot,
 } from "@/__generated__/graphql";
@@ -95,7 +95,7 @@ export function formatReleaseTime(value: string) {
 
 /** Match the ready live build to the release the owner was watching. */
 export function isReadyRelease(
-  readback: Pick<SandboxReleaseStatusQuery["sandboxes"], "activeRelease" | "liveBuild"> | undefined,
+  readback: SandboxReleaseReadinessQuery["sandboxes"] | undefined,
   attempt: SandboxBuildReleaseAttemptFragment,
 ) {
   const live = readback?.liveBuild;
@@ -108,4 +108,16 @@ export function isReadyRelease(
     live.packages.length === build.packages.length &&
     live.packages.every(({ digest }, index) => digest === build.packages[index]?.digest),
   );
+}
+
+/** Match an acknowledged attempt exactly, or rule out the old attempt after response loss. */
+export function selectReleaseAttempt(
+  attempt: SandboxBuildReleaseAttemptFragment | null | undefined,
+  submission?: { attemptId: string | null; previousAttemptId: string | null } | null,
+) {
+  if (!attempt || attempt.id === submission?.previousAttemptId) {
+    return { attempt: null, superseded: false };
+  }
+  const superseded = submission?.attemptId != null && submission.attemptId !== attempt.id;
+  return { attempt: superseded ? null : attempt, superseded };
 }

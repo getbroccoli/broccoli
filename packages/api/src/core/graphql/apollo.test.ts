@@ -21,6 +21,24 @@ it("hands off the committed release once after sending the GraphQL response", as
   expect(http.stops).toEqual([{ request: release, completed: true }]);
 });
 
+it("completes the release response when the stop callback throws synchronously", async () => {
+  const http = await postMutation(
+    (context) => {
+      stopAfterReleaseResponse(context, release);
+      return true;
+    },
+    () => {
+      throw new Error("Stop failed");
+    },
+  );
+
+  const response = await http.response;
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ data: { handoff: true } });
+  await http.closed;
+  expect(http.stops).toEqual([{ request: release, completed: true }]);
+});
+
 it.each(["before", "after"] as const)(
   "hands off once when the client disconnects %s the resolver registers the release",
   async (timing) => {
@@ -55,7 +73,10 @@ it.each(["before", "after"] as const)(
   },
 );
 
-async function postMutation(handoff: (context: GraphqlContext) => boolean | Promise<boolean>) {
+async function postMutation(
+  handoff: (context: GraphqlContext) => boolean | Promise<boolean>,
+  onStop?: () => void,
+) {
   const app = express();
   const server = createServer(app);
   const closed = Promise.withResolvers<void>();
@@ -89,6 +110,7 @@ async function postMutation(handoff: (context: GraphqlContext) => boolean | Prom
     () => Promise.resolve("http://localhost"),
     (request: typeof release) => {
       stops.push({ request, completed });
+      onStop?.();
     },
   );
   onTestFinished(() => api.stop());

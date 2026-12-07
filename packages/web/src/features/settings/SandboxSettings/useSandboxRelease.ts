@@ -4,18 +4,22 @@ import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
 
 import {
   ReleaseSandboxBuildDocument,
+  SandboxReleaseReadinessDocument,
   SandboxReleaseStatusDocument,
   type SandboxBuildReleaseAttemptFragment,
-  type SandboxReleaseStatusQuery,
 } from "@/__generated__/graphql";
 
 import { rememberSandboxRelease } from "./cache";
-import { isReadyRelease } from "./sandboxText";
+import { isReadyRelease, selectReleaseAttempt } from "./sandboxText";
 
 const POLL_MS = 2_000;
 
-type Submission = { approvedBuildId: string; previousAttemptId: string | null };
-type Readback = SandboxReleaseStatusQuery["sandboxes"];
+type Submission = {
+  approvedBuildId: string;
+  attemptId: string | null;
+  previousAttemptId: string | null;
+  awaitingRestart: boolean;
+};
 
 export function useSandboxRelease(
   latest: SandboxBuildReleaseAttemptFragment | null | undefined,
@@ -28,8 +32,8 @@ export function useSandboxRelease(
       if (attempt) rememberSandboxRelease(cache, attempt);
     },
   });
-  const status = useReleaseReadback(latest, submitted);
-  useReleaseCompletion(status.confirmed, () =>
+  const { matched, ...status } = useReleaseReadback(latest, submitted);
+  useReleaseCompletion(matched, submitted?.awaitingRestart !== false, () =>
     refreshApprovals().then(() =>
       setSubmitted((current) => (current === submitted ? null : current)),
     ),
@@ -38,13 +42,17 @@ export function useSandboxRelease(
   const confirm = async (approvedBuildId: string, previousAttemptId: string | null) => {
     try {
       const result = await release({ variables: { input: { approvedBuildId } } });
-      if (!result?.attempt || isPending(result.attempt)) {
-        setSubmitted({ approvedBuildId, previousAttemptId: null });
-      }
+      const attempt = result?.attempt;
+      setSubmitted({
+        approvedBuildId,
+        attemptId: attempt?.id ?? null,
+        previousAttemptId: attempt ? null : previousAttemptId,
+        awaitingRestart: !attempt || isPending(attempt),
+      });
       return true;
     } catch (error) {
       if (error instanceof PayloadFailure) return false;
-      setSubmitted({ approvedBuildId, previousAttemptId });
+      setSubmitted({ approvedBuildId, attemptId: null, previousAttemptId, awaitingRestart: true });
       return true;
     }
   };
@@ -69,7 +77,7 @@ function useReleaseReadback(
     SandboxReleaseStatusDocument,
     approvedBuildId === null
       ? skipToken
-      : { variables: { approvedBuildId }, fetchPolicy: "network-only" },
+      : { variables: { approvedBuildId }, fetchPolicy: "no-cache" },
   );
   const readback = status.data?.sandboxes;
   const exact =
@@ -79,11 +87,11 @@ function useReleaseReadback(
       ? readback
       : undefined;
   const observed = exact?.releaseAttempt;
-  const fresh = observed && observed.id !== submitted?.previousAttemptId ? observed : null;
+  const { attempt: matched, superseded } = selectReleaseAttempt(observed, submitted);
   const attempt =
     exact && latest?.approval.id === approvedBuildId ? observed : (observed ?? latest);
   const checking = submitted !== null && !exact;
-  const statusMissing = submitted !== null && Boolean(exact) && !fresh;
+  const statusMissing = submitted !== null && Boolean(exact) && !matched && !superseded;
   const pending =
     isPending(attempt) || (latest?.approval.id !== approvedBuildId && isPending(latest));
   const polling = approvedBuildId !== null && (checking || pending || statusMissing);
@@ -102,25 +110,37 @@ function useReleaseReadback(
     statusUnavailable: approvedBuildId !== null && Boolean(status.error),
     statusMissing,
     checkStatus: () => void refetch().catch(() => undefined),
-    confirmed: fresh ? exact : undefined,
+    matched,
+    superseded,
   };
 }
 
 function useReleaseCompletion(
-  readback: Readback | undefined,
+  attempt: SandboxBuildReleaseAttemptFragment | null,
+  awaitingRestart: boolean,
   refreshApprovals: () => Promise<unknown>,
 ) {
   const completed = useRef<string | null>(null);
+  const checkReady = awaitingRestart && attempt?.phase === "RELEASED";
+  const { data, error, loading } = useQuery(
+    SandboxReleaseReadinessDocument,
+    checkReady ? { fetchPolicy: "no-cache" } : skipToken,
+  );
   useEffect(() => {
-    const attempt = readback?.releaseAttempt;
-    if (!attempt || isPending(attempt) || completed.current === attempt.id) return;
+    if (
+      !attempt ||
+      isPending(attempt) ||
+      completed.current === attempt.id ||
+      (checkReady && loading)
+    )
+      return;
     completed.current = attempt.id;
-    if (isReadyRelease(readback, attempt)) {
+    if (checkReady && !error && isReadyRelease(data?.sandboxes, attempt)) {
       window.location.reload();
     } else {
       void refreshApprovals().catch(() => undefined);
     }
-  }, [readback, refreshApprovals]);
+  }, [attempt, checkReady, data, error, loading, refreshApprovals]);
 }
 
 function isPending(

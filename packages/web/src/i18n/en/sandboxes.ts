@@ -132,6 +132,8 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.checking": "Checking whether live received the release request.",
   "sandboxes.releaseRequest.statusUnavailable": "Release status is temporarily unavailable.",
   "sandboxes.releaseRequest.statusMissing": "No new release request is visible for this approval.",
+  "sandboxes.releaseRequest.superseded":
+    "A newer release request replaced the one you were watching.",
   "sandboxes.releaseRequest.checkStatus": "Check release status",
   "sandboxes.confirm.cancel": "Cancel",
 } as const;
