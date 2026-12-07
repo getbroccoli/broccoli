@@ -9,16 +9,12 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { bigint, pgSchema, text } from "drizzle-orm/pg-core";
 import pg from "pg";
 
+import { type MigrationJournal, migratePrepared } from "./preparedMigrations";
+
 export const MIGRATION_LOCK_KEY = "broccoli.migrations";
 
 /** The schema drizzle keeps its journal tables in. */
 const MIGRATIONS_SCHEMA = "drizzle";
-
-/** A module's own migrations: the folder drizzle-kit writes them to and the journal table, in the `drizzle` schema, that records them. */
-export interface MigrationJournal {
-  folder: URL;
-  table: string;
-}
 
 /** The table, in the `drizzle` schema, that records core's own migrations. */
 export const CORE_JOURNAL_TABLE = "__drizzle_migrations";
@@ -43,6 +39,8 @@ export interface MigrationOptions {
    * live edits migrations in place before production.
    */
   checkLineage?: boolean;
+  /** For trusted sandbox preparation, check declared package journals before writing migrations. */
+  strictModuleJournals?: ReadonlySet<string>;
 }
 
 /** What `MigrationFailed` reports; core's journal has no `moduleId`. */
@@ -102,7 +100,7 @@ export const SANDBOX_JOURNAL: ModuleJournal = {
 
 /** Core's own: `packages/api/drizzle` from both `src/core/db` and `dist/core/db`. */
 const CORE_JOURNAL: MigrationJournal = {
-  folder: new URL("../../../drizzle", import.meta.url),
+  folder: new URL("../../../drizzle/", import.meta.url),
   table: CORE_JOURNAL_TABLE,
 };
 
@@ -138,6 +136,12 @@ export class MigrationRun {
       await this.#connected;
       await this.#client.query("select pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
       const db = drizzle({ client: this.#client });
+      if (options.strictModuleJournals) await requireInstalledModuleJournals(db, journals);
+      for (const owned of journals) {
+        if (options.strictModuleJournals?.has(owned.moduleId)) {
+          await checkRecordedLineage(db, owned, true);
+        }
+      }
       const counts: JournalCount[] = [];
       for (const owned of [{ moduleId: undefined, journal: CORE_JOURNAL }, ...journals]) {
         try {
@@ -161,6 +165,48 @@ export class MigrationRun {
   }
 }
 
+/** Checks journal ownership before trusted sandbox preparation writes migrations. */
+async function requireInstalledModuleJournals(
+  db: NodePgDatabase,
+  journals: readonly ModuleJournal[],
+) {
+  const owned = new Set([CORE_JOURNAL.table]);
+  for (const { moduleId, journal } of journals) {
+    const table = postgresName(journal.table);
+    if (owned.has(table)) {
+      throw new MigrationFailed({
+        journal: journal.table,
+        moduleId,
+        reason: "APPLIED_MIGRATION_DIFFERS",
+      });
+    }
+    owned.add(table);
+  }
+  // Time off can be absent from an image even when it ran earlier as a built-in.
+  owned.add("__time_off_migrations");
+  const { rows } = await db.execute<{ tablename: string }>(sql`
+    select tablename from pg_catalog.pg_tables where schemaname = ${MIGRATIONS_SCHEMA}
+  `);
+  const missing = rows.find(({ tablename }) => !owned.has(tablename));
+  if (missing) {
+    throw new MigrationFailed({
+      journal: missing.tablename,
+      moduleId: undefined,
+      reason: "APPLIED_MIGRATION_DIFFERS",
+    });
+  }
+}
+
+/** PostgreSQL truncates identifiers at 63 bytes, without splitting characters. */
+export function postgresName(table: string): string {
+  let name = "";
+  for (const character of table) {
+    if (Buffer.byteLength(name + character) > 63) break;
+    name += character;
+  }
+  return name;
+}
+
 /** A journal and its module; core's has none. */
 interface OwnedJournal {
   moduleId: string | undefined;
@@ -169,17 +215,22 @@ interface OwnedJournal {
 
 /** Applies one journal and checks it is complete; any error in between stops start, naming its module. */
 async function migrateJournal(
-  db: NodePgDatabase,
+  db: NodePgDatabase & { $client: pg.Client },
   owned: OwnedJournal,
   { checkLineage = false }: MigrationOptions,
 ): Promise<JournalCount> {
   try {
-    const folder = fileURLToPath(owned.journal.folder);
-    if (checkLineage) {
-      await checkRecordedLineage(db, folder, owned);
+    const { journal } = owned;
+    if (checkLineage) await checkRecordedLineage(db, owned);
+    if (journal.prepared) {
+      await migratePrepared(db.$client, journal.table, journal.prepared);
+    } else {
+      await migrate(db, {
+        migrationsFolder: fileURLToPath(journal.folder),
+        migrationsTable: journal.table,
+      });
     }
-    await migrate(db, { migrationsFolder: folder, migrationsTable: owned.journal.table });
-    return { journal: owned.journal.table, applied: await checkComplete(db, folder, owned) };
+    return { journal: journal.table, applied: await checkComplete(db, owned) };
   } catch (error) {
     if (error instanceof MigrationFailed) {
       throw error;
@@ -203,10 +254,9 @@ async function migrateJournal(
  */
 async function checkComplete(
   db: NodePgDatabase,
-  folder: string,
   { moduleId, journal }: OwnedJournal,
 ): Promise<number> {
-  const entries = await readJournalEntries(folder);
+  const entries = journal.prepared ?? (await readJournalEntries(fileURLToPath(journal.folder)));
   const recorded = pgSchema(MIGRATIONS_SCHEMA).table(journal.table, {
     createdAt: bigint("created_at", { mode: "number" }),
   });
@@ -227,21 +277,17 @@ async function checkComplete(
 /** Throws when a recorded row matches no journal entry by time and by the SHA-256 of its SQL, as Drizzle records them. */
 async function checkRecordedLineage(
   db: NodePgDatabase,
-  folder: string,
   { moduleId, journal }: OwnedJournal,
+  checkGaps = false,
 ): Promise<void> {
   const exists = await db.execute<{ found: string | null }>(
-    sql`select to_regclass(${`${MIGRATIONS_SCHEMA}."${journal.table}"`}) as found`,
+    sql`select to_regclass(${MIGRATIONS_SCHEMA} || '.' || quote_ident(${postgresName(journal.table)})) as found`,
   );
   if (exists.rows[0]?.found === null) {
+    if (checkGaps) await readLineage({ moduleId, journal });
     return;
   }
-  const entries = await readJournalEntries(folder);
-  const expected = new Set<string>();
-  for (const { tag, when } of entries) {
-    const migrationSql = await readFile(join(folder, `${tag}.sql`), "utf8");
-    expected.add(`${when}:${createHash("sha256").update(migrationSql).digest("hex")}`);
-  }
+  const { entries, expected } = await readLineage({ moduleId, journal });
   const recorded = pgSchema(MIGRATIONS_SCHEMA).table(journal.table, {
     hash: text("hash"),
     createdAt: bigint("created_at", { mode: "number" }),
@@ -253,6 +299,46 @@ async function checkRecordedLineage(
       moduleId,
       reason: "APPLIED_MIGRATION_DIFFERS",
     });
+  }
+  if (checkGaps && rows.length) {
+    const applied = new Set(rows.map(({ createdAt }) => createdAt));
+    const latest = rows.reduce(
+      (time, { createdAt }) => Math.max(time, createdAt ?? time),
+      -Infinity,
+    );
+    const missing = entries.find(({ when }) => when <= latest && !applied.has(when));
+    if (missing) {
+      throw new MigrationFailed({
+        journal: journal.table,
+        moduleId,
+        reason: "KNOWN_MIGRATION_NOT_APPLIED",
+        missingTag: missing.tag,
+      });
+    }
+  }
+}
+
+async function readLineage({ moduleId, journal }: OwnedJournal) {
+  if (journal.prepared) {
+    return {
+      entries: journal.prepared,
+      expected: new Set(journal.prepared.map(({ when, hash }) => `${when}:${hash}`)),
+    };
+  }
+  try {
+    const folder = fileURLToPath(journal.folder);
+    const entries = await readJournalEntries(folder);
+    const expected = new Set<string>();
+    for (const { tag, when } of entries) {
+      const migrationSql = await readFile(join(folder, `${tag}.sql`), "utf8");
+      expected.add(`${when}:${createHash("sha256").update(migrationSql).digest("hex")}`);
+    }
+    return { entries, expected };
+  } catch (error) {
+    throw new MigrationFailed(
+      { journal: journal.table, moduleId, reason: "JOURNAL_APPLY_FAILED" },
+      error,
+    );
   }
 }
 

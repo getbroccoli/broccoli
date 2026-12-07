@@ -15,7 +15,7 @@ import {
   MAX_PACKAGE_BYTES,
   MAX_UNPACKED_BYTES,
   ModulePackageRefused,
-  parseManifest,
+  readPackageDeclaration,
   parseServerEntry,
   readTarArchive,
   type BuildPackage,
@@ -88,6 +88,7 @@ interface StagedPackage {
   selected: BuildPackage;
   folder: string;
   manifest: PackageManifest;
+  migrations?: OptionalModule["migrations"];
   /** The archive's file paths under `web/`. */
   webFiles: string[];
 }
@@ -104,14 +105,37 @@ async function loadInto(
     const folder = join(staging, `package-${index}`);
     const bytes = await readFile(selected.fileId);
     if (bytes === null) throw new ModulePackageRefused(selected, "PACKAGE_FILE_MISSING");
-    const unpacked = unpackChecked(selected, bytes, MAX_BUILD_UNPACKED_BYTES - unpackedBytes);
-    unpackedBytes += unpacked.length;
-    staged.push({ selected, folder, ...(await stagePackage(selected, unpacked, folder)) });
+    const checked = readCheckedPackage(selected, bytes, MAX_BUILD_UNPACKED_BYTES - unpackedBytes);
+    unpackedBytes += checked.unpackedBytes;
+    staged.push({ selected, folder, ...(await stagePackage(checked, folder)) });
   }
   await linkSharedPackages(staging);
   const modules: OptionalModule[] = [];
   for (const stagedPackage of staged) modules.push(await importModule(stagedPackage));
   return modules;
+}
+
+/** Reads the exact archives without importing package code or making child-owned files. */
+export function prepareClaimedPackageMigrations(
+  packages: readonly (Omit<BuildPackage, "fileId"> & { bytes: Buffer })[],
+) {
+  let room = MAX_BUILD_UNPACKED_BYTES;
+  const declared = packages.map((selected) => {
+    const checked = readCheckedPackage(
+      { ...selected, fileId: selected.digest },
+      selected.bytes,
+      room,
+    );
+    room -= checked.unpackedBytes;
+    const { id, dependsOn, sdk } = checked.manifest;
+    return {
+      definition: { id, dependsOn, sdkRange: sdk },
+      migrations: checked.migrations,
+      declared: checked.manifest.migrations !== undefined,
+    };
+  });
+  if (declared.some(({ declared }) => !declared)) return null;
+  return declared.map(({ definition, migrations }) => ({ definition, migrations }));
 }
 
 /** The package's tar, only once its bytes match the selected digest and unpack within the bounds. */
@@ -125,33 +149,31 @@ function unpackChecked(selected: BuildPackage, bytes: Buffer, buildBytesLeft: nu
   );
 }
 
-/**
- * Reads the tar and its manifest, checks the manifest names the selected module and accepts this
- * server's web SDK, and writes the entries.
- */
-async function stagePackage(
-  selected: BuildPackage,
-  tar: Buffer,
-  folder: string,
-): Promise<{ manifest: PackageManifest; webFiles: string[] }> {
+function readCheckedPackage(selected: BuildPackage, bytes: Buffer, room: number) {
+  const tar = unpackChecked(selected, bytes, room);
   const entries = refuseOnError(selected, "ARCHIVE_INVALID", () => readTarArchive(tar));
-  let manifest: PackageManifest;
-  try {
-    manifest = parseManifest(entries);
-  } catch {
-    throw new ModulePackageRefused(selected, "MANIFEST_INVALID");
-  }
+  const { manifest, migrations } = refuseOnError(selected, "MANIFEST_INVALID", () =>
+    readPackageDeclaration(entries),
+  );
   if (manifest.id !== selected.moduleId || manifest.version !== selected.version) {
     throw new ModulePackageRefused(selected, "MANIFEST_DIFFERS_FROM_BUILD");
   }
   if (!satisfies(WEB_SDK_VERSION, manifest.webSdk)) {
     throw new ModulePackageRefused(selected, "WEB_SDK_RANGE_UNMET");
   }
+  return { entries, manifest, migrations, unpackedBytes: tar.length };
+}
+
+/** Stages existing package files while retaining the checked in-memory journal. */
+async function stagePackage(
+  { entries, manifest, migrations }: ReturnType<typeof readCheckedPackage>,
+  folder: string,
+) {
   await writeEntries(folder, entries);
   const webFiles = entries
     .filter(({ type, path }) => type === "file" && path.startsWith(`${WEB_ROOT}/`))
     .map(({ path }) => path);
-  return { manifest, webFiles };
+  return { manifest, migrations, webFiles };
 }
 
 /** Writes the checked entries into the package's new folder, never over an existing file. */
@@ -183,6 +205,7 @@ async function importModule({
   selected,
   folder,
   manifest,
+  migrations,
   webFiles,
 }: StagedPackage): Promise<OptionalModule> {
   let module: OptionalModule;
@@ -191,7 +214,7 @@ async function importModule({
     const entry = (await import(
       /* @vite-ignore */ pathToFileURL(join(folder, manifest.server)).href
     )) as { default?: unknown };
-    module = parseServerEntry(entry.default, folder);
+    module = parseServerEntry(entry.default, folder, manifest.migrations !== undefined);
   } catch (cause) {
     throw new ModulePackageRefused(selected, "SERVER_ENTRY_INVALID", { cause });
   }
@@ -202,7 +225,11 @@ async function importModule({
   }
   const web = { digest: selected.digest, folder, entry: manifest.web, files: webFiles };
   const stylesheet = webFiles.includes(MODULE_STYLESHEET) ? { stylesheet: MODULE_STYLESHEET } : {};
-  return { ...module, web: { ...web, ...stylesheet } };
+  return {
+    ...module,
+    migrations: manifest.migrations ? migrations : module.migrations,
+    web: { ...web, ...stylesheet },
+  };
 }
 
 function refuseOnError<Result>(

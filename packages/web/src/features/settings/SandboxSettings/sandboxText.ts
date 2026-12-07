@@ -4,6 +4,15 @@ import { t } from "@/i18n";
 /** What a sandbox is doing, from its latest run; no run, or an ended one, is stopped. */
 export type SandboxState = "running" | "starting" | "stopped" | "failed";
 
+type BroccoliImage = { release: string; releaseIdentity?: string | null };
+
+export function sameBroccoliImage(build: BroccoliImage, live?: BroccoliImage): boolean {
+  if (!live) return false;
+  return build.releaseIdentity
+    ? build.releaseIdentity === live.releaseIdentity
+    : build.release === live.release;
+}
+
 export function sandboxState(run: { state: SandboxRunState } | null): SandboxState {
   switch (run?.state) {
     case "READY":
@@ -33,13 +42,13 @@ export function lastUsedText(lastUsedAt: string, now: Date, running: boolean): s
 export function buildText(
   release: string,
   packages: readonly { module: string; version: string }[],
-  liveRelease: string,
+  sameAsLive = false,
 ): string {
   if (packages.length > 0) {
     const named = packages.map(({ module, version }) => `${module} ${version}`).join(", ");
     return t("sandboxes.build.withPackages", { release, packages: named });
   }
-  return release === liveRelease ? t("sandboxes.build.current", { release }) : release;
+  return sameAsLive ? t("sandboxes.build.current", { release }) : release;
 }
 
 /** What the owner may do with a sandbox; only agents start, restart or reset in the agent slot. */

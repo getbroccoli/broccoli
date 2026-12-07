@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button, Sheet, SheetContent, SheetTitle, Skeleton } from "@broccoli/web-sdk/ui";
 
 import { StoredSandboxDocument } from "@/__generated__/graphql";
@@ -25,6 +25,20 @@ export function SandboxPanel({ sandboxId, onClose }: Props) {
   );
   const sandbox = data?.storedSandbox;
   const starting = sandbox ? sandboxState(sandbox.run) === "starting" : false;
+  const observedRun = useRef<{ id: string; state: string } | null>(null);
+  const runId = sandbox?.run?.id;
+  const runState = sandbox?.run?.state;
+  useEffect(() => {
+    const previous = observedRun.current;
+    observedRun.current = runId && runState ? { id: runId, state: runState } : null;
+    if (
+      runState === "READY" &&
+      previous &&
+      (previous.id !== runId || previous.state !== runState)
+    ) {
+      void refetch().catch(() => {});
+    }
+  }, [refetch, runId, runState]);
   useEffect(() => {
     if (!starting) return;
     startPolling(POLL_MS);

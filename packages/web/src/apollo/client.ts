@@ -43,6 +43,8 @@ export function createApolloClient({
         // A value has no id, so a query naming only some of its fields, such as a manager's name,
         // must add to the value review holds rather than replace it.
         ImportEmployeeValue: { merge: true },
+        // The Settings status poll and approval pages populate separate fields of this value.
+        SandboxesOverview: { merge: true },
         // A person's terms have no id; the panel names their periods and its tab the rest.
         EmployeeEmploymentTerms: { merge: true },
         // An option's id is unique within its field only.

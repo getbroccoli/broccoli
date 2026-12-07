@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +22,8 @@ type Props = {
   pending: boolean;
   /** Why the last change failed; shown here once this confirmation failed. */
   error?: string;
+  children?: ReactNode;
+  returnFocus?: RefObject<HTMLElement | null>;
   /** Resolves true once done, which closes the dialog. */
   onConfirm: () => Promise<boolean>;
 };
@@ -36,6 +38,8 @@ export function ConfirmSandboxDialog({
   destructive,
   pending,
   error,
+  children,
+  returnFocus,
   onConfirm,
 }: Props) {
   const [failed, setFailed] = useState(false);
@@ -45,11 +49,19 @@ export function ConfirmSandboxDialog({
   };
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => !pending && change(nextOpen)}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        finalFocus={returnFocus}
+        className={
+          children
+            ? "max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto sm:!max-w-lg"
+            : undefined
+        }
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         {failed && error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

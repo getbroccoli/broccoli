@@ -3,11 +3,14 @@ export {
   configuredCandidateAdmission,
   createPostgresSandboxDatabases,
   createProcessPrepareLauncher,
+  loadPackagedReleaseIdentity,
   selfHostedSandboxDatabases,
   unixSocketReadoutTransport,
 } from "./adapters";
 export {
   createSandboxReadoutService,
+  createBuildApprovals,
+  type BuildApprovals,
   createSandboxService,
   createSlotControlService,
   SANDBOX_READOUT_REFUSALS,
@@ -100,3 +103,4 @@ export type {
   SlotReadouts,
 } from "./ports";
 export type { ChildExit, ChildLauncher, SlotRunnerOptions } from "./runner";
+export type { ModuleBuild } from "./db";

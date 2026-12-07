@@ -13,7 +13,7 @@ export {
   signUploadTicket,
   UPLOAD_TICKET_LIFETIME_MS,
 } from "./uploadTicket";
-export { parseManifest } from "./packageManifest";
+export { parseManifest, readPackageDeclaration } from "./packageManifest";
 export { checkDefinitionMatchesManifest, parseServerEntry } from "./serverEntry";
 export { readTarArchive } from "./tarArchive";
 

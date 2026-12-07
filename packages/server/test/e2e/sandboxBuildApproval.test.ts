@@ -1,0 +1,119 @@
+import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
+import {
+  claimFreshPackageRun,
+  demoSandbox,
+  expect,
+  sandboxAgentTest as test,
+  sandboxRuns,
+  storeSandboxExample,
+  SYSTEM,
+  TEST_OWNER,
+} from "#test/support";
+
+const releaseIdentity = "sha256:" + "1".repeat(64);
+const fields = `id testedInRun sandboxName startingData startedByAgent approvedBy approvedAt buildDigest
+  build { release releaseIdentity packages { module version digest } }`;
+
+test("the owner retains one exact Example approval after the sandbox is stopped and deleted", async ({
+  env,
+  live,
+  orm,
+}) => {
+  const { entry, packageId } = await storeSandboxExample(live);
+  const { service, claim, control, receipt } = await claimFreshPackageRun(live, releaseIdentity, {
+    candidate: { id: packageId, digest: entry.digest },
+  });
+  expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(true);
+  expect(
+    await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity }),
+  ).toBe(true);
+  await env.restart({ releaseIdentity });
+  await env.changeUserName(TEST_OWNER.email, "Approval owner");
+  const { browser } = await env.signIn(TEST_OWNER);
+  const inventory = async () =>
+    (await (await browser.graphql("{ enabledModules { id } }")).json()) as {
+      data: { enabledModules: { id: string }[] };
+    };
+  const before = await inventory();
+  expect(before.data.enabledModules).toContainEqual({ id: "timeOff" });
+  expect(before.data.enabledModules).not.toContainEqual({ id: entry.moduleId });
+  const digest = (packages: string[]) =>
+    "sha256:" +
+    createHash("sha256").update(JSON.stringify({ packages, releaseIdentity })).digest("hex");
+  const input = {
+    sandboxId: claim.sandboxId,
+    runId: claim.id,
+    buildDigest: digest([entry.digest]),
+  };
+  const approve = async () =>
+    (
+      await browser.graphql(
+        `mutation($input: SandboxBuildApproveInput!) { sandboxes { approveBuild(input: $input) {
+      approvedSandboxBuild { ${fields} } error { __typename }
+    } } }`,
+        { input },
+      )
+    ).json();
+
+  const first: unknown = await approve();
+  const { data } = first as {
+    data: {
+      sandboxes: { approveBuild: { approvedSandboxBuild: { id: string; approvedAt: string } } };
+    };
+  };
+  const approved = data.sandboxes.approveBuild.approvedSandboxBuild;
+  expect(approved.id).toBeTypeOf("string");
+  expect(approved.approvedAt).toBeTypeOf("string");
+  expect(first).toEqual({
+    data: {
+      sandboxes: {
+        approveBuild: {
+          error: null,
+          approvedSandboxBuild: {
+            id: approved.id,
+            approvedAt: approved.approvedAt,
+            approvedBy: "Approval owner",
+            testedInRun: claim.id,
+            buildDigest: input.buildDigest,
+            startedByAgent: true,
+            sandboxName: demoSandbox.name,
+            startingData: demoSandbox.startingData,
+            build: {
+              release: live.dependencies.release,
+              releaseIdentity,
+              packages: [{ module: entry.moduleId, version: entry.version, digest: entry.digest }],
+            },
+          },
+        },
+      },
+    },
+  });
+  expect(await approve()).toEqual(first);
+  const history = async () =>
+    (
+      await browser.graphql(`{ sandboxes {
+    slots { readout } approvedBuilds(first: 2) { edges { node { ${fields} } } }
+  } }`)
+    ).json();
+  const expected = {
+    data: {
+      sandboxes: {
+        slots: [{ readout: "SLOT_NOT_SET_UP" }, { readout: "SLOT_NOT_SET_UP" }],
+        approvedBuilds: { edges: [{ node: approved }] },
+      },
+    },
+  };
+  await service.stop(live.owner, input);
+  expect(await history()).toEqual(expected);
+  await service.delete(live.owner, input);
+  expect(await history()).toEqual(expected);
+  expect(await inventory()).toEqual(before);
+
+  const next = await service.start(live.agent, demoSandbox);
+  const [ordinary] = await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, next.runId));
+  expect(ordinary).toMatchObject({
+    build: { packages: [], releaseIdentity },
+    baseBuildDigest: digest([]),
+  });
+});

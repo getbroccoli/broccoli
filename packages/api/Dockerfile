@@ -2,6 +2,7 @@
 # Build from the repository root: docker build -f packages/api/Dockerfile .
 
 FROM node:24.21.0-bookworm AS build
+ARG TARGETARCH
 WORKDIR /repo
 # Corepack installs the pnpm version pinned in package.json. `deploy --legacy`
 # copies the server's workspace dependencies, such as the API and the SDK, with their build.
@@ -12,12 +13,28 @@ RUN pnpm install --frozen-lockfile \
   && pnpm build \
   && pnpm --filter @broccoli/server deploy --legacy --prod /out/server \
   && ln -s ../node_modules/@broccoli/api/dist/externalAgentCode.js /out/server/dist/externalAgentCode.js
+# The deploy's self alias points back to the build checkout, which is absent in the runtime image.
+RUN unlink /out/server/node_modules/.pnpm/node_modules/@broccoli/server
+RUN sh packages/api/image/fetchPostgresTools.sh "$TARGETARCH" /out/postgres-tools
 
-FROM node:24.21.0-bookworm-slim
+FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+ARG TARGETPLATFORM
 ENV NODE_ENV=production PORT=3000 WEB_DIR=/app/web
 WORKDIR /app/server
+RUN --mount=type=bind,from=build,source=/out/postgres-tools,target=/tmp/postgres-tools \
+  --mount=type=bind,from=build,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/packaging-cas.pem \
+  --mount=type=bind,source=packages/api/image/bookworm.sources,target=/tmp/bookworm.sources \
+  apt-get -o Dir::Etc::sourcelist=/tmp/bookworm.sources -o Dir::Etc::sourceparts=- \
+    -o Acquire::https::CaInfo=/tmp/packaging-cas.pem update \
+  && apt-get -o Dir::Etc::sourcelist=/tmp/bookworm.sources -o Dir::Etc::sourceparts=- \
+    -o Acquire::https::CaInfo=/tmp/packaging-cas.pem install -y --no-install-recommends \
+    /tmp/postgres-tools/*.deb libzstd1=1.5.4+dfsg2-5+deb12u1 zlib1g=1:1.2.13.dfsg-1+deb12u1 \
+  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/server ./
 COPY --from=build /repo/packages/web/dist /app/web
+RUN --mount=type=bind,source=packages/api/image/releaseIdentity.mjs,target=/tmp/releaseIdentity.mjs \
+  node /tmp/releaseIdentity.mjs "$TARGETPLATFORM" \
+    "$(dpkg-query -W -f='${Package}=${Version}\n' postgresql-client-18 libpq5 postgresql-client-common libzstd1 zlib1g)"
 # A new named volume copies this folder's owner, so the app can write its secrets.
 RUN mkdir /data && chown node:node /data
 # Each slot's sockets: live (group node) and the slot's runner (root) meet here; a sandbox's uid can't.

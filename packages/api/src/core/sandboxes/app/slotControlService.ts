@@ -8,6 +8,8 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 import { sandboxRepository } from "../db";
 import {
   isOwnSite,
+  type MigrationClaim,
+  type MigrationReceipt,
   type ReportedMigrations,
   runHostOrigin,
   type SandboxBuild,
@@ -17,17 +19,28 @@ import {
   type SitePolicy,
 } from "../domain";
 import type { ModulePackageCatalog, SandboxDatabases } from "../ports";
+import { runBuildMatchesImage } from "./sandboxBuilds";
+import { claimRunWithWitness, recordMigrationWitness } from "./sandboxMigrationWitness";
 import { createRunEnding } from "./sandboxRunEnding";
 import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 
 /** What live tells a slot's runner over the control channel; system context only. */
 export interface SlotControlService {
-  /** Gives the slot's released or ready run a new credential, which replaces any earlier one. */
-  claim(ctx: SecurityContext, slot: SandboxSlot): Promise<ClaimedRun | null>;
+  /** Replaces the slot's run credential; an image-bound claim needs fresh Ready before opening. */
+  claim(
+    ctx: SecurityContext,
+    slot: SandboxSlot,
+    releaseIdentity?: string,
+  ): Promise<ClaimedRun | null>;
   readRunSecrets(
     ctx: SecurityContext,
     credential: string,
   ): Promise<{ databaseUrl: string; sandboxKey: string } | null>;
+  acknowledgeMigration(
+    ctx: SecurityContext,
+    credential: string,
+    receipt: MigrationReceipt,
+  ): Promise<boolean>;
   /**
    * Records the run's state with what its child reported of the release step, only while it is
    * live; false when the credential names no live run, or the run ended before the report.
@@ -35,7 +48,9 @@ export interface SlotControlService {
   reportRunState(
     ctx: SecurityContext,
     credential: string,
-    report: ({ state: "READY" } | { state: "FAILED"; failure: SandboxRunFailure }) &
+    report: (
+      { state: "READY"; releaseIdentity?: string } | { state: "FAILED"; failure: SandboxRunFailure }
+    ) &
       ReportedMigrations,
   ): Promise<boolean>;
   /**
@@ -60,6 +75,7 @@ export interface ClaimedRun {
   name: string;
   build: SandboxBuild;
   credential: string;
+  migrationWitness?: MigrationClaim;
   /** The run's own origin, from configuration and the run id; null serves it on the slot port. */
   origin: string | null;
   /** True only when `origin` is a site of its own. */
@@ -89,6 +105,7 @@ export function createSlotControlService({
   packages,
   jobs,
   logger,
+  releaseIdentity,
   runHosts,
   clock = () => new Date(),
 }: {
@@ -100,6 +117,7 @@ export function createSlotControlService({
   packages: ModulePackageCatalog;
   jobs: JobQueue;
   logger: Logger;
+  releaseIdentity?: string;
   /** Unset serves every run on the slot port. */
   runHosts?: RunHosts;
   /** Now; tests pass their own. */
@@ -107,20 +125,39 @@ export function createSlotControlService({
 }): SlotControlService {
   const ending = createRunEnding({ transact, jobs, logger, clock });
   const runs = sandboxRepository(orm);
-  const runOf = (ctx: SecurityContext, credential: string) => {
+  const runByHash = async (ctx: SecurityContext, hash: string) => {
     ctx.requireSystem();
-    return runs.findByCredential(credentialHash(credential));
+    const found = await runs.findByCredential(hash);
+    return found && runBuildMatchesImage(found.run.build, releaseIdentity) ? found : null;
   };
+  const runOf = (ctx: SecurityContext, credential: string) =>
+    runByHash(ctx, credentialHash(credential));
 
   return {
-    async claim(ctx, slot) {
+    async claim(ctx, slot, runnerIdentity) {
       ctx.requireSystem();
+      const current = await runs.findSlotRun(slot);
+      if (current?.state !== "READY" && current?.state !== "RELEASING") return null;
+      if (!runBuildMatchesImage(current.build, releaseIdentity)) {
+        logger.warn({ runId: current.id, slot }, "Sandbox run image no longer matches live");
+        await ending.end(current.id, "FAILED", ["RELEASING", "READY"]);
+        return null;
+      }
+      if (!runnerMatches(current.build, releaseIdentity, runnerIdentity)) {
+        logger.warn({ runId: current.id, slot }, "Sandbox runner image does not match the run");
+        return null;
+      }
       const credential = randomSecret();
-      const claimed = await runs.claimRun(slot, credentialHash(credential));
+      const claimed = await claimRunWithWitness(
+        transact,
+        current,
+        credentialHash(credential),
+        clock,
+      );
       if (!claimed) {
         return null;
       }
-      const { run, sandbox } = claimed;
+      const { run, sandbox, witness } = claimed;
       const origin = runHosts ? runHostOrigin(runHosts.runUrl, run.id) : null;
       if (runHosts && origin !== null && !isOwnSite(origin, runHosts.liveUrl, runHosts.sites)) {
         logger.warn(
@@ -137,6 +174,10 @@ export function createSlotControlService({
         name: sandbox.name,
         build: run.build,
         credential,
+        migrationWitness: witness && {
+          preparationGeneration: witness.preparationGeneration,
+          launchGeneration: witness.launchGeneration,
+        },
         origin,
         ownSite: origin !== null,
         packages: await packagesOf(packages, orm, run.build),
@@ -152,33 +193,64 @@ export function createSlotControlService({
       return { databaseUrl: databases.roleUrl(found.sandbox.id, databasePassword), sandboxKey };
     },
 
+    async acknowledgeMigration(ctx, credential, receipt) {
+      const hash = credentialHash(credential);
+      const found = await runByHash(ctx, hash);
+      if (!found || found.run.id !== receipt.runId) return false;
+      const result = await recordMigrationWitness(
+        transact,
+        found.run.sandboxId,
+        hash,
+        receipt,
+        clock,
+      );
+      if (result === "recorded")
+        logger.info({ runId: receipt.runId, slot: found.run.slot }, "Sandbox migrations witnessed");
+      return result !== false;
+    },
+
     async reportRunState(ctx, credential, report) {
-      const found = await runOf(ctx, credential);
+      const hash = credentialHash(credential);
+      const found = await runByHash(ctx, hash);
       if (!found) {
         return false;
       }
       const { id: runId, sandboxId, slot } = found.run;
       const { journals, differs } = report;
-      if (report.state === "READY") {
-        const migrations = { releaseStep: "APPLIED" as const, journals, differs };
-        // False when an end came first, so the runner never opens an ended run.
-        return transact(async (tx) => {
-          const runs = sandboxRepository(tx);
-          await runs.lock(sandboxId);
-          const moved = await runs.moveRun(runId, ["RELEASING", "READY"], "READY", migrations);
+      if (
+        report.state === "READY" &&
+        !runnerMatches(found.run.build, releaseIdentity, report.releaseIdentity)
+      ) {
+        return false;
+      }
+      const result = await transact(async (tx) => {
+        const runs = sandboxRepository(tx);
+        await runs.lock(sandboxId);
+        // A replaced claim cannot report on the current run.
+        if ((await runs.findByCredential(hash))?.run.id !== runId) return false;
+        if (report.state === "READY") {
+          const moved = await runs.moveRun(
+            runId,
+            ["RELEASING", "READY"],
+            "READY",
+            { releaseStep: "APPLIED", journals, differs },
+            found.run.build.releaseIdentity,
+          );
           if (moved) tx.publish("sandboxes.run_ready", { runId, slot });
           return moved;
+        }
+        return ending.endIn(tx, {
+          runId,
+          reason: "FAILED",
+          migrations: { releaseStep: report.failure, journals, differs },
         });
-      }
-      logger.warn({ runId, failure: report.failure }, "Sandbox run failed");
-      const migrations = { releaseStep: report.failure, journals, differs };
-      const ended = await transact(async (tx) => {
-        await sandboxRepository(tx).lock(sandboxId);
-        return ending.endIn(tx, { runId, reason: "FAILED", migrations });
       });
-      ending.logEnded([ended]);
-      // False when an end came first, as for a late ready report.
-      return ended !== null;
+      if (typeof result === "boolean") return result;
+      if (result && report.state === "FAILED") {
+        logger.warn({ runId, failure: report.failure }, "Sandbox run failed");
+        ending.logEnded([result]);
+      }
+      return result !== null;
     },
 
     async readRunPackage(ctx, credential, digest) {
@@ -198,9 +270,30 @@ export function createSlotControlService({
 
     async isSlotReady(ctx, slot) {
       ctx.requireSystem();
-      return (await runs.findSlotRun(slot))?.state === "READY";
+      const current = await runs.findSlotRun(slot);
+      return (
+        current?.state === "READY" &&
+        runBuildMatchesImage(current.build, releaseIdentity) &&
+        (!current.build.releaseIdentity ||
+          (current.build.releaseIdentity === releaseIdentity &&
+            current.attestedReleaseIdentity === releaseIdentity))
+      );
     },
   };
+}
+
+/** Legacy runs lack approval evidence. A package run still requires matching entrypoints. */
+function runnerMatches(
+  build: SandboxBuild,
+  liveIdentity: string | undefined,
+  runnerIdentity: string | undefined,
+): boolean {
+  if (build.releaseIdentity === undefined) {
+    return (
+      build.packages.length === 0 || (liveIdentity === undefined && runnerIdentity === undefined)
+    );
+  }
+  return build.releaseIdentity === liveIdentity && liveIdentity === runnerIdentity;
 }
 
 /** The build's packages as the runner fetches them; packages are never deleted, so each is stored. */

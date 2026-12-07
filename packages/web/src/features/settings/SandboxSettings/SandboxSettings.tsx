@@ -3,9 +3,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 
-import { SandboxSettingsDocument } from "@/__generated__/graphql";
+import { SandboxApprovalsDocument, SandboxSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { ApprovedBuilds } from "./ApprovedBuilds";
 import { BoldPart } from "./BoldPart";
 import { NewSandboxDialog } from "./NewSandboxDialog";
 import { SandboxTable } from "./SandboxTable";
@@ -20,6 +21,7 @@ export function SandboxSettings() {
   const { data, error, refetch, startPolling, stopPolling } = useQuery(SandboxSettingsDocument, {
     fetchPolicy: "cache-and-network",
   });
+  const approvals = useQuery(SandboxApprovalsDocument);
   const overview = data?.sandboxes;
   const liveRelease = overview && t("sandboxes.release", { release: overview.release });
   const peopleSlot = overview?.slots.find(({ slot }) => slot === "PEOPLE");
@@ -54,6 +56,26 @@ export function SandboxSettings() {
           {t("sandboxes.new")}
         </Button>
       </div>
+      <ApprovedBuilds
+        approvals={approvals.data?.sandboxes.approvedBuilds}
+        onMore={(after) =>
+          void approvals.fetchMore({
+            variables: { after },
+            updateQuery: (previous, { fetchMoreResult }) => ({
+              sandboxes: {
+                ...previous.sandboxes,
+                approvedBuilds: {
+                  ...fetchMoreResult.sandboxes.approvedBuilds,
+                  edges: [
+                    ...previous.sandboxes.approvedBuilds.edges,
+                    ...fetchMoreResult.sandboxes.approvedBuilds.edges,
+                  ],
+                },
+              },
+            }),
+          })
+        }
+      />
       {overview ? (
         <SandboxTable overview={overview} />
       ) : error ? (

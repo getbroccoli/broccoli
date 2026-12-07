@@ -6,6 +6,8 @@ export {
   CORE_JOURNAL_TABLE,
   MIGRATION_LOCK_KEY,
   MigrationFailed,
+  MigrationRun,
+  postgresName,
   SANDBOX_JOURNAL,
   SANDBOX_JOURNAL_TABLE,
 } from "./migrationRun";
@@ -14,9 +16,5 @@ export { transactor } from "./transaction";
 
 // Public types.
 export type { Database } from "./database";
-export type {
-  JournalCount,
-  MigrationJournal,
-  MigrationOptions,
-  ModuleJournal,
-} from "./migrationRun";
+export type { JournalCount, MigrationOptions, ModuleJournal } from "./migrationRun";
+export type { MigrationJournal, PreparedMigration } from "./preparedMigrations";

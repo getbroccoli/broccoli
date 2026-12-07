@@ -55,6 +55,48 @@ type SandboxesOverview {
   items: [StoredSandbox!]!
   "The module packages a new build may name, newest first."
   packages: [ModulePackageChoice!]!
+  "The built-in build running on live."
+  liveBuild: SandboxBuildContents!
+  "Builds previously approved by an owner."
+  approvedBuilds(first: Int, after: String): ApprovedSandboxBuildConnection!
+}
+
+type SandboxBuildContents {
+  release: String!
+  releaseIdentity: String
+  packages: [SandboxBuildPackage!]!
+}
+
+type ApprovedSandboxBuild {
+  id: ID!
+  build: SandboxBuildContents!
+  buildDigest: String!
+  "The source sandbox run for this approval."
+  testedInRun: ID!
+  sandboxName: String!
+  startingData: StartingData!
+  startedByAgent: Boolean!
+  approvedBy: String!
+  approvedAt: DateTime!
+}
+
+type ApprovedSandboxBuildEdge {
+  cursor: String!
+  node: ApprovedSandboxBuild!
+}
+
+type ApprovedSandboxBuildConnection {
+  edges: [ApprovedSandboxBuildEdge!]!
+  pageInfo: PageInfo!
+}
+
+type SandboxBuildApproval {
+  runId: ID!
+  build: SandboxBuildContents!
+  buildDigest: String!
+  startedByAgent: Boolean!
+  refusal: String
+  approval: ApprovedSandboxBuild
 }
 
 "A stored module package a sandbox may run."
@@ -89,6 +131,7 @@ type StoredSandbox {
   slot: SandboxSlot!
   startingData: StartingData!
   release: String!
+  releaseIdentity: String
   "The module packages its build runs on top of the release."
   packages: [SandboxBuildPackage!]!
   "The name of the person who created it, themselves or through their agent."
@@ -97,6 +140,7 @@ type StoredSandbox {
   lastUsedAt: DateTime!
   "Its latest run; null before any."
   run: SandboxRun
+  buildApproval: SandboxBuildApproval
 }
 
 type SandboxRun {
@@ -111,7 +155,7 @@ type SandboxRun {
 input CreateSandboxInput {
   name: String!
   startingData: StartingData!
-  "The module packages its build runs; none runs the release alone."
+  "The module packages to run. An empty list uses only the built-in build."
   packageIds: [ID!]
   "The run that holds the slot now, which the new sandbox replaces."
   replaceRunId: ID
@@ -120,7 +164,7 @@ input CreateSandboxInput {
 "A new run of a stored sandbox, on its kept database."
 input RestartSandboxInput {
   id: ID!
-  "A new build's packages; unset keeps its build."
+  "The module packages to run. Empty selects only built-ins. Omission or null keeps the stored packages."
   packageIds: [ID!]
   "The run that holds the slot now, which this run replaces."
   replaceRunId: ID
@@ -139,7 +183,21 @@ type SandboxMutations {
   deleteSandbox(id: ID!): DeleteSandboxPayload!
   "A one-time sign-in link to the running sandbox, as yourself."
   openSandbox(id: ID!): OpenSandboxPayload!
+  approveBuild(input: SandboxBuildApproveInput!): SandboxBuildApprovePayload!
 }
+
+input SandboxBuildApproveInput {
+  sandboxId: ID!
+  runId: ID!
+  buildDigest: String!
+}
+
+type SandboxBuildApprovePayload {
+  approvedSandboxBuild: ApprovedSandboxBuild
+  error: SandboxBuildApproveError
+}
+
+union SandboxBuildApproveError = ConflictError | NotFoundError | UnavailableError
 
 "The sandbox after a change, or why it was refused."
 type SandboxPayload {

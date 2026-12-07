@@ -16,12 +16,32 @@ import {
 
 const overview = "{ sandboxes { release slots { slot readout } items { id } packages { id } } }";
 const error = "error { __typename ... on Error { message } }";
+const approvalHistory = "{ sandboxes { approvedBuilds(first: 1) { edges { node { id } } } } }";
 const unavailable = { __typename: "UnavailableError", message: "Sandboxes run only on live." };
 
 test("a self-hosted owner sees an empty overview without configured slots", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   await expectEmptyOverview(browser);
   await expectUnavailableWrites(browser);
+});
+
+test("only the signed-in owner reaches the approval lookup without configured slots", async ({
+  env,
+}) => {
+  const { browser } = await env.signInAsOwner();
+  expect(await (await browser.graphql(approvalHistory)).json()).toEqual({
+    data: { sandboxes: { approvedBuilds: { edges: [] } } },
+  });
+  expect(await (await browser.graphql(approveMissingBuild())).json()).toEqual({
+    data: {
+      sandboxes: {
+        approveBuild: {
+          approvedSandboxBuild: null,
+          error: { __typename: "NotFoundError", message: "This sandbox doesn't exist." },
+        },
+      },
+    },
+  });
 });
 
 test("a managed owner sees an empty overview without a sandbox service", async () => {
@@ -84,15 +104,43 @@ sandboxAgentTest(
     expect(await (await slotAgent.browser.graphql(overview)).json()).toMatchObject({
       data: { sandboxes: { items: [] } },
     });
+    const approve = approveMissingBuild();
     for (const [browser, code] of [
       [env.browser(), "UNAUTHENTICATED"],
       [admin.browser, "FORBIDDEN"],
     ] as const) {
-      for (const document of [overview, `{storedSandbox(id:"${id}"){id}}`, ...mutations()]) {
+      for (const document of [
+        overview,
+        `{storedSandbox(id:"${id}"){id}}`,
+        ...mutations(),
+        approve,
+        approvalHistory,
+      ]) {
         expect(await (await browser.graphql(document)).json()).toMatchObject({
           errors: [{ extensions: { code } }],
         });
       }
+    }
+    const colleague = await env.seed.employee();
+    expect(
+      (await slotAgent.browser.post("/api/auth/act-as", { employeeId: colleague.id })).status,
+    ).toBe(200);
+    for (const query of [approve, approvalHistory]) {
+      expect(await (await slotAgent.browser.graphql(query)).json()).toMatchObject({
+        errors: [{ extensions: { code: "FORBIDDEN" } }],
+      });
+      const bearer = await fetch(new URL("/api/graphql", env.url), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${slotAgent.accessToken}`,
+        },
+        body: JSON.stringify({ query }),
+      });
+      expect(bearer.status).toBe(401);
+      expect(await bearer.json()).toMatchObject({
+        errors: [{ extensions: { code: "UNAUTHENTICATED" } }],
+      });
     }
   },
 );
@@ -179,4 +227,9 @@ function mutations() {
     `openSandbox(id:${id})`,
     `deleteSandbox(id:${id})`,
   ].map((field) => `mutation {sandboxes { result: ${field} { ${error} } }}`);
+}
+
+function approveMissingBuild() {
+  const input = `sandboxId: "${randomUUID()}", runId: "${randomUUID()}", buildDigest: "sha256:${"1".repeat(64)}"`;
+  return `mutation { sandboxes { approveBuild(input: {${input}}) { approvedSandboxBuild { id } ${error} } } }`;
 }

@@ -1,6 +1,7 @@
 export {
   ADMIN,
   createProcessPrepareLauncher,
+  claimFreshPackageRun,
   createSandboxService,
   nextSandboxRun,
   createSecretBox,

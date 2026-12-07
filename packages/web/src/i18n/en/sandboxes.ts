@@ -79,5 +79,24 @@ export const sandboxesEn = {
   "sandboxes.resetDialog.title": "Reset {name}?",
   "sandboxes.resetDialog.description":
     "This erases its data and starts it again from fresh demo data. Its name and build stay the same.",
+  "sandboxes.approval.heading": "Build approval",
+  "sandboxes.approval.action": "Approve build",
+  "sandboxes.approval.unapproved": "{build} is waiting for approval.",
+  "sandboxes.approval.approved": "Build approved. Live is unchanged.",
+  "sandboxes.approval.noImage":
+    "This run has no packaged image identity. You can still open and review it.",
+  "sandboxes.approval.unavailable": "Approval details are unavailable for this run.",
+  "sandboxes.approval.title": "Approve {build}?",
+  "sandboxes.approval.description":
+    "Approve this exact Broccoli build and its packages. Live stays unchanged.",
+  "sandboxes.approval.contents": "In this build",
+  "sandboxes.approval.new": "· new",
+  "sandboxes.approval.copyDigest": "Copy digest for {label}",
+  "sandboxes.approval.copied": "Digest copied.",
+  "sandboxes.approval.provenance": "Build from {sandbox}, run {run}, starting with {data}.",
+  "sandboxes.approval.agent": "An agent started this run.",
+  "sandboxes.approval.history": "Approved builds",
+  "sandboxes.approval.approvedTested": "Approved by {who} {when} · ran in {sandbox}",
+  "sandboxes.approval.more": "Show more approvals",
   "sandboxes.confirm.cancel": "Cancel",
 } as const;

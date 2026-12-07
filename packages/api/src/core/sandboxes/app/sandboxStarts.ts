@@ -11,13 +11,12 @@ import {
   buildDigest,
   SANDBOX_NOT_FOUND,
   SLOT_NAMES,
-  type SandboxBuild,
   type SandboxRunState,
   type SandboxSlot,
   type StartingData,
 } from "../domain";
 import type { SandboxAccess } from "./sandboxAccess";
-import type { SandboxBuilds } from "./sandboxBuilds";
+import type { SandboxBuilds, SelectedBuild } from "./sandboxBuilds";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, sealSandboxSecrets } from "./sandboxSecrets";
 import type { SlotOccupation } from "./slotOccupation";
@@ -77,35 +76,42 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
       const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
       const sandboxName = parseSandboxName(name);
       requireComposed(live.composedSlots, slot);
-      const build = await builds.resolve(ctx, slot, packageIds);
-      const rows = newSandbox(
-        { name: sandboxName, slot, startingData, build, userId, agentConnectionId },
-        {
-          secrets: sealSandboxSecrets(secretBox, {
-            databasePassword: randomSecret(),
-            sandboxKey: randomSecret(),
-          }),
-          now: clock(),
-        },
-      );
-      await occupation.occupy(ctx, { slot, replaceRunId }, async (tx) => {
+      const { run } = await occupation.occupy(ctx, { slot, replaceRunId }, async (tx) => {
+        const selected = await builds.resolve(tx, ctx, slot, packageIds);
+        const rows = newSandbox(
+          { name: sandboxName, slot, startingData, selected, userId, agentConnectionId },
+          {
+            secrets: sealSandboxSecrets(secretBox, {
+              databasePassword: randomSecret(),
+              sandboxKey: randomSecret(),
+            }),
+            now: clock(),
+          },
+        );
         await sandboxRepository(tx).insert(rows.sandbox, rows.run);
         await jobs.send(tx, "sandboxes.prepareRun", { runId: rows.run.id });
+        return rows;
       });
-      return startedOf(rows.run);
+      return startedOf(run);
     },
 
     async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
       requireComposed(live.composedSlots, sandbox.slot);
-      const chosen = packageIds && (await builds.resolve(ctx, sandbox.slot, packageIds));
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
       const run = await occupation.occupy(ctx, slot, async (tx) => {
         // The build as it is under the lock, so a concurrent update is never undone.
-        const locked = await sandboxRepository(tx).find(sandboxId);
+        const runs = sandboxRepository(tx);
+        const locked = await runs.find(sandboxId);
         if (!locked) throw notFound();
-        const build = chosen ?? (await builds.admitted(locked.slot, locked.build));
-        const next = newRun(locked, build, starterOf(ctx, locked), clock());
+        const selected = packageIds
+          ? await builds.resolve(tx, ctx, locked.slot, packageIds)
+          : await builds.stored(
+              locked.slot,
+              locked.build,
+              (await runs.findCurrentRuns([sandboxId]))[0],
+            );
+        const next = newRun(locked, selected, starterOf(ctx, locked), clock());
         await startRunIn(live, tx, next);
         return next;
       });
@@ -116,16 +122,16 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "UPDATE");
       const acted = await sandboxRepository(orm).findLiveRun(sandboxId);
       if (!acted) throw notRunning();
-      const build = await builds.resolve(ctx, sandbox.slot, packageIds);
-      const run = newRun(sandbox, build, starterOf(ctx, sandbox), clock());
-      const ended = await transact(async (tx) => {
+      const { ended, run } = await transact(async (tx) => {
         const runs = sandboxRepository(tx);
         await runs.lock(sandboxId);
         // The run the caller acted on, still live and still its own.
         if ((await runs.findLiveRun(sandboxId))?.id !== acted.id) throw notRunning();
+        const selected = await builds.resolve(tx, ctx, sandbox.slot, packageIds);
+        const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
         const slotTaken = await ending.endIn(tx, { runId: acted.id, reason: "SLOT_TAKEN" });
         await startRunIn(live, tx, run);
-        return slotTaken;
+        return { ended: slotTaken, run };
       });
       ending.logEnded([ended]);
       return startedOf(run);
@@ -140,8 +146,9 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
           // The build as it is under the lock, so a concurrent update is never undone.
           const sandbox = await runs.lock(sandboxId);
           if (!sandbox) throw notFound();
-          const build = await builds.admitted(sandbox.slot, sandbox.build);
-          const next = newRun(sandbox, build, starterOf(ctx, sandbox), clock());
+          const [tested] = await runs.findCurrentRuns([sandboxId]);
+          const selected = await builds.stored(sandbox.slot, sandbox.build, tested);
+          const next = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
           const current = await runs.findLiveRun(sandboxId);
           const reset = current && (await ending.endIn(tx, { runId: current.id, reason: "RESET" }));
           // Committed with the new run, so its prepare drops and recreates the database.
@@ -239,7 +246,7 @@ function starterOf(ctx: SecurityContext, sandbox: StoredSandbox): RunStarter {
 /** A new run of the sandbox with `build`, waiting for prepare. */
 function newRun(
   sandbox: StoredSandbox,
-  build: SandboxBuild,
+  { build, baseline }: SelectedBuild,
   { startedBy, viaAgentConnection }: RunStarter,
   now: Date,
 ): StoredSandboxRun {
@@ -251,6 +258,9 @@ function newRun(
     viaAgentConnection,
     build,
     buildDigest: buildDigest(build),
+    ...baseline,
+    attestedReleaseIdentity: null,
+    migrationWitness: null,
     state: "PREPARING",
     credentialHash: null,
     migrations: null,
@@ -266,7 +276,7 @@ function newSandbox(
     name: string;
     slot: SandboxSlot;
     startingData: StartingData;
-    build: SandboxBuild;
+    selected: SelectedBuild;
     userId: string;
     agentConnectionId: string | null;
   },
@@ -277,13 +287,13 @@ function newSandbox(
     name: input.name,
     createdBy: input.userId,
     slot: input.slot,
-    build: input.build,
-    buildDigest: buildDigest(input.build),
+    build: input.selected.build,
+    buildDigest: buildDigest(input.selected.build),
     startingData: input.startingData,
     secrets,
     preparedAt: null,
     lastUsedAt: now,
   };
   const starter = { startedBy: input.userId, viaAgentConnection: input.agentConnectionId };
-  return { sandbox, run: newRun(sandbox, input.build, starter, now) };
+  return { sandbox, run: newRun(sandbox, input.selected, starter, now) };
 }

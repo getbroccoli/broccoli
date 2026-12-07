@@ -2,13 +2,16 @@ import { ApplicationError } from "@broccoli/sdk";
 import { mutationPayload } from "@broccoli/sdk/graphql";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import type { Resolvers, ResolversTypes } from "../../../core/graphql";
+import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import {
   requireSandboxCaller,
+  type BuildApprovals,
   SANDBOX_SLOTS,
+  type SandboxesOverview,
   type SandboxService,
   slotOrigin,
 } from "../../../core/sandboxes";
+import { buildApprovalResolvers } from "./buildApprovalResolvers";
 
 const REFUSALS = ["CONFLICT", "INVALID_INPUT", "NOT_FOUND", "UNAVAILABLE"] as const;
 const LIVE_ONLY = "Sandboxes run only on live.";
@@ -19,9 +22,16 @@ export type SandboxesOfLive = {
   service: SandboxService | null;
   /** Live's release, which every new sandbox runs. */
   release: string;
+  approvals: BuildApprovals;
 } | null;
 
+export interface SandboxesOverviewParent {
+  release: string;
+  lifecycle(): Promise<SandboxesOverview>;
+}
+
 export function createResolvers(live: SandboxesOfLive): Resolvers {
+  const buildResolvers = buildApprovalResolvers(live?.approvals);
   const service = (): SandboxService => {
     if (!live?.service) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
     return live.service;
@@ -31,14 +41,24 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
   const changed = async (ctx: SecurityContext, sandboxId: string) => ({
     sandbox: await service().read(ctx, sandboxId),
   });
+  const lifecycle = perRequest((context) => {
+    let overview: Promise<SandboxesOverview> | undefined;
+    const load = async () => {
+      if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
+      const ctx = context.getActor();
+      if (live.service) return live.service.overview(ctx, context.publicOrigin);
+      return notSetUp(ctx, live.release, await context.publicOrigin());
+    };
+    return { get: () => (overview ??= load()) };
+  });
 
   return {
+    ...buildResolvers,
     Query: {
-      sandboxes: async (_parent, _args, context) => {
+      sandboxes: (_parent, _args, context) => {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
-        const ctx = context.getActor();
-        if (!live.service) return notSetUp(ctx, live.release, await context.publicOrigin());
-        return live.service.overview(ctx, context.publicOrigin);
+        requireSandboxCaller(context.getActor());
+        return { release: live.release, lifecycle: () => lifecycle(context).get() };
       },
       storedSandbox: async (_parent, { id }, context) => {
         if (!live) throw new ApplicationError("UNAVAILABLE", LIVE_ONLY);
@@ -55,10 +75,17 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
         }
       },
     },
+    SandboxesOverview: {
+      ...buildResolvers.SandboxesOverview,
+      slots: async (overview) => (await overview.lifecycle()).slots,
+      items: async (overview) => (await overview.lifecycle()).items,
+      packages: async (overview) => (await overview.lifecycle()).packages,
+    },
     Mutation: {
       sandboxes: () => ({}),
     },
     SandboxMutations: {
+      ...buildResolvers.SandboxMutations,
       createSandbox: (_parent, { input }, context) =>
         payload(async () => {
           const ctx = context.getActor();

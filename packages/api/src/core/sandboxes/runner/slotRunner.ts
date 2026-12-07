@@ -1,38 +1,31 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@broccoli/sdk";
 
 import type { ClaimedRun } from "../app";
-import type { ReportedMigrations, SandboxRunFailure, SandboxSlot } from "../domain";
-import type { ControlRequest, ControlTransport } from "../http";
+import type { SandboxRunFailure, SandboxSlot } from "../domain";
+import type { ControlTransport } from "../http";
 import { startChildIngress } from "./childIngress";
-import {
-  type ChildExit,
-  type ChildLauncher,
-  childEnvironment,
-  isChildReady,
-} from "./childLauncher";
+import { type ChildLauncher, childEnvironment } from "./childLauncher";
 import { failureOf, readReleaseStep } from "./releaseStepFile";
 import { fetchRunPackages, lacksOwnSite } from "./runPackages";
 import { readoutRunOf, startRunReadout } from "./runReadout";
+import { type Send, sleep, superviseChild, watchRunEnd } from "./runSupervision";
 import {
   createRunFolder,
   ensureSlotCredential,
   readSlotCredential,
   writeStatus,
 } from "./slotFiles";
+import { type ProveMigrations, witnessLaunch } from "./witnessLaunch";
 
 /** How often an idle runner asks live for a run: a started sandbox opens within seconds. */
 const CLAIM_INTERVAL_MS = 2_000;
-/** Well inside live's 15-second health threshold, so one late beat never marks the slot down. */
-const HEARTBEAT_INTERVAL_MS = 5_000;
-/** How often a starting child is asked for `/readyz`, so the run turns ready soon after it is. */
-const READY_POLL_MS = 500;
-
 export interface SlotRunnerOptions {
   slot: SandboxSlot;
+  /** The trusted runner's own packaged image identity. */
+  releaseIdentity?: string;
   /** The web shell's import map hash, which every page's policy allows. */
   importMapHash: string;
   /** Holds `slot-credential` (created 0640 if missing), `ingress.sock` and `readout.sock` (0660). */
@@ -43,6 +36,8 @@ export interface SlotRunnerOptions {
   statusFile: string;
   control: ControlTransport;
   launcher: ChildLauncher;
+  /** Verifies declared package journals before an eligible child can start. */
+  proveMigrations?: ProveMigrations;
   /** The child's loopback port. */
   childPort: number;
   /** Passed to the child as they are: `WEB_DIR`, `NODE_ENV`, `LOG_LEVEL`. */
@@ -51,9 +46,6 @@ export interface SlotRunnerOptions {
   socketGroup?: number;
   logger: Logger;
 }
-
-/** Why a run ended on the runner. */
-type RunEnd = "revoked" | "exited" | "halted";
 
 /**
  * The trusted parent of a slot: removes leftover run folders, claims one run from live, starts its
@@ -69,6 +61,7 @@ export async function startSlotRunner(
 ): Promise<{ stop(): Promise<void>; retired: Promise<void> }> {
   const { slotFolder, runsFolder, statusFile, control, launcher, childPort, logger } = options;
   const halt = new AbortController();
+  const stopping = abandon ? AbortSignal.any([halt.signal, abandon]) : halt.signal;
   const halted = new Promise<"halted">((resolve) =>
     halt.signal.addEventListener("abort", () => resolve("halted"), { once: true }),
   );
@@ -105,7 +98,20 @@ export async function startSlotRunner(
     readoutToken: string,
   ) => {
     const packages = await fetchRunPackages(control, run, logger);
+    await witnessLaunch({
+      run,
+      packages,
+      databaseUrl,
+      stopping,
+      proveMigrations: options.proveMigrations,
+      send,
+    }).catch((error: unknown) => {
+      logger.warn({ runId: run.id }, "Sandbox migration witness did not complete");
+      throw error;
+    });
+    stopping.throwIfAborted();
     const folder = await createRunFolder(runsFolder, run.id, { sandboxKey, packages }, launcher);
+    stopping.throwIfAborted();
     return launcher.start(
       childEnvironment(run, {
         slot: options.slot,
@@ -165,6 +171,7 @@ export async function startSlotRunner(
     );
     const end = await superviseChild({
       run,
+      releaseIdentity: options.releaseIdentity,
       serving,
       openIngress: () =>
         ingress.open({
@@ -232,12 +239,19 @@ export async function startSlotRunner(
         method: "POST",
         path: "/v1/claim",
         credential: await readSlotCredential(slotFolder),
+        body: options.releaseIdentity ? { releaseIdentity: options.releaseIdentity } : undefined,
       });
       const run = claimed?.status === 200 ? (claimed.body as { run: ClaimedRun | null }).run : null;
       if (run) {
         logger.info({ runId: run.id, sandboxId: run.sandboxId }, "Sandbox run claimed");
         if (run.slot !== options.slot) {
           logger.warn({ runId: run.id, slot: run.slot }, "Sandbox run of another slot refused");
+          await reportFailure(run, "START_FAILED");
+        } else if (
+          run.build.releaseIdentity &&
+          run.build.releaseIdentity !== options.releaseIdentity
+        ) {
+          logger.warn({ runId: run.id }, "Sandbox run requires another image");
           await reportFailure(run, "START_FAILED");
         } else if (lacksOwnSite(run)) {
           logger.warn({ runId: run.id }, "Sandbox package build has no site of its own");
@@ -265,94 +279,3 @@ export async function startSlotRunner(
 }
 
 type RunSecrets = { databaseUrl: string; sandboxKey: string };
-
-type Send = (request: ControlRequest) => Promise<{ status: number; body: unknown } | null>;
-
-/**
- * Reports the child ready once it answers, and sends the heartbeat, until the run is revoked, the
- * child exits or the runner halts.
- */
-async function superviseChild({
-  run,
-  serving,
-  openIngress,
-  releaseStep,
-  endOf,
-  ended,
-  send,
-  childPort,
-  logger,
-}: {
-  run: ClaimedRun;
-  serving: { ready: boolean };
-  /** Lets browsers in, once live has the run as ready. */
-  openIngress: () => void;
-  /** What the child wrote of its release step, sent with the ready report. */
-  releaseStep: () => Promise<ReportedMigrations>;
-  /** Why the run ended, once it has. */
-  endOf: () => RunEnd | undefined;
-  /** Aborted when the run ends, which wakes the loop. */
-  ended: AbortSignal;
-  send: Send;
-  childPort: number;
-  logger: Logger;
-}): Promise<RunEnd> {
-  const credential = run.credential;
-  let lastHeartbeat = Date.now();
-  for (;;) {
-    if (!serving.ready && (await isChildReady(childPort))) {
-      const response = await send({
-        method: "POST",
-        path: "/v1/run/state",
-        credential,
-        body: { state: "READY", ...(await releaseStep()) },
-      });
-      if (response?.status === 401) return "revoked";
-      if (response?.status === 200) {
-        serving.ready = true;
-        openIngress();
-        logger.info({ runId: run.id }, "Sandbox child ready");
-      }
-    }
-    if (Date.now() - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) {
-      lastHeartbeat = Date.now();
-      if ((await send({ method: "GET", path: "/v1/run", credential }))?.status === 401) {
-        return "revoked";
-      }
-    }
-    await sleep(serving.ready ? HEARTBEAT_INTERVAL_MS : READY_POLL_MS, ended);
-    const end = endOf();
-    if (end) return end;
-  }
-}
-
-/** How the run ends, its child's exit, the runner's halt or a revoke; `signal` aborts when it does. */
-function watchRunEnd(
-  exited: Promise<ChildExit>,
-  halted: Promise<"halted">,
-  revoked: AbortSignal,
-): { end?: RunEnd; exit?: ChildExit; signal: AbortSignal } {
-  const ended = new AbortController();
-  const watched: { end?: RunEnd; exit?: ChildExit; signal: AbortSignal } = {
-    signal: ended.signal,
-  };
-  void Promise.race([
-    exited.then((exit) => {
-      watched.exit = exit;
-      return "exited" as const;
-    }),
-    halted,
-    new Promise<"revoked">((resolve) =>
-      revoked.addEventListener("abort", () => resolve("revoked"), { once: true }),
-    ),
-  ]).then((end) => {
-    watched.end = end;
-    ended.abort();
-  });
-  return watched;
-}
-
-/** Waits `ms`, or less once `signal` aborts; an abortable timer leaves nothing behind. */
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return delay(ms, undefined, { ref: false, signal }).catch(() => {});
-}
