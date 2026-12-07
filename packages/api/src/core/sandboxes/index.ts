@@ -40,6 +40,7 @@ export {
   MAX_MAILS_PER_READ,
   requireSandboxAction,
   requireSandboxCaller,
+  SandboxMigrationProofFailed,
   SandboxSlotBusy,
   MAX_SANDBOX_TICKET_LENGTH,
   readSandboxTicket,

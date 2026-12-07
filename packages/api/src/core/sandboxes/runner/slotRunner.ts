@@ -4,7 +4,12 @@ import { join } from "node:path";
 import type { Logger } from "@broccoli/sdk";
 
 import type { ClaimedRun } from "../app";
-import type { SandboxRunFailure, SandboxSlot } from "../domain";
+import {
+  SandboxMigrationProofFailed,
+  type ReportedMigrations,
+  type SandboxRunFailure,
+  type SandboxSlot,
+} from "../domain";
 import type { ControlTransport } from "../http";
 import { startChildIngress } from "./childIngress";
 import { type ChildLauncher, childEnvironment } from "./childLauncher";
@@ -129,13 +134,25 @@ export async function startSlotRunner(
     return launcher.start(env, folder);
   };
 
-  const reportFailure = async (run: ClaimedRun, failure: SandboxRunFailure) =>
+  const reportFailure = (
+    run: ClaimedRun,
+    failure: SandboxRunFailure,
+    migrations: ReportedMigrations = {},
+  ) =>
     send({
       method: "POST",
       path: "/v1/run/state",
       credential: run.credential,
-      body: { state: "FAILED", failure, ...(await readReleaseStep(join(runsFolder, run.id))) },
+      body: { state: "FAILED", failure, ...migrations },
     });
+
+  const failedLaunch = async (run: ClaimedRun, error: unknown) => {
+    const failure = error instanceof SandboxMigrationProofFailed ? error.failure : "START_FAILED";
+    logger.warn({ runId: run.id, failure }, "Sandbox child did not start");
+    await reportFailure(run, failure);
+    await removeRunFolder(run.id);
+    return null;
+  };
 
   /** Starts the run's child and serves it until the run is revoked, the child exits or the runner halts. */
   const serveRun = async (run: ClaimedRun): Promise<void> => {
@@ -147,13 +164,10 @@ export async function startSlotRunner(
     if (secrets?.status !== 200) return;
     // In memory only: the child's environment is the one other place it exists.
     const readoutToken = randomBytes(32).toString("base64url");
-    const child = await launch(run, secrets.body as RunSecrets, readoutToken).catch(() => null);
-    if (!child) {
-      logger.warn({ runId: run.id }, "Sandbox child did not start");
-      await reportFailure(run, "START_FAILED");
-      await removeRunFolder(run.id);
-      return;
-    }
+    const child = await launch(run, secrets.body as RunSecrets, readoutToken).catch(
+      (error: unknown) => failedLaunch(run, error),
+    );
+    if (!child) return;
     logger.info({ runId: run.id, pid: child.pid }, "Sandbox child started");
     const serving = { ready: false };
     const revoke = new AbortController();
@@ -201,7 +215,11 @@ export async function startSlotRunner(
         "Sandbox child exited",
       );
       if (!serving.ready) {
-        await reportFailure(run, failureOf(watched.exit));
+        await reportFailure(
+          run,
+          failureOf(watched.exit),
+          await readReleaseStep(join(runsFolder, run.id)),
+        );
       }
     }
     // The child may still run, so its folder stays: both end with the container once the runner retires.

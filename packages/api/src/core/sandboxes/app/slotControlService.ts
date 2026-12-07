@@ -14,6 +14,7 @@ import {
   runHostOrigin,
   type SandboxBuild,
   type SandboxRunFailure,
+  SandboxRunnerImageMismatch,
   type SandboxRunState,
   type SandboxSlot,
   type SitePolicy,
@@ -151,6 +152,7 @@ export function createSlotControlService({
       }
       if (!runnerMatches(current.build, releaseIdentity, runnerIdentity)) {
         logger.warn({ runId: current.id, slot }, "Sandbox runner image does not match the run");
+        if (current.build.releaseIdentity) throw new SandboxRunnerImageMismatch();
         return null;
       }
       const credential = randomSecret();

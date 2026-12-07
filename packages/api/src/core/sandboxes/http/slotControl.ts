@@ -10,6 +10,7 @@ import {
   RELEASE_IDENTITY,
   reportedMigrations,
   SANDBOX_RUN_FAILURES,
+  SandboxRunnerImageMismatch,
   type SandboxSlot,
 } from "../domain";
 import type { ControlTransport } from "./controlTransport";
@@ -110,6 +111,8 @@ export async function startSlotControl({
           if (error instanceof Unauthorized) return reply(response, 401, {});
           if (error instanceof BadRequest) return reply(response, 400, {});
           if (error instanceof NotFound) return reply(response, 404, {});
+          if (route === "POST /v1/claim" && error instanceof SandboxRunnerImageMismatch)
+            return reply(response, 409, {});
           logger?.error({ route, err: (error as Error).name }, "Sandbox control route failed");
           reply(response, 500, {});
         },

@@ -2,7 +2,13 @@
 // DATABASE_URL (the sandbox role's), DATA_DIR (a temporary folder) and PREPARE_OWNER_USER_ID.
 import { readFileSync } from "node:fs";
 
-import { applySandboxPackageMigrations, createLogger, prepareSandbox } from "@broccoli/api";
+import {
+  applySandboxPackageMigrations,
+  createLogger,
+  MigrationFailed,
+  migrationExitCode,
+  prepareSandbox,
+} from "@broccoli/api";
 
 import { ENABLED_MODULES } from "./enabledModules";
 import { optionalModules } from "./modules";
@@ -22,8 +28,8 @@ if (process.argv[2] === "--declared-migrations") {
       input: process.stdin as AsyncIterable<Buffer>,
     });
     process.exit(0);
-  } catch {
-    process.exit(1);
+  } catch (error) {
+    process.exit(error instanceof MigrationFailed ? migrationExitCode(error.reason) : 1);
   } finally {
     clearTimeout(deadline);
   }

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 
-import { MigrationRun, SANDBOX_JOURNAL } from "./core/db";
-import { SANDBOX_CHILD_UID } from "./core/sandboxes";
+import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, MigrationRun, SANDBOX_JOURNAL } from "./core/db";
+import { SANDBOX_CHILD_UID, SandboxMigrationProofFailed } from "./core/sandboxes";
 import {
   encodeMigrationPlan,
   prepareClaimedPackageMigrations,
@@ -37,7 +37,12 @@ export async function proveSandboxMigrations(
     await new Promise<void>((resolve, reject) => {
       const failed = () => reject(new Error("Sandbox package migration stopped"));
       child.once("error", failed);
-      child.once("close", (code) => (code === 0 ? resolve() : failed()));
+      child.once("close", (code) => {
+        if (code === 0) return resolve();
+        if (code === APPLIED_MIGRATION_DIFFERS_EXIT_CODE && !signal.aborted)
+          return reject(new SandboxMigrationProofFailed("APPLIED_MIGRATION_DIFFERS"));
+        failed();
+      });
       child.stdin?.once("error", failed);
       child.stdin?.end(input);
     });

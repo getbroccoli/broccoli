@@ -24,6 +24,14 @@ export type SandboxEndReason = (typeof SANDBOX_END_REASONS)[number];
 export const SANDBOX_RUN_FAILURES = ["APPLIED_MIGRATION_DIFFERS", "START_FAILED"] as const;
 export type SandboxRunFailure = (typeof SANDBOX_RUN_FAILURES)[number];
 
+export class SandboxMigrationProofFailed extends Error {
+  constructor(readonly failure: SandboxRunFailure) {
+    super("Sandbox migration proof failed");
+  }
+}
+
+export class SandboxRunnerImageMismatch extends Error {}
+
 /** What a sandbox runs, with the packaged release identity absent on legacy builds. */
 export interface SandboxBuild {
   release: string;

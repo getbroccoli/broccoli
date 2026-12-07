@@ -7,7 +7,7 @@ import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createLogger, type ClaimedRun } from "#test/support";
-import { buildDigest, MIGRATION_WITNESS_TTL_MS } from "../domain";
+import { buildDigest, MIGRATION_WITNESS_TTL_MS, SandboxMigrationProofFailed } from "../domain";
 import type { ControlRequest } from "../http";
 import { startSlotRunner, type SlotRunnerOptions } from "./slotRunner";
 
@@ -81,15 +81,18 @@ it.each([
   { outcome: "refused", verified: true, status: 401, starts: 0 },
   { outcome: "legacy", verified: false, status: null, starts: 1 },
   { outcome: "incomplete", verified: null, status: null, starts: 0 },
+  { outcome: "migration drift", verified: null, status: null, starts: 0 },
 ])(
   "hands over the run according to its $outcome migration proof",
-  async ({ verified, status, starts }) => {
+  async ({ outcome, verified, status, starts }) => {
     const fields = witnessedPackage();
-    const proveMigrations = vi.fn(() =>
-      verified === null
+    const proveMigrations = vi.fn(() => {
+      if (outcome === "migration drift")
+        return Promise.reject(new SandboxMigrationProofFailed("APPLIED_MIGRATION_DIFFERS"));
+      return verified === null
         ? Promise.reject(new Error("Fresh package preparation did not finish"))
-        : Promise.resolve(verified),
-    );
+        : Promise.resolve(verified);
+    });
     const received = Promise.withResolvers<void>();
     const answer = Promise.withResolvers<number>();
     const receipt = vi.fn(() => {
@@ -106,25 +109,17 @@ it.each([
       );
       if (status !== null) {
         expect(proveMigrations).toHaveBeenCalledBefore(receipt);
-        expect(
-          run.requests.filter(({ path }) => path === "/v1/run/migration-witness"),
-        ).toMatchObject([
-          {
-            method: "POST",
-            path: "/v1/run/migration-witness",
-            credential,
-            body: {
-              runId,
-              ...fields.migrationWitness,
-              releaseIdentity,
-              buildDigest: buildDigest({
-                release: "1.0",
-                releaseIdentity,
-                packages: [fleet.digest],
-              }),
-            },
+        const submission = run.requests.find(({ path }) => path === "/v1/run/migration-witness");
+        expect(submission).toMatchObject({
+          method: "POST",
+          credential,
+          body: {
+            runId,
+            ...fields.migrationWitness,
+            releaseIdentity,
+            buildDigest: buildDigest({ release: "1.0", releaseIdentity, packages: [fleet.digest] }),
           },
-        ]);
+        });
         expect(existsSync(run.folder)).toBe(false);
         expect(run.handOver).not.toHaveBeenCalled();
         expect(run.start).not.toHaveBeenCalled();
@@ -136,6 +131,12 @@ it.each([
     }
     expect(run.handOver).toHaveBeenCalledTimes(starts);
     expect(run.start).toHaveBeenCalledTimes(starts);
+    if (verified === null) {
+      const failure = outcome === "migration drift" ? "APPLIED_MIGRATION_DIFFERS" : "START_FAILED";
+      expect(run.requests.filter(({ path }) => path === "/v1/run/state")).toEqual([
+        { ...startFailed, body: { state: "FAILED", failure } },
+      ]);
+    }
   },
 );
 
