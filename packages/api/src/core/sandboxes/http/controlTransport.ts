@@ -28,25 +28,49 @@ const FETCH_TIMEOUT_MS = 60_000;
 const MAX_FETCHED_BYTES = 16 * 1024 * 1024;
 
 /** Serves on a Unix socket: removes a stale file first, then mode 0660 for the runner's group. */
-export function unixSocketControlTransport(socketPath: string): ControlTransport {
+export function unixSocketControlTransport(
+  socketPath: string,
+  startup?: AbortSignal,
+): ControlTransport {
   return {
     async serve(handler) {
+      startup?.throwIfAborted();
       await rm(socketPath, { force: true });
-      const server = createServer(handler);
+      startup?.throwIfAborted();
+      const server = createServer((request, response) => {
+        if (startup?.aborted) {
+          response.destroy();
+          return;
+        }
+        handler(request, response);
+      });
       await new Promise<void>((resolve, reject) => {
         server.once("error", reject).listen(socketPath, () => {
           server.off("error", reject);
           resolve();
         });
       });
-      await chmod(socketPath, 0o660);
-      return {
-        close: () =>
-          new Promise<void>((resolve, reject) => {
-            server.close((error) => (error ? reject(error) : resolve()));
-            server.closeAllConnections();
-          }),
+      let closing: Promise<void> | undefined;
+      const close = () => {
+        startup?.removeEventListener("abort", abort);
+        return (closing ??= new Promise<void>((resolve, reject) => {
+          server.close((error) => (error ? reject(error) : resolve()));
+          server.closeAllConnections();
+        }));
       };
+      const abort = () => {
+        void close().catch(() => {});
+      };
+      startup?.addEventListener("abort", abort, { once: true });
+      try {
+        startup?.throwIfAborted();
+        await chmod(socketPath, 0o660);
+        startup?.throwIfAborted();
+        return { close };
+      } catch (error) {
+        await close();
+        throw error;
+      }
     },
     send: ({ method, path, credential, body, signal }) =>
       new Promise((resolve, reject) => {

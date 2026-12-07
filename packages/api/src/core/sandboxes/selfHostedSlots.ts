@@ -156,7 +156,7 @@ export function selfHostedSlots({
           try {
             for (const setup of slots) {
               signal?.throwIfAborted();
-              const server = await listenSlot(core, setup, live);
+              const server = await listenSlot(core, setup, live, signal);
               servers.push(server);
               signal?.throwIfAborted();
               // Registered before its first read, so a ready event meanwhile still opens it.
@@ -190,6 +190,7 @@ async function listenSlot(
     sandboxes: SandboxService;
     contacts: Map<SandboxSlot, Date>;
   },
+  signal?: AbortSignal,
 ): Promise<{ ingress: SlotIngress; close(): Promise<void> }> {
   const control = createSlotControlService({
     ...core,
@@ -203,7 +204,7 @@ async function listenSlot(
         : { runUrl, liveUrl: live.publicUrl!, sites: PUBLIC_SUFFIX_SITES },
   });
   const controlServer = await startSlotControl({
-    transport: unixSocketControlTransport(join(slotFolder, "control.sock")),
+    transport: unixSocketControlTransport(join(slotFolder, "control.sock"), signal),
     control,
     slot,
     readSlotCredential: () => readSlotCredential(slotFolder),
@@ -211,19 +212,23 @@ async function listenSlot(
     logger: core.logger,
   });
   const system = PrincipalSecurityContext.system();
-  const ingress = await startSlotIngress({
-    port,
-    socketPath: join(slotFolder, "ingress.sock"),
-    isReady: (signal) => control.isSlotReady(system, slot, signal),
-    onActivity: () =>
-      live.sandboxes.touchSlot(system, slot).catch((error: unknown) => {
-        core.logger.warn({ slot, err: (error as Error).name }, "Sandbox slot activity not noted");
-      }),
-  }).catch(async (error: unknown) => {
-    // The port is taken: the control server already listening closes with it.
-    await controlServer.close();
+  let ingress: SlotIngress | undefined;
+  try {
+    signal?.throwIfAborted();
+    ingress = await startSlotIngress({
+      port,
+      socketPath: join(slotFolder, "ingress.sock"),
+      isReady: (signal) => control.isSlotReady(system, slot, signal),
+      onActivity: () =>
+        live.sandboxes.touchSlot(system, slot).catch((error: unknown) => {
+          core.logger.warn({ slot, err: (error as Error).name }, "Sandbox slot activity not noted");
+        }),
+    });
+    signal?.throwIfAborted();
+  } catch (error) {
+    await Promise.all([ingress?.stop(), controlServer.close()]);
     throw error;
-  });
+  }
   let closing: Promise<void> | undefined;
   return {
     ingress,
