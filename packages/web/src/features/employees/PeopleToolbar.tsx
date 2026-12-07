@@ -9,7 +9,7 @@ import { DepartmentFilter } from "./DepartmentFilter";
 type Props = {
   query: string | undefined;
   onQueryChange: (query: string | undefined) => void;
-  departments: readonly { id: string; name: string }[];
+  departments: readonly { id: string; name: string }[] | undefined;
   colourById: ReadonlyMap<string, DepartmentColour>;
   department: string | undefined;
   onDepartmentChange: (department: string | undefined) => void;

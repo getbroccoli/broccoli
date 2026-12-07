@@ -5,8 +5,8 @@ import { t } from "@/i18n";
 import { type DepartmentColour } from "./departmentColour";
 
 type Props = {
-  /** Every department, in the order the query returned them. */
-  departments: readonly { id: string; name: string }[];
+  /** Every department, in the order the query returned them; undefined until they have loaded. */
+  departments: readonly { id: string; name: string }[] | undefined;
   /** Each department's colour, so the picked one colours the control as its chip does. */
   colourById: ReadonlyMap<string, DepartmentColour>;
   /** The department the list narrows to; undefined for all of them. */
@@ -17,6 +17,13 @@ type Props = {
 /** The People toolbar's department filter: one department, or all of them. */
 export function DepartmentFilter({ departments, colourById, value, onChange }: Props) {
   const colour = value ? colourById.get(value) : undefined;
+  // A department deleted while the URL still names it, so the control shows why the list is empty.
+  const unavailableOption =
+    value !== undefined &&
+    departments !== undefined &&
+    !departments.some(({ id }) => id === value) ? (
+      <option value={value}>{t("people.filter.department.unavailable")}</option>
+    ) : undefined;
   return (
     <select
       aria-label={t("people.filter.department.label")}
@@ -28,11 +35,12 @@ export function DepartmentFilter({ departments, colourById, value, onChange }: P
       onChange={(event) => onChange(event.target.value || undefined)}
     >
       <option value="">{t("people.filter.department.all")}</option>
-      {departments.map(({ id, name }) => (
+      {(departments ?? []).map(({ id, name }) => (
         <option key={id} value={id}>
           {name}
         </option>
       ))}
+      {unavailableOption}
     </select>
   );
 }

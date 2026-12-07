@@ -28,6 +28,7 @@ import {
   useEmployeeRows,
 } from "./employeeColumns";
 import { ChangeTermsDialog } from "./ChangeTermsDialog";
+import { NoDepartmentEmployees } from "./NoDepartmentEmployees";
 import { NoMatchingEmployees } from "./NoMatchingEmployees";
 import { SetManagersButton } from "./SetManagersButton";
 import { useCustomFieldPeople } from "./useCustomFieldPeople";
@@ -154,7 +155,7 @@ export function EmployeeDirectory() {
           <PeopleToolbar
             query={search.q}
             onQueryChange={list.changeQuery}
-            departments={departments.data?.departments ?? []}
+            departments={departments.data?.departments}
             colourById={departmentColourById}
             department={search.department}
             onDepartmentChange={(department) => writeSearch({ department, after: undefined }, true)}
@@ -166,6 +167,10 @@ export function EmployeeDirectory() {
         emptyState={
           search.q ? (
             <NoMatchingEmployees query={search.q} onClear={() => list.changeQuery(undefined)} />
+          ) : search.department ? (
+            <NoDepartmentEmployees
+              onClear={() => writeSearch({ department: undefined, after: undefined }, true)}
+            />
           ) : (
             <TableState
               icon={UserCircle}

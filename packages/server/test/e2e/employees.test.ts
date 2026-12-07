@@ -153,8 +153,7 @@ test("sets a department and filters employees by it through the API", async ({ e
     `
     query EmployeesByDepartment($departmentId: ID!) {
       employees(filter: { departmentId: $departmentId }) {
-        edges { cursor node { id department { id name } } }
-        pageInfo { hasNextPage endCursor }
+        edges { node { id department { id name } } }
       }
     }
   `,
@@ -163,11 +162,7 @@ test("sets a department and filters employees by it through the API", async ({ e
   const page = (await response.json()) as {
     data: {
       employees: {
-        edges: {
-          cursor: string;
-          node: { id: string; department: { id: string; name: string } | null };
-        }[];
-        pageInfo: { hasNextPage: boolean; endCursor: string | null };
+        edges: { node: { id: string; department: { id: string; name: string } | null } }[];
       };
     };
   };
