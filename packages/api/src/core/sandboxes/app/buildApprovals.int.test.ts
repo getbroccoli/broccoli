@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import type { Orm } from "@broccoli/sdk/db";
 import {
   actingAs,
   ADMIN,
+  buildApprovalDependencies,
   claimFreshPackageRun,
   EMPLOYEE,
   expect,
-  sandboxTest as test,
+  OWNER,
+  sandboxTest,
+  test,
   SETUP_EXTERNAL_AGENT,
   SETUP_HOLDER,
   signedIn,
@@ -25,7 +29,7 @@ const freshTest =
 const unwitnessed =
   "This run has no trusted package migration evidence. Start a new sandbox test with packages that declare their migrations.";
 
-test.for([
+sandboxTest.for([
   { reason: "missing baseline", message: freshTest },
   { reason: "stale baseline", message: freshTest },
   { reason: "different image", message: freshTest, releaseIdentity: other },
@@ -97,18 +101,21 @@ test.for([
 
 test.for(["owner's write agent", "system"])(
   "refuses the %s before looking up an approval",
-  async (caller, { live }) => {
-    const approvals = createBuildApprovals({ ...live.dependencies, releaseIdentity: image });
+  async (caller, { orm, transact }) => {
+    const approvals = createBuildApprovals(buildApprovalDependencies(orm, transact));
     const input = { sandboxId: randomUUID(), runId: randomUUID(), buildDigest: image };
     await expect(
-      approvals.approveBuild(caller === "system" ? SYSTEM : live.agent, input),
+      approvals.approveBuild(
+        caller === "system" ? SYSTEM : ownerAgent(orm, ["broccoli:read", "broccoli:write"]),
+        input,
+      ),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
   },
 );
 
-test.for(["run ends", "sandbox is deleted"])(
+sandboxTest.for(["run ends", "sandbox is deleted"])(
   "requests the exact approved build after its %s",
   async (source, { live, orm }) => {
     const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
@@ -159,34 +166,29 @@ test.for(["run ends", "sandbox is deleted"])(
 );
 
 test("requires the owner's own session before looking up a release or checking capability", async ({
-  live,
   orm,
+  transact,
 }) => {
   const approvals = createBuildApprovals({
-    ...live.dependencies,
+    ...buildApprovalDependencies(orm, transact),
     releaseIdentity: image,
     releaseCapability: { refusal: () => Promise.reject(new Error("Unexpected preflight")) },
   });
   const input = { approvedBuildId: "invalid" };
-  const acting = actingAs(orm, { actor: live.owner, employeeId: randomUUID() });
+  const acting = actingAs(orm, { actor: OWNER, employeeId: randomUUID() });
   await expect(approvals.releaseBuild(acting, input)).rejects.toMatchObject({
     code: "FORBIDDEN",
     message: "Stop acting as someone else to do this.",
   });
 
-  const readAgent = signedIn(orm, {
-    profiles: ["OWNER"],
-    employeeId: null,
-    agentConnection: { id: live.agent.agentConnection!.id, scopes: ["broccoli:read"] },
-  });
   for (const ctx of [
     ADMIN,
     EMPLOYEE,
     SETUP_HOLDER,
     SETUP_EXTERNAL_AGENT,
     SYSTEM,
-    readAgent,
-    live.agent,
+    ownerAgent(orm, ["broccoli:read"]),
+    ownerAgent(orm, ["broccoli:read", "broccoli:write"]),
   ]) {
     await expect(approvals.releaseBuild(ctx, input)).rejects.toMatchObject({
       code: "FORBIDDEN",
@@ -196,13 +198,22 @@ test("requires the owner's own session before looking up a release or checking c
 });
 
 test("reports invalid and unknown approval IDs to the owner even without release capability", async ({
-  live,
+  orm,
+  transact,
 }) => {
-  const approvals = createBuildApprovals(live.dependencies);
+  const approvals = createBuildApprovals(buildApprovalDependencies(orm, transact));
   for (const approvedBuildId of ["invalid", randomUUID()]) {
-    await expect(approvals.releaseBuild(live.owner, { approvedBuildId })).rejects.toMatchObject({
+    await expect(approvals.releaseBuild(OWNER, { approvedBuildId })).rejects.toMatchObject({
       code: "NOT_FOUND",
       message: "This approval doesn't exist.",
     });
   }
 });
+
+function ownerAgent(orm: Orm, scopes: string[]) {
+  return signedIn(orm, {
+    profiles: ["OWNER"],
+    employeeId: null,
+    agentConnection: { id: randomUUID(), scopes },
+  });
+}

@@ -22,6 +22,7 @@ import {
 import { buildDigest, RELEASE_IDENTITY, SANDBOX_NOT_FOUND, type SandboxBuild } from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
 import { type LiveImage, liveBuildOf, matchesBaseline } from "./buildBaseline";
+import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
 import { hasCurrentMigrationWitness } from "./sandboxMigrationWitness";
 
 const CHANGED =
@@ -77,10 +78,7 @@ export function createBuildApprovals({
   logger: Logger;
   packages: ModulePackageCatalog;
   /** Before wiring a live caller, bind the release transaction to the held writer through commit. */
-  releaseCapability?: {
-    /** Returns safe refusal text from preflight before the transaction takes the release lock. */
-    refusal(): Promise<string | null>;
-  };
+  releaseCapability?: ReleaseCapability;
   clock?: () => Date;
 }): BuildApprovals {
   const live = liveBuildOf({ release, releaseIdentity });
@@ -138,13 +136,10 @@ export function createBuildApprovals({
       const seen = await moduleBuildsRepository(orm).findApproval(buildId);
       if (!seen) throw approvalNotFound();
 
-      const refusal =
-        !hasDurableAttempt(seen) &&
-        releaseCapability &&
-        releaseIdentity &&
-        RELEASE_IDENTITY.test(releaseIdentity)
-          ? await releaseCapability.refusal()
-          : RELEASE_UNAVAILABLE;
+      const preflight = await readReleasePreflight(
+        releaseIdentity,
+        hasDurableAttempt(seen) ? undefined : releaseCapability,
+      );
 
       const result = await transact(async (tx) => {
         const releases = moduleBuildsRepository(tx);
@@ -152,10 +147,13 @@ export function createBuildApprovals({
         const approved = await releases.findApproval(buildId);
         if (!approved) throw approvalNotFound();
         if (hasDurableAttempt(approved)) return { attempt: approved, created: false };
+        if ("error" in preflight) throw preflight.error;
         if (approved.phase !== seen.phase || approved.releaseId !== seen.releaseId) {
           throw conflict(ATTEMPT_CHANGED);
         }
-        if (refusal !== null) throw new ApplicationError("UNAVAILABLE", refusal);
+        if (preflight.refusal !== null) {
+          throw new ApplicationError("UNAVAILABLE", preflight.refusal);
+        }
         const refusedReleaseId = approved.phase === "RELEASE_REFUSED" ? approved.releaseId : null;
         if (approved.phase !== null && refusedReleaseId === null) throw conflict(ATTEMPT_CHANGED);
         requireCurrentRelease(approved, await releases.latestActivation(), live);
@@ -290,6 +288,9 @@ function requireCurrentRelease(
   latest: ModuleBuild | null,
   live: ReturnType<typeof liveBuildOf>,
 ) {
+  if (latest?.phase === "RELEASE_ACTIVATED") {
+    throw conflict("Live’s last activation is awaiting confirmation.");
+  }
   if (latest && (latest.phase !== "RELEASED" || latest.releasedAt === null)) {
     throw conflict("Live’s last activation needs recovery before releasing another build.");
   }
@@ -299,15 +300,18 @@ function requireCurrentRelease(
         baseBuildDigest: buildDigest({ ...live.build, packages: latest.build.packages }),
       }
     : live.baseline;
+  if (buildDigest(approved.build) !== approved.buildDigest) {
+    throw conflict(
+      "This approval doesn’t match the build it records. Run a new sandbox test and approve that build.",
+    );
+  }
   if (
     approved.build.releaseIdentity !== live.build.releaseIdentity ||
-    buildDigest(approved.build) !== approved.buildDigest ||
     !matchesBaseline(approved, baseline)
   ) {
     throw conflict("Live’s build has changed. Run and approve the build again.");
   }
 }
 
-const RELEASE_UNAVAILABLE = "This installation cannot release builds.";
 const ATTEMPT_CHANGED = "This release attempt changed. Review its status before trying again.";
 const RELEASE_IN_PROGRESS = "Another build is being released.";
