@@ -8,9 +8,12 @@ import {
   expect,
   finishSelfHostedSetup,
   importServices,
+  NO_SETUP_INVITES,
   OWNER,
+  owners,
   PNG,
   SETUP_HOLDER,
+  SYSTEM,
   SLACK_PHOTO_URL,
   storedFileIds,
   test,
@@ -293,22 +296,39 @@ test("finishing an approved empty import with the owner's name adds the owner as
   expect(peopleAdded).toEqual([expect.objectContaining({ ownerEmployeeId: ownerEmployee.id })]);
 });
 
-test("finishing an approved empty import without the owner's name is refused and creates nothing", async ({
+test("finishing an approved empty import without the owner's name takes it from the owner's email", async ({
   orm,
   seed,
+  transact,
 }) => {
   await seed.setupStep("import");
   const imports = importServices(orm);
   await imports.approveImport(SETUP_HOLDER, (await imports.reads.readReview(SETUP_HOLDER)).version);
+  await seed.setupSession({ expiresAt: new Date("2026-01-04T12:00:00Z") });
 
-  await expect(finishSelfHostedSetup(orm)).rejects.toMatchObject({
-    code: "INVALID_INPUT",
-    fieldErrors: [{ field: "ownerName", code: "required" }],
+  await transact((tx) =>
+    owners.createOwnerAtSetup(
+      SYSTEM,
+      tx,
+      { token: "setup-token", now: new Date("2026-01-02T12:00:00Z") },
+      async () => {
+        const owner = { id: "setup-owner", name: "", email: "avery.stone@example.com" };
+        await ormOf(tx).insert(user).values(owner);
+        return { user: owner };
+      },
+      imports.addApprovedPeople,
+      { ...NO_SETUP_INVITES, linkOrigin: "https://broccoli.example.com" },
+    ),
+  );
+
+  const { edges } = await employeeServices(orm).listEmployees(OWNER, {});
+  expect(edges).toHaveLength(1);
+  expect(edges[0]!.node).toMatchObject({
+    firstName: "Avery",
+    lastName: "Stone",
+    email: "avery.stone@example.com",
+    userId: "setup-owner",
   });
-
-  expect((await instances.readInstance(orm)).step).toBe("owner");
-  expect(await orm.select().from(user)).toEqual([]);
-  expect((await employeeServices(orm).listEmployees(OWNER, {})).edges).toEqual([]);
 });
 
 test("ignores the owner's name when the import has people", async ({ orm, seed }) => {

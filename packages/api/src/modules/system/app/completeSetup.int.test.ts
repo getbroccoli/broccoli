@@ -54,6 +54,29 @@ test("finishing managed setup creates exactly the ready people with their avatar
   ]);
 });
 
+test("finishing an empty import without the owner's name takes it from the owner's user name", async ({
+  orm,
+  seed,
+}) => {
+  await seed.assignment();
+  const owner = await seed.owner({ name: "Avery Stone" });
+  await seed.setupStep("import");
+  const imports = importServices(orm);
+  await imports.approveImport(owner, (await imports.reads.readReview(owner)).version);
+
+  await systemService(orm).completeSetup(owner, NO_INVITES);
+
+  expect((await instances.readInstance(orm)).step).toBe("done");
+  const { edges } = await employeeServices(orm).listEmployees(owner, {});
+  expect(edges).toHaveLength(1);
+  expect(edges[0]!.node).toMatchObject({
+    firstName: "Avery",
+    lastName: "Stone",
+    email: "owner@example.com",
+    userId: owner.user!.userId,
+  });
+});
+
 test("refuses finishing after another tab goes Back and creates nobody", async ({ orm, seed }) => {
   await seed.assignment();
   const owner = await seed.owner();
