@@ -19,8 +19,8 @@ type Props = {
 
 const NODE_TYPES = { orgChartCard: OrgChartCard } satisfies NodeTypes;
 
-/** Fit shows the opening set on a narrow screen, below React Flow's 0.5 default minimum. */
-const MIN_ZOOM = 0.1;
+/** Fit shows a team of 16 direct reports at 390 px, where React Flow's 0.5 default minimum is too high. */
+const MIN_ZOOM = 0.05;
 
 /** The chart's canvas: the visible branches, laid out once per shown set, with pan and zoom only. */
 export function OrgChartCanvas({ tree, peopleById, openIds, onToggle, onFollow }: Props) {
