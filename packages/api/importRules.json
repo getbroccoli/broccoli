@@ -114,6 +114,13 @@
       "src/modules/employees",
       "src/modules/modulePackages"
     ],
+    "src/modules/permissions": [
+      "src/core/graphql",
+      "src/core/moduleManifest",
+      "src/core/records",
+      "src/core/security",
+      "src/modules/employees"
+    ],
     "src/modules/slack": ["src/core/*", "!src/core/server", "src/integrations/slack", "src/utils"],
     "src/modules/system": ["src/core/*", "!src/core/server"],
     "src/integrations/ai": ["src/utils"],

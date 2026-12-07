@@ -20,6 +20,7 @@ import { calendarDate } from "./calendarDate";
 import { seedDepartment } from "./seedDepartment";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { defaultTermsId, insertTerms, leaveTerms, moveToTerms } from "./seedTerms";
+import { type ProfileOptions, seedPermissionProfile } from "./seedPermissionProfile";
 import { seedUser } from "./seedUser";
 import { seedAgentConnection } from "./seedAgentConnection";
 import { seedTask } from "./seedTask";
@@ -62,6 +63,9 @@ export class TestSeed {
   user(options: Parameters<typeof seedUser>[1]): Promise<{ id: string; email: string }> {
     return seedUser(this.orm, options);
   }
+
+  /** A stored custom permission profile, active and not built in, skipping the use cases. */
+  permissionProfile = (options: ProfileOptions = {}) => seedPermissionProfile(this.orm, options);
 
   manager = (employeeId: string, managerId: string | null) =>
     employmentRepository(this.orm).setManagers(new Map([[employeeId, managerId]]), todayInUtc());
@@ -153,9 +157,8 @@ export class TestSeed {
     await instance.storeAiSource("external_agent");
   }
 
-  location(name: string) {
-    return testTransactor(this.orm)((tx) => locationRepository(tx).insert(name));
-  }
+  location = (name: string) =>
+    testTransactor(this.orm)((tx) => locationRepository(tx).insert(name));
 
   department = (name: string) => seedDepartment(this.orm, name);
 

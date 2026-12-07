@@ -1,9 +1,23 @@
 import type { ApolloCache } from "@apollo/client";
 import { evictRecord } from "@broccoli/web-sdk/data";
 
+import {
+  ModuleProfilesDocument,
+  PermissionSettingsDocument,
+  type PermissionProfileFieldsFragment,
+} from "@/__generated__/graphql";
+
 /** Removes a deleted department from every cached list. */
 export function forgetDepartment(cache: ApolloCache, id: string): void {
   evictRecord(cache, "Department", id);
+}
+
+/** A permission profile as the settings list shows it, with its saved grants. */
+export type PermissionProfile = PermissionProfileFieldsFragment;
+
+/** Whether a profile is a stored custom one, the only kind the advanced editor changes. */
+export function isCustomProfile(profile: { key: string }): boolean {
+  return isCustomKey(profile.key);
 }
 
 /** Removes a deleted location from every cached list. */
@@ -14,4 +28,48 @@ export function forgetLocation(cache: ApolloCache, id: string): void {
 /** Drops cached terms, so an open stack fetches them again, or lists leave them out once deleted. */
 export function forgetTerms(cache: ApolloCache, id: string): void {
   evictRecord(cache, "Terms", id);
+}
+
+/**
+ * Puts a saved profile in the cached list in the server's order: the code profiles as they are,
+ * then the custom ones by label; a list not in the cache stays out of it.
+ */
+export function rememberProfile(cache: ApolloCache, profile: PermissionProfile): void {
+  cache.updateQuery({ query: PermissionSettingsDocument }, (data) => {
+    if (!data) return data;
+    const profiles = data.permissionProfiles.profiles.filter(({ key }) => key !== profile.key);
+    const custom = [...profiles.filter(isCustomProfile), profile].sort(byLabel);
+    return {
+      permissionProfiles: {
+        ...data.permissionProfiles,
+        profiles: [...profiles.filter((one) => !isCustomProfile(one)), ...custom],
+      },
+    };
+  });
+  rememberModuleProfile(cache, profile);
+}
+
+/** Puts a saved profile in the cached list the give pickers read, so it appears without a refetch. */
+function rememberModuleProfile(cache: ApolloCache, profile: PermissionProfile): void {
+  cache.updateQuery({ query: ModuleProfilesDocument }, (data) => {
+    if (!data) return data;
+    const others = data.moduleProfiles.filter(({ id }) => id !== profile.key);
+    const added = {
+      __typename: "ModuleProfile" as const,
+      id: profile.key,
+      label: profile.label,
+      description: profile.description ?? "",
+    };
+    const custom = [...others.filter(({ id }) => isCustomKey(id)), added].sort(byLabel);
+    return { moduleProfiles: [...others.filter(({ id }) => !isCustomKey(id)), ...custom] };
+  });
+}
+
+/** The server's label order for custom profiles, which the list shows until it next loads. */
+function byLabel(left: { label: string }, right: { label: string }): number {
+  return left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1;
+}
+
+function isCustomKey(key: string): boolean {
+  return key.startsWith("custom.");
 }

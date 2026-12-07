@@ -1,0 +1,107 @@
+"The permission profiles admins give and the objects the advanced editor offers."
+type PermissionProfilesView {
+  "Every profile: the built-in and module ones, then the stored custom ones by label."
+  profiles: [PermissionProfile!]!
+  "Every object a grant may name, with the actions it supports."
+  objects: [PermissionObjectCatalogEntry!]!
+}
+
+"A named set of grants and operations admins give to people."
+type PermissionProfile {
+  "Stable: a built-in name such as `ADMIN`, a module profile's `<module id>.<NAME>`, or `custom.<id>`."
+  key: ID!
+  label: String!
+  description: String
+  "Whether its grants live in code; saving a built-in profile is refused."
+  builtIn: Boolean!
+  active: Boolean!
+  "The version a save carries back; a save after another changes the profile is refused."
+  updatedAt: String!
+  grants: [PermissionGrant!]!
+}
+
+"A list of actions on one object within one scope; a module profile's grants sit beside a built-in's."
+type PermissionGrant {
+  "Stable and unique per profile."
+  key: ID!
+  "The permission object, such as `employee`."
+  object: String!
+  "Such as `read`, `create`, `update`, `delete` and `act_as`."
+  actions: [String!]!
+  "Such as `self`, `direct_reports`, `all_reports`, `managers` and `all`."
+  scope: String!
+  "The fields the listed write actions may change; `*` means every ordinary editable field."
+  fields: [String!]
+  sensitiveFields: [String!]
+}
+
+"One object the advanced editor offers."
+type PermissionObjectCatalogEntry {
+  "The permission object, such as `employee`."
+  object: String!
+  "The actions it supports."
+  actions: [String!]!
+}
+
+"One grant to save."
+input PermissionGrantInput {
+  "The permission object, such as `employee`."
+  object: String!
+  "Such as `read`, `create`, `update`, `delete` and `act_as`."
+  actions: [String!]!
+  "Such as `self`, `direct_reports`, `all_reports`, `managers` and `all`."
+  scope: String!
+  "The fields the listed write actions may change; only `*`, every ordinary editable field, today."
+  fields: [String!]
+}
+
+input PermissionProfileCreateInput {
+  "At least one character; unique among profiles, ignoring case and surrounding spaces."
+  label: String!
+  description: String
+  "The grants the profile starts with, as a save takes them."
+  grants: [PermissionGrantInput!]
+}
+
+input PermissionProfileSaveInput {
+  key: ID!
+  "The `updatedAt` the profile was loaded with."
+  updatedAt: String!
+  label: String!
+  description: String
+  "The grants that replace the profile's own; an empty list removes every grant."
+  grants: [PermissionGrantInput!]!
+}
+
+"The new profile, or why it was refused."
+type PermissionProfileCreatePayload {
+  profile: PermissionProfile
+  error: PermissionProfileCreateError
+}
+
+union PermissionProfileCreateError = InvalidInputError | NotFoundError | ConflictError
+
+"The saved profile, or why it was refused."
+type PermissionProfileSavePayload {
+  profile: PermissionProfile
+  error: PermissionProfileSaveError
+}
+
+union PermissionProfileSaveError = InvalidInputError | NotFoundError | ConflictError
+
+"The permission profiles' mutations; each needs MANAGE_PERMISSIONS."
+type PermissionsMutations {
+  "Creates an active custom profile with its grants."
+  createProfile(input: PermissionProfileCreateInput!): PermissionProfileCreatePayload!
+  "Replaces a custom profile's label, description and grants in one transaction."
+  saveProfile(input: PermissionProfileSaveInput!): PermissionProfileSavePayload!
+}
+
+type Query {
+  "Every permission profile and what the advanced editor offers. Needs MANAGE_PERMISSIONS."
+  permissionProfiles: PermissionProfilesView!
+}
+
+type Mutation {
+  permissions: PermissionsMutations!
+}

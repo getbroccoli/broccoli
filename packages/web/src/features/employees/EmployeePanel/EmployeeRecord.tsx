@@ -65,7 +65,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
   const editable = new Set(employee.access.editableFields);
   const canEdit = (key: string) =>
     key === "permissionProfiles"
-      ? operations.includes("MANAGE_WORKSPACE") &&
+      ? operations.includes("MANAGE_PERMISSIONS") &&
         !employee.permissionProfiles?.includes("OWNER") &&
         !me.actingAs
       : editable.has(INPUT_KEYS[key as keyof typeof INPUT_KEYS] ?? key);

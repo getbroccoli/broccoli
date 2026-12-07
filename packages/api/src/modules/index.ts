@@ -43,6 +43,7 @@ import { externalAgentsModule } from "./externalAgents";
 import { createImportServices, importsModule } from "./imports";
 import { mcpAgentsModule } from "./mcpAgents";
 import { modulePackageCatalog } from "./modulePackages";
+import { permissionsModule } from "./permissions";
 import {
   checkManualProcesses,
   createManualProcessService,
@@ -263,6 +264,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       deleteAllEmployees,
       deleteFinishedImport: importServices.deleteFinishedImport,
     }),
+    permissionsModule({ ...core, profiles }),
     employeesModule({
       ...core,
       mode: deployment.mode,

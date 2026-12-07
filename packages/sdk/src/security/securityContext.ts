@@ -10,6 +10,7 @@ import type {
 } from "./permissions";
 import type { AgentConnectionOfCall } from "./agentConnectionOfCall";
 import type { EmployeeDirectory } from "./employeeDirectory";
+import type { WritableFields } from "./writableFields";
 
 /**
  * Who is calling application code, and what they may do. Every business function
@@ -120,8 +121,8 @@ export interface SecurityContext {
 export interface RecordAccess {
   canUpdate: boolean;
   canDelete: boolean;
-  /** "*" for every ordinary editable field; empty unless `canUpdate`. */
-  writableFields: "*" | readonly string[];
+  /** Every ordinary editable field, or the fields it lets one change; empty unless `canUpdate`. */
+  writableFields: WritableFields;
 }
 
 /**

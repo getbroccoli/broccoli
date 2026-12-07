@@ -42,6 +42,17 @@ A manual check of opening a person from People, their tabs, editing them in plac
 - [ ] Renaming the location in Settings shows the new name on the panel; the history lines keep the old name.
 - [ ] Signed in as an employee who is not an admin, the location shows on any person's panel but cannot be edited, not even on their reports' panels.
 
+## Permissions
+
+Create a custom profile "HR" in Settings first, as [Permissions](permissions.md) describes.
+
+- [ ] The Access section shows Permissions: "Employee" for someone who joined, or "Employee, HR" once they hold one.
+- [ ] As the owner on Ana's panel, opening it shows Employee checked and disabled with its tooltip "Everyone who works here has this", then Admin, then each custom profile with its description.
+- [ ] Ticking HR and saving shows "Employee, HR" in the field and adds "changed permissions Employee → Employee, HR" to History; unticking it and saving removes it.
+- [ ] Signed in as an employee without `MANAGE_PERMISSIONS`, the field is text with no menu, not even on their reports' panels.
+- [ ] The owner's own Permissions cannot be edited.
+- [ ] At phone width the menu fits on screen and the edit bar wraps.
+
 ## Leaving with unsaved changes
 
 - [ ] With unsaved changes, Close, Escape or Back asks "Discard N unsaved changes?"; Keep editing stays, Discard leaves without saving.

@@ -12,7 +12,11 @@ import {
   profilesOf,
   type SecurityContext,
 } from "@broccoli/sdk/security";
-import { permissionProfileRepository, type RequestSecurity } from "../../security";
+import {
+  permissionProfileRepository,
+  readProfileDefinitions,
+  type RequestSecurity,
+} from "../../security";
 import { type ActingAsService, createSetupSessionService, createInstanceService } from "../app";
 import type { Instance } from "../domain";
 import { readSetupToken } from "./setupCookie";
@@ -101,6 +105,7 @@ export async function resolveUserSecurity(
   if (hasDemoEnded(instance, userId)) {
     return null;
   }
+  const definitions = await readProfileDefinitions(orm, profiles);
   const user = {
     userId,
     email,
@@ -108,11 +113,11 @@ export async function resolveUserSecurity(
     permissionProfiles: profilesOf(
       (await permissionProfileRepository(orm).findProfiles([userId])).get(userId) ?? [],
       isOwner,
-      profiles,
+      definitions,
     ),
     employeeId: await directory.employeeIdOfUser(userId),
   };
-  return PrincipalSecurityContext.user(user, directory, { profiles, agentConnection });
+  return PrincipalSecurityContext.user(user, directory, { profiles: definitions, agentConnection });
 }
 
 /** Whether the user is the demo's provisional owner after its deadline, which nothing extends. */

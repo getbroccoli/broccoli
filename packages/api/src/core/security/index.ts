@@ -1,7 +1,14 @@
 // Public values.
-export { permissionProfileRepository, userPermissionProfiles } from "./db";
-export { assembleProfiles } from "./domain";
+export { mergeProfileDefinitions, readProfileDefinitions } from "./app";
+export {
+  permissionProfileRepository,
+  permissionProfiles,
+  permissionProfilesRepository,
+  userPermissionProfiles,
+} from "./db";
+export { assembleProfiles, parseCustomGrants } from "./domain";
 
 // Public types.
-export type { GrantableField } from "./domain";
+export type { GrantableField, PermissionCatalog, StoredGrant } from "./domain";
+export type { StoredPermissionProfile } from "./db";
 export type { RequestSecurity, SecurityResolver } from "./requestSecurity";

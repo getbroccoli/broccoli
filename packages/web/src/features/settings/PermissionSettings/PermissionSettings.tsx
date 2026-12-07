@@ -1,0 +1,64 @@
+import { useQuery } from "@apollo/client/react";
+import { Link } from "@tanstack/react-router";
+import { Button, buttonVariants, cn, Skeleton } from "@broccoli/web-sdk/ui";
+
+import { PermissionSettingsDocument } from "@/__generated__/graphql";
+import { t } from "@/i18n";
+
+import { isCustomProfile } from "../cache";
+import { ProfileGroup } from "./ProfileGroup";
+
+/** Settings › Permissions: the built-in profiles, then the custom ones the advanced editor changes. */
+export function PermissionSettings() {
+  // Profiles change from other admins' saves, so the list reloads whenever shown.
+  const { data, error, refetch } = useQuery(PermissionSettingsDocument, {
+    fetchPolicy: "cache-and-network",
+  });
+  const profiles = data?.permissionProfiles.profiles ?? [];
+  const builtIn = profiles.filter((profile) => !isCustomProfile(profile));
+  const custom = profiles.filter(isCustomProfile);
+
+  return (
+    <section aria-labelledby="permission-settings-title" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="permission-settings-title" className="text-lg font-semibold">
+            {t("settings.permissions.title")}
+          </h2>
+          <p className="max-w-[62ch] text-sm text-muted-foreground">
+            {t("settings.permissions.description")}
+          </p>
+        </div>
+        <Link to="/settings/permissions/new" className={cn(buttonVariants({ variant: "outline" }))}>
+          {t("settings.permissions.new")}
+        </Link>
+      </div>
+      {data ? (
+        <div className="flex flex-col gap-7">
+          <ProfileGroup
+            title={t("settings.permissions.builtIn")}
+            hint={t("settings.permissions.builtInHint")}
+            profiles={builtIn}
+            empty={t("settings.permissions.noProfiles")}
+            openable={false}
+          />
+          <ProfileGroup
+            title={t("settings.permissions.custom")}
+            profiles={custom}
+            empty={t("settings.permissions.empty")}
+            openable
+          />
+        </div>
+      ) : error ? (
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-sm text-destructive">{t("settings.permissions.loadFailed")}</p>
+          <Button type="button" variant="outline" onClick={() => void refetch()}>
+            {t("settings.permissions.retry")}
+          </Button>
+        </div>
+      ) : (
+        <Skeleton className="h-[160px] rounded-xl" />
+      )}
+    </section>
+  );
+}

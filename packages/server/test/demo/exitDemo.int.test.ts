@@ -1,3 +1,4 @@
+import { permissionProfileService } from "@broccoli/api/testing";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
 
 import {
@@ -18,6 +19,7 @@ import {
   storedFileIds,
   taskService,
   test,
+  user,
   workingPatternService,
   seedWorkingPattern,
   termsPublishService,
@@ -115,6 +117,27 @@ test("exiting the demo forgets the demo tasks' history", async ({ orm, seed, tra
   await demoService(orm).exitDemo(owner);
 
   expect((await recordHistory.read(orm, "task", taskId, { first: 10 })).edges).toEqual([]);
+});
+
+test("exiting the demo clears custom profiles and their assignments", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const owner = await seed.owner();
+  await seed.assignment();
+  await seed.setupStep("done");
+  await transact(await demoFillService(orm).prepareDemoFill(parseCalendarDate("2026-10-13")));
+  const { key } = await seed.permissionProfile({ label: "HR" });
+  const joined = await seed.user({ email: "hr@example.com", permissionProfiles: [key] });
+  await seed.employee({ email: joined.email, userId: joined.id });
+
+  await demoService(orm).exitDemo(owner);
+
+  const profiles = await permissionProfileService(orm).readProfiles(ADMIN);
+  expect.soft(profiles.map(({ key }) => key)).toEqual(["EMPLOYEE", "ADMIN", "OWNER"]);
+  const users = await orm.select({ id: user.id }).from(user);
+  expect(users.map(({ id }) => id)).not.toContain(joined.id);
 });
 
 test("refuses a concurrent second exit and keeps the first exit's outcome", async ({

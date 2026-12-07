@@ -1,4 +1,5 @@
 // Public values.
+export { isWritableField } from "./writableFields";
 export { OPERATIONS, parseGivenProfiles, PERMISSION_PROFILES, profilesOf } from "./permissions";
 export { inRecordScope, isInRecordScope } from "./recordScope";
 export { PrincipalSecurityContext } from "./principalSecurityContext";
@@ -34,3 +35,4 @@ export type {
   SecurityContext,
   SignedInUser,
 } from "./securityContext";
+export type { WritableFields } from "./writableFields";

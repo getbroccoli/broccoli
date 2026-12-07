@@ -1,0 +1,167 @@
+import { ShieldCheck, X } from "@phosphor-icons/react";
+import { type FormEvent, useState } from "react";
+import { Button, Input, Label, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
+
+import type { PermissionSettingsQuery } from "@/__generated__/graphql";
+import { DiscardChangesDialog } from "@/features/employees";
+import { t } from "@/i18n";
+
+import type { PermissionProfile } from "../cache";
+import { useUnsavedChanges } from "../useUnsavedChanges";
+import { objectLabel } from "./objectLabel";
+import { PermissionGrid } from "./PermissionGrid";
+import { changedCount, ticksOfProfile, toggleTick } from "./profileDraft";
+import type { RecordAction, Scope, Ticks } from "./profileGrid";
+import { useProfileSave } from "./useProfileSave";
+
+/** Full screen on a phone, as the locations stack is. */
+export const PROFILE_SHEET = "max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0";
+
+type Props = {
+  /** Null: a new profile. */
+  profile: PermissionProfile | null;
+  objects: PermissionSettingsQuery["permissionProfiles"]["objects"];
+  /** Called on every change, so the stack keeps the revision the edit started from. */
+  onEdit: () => void;
+  onClose: () => void;
+};
+
+/** A profile's name, description and grants in its stack, saved together; a new profile when there is none. */
+export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
+  const [edits, setEdits] = useState<{ label?: string; description?: string }>({});
+  const [ticks, setTicks] = useState<Record<string, Ticks>>(() => ticksOfProfile(profile, objects));
+  const label = edits.label ?? profile?.label ?? "";
+  const description = edits.description ?? profile?.description ?? "";
+  const { stored, busy, failure, save } = useProfileSave({
+    profile,
+    objects,
+    label,
+    description,
+    ticks,
+  });
+  const changes = changedCount({ profile, objects, label, description, ticks });
+
+  const { blocker, finish } = useUnsavedChanges(changes, onClose);
+  // A save in flight keeps the stack open, so its refusal still shows.
+  const close = () => !busy && onClose();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (await save()) finish();
+  };
+
+  return (
+    <Sheet open onOpenChange={(open) => !open && close()}>
+      <SheetContent aria-describedby={undefined} className={PROFILE_SHEET}>
+        <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
+          <header className="flex items-center gap-4 border-b border-border px-6 py-5">
+            <span
+              aria-hidden
+              className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+            >
+              <ShieldCheck size={20} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <SheetTitle className="truncate">
+                {stored?.label ?? t("settings.permissions.new")}
+              </SheetTitle>
+              <p className="truncate text-[13px] text-muted-foreground">
+                {t("settings.permissions.title")}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("settings.permissions.close")}
+              onClick={close}
+            >
+              <X />
+            </Button>
+          </header>
+
+          <div className="subtle-scrollbar flex flex-1 flex-col gap-7 overflow-y-auto px-6 py-6">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="profile-name">{t("settings.permissions.name")}</Label>
+              <Input
+                id="profile-name"
+                value={label}
+                autoFocus={!stored}
+                readOnly={busy}
+                onChange={(event) => {
+                  onEdit();
+                  setEdits({ ...edits, label: event.target.value });
+                }}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="profile-description">
+                {t("settings.permissions.descriptionField")}
+              </Label>
+              <Input
+                id="profile-description"
+                value={description}
+                readOnly={busy}
+                aria-describedby="profile-description-hint"
+                onChange={(event) => {
+                  onEdit();
+                  setEdits({ ...edits, description: event.target.value });
+                }}
+              />
+              <p id="profile-description-hint" className="text-[13px] text-muted-foreground">
+                {t("settings.permissions.descriptionHint")}
+              </p>
+            </div>
+
+            {objects.map((entry) => (
+              <section key={entry.object} className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold">{objectLabel(entry.object)}</h3>
+                <PermissionGrid
+                  object={entry}
+                  ticks={ticks[entry.object] ?? {}}
+                  disabled={busy}
+                  onToggle={(scope: Scope, action: RecordAction, checked: boolean) => {
+                    onEdit();
+                    setTicks((current) => ({
+                      ...current,
+                      [entry.object]: toggleTick(
+                        current[entry.object] ?? {},
+                        scope,
+                        action,
+                        checked,
+                      ),
+                    }));
+                  }}
+                />
+              </section>
+            ))}
+
+            {failure && (
+              <p role="alert" className="text-sm text-destructive">
+                {t(failure, { name: label.trim() })}
+              </p>
+            )}
+          </div>
+
+          <footer className="flex flex-wrap items-center gap-3 border-t border-border px-6 py-3 max-md:sticky max-md:bottom-0 max-md:bg-background">
+            <div className="ml-auto flex gap-3">
+              <Button type="button" variant="outline" disabled={busy} onClick={close}>
+                {t("settings.permissions.cancel")}
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {t("settings.permissions.save")}
+              </Button>
+            </div>
+          </footer>
+        </form>
+        <DiscardChangesDialog
+          open={blocker.status === "blocked"}
+          count={changes}
+          name={stored?.label ?? t("settings.permissions.new")}
+          onDiscard={() => blocker.proceed?.()}
+          onKeepEditing={() => blocker.reset?.()}
+        />
+      </SheetContent>
+    </Sheet>
+  );
+}

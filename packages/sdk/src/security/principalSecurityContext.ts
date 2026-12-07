@@ -21,6 +21,12 @@ import type {
   SecurityContext,
   SignedInUser,
 } from "./securityContext";
+import {
+  isWritableField,
+  unionFields,
+  wildcardFields,
+  type WritableFields,
+} from "./writableFields";
 
 /**
  * The security context of a user, the setup holder, the owner's external agent, a public visitor or
@@ -171,7 +177,7 @@ export class PrincipalSecurityContext implements SecurityContext {
     action: RecordAction,
     subject: Subject,
   ): Promise<void> {
-    const access = await this.actionsOn(object, subject, [action]);
+    const access = (await this.actionsOnEach(object, [subject], [action])).get(subject)!;
     if (!access.has(action)) {
       throw new ApplicationError("FORBIDDEN", NOT_ALLOWED);
     }
@@ -206,7 +212,7 @@ export class PrincipalSecurityContext implements SecurityContext {
         : null;
       const writable = named
         ? subjects.every((subject) => isInRecordScope(named, subject))
-        : writables.every((fields) => fields === "*" || fields!.includes(field));
+        : writables.every((fields) => isWritableField(fields!, field));
       if (!writable) refused.push(field);
     }
     if (refused.length > 0) {
@@ -273,15 +279,6 @@ export class PrincipalSecurityContext implements SecurityContext {
     );
   }
 
-  /** The actions among `actions` the caller holds on the subject, each with the fields it may write. */
-  private async actionsOn(
-    object: PermissionObject,
-    subject: Subject,
-    actions: readonly RecordAction[],
-  ): Promise<Map<RecordAction, "*" | readonly string[]>> {
-    return (await this.actionsOnEach(object, [subject], actions)).get(subject)!;
-  }
-
   /** The subjects whose sensitive field the grants naming it reach, as `sensitiveFieldScope` says. */
   private namedScope(
     resolver: ScopeResolver,
@@ -305,9 +302,9 @@ export class PrincipalSecurityContext implements SecurityContext {
     subjects: readonly Subject[],
     actions: readonly RecordAction[],
     resolver = this.subjects,
-  ): Promise<Map<Subject, Map<RecordAction, "*" | readonly string[]>>> {
+  ): Promise<Map<Subject, Map<RecordAction, WritableFields>>> {
     const access = new Map(
-      subjects.map((subject) => [subject, new Map<RecordAction, "*" | readonly string[]>()]),
+      subjects.map((subject) => [subject, new Map<RecordAction, WritableFields>()]),
     );
     for (const action of actions) {
       const grants: readonly Pick<Grant, "scope" | "fields">[] = this.isSystem
@@ -319,18 +316,14 @@ export class PrincipalSecurityContext implements SecurityContext {
       );
       for (const grant of ordered) {
         // A grant adding no field to an action every subject holds changes nothing to resolve.
-        const adds = grant.fields !== undefined && grant.fields.length > 0;
+        const fields = grant.fields === "*" ? wildcardFields(grant.scope) : (grant.fields ?? []);
+        const adds = !Array.isArray(fields) || fields.length > 0;
         const holding = [...access.values()];
         if (holding.every((one) => one.get(action) === "*" || (!adds && one.has(action)))) continue;
         const scope = await resolver.resolve([grant.scope], action);
         for (const [subject, held] of access) {
           if (!isInRecordScope(scope, subject)) continue;
-          const before = held.get(action) ?? [];
-          const fields = grant.fields ?? [];
-          held.set(
-            action,
-            before === "*" || fields === "*" ? "*" : [...new Set([...before, ...fields])],
-          );
+          held.set(action, unionFields(held.get(action) ?? [], fields));
         }
       }
     }
@@ -348,6 +341,7 @@ export class PrincipalSecurityContext implements SecurityContext {
 
 const OPERATION_REFUSALS: Record<Operation, string> = {
   MANAGE_WORKSPACE: "Only admins can do this.",
+  MANAGE_PERMISSIONS: "Only admins can do this.",
   RESET_WORKSPACE: "Only the owner can do this.",
   DEVELOP_MODULES: "Only the owner can develop modules.",
 };

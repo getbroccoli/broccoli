@@ -52,7 +52,12 @@ export type Subject = string;
 export type RecordScope = "none" | "all" | readonly Subject[];
 
 /** Things done outside any record. */
-export const OPERATIONS = ["MANAGE_WORKSPACE", "RESET_WORKSPACE", "DEVELOP_MODULES"] as const;
+export const OPERATIONS = [
+  "MANAGE_WORKSPACE",
+  "MANAGE_PERMISSIONS",
+  "RESET_WORKSPACE",
+  "DEVELOP_MODULES",
+] as const;
 export type Operation = (typeof OPERATIONS)[number];
 
 /** A list of actions on one object within one scope. */
@@ -62,7 +67,10 @@ export interface Grant {
   object: PermissionObject;
   actions: readonly RecordAction[];
   scope: Scope;
-  /** The fields the listed write actions may change; "*" for every ordinary editable field. */
+  /**
+   * The fields the listed write actions may change; "*" for every ordinary editable field, but on
+   * `self` or `managers` never the reporting line (`managerId`) or the invite address (`email`).
+   */
   fields?: readonly string[] | "*";
   /**
    * The sensitive custom fields its actions reach, which "*" never does: read reads them, update
@@ -154,7 +162,7 @@ const ADMIN: ProfileDefinition = {
       fields: "*",
     },
   ],
-  operations: ["MANAGE_WORKSPACE"],
+  operations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"],
 };
 
 /**

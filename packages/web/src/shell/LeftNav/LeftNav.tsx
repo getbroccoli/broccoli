@@ -23,6 +23,11 @@ const DEPARTMENTS_ITEM: NavItem = {
   to: "/settings/departments",
   label: t("settings.departments.title"),
 };
+/** For admins, who alone change permission profiles and give them. */
+const PERMISSIONS_ITEM: NavItem = {
+  to: "/settings/permissions",
+  label: t("settings.permissions.nav"),
+};
 const EMAIL_ITEM: NavItem = { to: "/settings/email", label: t("settings.email.title") };
 /** For the owner on live, never in a sandbox. */
 const SANDBOXES_ITEM: NavItem = { to: "/settings/sandboxes", label: t("sandboxes.title") };
@@ -40,7 +45,7 @@ type Props = {
  */
 export function LeftNav({ agentActivity }: Props) {
   const me = useViewer();
-  const { mode } = useRouteContext({ from: "__root__" });
+  const { me: session, mode } = useRouteContext({ from: "__root__" });
   const demoPresent = useDemoPresent();
   const inSettings = useInSettings();
   const tasksNeedingYou = useTasksNeedingYou() ?? 0;
@@ -73,6 +78,9 @@ export function LeftNav({ agentActivity }: Props) {
     ...settingsMenuItems.useParts().flat(),
     LOCATIONS_ITEM,
     DEPARTMENTS_ITEM,
+    ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
+      ? [PERMISSIONS_ITEM]
+      : []),
   ];
   const systemItems = [
     EMAIL_ITEM,
