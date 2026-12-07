@@ -64,9 +64,7 @@ export async function startGraphqlApi(
     ((request: ReleaseStopRequest) => {
       void Promise.resolve()
         .then(() => requestReleaseStop(request))
-        .catch(() => {
-          logger.error(request, "Live could not stop after a release request");
-        });
+        .catch(() => logger.error(request, "Live could not stop after a release request"));
     });
   const apollo = new ApolloServer<GraphqlContext>({
     schema: requireSessionOutsidePublicFields(
