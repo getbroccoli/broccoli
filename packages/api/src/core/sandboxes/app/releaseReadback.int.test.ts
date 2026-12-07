@@ -1,23 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { assert, vi } from "vitest";
+import type { Orm } from "@broccoli/sdk/db";
 import {
   actingAs,
   ADMIN,
-  confirmedBuild,
+  buildApproval,
   EMPLOYEE,
   expect,
   type SandboxLive,
   sandboxTest as test,
-  seedBuildApproval,
+  OWNER,
   SETUP_HOLDER,
   signedIn,
   SYSTEM,
-  testLiveImage,
+  testedBuild,
 } from "#test/support";
-import { moduleBuildsRepository } from "../db";
+import { type ModuleBuild, moduleBuildsRepository } from "../db";
 import { buildDigest } from "../domain";
 import { createBuildApprovals } from "./buildApprovals";
 
+const testLiveImage = {
+  release: testedBuild.release,
+  releaseIdentity: testedBuild.releaseIdentity,
+};
 const digest = "sha256:" + "a".repeat(64);
 const next = "sha256:" + "b".repeat(64);
 const unavailable = "This installation cannot release builds.";
@@ -246,5 +251,29 @@ function attempt(live: SandboxLive, day: string) {
     releaseId: randomUUID(),
     releaseRequestedBy: live.owner.user!.userId,
     releaseRequestedAt: new Date(day + "T10:00:00Z"),
+  };
+}
+
+function seedBuildApproval(
+  orm: Orm,
+  packages: readonly string[],
+  fields: Partial<ModuleBuild> = {},
+) {
+  const build = fields.build ?? { ...testLiveImage, packages };
+  return moduleBuildsRepository(orm).approve({
+    ...buildApproval(build),
+    approvedAt: new Date("2026-01-01T10:00:00Z"),
+    ...fields,
+  });
+}
+
+function confirmedBuild() {
+  return {
+    phase: "RELEASED" as const,
+    releaseId: randomUUID(),
+    activationOrder: 1n,
+    releaseRequestedAt: new Date("2026-01-02T10:00:00Z"),
+    releaseRequestedBy: OWNER.user!.userId,
+    releasedAt: new Date("2026-01-02T10:01:00Z"),
   };
 }
