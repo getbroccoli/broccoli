@@ -87,7 +87,7 @@ const REFUSAL_PHRASES: Record<ModulePackageRefusal, string> = {
   PACKAGE_FILE_MISSING: "its file is missing",
   DIGEST_MISMATCH: "its bytes differ from its digest",
   ARCHIVE_INVALID: "its archive is not a valid module package",
-  MANIFEST_INVALID: "its manifest is invalid",
+  MANIFEST_INVALID: "its manifest or declared migration files are invalid",
   MANIFEST_DIFFERS_FROM_BUILD: "its manifest differs from the build",
   MANIFEST_DIFFERS_FROM_DEFINITION: "its manifest differs from its server definition",
   SERVER_ENTRY_INVALID: "its server entry is invalid",

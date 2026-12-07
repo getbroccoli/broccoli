@@ -122,7 +122,8 @@ test.for(["legacy", "acknowledged"] as const)(
       }),
     ).rejects.toMatchObject({
       code: "CONFLICT",
-      message: "This run has no trusted package migration evidence.",
+      message:
+        "This run has no trusted package migration evidence. Start a new sandbox test with packages that declare their migrations.",
     });
   },
 );

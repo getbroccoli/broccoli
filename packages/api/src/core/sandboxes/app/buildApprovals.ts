@@ -22,9 +22,10 @@ import type { CatalogPackage, ModulePackageCatalog } from "../ports";
 import { type LiveImage, liveBuildOf, matchesBaseline } from "./buildBaseline";
 import { hasCurrentMigrationWitness } from "./sandboxMigrationWitness";
 
-const CHANGED = "This sandbox build has changed. Open the sandbox again to review it.";
+const CHANGED =
+  "This sandbox run changed or ended. Review the current run or start a new sandbox test.";
 const FRESH_TEST =
-  "Run a fresh sandbox test of this build on the current live release before approving it.";
+  "Start a new sandbox with this build on the current live release before approving it.";
 const ALREADY_LIVE = "This build already runs on live.";
 const identifier = z.uuid();
 
@@ -187,7 +188,7 @@ function approvalRefusal(run: StoredSandboxRun, live: ReturnType<typeof liveBuil
     return FRESH_TEST;
   if (run.buildDigest === live.baseline.baseBuildDigest) return ALREADY_LIVE;
   if (run.build.packages.length > 0 && !hasCurrentMigrationWitness(run)) {
-    return "This run has no trusted package migration evidence.";
+    return "This run has no trusted package migration evidence. Start a new sandbox test with packages that declare their migrations.";
   }
   return null;
 }

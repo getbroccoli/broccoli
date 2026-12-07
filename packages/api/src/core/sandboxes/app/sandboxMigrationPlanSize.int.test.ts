@@ -155,7 +155,8 @@ test.for(["no packages", "legacy package last"] as const)(
       approvals.approveBuild(live.owner, { sandboxId, runId, buildDigest: sandbox!.buildDigest }),
     ).rejects.toMatchObject({
       code: "CONFLICT",
-      message: "This run has no trusted package migration evidence.",
+      message:
+        "This run has no trusted package migration evidence. Start a new sandbox test with packages that declare their migrations.",
     });
   },
 );

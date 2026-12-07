@@ -97,7 +97,8 @@ export const sandboxesEn = {
   "sandboxes.approval.history": "Approved builds",
   "sandboxes.approval.loadFailed": "Couldn't load approved builds.",
   "sandboxes.approval.pageFailed": "Couldn't load more approved builds.",
-  "sandboxes.approval.changed": "The sandbox changed. Review the current run before approving.",
+  "sandboxes.approval.changed":
+    "The sandbox run changed or ended. Review the current run or start a new sandbox test.",
   "sandboxes.approval.refreshFailed": "Couldn't refresh this sandbox. Try again before approving.",
   "sandboxes.approval.approvedTested": "Approved by {who} {when} · ran in {sandbox}",
   "sandboxes.approval.more": "Show more approvals",

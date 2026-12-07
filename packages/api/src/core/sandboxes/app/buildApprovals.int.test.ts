@@ -6,10 +6,12 @@ import { createBuildApprovals } from "./buildApprovals";
 
 const image = "sha256:" + "1".repeat(64);
 const other = "sha256:" + "2".repeat(64);
-const changed = "This sandbox build has changed. Open the sandbox again to review it.";
+const changed =
+  "This sandbox run changed or ended. Review the current run or start a new sandbox test.";
 const freshTest =
-  "Run a fresh sandbox test of this build on the current live release before approving it.";
-const unwitnessed = "This run has no trusted package migration evidence.";
+  "Start a new sandbox with this build on the current live release before approving it.";
+const unwitnessed =
+  "This run has no trusted package migration evidence. Start a new sandbox test with packages that declare their migrations.";
 
 test.for([
   { reason: "missing baseline", message: freshTest },
