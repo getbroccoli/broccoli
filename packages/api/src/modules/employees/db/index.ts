@@ -16,4 +16,5 @@ export {
   type InviteRepository,
   type NewInvite,
 } from "./inviteRepository";
+export { departmentRepository } from "./departmentRepository";
 export { locationRepository } from "./locationRepository";

@@ -19,6 +19,10 @@ import { NavList, type NavItem } from "./NavList";
 
 const TERMS_ITEM: NavItem = { to: "/settings/terms", label: t("terms.title") };
 const LOCATIONS_ITEM: NavItem = { to: "/settings/locations", label: t("settings.locations.title") };
+const DEPARTMENTS_ITEM: NavItem = {
+  to: "/settings/departments",
+  label: t("settings.departments.title"),
+};
 const EMAIL_ITEM: NavItem = { to: "/settings/email", label: t("settings.email.title") };
 /** For the owner on live, never in a sandbox. */
 const SANDBOXES_ITEM: NavItem = { to: "/settings/sandboxes", label: t("sandboxes.title") };
@@ -64,7 +68,12 @@ export function LeftNav({ agentActivity }: Props) {
       besideDot: agentConnected && !inSettings ? agentActivity : undefined,
     },
   ];
-  const areaItems = [TERMS_ITEM, ...settingsMenuItems.useParts().flat(), LOCATIONS_ITEM];
+  const areaItems = [
+    TERMS_ITEM,
+    ...settingsMenuItems.useParts().flat(),
+    LOCATIONS_ITEM,
+    DEPARTMENTS_ITEM,
+  ];
   const systemItems = [
     EMAIL_ITEM,
     ...(me.operations.includes("DEVELOP_MODULES") && mode !== "SANDBOX" ? [SANDBOXES_ITEM] : []),

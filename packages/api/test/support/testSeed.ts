@@ -17,6 +17,7 @@ import { importPhotoRepository, importReader, lockImport } from "../../src/modul
 import type { ImportEmployeeValues } from "../../src/modules/imports/domain";
 import { slackConnectionRepository } from "../../src/modules/slack/db";
 import { calendarDate } from "./calendarDate";
+import { seedDepartment } from "./seedDepartment";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { defaultTermsId, insertTerms, leaveTerms, moveToTerms } from "./seedTerms";
 import { seedUser } from "./seedUser";
@@ -156,11 +157,13 @@ export class TestSeed {
     return testTransactor(this.orm)((tx) => locationRepository(tx).insert(name));
   }
 
+  department = (name: string) => seedDepartment(this.orm, name);
+
   employee({
     startDate = null,
     avatarFileId = null,
     ...overrides
-  }: SeedEmployee = {}): Promise<Employee> {
+  }: SeedEmployee & { departmentId?: string | null } = {}): Promise<Employee> {
     const number = ++this.#count;
     return testTransactor(this.orm)((tx) =>
       employeeRepository(tx).insert({

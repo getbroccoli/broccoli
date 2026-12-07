@@ -11,6 +11,7 @@ import type { Mode } from "../../core/env";
 import type { CustomFields } from "../../core/customFields";
 import { createActingAsService } from "../../core/instance";
 import {
+  createDepartmentService,
   createEmployeeManagerService,
   createEmployeePermissionService,
   createEmployeeReadService,
@@ -34,6 +35,7 @@ import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
 export {
+  createDepartmentService,
   createEmployeeInviteService,
   createEmployeeManagerService,
   createEmployeePermissionService,
@@ -62,6 +64,7 @@ export { employeeFieldErrors, parseEmployeeField, parseNewEmployee } from "./dom
 
 // Public types.
 export type {
+  DepartmentService,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
@@ -83,6 +86,7 @@ export type { EmployeeOrder, EmployeeOrderField, NewEmployee, NewEmployeeInput }
  * The people who work for the company: create, change, remove and list them, keep their history,
  * serve their avatars, and invite them to sign in.
  */
+// eslint-disable-next-line broccoli/max-lines-per-function -- the module's composition root
 export function employeesModule({
   mode,
   invites,
@@ -109,6 +113,7 @@ export function employeesModule({
     ...createEmployeeReadService({ ...dependencies, customFields }),
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService({ ...dependencies, profiles }),
+    ...createDepartmentService(dependencies),
     ...createLocationService(dependencies),
     ...createTermsService({ ...dependencies, termsParts }),
     ...createTermsPublishService({ ...dependencies, termsParts }),

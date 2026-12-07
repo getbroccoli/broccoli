@@ -20,6 +20,11 @@ export {
   type ImportedEmployees,
 } from "./employeeSetupService";
 export {
+  createDepartmentService,
+  type DepartmentService,
+  type DepartmentWithPeopleCount,
+} from "./departmentService";
+export {
   createLocationService,
   type LocationService,
   type LocationWithPeopleCount,

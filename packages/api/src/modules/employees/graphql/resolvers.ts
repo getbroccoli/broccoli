@@ -3,6 +3,7 @@ import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type {
+  DepartmentService,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,
@@ -25,6 +26,7 @@ import { parseAskedEmployeeIds } from "../domain";
 
 export function createResolvers(
   services: EmployeeService &
+    DepartmentService &
     EmployeeReadService &
     EmployeeManagerService &
     EmployeePermissionService &
@@ -44,6 +46,7 @@ export function createResolvers(
   return {
     Query: {
       locations: (_parent, _args, context) => services.listLocations(context.getActor()),
+      departments: (_parent, _args, context) => services.listDepartments(context.getActor()),
       moduleProfiles: (_parent, _args, context) => services.readModuleProfiles(context.getActor()),
       employee: (_parent, { id }, context) => services.readEmployee(context.getActor(), id),
       employeesByIds: async (_parent, { ids }, context) => {
@@ -176,6 +179,21 @@ export function createResolvers(
       deleteLocation: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["LocationDeletePayload"]>(
           () => services.deleteLocation(context.getActor(), input),
+          ["NOT_FOUND", "CONFLICT"],
+        ),
+      createDepartment: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["DepartmentCreatePayload"]>(async () => {
+          const created = await services.createDepartment(context.getActor(), input);
+          return { department: { ...created, peopleCount: 0 } };
+        }, ["INVALID_INPUT"]),
+      updateDepartment: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["DepartmentUpdatePayload"]>(
+          async () => ({ department: await services.updateDepartment(context.getActor(), input) }),
+          ["INVALID_INPUT", "NOT_FOUND"],
+        ),
+      deleteDepartment: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["DepartmentDeletePayload"]>(
+          () => services.deleteDepartment(context.getActor(), input),
           ["NOT_FOUND", "CONFLICT"],
         ),
       createTerms: (_parent, { input }, context) =>

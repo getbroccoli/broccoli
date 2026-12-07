@@ -326,7 +326,10 @@ const INSERT_BATCH_SIZE = 1_000;
 
 /** A new employee as stored, with the columns only the module itself sets. */
 type EmployeeRow = NewEmployee &
-  Partial<Pick<Employee, "avatarFileId" | "userId" | "locationId">> & { isDemo?: boolean };
+  Partial<Pick<Employee, "avatarFileId" | "userId" | "locationId">> & {
+    isDemo?: boolean;
+    departmentId?: string | null;
+  };
 
 /** The fields an update changes on the employee's own row; the start date is on their employments. */
 type EmployeeFields = Omit<NewEmployee, "startDate"> &
