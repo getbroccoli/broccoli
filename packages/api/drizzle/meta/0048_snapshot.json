@@ -3020,7 +3020,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "permission_profiles_label_unique": {
+          "name": "permission_profiles_label_unique",
+          "columns": [
+            {
+              "expression": "lower(\"label\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

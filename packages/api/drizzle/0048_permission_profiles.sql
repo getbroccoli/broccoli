@@ -11,3 +11,5 @@ CREATE TABLE "permission_profiles" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
+--> statement-breakpoint
+CREATE UNIQUE INDEX "permission_profiles_label_unique" ON "permission_profiles" USING btree (lower("label"));

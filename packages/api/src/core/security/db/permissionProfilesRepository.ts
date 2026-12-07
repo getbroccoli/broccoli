@@ -1,9 +1,10 @@
 import { and, eq } from "drizzle-orm";
+import { invalidInput } from "@broccoli/sdk";
 import type { Orm, Tx } from "@broccoli/sdk/db";
-import { ormOf } from "@broccoli/sdk/db";
+import { isUniqueViolation, ormOf } from "@broccoli/sdk/db";
 import type { Grant } from "@broccoli/sdk/security";
 
-import { permissionProfiles } from "./permissionProfilesTable";
+import { PERMISSION_PROFILE_LABEL_UNIQUE, permissionProfiles } from "./permissionProfilesTable";
 
 /** A stored permission profile row: a custom profile's label and grants, or a built-in profile's changes. */
 export interface StoredPermissionProfile {
@@ -62,20 +63,24 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
 
     async insert({ key, label, description, added }) {
       const now = new Date();
-      const [row] = await orm()
-        .insert(permissionProfiles)
-        .values({
-          key,
-          builtIn: false,
-          active: true,
-          label,
-          description,
-          added,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning();
-      return row!;
+      try {
+        const [row] = await orm()
+          .insert(permissionProfiles)
+          .values({
+            key,
+            builtIn: false,
+            active: true,
+            label,
+            description,
+            added,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        return row!;
+      } catch (error) {
+        throw labelTakenOr(error);
+      }
     },
 
     async save(key, expectedUpdatedAt, { label, description, added }) {
@@ -85,14 +90,28 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
         Date.now() > expectedUpdatedAt.getTime()
           ? new Date()
           : new Date(expectedUpdatedAt.getTime() + 1);
-      const [row] = await orm()
-        .update(permissionProfiles)
-        .set({ label, description, added, updatedAt })
-        .where(
-          and(eq(permissionProfiles.key, key), eq(permissionProfiles.updatedAt, expectedUpdatedAt)),
-        )
-        .returning();
-      return row ?? null;
+      try {
+        const [row] = await orm()
+          .update(permissionProfiles)
+          .set({ label, description, added, updatedAt })
+          .where(
+            and(
+              eq(permissionProfiles.key, key),
+              eq(permissionProfiles.updatedAt, expectedUpdatedAt),
+            ),
+          )
+          .returning();
+        return row ?? null;
+      } catch (error) {
+        throw labelTakenOr(error);
+      }
     },
   };
+}
+
+/** Refuses a label another profile holds, also when that profile took it since the caller looked. */
+function labelTakenOr(error: unknown): unknown {
+  return isUniqueViolation(error, PERMISSION_PROFILE_LABEL_UNIQUE)
+    ? invalidInput([{ field: "label", code: "taken" }])
+    : error;
 }

@@ -98,7 +98,7 @@ export function createPermissionProfileService({
     async createProfile(ctx, { label, description }) {
       ctx.require("MANAGE_PERMISSIONS");
       const trimmed = label.trim();
-      await assertLabelAvailable(orm, definitions, trimmed);
+      assertLabelAvailable(definitions, trimmed);
       const key = `custom.${randomUUID()}`;
       const profile = await permissionProfilesRepository(orm).insert({
         key,
@@ -121,7 +121,7 @@ export function createPermissionProfileService({
         throw new ApplicationError("NOT_FOUND", "No permission profile has this key.");
       }
       const label = input.label.trim();
-      await assertLabelAvailable(orm, definitions, label, key);
+      assertLabelAvailable(definitions, label);
       const added = parseCustomGrants(input.grants, catalog).map((grant) => ({
         ...grant,
         key: `custom.${randomUUID()}`,
@@ -188,27 +188,18 @@ function storedProfile({
   };
 }
 
-/** Refuses a label another profile has, ignoring case; a profile's own label does not clash with itself. */
-async function assertLabelAvailable(
-  orm: Orm,
-  base: ProfileDefinitions,
-  label: string,
-  ownKey?: string,
-): Promise<void> {
+/** Refuses a label a built-in or module profile has, ignoring case; custom labels clash in the database. */
+function assertLabelAvailable(base: ProfileDefinitions, label: string): void {
   if (label.length === 0) {
     throw invalidInput([{ field: "label", code: "required" }]);
   }
-  const labels = new Map<string, string>();
-  for (const [key, definition] of Object.entries(base)) {
-    if (!definition) continue;
-    const label = definition.label ?? BUILT_IN_LABELS[key as BuiltInProfile] ?? key;
-    labels.set(label.toLowerCase(), key);
-  }
-  for (const row of await permissionProfilesRepository(orm).list()) {
-    labels.set(row.label.toLowerCase(), row.key);
-  }
-  const holder = labels.get(label.toLowerCase());
-  if (holder !== undefined && holder !== ownKey) {
+  const wanted = label.toLowerCase();
+  const taken = Object.entries(base).some(([key, definition]) => {
+    if (!definition) return false;
+    const defined = definition.label ?? BUILT_IN_LABELS[key as BuiltInProfile] ?? key;
+    return defined.toLowerCase() === wanted;
+  });
+  if (taken) {
     throw invalidInput([{ field: "label", code: "taken" }]);
   }
 }
