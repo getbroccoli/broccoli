@@ -1,0 +1,10 @@
+query DepartmentPicker {
+  departments {
+    ...DepartmentName @unmask
+  }
+}
+
+fragment DepartmentName on Department {
+  id
+  name
+}

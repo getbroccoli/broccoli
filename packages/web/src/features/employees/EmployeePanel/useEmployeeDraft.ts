@@ -200,6 +200,7 @@ function valuesOf(employee: EmployeePanel_EmployeeFragment): EmployeeValues {
     email,
     jobTitle,
     location,
+    department,
     managerId,
     startDate,
     permissionProfiles,
@@ -210,6 +211,7 @@ function valuesOf(employee: EmployeePanel_EmployeeFragment): EmployeeValues {
     email,
     jobTitle: jobTitle ?? null,
     location: location?.id ?? null,
+    department: department?.id ?? null,
     manager: managerId ?? null,
     startDate: startDate ?? null,
     permissionProfiles: permissionProfiles?.join(",") ?? null,
@@ -252,6 +254,9 @@ function draftKey(field: string): string {
 function fieldMessage(field: string, code: string): string {
   if (field === "locationId" && code === "not_found") {
     return t("people.panel.error.locationNotFound");
+  }
+  if (field === "departmentId" && code === "not_found") {
+    return t("people.panel.error.departmentNotFound");
   }
   return t(FIELD_MESSAGES[code] ?? "people.panel.error.invalid");
 }

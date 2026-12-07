@@ -1,6 +1,7 @@
 import type { ApolloCache } from "@apollo/client";
 
 import {
+  DepartmentNameFragmentDoc,
   EmployeeNameFragmentDoc,
   EmployeePanelDocument,
   LocationNameFragmentDoc,
@@ -60,6 +61,16 @@ export function cachedLocationName(cache: ApolloCache, id: string): string | nul
     cache.readFragment({
       id: cache.identify({ __typename: "Location", id }),
       fragment: LocationNameFragmentDoc,
+    })?.name ?? null
+  );
+}
+
+/** The name of a department the cache holds, such as one the panel or the picker loaded. */
+export function cachedDepartmentName(cache: ApolloCache, id: string): string | null {
+  return (
+    cache.readFragment({
+      id: cache.identify({ __typename: "Department", id }),
+      fragment: DepartmentNameFragmentDoc,
     })?.name ?? null
   );
 }

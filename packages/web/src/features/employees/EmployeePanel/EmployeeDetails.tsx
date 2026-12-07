@@ -7,7 +7,7 @@ import { useModuleProfiles } from "@/features/invites";
 import { EditableField } from "@/features/records";
 import { t } from "@/i18n";
 
-import { cachedEmployeeName, cachedLocationName } from "../cache";
+import { cachedDepartmentName, cachedEmployeeName, cachedLocationName } from "../cache";
 import { useCustomFieldPeople } from "../useCustomFieldPeople";
 import { PersonField } from "./PersonField";
 import { employeeDescriptionWith } from "./employeeDescription";
@@ -37,7 +37,9 @@ export function EmployeeDetails({ employee, draft, canEdit }: Props) {
         ? { ...field, format: (id: string) => cachedEmployeeName(cache, id) ?? id }
         : field.key === "location"
           ? { ...field, format: (id: string) => cachedLocationName(cache, id) ?? id }
-          : field,
+          : field.key === "department"
+            ? { ...field, format: (id: string) => cachedDepartmentName(cache, id) ?? id }
+            : field,
     );
   const sections = Map.groupBy(fields, (field) => field.section);
   const people = employee.fields.filter(({ field }) => field.type === "PERSON");
