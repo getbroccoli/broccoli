@@ -43,10 +43,17 @@ export function isCovered(ticks: Ticks, row: Scope, column: RecordAction): boole
   return row === "direct_reports" && ticked("all_reports");
 }
 
-/** The draft grants to save: per row, one grant for its ticked uncovered View/Delete/Act-as columns (no `fields`) and one for its ticked uncovered Add/Edit columns (`fields: "*"`); a row with none gives none. Rows in the order self, direct_reports, all_reports, managers, all. */
+/** Whether the grid offers this cell: nobody is the subject of a record being created, so only Everyone may Add. */
+export function isAvailable(row: Scope, column: RecordAction): boolean {
+  return column !== "create" || row === "all";
+}
+
+/** The draft grants to save: per row, one grant for its ticked available, uncovered View/Delete/Act-as columns (no `fields`) and one for its ticked available, uncovered Add/Edit columns (`fields: "*"`); a row with none gives none. Rows in the order self, direct_reports, all_reports, managers, all. */
 export function grantsOf(object: PermissionObject, ticks: Ticks): Omit<ProfileGrant, "key">[] {
   return SCOPES.flatMap((scope) => {
-    const uncovered = (ticks[scope] ?? []).filter((action) => !isCovered(ticks, scope, action));
+    const uncovered = (ticks[scope] ?? []).filter(
+      (action) => isAvailable(scope, action) && !isCovered(ticks, scope, action),
+    );
     return [
       grantOf(
         object,

@@ -21,11 +21,13 @@ type Props = {
   /** Null: a new profile. */
   profile: PermissionProfile | null;
   objects: PermissionSettingsQuery["permissionProfiles"]["objects"];
+  /** Called on every change, so the stack keeps the revision the edit started from. */
+  onEdit: () => void;
   onClose: () => void;
 };
 
 /** A profile's name, description and grants in its stack, saved together; a new profile when there is none. */
-export function ProfileEditor({ profile, objects, onClose }: Props) {
+export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
   const [edits, setEdits] = useState<{ label?: string; description?: string }>({});
   const [ticks, setTicks] = useState<Record<string, Ticks>>(() => ticksOfProfile(profile, objects));
   const label = edits.label ?? profile?.label ?? "";
@@ -85,7 +87,10 @@ export function ProfileEditor({ profile, objects, onClose }: Props) {
                 value={label}
                 autoFocus={!stored}
                 readOnly={busy}
-                onChange={(event) => setEdits({ ...edits, label: event.target.value })}
+                onChange={(event) => {
+                  onEdit();
+                  setEdits({ ...edits, label: event.target.value });
+                }}
               />
             </div>
 
@@ -98,7 +103,10 @@ export function ProfileEditor({ profile, objects, onClose }: Props) {
                 value={description}
                 readOnly={busy}
                 aria-describedby="profile-description-hint"
-                onChange={(event) => setEdits({ ...edits, description: event.target.value })}
+                onChange={(event) => {
+                  onEdit();
+                  setEdits({ ...edits, description: event.target.value });
+                }}
               />
               <p id="profile-description-hint" className="text-[13px] text-muted-foreground">
                 {t("settings.permissions.descriptionHint")}
@@ -112,7 +120,8 @@ export function ProfileEditor({ profile, objects, onClose }: Props) {
                   object={entry}
                   ticks={ticks[entry.object] ?? {}}
                   disabled={busy}
-                  onToggle={(scope: Scope, action: RecordAction, checked: boolean) =>
+                  onToggle={(scope: Scope, action: RecordAction, checked: boolean) => {
+                    onEdit();
                     setTicks((current) => ({
                       ...current,
                       [entry.object]: toggleTick(
@@ -121,8 +130,8 @@ export function ProfileEditor({ profile, objects, onClose }: Props) {
                         action,
                         checked,
                       ),
-                    }))
-                  }
+                    }));
+                  }}
                 />
               </section>
             ))}

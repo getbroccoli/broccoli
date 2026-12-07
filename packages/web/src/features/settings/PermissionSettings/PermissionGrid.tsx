@@ -4,7 +4,7 @@ import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";
 
 import { objectLabel } from "./objectLabel";
-import { isCovered, type RecordAction, type Scope, type Ticks } from "./profileGrid";
+import { isAvailable, isCovered, type RecordAction, type Scope, type Ticks } from "./profileGrid";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 
@@ -58,13 +58,14 @@ export function PermissionGrid({ object, ticks, disabled, onToggle }: Props) {
                 {t(label)}
               </th>
               {columns.map(({ action, label: columnLabel }) => {
+                const available = isAvailable(scope, action);
                 const covered = isCovered(ticks, scope, action);
-                const ticked = (ticks[scope] ?? []).includes(action);
+                const ticked = available && (ticks[scope] ?? []).includes(action);
                 return (
                   <td key={action} className="px-3 py-3 text-center">
                     <Checkbox
                       checked={ticked}
-                      disabled={disabled || covered}
+                      disabled={disabled || covered || !available}
                       aria-label={t("settings.permissions.cell", {
                         object: title,
                         row: t(label),

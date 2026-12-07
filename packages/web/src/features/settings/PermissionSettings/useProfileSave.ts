@@ -24,8 +24,9 @@ type Props = {
 };
 
 /**
- * Saves a profile: a new one is created first and then gets its grants, and every save writes the
- * payload into the cached list. Says whether it saved; a refusal shows as `failure`.
+ * Saves a profile in one request: a new one is created with its grants, an existing one saved, and
+ * every save writes the payload into the cached list. Says whether it saved; a refusal shows as
+ * `failure`.
  */
 export function useProfileSave({ profile, objects, label, description, ticks }: Props) {
   const [stored, setStored] = useState(profile);
@@ -55,9 +56,7 @@ export function useProfileSave({ profile, objects, label, description, ticks }: 
     }
   };
 
-  const input = (key: string, updatedAt: string) => ({
-    key,
-    updatedAt,
+  const draft = () => ({
     label: label.trim(),
     description: description.trim() || null,
     grants: grantInputsOf(objects, ticks),
@@ -65,7 +64,7 @@ export function useProfileSave({ profile, objects, label, description, ticks }: 
 
   async function saveExisting(profile: PermissionProfile): Promise<boolean> {
     const saved = await saveProfile({
-      variables: { input: input(profile.key, profile.updatedAt) },
+      variables: { input: { key: profile.key, updatedAt: profile.updatedAt, ...draft() } },
     });
     if (!saved.profile) return false;
     toast(t("settings.permissions.saved", { name: saved.profile.label }));
@@ -73,16 +72,10 @@ export function useProfileSave({ profile, objects, label, description, ticks }: 
   }
 
   async function saveNew(): Promise<boolean> {
-    const created = await createProfile({
-      variables: { input: { label: label.trim(), description: description.trim() || null } },
-    });
+    const created = await createProfile({ variables: { input: draft() } });
     if (!created.profile) return false;
     setStored(created.profile);
-    const saved = await saveProfile({
-      variables: { input: input(created.profile.key, created.profile.updatedAt) },
-    });
-    if (!saved.profile) return false;
-    toast(t("settings.permissions.added", { name: saved.profile.label }));
+    toast(t("settings.permissions.added", { name: created.profile.label }));
     return true;
   }
 

@@ -45,7 +45,7 @@ type Props = {
  */
 export function LeftNav({ agentActivity }: Props) {
   const me = useViewer();
-  const { mode } = useRouteContext({ from: "__root__" });
+  const { me: session, mode } = useRouteContext({ from: "__root__" });
   const demoPresent = useDemoPresent();
   const inSettings = useInSettings();
   const tasksNeedingYou = useTasksNeedingYou() ?? 0;
@@ -78,7 +78,9 @@ export function LeftNav({ agentActivity }: Props) {
     ...settingsMenuItems.useParts().flat(),
     LOCATIONS_ITEM,
     DEPARTMENTS_ITEM,
-    ...(me.operations.includes("MANAGE_PERMISSIONS") ? [PERMISSIONS_ITEM] : []),
+    ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
+      ? [PERMISSIONS_ITEM]
+      : []),
   ];
   const systemItems = [
     EMAIL_ITEM,

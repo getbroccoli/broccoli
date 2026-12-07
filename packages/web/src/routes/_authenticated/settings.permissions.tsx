@@ -4,7 +4,7 @@ import { PermissionSettings } from "@/features/settings";
 
 export const Route = createFileRoute("/_authenticated/settings/permissions")({
   beforeLoad: ({ context: { me } }) => {
-    if (!me.operations.includes("MANAGE_PERMISSIONS")) {
+    if (!me.operations.includes("MANAGE_PERMISSIONS") || me.actingAs) {
       throw redirect({ to: "/", replace: true });
     }
   },
