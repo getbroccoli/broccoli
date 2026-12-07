@@ -117,6 +117,24 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
   });
   expect(await approve()).toEqual(first);
   await env.restart({ releaseIdentity });
+  const refused = await browser.graphql(
+    `mutation($id: ID!) { sandboxes { releaseBuild(input: {approvedBuildId: $id}) {
+      attempt { id phase approval { id } } error { __typename }
+    } } }`,
+    { id: approved.id },
+  );
+  expect(await refused.json()).toEqual({
+    data: {
+      sandboxes: { releaseBuild: { attempt: null, error: { __typename: "UnavailableError" } } },
+    },
+  });
+  const status = await browser.graphql(
+    `query($id: ID!) { sandboxes { activeRelease { id } releaseAttempt(approvedBuildId: $id) { id } } }`,
+    { id: approved.id },
+  );
+  expect(await status.json()).toEqual({
+    data: { sandboxes: { activeRelease: null, releaseAttempt: null } },
+  });
   const history = async () =>
     (
       await browser.graphql(`{ sandboxes {

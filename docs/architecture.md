@@ -58,6 +58,8 @@ Sample sign-in, GraphQL, logs and captured mail require write scope and the conn
 
 An owner can approve the packaged release identity and ordered package digests of a current ready sandbox run. For approval-eligible package builds, the trusted runner checks every archived migration declaration and applies the declared SQL with the sandbox role. Live acknowledges the receipt before the package process starts. The approval retains the tested build and survives sandbox deletion. Live keeps running its existing build.
 
+Settings reads release eligibility and the persisted attempt through the same owner boundary as the request. When a trusted installation commits a new request, the GraphQL HTTP response finishing or disconnecting asks the existing server to stop gracefully. A repeated request returns the recorded status. After losing a response, Settings checks the chosen approval before letting the owner retry. Ordinary and managed deployments keep release unavailable.
+
 ## 4. Data access
 
 Drizzle’s TypeScript schema generates reviewed Postgres migrations. Startup serializes migrations with an advisory lock, applies core first, then each enabled module’s migrations in dependency order. Each has its own journal, in a table distinct from core's and every other module's. They are applied and checked complete before the server listens; a failing or incomplete journal stops start, naming core or its module.

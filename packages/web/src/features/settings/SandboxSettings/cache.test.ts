@@ -136,12 +136,16 @@ function loadedCache(
     cursor: `cursor-${i}`,
     node: {
       ...approval,
+      canRelease: false,
+      releaseAttempt: null,
       id: `00000000-0000-4000-8000-${String(10 + i).padStart(12, "0")}`,
       approvedAt: new Date(Date.UTC(2026, 10, 30 - i)).toISOString(),
     },
   }));
   const sandboxes = {
     __typename: "SandboxesOverview",
+    releaseRefusal: null,
+    releaseAttempt: null,
     approvedBuilds: {
       __typename: "ApprovedSandboxBuildConnection",
       edges,

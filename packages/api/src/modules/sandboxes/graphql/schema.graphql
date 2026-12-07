@@ -55,10 +55,16 @@ type SandboxesOverview {
   items: [StoredSandbox!]!
   "The module packages a new build may name, newest first."
   packages: [ModulePackageChoice!]!
-  "The built-in build running on live."
+  "The build running on live."
   liveBuild: SandboxBuildContents!
+  "The confirmed release of the build running on live."
+  activeRelease: SandboxBuildReleaseAttempt
   "Builds previously approved by an owner."
   approvedBuilds(first: Int, after: String): ApprovedSandboxBuildConnection!
+  "Why live cannot release a build, when release is unavailable."
+  releaseRefusal: String
+  "The release attempt for this approval, or the pending or latest attempt when no approval is given."
+  releaseAttempt(approvedBuildId: ID): SandboxBuildReleaseAttempt
 }
 
 type SandboxBuildContents {
@@ -78,6 +84,28 @@ type ApprovedSandboxBuild {
   startedByAgent: Boolean!
   approvedBy: String!
   approvedAt: DateTime!
+  "Whether live can accept a release request for this approval."
+  canRelease: Boolean!
+  "The recorded release attempt for this approval, if any."
+  releaseAttempt: SandboxBuildReleaseAttempt
+}
+
+enum SandboxBuildReleasePhase {
+  RELEASE_REQUESTED
+  RELEASE_ACTIVATED
+  RELEASED
+  RELEASE_REFUSED
+  RELEASE_FAILED
+}
+
+"A persisted attempt to release an approved build."
+type SandboxBuildReleaseAttempt {
+  id: ID!
+  approval: ApprovedSandboxBuild!
+  phase: SandboxBuildReleasePhase!
+  requestedBy: String!
+  requestedAt: DateTime!
+  releasedAt: DateTime
 }
 
 type ApprovedSandboxBuildEdge {
@@ -184,6 +212,8 @@ type SandboxMutations {
   "A one-time sign-in link to the running sandbox, as yourself."
   openSandbox(id: ID!): OpenSandboxPayload!
   approveBuild(input: SandboxBuildApproveInput!): SandboxBuildApprovePayload!
+  "Requests release of this exact approved build."
+  releaseBuild(input: SandboxBuildReleaseInput!): SandboxBuildReleasePayload!
 }
 
 input SandboxBuildApproveInput {
@@ -198,6 +228,17 @@ type SandboxBuildApprovePayload {
 }
 
 union SandboxBuildApproveError = ConflictError | NotFoundError | UnavailableError
+
+input SandboxBuildReleaseInput {
+  approvedBuildId: ID!
+}
+
+type SandboxBuildReleasePayload {
+  attempt: SandboxBuildReleaseAttempt
+  error: SandboxBuildReleaseError
+}
+
+union SandboxBuildReleaseError = ConflictError | NotFoundError | UnavailableError
 
 "The sandbox after a change, or why it was refused."
 type SandboxPayload {

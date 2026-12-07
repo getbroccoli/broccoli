@@ -38,6 +38,18 @@ export interface GraphqlApi {
   stop(): Promise<void>;
 }
 
+type ReleaseStopRequest = { buildId: string; releaseId: string };
+
+const releaseStop = Symbol("releaseStop");
+type HttpGraphqlContext = GraphqlContext & {
+  [releaseStop]?: (request: ReleaseStopRequest) => void;
+};
+
+/** Requests graceful stop after the HTTP response for a newly committed release. */
+export function stopAfterReleaseResponse(context: GraphqlContext, request: ReleaseStopRequest) {
+  (context as HttpGraphqlContext)[releaseStop]?.(request);
+}
+
 /** Builds the schema from the modules' SDL and resolvers and starts Apollo Server. */
 export async function startGraphqlApi(
   manifests: readonly { name: string; typeDefs?: string; resolvers?: Resolvers }[],
@@ -45,7 +57,15 @@ export async function startGraphqlApi(
   logger: Logger,
   resolveSecurity: SecurityResolver,
   publicOrigin: PublicOrigin,
+  requestReleaseStop?: (request: ReleaseStopRequest) => void | Promise<void>,
 ): Promise<GraphqlApi> {
+  const stop =
+    requestReleaseStop &&
+    ((request: ReleaseStopRequest) => {
+      void Promise.resolve(requestReleaseStop(request)).catch(() => {
+        logger.error(request, "Live could not stop after a release request");
+      });
+    });
   const apollo = new ApolloServer<GraphqlContext>({
     schema: requireSessionOutsidePublicFields(
       makeExecutableSchema({
@@ -73,19 +93,23 @@ export async function startGraphqlApi(
   await apollo.start();
 
   return {
-    router: express
-      .Router()
-      .use(
-        "/api/graphql",
-        express.json(),
-        expressMiddleware(apollo, { context: createContext(resolveSecurity, publicOrigin) }),
-      ),
+    router: express.Router().use(
+      "/api/graphql",
+      express.json(),
+      expressMiddleware(apollo, {
+        context: createContext(resolveSecurity, publicOrigin, stop),
+      }),
+    ),
     stop: () => apollo.stop(),
   };
 }
 
 /** Builds each request's context; a failure becomes a masked internal error. */
-export function createContext(resolveSecurity: SecurityResolver, publicOrigin: PublicOrigin) {
+export function createContext(
+  resolveSecurity: SecurityResolver,
+  publicOrigin: PublicOrigin,
+  requestReleaseStop?: (request: ReleaseStopRequest) => void,
+) {
   return async ({
     req,
     res,
@@ -105,7 +129,16 @@ export function createContext(resolveSecurity: SecurityResolver, publicOrigin: P
       if (renewedCookies.length > 0) {
         res.appendHeader("Set-Cookie", renewedCookies);
       }
-      return new GraphqlContext(security, () => publicOrigin(req));
+      const context: HttpGraphqlContext = new GraphqlContext(security, () => publicOrigin(req));
+      if (requestReleaseStop) {
+        let scheduled = false;
+        context[releaseStop] = (request) => {
+          if (scheduled) return;
+          scheduled = true;
+          afterResponse(res, () => requestReleaseStop(request));
+        };
+      }
+      return context;
     } catch (error) {
       // Apollo reports context failures without a path, which formatError would pass
       // through as a request error; the code marks this one as internal.
@@ -115,4 +148,18 @@ export function createContext(resolveSecurity: SecurityResolver, publicOrigin: P
       });
     }
   };
+}
+
+function afterResponse(response: ServerResponse, complete: () => void) {
+  if (response.writableFinished || response.destroyed) {
+    complete();
+    return;
+  }
+  const done = () => {
+    response.off("finish", done);
+    response.off("close", done);
+    complete();
+  };
+  response.once("finish", done);
+  response.once("close", done);
 }

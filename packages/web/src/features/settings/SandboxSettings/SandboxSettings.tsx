@@ -10,7 +10,7 @@ import { ApprovedBuilds } from "./ApprovedBuilds";
 import { BoldPart } from "./BoldPart";
 import { NewSandboxDialog } from "./NewSandboxDialog";
 import { SandboxTable } from "./SandboxTable";
-import { sandboxState } from "./sandboxText";
+import { buildText, formatReleaseTime, sandboxState } from "./sandboxText";
 
 /** How often the list reloads while a sandbox starts, or while the dialog shows the slot's state. */
 const POLL_MS = 2_000;
@@ -22,7 +22,12 @@ export function SandboxSettings() {
     fetchPolicy: "cache-and-network",
   });
   const overview = data?.sandboxes;
-  const liveRelease = overview && t("sandboxes.release", { release: overview.release });
+  const liveBuild = overview?.liveBuild;
+  const activeRelease = overview?.activeRelease;
+  const approvedOn = activeRelease?.approval.build;
+  const liveRelease =
+    liveBuild &&
+    buildText(t("sandboxes.release", { release: liveBuild.release }), liveBuild.packages);
   const peopleSlot = overview?.slots.find(({ slot }) => slot === "PEOPLE");
   // Runs start and runners come and go outside the page: poll while the owner watches either.
   const waiting =
@@ -45,9 +50,27 @@ export function SandboxSettings() {
           {liveRelease && (
             <p className="mt-1 text-sm">
               <BoldPart
-                text={t("sandboxes.liveRuns", { release: liveRelease })}
+                text={
+                  liveBuild?.packages.length
+                    ? t("sandboxes.liveRunsBuild", { build: liveRelease })
+                    : t("sandboxes.liveRuns", { release: liveRelease })
+                }
                 bold={liveRelease}
               />
+            </p>
+          )}
+          {activeRelease?.releasedAt && (
+            <p className="text-sm text-muted-foreground wrap-anywhere">
+              {t("sandboxes.releaseRequest.released", {
+                who: activeRelease.requestedBy,
+                when: formatReleaseTime(activeRelease.releasedAt),
+                sandbox: activeRelease.approval.sandboxName,
+              })}
+            </p>
+          )}
+          {approvedOn && approvedOn.releaseIdentity !== liveBuild?.releaseIdentity && (
+            <p className="text-sm text-muted-foreground">
+              {t("sandboxes.releaseRequest.approvedOn", { release: approvedOn.release })}
             </p>
           )}
         </div>
@@ -55,7 +78,7 @@ export function SandboxSettings() {
           {t("sandboxes.new")}
         </Button>
       </div>
-      <ApprovedBuilds />
+      <ApprovedBuilds liveBuild={liveBuild} />
       {overview ? (
         <SandboxTable overview={overview} />
       ) : error ? (

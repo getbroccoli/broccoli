@@ -2,21 +2,30 @@ import { useQuery } from "@apollo/client/react";
 import { useRef, useState } from "react";
 import { Button } from "@broccoli/web-sdk/ui";
 
-import { SandboxApprovalsDocument, type SandboxApprovalsQuery } from "@/__generated__/graphql";
+import {
+  type SandboxApprovalsQuery,
+  SandboxApprovalsDocument,
+  type SandboxBuildContentsFragment,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { BuildContents } from "./BuildContents";
-import { buildText } from "./sandboxText";
+import { ReleaseBuildDialog } from "./ReleaseBuildDialog";
+import { buildText, formatReleaseTime } from "./sandboxText";
+import { useSandboxRelease } from "./useSandboxRelease";
 
-const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+type ReleaseChoice = SandboxApprovalsQuery["sandboxes"]["approvedBuilds"]["edges"][number]["node"];
 
-export function ApprovedBuilds() {
+export function ApprovedBuilds({ liveBuild }: { liveBuild?: SandboxBuildContentsFragment }) {
   const { data, error, loading, refetch, fetchMore } = useQuery(SandboxApprovalsDocument, {
     fetchPolicy: "cache-and-network",
     nextFetchPolicy: "cache-first",
   });
   const loadingMore = useRef(false);
   const [failedCursor, setFailedCursor] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReleaseChoice | null>(null);
+  const releaseTrigger = useRef<HTMLButtonElement>(null);
+  const release = useSandboxRelease(data?.sandboxes.releaseAttempt, refetch);
   const approvals = data?.sandboxes.approvedBuilds;
   const after = approvals?.pageInfo.endCursor;
   const pageFailed = after != null && failedCursor === after;
@@ -37,7 +46,8 @@ export function ApprovedBuilds() {
     }
   };
 
-  if (error) {
+  const hasStatus = Boolean(release.attempt || release.checking || release.statusMissing);
+  if (error && !hasStatus) {
     return (
       <div role="alert" className="flex flex-col items-start gap-3">
         <p className="text-sm text-destructive">{t("sandboxes.approval.loadFailed")}</p>
@@ -47,33 +57,77 @@ export function ApprovedBuilds() {
       </div>
     );
   }
-  if (!approvals?.edges.length) return null;
+  if (!approvals?.edges.length && !hasStatus) return null;
   return (
     <section aria-labelledby="approved-builds-title" className="flex flex-col gap-3">
       <h3 id="approved-builds-title" className="font-medium">
         {t("sandboxes.approval.history")}
       </h3>
-      {approvals.edges.map(({ node }) => (
-        <details key={node.id} className="rounded-xl border border-border px-4 py-3">
-          <summary className="cursor-pointer text-sm font-medium wrap-anywhere">
-            {buildText(node.build.release, node.build.packages)}
-          </summary>
-          <p className="my-2 text-sm text-muted-foreground wrap-anywhere">
-            {t("sandboxes.approval.approvedTested", {
-              who: node.approvedBy,
-              when: WHEN.format(new Date(node.approvedAt)),
-              sandbox: node.sandboxName,
-            })}
-          </p>
-          <BuildContents build={node.build} />
-        </details>
-      ))}
+      <ReleaseStatus release={release} />
+      {data?.sandboxes.releaseRefusal && approvals?.edges.length ? (
+        <p className="text-sm text-muted-foreground">{data.sandboxes.releaseRefusal}</p>
+      ) : null}
+      {approvals?.edges.map(({ node }) => {
+        const label = buildText(node.build.release, node.build.packages);
+        const available = !error && node.canRelease && Boolean(liveBuild) && !release.busy;
+        return (
+          <div
+            key={node.id}
+            className="flex flex-wrap items-start gap-3 rounded-xl border border-border px-4 py-3"
+          >
+            <details className="min-w-0 flex-1">
+              <summary className="cursor-pointer text-sm font-medium wrap-anywhere">
+                {available ? t("sandboxes.releaseRequest.ready", { build: label }) : label}
+              </summary>
+              <p className="my-2 text-sm text-muted-foreground wrap-anywhere">
+                {t("sandboxes.approval.approvedTested", {
+                  who: node.approvedBy,
+                  when: formatReleaseTime(node.approvedAt),
+                  sandbox: node.sandboxName,
+                })}
+              </p>
+              <BuildContents build={node.build} />
+            </details>
+            {available && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={(event) => {
+                  releaseTrigger.current = event.currentTarget;
+                  release.reset();
+                  setSelected(node);
+                }}
+              >
+                {t(
+                  node.releaseAttempt?.phase === "RELEASE_REFUSED"
+                    ? "sandboxes.releaseRequest.retry"
+                    : "sandboxes.releaseRequest.action",
+                )}
+              </Button>
+            )}
+          </div>
+        );
+      })}
+      {selected && liveBuild && (
+        <ReleaseBuildDialog
+          approval={selected}
+          liveBuild={liveBuild}
+          returnFocus={releaseTrigger}
+          pending={release.requestPending}
+          error={release.refusal}
+          onClose={() => {
+            release.reset();
+            setSelected(null);
+          }}
+          onConfirm={() => release.confirm(selected.id, selected.releaseAttempt?.id ?? null)}
+        />
+      )}
       {pageFailed && (
         <p role="alert" className="text-sm text-destructive">
           {t("sandboxes.approval.pageFailed")}
         </p>
       )}
-      {approvals.pageInfo.hasNextPage && after && (
+      {approvals?.pageInfo.hasNextPage && after && (
         <Button
           className="self-start"
           type="button"
@@ -85,6 +139,54 @@ export function ApprovedBuilds() {
         </Button>
       )}
     </section>
+  );
+}
+
+function ReleaseStatus({ release }: { release: ReturnType<typeof useSandboxRelease> }) {
+  const { attempt } = release;
+  return (
+    <>
+      {attempt && (
+        <div role="status" className="rounded-xl border border-border px-4 py-3">
+          <p className="text-sm font-medium wrap-anywhere">
+            {t("sandboxes.releaseRequest.status", {
+              build: buildText(attempt.approval.build.release, attempt.approval.build.packages),
+            })}
+          </p>
+          <p className="mt-1 text-sm">{t(`sandboxes.releaseRequest.phase.${attempt.phase}`)}</p>
+          <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">
+            {attempt.phase === "RELEASED" && attempt.releasedAt
+              ? t("sandboxes.releaseRequest.released", {
+                  who: attempt.requestedBy,
+                  when: formatReleaseTime(attempt.releasedAt),
+                  sandbox: attempt.approval.sandboxName,
+                })
+              : t("sandboxes.releaseRequest.requested", {
+                  who: attempt.requestedBy,
+                  when: formatReleaseTime(attempt.requestedAt),
+                })}
+          </p>
+        </div>
+      )}
+      {(release.statusUnavailable || release.statusMissing || release.checking) && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <p role="status">
+            {t(
+              release.statusUnavailable
+                ? "sandboxes.releaseRequest.statusUnavailable"
+                : release.statusMissing
+                  ? "sandboxes.releaseRequest.statusMissing"
+                  : "sandboxes.releaseRequest.checking",
+            )}
+          </p>
+          {(release.statusUnavailable || release.statusMissing) && (
+            <Button type="button" variant="outline" onClick={release.checkStatus}>
+              {t("sandboxes.releaseRequest.checkStatus")}
+            </Button>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 

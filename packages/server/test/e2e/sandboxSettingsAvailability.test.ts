@@ -17,6 +17,9 @@ import {
 const overview = "{ sandboxes { release slots { slot readout } items { id } packages { id } } }";
 const error = "error { __typename ... on Error { message } }";
 const approvalHistory = "{ sandboxes { approvedBuilds(first: 1) { edges { node { id } } } } }";
+const releaseBuild = `mutation { sandboxes { releaseBuild(input: { approvedBuildId: "${randomUUID()}" }) { attempt { id } error { __typename } } } }`;
+const releaseStatus = "{ sandboxes { releaseAttempt { id } } }";
+const activeRelease = "{ sandboxes { activeRelease { id } } }";
 const unavailable = { __typename: "UnavailableError", message: "Sandboxes run only on live." };
 
 test("a self-hosted owner sees an empty overview without configured slots", async ({ env }) => {
@@ -47,6 +50,14 @@ test("only the signed-in owner reaches the approval lookup without configured sl
 test("a managed owner sees an empty overview without a sandbox service", async () => {
   const { env, accounts } = await startManagedEnv();
   const browser = await signInAsManagedOwner(env, accounts);
+  expect(await (await browser.graphql(activeRelease)).json()).toEqual({
+    data: { sandboxes: { activeRelease: null } },
+  });
+  expect(await (await browser.graphql(releaseBuild)).json()).toEqual({
+    data: {
+      sandboxes: { releaseBuild: { attempt: null, error: { __typename: "UnavailableError" } } },
+    },
+  });
   await expectEmptyOverview(browser);
   await expectUnavailableWrites(browser);
 });
@@ -115,6 +126,9 @@ sandboxAgentTest(
         ...mutations(),
         approve,
         approvalHistory,
+        releaseBuild,
+        releaseStatus,
+        activeRelease,
       ]) {
         expect(await (await browser.graphql(document)).json()).toMatchObject({
           errors: [{ extensions: { code } }],
@@ -125,7 +139,7 @@ sandboxAgentTest(
     expect(
       (await slotAgent.browser.post("/api/auth/act-as", { employeeId: colleague.id })).status,
     ).toBe(200);
-    for (const query of [approve, approvalHistory]) {
+    for (const query of [approve, approvalHistory, releaseBuild, releaseStatus, activeRelease]) {
       expect(await (await slotAgent.browser.graphql(query)).json()).toMatchObject({
         errors: [{ extensions: { code: "FORBIDDEN" } }],
       });

@@ -207,6 +207,7 @@ export async function startServer(
       logger,
       resolveSecurity,
       deployment.publicOrigin,
+      stop,
     );
   } catch (error) {
     await database.close();
@@ -271,22 +272,21 @@ export async function startServer(
   });
   let stopping: Promise<void> | undefined;
 
-  return {
-    url: `http://localhost:${(httpServer.address() as AddressInfo).port}`,
-    stop: () => {
-      stopping ??= (async () => {
-        stopped.abort();
-        await slotListeners?.close();
-        live.close();
-        // Drains in-flight requests, then closes the HTTP server.
-        await graphql.stop();
-        await jobRunner.stop();
-        await database.close();
-        await finishing;
-      })();
-      return stopping;
-    },
-  };
+  function stop() {
+    stopping ??= (async () => {
+      stopped.abort();
+      await slotListeners?.close();
+      live.close();
+      // Drains in-flight requests, then closes the HTTP server.
+      await graphql.stop();
+      await jobRunner.stop();
+      await database.close();
+      await finishing;
+    })();
+    return stopping;
+  }
+
+  return { url: `http://localhost:${(httpServer.address() as AddressInfo).port}`, stop };
 }
 
 /** Stops what startup opened; the pool closes even when Apollo fails to stop. */

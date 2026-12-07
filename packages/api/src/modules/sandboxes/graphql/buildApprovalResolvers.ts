@@ -2,7 +2,7 @@ import DataLoader from "dataloader";
 import { ApplicationError } from "@broccoli/sdk";
 import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
 
-import { perRequest, type ResolversTypes } from "../../../core/graphql";
+import { perRequest, type ResolversTypes, stopAfterReleaseResponse } from "../../../core/graphql";
 import {
   type BuildApprovals,
   type ModuleBuild,
@@ -20,7 +20,9 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
   };
   const request = perRequest((context) => {
     const ctx = context.getActor();
+    let releaseReadback: ReturnType<BuildApprovals["releaseReadback"]> | undefined;
     return {
+      release: () => (releaseReadback ??= service().releaseReadback(ctx)),
       packages: new DataLoader(async (keys: readonly string[]) => {
         const rows = await service().packageEntries(ctx, keys);
         return keys.map(
@@ -42,11 +44,27 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
     SandboxesOverview: {
       liveBuild: (_parent: unknown, _args: unknown, context: GraphqlContext) =>
         service().liveBuild(context.getActor()),
+      activeRelease: async (_parent: unknown, _args: unknown, context: GraphqlContext) => {
+        const { confirmed } = await request(context).release();
+        return confirmed?.phase === "RELEASED" ? releaseAttemptOf(confirmed) : null;
+      },
       approvedBuilds: (
         _parent: unknown,
         { first, after }: { first?: number | null; after?: string | null },
         context: GraphqlContext,
       ) => service().approvals(context.getActor(), { first: first ?? undefined, after }),
+      releaseRefusal: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
+        (await request(context).release()).refusal,
+      releaseAttempt: async (
+        _parent: unknown,
+        { approvedBuildId }: { approvedBuildId?: string | null },
+        context: GraphqlContext,
+      ) => {
+        const state = await (approvedBuildId == null
+          ? request(context).release()
+          : service().releaseReadback(context.getActor(), approvedBuildId));
+        return releaseAttemptOf(state.attempt);
+      },
     },
     StoredSandbox: {
       buildApproval: async (
@@ -75,6 +93,16 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
     ApprovedSandboxBuild: {
       approvedBy: ({ approvedBy }: ModuleBuild, _args: unknown, context: GraphqlContext) =>
         displayName(approvedBy, context),
+      canRelease: async (approval: ModuleBuild, _args: unknown, context: GraphqlContext) =>
+        (await request(context).release()).canRequest(approval),
+      releaseAttempt: releaseAttemptOf,
+    },
+    SandboxBuildReleaseAttempt: {
+      requestedBy: (
+        { requestedBy }: Pick<NonNullable<ReturnType<typeof releaseAttemptOf>>, "requestedBy">,
+        _args: unknown,
+        context: GraphqlContext,
+      ) => displayName(requestedBy, context),
     },
     SandboxMutations: {
       approveBuild: (
@@ -88,6 +116,42 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
           }),
           REFUSALS,
         ),
+      releaseBuild: (
+        _parent: unknown,
+        { input }: { input: Parameters<BuildApprovals["releaseBuild"]>[1] },
+        context: GraphqlContext,
+      ) =>
+        mutationPayload<ResolversTypes["SandboxBuildReleasePayload"]>(async () => {
+          const result = await service().releaseBuild(context.getActor(), input);
+          const attempt = releaseAttemptOf(result.attempt);
+          if (!attempt) throw new Error("Release request has no persisted attempt");
+          if (result.created) {
+            stopAfterReleaseResponse(context, {
+              buildId: attempt.approval.id,
+              releaseId: attempt.id,
+            });
+          }
+          return { attempt };
+        }, REFUSALS),
     },
+  };
+}
+
+function releaseAttemptOf(approval: ModuleBuild | null) {
+  if (
+    !approval?.releaseId ||
+    !approval.phase ||
+    !approval.releaseRequestedBy ||
+    !approval.releaseRequestedAt
+  ) {
+    return null;
+  }
+  return {
+    id: approval.releaseId,
+    approval,
+    phase: approval.phase,
+    requestedBy: approval.releaseRequestedBy,
+    requestedAt: approval.releaseRequestedAt,
+    releasedAt: approval.releasedAt,
   };
 }

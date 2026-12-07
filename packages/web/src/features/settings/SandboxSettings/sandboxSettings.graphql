@@ -15,6 +15,19 @@ query SandboxSettings {
       url
       readout
     }
+    activeRelease {
+      id
+      requestedBy
+      releasedAt
+      approval {
+        id
+        sandboxName
+        build {
+          release
+          releaseIdentity
+        }
+      }
+    }
     items {
       id
       name
@@ -49,10 +62,19 @@ query SandboxSettings {
 
 query SandboxApprovals($after: String) {
   sandboxes {
+    releaseRefusal
+    releaseAttempt {
+      ...SandboxBuildReleaseAttempt @unmask
+    }
     approvedBuilds(first: 20, after: $after) {
       edges {
         node {
           ...ApprovedSandboxBuild @unmask
+          canRelease
+          releaseAttempt {
+            id
+            phase
+          }
         }
       }
       pageInfo {
@@ -274,6 +296,47 @@ mutation OpenSandbox($id: ID!) {
         ... on Error {
           message
         }
+      }
+    }
+  }
+}
+
+fragment SandboxBuildReleaseAttempt on SandboxBuildReleaseAttempt {
+  id
+  phase
+  requestedBy
+  requestedAt
+  releasedAt
+  approval {
+    ...ApprovedSandboxBuild @unmask
+  }
+}
+
+mutation ReleaseSandboxBuild($input: SandboxBuildReleaseInput!) {
+  sandboxes {
+    releaseBuild(input: $input) {
+      attempt {
+        ...SandboxBuildReleaseAttempt @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+query SandboxReleaseStatus($approvedBuildId: ID!) {
+  sandboxes {
+    releaseAttempt(approvedBuildId: $approvedBuildId) {
+      ...SandboxBuildReleaseAttempt @unmask
+    }
+    liveBuild {
+      releaseIdentity
+      packages {
+        digest
       }
     }
   }

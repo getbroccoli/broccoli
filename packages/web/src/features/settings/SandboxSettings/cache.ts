@@ -5,6 +5,7 @@ import {
   StoredSandboxDocument,
   type ApprovedSandboxBuildFragment,
   type SandboxBuildApproveInput,
+  type SandboxBuildReleaseAttemptFragment,
 } from "@/__generated__/graphql";
 
 type Approval = ApprovedSandboxBuildFragment & { testedInRun: string; buildDigest: string };
@@ -46,7 +47,10 @@ export function rememberSandboxApproval(
     // An older retry belongs to a later page if the server still has more rows.
     if (after === -1 && history.pageInfo.hasNextPage) return data;
     const at = after === -1 ? edges.length : after;
-    const edge = { __typename: "ApprovedSandboxBuildEdge" as const, node: approved };
+    const edge = {
+      __typename: "ApprovedSandboxBuildEdge" as const,
+      node: { ...approved, canRelease: false, releaseAttempt: null },
+    };
     return {
       sandboxes: {
         ...data.sandboxes,
@@ -56,5 +60,18 @@ export function rememberSandboxApproval(
         },
       },
     };
+  });
+}
+
+/** Records the confirmed response to a release request on the current approvals page. */
+export function rememberSandboxRelease(
+  cache: ApolloCache,
+  attempt: SandboxBuildReleaseAttemptFragment,
+) {
+  cache.updateQuery({ query: SandboxApprovalsDocument }, (data) => {
+    if (!data) return data;
+    const previous = data.sandboxes.releaseAttempt;
+    if (previous && previous.requestedAt > attempt.requestedAt) return data;
+    return { sandboxes: { ...data.sandboxes, releaseAttempt: attempt } };
   });
 }

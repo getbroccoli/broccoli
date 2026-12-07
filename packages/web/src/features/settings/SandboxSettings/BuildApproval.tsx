@@ -2,7 +2,11 @@ import { useRef, useState } from "react";
 import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
 import { Button } from "@broccoli/web-sdk/ui";
 
-import { ApproveSandboxBuildDocument, type StoredSandboxQuery } from "@/__generated__/graphql";
+import {
+  ApproveSandboxBuildDocument,
+  SandboxApprovalsDocument,
+  type StoredSandboxQuery,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { BuildContents } from "./BuildContents";
@@ -27,6 +31,7 @@ export function BuildApproval({ sandbox, reviewStatus, onRefresh }: Props) {
   const [refresh, setRefresh] = useState<"loading" | "failed" | "done" | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [approve, mutation] = usePayloadMutation(ApproveSandboxBuildDocument, {
+    refetch: [SandboxApprovalsDocument],
     update: (cache, { data }, { variables }) => {
       const payload = data?.sandboxes.approveBuild;
       if (payload?.approvedSandboxBuild && !payload.error) {
