@@ -28,6 +28,7 @@ services:
       DATABASE_URL: postgres://broccoli@postgres:5432/broccoli
       LOG_LEVEL: ${LOG_LEVEL:-}
       BROCCOLI_MODE: ${BROCCOLI_MODE:-}
+      SELF_HOSTED_RELEASES: "1"
       # Set it when Broccoli has a domain; unset trusts the address each request uses.
       SELF_HOSTED_PUBLIC_URL: ${SELF_HOSTED_PUBLIC_URL:-}
       BRAND_LOOKUP_URL: ${BRAND_LOOKUP_URL:-}
