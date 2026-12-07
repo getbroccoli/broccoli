@@ -20,6 +20,7 @@ export interface DepartmentRepository {
    */
   lockWithPeopleCount(id: string): Promise<(Department & { peopleCount: number }) | null>;
   delete(id: string): Promise<void>;
+  deleteAll(): Promise<void>;
 }
 
 export function departmentRepository(db: Orm | Tx): DepartmentRepository {
@@ -69,6 +70,10 @@ export function departmentRepository(db: Orm | Tx): DepartmentRepository {
 
     delete: async (id) => {
       await orm().delete(departments).where(eq(departments.id, id));
+    },
+
+    deleteAll: async () => {
+      await orm().delete(departments);
     },
   };
 }

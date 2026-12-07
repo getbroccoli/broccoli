@@ -15,6 +15,7 @@ import { createOwnerService } from "../../../core/instance";
 import { createRecordHistoryService } from "../../../core/records";
 import type { RasterImage } from "../../../utils";
 import {
+  departmentRepository,
   employeeRepository,
   employmentRepository,
   findSandboxSampleUserId,
@@ -108,9 +109,9 @@ export interface EmployeeSetupService {
   /** Employees with stored avatars, so cleanup can preserve the files they use. */
   findEmployeesWithAvatars: (ctx: SecurityContext, db: Orm | Tx) => Promise<Employee[]>;
   /**
-   * Deletes every employee, all their history and every location when setup or the demo goes back
-   * to its start, keeping the owner's account: what was there leaves no trace, unlike an ordinary
-   * removal.
+   * Deletes every employee, all their history, every location and every department when setup or
+   * the demo goes back to its start, keeping the owner's account: what was there leaves no trace,
+   * unlike an ordinary removal.
    */
   deleteAllEmployees: (ctx: SecurityContext, tx: Tx) => Promise<void>;
   /**
@@ -216,6 +217,7 @@ export function createEmployeeSetupService(): EmployeeSetupService {
       await recordHistory.purge(tx, "employee");
       await recordHistory.purge(tx, "working_pattern");
       await recordHistory.purge(tx, "terms");
+      await departmentRepository(tx).deleteAll();
       await locationRepository(tx).deleteAll();
       await termsRepository(tx).resetToDefault();
       await resetDefaultPattern(tx);
