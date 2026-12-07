@@ -1,3 +1,4 @@
+import { TreeStructure } from "@phosphor-icons/react";
 import { Button, TableSearchField } from "@broccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
@@ -15,6 +16,9 @@ type Props = {
   colourById: ReadonlyMap<string, DepartmentColour>;
   department: string | undefined;
   onDepartmentChange: (department: string | undefined) => void;
+  /** Whether the People data proves the caller may read people, so the chart opens. */
+  canOpenChart: boolean;
+  onOpenChart: () => void;
   /** Whether People hides its custom field columns because they did not load. */
   customFieldsFailed: boolean;
   onRetryCustomFields: () => void;
@@ -29,12 +33,14 @@ export function PeopleToolbar({
   colourById,
   department,
   onDepartmentChange,
+  canOpenChart,
+  onOpenChart,
   customFieldsFailed,
   onRetryCustomFields,
 }: Props) {
   return (
     <>
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <TableSearchField
           query={query}
           onQueryChange={onQueryChange}
@@ -42,6 +48,12 @@ export function PeopleToolbar({
           placeholder={t("people.search.placeholder")}
           maxLength={SEARCH_MAX_LENGTH}
         />
+        {canOpenChart && (
+          <Button variant="outline" size="sm" onClick={onOpenChart}>
+            <TreeStructure aria-hidden />
+            {t("people.orgChart.open")}
+          </Button>
+        )}
         <DepartmentFilter
           departments={departments}
           departmentsLoading={departmentsLoading}
