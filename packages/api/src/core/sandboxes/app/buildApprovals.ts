@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import {
   type Connection,
+  isUniqueViolation,
   type Orm,
   type PageArgs,
   paginate,
@@ -14,6 +15,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 import {
   type ModuleBuild,
   moduleBuildsRepository,
+  ONE_RELEASE_IN_PROGRESS,
   sandboxRepository,
   type StoredSandboxRun,
 } from "../db";
@@ -35,9 +37,13 @@ export interface BuildApprovalInput {
   buildDigest: string;
 }
 
-/** Owner-only approval retains the tested build and its provenance. */
+/** Owners retain tested builds and can request release in a supported live installation. */
 export interface BuildApprovals {
   approveBuild(ctx: SecurityContext, input: BuildApprovalInput): Promise<ModuleBuild>;
+  releaseBuild(
+    ctx: SecurityContext,
+    input: { approvedBuildId: string },
+  ): Promise<{ attempt: ModuleBuild; created: boolean }>;
   approvalForSandbox(
     ctx: SecurityContext,
     sandboxId: string,
@@ -63,12 +69,18 @@ export function createBuildApprovals({
   packages,
   release,
   releaseIdentity,
+  releaseCapability,
   clock = () => new Date(),
 }: LiveImage & {
   orm: Orm;
   transact: Transact;
   logger: Logger;
   packages: ModulePackageCatalog;
+  /** Before wiring a live caller, bind the release transaction to the held writer through commit. */
+  releaseCapability?: {
+    /** Returns safe refusal text from preflight before the transaction takes the release lock. */
+    refusal(): Promise<string | null>;
+  };
   clock?: () => Date;
 }): BuildApprovals {
   const live = liveBuildOf({ release, releaseIdentity });
@@ -118,6 +130,57 @@ export function createBuildApprovals({
       return result.approval;
     },
 
+    async releaseBuild(ctx, input) {
+      const owner = requireBuildOwner(ctx, "Only the owner can release a build.");
+      const selection = identifier.safeParse(input.approvedBuildId);
+      if (!selection.success) throw approvalNotFound();
+      const buildId = selection.data;
+      const seen = await moduleBuildsRepository(orm).findApproval(buildId);
+      if (!seen) throw approvalNotFound();
+
+      const refusal =
+        !hasDurableAttempt(seen) &&
+        releaseCapability &&
+        releaseIdentity &&
+        RELEASE_IDENTITY.test(releaseIdentity)
+          ? await releaseCapability.refusal()
+          : RELEASE_UNAVAILABLE;
+
+      const result = await transact(async (tx) => {
+        const releases = moduleBuildsRepository(tx);
+        await releases.lockReleases();
+        const approved = await releases.findApproval(buildId);
+        if (!approved) throw approvalNotFound();
+        if (hasDurableAttempt(approved)) return { attempt: approved, created: false };
+        if (approved.phase !== seen.phase || approved.releaseId !== seen.releaseId) {
+          throw conflict(ATTEMPT_CHANGED);
+        }
+        if (refusal !== null) throw new ApplicationError("UNAVAILABLE", refusal);
+        const refusedReleaseId = approved.phase === "RELEASE_REFUSED" ? approved.releaseId : null;
+        if (approved.phase !== null && refusedReleaseId === null) throw conflict(ATTEMPT_CHANGED);
+        requireCurrentRelease(approved, await releases.latestActivation(), live);
+        if (await releases.pendingRelease()) throw conflict(RELEASE_IN_PROGRESS);
+
+        const attempt = await releases.requestRelease(buildId, refusedReleaseId, {
+          releaseId: randomUUID(),
+          releaseRequestedBy: owner.userId,
+          releaseRequestedAt: clock(),
+        });
+        if (!attempt) throw conflict(ATTEMPT_CHANGED);
+        return { attempt, created: true };
+      }).catch((error: unknown) => {
+        if (isUniqueViolation(error, ONE_RELEASE_IN_PROGRESS)) throw conflict(RELEASE_IN_PROGRESS);
+        if (error instanceof ApplicationError && error.code === "UNAVAILABLE") {
+          logger.warn({ buildId, outcome: error.code }, "Build release request refused");
+        }
+        throw error;
+      });
+      if (result.created) {
+        logger.info({ buildId, releaseId: result.attempt.releaseId }, "Build release requested");
+      }
+      return result;
+    },
+
     async approvalForSandbox(ctx, sandboxId, expectedRunId) {
       requireBuildOwner(ctx, "Only the owner can review build approvals.");
       if (expectedRunId === null) return null;
@@ -163,7 +226,7 @@ export function createBuildApprovals({
   };
 }
 
-/** Approval requires the owner’s own session. */
+/** Build approval and release require the owner’s own session. */
 function requireBuildOwner(ctx: SecurityContext, refusal: string) {
   ctx.requireOwnIdentity();
   if (!ctx.user?.isOwner || ctx.agentConnection) throw new ApplicationError("FORBIDDEN", refusal);
@@ -208,3 +271,43 @@ async function completeBuild(tx: Tx, catalog: ModulePackageCatalog, tested: Sand
 function conflict(message: string) {
   return new ApplicationError("CONFLICT", message);
 }
+
+function approvalNotFound() {
+  return new ApplicationError("NOT_FOUND", "This approval doesn't exist.");
+}
+
+function hasDurableAttempt(build: ModuleBuild) {
+  return (
+    build.phase === "RELEASE_REQUESTED" ||
+    build.phase === "RELEASE_ACTIVATED" ||
+    build.phase === "RELEASED" ||
+    (build.phase === "RELEASE_FAILED" && build.activationOrder !== null)
+  );
+}
+
+function requireCurrentRelease(
+  approved: ModuleBuild,
+  latest: ModuleBuild | null,
+  live: ReturnType<typeof liveBuildOf>,
+) {
+  if (latest && (latest.phase !== "RELEASED" || latest.releasedAt === null)) {
+    throw conflict("Live’s last activation needs recovery before releasing another build.");
+  }
+  const baseline = latest
+    ? {
+        baseReleasedBuildId: latest.id,
+        baseBuildDigest: buildDigest({ ...live.build, packages: latest.build.packages }),
+      }
+    : live.baseline;
+  if (
+    approved.build.releaseIdentity !== live.build.releaseIdentity ||
+    buildDigest(approved.build) !== approved.buildDigest ||
+    !matchesBaseline(approved, baseline)
+  ) {
+    throw conflict("Live’s build has changed. Run and approve the build again.");
+  }
+}
+
+const RELEASE_UNAVAILABLE = "This installation cannot release builds.";
+const ATTEMPT_CHANGED = "This release attempt changed. Review its status before trying again.";
+const RELEASE_IN_PROGRESS = "Another build is being released.";

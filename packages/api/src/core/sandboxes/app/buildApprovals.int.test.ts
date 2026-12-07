@@ -1,7 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { claimFreshPackageRun, expect, sandboxTest as test, SYSTEM } from "#test/support";
-import { sandboxRuns } from "../db";
+import { z } from "zod";
+import {
+  actingAs,
+  ADMIN,
+  claimFreshPackageRun,
+  EMPLOYEE,
+  expect,
+  sandboxTest as test,
+  SETUP_EXTERNAL_AGENT,
+  SETUP_HOLDER,
+  signedIn,
+  SYSTEM,
+} from "#test/support";
+import { moduleBuildsRepository, sandboxRuns } from "../db";
 import { createBuildApprovals } from "./buildApprovals";
 
 const image = "sha256:" + "1".repeat(64);
@@ -95,3 +107,102 @@ test.for(["owner's write agent", "system"])(
     });
   },
 );
+
+test.for(["run ends", "sandbox is deleted"])(
+  "requests the exact approved build after its %s",
+  async (source, { live, orm }) => {
+    const { claim, service, control, receipt } = await claimFreshPackageRun(live, image);
+    expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(true);
+    expect(
+      await control.reportRunState(SYSTEM, claim.credential, {
+        state: "READY",
+        releaseIdentity: image,
+      }),
+    ).toBe(true);
+    const deps = { ...live.dependencies, releaseIdentity: image };
+    const approval = await createBuildApprovals({
+      ...deps,
+      clock: () => new Date("2026-12-01T10:00:00Z"),
+    }).approveBuild(live.owner, {
+      sandboxId: claim.sandboxId,
+      runId: claim.id,
+      buildDigest: receipt.buildDigest,
+    });
+    await live.end(claim.id);
+    if (source === "sandbox is deleted")
+      await service.delete(live.owner, { sandboxId: claim.sandboxId });
+    const now = new Date("2026-12-07T10:00:00Z");
+    const approvals = createBuildApprovals({
+      ...deps,
+      releaseCapability: { refusal: () => Promise.resolve(null) },
+      clock: () => now,
+    });
+
+    const result = await approvals.releaseBuild(live.owner, { approvedBuildId: approval.id });
+
+    expect(z.uuid().safeParse(result.attempt.releaseId).success).toBe(true);
+    expect(result).toEqual({
+      created: true,
+      attempt: {
+        ...approval,
+        releaseId: result.attempt.releaseId,
+        releaseRequestedBy: live.owner.user!.userId,
+        releaseRequestedAt: now,
+        phase: "RELEASE_REQUESTED",
+        failure: null,
+        activationOrder: null,
+        releasedAt: null,
+      },
+    });
+    expect(await moduleBuildsRepository(orm).approvals(2)).toEqual([result.attempt]);
+  },
+);
+
+test("requires the owner's own session before looking up a release or checking capability", async ({
+  live,
+  orm,
+}) => {
+  const approvals = createBuildApprovals({
+    ...live.dependencies,
+    releaseIdentity: image,
+    releaseCapability: { refusal: () => Promise.reject(new Error("Unexpected preflight")) },
+  });
+  const input = { approvedBuildId: "invalid" };
+  const acting = actingAs(orm, { actor: live.owner, employeeId: randomUUID() });
+  await expect(approvals.releaseBuild(acting, input)).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "Stop acting as someone else to do this.",
+  });
+
+  const readAgent = signedIn(orm, {
+    profiles: ["OWNER"],
+    employeeId: null,
+    agentConnection: { id: live.agent.agentConnection!.id, scopes: ["broccoli:read"] },
+  });
+  for (const ctx of [
+    ADMIN,
+    EMPLOYEE,
+    SETUP_HOLDER,
+    SETUP_EXTERNAL_AGENT,
+    SYSTEM,
+    readAgent,
+    live.agent,
+  ]) {
+    await expect(approvals.releaseBuild(ctx, input)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "Only the owner can release a build.",
+    });
+  }
+});
+
+test("reports invalid and unknown approval IDs to the owner even without release capability", async ({
+  live,
+}) => {
+  const approvals = createBuildApprovals(live.dependencies);
+  for (const approvedBuildId of ["invalid", randomUUID()]) {
+    await expect(approvals.releaseBuild(live.owner, { approvedBuildId })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "This approval doesn't exist.",
+    });
+  }
+});

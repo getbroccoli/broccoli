@@ -13,6 +13,8 @@ import { jsonb } from "@broccoli/sdk/db";
 
 import { STARTING_DATA, type SandboxBuild } from "../domain";
 
+export const ONE_RELEASE_IN_PROGRESS = "module_builds_one_release_in_progress";
+
 const RELEASE_PHASES = [
   "RELEASE_REQUESTED",
   "RELEASE_REFUSED",
@@ -46,7 +48,7 @@ export const moduleBuilds = pgTable(
   },
   (table) => [
     index("module_builds_approved_order").on(table.approvedAt, table.id),
-    uniqueIndex("module_builds_one_release_in_progress")
+    uniqueIndex(ONE_RELEASE_IN_PROGRESS)
       .on(sql`(true)`)
       .where(sql`${table.phase} in ('RELEASE_REQUESTED', 'RELEASE_ACTIVATED')`),
   ],
