@@ -1,4 +1,13 @@
-import { ADMIN, EMPLOYEE, expect, OWNER, permissionProfileService, test } from "#test/support";
+import {
+  actingAs,
+  ADMIN,
+  assembleProfiles,
+  EMPLOYEE,
+  expect,
+  OWNER,
+  permissionProfileService,
+  test,
+} from "#test/support";
 
 test("creates an active custom profile with a generated key, trimmed label and no description", async ({
   orm,
@@ -219,11 +228,70 @@ test("refuses every method for a caller without MANAGE_PERMISSIONS", async ({ or
   await expect(service.saveProfile(EMPLOYEE, input)).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
-test("lists the employee object with its actions and editable fields", async ({ orm }) => {
+test("lists the employee object with its actions", async ({ orm }) => {
   const objects = await permissionProfileService(orm).readObjects(ADMIN);
   const employee = objects.find(({ object }) => object === "employee");
 
-  expect(employee).toBeDefined();
-  expect([...employee!.actions].sort()).toEqual(["act_as", "create", "delete", "read", "update"]);
-  expect(employee!.editableFields).not.toHaveLength(0);
+  expect(employee && { ...employee, actions: [...employee.actions].sort() }).toEqual({
+    object: "employee",
+    actions: ["act_as", "create", "delete", "read", "update"],
+  });
+});
+
+test("does not offer act_as on a module object", async ({ orm }) => {
+  const object = "example.thing";
+  const grant = {
+    key: "example.manage_things",
+    object,
+    actions: ["create", "read", "update", "delete", "act_as"],
+    scope: "all",
+  };
+  const profiles = assembleProfiles(
+    [
+      {
+        id: "example",
+        objects: [object],
+        permissions: {
+          profiles: [
+            { key: "example.EDITOR", label: "Editor", description: "Edits.", grants: [grant] },
+          ],
+        },
+      },
+    ],
+    [],
+  );
+  const objects = await permissionProfileService(orm, { profiles }).readObjects(ADMIN);
+
+  expect(objects.find((entry) => entry.object === object)?.actions.toSorted()).toEqual([
+    "create",
+    "delete",
+    "read",
+    "update",
+  ]);
+});
+
+test("refuses creating a profile while acting as an admin", async ({ orm, seed }) => {
+  const { id: employeeId } = await seed.employee();
+  const acting = actingAs(orm, { actor: ADMIN, employeeId, profiles: ["ADMIN"] });
+
+  await expect(
+    permissionProfileService(orm).createProfile(acting, { label: "HR" }),
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "Stop acting as someone else to do this.",
+  });
+});
+
+test("refuses saving a profile while acting as an admin", async ({ orm, seed }) => {
+  const { id: employeeId } = await seed.employee();
+  const acting = actingAs(orm, { actor: ADMIN, employeeId, profiles: ["ADMIN"] });
+  const service = permissionProfileService(orm);
+  const { key, updatedAt } = await service.createProfile(ADMIN, { label: "HR" });
+
+  await expect(
+    service.saveProfile(acting, { key, updatedAt, label: "People", grants: [] }),
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "Stop acting as someone else to do this.",
+  });
 });

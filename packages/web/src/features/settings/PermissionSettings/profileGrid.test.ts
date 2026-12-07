@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 
-import { grantsOf, isCovered, ticksOf, type Ticks } from "./profileGrid";
+import * as profileGrid from "./profileGrid";
+import type { RecordAction, Scope, Ticks } from "./profileGrid";
+
+const { grantsOf, isCovered, SCOPES, ticksOf } = profileGrid;
 
 it("Everyone View covers Direct reports and All reports View but not Direct reports Edit", () => {
   const ticks: Ticks = { all: ["read"] };
@@ -25,6 +28,20 @@ it("does not save a tick a wider row covers", () => {
   ]);
 });
 
+it("offers Add only on the Everyone row", () => {
+  const isAvailable = Reflect.get(profileGrid, "isAvailable") as (
+    row: Scope,
+    column: RecordAction,
+  ) => boolean;
+
+  expect(isAvailable).toBeTypeOf("function");
+  expect(SCOPES.filter((scope) => isAvailable(scope, "create"))).toEqual(["all"]);
+});
+
+it("does not save a tick on Direct reports Add", () => {
+  expect(grantsOf("employee", { direct_reports: ["create"] })).toEqual([]);
+});
+
 it("saves the Done-when grid as read on all and update and delete on direct reports", () => {
   const grants = grantsOf("employee", {
     all: ["read"],
@@ -43,14 +60,14 @@ it("saves the Done-when grid as read on all and update and delete on direct repo
 
 it("round-trips an uncovered grid through grantsOf and ticksOf", () => {
   const ticks: Ticks = {
-    self: ["read", "create"],
+    self: ["read", "update"],
     direct_reports: ["update", "delete"],
     all_reports: ["act_as"],
   };
   const grants = grantsOf("employee", ticks).map((grant) => ({ ...grant, key: "draft" }));
   const roundTripped = ticksOf("employee", grants);
 
-  expect([...(roundTripped.self ?? [])].sort()).toEqual(["create", "read"]);
+  expect([...(roundTripped.self ?? [])].sort()).toEqual(["read", "update"]);
   expect([...(roundTripped.direct_reports ?? [])].sort()).toEqual(["delete", "update"]);
   expect([...(roundTripped.all_reports ?? [])].sort()).toEqual(["act_as"]);
   expect(roundTripped.managers).toBeUndefined();

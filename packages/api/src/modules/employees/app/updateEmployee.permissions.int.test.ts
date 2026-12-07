@@ -1,3 +1,5 @@
+import type { Grant } from "@broccoli/sdk/security";
+
 import { ADMIN, employeeServices, expect, OWNER, signedIn, test } from "#test/support";
 
 test("allows an employee to change their own first name", async ({ orm, seed }) => {
@@ -202,3 +204,59 @@ test("allows an admin without an employee to change every employee update field"
   );
   expect((await employees.readManagers(OWNER, [employee.id])).get(employee.id)).toEqual(manager);
 });
+
+test("allows a self wildcard to change the employee's job title", async ({ orm, seed }) => {
+  const { id } = await seed.employee();
+  const ctx = signedIn(orm, { employeeId: id, grants: [selfUpdate] });
+  const employees = employeeServices(orm);
+
+  await employees.updateEmployee(ctx, { id, jobTitle: "Lead" });
+
+  expect(await employees.readEmployee(OWNER, id)).toMatchObject({ jobTitle: "Lead" });
+});
+
+test("refuses a self wildcard changing the employee's manager", async ({ orm, seed }) => {
+  const { id } = await seed.employee();
+  const manager = await seed.employee();
+  const ctx = signedIn(orm, { employeeId: id, grants: [selfUpdate] });
+
+  await expect(
+    employeeServices(orm).updateEmployee(ctx, { id, managerId: manager.id }),
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    fieldErrors: [{ field: "managerId", code: "not_allowed" }],
+  });
+});
+
+test("refuses a self wildcard changing the employee's email", async ({ orm, seed }) => {
+  const { id } = await seed.employee();
+  const ctx = signedIn(orm, { employeeId: id, grants: [selfUpdate] });
+
+  await expect(
+    employeeServices(orm).updateEmployee(ctx, { id, email: "changed@example.com" }),
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    fieldErrors: [{ field: "email", code: "not_allowed" }],
+  });
+});
+
+test("still refuses an Employee changing their own manager", async ({ orm, seed }) => {
+  const { id } = await seed.employee();
+  const manager = await seed.employee();
+  const ctx = signedIn(orm, { employeeId: id, profiles: ["EMPLOYEE"] });
+
+  await expect(
+    employeeServices(orm).updateEmployee(ctx, { id, managerId: manager.id }),
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    fieldErrors: [{ field: "managerId", code: "not_allowed" }],
+  });
+});
+
+const selfUpdate: Grant = {
+  key: "custom.update",
+  object: "employee",
+  actions: ["update"],
+  scope: "self",
+  fields: "*",
+};

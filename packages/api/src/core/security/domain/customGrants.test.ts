@@ -2,12 +2,9 @@ import { expect, it } from "vitest";
 
 import { parseCustomGrants, type PermissionCatalog } from "./customGrants";
 
-const catalog: PermissionCatalog = {
-  employee: {
-    actions: ["read", "update"],
-    editableFields: ["firstName", "lastName"],
-  },
-};
+const catalog = {
+  employee: { actions: ["create", "read", "update"] },
+} as PermissionCatalog;
 
 it("parses a known object, action and scope into a grant without a key", () => {
   expect(
@@ -79,16 +76,30 @@ it("refuses an unknown scope", () => {
   );
 });
 
-it("refuses a field outside the object's editable fields", () => {
+it.each(["self", "direct_reports", "all_reports", "managers"])(
+  "refuses create among the actions on scope %s",
+  (scope) => {
+    expect(() =>
+      parseCustomGrants([{ object: "employee", actions: ["read", "create"], scope }], catalog),
+    ).toThrowError(
+      expect.objectContaining({
+        code: "INVALID_INPUT",
+        fieldErrors: [{ field: "grants.0.scope", code: "not_allowed" }],
+      }),
+    );
+  },
+);
+
+it.each([
+  { name: "a named", fields: ["firstName"] },
+  { name: "an empty", fields: [] },
+])("refuses $name field list", ({ fields }) => {
   expect(() =>
-    parseCustomGrants(
-      [{ object: "employee", actions: ["update"], scope: "all", fields: ["salary"] }],
-      catalog,
-    ),
+    parseCustomGrants([{ object: "employee", actions: ["update"], scope: "all", fields }], catalog),
   ).toThrowError(
     expect.objectContaining({
       code: "INVALID_INPUT",
-      fieldErrors: [{ field: "grants.0.fields", code: "invalid" }],
+      fieldErrors: [{ field: "grants.0.fields", code: "not_allowed" }],
     }),
   );
 });

@@ -31,7 +31,7 @@ const DELETE_EMPLOYEE = `
 
 const PERMISSION_PROFILES_QUERY = `
   query PermissionProfiles {
-    permissionProfiles { profiles { ${PROFILE_FIELDS} } }
+    permissionProfiles { profiles { ${PROFILE_FIELDS} } objects { object actions } }
   }
 `;
 
@@ -39,25 +39,24 @@ const ME_OPERATIONS = `{ me { operations } }`;
 
 const MODULE_PROFILES = `{ moduleProfiles { id label description } }`;
 
-test("an owner creates and saves a profile that permissionProfiles lists with its grants", async ({
+test("an owner creates a profile that permissionProfiles lists with its grants", async ({
   env,
 }) => {
   const { browser: owner } = await env.signInAsOwner();
+  const grants = [
+    { object: "employee", actions: ["read"], scope: "all" },
+    { object: "employee", actions: ["update"], scope: "direct_reports", fields: ["*"] },
+    { object: "employee", actions: ["delete"], scope: "direct_reports" },
+  ];
 
-  const created = await owner.graphql(CREATE_PROFILE, { input: { label: "HR" } });
+  const created = await owner.graphql(CREATE_PROFILE, {
+    input: { label: "HR", description: "People team", grants },
+  });
   const createdBody = (await created.json()) as {
     data: {
       permissions: {
         createProfile: {
-          profile: {
-            key: string;
-            label: string;
-            description: string | null;
-            builtIn: boolean;
-            active: boolean;
-            updatedAt: string;
-            grants: unknown[];
-          };
+          profile: { key: string };
           error: null;
         };
       };
@@ -70,10 +69,10 @@ test("an owner creates and saves a profile that permissionProfiles lists with it
           profile: {
             key: expect.stringMatching(/^custom\./) as unknown,
             label: "HR",
-            description: null,
+            description: "People team",
             builtIn: false,
             active: true,
-            grants: [],
+            grants,
           },
           error: null,
         },
@@ -82,35 +81,13 @@ test("an owner creates and saves a profile that permissionProfiles lists with it
   });
   const { profile } = createdBody.data.permissions.createProfile;
 
-  await owner.graphql(SAVE_PROFILE, {
-    input: {
-      key: profile.key,
-      updatedAt: profile.updatedAt,
-      label: "HR",
-      grants: [
-        { object: "employee", actions: ["read"], scope: "all" },
-        { object: "employee", actions: ["update"], scope: "direct_reports", fields: ["*"] },
-        { object: "employee", actions: ["delete"], scope: "direct_reports" },
-      ],
-    },
-  });
-
   const listed = await owner.graphql(PERMISSION_PROFILES_QUERY);
   const listedBody = (await listed.json()) as {
     data: {
       permissionProfiles: {
         profiles: {
           key: string;
-          label: string;
-          builtIn: boolean;
-          active: boolean;
-          grants: {
-            key: string;
-            object: string;
-            actions: string[];
-            scope: string;
-            fields: string[] | null;
-          }[];
+          grants: { key: string }[];
         }[];
       };
     };
@@ -119,21 +96,10 @@ test("an owner creates and saves a profile that permissionProfiles lists with it
   expect(hr).toMatchObject({
     key: profile.key,
     label: "HR",
+    description: "People team",
     builtIn: false,
     active: true,
-  });
-  expect(hr.grants).toHaveLength(3);
-  expect(hr.grants[0]).toMatchObject({ object: "employee", actions: ["read"], scope: "all" });
-  expect(hr.grants[1]).toMatchObject({
-    object: "employee",
-    actions: ["update"],
-    scope: "direct_reports",
-    fields: ["*"],
-  });
-  expect(hr.grants[2]).toMatchObject({
-    object: "employee",
-    actions: ["delete"],
-    scope: "direct_reports",
+    grants,
   });
   for (const grant of hr.grants) {
     expect(grant.key).toMatch(/^custom\./);
