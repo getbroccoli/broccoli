@@ -31,6 +31,9 @@ test.for([
   }
   let credential = claim.credential;
   if (reason === "reclaimed") {
+    expect(
+      await control.reportRunState(SYSTEM, credential, { state: "READY", releaseIdentity: image }),
+    ).toBe(true);
     const next = await control.claim(SYSTEM, "AGENT", image);
     expect(next?.id).toBe(claim.id);
     expect(next!.credential).not.toBe(credential);

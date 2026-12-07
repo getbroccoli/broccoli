@@ -43,7 +43,7 @@ export interface MigrationOptions {
    */
   checkLineage?: boolean;
   /** Trusted preparation applies these prepared package journals once, from an absent history. */
-  freshPackageModules?: ReadonlySet<string>;
+  freshPackageJournals?: ReadonlySet<MigrationJournal>;
 }
 
 /** The table, in the `drizzle` schema, that records a sandbox database's own migrations. */
@@ -99,12 +99,11 @@ export class MigrationRun {
       await this.#connected;
       await this.#client.query("select pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
       const db = drizzle({ client: this.#client });
-      const fresh = options.freshPackageModules
-        ? await freshPackageJournals(db, journals, options.freshPackageModules)
+      const packageJournals = options.freshPackageJournals;
+      const fresh = packageJournals
+        ? await freshPackageJournals(db, journals, packageJournals)
         : [];
-      const ordinary = journals.filter(
-        ({ moduleId }) => !options.freshPackageModules?.has(moduleId),
-      );
+      const ordinary = journals.filter(({ journal }) => !packageJournals?.has(journal));
       const counts: JournalCount[] = [];
       for (const owned of [{ moduleId: undefined, journal: CORE_JOURNAL }, ...ordinary]) {
         try {
@@ -132,12 +131,12 @@ export class MigrationRun {
 async function freshPackageJournals(
   db: NodePgDatabase,
   journals: readonly ModuleJournal[],
-  modules: ReadonlySet<string>,
+  packageJournals: ReadonlySet<MigrationJournal>,
 ): Promise<FreshMigrationJournal[]> {
   await requireInstalledModuleJournals(db, journals);
   const fresh: FreshMigrationJournal[] = [];
   for (const { moduleId, journal } of journals) {
-    if (!modules.has(moduleId)) continue;
+    if (!packageJournals.has(journal)) continue;
     if (!journal.prepared || (await journalExists(db, journal.table))) {
       throw new MigrationFailed({
         journal: journal.table,

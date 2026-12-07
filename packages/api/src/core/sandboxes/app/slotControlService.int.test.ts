@@ -71,14 +71,30 @@ test("refuses a receipt for different run facts", async ({ live, orm }) => {
   expect((await runs.findRun(receipt.runId))!.migrationWitness).toEqual(before);
 });
 
-test("an interrupted first fresh claim cannot hand over the run on retry", async ({ live }) => {
-  const { control, claim, receipt } = await claimFreshPackageRun(live, image);
+test.for(["before ACK", "after ACK"])(
+  "an interrupted first fresh claim cannot hand over the run on retry (%s)",
+  async (stage, { live }) => {
+    const { control, claim, receipt, service } = await claimFreshPackageRun(live, image);
+    const { sandboxId } = claim;
+    if (stage === "after ACK") {
+      expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(true);
+    }
 
-  expect(await control.claim(SYSTEM, "AGENT", image)).toBeNull();
-  expect(await control.readRunSecrets(SYSTEM, claim.credential)).toBeNull();
-  expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(false);
-  expect(await control.claim(SYSTEM, "AGENT", image)).toBeNull();
-});
+    expect(await control.claim(SYSTEM, "AGENT", image)).toBeNull();
+    expect(await control.readRunSecrets(SYSTEM, claim.credential)).toBeNull();
+    expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(false);
+    expect(await control.claim(SYSTEM, "AGENT", image)).toBeNull();
+    expect((await service.status(live.agent, { sandboxId })).sandboxes[0]?.run).toMatchObject({
+      runId: claim.id,
+      state: "FAILED",
+      migrations: { releaseStep: "START_FAILED" },
+    });
+    await expect(service.startStored(live.agent, { sandboxId })).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringMatching(/\breset\b/i) as string,
+    });
+  },
+);
 
 test.for(["legacy", "acknowledged"] as const)(
   "a %s READY run can be reclaimed for browsing only",

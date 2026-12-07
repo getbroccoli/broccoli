@@ -37,11 +37,7 @@ export async function claimRunWithWitness(
     if (!(await runs.lock(selected.sandboxId))) return null;
     const run = await runs.findRun(selected.id);
     if (!run) return null;
-    if (
-      run.state === "RELEASING" &&
-      run.migrationWitness?.state === "CLAIMED" &&
-      firstHandoverUncertain(run)
-    ) {
+    if (run.state === "RELEASING" && firstHandoverUncertain(run)) {
       // The first claim may already have reached the sandbox database.
       const ended = await ending.endIn(tx, {
         runId: run.id,

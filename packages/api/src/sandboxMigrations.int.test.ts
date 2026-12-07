@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { sql } from "drizzle-orm";
-import { expect, test } from "#test/support";
+import { expect, migrationPackage, prepareClaimedPackageMigrations, test } from "#test/support";
 import { MigrationFailed, MigrationRun, type PreparedMigration } from "./core/db";
 import { applySandboxPackageMigrations } from "./sandboxMigrations";
 
@@ -13,6 +13,22 @@ const second = {
   definition: { id: "acme.second", sdkRange: "*", dependsOn: ["acme.first"] },
   migrations: { table: "second_migrations", prepared: [migration(1, [4, 5])] },
 };
+
+test("fresh preparation applies the sandbox journal for a module named sandbox declaring no migrations", async ({
+  databaseUrl,
+  orm,
+}) => {
+  const plan = prepareClaimedPackageMigrations([migrationPackage("sandbox", "none")]);
+  await applySandboxPackageMigrations({
+    databaseUrl,
+    modules: [],
+    input: Readable.from([Buffer.from(JSON.stringify(plan))]),
+  });
+  const applied = await orm.execute(
+    sql`select exists(select 1 from drizzle.__sandbox_migrations) as applied`,
+  );
+  expect(applied.rows).toEqual([{ applied: true }]);
+});
 
 test("fresh preparation executes every declared statement in dependency and journal order on one connection", async ({
   orm,

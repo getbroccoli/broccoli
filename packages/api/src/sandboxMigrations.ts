@@ -60,6 +60,9 @@ export async function applySandboxPackageMigrations({
   input: AsyncIterable<Buffer>;
 }): Promise<void> {
   const declared = await readMigrationPlan(input);
+  const freshPackageJournals = new Set(
+    declared.flatMap(({ migrations }) => (migrations ? [migrations] : [])),
+  );
   const ordered = orderOptionalModules([...modules, ...declared]);
   const migrations = ordered.flatMap(({ definition, migrations }) =>
     migrations ? [{ moduleId: definition.id, journal: migrations }] : [],
@@ -71,6 +74,6 @@ export async function applySandboxPackageMigrations({
     statement_timeout: 20_000,
   }).apply([SANDBOX_JOURNAL, ...migrations], {
     checkLineage: true,
-    freshPackageModules: new Set(declared.map(({ definition }) => definition.id)),
+    freshPackageJournals,
   });
 }
