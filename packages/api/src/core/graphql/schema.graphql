@@ -63,6 +63,8 @@ type UnavailableError implements Error {
 enum Operation {
   "Company, Slack, AI, imports, demo data and invites."
   MANAGE_WORKSPACE
+  "Permission profiles: editing them and giving them."
+  MANAGE_PERMISSIONS
   "Reset setup and Exit demo."
   RESET_WORKSPACE
   "Start and open sandboxes to build modules."

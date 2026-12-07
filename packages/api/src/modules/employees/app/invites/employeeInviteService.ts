@@ -19,7 +19,7 @@ import {
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import type { HistoryLine } from "@broccoli/sdk/records";
-import { permissionProfileRepository } from "../../../../core/security";
+import { permissionProfileRepository, readProfileDefinitions } from "../../../../core/security";
 import { employeeRepository, inviteRepository } from "../../db";
 import {
   canAccept,
@@ -141,7 +141,8 @@ export function createEmployeeInviteService({
     send: async (ctx, input, linkOrigin) => {
       ctx.requireOwnIdentity();
       ctx.require("MANAGE_WORKSPACE");
-      const { employeeIds, profiles: given, note } = parseInviteInput(input, profiles);
+      const definitions = await readProfileDefinitions(orm, profiles);
+      const { employeeIds, profiles: given, note } = parseInviteInput(input, definitions);
       // A demo's owner is provisional; an account they invited would outlive the demo.
       if ((await instances.readInstance(orm)).demoExpiresAt) {
         throw new ApplicationError("CONFLICT", "Invites start once the demo ends.");
@@ -151,7 +152,7 @@ export function createEmployeeInviteService({
         createInvites(ctx, tx, newInvite, {
           employeeIds,
           profiles: given,
-          loaded: Object.keys(profiles),
+          loaded: Object.keys(definitions),
           note,
           invitedByUserId: ctx.user?.userId ?? null,
           delivery,
@@ -172,10 +173,11 @@ export function createEmployeeInviteService({
       if (employeeIds.length === 0) {
         return [];
       }
+      const definitions = await readProfileDefinitions(tx, profiles);
       return createInvites(ctx, tx, newInvite, {
         employeeIds,
         profiles: [],
-        loaded: Object.keys(profiles),
+        loaded: Object.keys(definitions),
         note: trimmedNote,
         invitedByUserId,
         // In `tx`: setup holds its locks here, so another connection could wait on them.
@@ -274,10 +276,11 @@ export function createEmployeeInviteService({
         name: `${employee.firstName} ${employee.lastName}`,
       });
       const userId = joined.user.id;
+      const definitions = await readProfileDefinitions(tx, profiles);
       await permissionProfileRepository(tx).replaceProfiles(
         userId,
         invite.profiles,
-        Object.keys(profiles),
+        Object.keys(definitions),
       );
       await employeeRepository(tx).linkUser(employee.id, userId);
       await inviteRepository(tx).markAccepted(invite.id, new Date());
@@ -287,11 +290,11 @@ export function createEmployeeInviteService({
           userId,
           email: invite.email,
           isOwner: false,
-          permissionProfiles: profilesOf(invite.profiles, false, profiles),
+          permissionProfiles: profilesOf(invite.profiles, false, definitions),
           employeeId: employee.id,
         },
         employeeDirectory(orm),
-        { profiles },
+        { profiles: definitions },
       );
       await appendSignInLine(newUser, tx, employee.id, {
         kind: "INVITE_ACCEPTED",

@@ -52,7 +52,12 @@ export type Subject = string;
 export type RecordScope = "none" | "all" | readonly Subject[];
 
 /** Things done outside any record. */
-export const OPERATIONS = ["MANAGE_WORKSPACE", "RESET_WORKSPACE", "DEVELOP_MODULES"] as const;
+export const OPERATIONS = [
+  "MANAGE_WORKSPACE",
+  "MANAGE_PERMISSIONS",
+  "RESET_WORKSPACE",
+  "DEVELOP_MODULES",
+] as const;
 export type Operation = (typeof OPERATIONS)[number];
 
 /** A list of actions on one object within one scope. */
@@ -154,7 +159,7 @@ const ADMIN: ProfileDefinition = {
       fields: "*",
     },
   ],
-  operations: ["MANAGE_WORKSPACE"],
+  operations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"],
 };
 
 /**

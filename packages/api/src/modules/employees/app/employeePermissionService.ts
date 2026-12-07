@@ -15,7 +15,7 @@ import {
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import type { HistoryLine } from "@broccoli/sdk/records";
-import { permissionProfileRepository } from "../../../core/security";
+import { permissionProfileRepository, readProfileDefinitions } from "../../../core/security";
 import { employeeRepository } from "../db";
 import { readableResult } from "./readableResult";
 
@@ -44,7 +44,7 @@ export interface EmployeePermissionService {
     employeeIds: readonly string[],
   ) => Promise<Map<string, PermissionProfile[]>>;
   /**
-   * The profiles the build's modules declare, which admins give beside `ADMIN`, in load order;
+   * The module and stored custom profiles, which admins give beside `ADMIN`, in load order;
    * none for a caller who reads no employee, as they read nobody's profiles.
    */
   readModuleProfiles: (
@@ -61,21 +61,23 @@ export function createEmployeePermissionService({
   /** The build's permission profiles: the ones that may be given and shown. */
   profiles: ProfileDefinitions;
 }): EmployeePermissionService {
-  const loaded = Object.keys(definitions);
   return {
     async readModuleProfiles(ctx) {
       if ((await ctx.recordScope("employee", "read")) === "none") return [];
-      // Only module profiles carry a label and a description.
-      return Object.entries(definitions).flatMap(([id, definition]) =>
-        definition?.label !== undefined && definition.description !== undefined
-          ? [{ id, label: definition.label, description: definition.description }]
+      const merged = await readProfileDefinitions(orm, definitions);
+      // Only module and custom profiles carry a label; built-in ones take the client's words.
+      return Object.entries(merged).flatMap(([id, definition]) =>
+        definition?.label !== undefined
+          ? [{ id, label: definition.label, description: definition.description ?? "" }]
           : [],
       );
     },
     async setPermissionProfiles(ctx, { id, profiles, changeReason }) {
       ctx.requireOwnIdentity();
-      ctx.require("MANAGE_WORKSPACE");
-      const given = parseGivenProfiles(profiles, definitions);
+      ctx.require("MANAGE_PERMISSIONS");
+      const merged = await readProfileDefinitions(orm, definitions);
+      const given = parseGivenProfiles(profiles, merged);
+      const loaded = Object.keys(merged);
       const reason = parseChangeReason(changeReason);
       const employeeId = parseUuid(id);
       if (!employeeId) {
@@ -89,8 +91,8 @@ export function createEmployeePermissionService({
           given,
           loaded,
         );
-        const before = profilesOf(replaced, false, definitions).join(", ");
-        const after = profilesOf(given, false, definitions).join(", ");
+        const before = profilesOf(replaced, false, merged).join(", ");
+        const after = profilesOf(given, false, merged).join(", ");
         if (before === after) {
           return { employee, historyLine: null };
         }
@@ -130,10 +132,11 @@ export function createEmployeePermissionService({
         linked.map(({ userId }) => userId),
       );
       const ownerUserId = (await owners.readOwner(orm))?.userId;
+      const merged = await readProfileDefinitions(orm, definitions);
       return new Map(
         linked.map(({ id, userId }) => [
           id,
-          profilesOf(stored.get(userId) ?? [], userId === ownerUserId, definitions),
+          profilesOf(stored.get(userId) ?? [], userId === ownerUserId, merged),
         ]),
       );
     },

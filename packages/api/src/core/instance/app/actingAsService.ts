@@ -11,7 +11,7 @@ import { ApplicationError } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
-import { permissionProfileRepository } from "../../security";
+import { permissionProfileRepository, readProfileDefinitions } from "../../security";
 import { actingSessionRepository, instanceRepository } from "../db";
 
 /**
@@ -95,6 +95,7 @@ export function createActingAsService({
         );
         return null;
       }
+      const definitions = await readProfileDefinitions(orm, profiles);
       return PrincipalSecurityContext.user(
         {
           ...actor.user,
@@ -103,7 +104,7 @@ export function createActingAsService({
           employeeId,
         },
         directory,
-        { profiles, actor: actor.user },
+        { profiles: definitions, actor: actor.user },
       );
     },
   };
@@ -143,13 +144,14 @@ async function readProfilesOfEmployees(
   const userIds = [...users.values()].filter((userId) => userId !== null);
   const stored = await permissionProfileRepository(orm).findProfiles(userIds);
   const owner = await instanceRepository(orm).readOwner();
+  const definitions = await readProfileDefinitions(orm, profiles);
   return new Map(
     [...users].map(([employeeId, userId]) => [
       employeeId,
       profilesOf(
         (userId && stored.get(userId)) || [],
         userId !== null && userId === owner?.userId,
-        profiles,
+        definitions,
       ),
     ]),
   );
