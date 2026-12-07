@@ -32,6 +32,7 @@ import {
   type BuildReleaseReadback,
   canStartReleaseAttempt,
   readBuildRelease,
+  readBuildReleaseAttempt,
   releaseTargetRefusal,
 } from "./buildReleaseReadback";
 
@@ -68,7 +69,8 @@ export interface BuildApprovals {
     refusal: string | null;
   } | null>;
   liveBuild(ctx: SecurityContext): Promise<SandboxBuild>;
-  releaseReadback(ctx: SecurityContext, approvedBuildId?: string): Promise<BuildReleaseReadback>;
+  releaseReadback(ctx: SecurityContext): Promise<BuildReleaseReadback>;
+  releaseAttempt(ctx: SecurityContext, approvedBuildId: string): Promise<ModuleBuild | null>;
   approvals(ctx: SecurityContext, page: PageArgs): Promise<Connection<ModuleBuild>>;
   packageEntries(ctx: SecurityContext, digests: readonly string[]): Promise<CatalogPackage[]>;
   people(
@@ -210,16 +212,14 @@ export function createBuildApprovals({
       return (await effectiveLiveBuildOf(orm, image)).build;
     },
 
-    async releaseReadback(ctx, approvedBuildId) {
+    async releaseReadback(ctx) {
       requireBuildOwner(ctx, "Only the owner can review build releases.");
-      return readBuildRelease({
-        orm,
-        image,
-        releaseCapability,
-        logger,
-        approvedBuildId:
-          approvedBuildId === undefined ? undefined : parseApprovalId(approvedBuildId),
-      });
+      return readBuildRelease({ orm, image, releaseCapability, logger });
+    },
+
+    async releaseAttempt(ctx, approvedBuildId) {
+      requireBuildOwner(ctx, "Only the owner can review build releases.");
+      return readBuildReleaseAttempt(orm, parseApprovalId(approvedBuildId));
     },
 
     approvals(ctx, page) {

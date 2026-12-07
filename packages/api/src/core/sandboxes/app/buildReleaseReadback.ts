@@ -1,13 +1,14 @@
 import type { Logger } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
-import { type ModuleBuild, moduleBuildsRepository } from "../db";
+import { type ModuleBuild, moduleBuildsRepository, readReleaseOverview } from "../db";
+import type { SandboxBuild } from "../domain";
 import {
   type EffectiveLiveBuild,
-  effectiveLiveBuildOf,
   LiveBuildRefused,
   type LiveImage,
   matchesBaseline,
+  projectEffectiveLiveBuild,
   verifiedBuildOf,
 } from "./buildBaseline";
 import {
@@ -19,6 +20,7 @@ import {
 /** Owner readback keeps current confirmed provenance separate from the newest attempt. */
 export interface BuildReleaseReadback {
   confirmed: ModuleBuild | null;
+  liveBuild: SandboxBuild | null;
   attempt: ModuleBuild | null;
   refusal: string | null;
   canRequest(approval: ModuleBuild): boolean;
@@ -29,26 +31,15 @@ export async function readBuildRelease({
   image,
   releaseCapability,
   logger,
-  approvedBuildId,
 }: {
   orm: Orm;
   image: LiveImage;
   releaseCapability?: ReleaseCapability;
   logger: Logger;
-  approvedBuildId?: string;
 }): Promise<BuildReleaseReadback> {
-  const builds = moduleBuildsRepository(orm);
-  const [live, pending, preflight] = await Promise.all([
-    effectiveLiveBuildOf(orm, image).catch((error: unknown) => {
-      if (error instanceof LiveBuildRefused) return error;
-      throw error;
-    }),
-    builds.pendingRelease(),
-    readReleasePreflight(image.releaseIdentity, releaseCapability),
-  ]);
-  const attempt = approvedBuildId
-    ? persistedAttempt(await builds.findApproval(approvedBuildId))
-    : (pending ?? (await builds.latestReleaseAttempt()));
+  const preflight = await readReleasePreflight(image.releaseIdentity, releaseCapability);
+  const { latest, pending, attempt } = await readReleaseOverview(orm);
+  const live = projectOverview(image, latest);
   if ("error" in preflight) {
     logger.warn({ outcome: "PREFLIGHT_FAILED" }, "Build release readback unavailable");
   }
@@ -57,6 +48,7 @@ export async function readBuildRelease({
   const refusal = capabilityRefusal ?? (live instanceof LiveBuildRefused ? live.message : null);
   return {
     confirmed,
+    liveBuild: live instanceof LiveBuildRefused ? null : live.build,
     attempt,
     refusal,
     canRequest: (approval) =>
@@ -94,6 +86,19 @@ export function releaseTargetRefusal(
   return null;
 }
 
-function persistedAttempt(approval: ModuleBuild | null) {
+export async function readBuildReleaseAttempt(
+  orm: Orm,
+  approvedBuildId: string,
+): Promise<ModuleBuild | null> {
+  const approval = await moduleBuildsRepository(orm).findApproval(approvedBuildId);
   return approval?.releaseId && approval.phase ? approval : null;
+}
+
+function projectOverview(image: LiveImage, latest: ModuleBuild | null) {
+  try {
+    return projectEffectiveLiveBuild(image, latest);
+  } catch (error) {
+    if (error instanceof LiveBuildRefused) return error;
+    throw error;
+  }
 }

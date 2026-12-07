@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { vi } from "vitest";
 import {
   actingAs,
   ADMIN,
@@ -21,7 +22,7 @@ const digest = "sha256:" + "a".repeat(64);
 const next = "sha256:" + "b".repeat(64);
 const unavailable = "This installation cannot release builds.";
 
-test("requires the owner's own session for release readback and the effective live build", async ({
+test("requires the owner's own session for release status, overview and the effective live build", async ({
   live,
   orm,
 }) => {
@@ -32,10 +33,17 @@ test("requires the owner's own session for release readback and the effective li
     agentConnection: { id: randomUUID(), scopes: ["broccoli:read"] },
   });
   for (const ctx of [ADMIN, EMPLOYEE, SETUP_HOLDER, SYSTEM, live.agent, reader]) {
+    await expect(approvals.releaseAttempt(ctx, "invalid")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
     await expect(approvals.releaseReadback(ctx)).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(approvals.liveBuild(ctx)).rejects.toMatchObject({ code: "FORBIDDEN" });
   }
   const acting = actingAs(orm, { actor: live.owner, employeeId: randomUUID() });
+  await expect(approvals.releaseAttempt(acting, "invalid")).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "Stop acting as someone else to do this.",
+  });
   await expect(approvals.releaseReadback(acting)).rejects.toMatchObject({
     code: "FORBIDDEN",
     message: "Stop acting as someone else to do this.",
@@ -72,11 +80,86 @@ test.for(["pending", "latest"])(
       refusal: unavailable,
     });
     expect(overview.canRequest(unrequested)).toBe(false);
-    expect((await approvals.releaseReadback(live.owner, confirmed.id)).attempt).toEqual(confirmed);
-    expect((await approvals.releaseReadback(live.owner, refused.id)).attempt).toEqual(refused);
-    expect((await approvals.releaseReadback(live.owner, unrequested.id)).attempt).toBeNull();
+    expect(overview.liveBuild).toEqual({ ...testLiveImage, packages: [digest] });
+    await expect(approvals.releaseAttempt(live.owner, refused.id)).resolves.toEqual(refused);
   },
 );
+
+test("returns only the selected persisted attempt during recovery without checking release capability", async ({
+  live,
+  orm,
+}) => {
+  const earlier = await seedBuildApproval(orm, [digest], confirmedBuild());
+  const failed = await seedBuildApproval(orm, [next], {
+    ...attempt(live, "2026-01-03"),
+    phase: "RELEASE_FAILED",
+    failure: "START_FAILED",
+    activationOrder: 2n,
+    baseReleasedBuildId: earlier.id,
+    baseBuildDigest: earlier.buildDigest,
+  });
+  const unrequested = await seedBuildApproval(orm, [next]);
+  const refusal = vi.fn(() => Promise.reject(new Error("Unexpected release preflight")));
+  const approvals = createBuildApprovals({
+    ...live.dependencies,
+    ...testLiveImage,
+    releaseCapability: { refusal },
+  });
+
+  await expect(approvals.releaseAttempt(live.owner, earlier.id)).resolves.toEqual(earlier);
+  await expect(approvals.releaseAttempt(live.owner, failed.id)).resolves.toEqual(failed);
+  await expect(approvals.releaseAttempt(live.owner, unrequested.id)).resolves.toBeNull();
+  await expect(approvals.releaseAttempt(live.owner, randomUUID())).resolves.toBeNull();
+  expect(refusal).not.toHaveBeenCalled();
+});
+
+test("shows the request committed during overview preflight and disables another eligible approval", async ({
+  live,
+  orm,
+}) => {
+  const selected = await seedBuildApproval(orm, [digest]);
+  const other = await seedBuildApproval(orm, [next]);
+  const deps = {
+    ...live.dependencies,
+    ...testLiveImage,
+    clock: () => new Date("2026-01-03T10:00:00Z"),
+  };
+  const writer = createBuildApprovals({
+    ...deps,
+    releaseCapability: { refusal: () => Promise.resolve(null) },
+  });
+  expect((await writer.releaseReadback(live.owner)).canRequest(other)).toBe(true);
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<null>();
+  const reader = createBuildApprovals({
+    ...deps,
+    releaseCapability: {
+      refusal: () => {
+        entered.resolve();
+        return resume.promise;
+      },
+    },
+  });
+
+  const overview = reader.releaseReadback(live.owner);
+  let requested;
+  try {
+    await Promise.race([
+      entered.promise,
+      overview.then(() => {
+        throw new Error("Overview skipped preflight");
+      }),
+    ]);
+    requested = await writer.releaseBuild(live.owner, { approvedBuildId: selected.id });
+  } finally {
+    resume.resolve(null);
+  }
+
+  expect(requested.created).toBe(true);
+  const read = await overview;
+  expect(read.attempt).toEqual(requested.attempt);
+  expect(read.canRequest(other)).toBe(false);
+});
 
 test.for(["available", "pending", "recovery"])(
   "matches release eligibility to the current approval and installation (%s)",
@@ -131,12 +214,13 @@ test.for(["available", "pending", "recovery"])(
     const read = await approvals.releaseReadback(live.owner);
     if (state === "available") expect(read.refusal).toBeNull();
     expect(read.confirmed).toEqual(state === "recovery" ? null : confirmed);
-    if (state === "recovery") expect(read.attempt?.phase).toBe("RELEASE_FAILED");
-    else {
-      await expect(approvals.liveBuild(live.owner)).resolves.toEqual({
-        ...testLiveImage,
-        packages: [digest],
-      });
+    if (state === "recovery") {
+      expect(read.attempt?.phase).toBe("RELEASE_FAILED");
+      expect(read.liveBuild).toBeNull();
+    } else {
+      const expected = { ...testLiveImage, packages: [digest] };
+      expect(read.liveBuild).toEqual(expected);
+      await expect(approvals.liveBuild(live.owner)).resolves.toEqual(expected);
     }
     expect(read.canRequest(fresh)).toBe(state === "available");
     expect(read.canRequest(retry)).toBe(state === "available");

@@ -133,6 +133,19 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
   };
 }
 
+/** Reads activation and attempt state from one snapshot for the owner overview. */
+export async function readReleaseOverview(orm: Orm) {
+  return orm.transaction(
+    async (db) => {
+      const builds = moduleBuildsRepository(db);
+      const latest = await builds.latestActivation();
+      const pending = await builds.pendingRelease();
+      return { latest, pending, attempt: pending ?? (await builds.latestReleaseAttempt()) };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+}
+
 // "BRO", "REL": separate from the session-level writer and the core migration locks.
 const RELEASE_LOCK_NAMESPACE = 0x42524f;
 const RELEASE_LOCK_KEY = 0x52454c;

@@ -43,7 +43,13 @@ export async function effectiveLiveBuildOf(
   db: Orm | Tx,
   image: LiveImage,
 ): Promise<EffectiveLiveBuild> {
-  const confirmed = await moduleBuildsRepository(db).latestActivation();
+  return projectEffectiveLiveBuild(image, await moduleBuildsRepository(db).latestActivation());
+}
+
+export function projectEffectiveLiveBuild(
+  image: LiveImage,
+  confirmed: ModuleBuild | null,
+): EffectiveLiveBuild {
   if (!confirmed) return liveBuildOf(image);
   if (confirmed.phase === "RELEASE_ACTIVATED") {
     throw new LiveBuildRefused("AWAITING_CONFIRMATION", confirmed.id);
