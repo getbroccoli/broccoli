@@ -5,6 +5,7 @@ export {
   createProcessPrepareLauncher,
   loadPackagedReleaseIdentity,
   selfHostedSandboxDatabases,
+  stockReleaseBackup,
   unixSocketReadoutTransport,
 } from "./adapters";
 export {
@@ -12,13 +13,18 @@ export {
   createBuildApprovals,
   type BuildApprovals,
   canStartReleaseAttempt,
+  prepareSupervisedBuild,
+  retainReleaseBackups,
   createSandboxService,
   createSlotControlService,
+  LiveBuildStartupError,
+  readStartupLiveBuild,
   SANDBOX_READOUT_REFUSALS,
   SandboxReadoutRefused,
   sandboxJobs,
 } from "./app";
 export { captureMailFor, ONE_LIVE_RUN_PER_SLOT, sandboxRuns, sandboxes } from "./db";
+export { buildManifestInstalled, readReleaseBackupRows } from "./db";
 export { startSlotControl, startSlotIngress, unixSocketControlTransport } from "./http";
 export {
   readRunnerHealth,
@@ -65,6 +71,7 @@ export {
 // Public types.
 export type {
   ClaimedRun,
+  ReleaseCapability,
   RunHosts,
   SandboxPackage,
   SandboxReadoutRefusal,
@@ -107,3 +114,8 @@ export type {
 export type { ChildExit, ChildLauncher, SlotRunnerOptions } from "./runner";
 export type { ModuleBuild } from "./db";
 export { reconcileReleaseForJobAdmission, type JobAdmissionRelease } from "./db";
+export {
+  activateRequestedRelease,
+  type ReleaseActivationSelection,
+  type ReleaseActivationWriter,
+} from "./db";

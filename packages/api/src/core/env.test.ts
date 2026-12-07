@@ -70,6 +70,22 @@ it("reads the optional self-hosted agent slot folder", () => {
   ).toMatchObject({ agentSlotFolder: "/slots/agent" });
 });
 
+it.each([undefined, "", "  "])("leaves supervised releases unset for %j", (value) => {
+  const env = loadEnv({ ...DATABASE, SELF_HOSTED_RELEASES: value });
+  expect(env.deployment).not.toHaveProperty("supervisedReleases");
+});
+
+it("selects supervised releases when SELF_HOSTED_RELEASES is 1", () => {
+  const env = loadEnv({ ...DATABASE, SELF_HOSTED_RELEASES: "1" });
+  expect(env.deployment).toMatchObject({ mode: "self_hosted", supervisedReleases: true });
+});
+
+it.each(["0", "true", " 1 "])("refuses SELF_HOSTED_RELEASES set to %j", (value) => {
+  expect(() => loadEnv({ ...DATABASE, SELF_HOSTED_RELEASES: value })).toThrow(
+    "SELF_HOSTED_RELEASES",
+  );
+});
+
 it("refuses the self-hosted agent slot folder when managed", () => {
   const read = () => loadEnv({ ...MANAGED, SELF_HOSTED_AGENT_SLOT_FOLDER: "/slots/agent" });
   expect(read).toThrow("SELF_HOSTED_AGENT_SLOT_FOLDER");
@@ -262,6 +278,7 @@ it("reads the people slot folder", () => {
 });
 
 it.each([
+  ["SELF_HOSTED_RELEASES", "1"],
   ["SELF_HOSTED_PEOPLE_SLOT_FOLDER", "/slots/people"],
   ["SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL", "https://*.pages.dev"],
 ])("reserves %s for self-hosted mode", (variable, value) => {

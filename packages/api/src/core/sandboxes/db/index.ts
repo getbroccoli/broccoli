@@ -1,5 +1,6 @@
 // Public values.
 export { capturedMailRepository, captureMailFor } from "./capturedMail";
+export { buildManifestInstalled } from "./buildManifestInstalled";
 export { sandboxRepository } from "./sandboxRepository";
 export { ONE_LIVE_RUN_PER_SLOT, sandboxRuns } from "./sandboxRunsTable";
 export { sandboxes } from "./sandboxesTable";
@@ -8,5 +9,19 @@ export { sandboxes } from "./sandboxesTable";
 export type { CapturedMailRepository, MailToCapture } from "./capturedMail";
 export type { SandboxRepository, StoredSandbox, StoredSandboxRun } from "./sandboxRepository";
 export { type ModuleBuild, ONE_RELEASE_IN_PROGRESS } from "./moduleBuildsTable";
-export { moduleBuildsRepository, readReleaseOverview } from "./moduleBuildsRepository";
+export {
+  moduleBuildsRepository,
+  readReleaseBackupRows,
+  readReleaseOverview,
+} from "./moduleBuildsRepository";
 export { reconcileReleaseForJobAdmission, type JobAdmissionRelease } from "./jobAdmissionRelease";
+export {
+  confirmedReleaseTime,
+  refusePendingRelease,
+  type StartupReleaseRefusal,
+} from "./pendingReleaseStartup";
+export {
+  activateRequestedRelease,
+  type ReleaseActivationSelection,
+  type ReleaseActivationWriter,
+} from "./releaseActivation";

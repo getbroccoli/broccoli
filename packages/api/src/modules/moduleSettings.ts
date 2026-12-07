@@ -1,5 +1,5 @@
 import type { Deployment } from "../core/env";
-import type { SandboxReadoutService, SandboxService } from "../core/sandboxes";
+import type { ReleaseCapability, SandboxReadoutService, SandboxService } from "../core/sandboxes";
 import type { OptionalModule } from "./optionalModule";
 import type { SlackUrls } from "./slack";
 
@@ -23,4 +23,5 @@ export interface ModuleSettings {
   /** Live's release, which Settings shows where live serves no slot. */
   release: string;
   releaseIdentity?: string;
+  releaseCapability?: ReleaseCapability;
 }

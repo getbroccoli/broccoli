@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 
+import type { ReleaseBackupRow } from "../domain";
 import { moduleBuilds, type ModuleBuild } from "./moduleBuildsTable";
 
 /** Stored approvals and their durable release state. */
@@ -148,6 +149,34 @@ export async function readReleaseOverview<T>(
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
+}
+
+const backupColumns = {
+  id: moduleBuilds.id,
+  releaseId: moduleBuilds.releaseId,
+  buildDigest: moduleBuilds.buildDigest,
+  baseReleasedBuildId: moduleBuilds.baseReleasedBuildId,
+  baseBuildDigest: moduleBuilds.baseBuildDigest,
+  phase: moduleBuilds.phase,
+  failure: moduleBuilds.failure,
+  releasedAt: moduleBuilds.releasedAt,
+  activationOrder: moduleBuilds.activationOrder,
+};
+
+/** One snapshot of release state, including contradictory rows that must stop pruning. */
+export function readReleaseBackupRows(tx: Tx): Promise<ReleaseBackupRow[]> {
+  return ormOf(tx)
+    .select(backupColumns)
+    .from(moduleBuilds)
+    .where(
+      or(
+        isNotNull(moduleBuilds.phase),
+        isNotNull(moduleBuilds.releaseId),
+        isNotNull(moduleBuilds.activationOrder),
+        isNotNull(moduleBuilds.releasedAt),
+        isNotNull(moduleBuilds.failure),
+      ),
+    );
 }
 
 // "BRO", "REL": separate from the session-level writer and the core migration locks.

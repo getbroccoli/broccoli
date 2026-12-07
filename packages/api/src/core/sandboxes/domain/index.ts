@@ -13,6 +13,16 @@ export {
 export { RUNNER_CONTACT_WITHIN_MS, slotReadout } from "./slotReadout";
 export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
 export {
+  backupIdentity,
+  completedBackup,
+  sameBackupIdentity,
+  type ReleaseBackupRow,
+  releaseBackupRetention,
+  type BackupIdentity,
+  type CompletedBackup,
+  type VerifiedReleaseBackup,
+} from "./releaseBackup";
+export {
   requireSandboxAction,
   requireSandboxCaller,
   SANDBOX_ACTIONS,

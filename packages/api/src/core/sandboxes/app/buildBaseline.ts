@@ -87,6 +87,18 @@ export function matchesBaseline(tested: BuildBaseline, current: BuildBaseline): 
   );
 }
 
+export function keepsActiveModules(
+  modules: ReadonlyMap<string, string>,
+  selected: readonly string[],
+  active: readonly string[],
+): boolean {
+  const selectedModules = new Set(selected.map((digest) => modules.get(digest)));
+  return active.every((digest) => {
+    const module = modules.get(digest);
+    return module !== undefined && selectedModules.has(module);
+  });
+}
+
 export function verifiedBuildOf(approval: Pick<ModuleBuild, "build" | "buildDigest">) {
   const validated = storedManifest.safeParse(approval.build);
   return validated.success && buildDigest(validated.data) === approval.buildDigest

@@ -28,6 +28,8 @@ export type Deployment = SelfHostedDeployment | ManagedDeployment | SandboxDeplo
 
 export interface SelfHostedDeployment {
   mode: "self_hosted";
+  /** Selects supervised releases on supported self-hosted installations. */
+  supervisedReleases?: true;
   /** The address browsers use; unset means it is taken from each request. */
   publicUrl?: string;
   /** The agent slot's socket folder Compose shares with its runner; unset serves no slot. */
@@ -138,6 +140,7 @@ const variablesSchema = z.object({
   WEB_DIR: z.preprocess(blankAsUnset, z.string().optional()),
   BROCCOLI_MODE: z.preprocess(blankAsUnset, z.enum(MODES).default("self_hosted")),
   DATA_DIR: z.preprocess(blankAsUnset, z.string().default("/data")),
+  SELF_HOSTED_RELEASES: z.preprocess(blankAsUnset, z.literal("1").optional()),
   SELF_HOSTED_PUBLIC_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   SELF_HOSTED_AGENT_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_AGENT_SANDBOX_RUN_URL: z.preprocess(blankAsUnset, z.string().optional()),
@@ -178,6 +181,7 @@ const envSchema = variablesSchema
     if (variables.BROCCOLI_MODE !== "self_hosted") {
       refuseSet(
         [
+          "SELF_HOSTED_RELEASES",
           "SELF_HOSTED_PUBLIC_URL",
           "SELF_HOSTED_AGENT_SLOT_FOLDER",
           "SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
@@ -255,6 +259,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
     case "self_hosted":
       return {
         mode: "self_hosted",
+        ...(variables.SELF_HOSTED_RELEASES === "1" && { supervisedReleases: true }),
         publicUrl: variables.SELF_HOSTED_PUBLIC_URL,
         agentSlotFolder: variables.SELF_HOSTED_AGENT_SLOT_FOLDER,
         agentSandboxRunUrl: normalizedRunUrl(variables, "SELF_HOSTED_AGENT_SANDBOX_RUN_URL"),

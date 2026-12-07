@@ -105,14 +105,14 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
       requireComposed(live.composedSlots, sandbox.slot);
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
-      const run = await occupation.occupy(ctx, slot, async (tx, previous) => {
+      const run = await occupation.occupy(ctx, slot, async (tx) => {
         // The build as it is under the lock, so a concurrent update is never undone.
         const runs = sandboxRepository(tx);
         const locked = await runs.find(sandboxId);
         if (!locked) throw notFound();
         const selected = packageIds
           ? await builds.resolve(tx, ctx, locked.slot, packageIds)
-          : await builds.stored(locked.slot, locked.build, previous);
+          : await builds.stored(tx, locked, (await runs.findCurrentRuns([sandboxId]))[0]);
         const next = newRun(locked, selected, starterOf(ctx, locked), clock());
         await startRunIn(live, tx, next);
         return next;
@@ -148,7 +148,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
       const [tested] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
       let snapshot = {
         runFacts: resetRunFacts(sandbox, tested),
-        selected: await builds.stored(slot, sandbox.build, tested),
+        selected: await builds.stored(orm, sandbox, tested),
       };
       const changed = () =>
         new ApplicationError("CONFLICT", "The sandbox changed. Review it before resetting.");
@@ -165,7 +165,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
             const [tested] = await runs.findCurrentRuns([sandboxId]);
             const current = tested?.endedAt === null ? tested : null;
             requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "RESET");
-            const selected = await builds.stored(sandbox.slot, sandbox.build, tested);
+            const selected = await builds.stored(tx, sandbox, tested);
             const differentBuild =
               buildDigest(selected.build) !== buildDigest(snapshot.selected.build);
             const runFacts = resetRunFacts(sandbox, tested);

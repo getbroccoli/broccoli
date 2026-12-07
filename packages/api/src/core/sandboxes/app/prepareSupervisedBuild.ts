@@ -1,0 +1,114 @@
+import type { Logger } from "@broccoli/sdk";
+import type { Transact } from "@broccoli/sdk/db";
+
+import {
+  confirmedReleaseTime,
+  type JobAdmissionRelease,
+  moduleBuildsRepository,
+  refusePendingRelease,
+  type ReleaseActivationSelection,
+  type StartupReleaseRefusal,
+} from "../db";
+import {
+  backupIdentity,
+  type BackupIdentity,
+  type CompletedBackup,
+  type SandboxBuild,
+} from "../domain";
+import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
+import { releaseTargetRefusal } from "./buildReleaseReadback";
+
+type SupervisedBuild = { build: SandboxBuild; release?: JobAdmissionRelease };
+
+type SupervisedBuildDependencies = {
+  transact: Transact;
+  image: LiveImage & { releaseIdentity: string };
+  backup: {
+    refusal(options?: {
+      checkSpace: boolean;
+    }): Promise<{ reason: "BACKUP_SPACE" | "RELEASE_UNAVAILABLE" } | null>;
+    publish(identity: BackupIdentity): Promise<CompletedBackup>;
+  };
+  lost: AbortSignal;
+  logger: Logger;
+  activate: (
+    selection: ReleaseActivationSelection,
+    backup: CompletedBackup,
+  ) => Promise<JobAdmissionRelease>;
+};
+
+/** Consumes a pending request before modules or jobs start on a supervised replacement. */
+export async function prepareSupervisedBuild({
+  transact,
+  image,
+  backup,
+  lost,
+  logger,
+  activate,
+}: SupervisedBuildDependencies): Promise<SupervisedBuild> {
+  const { live, pending, previous } = await readPendingRelease(transact, image);
+  if (!pending) return { build: live.build };
+  if (pending.phase !== "RELEASE_REQUESTED") {
+    throw new Error("The pending release needs recovery before startup");
+  }
+  const request = backupIdentity.parse({
+    releaseId: pending.releaseId,
+    approvedBuildId: pending.id,
+    buildDigest: pending.buildDigest,
+    baseReleasedBuildId: pending.baseReleasedBuildId,
+    baseBuildDigest: pending.baseBuildDigest,
+  });
+  const identifiers = { releaseId: request.releaseId, buildId: request.approvedBuildId };
+  const refuse = async (reason: StartupReleaseRefusal) => {
+    await recordRefusal(transact, request, reason);
+    logger.warn({ ...identifiers, reason }, "Live release refused");
+    return { build: live.build };
+  };
+  if (releaseTargetRefusal(pending, live)) return refuse("LIVE_BUILD_CHANGED");
+
+  // The publisher checks space when it needs a new dump.
+  const refusal = await backup.refusal({ checkSpace: false });
+  if (refusal) return refuse(refusal.reason);
+  let published: CompletedBackup;
+  try {
+    published = await backup.publish(request);
+  } catch {
+    lost.throwIfAborted();
+    return refuse((await backup.refusal())?.reason ?? "BACKUP_FAILED");
+  }
+  const release = await activate({ request, previous, image }, published);
+  logger.info(identifiers, "Backed up live and activated build");
+  return { build: { ...image, packages: pending.build.packages }, release };
+}
+
+function readPendingRelease(transact: Transact, image: LiveImage) {
+  return transact(async (tx) => {
+    const builds = moduleBuildsRepository(tx);
+    await builds.lockReleases();
+    const live = await effectiveLiveBuildOf(tx, image);
+    const pending = await builds.pendingRelease();
+    const confirmed = live.confirmed;
+    const previous =
+      pending && confirmed
+        ? {
+            releaseId: confirmed.releaseId!,
+            approvedBuildId: confirmed.id,
+            buildDigest: confirmed.buildDigest,
+            activationOrder: confirmed.activationOrder!,
+            releasedAtUtc: await confirmedReleaseTime(tx, confirmed.id),
+          }
+        : null;
+    return { live, pending, previous };
+  });
+}
+
+async function recordRefusal(
+  transact: Transact,
+  request: BackupIdentity,
+  reason: StartupReleaseRefusal,
+) {
+  await transact(async (tx) => {
+    await moduleBuildsRepository(tx).lockReleases();
+    await refusePendingRelease(tx, request, reason);
+  });
+}

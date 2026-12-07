@@ -1,0 +1,172 @@
+import { readFileSync } from "node:fs";
+import { extname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  acquireJobOwner,
+  configuredCandidateAdmission,
+  createLogger,
+  createModules,
+  LiveBuildStartupError,
+  loadEnv,
+  loadLiveBuildPackages,
+  loadPackagedReleaseIdentity,
+  loadSandboxPackages,
+  loadStoredBuildPackages,
+  MigrationFailed,
+  migrationExitCode,
+  modulePackageCatalog,
+  ModulePackageRefused,
+  selfHostedSlots,
+  startServer,
+} from "@broccoli/api";
+
+import { ENABLED_MODULES } from "./enabledModules";
+import { optionalModules } from "./modules";
+
+export async function startApplication(entryUrl: string) {
+  const env = loadEnv();
+  const logger = createLogger(env.logLevel);
+  const deployment = env.deployment;
+  const selfHosted = deployment.mode === "self_hosted" ? deployment : undefined;
+  const release = releaseVersion(entryUrl);
+  const releaseIdentity = loadPackagedReleaseIdentity(entryUrl, env.webDir);
+  const supervisedRelease = selfHosted?.supervisedReleases && releaseIdentity !== undefined;
+  const slotSetups = selfHosted
+    ? [
+        {
+          slot: "AGENT" as const,
+          slotFolder: selfHosted.agentSlotFolder,
+          runUrl: selfHosted.agentSandboxRunUrl,
+        },
+        {
+          slot: "PEOPLE" as const,
+          slotFolder: selfHosted.peopleSlotFolder,
+          runUrl: selfHosted.peopleSandboxRunUrl,
+        },
+      ].flatMap(({ slotFolder, ...setup }) =>
+        slotFolder === undefined ? [] : [{ ...setup, slotFolder }],
+      )
+    : [];
+  const sandboxSlots =
+    slotSetups.length === 0
+      ? undefined
+      : selfHostedSlots({
+          slots: slotSetups,
+          release,
+          releaseIdentity,
+          prepareCommand: entryCommand("sandboxPrepare", entryUrl),
+          publicUrl: selfHosted?.publicUrl,
+          admission: configuredCandidateAdmission(deployment),
+          packages: modulePackageCatalog,
+        });
+  let removeLiveStaging: (() => Promise<void>) | undefined;
+  const server = await startServer(
+    env,
+    logger,
+    async (core, releaseStartup) => {
+      const loaded = releaseStartup?.build
+        ? await loadStoredBuildPackages({ ...core, digests: releaseStartup.build.packages })
+        : deployment.mode === "sandbox"
+          ? await loadSandboxPackages({ deployment, dataDir: env.dataDir, logger })
+          : await loadLiveBuildPackages({ ...core, release, releaseIdentity });
+      if (deployment.mode !== "sandbox") removeLiveStaging = loaded.removeStaging;
+      return createModules(core, {
+        deployment,
+        brandLookupUrl: env.brandLookupUrl,
+        slack:
+          env.slackRelayUrl === null
+            ? null
+            : { relayUrl: env.slackRelayUrl, apiUrl: "https://slack.com/api" },
+        openRouter: { url: "https://openrouter.ai/api", key: env.openRouterKey },
+        broccoliAiUrl: env.broccoliAiUrl,
+        resendApiUrl: "https://api.resend.com",
+        modules: [...optionalModules(ENABLED_MODULES), ...loaded.modules],
+        sandboxes: sandboxSlots?.sandboxes(core),
+        sandboxReadouts: sandboxSlots?.readouts(core),
+        release,
+        releaseIdentity,
+        releaseCapability: releaseStartup?.capability,
+      });
+    },
+    {
+      slots: sandboxSlots?.slots,
+      afterStop: cleanLiveStaging,
+      supervisedJobs: supervisedRelease
+        ? {
+            liveRelease: async () => {
+              if (!releaseIdentity) throw new Error("Supervised release requires a packaged image");
+              const owner = await acquireJobOwner(env.databaseUrl, {
+                unsupportedVersion: "ordinary",
+              });
+              if (!owner) {
+                logger.info("Supervised release unavailable for this PostgreSQL version");
+                return;
+              }
+              return { owner, image: { release, releaseIdentity } };
+            },
+          }
+        : undefined,
+    },
+  ).catch(async (error: unknown) => {
+    await cleanLiveStaging();
+    return stopOnFailedStart(error, logger);
+  });
+
+  if (server) {
+    logger.info({ url: server.url }, "Broccoli API listening");
+    for (const signal of ["SIGINT", "SIGTERM"] as const) {
+      process.once(signal, () => {
+        logger.info({ signal }, "Shutting down");
+        server.stop().catch((error: unknown) => {
+          logger.error({ err: error }, "Shutdown failed");
+          process.exitCode = 1;
+        });
+      });
+    }
+  }
+
+  async function cleanLiveStaging() {
+    try {
+      await removeLiveStaging?.();
+    } catch {
+      logger.warn("Live module package staging could not be removed");
+    }
+  }
+}
+
+/** Ends the process for a known package or migration refusal with a safe reason. */
+function stopOnFailedStart(error: unknown, logger: ReturnType<typeof createLogger>): undefined {
+  if (error instanceof LiveBuildStartupError) {
+    process.exitCode = 1;
+    return;
+  }
+  if (error instanceof ModulePackageRefused) {
+    const { moduleId, digest, reason } = error;
+    logger.fatal({ moduleId, digest, reason }, "Start stopped; module package refused");
+    process.exitCode = 1;
+    return;
+  }
+  if (!(error instanceof MigrationFailed)) {
+    throw error;
+  }
+  const { journal, moduleId, reason, sqlState, missingTag } = error;
+  logger.fatal(
+    { journal, moduleId, reason, sqlState, missingTag },
+    "Start stopped; migrations failed",
+  );
+  process.exitCode = migrationExitCode(reason);
+  return undefined;
+}
+
+/** This package's version, which new sandboxes record as their release. */
+function releaseVersion(entryUrl: string): string {
+  const manifest = readFileSync(new URL("../package.json", entryUrl), "utf8");
+  return (JSON.parse(manifest) as { version: string }).version;
+}
+
+/** Runs another entry of this package the way this one runs, from sources or from `dist`. */
+function entryCommand(entry: string, entryUrl: string): string[] {
+  const file = fileURLToPath(new URL(`./${entry}${extname(entryUrl)}`, entryUrl));
+  return [process.execPath, ...process.execArgv, file];
+}

@@ -60,6 +60,8 @@ An owner can approve the packaged release identity and ordered package digests o
 
 Settings reads release eligibility and the persisted attempt through the same owner boundary as the request. When a trusted installation commits a new request, the GraphQL HTTP response finishing or disconnecting asks the existing server to stop gracefully. Repeating a pending request returns that attempt without another shutdown. An eligible retry after a refusal creates a new attempt. After losing a response, Settings checks the chosen approval before letting the owner retry. Ordinary and managed deployments keep release unavailable.
 
+On ordinary startup, live reads the highest verified confirmed build and loads its exact stored module packages before serving. It checks the packages’ migration histories before applying migrations. A pending release or an activation that needs recovery stops ordinary startup. Sandbox starts inherit the active module packages and replace only those explicitly selected. Approval and Settings readback use the confirmed predecessor and the current packaged image.
+
 ## 4. Data access
 
 Drizzle’s TypeScript schema generates reviewed Postgres migrations. Startup serializes migrations with an advisory lock, applies core first, then each enabled module’s migrations in dependency order. Each has its own journal, in a table distinct from core's and every other module's. They are applied and checked complete before the server listens; a failing or incomplete journal stops start, naming core or its module.

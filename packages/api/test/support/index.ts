@@ -36,6 +36,7 @@ export {
 } from "./manualProcessFixtures";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
+export { acquireJobOwner } from "../../src/core/jobs";
 export {
   jobAdmissionState,
   observeJobAdmissions,
@@ -280,6 +281,7 @@ export {
 } from "../../src/core/sandboxes";
 export { migrationPackage } from "./migrationPackage";
 export { buildApproval, buildApprovalDependencies, testedBuild } from "./buildApproval";
+export { confirmedBuild, seedBuildApproval, testLiveImage } from "./sandboxBuildApproval";
 export { sandboxRows } from "./sandboxRows";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";

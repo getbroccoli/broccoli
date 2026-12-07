@@ -8,11 +8,12 @@ import { type BeforeCommitBus, createBeforeCommitBus } from "./beforeCommitBus";
 
 /** Binds `runInTransaction` to the database and the event buses, once at startup. */
 export function transactor(
-  orm: Orm,
+  database: Pick<Orm, "transaction">,
   eventBus: EventBus,
   beforeCommit: BeforeCommitBus = createBeforeCommitBus(),
 ): Transact {
-  return (work, { hop = 0 } = {}) => runInTransaction(orm, { eventBus, beforeCommit, hop }, work);
+  return (work, { hop = 0 } = {}) =>
+    runInTransaction(database, { eventBus, beforeCommit, hop }, work);
 }
 
 /** How many rounds of events before a commit may publish more: a loop of reactions beyond it is a bug. */
@@ -24,7 +25,7 @@ export const MAX_BEFORE_COMMIT_ROUNDS = 10;
  * them all. A rollback drops them. Inner operations join `tx`; there is no nesting.
  */
 async function runInTransaction<T>(
-  orm: Orm,
+  database: Pick<Orm, "transaction">,
   {
     eventBus,
     beforeCommit,
@@ -35,7 +36,7 @@ async function runInTransaction<T>(
   let transaction: Transaction | undefined;
   let result: T;
   try {
-    result = await orm.transaction(async (ormTransaction) => {
+    result = await database.transaction(async (ormTransaction) => {
       transaction = new Transaction(ormTransaction, hop);
       const value = await work(transaction);
       await handBeforeCommit(transaction, beforeCommit);

@@ -1,6 +1,7 @@
 {
   "elements": {
-    "src/main": ["src/enabledModules", "src/modules"],
+    "src/main": ["src/application"],
+    "src/application": ["src/enabledModules", "src/modules"],
     "src/sandboxPrepare": ["src/enabledModules", "src/modules"],
     "src/sandboxRunner": [],
     "src/modules": ["src/enabledModules"],
