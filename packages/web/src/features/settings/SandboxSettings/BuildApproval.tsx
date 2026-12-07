@@ -11,19 +11,18 @@ import { ConfirmSandboxDialog } from "./ConfirmSandboxDialog";
 import { buildText } from "./sandboxText";
 
 type Sandbox = NonNullable<StoredSandboxQuery["storedSandbox"]>;
+export type ApprovalReviewStatus = "loading" | "failed" | null;
 
 type Selection = Pick<NonNullable<Sandbox["buildApproval"]>, "runId" | "buildDigest">;
 
 type Props = {
   sandbox: Sandbox;
-  onRefresh: () => Promise<unknown>;
+  reviewStatus: ApprovalReviewStatus;
+  onRefresh: () => Promise<StoredSandboxQuery["storedSandbox"] | undefined>;
 };
 
-export function BuildApproval({ sandbox, onRefresh }: Props) {
-  const run = sandbox.run;
-  const approval = sandbox.buildApproval?.runId === run?.id ? sandbox.buildApproval : null;
-  const ready = run?.state === "READY";
-  const candidate = ready && approval && !approval.approval && !approval.refusal ? approval : null;
+export function BuildApproval({ sandbox, reviewStatus, onRefresh }: Props) {
+  const { approval, ready, candidate } = approvalReview(sandbox);
   const [selected, setSelected] = useState<Selection | null>(null);
   const [refresh, setRefresh] = useState<"loading" | "failed" | "done" | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -35,24 +34,31 @@ export function BuildApproval({ sandbox, onRefresh }: Props) {
       }
     },
   });
-  const confirming =
-    selected !== null &&
-    candidate?.runId === selected.runId &&
-    candidate.buildDigest === selected.buildDigest;
-  if (selected && !confirming) setSelected(null);
+  const checking = refresh === "loading" || reviewStatus === "loading";
+  const refreshFailed = refresh === "failed" || reviewStatus === "failed";
+  const canReview = !checking && !refreshFailed;
+  const selectionMatches = selected !== null && matchesSelection(candidate, selected);
+  const confirming = canReview && selectionMatches;
+  if (selected && (!selectionMatches || refreshFailed)) setSelected(null);
 
-  const refreshReview = async () => {
-    setRefresh("loading");
-    try {
-      await onRefresh();
-      setRefresh("done");
-    } catch {
-      setRefresh("failed");
-    }
-  };
   const closeConfirmation = () => {
     mutation.reset();
     setSelected(null);
+  };
+  const refreshReview = async (selection?: Selection) => {
+    closeConfirmation();
+    setRefresh("loading");
+    try {
+      const { candidate: refreshed } = approvalReview(await onRefresh());
+      if (selection && matchesSelection(refreshed, selection)) {
+        setSelected(selection);
+        setRefresh(null);
+      } else {
+        setRefresh("done");
+      }
+    } catch {
+      setRefresh("failed");
+    }
   };
   const confirm = async () => {
     if (!confirming) return false;
@@ -63,7 +69,6 @@ export function BuildApproval({ sandbox, onRefresh }: Props) {
       return Boolean(result?.approvedSandboxBuild);
     } catch (error) {
       if (staleApproval(error)) {
-        closeConfirmation();
         await refreshReview();
         return true;
       }
@@ -72,23 +77,19 @@ export function BuildApproval({ sandbox, onRefresh }: Props) {
   };
 
   if (!approval?.approval && !ready && !refresh) return null;
-  const canSelect = refresh !== "loading" && refresh !== "failed" && !mutation.loading;
+  const canSelect = canReview && !mutation.loading;
   return (
     <section className="flex flex-col items-start gap-2 rounded-xl border border-border p-4">
       <h3 className="font-medium">{t("sandboxes.approval.heading")}</h3>
       {(ready || approval?.approval) && (
         <p className="text-sm text-muted-foreground">{approvalText(sandbox, approval)}</p>
       )}
-      {refresh && (
+      {(refreshFailed || refresh === "done") && !checking && (
         <p role="alert" className="text-sm text-destructive">
-          {t(
-            refresh === "failed"
-              ? "sandboxes.approval.refreshFailed"
-              : "sandboxes.approval.changed",
-          )}
+          {t(refreshFailed ? "sandboxes.approval.refreshFailed" : "sandboxes.approval.changed")}
         </p>
       )}
-      {refresh === "failed" && (
+      {refreshFailed && !checking && (
         <Button type="button" variant="outline" onClick={() => void refreshReview()}>
           {t("sandboxes.retry")}
         </Button>
@@ -101,9 +102,7 @@ export function BuildApproval({ sandbox, onRefresh }: Props) {
           className="aria-disabled:opacity-50"
           onClick={() => {
             if (!canSelect) return;
-            mutation.reset();
-            setRefresh(null);
-            setSelected({ runId: candidate.runId, buildDigest: candidate.buildDigest });
+            void refreshReview({ runId: candidate.runId, buildDigest: candidate.buildDigest });
           }}
         >
           {t("sandboxes.approval.action")}
@@ -142,6 +141,19 @@ export function BuildApproval({ sandbox, onRefresh }: Props) {
       )}
     </section>
   );
+}
+
+function approvalReview(sandbox: StoredSandboxQuery["storedSandbox"] | undefined) {
+  const run = sandbox?.run;
+  const review = sandbox?.buildApproval;
+  const approval = review && review.runId === run?.id ? review : null;
+  const ready = run?.state === "READY";
+  const candidate = ready && approval && !approval.approval && !approval.refusal ? approval : null;
+  return { approval, ready, candidate };
+}
+
+function matchesSelection(candidate: Selection | null, selected: Selection): boolean {
+  return candidate?.runId === selected.runId && candidate.buildDigest === selected.buildDigest;
 }
 
 function approvalText(sandbox: Sandbox, approval: Sandbox["buildApproval"]) {

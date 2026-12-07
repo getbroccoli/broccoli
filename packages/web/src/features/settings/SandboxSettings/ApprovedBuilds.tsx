@@ -11,7 +11,10 @@ import { buildText } from "./sandboxText";
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function ApprovedBuilds() {
-  const { data, error, loading, refetch, fetchMore } = useQuery(SandboxApprovalsDocument);
+  const { data, error, loading, refetch, fetchMore } = useQuery(SandboxApprovalsDocument, {
+    fetchPolicy: "cache-and-network",
+    nextFetchPolicy: "cache-first",
+  });
   const loadingMore = useRef(false);
   const [failedCursor, setFailedCursor] = useState<string | null>(null);
   const approvals = data?.sandboxes.approvedBuilds;

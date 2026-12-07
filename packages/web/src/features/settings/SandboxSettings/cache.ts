@@ -22,8 +22,7 @@ export function rememberSandboxApproval(
     const sandbox = data?.storedSandbox;
     const review = sandbox?.buildApproval;
     if (
-      sandbox?.run?.state !== "READY" ||
-      sandbox.run.id !== runId ||
+      sandbox?.run?.id !== runId ||
       review?.runId !== runId ||
       review.buildDigest !== buildDigest
     ) {

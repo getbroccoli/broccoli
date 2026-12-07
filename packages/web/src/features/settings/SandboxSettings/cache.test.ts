@@ -31,12 +31,15 @@ const result = { ...approval, testedInRun: input.runId, buildDigest: input.build
 const detail = { query: StoredSandboxDocument, variables: { id: input.sandboxId } };
 const history = { query: SandboxApprovalsDocument };
 
-it("stores the approval on the reviewed run and preserves loaded history on an identical retry", () => {
-  const cache = loadedCache();
+it.each(["READY", "ENDED"] as const)("keeps %s approval in detail and history", (state) => {
+  const cache = loadedCache(input.runId, input.buildDigest, state);
   const previous = cache.readQuery(history)!.sandboxes.approvedBuilds;
   rememberSandboxApproval(cache, input, result);
 
-  expect(cache.readQuery(detail)?.storedSandbox?.buildApproval?.approval?.id).toBe(approval.id);
+  expect(cache.readQuery(detail)?.storedSandbox).toMatchObject({
+    run: { id: input.runId, state },
+    buildApproval: { approval: { id: approval.id } },
+  });
   const updated = cache.readQuery(history)!.sandboxes.approvedBuilds;
   expect(updated.edges[0]?.node).toMatchObject(approval);
   expect(updated.edges.slice(1)).toEqual(previous.edges);
@@ -90,7 +93,11 @@ it("places delayed approvals in server order and leaves older pages for the serv
   });
 });
 
-function loadedCache(runId = input.runId, buildDigest = input.buildDigest) {
+function loadedCache(
+  runId = input.runId,
+  buildDigest = input.buildDigest,
+  state: "READY" | "ENDED" = "READY",
+) {
   const cache = createApolloClient({ onUnauthenticated: () => {}, moduleCaches: [] }).cache;
   const sandbox = {
     __typename: "StoredSandbox",
@@ -104,7 +111,12 @@ function loadedCache(runId = input.runId, buildDigest = input.buildDigest) {
     createdBy: "Owner",
     createdByAgent: true,
     lastUsedAt: approval.approvedAt,
-    run: { __typename: "SandboxRun", id: runId, state: "READY" as const, endReason: null },
+    run: {
+      __typename: "SandboxRun",
+      id: runId,
+      state,
+      endReason: state === "ENDED" ? ("STOPPED_BY_PERSON" as const) : null,
+    },
     buildApproval: {
       __typename: "SandboxBuildApproval",
       runId: input.runId,
