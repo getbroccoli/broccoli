@@ -1,0 +1,22 @@
+query OrgChartPeople($first: Int, $after: String) {
+  employees(first: $first, after: $after) {
+    edges {
+      node {
+        id
+        firstName
+        lastName
+        jobTitle
+        managerId
+        location {
+          id
+          name
+        }
+        avatarUrl
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
