@@ -35,7 +35,7 @@ export function TermsStack({ termsId, onClose }: Props) {
         className="max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0"
       >
         {data?.terms ? (
-          <TermsRecord terms={data.terms} />
+          <TermsRecord key={data.terms.id} terms={data.terms} />
         ) : (
           <div className="flex flex-col gap-4 p-6">
             <div className="flex items-center justify-between">
