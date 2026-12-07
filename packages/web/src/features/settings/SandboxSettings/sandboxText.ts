@@ -1,4 +1,9 @@
-import type { SandboxRunState, SandboxSlot } from "@/__generated__/graphql";
+import type {
+  SandboxBuildReleaseAttemptFragment,
+  SandboxReleaseStatusQuery,
+  SandboxRunState,
+  SandboxSlot,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 /** What a sandbox is doing, from its latest run; no run, or an ended one, is stopped. */
@@ -86,4 +91,21 @@ const RELEASE_TIME = new Intl.DateTimeFormat(undefined, {
 
 export function formatReleaseTime(value: string) {
   return RELEASE_TIME.format(new Date(value));
+}
+
+/** Match the ready live build to the release the owner was watching. */
+export function isReadyRelease(
+  readback: Pick<SandboxReleaseStatusQuery["sandboxes"], "activeRelease" | "liveBuild"> | undefined,
+  attempt: SandboxBuildReleaseAttemptFragment,
+) {
+  const live = readback?.liveBuild;
+  const build = attempt.approval.build;
+  return Boolean(
+    attempt.phase === "RELEASED" &&
+    readback?.activeRelease?.id === attempt.id &&
+    live?.releaseIdentity &&
+    live.releaseIdentity === build.releaseIdentity &&
+    live.packages.length === build.packages.length &&
+    live.packages.every(({ digest }, index) => digest === build.packages[index]?.digest),
+  );
 }

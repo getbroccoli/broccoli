@@ -10,6 +10,7 @@ import {
 } from "@/__generated__/graphql";
 
 import { rememberSandboxRelease } from "./cache";
+import { isReadyRelease } from "./sandboxText";
 
 const POLL_MS = 2_000;
 
@@ -114,7 +115,7 @@ function useReleaseCompletion(
     const attempt = readback?.releaseAttempt;
     if (!attempt || isPending(attempt) || completed.current === attempt.id) return;
     completed.current = attempt.id;
-    if (readyBuild(readback, attempt)) {
+    if (isReadyRelease(readback, attempt)) {
       window.location.reload();
     } else {
       void refreshApprovals().catch(() => undefined);
@@ -128,17 +129,4 @@ function isPending(
   phase: "RELEASE_REQUESTED" | "RELEASE_ACTIVATED";
 } {
   return attempt?.phase === "RELEASE_REQUESTED" || attempt?.phase === "RELEASE_ACTIVATED";
-}
-
-/** The live API answers only once ready. Compare the full image and ordered package identities. */
-function readyBuild(readback: Readback | undefined, attempt: SandboxBuildReleaseAttemptFragment) {
-  const live = readback?.liveBuild;
-  const build = attempt.approval.build;
-  return Boolean(
-    attempt.phase === "RELEASED" &&
-    live?.releaseIdentity &&
-    live.releaseIdentity === build.releaseIdentity &&
-    live.packages.length === build.packages.length &&
-    live.packages.every(({ digest }, index) => digest === build.packages[index]?.digest),
-  );
 }

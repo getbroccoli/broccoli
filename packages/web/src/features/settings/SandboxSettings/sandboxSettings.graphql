@@ -331,6 +331,9 @@ mutation ReleaseSandboxBuild($input: SandboxBuildReleaseInput!) {
 
 query SandboxReleaseStatus($approvedBuildId: ID!) {
   sandboxes {
+    activeRelease {
+      id
+    }
     releaseAttempt(approvedBuildId: $approvedBuildId) {
       ...SandboxBuildReleaseAttempt @unmask
     }

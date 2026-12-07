@@ -147,7 +147,7 @@ function releaseAttemptOf(approval: ModuleBuild | null) {
     return null;
   }
   const { failure, phase } = approval;
-  const refusal =
+  const refusal: ResolversTypes["SandboxBuildReleaseRefusal"] | null =
     phase === "RELEASE_REFUSED" && (failure === "BACKUP_SPACE" || failure === "LIVE_BUILD_CHANGED")
       ? failure
       : null;
