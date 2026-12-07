@@ -1,5 +1,6 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import { z } from "zod";
+import { ApplicationError, type Logger } from "@broccoli/sdk";
+import { type Connection, type Orm, type PageArgs, paginate } from "@broccoli/sdk/db";
 
 import { type ModuleBuild, moduleBuildsRepository, readReleaseOverview } from "../db";
 import type { SandboxBuild } from "../domain";
@@ -23,25 +24,40 @@ export interface BuildReleaseReadback {
   liveBuild: SandboxBuild | null;
   attempt: ModuleBuild | null;
   refusal: string | null;
+  pages: (Connection<ModuleBuild> | Error)[];
   canRequest(approval: ModuleBuild): boolean;
 }
 
-export async function readBuildRelease({
-  orm,
-  image,
-  releaseCapability,
-  logger,
-}: {
-  orm: Orm;
-  image: LiveImage;
-  releaseCapability?: ReleaseCapability;
-  logger: Logger;
-}): Promise<BuildReleaseReadback> {
-  const preflight = await readReleasePreflight(image.releaseIdentity, releaseCapability);
-  const { latest, pending, attempt } = await readReleaseOverview(orm);
+export interface BuildReleaseReadbackOptions {
+  pages?: readonly PageArgs[];
+  eligibility?: boolean;
+  includeAttempt?: boolean;
+}
+
+export async function readBuildRelease(
+  {
+    orm,
+    image,
+    releaseCapability,
+    logger,
+  }: { orm: Orm; image: LiveImage; releaseCapability?: ReleaseCapability; logger: Logger },
+  { pages = [], eligibility = true, includeAttempt = true }: BuildReleaseReadbackOptions = {},
+): Promise<BuildReleaseReadback> {
+  const preflight = eligibility
+    ? await readReleasePreflight(image.releaseIdentity, releaseCapability)
+    : { refusal: null };
+  const {
+    latest,
+    pending,
+    attempt,
+    pages: history,
+  } = await readReleaseOverview(orm, {
+    includeAttempt: includeAttempt || eligibility,
+    readPages: (db) => Promise.all(pages.map((page) => pageOrInputError(db, page))),
+  });
   const live = projectOverview(image, latest);
   if ("error" in preflight) {
-    logger.warn({ outcome: "PREFLIGHT_FAILED" }, "Build release readback unavailable");
+    logger.warn({ outcome: "PREFLIGHT_FAILED" }, "Build release eligibility check failed");
   }
   const capabilityRefusal = "error" in preflight ? RELEASE_UNAVAILABLE : preflight.refusal;
   const confirmed = live instanceof LiveBuildRefused ? null : live.confirmed;
@@ -51,13 +67,29 @@ export async function readBuildRelease({
     liveBuild: live instanceof LiveBuildRefused ? null : live.build,
     attempt,
     refusal,
+    pages: history,
     canRequest: (approval) =>
+      eligibility &&
       refusal === null &&
       pending === null &&
       !(live instanceof LiveBuildRefused) &&
       canStartReleaseAttempt(approval) &&
       releaseTargetRefusal(approval, live) === null,
   };
+}
+
+export function readApprovalPage(orm: Orm, page: PageArgs) {
+  return paginate(page, {
+    order: { field: "APPROVED_AT", direction: "DESC" },
+    keysetValues: { APPROVED_AT: z.tuple([z.iso.datetime(), z.uuid()]) },
+    fetch: async ({ limit, after }) => {
+      const rows = await moduleBuildsRepository(orm).approvals(
+        limit,
+        after ? { approvedAt: new Date(after[0]), id: after[1] } : undefined,
+      );
+      return rows.map((node) => ({ node, values: [node.approvedAt.toISOString(), node.id] }));
+    },
+  });
 }
 
 export function canStartReleaseAttempt(approval: ModuleBuild): boolean {
@@ -99,6 +131,15 @@ function projectOverview(image: LiveImage, latest: ModuleBuild | null) {
     return projectEffectiveLiveBuild(image, latest);
   } catch (error) {
     if (error instanceof LiveBuildRefused) return error;
+    throw error;
+  }
+}
+
+async function pageOrInputError(orm: Orm, page: PageArgs) {
+  try {
+    return await readApprovalPage(orm, page);
+  } catch (error) {
+    if (error instanceof ApplicationError && error.code === "INVALID_INPUT") return error;
     throw error;
   }
 }

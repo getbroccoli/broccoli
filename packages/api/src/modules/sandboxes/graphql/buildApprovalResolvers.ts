@@ -1,10 +1,12 @@
 import DataLoader from "dataloader";
 import { ApplicationError } from "@broccoli/sdk";
+import type { PageArgs } from "@broccoli/sdk/db";
 import { type GraphqlContext, mutationPayload } from "@broccoli/sdk/graphql";
 
 import { perRequest, type ResolversTypes, stopAfterReleaseResponse } from "../../../core/graphql";
 import {
   type BuildApprovals,
+  canStartReleaseAttempt,
   type ModuleBuild,
   type SandboxBuild,
   type SandboxRunState,
@@ -12,30 +14,18 @@ import {
 
 const REFUSALS = ["CONFLICT", "NOT_FOUND", "UNAVAILABLE"] as const;
 
+type OverviewKey = "live" | "attempt" | "eligibility" | PageArgs;
+type ReleaseReadback = Awaited<ReturnType<BuildApprovals["releaseReadback"]>>;
+type ApprovalPage = Exclude<ReleaseReadback["pages"][number], Error>;
+type OverviewRead = { readback: ReleaseReadback; page?: ApprovalPage };
+
 /** Adds owner-only build reads and actions beside the sandbox lifecycle. */
 export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
   const service = () => {
     if (!approvals) throw new ApplicationError("UNAVAILABLE", "Sandboxes run only on live.");
     return approvals;
   };
-  const request = perRequest((context) => {
-    const ctx = context.getActor();
-    let releaseReadback: ReturnType<BuildApprovals["releaseReadback"]> | undefined;
-    return {
-      release: () => (releaseReadback ??= service().releaseReadback(ctx)),
-      packages: new DataLoader(async (keys: readonly string[]) => {
-        const rows = await service().packageEntries(ctx, keys);
-        return keys.map(
-          (digest) =>
-            rows.find((row) => row.digest === digest) ?? new Error("A build package is missing"),
-        );
-      }),
-      people: new DataLoader(async (ids: readonly string[]) => {
-        const rows = await service().people(ctx, ids);
-        return ids.map((id) => rows.find((row) => row.id === id));
-      }),
-    };
-  });
+  const request = approvalRequest(service);
   const displayName = async (id: string, context: GraphqlContext) => {
     const person = await request(context).people.load(id);
     return person?.name || person?.email || "Former owner";
@@ -43,18 +33,18 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
   return {
     SandboxesOverview: {
       liveBuild: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
-        (await request(context).release()).liveBuild ?? service().liveBuild(context.getActor()),
+        (await request(context).overview.load("live")).readback.liveBuild,
       activeRelease: async (_parent: unknown, _args: unknown, context: GraphqlContext) => {
-        const { confirmed } = await request(context).release();
+        const { confirmed } = (await request(context).overview.load("live")).readback;
         return confirmed?.phase === "RELEASED" ? releaseAttemptOf(confirmed) : null;
       },
-      approvedBuilds: (
+      approvedBuilds: async (
         _parent: unknown,
         { first, after }: { first?: number | null; after?: string | null },
         context: GraphqlContext,
-      ) => service().approvals(context.getActor(), { first: first ?? undefined, after }),
+      ) => (await request(context).overview.load({ first: first ?? undefined, after })).page!,
       releaseRefusal: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
-        (await request(context).release()).refusal,
+        (await request(context).overview.load("eligibility")).readback.refusal,
       releaseAttempt: async (
         _parent: unknown,
         { approvedBuildId }: { approvedBuildId?: string | null },
@@ -62,7 +52,7 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
       ) => {
         return releaseAttemptOf(
           approvedBuildId == null
-            ? (await request(context).release()).attempt
+            ? (await request(context).overview.load("attempt")).readback.attempt
             : await service().releaseAttempt(context.getActor(), approvedBuildId),
         );
       },
@@ -94,8 +84,13 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
     ApprovedSandboxBuild: {
       approvedBy: ({ approvedBy }: ModuleBuild, _args: unknown, context: GraphqlContext) =>
         displayName(approvedBy, context),
-      canRelease: async (approval: ModuleBuild, _args: unknown, context: GraphqlContext) =>
-        (await request(context).release()).canRequest(approval),
+      canRelease: async (approval: ModuleBuild, _args: unknown, context: GraphqlContext) => {
+        if (!canStartReleaseAttempt(approval)) return false;
+        const { overview, pageReadbacks } = request(context);
+        const snapshot =
+          pageReadbacks.get(approval) ?? (await overview.load("eligibility")).readback;
+        return snapshot.canRequest(approval);
+      },
       releaseAttempt: releaseAttemptOf,
     },
     SandboxBuildReleaseAttempt: {
@@ -136,6 +131,45 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
         }, REFUSALS),
     },
   };
+}
+
+function approvalRequest(service: () => BuildApprovals) {
+  return perRequest((context) => {
+    const ctx = context.getActor();
+    const pageReadbacks = new WeakMap<ModuleBuild, ReleaseReadback>();
+    // Sibling overview fields join the same snapshot before resolving nested approval fields.
+    const overview = new DataLoader<OverviewKey, OverviewRead>(async (keys) => {
+      const pages = keys.filter((key) => typeof key !== "string");
+      const readback = await service().releaseReadback(ctx, {
+        pages,
+        eligibility: pages.length > 0 || keys.includes("eligibility"),
+        includeAttempt: keys.some((key) => key !== "live"),
+      });
+      let pageIndex = 0;
+      return keys.map((key) => {
+        if (typeof key === "string") return { readback };
+        const page = readback.pages[pageIndex++]!;
+        if (page instanceof Error) return page;
+        for (const { node } of page.edges) pageReadbacks.set(node, readback);
+        return { readback, page };
+      });
+    });
+    return {
+      overview,
+      pageReadbacks,
+      packages: new DataLoader(async (keys: readonly string[]) => {
+        const rows = await service().packageEntries(ctx, keys);
+        return keys.map(
+          (digest) =>
+            rows.find((row) => row.digest === digest) ?? new Error("A build package is missing"),
+        );
+      }),
+      people: new DataLoader(async (ids: readonly string[]) => {
+        const rows = await service().people(ctx, ids);
+        return ids.map((id) => rows.find((row) => row.id === id));
+      }),
+    };
+  });
 }
 
 function releaseAttemptOf(approval: ModuleBuild | null) {

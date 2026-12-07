@@ -21,3 +21,4 @@ export type { SandboxReadoutRefusal, SandboxReadoutService } from "./sandboxRead
 export type { StartedRun } from "./sandboxStarts";
 export type { ClaimedRun, RunHosts, SlotControlService } from "./slotControlService";
 export { createBuildApprovals, type BuildApprovals } from "./buildApprovals";
+export { canStartReleaseAttempt } from "./buildReleaseReadback";

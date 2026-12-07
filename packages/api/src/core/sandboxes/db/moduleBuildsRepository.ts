@@ -133,14 +133,18 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
   };
 }
 
-/** Reads activation and attempt state from one snapshot for the owner overview. */
-export async function readReleaseOverview(orm: Orm) {
+/** Reads activation, attempt and requested approval pages from one snapshot. */
+export async function readReleaseOverview<T>(
+  orm: Orm,
+  { includeAttempt, readPages }: { includeAttempt: boolean; readPages: (db: Orm) => Promise<T> },
+) {
   return orm.transaction(
     async (db) => {
       const builds = moduleBuildsRepository(db);
       const latest = await builds.latestActivation();
-      const pending = await builds.pendingRelease();
-      return { latest, pending, attempt: pending ?? (await builds.latestReleaseAttempt()) };
+      const pending = includeAttempt ? await builds.pendingRelease() : null;
+      const attempt = includeAttempt ? (pending ?? (await builds.latestReleaseAttempt())) : null;
+      return { latest, pending, attempt, pages: await readPages(db) };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );

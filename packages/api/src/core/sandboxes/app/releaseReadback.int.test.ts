@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { vi } from "vitest";
+import { assert, vi } from "vitest";
 import {
   actingAs,
   ADMIN,
@@ -85,11 +85,23 @@ test.for(["pending", "latest"])(
   },
 );
 
-test("returns only the selected persisted attempt during recovery without checking release capability", async ({
+test("reads live provenance and exact recovery status without checking release capability", async ({
   live,
   orm,
 }) => {
   const earlier = await seedBuildApproval(orm, [digest], confirmedBuild());
+  const refusal = vi.fn(() => Promise.reject(new Error("Unexpected release preflight")));
+  const approvals = createBuildApprovals({
+    ...live.dependencies,
+    ...testLiveImage,
+    releaseCapability: { refusal },
+  });
+  await expect(
+    approvals.releaseReadback(live.owner, { eligibility: false }),
+  ).resolves.toMatchObject({
+    confirmed: earlier,
+    liveBuild: { ...testLiveImage, packages: [digest] },
+  });
   const failed = await seedBuildApproval(orm, [next], {
     ...attempt(live, "2026-01-03"),
     phase: "RELEASE_FAILED",
@@ -99,12 +111,6 @@ test("returns only the selected persisted attempt during recovery without checki
     baseBuildDigest: earlier.buildDigest,
   });
   const unrequested = await seedBuildApproval(orm, [next]);
-  const refusal = vi.fn(() => Promise.reject(new Error("Unexpected release preflight")));
-  const approvals = createBuildApprovals({
-    ...live.dependencies,
-    ...testLiveImage,
-    releaseCapability: { refusal },
-  });
 
   await expect(approvals.releaseAttempt(live.owner, earlier.id)).resolves.toEqual(earlier);
   await expect(approvals.releaseAttempt(live.owner, failed.id)).resolves.toEqual(failed);
@@ -141,7 +147,7 @@ test("shows the request committed during overview preflight and disables another
     },
   });
 
-  const overview = reader.releaseReadback(live.owner);
+  const overview = reader.releaseReadback(live.owner, { pages: [{ first: 2 }], eligibility: true });
   let requested;
   try {
     await Promise.race([
@@ -158,6 +164,11 @@ test("shows the request committed during overview preflight and disables another
   expect(requested.created).toBe(true);
   const read = await overview;
   expect(read.attempt).toEqual(requested.attempt);
+  const [page] = read.pages;
+  assert(page && !(page instanceof Error));
+  const approvals = page.edges.map(({ node }) => node);
+  expect(approvals).toContainEqual(requested.attempt);
+  expect(read.canRequest(requested.attempt)).toBe(false);
   expect(read.canRequest(other)).toBe(false);
 });
 

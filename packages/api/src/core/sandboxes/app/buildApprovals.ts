@@ -6,7 +6,6 @@ import {
   isUniqueViolation,
   type Orm,
   type PageArgs,
-  paginate,
   type Transact,
   type Tx,
 } from "@broccoli/sdk/db";
@@ -30,7 +29,9 @@ import {
 import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
 import {
   type BuildReleaseReadback,
+  type BuildReleaseReadbackOptions,
   canStartReleaseAttempt,
+  readApprovalPage,
   readBuildRelease,
   readBuildReleaseAttempt,
   releaseTargetRefusal,
@@ -69,7 +70,10 @@ export interface BuildApprovals {
     refusal: string | null;
   } | null>;
   liveBuild(ctx: SecurityContext): Promise<SandboxBuild>;
-  releaseReadback(ctx: SecurityContext): Promise<BuildReleaseReadback>;
+  releaseReadback(
+    ctx: SecurityContext,
+    options?: BuildReleaseReadbackOptions,
+  ): Promise<BuildReleaseReadback>;
   releaseAttempt(ctx: SecurityContext, approvedBuildId: string): Promise<ModuleBuild | null>;
   approvals(ctx: SecurityContext, page: PageArgs): Promise<Connection<ModuleBuild>>;
   packageEntries(ctx: SecurityContext, digests: readonly string[]): Promise<CatalogPackage[]>;
@@ -212,9 +216,9 @@ export function createBuildApprovals({
       return (await effectiveLiveBuildOf(orm, image)).build;
     },
 
-    async releaseReadback(ctx) {
+    async releaseReadback(ctx, options) {
       requireBuildOwner(ctx, "Only the owner can review build releases.");
-      return readBuildRelease({ orm, image, releaseCapability, logger });
+      return readBuildRelease({ orm, image, releaseCapability, logger }, options);
     },
 
     async releaseAttempt(ctx, approvedBuildId) {
@@ -224,17 +228,7 @@ export function createBuildApprovals({
 
     approvals(ctx, page) {
       requireBuildOwner(ctx, "Only the owner can review build approvals.");
-      return paginate(page, {
-        order: { field: "APPROVED_AT", direction: "DESC" },
-        keysetValues: { APPROVED_AT: z.tuple([z.iso.datetime(), z.uuid()]) },
-        fetch: async ({ limit, after }) => {
-          const rows = await moduleBuildsRepository(orm).approvals(
-            limit,
-            after ? { approvedAt: new Date(after[0]), id: after[1] } : undefined,
-          );
-          return rows.map((node) => ({ node, values: [node.approvedAt.toISOString(), node.id] }));
-        },
-      });
+      return readApprovalPage(orm, page);
     },
 
     packageEntries(ctx, digests) {

@@ -29,7 +29,7 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
   expect(
     await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity }),
   ).toBe(true);
-  await env.restart({
+  const sandboxServer = {
     releaseIdentity,
     sandboxSlots: selfHostedSlots({
       slots: [],
@@ -39,7 +39,8 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
       packages: live.dependencies.packages,
       prepareCommand: [process.execPath, "-e", "process.exit(0)"],
     }),
-  });
+  };
+  await env.restart(sandboxServer);
   await env.changeUserName(TEST_OWNER.email, "Approval owner");
   const { browser } = await env.signIn(TEST_OWNER);
   const inventory = async () =>
@@ -167,6 +168,7 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
     build: { packages: [], releaseIdentity },
     baseBuildDigest: digest([]),
   });
+  await env.restart(sandboxServer);
   // Stage startup's persisted outcomes on the real approval retained after sandbox deletion.
   const activatedReleaseId = randomUUID();
   for (const [phase, failure, refusal, activationOrder] of [
@@ -197,6 +199,29 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
         },
       },
     });
+    if (phase === "RELEASE_ACTIVATED" || phase === "RELEASE_FAILED") {
+      const overview = await browser.graphql(`{ sandboxes {
+        items { id }
+        liveBuild { releaseIdentity }
+        activeRelease { id }
+        releaseAttempt { id phase }
+        approvedBuilds(first: 2) { edges { node { id releaseAttempt { id phase } canRelease } } }
+      } }`);
+      const attempt = { id: releaseId, phase };
+      expect(await overview.json()).toEqual({
+        data: {
+          sandboxes: {
+            items: [{ id: next.sandboxId }],
+            liveBuild: null,
+            activeRelease: null,
+            releaseAttempt: attempt,
+            approvedBuilds: {
+              edges: [{ node: { id: approved.id, releaseAttempt: attempt, canRelease: false } }],
+            },
+          },
+        },
+      });
+    }
   }
   // An unrelated ID must not fall back to the latest attempt.
   expect(await status(next.runId)).toMatchObject({
