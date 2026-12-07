@@ -1,0 +1,126 @@
+import {
+  actingAs,
+  ADMIN,
+  employeeServices,
+  expect,
+  permissionProfileService,
+  signedIn,
+  test,
+} from "#test/support";
+import { permissionProfilesRepository } from "../../../core/security";
+
+test("renames a profile without changing its key, holders or stored grants", async ({
+  orm,
+  seed,
+}) => {
+  const { key } = await seed.permissionProfile({
+    grants: [
+      {
+        object: "employee",
+        actions: ["update"],
+        scope: "direct_reports",
+        fields: ["jobTitle"],
+        sensitiveFields: ["example.salary"],
+      },
+      { object: "retired.thing", actions: ["read"], scope: "all" },
+    ],
+  });
+  const anaUser = await seed.user({ email: "ana@example.com", permissionProfiles: [key] });
+  const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
+  const service = permissionProfileService(orm);
+  const stored = (await permissionProfilesRepository(orm).find(key))!;
+
+  const renamed = await service.saveProfile(ADMIN, {
+    key,
+    updatedAt: stored.updatedAt.toISOString(),
+    label: "People ops",
+    description: "People team",
+  });
+
+  expect(renamed).toMatchObject({ key, label: "People ops", description: "People team" });
+  expect(await permissionProfilesRepository(orm).find(key)).toMatchObject({
+    label: "People ops",
+    description: "People team",
+    added: stored.added,
+  });
+  expect(await employeeServices(orm).readPermissionProfiles(ADMIN, [ana.id])).toEqual(
+    new Map([[ana.id, ["EMPLOYEE", key]]]),
+  );
+});
+
+test("keeps ordinary and sensitive field restrictions on an unchanged grid grant", async ({
+  orm,
+  seed,
+}) => {
+  const { key } = await seed.permissionProfile({
+    grants: [
+      {
+        object: "employee",
+        actions: ["update"],
+        scope: "direct_reports",
+        fields: ["jobTitle"],
+        sensitiveFields: ["example.salary"],
+      },
+    ],
+  });
+  const service = permissionProfileService(orm);
+  const source = (await service.readProfiles(ADMIN)).find((profile) => profile.key === key)!;
+
+  const saved = await service.saveProfile(ADMIN, {
+    key,
+    updatedAt: source.updatedAt,
+    label: source.label,
+    grants: [
+      { object: "employee", actions: ["update"], scope: "direct_reports", fields: "*" },
+      { object: "employee", actions: ["read"], scope: "all" },
+    ],
+  });
+
+  expect(saved.grants.find(({ actions }) => actions.includes("update"))).toMatchObject({
+    object: "employee",
+    actions: ["update"],
+    scope: "direct_reports",
+    fields: ["jobTitle"],
+    sensitiveFields: ["example.salary"],
+  });
+});
+
+test("refuses renaming a profile to a taken label, ignoring case", async ({ orm, seed }) => {
+  const { key } = await seed.permissionProfile();
+  await seed.permissionProfile({ label: "Payroll" });
+  const service = permissionProfileService(orm);
+  const before = await service.readProfiles(ADMIN);
+  const { updatedAt } = before.find((profile) => profile.key === key)!;
+
+  await expect(
+    service.saveProfile(ADMIN, { key, updatedAt, label: "payroll" }),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "label", code: "taken" }],
+  });
+
+  expect(await service.readProfiles(ADMIN)).toEqual(before);
+});
+
+test.for(["without MANAGE_PERMISSIONS", "acting as an admin"] as const)(
+  "refuses a metadata-only save for someone %s",
+  async (caller, { orm, seed }) => {
+    const { key } = await seed.permissionProfile();
+    const { id: employeeId } = await seed.employee();
+    const ctx =
+      caller === "without MANAGE_PERMISSIONS"
+        ? signedIn(orm, { employeeId, profiles: ["EMPLOYEE"] })
+        : actingAs(orm, { actor: ADMIN, employeeId, profiles: ["ADMIN"] });
+    const service = permissionProfileService(orm);
+    const before = await service.readProfiles(ADMIN);
+    const { updatedAt } = before.find((profile) => profile.key === key)!;
+
+    await expect(
+      service.saveProfile(ctx, { key, updatedAt, label: "People ops" }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+
+    expect(await service.readProfiles(ADMIN)).toEqual(before);
+  },
+);

@@ -1,0 +1,199 @@
+import type { Orm, Transact } from "@broccoli/sdk/db";
+
+import {
+  actingAs,
+  ADMIN,
+  createLogger,
+  createRecordHistoryReaderService,
+  employeeServices,
+  EXAMPLE_PROFILES,
+  expect,
+  permissionProfileService,
+  permissionsModule,
+  signedIn,
+  test,
+} from "#test/support";
+
+test("records a profile's creation on its stable key", async ({ orm, transact }) => {
+  const service = permissionProfileService(orm);
+  const history = profileHistory(orm, transact);
+
+  const { key } = await service.createProfile(ADMIN, { label: "HR" });
+
+  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  expect(edges).toMatchObject([
+    { node: { recordId: key, operation: "CREATED", author: { id: ADMIN.user!.userId } } },
+  ]);
+});
+
+test("records a duplicate's creation on the copy", async ({ orm, seed, transact }) => {
+  const { key } = await seed.permissionProfile();
+  const service = permissionProfileService(orm);
+  const history = profileHistory(orm, transact);
+
+  const copy = await service.duplicateProfile(ADMIN, { key });
+
+  const { edges } = await history.readHistory(ADMIN, "permissionProfile", copy.key, {});
+  expect(edges).toMatchObject([{ node: { recordId: copy.key, operation: "CREATED" } }]);
+  expect((await history.readHistory(ADMIN, "permissionProfile", key, {})).edges).toEqual([]);
+});
+
+test("records the old and new metadata when a profile is edited", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { key } = await seed.permissionProfile({ description: "HR team" });
+  const service = permissionProfileService(orm);
+  const history = profileHistory(orm, transact);
+  const { updatedAt } = (await service.readProfiles(ADMIN)).find((profile) => profile.key === key)!;
+
+  await service.saveProfile(ADMIN, {
+    key,
+    updatedAt,
+    label: "People ops",
+    description: "People operations team",
+  });
+
+  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  expect(edges).toMatchObject([
+    {
+      node: {
+        operation: "UPDATED",
+        changes: expect.arrayContaining([
+          { field: "label", oldValue: "HR", newValue: "People ops" },
+          { field: "description", oldValue: "HR team", newValue: "People operations team" },
+        ]) as unknown,
+      },
+    },
+  ]);
+});
+
+test("describes a grant change in words", async ({ orm, seed, transact }) => {
+  const { key } = await seed.permissionProfile({
+    grants: [{ object: "employee", actions: ["read"], scope: "all" }],
+  });
+  const service = permissionProfileService(orm);
+  const history = profileHistory(orm, transact);
+  const { updatedAt } = (await service.readProfiles(ADMIN)).find((profile) => profile.key === key)!;
+
+  await service.saveProfile(ADMIN, {
+    key,
+    updatedAt,
+    label: "HR",
+    grants: [{ object: "employee", actions: ["delete"], scope: "direct_reports" }],
+  });
+
+  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  expect(edges).toMatchObject([
+    {
+      node: {
+        operation: "UPDATED",
+        changes: [
+          {
+            field: "grants",
+            oldValue: expect.stringMatching(/\b(view|read)\b/i) as string,
+            newValue: expect.stringMatching(/\b(delete|remove)\b/i) as string,
+          },
+        ],
+      },
+    },
+  ]);
+});
+
+test("records no edit when a save only regenerates grant keys", async ({ orm, transact }) => {
+  const service = permissionProfileService(orm);
+  const history = profileHistory(orm, transact);
+  const grants = [{ object: "employee", actions: ["read"], scope: "all" }];
+  const { key, updatedAt } = await service.createProfile(ADMIN, { label: "HR", grants });
+
+  await service.saveProfile(ADMIN, { key, updatedAt, label: "HR", grants });
+
+  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  expect(edges.map(({ node }) => node.operation)).toEqual(["CREATED"]);
+});
+
+test("refuses a stale rename without overwriting the profile or adding history", async ({
+  orm,
+  transact,
+}) => {
+  const service = permissionProfileService(orm);
+  const history = profileHistory(orm, transact);
+  const { key, updatedAt } = await service.createProfile(ADMIN, { label: "HR" });
+  const saved = await service.saveProfile(ADMIN, { key, updatedAt, label: "People ops" });
+
+  await expect(
+    service.saveProfile(ADMIN, { key, updatedAt, label: "People team" }),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "Someone changed this profile; reload to see their changes",
+  });
+
+  expect((await service.readProfiles(ADMIN)).find((profile) => profile.key === key)).toEqual(saved);
+  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  expect(edges.map(({ node }) => node.operation)).toEqual(["UPDATED", "CREATED"]);
+});
+
+test("keeps a deleted profile's history readable to an admin", async ({ orm, transact }) => {
+  const service = permissionProfileService(orm);
+  const history = profileHistory(orm, transact);
+  const { key } = await service.createProfile(ADMIN, { label: "HR" });
+
+  await service.deleteProfile(ADMIN, { key });
+
+  const { edges } = await history.readHistory(ADMIN, "permissionProfile", key, {});
+  expect(edges.map(({ node }) => node.operation)).toEqual(["DELETED", "CREATED"]);
+});
+
+test.for(["without MANAGE_PERMISSIONS", "acting as an admin"] as const)(
+  "refuses reading profile history for someone %s",
+  async (caller, { orm, seed, transact }) => {
+    const { id: employeeId } = await seed.employee();
+    const ctx =
+      caller === "without MANAGE_PERMISSIONS"
+        ? signedIn(orm, { employeeId, profiles: ["EMPLOYEE"] })
+        : actingAs(orm, { actor: ADMIN, employeeId, profiles: ["ADMIN"] });
+    const service = permissionProfileService(orm);
+    const history = profileHistory(orm, transact);
+    const { key } = await service.createProfile(ADMIN, { label: "HR" });
+
+    await expect(history.readHistory(ctx, "permissionProfile", key, {})).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+
+    expect((await history.readHistory(ADMIN, "permissionProfile", key, {})).edges).toHaveLength(1);
+  },
+);
+
+test("keeps giving and removing a profile in Ana's employee history", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { key } = await seed.permissionProfile();
+  const anaUser = await seed.user({ email: "ana@example.com" });
+  const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
+  const employees = employeeServices(orm);
+
+  await employees.setPermissionProfiles(ADMIN, { id: ana.id, profiles: [key] });
+  await employees.setPermissionProfiles(ADMIN, { id: ana.id, profiles: [] });
+
+  const { edges } = await employees.readEmployeeHistory(ADMIN, ana.id, {});
+  expect(edges.map(({ node }) => node.changes)).toMatchObject([
+    [{ field: "permissionProfiles", oldValue: `EMPLOYEE, ${key}`, newValue: "EMPLOYEE" }],
+    [{ field: "permissionProfiles", oldValue: "EMPLOYEE", newValue: `EMPLOYEE, ${key}` }],
+  ]);
+  expect(
+    (await profileHistory(orm, transact).readHistory(ADMIN, "permissionProfile", key, {})).edges,
+  ).toEqual([]);
+});
+
+function profileHistory(orm: Orm, transact: Transact) {
+  const { recordTypes } = permissionsModule({
+    orm,
+    transact,
+    profiles: EXAMPLE_PROFILES,
+    logger: createLogger("silent"),
+  });
+  return createRecordHistoryReaderService(orm, recordTypes ?? {});
+}

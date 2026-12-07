@@ -1,0 +1,137 @@
+import {
+  actingAs,
+  ADMIN,
+  assembleProfiles,
+  expect,
+  permissionProfileService,
+  signedIn,
+  test,
+} from "#test/support";
+
+test("duplicates a custom profile as an independent snapshot of its record grants", async ({
+  orm,
+  seed,
+}) => {
+  const { key } = await seed.permissionProfile({
+    grants: [
+      {
+        object: "employee",
+        actions: ["update"],
+        scope: "direct_reports",
+        fields: ["jobTitle"],
+        sensitiveFields: ["example.salary"],
+      },
+      { object: "retired.thing", actions: ["read"], scope: "all" },
+    ],
+  });
+  const ana = await seed.user({ email: "ana@example.com", permissionProfiles: [key] });
+  await seed.employee({ userId: ana.id });
+  const service = permissionProfileService(orm);
+  const source = (await service.readProfiles(ADMIN)).find((profile) => profile.key === key)!;
+
+  const copy = await service.duplicateProfile(ADMIN, { key });
+
+  expect(copy).toMatchObject({
+    key: expect.stringMatching(/^custom\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/) as string,
+    label: "HR copy",
+    builtIn: false,
+    active: true,
+    peopleCount: 0,
+    operations: [],
+  });
+  expect(copy.key).not.toBe(key);
+  expect(copy.grants).toEqual(
+    source.grants.map((grant) => ({ ...grant, key: expect.any(String) as string })),
+  );
+  const sourceGrantKeys = source.grants.map((grant) => grant.key);
+  for (const grant of copy.grants) {
+    expect(sourceGrantKeys).not.toContain(grant.key);
+  }
+  expect((await service.readProfiles(ADMIN)).find((profile) => profile.key === key)).toEqual(
+    source,
+  );
+
+  await service.saveProfile(ADMIN, { key, updatedAt: source.updatedAt, label: "HR", grants: [] });
+
+  expect((await service.readProfiles(ADMIN)).find(({ key }) => key === copy.key)).toEqual(copy);
+});
+
+test.for(["ADMIN", "OWNER", "example.DISPATCHER"] as const)(
+  "copies %s record grants into a profile with no operations",
+  async (key, { orm }) => {
+    const object = "example.job";
+    const grant = { key: "example.read_jobs", object, actions: ["read"], scope: "all" };
+    const profiles = assembleProfiles(
+      [
+        {
+          id: "example",
+          objects: [object],
+          permissions: {
+            profiles: [
+              {
+                key: "example.DISPATCHER",
+                label: "Dispatcher",
+                description: "Plans jobs.",
+                grants: [grant],
+              },
+            ],
+          },
+        },
+      ],
+      [],
+    );
+    const service = permissionProfileService(orm, { profiles });
+    const source = (await service.readProfiles(ADMIN)).find((profile) => profile.key === key)!;
+
+    const copy = await service.duplicateProfile(ADMIN, { key });
+
+    expect(copy).toMatchObject({
+      label: `${source.label} copy`,
+      builtIn: false,
+      active: true,
+      peopleCount: 0,
+      operations: [],
+    });
+    expect(copy.grants).toEqual(
+      source.grants.map((grant) => ({ ...grant, key: expect.any(String) as string })),
+    );
+  },
+);
+
+test("takes the first available copy suffix ignoring case", async ({ orm, seed }) => {
+  const { key } = await seed.permissionProfile();
+  await seed.permissionProfile({ label: "hr COPY" });
+  await seed.permissionProfile({ label: "HR copy 2" });
+
+  const copy = await permissionProfileService(orm).duplicateProfile(ADMIN, { key });
+
+  expect(copy.label).toBe("HR copy 3");
+});
+
+test("refuses duplicating an unknown profile", async ({ orm }) => {
+  await expect(
+    permissionProfileService(orm).duplicateProfile(ADMIN, {
+      key: "custom.00000000-0000-4000-8000-000000000000",
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+
+test.for(["without MANAGE_PERMISSIONS", "acting as an admin"] as const)(
+  "refuses duplicating a profile for someone %s",
+  async (caller, { orm, seed }) => {
+    const { key } = await seed.permissionProfile();
+    const { id: employeeId } = await seed.employee();
+    const ctx =
+      caller === "without MANAGE_PERMISSIONS"
+        ? signedIn(orm, { employeeId, profiles: ["EMPLOYEE"] })
+        : actingAs(orm, { actor: ADMIN, employeeId, profiles: ["ADMIN"] });
+    const service = permissionProfileService(orm);
+    const before = await service.readProfiles(ADMIN);
+
+    await expect(service.duplicateProfile(ctx, { key })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+
+    expect(await service.readProfiles(ADMIN)).toEqual(before);
+  },
+);
