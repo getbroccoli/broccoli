@@ -65,7 +65,6 @@ export { employeeFieldErrors, parseEmployeeField, parseNewEmployee } from "./dom
 // Public types.
 export type {
   DepartmentService,
-  DepartmentWithPeopleCount,
   EmployeeInviteService,
   EmployeeManagerService,
   EmployeePermissionService,

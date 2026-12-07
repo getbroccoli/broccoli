@@ -8,12 +8,11 @@ import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import type { Logger } from "@broccoli/sdk";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Orm } from "@broccoli/sdk/db";
 import type { JobQueue, JobName, Jobs } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
 import type { Decisions } from "@broccoli/sdk/ai";
 
-import type { CustomFields } from "../../src/core/customFields";
 import type { Mode } from "../../src/core/env";
 import {
   type AiSettingsService,
@@ -27,25 +26,10 @@ import { createLogger } from "../../src/core/logger";
 import { type BrandLookup } from "../../src/integrations/brandLookup";
 import type { SlackApi, SlackAuthorization } from "../../src/integrations/slack";
 import { createCompanyService } from "../../src/modules/company";
-import {
-  createDepartmentService,
-  createEmployeeInviteService,
-  createEmployeeManagerService,
-  createEmployeePermissionService,
-  createEmployeeReadService,
-  createEmployeeService,
-  createLocationService,
-  type DepartmentService,
-  type EmployeeManagerService,
-  type EmployeePermissionService,
-  type EmployeeReadService,
-  type EmployeeService,
-  type LocationService,
-} from "../../src/modules/employees";
+import { createEmployeeInviteService } from "../../src/modules/employees";
 import { createImportServices } from "../../src/modules/imports";
 import { createExternalAgentServices } from "../../src/modules/externalAgents";
 import { createSlackConnectionService } from "../../src/modules/slack";
-import { customFieldsService } from "./customFieldsService";
 import { fakeMail } from "./fakeMail";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import type { ModuleTestParts } from "./moduleTestParts";
@@ -68,34 +52,7 @@ export function companyService(
 }
 
 export { taskFieldsService, taskService } from "./taskService";
-
-/** Every employee service a person's actions reach, together. */
-export type EmployeeServices = EmployeeService &
-  EmployeeReadService &
-  EmployeeManagerService &
-  EmployeePermissionService &
-  DepartmentService &
-  LocationService;
-
-/** Every employee service on `orm`, with silent logs. */
-export function employeeServices(
-  orm: Orm,
-  {
-    transact = testTransactor(orm),
-    customFields = customFieldsService(orm, []),
-    profiles = PERMISSION_PROFILES,
-  }: { transact?: Transact; customFields?: CustomFields; profiles?: ProfileDefinitions } = {},
-): EmployeeServices {
-  const dependencies = { orm, transact, logger: createLogger("silent") };
-  return {
-    ...createEmployeeService({ ...dependencies, customFields }),
-    ...createEmployeeReadService({ ...dependencies, customFields }),
-    ...createEmployeeManagerService(dependencies),
-    ...createEmployeePermissionService({ ...dependencies, profiles }),
-    ...createLocationService(dependencies),
-    ...createDepartmentService(dependencies),
-  };
-}
+export { employeeServices, type EmployeeServices } from "./employeeServices";
 
 export function aiSettings(
   orm: Orm,

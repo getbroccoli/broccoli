@@ -1,4 +1,4 @@
-import type { DepartmentCreateInput, DepartmentUpdateInput } from "@/__generated__/graphql";
+import type { DepartmentUpdateInput } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 /** The stack's values: only the name typed. */
@@ -14,11 +14,6 @@ export function departmentUpdateInput(
 ): DepartmentUpdateInput | null {
   if (draft.name.trim() === saved.name) return null;
   return { id: saved.id, name: draft.name };
-}
-
-/** The create input. */
-export function departmentCreateInput(draft: DepartmentDraft): DepartmentCreateInput {
-  return { name: draft.name };
 }
 
 /** The footer's save line; null when nothing changed, or a new department has no name yet. saved null: a new department. */

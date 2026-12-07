@@ -694,7 +694,7 @@ input DepartmentCreateInput {
 "The fields to change; a field left out stays as it is."
 input DepartmentUpdateInput {
   id: ID!
-  "1 to 100 characters; unique, ignoring case and surrounding spaces. People's history keeps the old name."
+  "1 to 100 characters; unique, ignoring case and surrounding spaces."
   name: String
 }
 

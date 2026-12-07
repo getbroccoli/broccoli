@@ -15,12 +15,7 @@ import { DiscardChangesDialog } from "@/features/employees";
 import { t } from "@/i18n";
 
 import { DeleteDepartment } from "./DeleteDepartment";
-import {
-  type DepartmentDraft,
-  departmentCreateInput,
-  departmentUpdateInput,
-  saveLine,
-} from "./departmentDraft";
+import { type DepartmentDraft, departmentUpdateInput, saveLine } from "./departmentDraft";
 import { saveFailure } from "./saveFailure";
 
 /** Full screen on a phone, as the terms stack is. */
@@ -69,7 +64,7 @@ export function DepartmentEditor({ department, onClose }: Props) {
     const trimmedName = draft.name.trim();
     try {
       if (!saved) {
-        await createDepartment({ variables: { input: departmentCreateInput(draft) } });
+        await createDepartment({ variables: { input: { name: draft.name } } });
         toast(t("settings.departments.added", { name: trimmedName }));
       } else {
         const input = departmentUpdateInput(saved, draft);

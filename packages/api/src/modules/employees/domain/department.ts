@@ -16,11 +16,11 @@ export class DepartmentNameTakenError extends Error {
   }
 }
 
-/** The longest name Settings accepts, shared with a location's name. */
+/** The longest name Settings accepts, the same as for a location. */
 const NAME_MAX_LENGTH = 100;
 
 /** A department name as stored: trimmed, 1 to 100 characters. */
-export const departmentNameSchema = z.string().trim().min(1).max(NAME_MAX_LENGTH);
+const departmentNameSchema = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 
 /** A trimmed department name; throws `INVALID_INPUT` on the `name` field when blank or too long. */
 export function parseDepartmentName(name: string): string {

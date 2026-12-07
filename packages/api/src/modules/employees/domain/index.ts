@@ -15,12 +15,7 @@ export {
   type NewEmployee,
   type NewEmployeeInput,
 } from "./employee";
-export {
-  type Department,
-  departmentNameSchema,
-  DepartmentNameTakenError,
-  parseDepartmentName,
-} from "./department";
+export { type Department, DepartmentNameTakenError, parseDepartmentName } from "./department";
 export { type Location, locationChanges, LocationNameTakenError } from "./location";
 export { managerChanges } from "./managerChanges";
 export {

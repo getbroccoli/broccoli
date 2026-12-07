@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { todayInUtc } from "@broccoli/sdk/dates";
 import type { Orm } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
@@ -10,9 +9,7 @@ import type { AiSource, MailSource, SetupStep } from "../../src/core/instance/do
 import { hashSetupToken } from "../../src/core/instance/helpers";
 import { employeeDirectory } from "../../src/modules/employees";
 import {
-  departmentRepository,
   employeeRepository,
-  employees,
   employmentRepository,
   locationRepository,
 } from "../../src/modules/employees/db";
@@ -20,6 +17,7 @@ import { importPhotoRepository, importReader, lockImport } from "../../src/modul
 import type { ImportEmployeeValues } from "../../src/modules/imports/domain";
 import { slackConnectionRepository } from "../../src/modules/slack/db";
 import { calendarDate } from "./calendarDate";
+import { seedDepartment } from "./seedDepartment";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { defaultTermsId, insertTerms, leaveTerms, moveToTerms } from "./seedTerms";
 import { seedUser } from "./seedUser";
@@ -28,11 +26,7 @@ import { seedTask } from "./seedTask";
 import { testTransactor } from "./testTransactor";
 
 type SeedEmployee = Partial<
-  Omit<Employee, "id" | "createdAt" | "startDate"> & {
-    startDate: string | null;
-    isDemo: boolean;
-    departmentId?: string | null;
-  }
+  Omit<Employee, "id" | "createdAt" | "startDate"> & { startDate: string | null; isDemo: boolean }
 >;
 
 /**
@@ -163,18 +157,15 @@ export class TestSeed {
     return testTransactor(this.orm)((tx) => locationRepository(tx).insert(name));
   }
 
-  department(name: string) {
-    return testTransactor(this.orm)((tx) => departmentRepository(tx).insert(name));
-  }
+  department = (name: string) => seedDepartment(this.orm, name);
 
-  async employee({
+  employee({
     startDate = null,
     avatarFileId = null,
-    departmentId = null,
     ...overrides
-  }: SeedEmployee = {}): Promise<Employee> {
+  }: SeedEmployee & { departmentId?: string | null } = {}): Promise<Employee> {
     const number = ++this.#count;
-    const saved = await testTransactor(this.orm)((tx) =>
+    return testTransactor(this.orm)((tx) =>
       employeeRepository(tx).insert({
         firstName: "Employee",
         lastName: String(number),
@@ -186,8 +177,6 @@ export class TestSeed {
         ...overrides,
       }),
     );
-    await this.orm.update(employees).set({ departmentId }).where(eq(employees.id, saved.id));
-    return saved;
   }
 
   task(overrides: Omit<Parameters<typeof seedTask>[1], "title"> & { title?: string }) {

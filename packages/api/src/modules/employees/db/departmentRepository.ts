@@ -5,17 +5,10 @@ import { type Department, DepartmentNameTakenError } from "../domain";
 import { DEPARTMENT_NAME_UNIQUE, departments } from "./departmentsTable";
 import { employees } from "./employeesTable";
 
-/** A department with how many people are in it now. */
-export interface DepartmentWithPeopleCount extends Department {
-  peopleCount: number;
-}
-
 /** Departments stored in Postgres, through the pool or inside a transaction. */
 export interface DepartmentRepository {
   /** Every department with how many people are in it, by name ignoring case. */
-  findAllWithPeopleCounts(): Promise<DepartmentWithPeopleCount[]>;
-  /** The departments among these ids that exist. */
-  findByIds(ids: readonly string[]): Promise<Department[]>;
+  findAllWithPeopleCounts(): Promise<(Department & { peopleCount: number })[]>;
   /** Throws `DepartmentNameTakenError` when another department has the name. */
   insert(name: string): Promise<Department>;
   /** Writes the changes given; throws `DepartmentNameTakenError` like `insert`. */
@@ -25,7 +18,7 @@ export interface DepartmentRepository {
    * deleted or changed, and returns it with how many people are in it; null when no department has
    * the id.
    */
-  lockWithPeopleCount(id: string): Promise<DepartmentWithPeopleCount | null>;
+  lockWithPeopleCount(id: string): Promise<(Department & { peopleCount: number }) | null>;
   delete(id: string): Promise<void>;
 }
 
@@ -40,12 +33,6 @@ export function departmentRepository(db: Orm | Tx): DepartmentRepository {
         .leftJoin(employees, eq(employees.departmentId, departments.id))
         .groupBy(departments.id)
         .orderBy(asc(sql`lower(${departments.name})`), asc(departments.id)),
-
-    findByIds: (ids) =>
-      orm()
-        .select(DEPARTMENT)
-        .from(departments)
-        .where(sql`${departments.id} = any(${sql.param([...ids])}::uuid[])`),
 
     insert: async (name) => {
       try {
