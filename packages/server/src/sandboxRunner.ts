@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import {
   createLogger,
   importMapHash,
+  loadPackagedReleaseIdentity,
+  proveSandboxMigrations,
   readRunnerHealth,
   startSlotRunner,
   uidChildLauncher,
@@ -47,12 +49,25 @@ if (command === "health") {
     });
   const runner = await startSlotRunner({
     slot: SLOT_COMMANDS[command],
+    releaseIdentity: loadPackagedReleaseIdentity(import.meta.url, process.env.WEB_DIR),
     importMapHash: shellHash,
     slotFolder,
     runsFolder: join(RUNNER_FOLDER, "runs"),
     statusFile: STATUS_FILE,
     control: unixSocketControlTransport(join(slotFolder, "control.sock")),
     launcher: uidChildLauncher([process.execPath, ...process.execArgv, entryFile("main")]),
+    proveMigrations: (packages, databaseUrl, signal) =>
+      proveSandboxMigrations(
+        [
+          process.execPath,
+          ...process.execArgv,
+          entryFile("sandboxPrepare"),
+          "--declared-migrations",
+        ],
+        packages,
+        databaseUrl,
+        signal,
+      ),
     childPort: CHILD_PORT,
     childCommandEnv: Object.fromEntries(
       PASSED_TO_CHILD.flatMap((name) => {

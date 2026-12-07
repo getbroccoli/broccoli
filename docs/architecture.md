@@ -56,6 +56,8 @@ Agent activity records the tool and outcome and excludes request and record cont
 
 Sample sign-in, GraphQL, logs and captured mail require write scope and the connection that started the specified ready agent run. Live uses the trusted runner to reach the sandbox's API and readouts. The sandbox resolves sample sign-in tickets against its own users without credentials, and GraphQL uses the resulting sandbox session and its ordinary permissions. The runner checks the same run before exchanging a ticket and before forwarding an operation. Live discards a reply if the run has since ended. A timeout after dispatch can leave the operation's outcome unknown, so Broccoli never replays it. Sandbox replies are untrusted data.
 
+An owner can approve the packaged release identity and ordered package digests of a current ready sandbox run. For approval-eligible package builds, the trusted runner checks every archived migration declaration and applies the declared SQL with the sandbox role. Live acknowledges the receipt before the package process starts. The approval retains the tested build and survives sandbox deletion. Live keeps running its existing build.
+
 ## 4. Data access
 
 Drizzle’s TypeScript schema generates reviewed Postgres migrations. Startup serializes migrations with an advisory lock, applies core first, then each enabled module’s migrations in dependency order. Each has its own journal, in a table distinct from core's and every other module's. They are applied and checked complete before the server listens; a failing or incomplete journal stops start, naming core or its module.

@@ -30,6 +30,7 @@ const POLL_INTERVAL_MS = 25;
 export interface TestBroccoliServerOptions {
   port?: number;
   sandboxSlots?: SandboxSlots;
+  releaseIdentity?: string;
   /** The optional modules this build runs; those of `startServersWith` by default. */
   modules?: readonly OptionalModule[];
   /** Module packages from the server's file store, started after `modules`. */
@@ -70,6 +71,7 @@ export async function startTestBroccoliServer(
   {
     port = 0,
     sandboxSlots,
+    releaseIdentity,
     modules = runModules,
     modulePackages = [],
     logger = createLogger("silent"),
@@ -128,6 +130,7 @@ export async function startTestBroccoliServer(
         modules: [...modules, ...loaded.modules],
         deployment,
         release: sandbox?.release ?? "1.0",
+        releaseIdentity,
         sandboxes: sandboxSlots?.sandboxes(core),
         sandboxReadouts: sandboxSlots?.readouts(core),
         brandLookupUrl,

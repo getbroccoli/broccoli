@@ -4,15 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
-import { inject, onTestFinished } from "vitest";
+import { expect, inject, onTestFinished } from "vitest";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import { ApplicationError } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
-import { modulePackageCatalog } from "../../src/modules/modulePackages";
+import { modulePackageCatalog, modulePackages } from "../../src/modules/modulePackages";
+import { PUBLIC_SUFFIX_SITES } from "../../src/core/sandboxSites";
 import { createJobRunner } from "../../src/core/jobs";
 import { createLogger } from "../../src/core/logger";
 import {
+  buildDigest,
+  configuredCandidateAdmission,
   sandboxRuns,
   selfHostedSlots,
   createSandboxService,
@@ -27,6 +30,8 @@ import { createTestDatabase } from "./testDatabases";
 import { connectDatabase } from "../../src/core/db";
 import { seedAgentConnection } from "./seedAgentConnection";
 import { emptyEmployeeDirectory, SYSTEM } from "./testSecurityContext";
+import { migrationPackage } from "./migrationPackage";
+import { fileStorage } from "./statelessServices";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { connectAgent, registerAgentClient } from "./agentClient";
 import { TestEnv, TEST_OWNER } from "./testEnv";
@@ -213,4 +218,81 @@ export async function nextSandboxRun(orm: Orm, runId: string) {
     credentialHash: null,
   });
   return id;
+}
+
+export async function storedCandidate(
+  live: SandboxLive,
+  candidate = migrationPackage("acme.example"),
+) {
+  const { orm } = live.dependencies;
+  const { version, bytes: content, digest, moduleId } = candidate;
+  const fileId = await fileStorage.storeFile(orm, {
+    content,
+    mimeType: "application/gzip",
+  });
+  const id = randomUUID();
+  await orm.insert(modulePackages).values({
+    id,
+    fileId,
+    digest,
+    module: moduleId,
+    version,
+    manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+    submittedBy: live.owner.user!.userId,
+    viaAgentConnection: live.agent.agentConnection!.id,
+    submittedAt: new Date("2026-01-01T00:00:00Z"),
+  });
+  return { id, digest };
+}
+
+export async function claimFreshPackageRun(
+  live: SandboxLive,
+  releaseIdentity: string,
+  options: { candidate?: { id: string; digest: string }; clock?: () => Date } = {},
+) {
+  const candidate = options.candidate ?? (await storedCandidate(live));
+  const deps = { ...live.dependencies, releaseIdentity };
+  const liveUrl = "https://live.test";
+  const runUrl = "https://*.pages.dev";
+  const service = createSandboxService({
+    ...deps,
+    admission: configuredCandidateAdmission({
+      mode: "self_hosted",
+      publicUrl: liveUrl,
+      agentSandboxRunUrl: runUrl,
+    }),
+  });
+  const { runId } = await service.start(live.agent, { ...demoSandbox, packageIds: [candidate.id] });
+  await service.prepareRun(SYSTEM, runId);
+  const [prepared] = await deps.orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId));
+  const control = createSlotControlService({
+    ...deps,
+    clock: options.clock,
+    runHosts: { liveUrl, runUrl, sites: PUBLIC_SUFFIX_SITES },
+  });
+  const claim = await control.claim(SYSTEM, "AGENT", releaseIdentity);
+  if (!claim?.migrationWitness) throw new Error("Missing first-claim migration witness");
+  expect(claim.ownSite).toBe(true);
+  const { preparationGeneration, launchGeneration } = claim.migrationWitness;
+  expect(prepared?.migrationWitness).toMatchObject({ state: "PREPARED", preparationGeneration });
+  expect(preparationGeneration).toEqual(expect.stringMatching(/.+/));
+  expect(launchGeneration).toEqual(expect.stringMatching(/.+/));
+  expect(claim.migrationWitness).toEqual({ preparationGeneration, launchGeneration });
+  const digest = buildDigest({
+    release: deps.release,
+    releaseIdentity,
+    packages: [candidate.digest],
+  });
+  return {
+    service,
+    control,
+    claim,
+    receipt: {
+      runId,
+      preparationGeneration,
+      launchGeneration,
+      buildDigest: digest,
+      releaseIdentity,
+    },
+  };
 }

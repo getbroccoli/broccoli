@@ -25,16 +25,22 @@ import type {
   PrepareLauncher,
   SandboxDatabases,
 } from "../ports";
-import { createSandboxAccess, type SandboxAccess } from "./sandboxAccess";
+import { createSandboxAccess } from "./sandboxAccess";
 import {
   createSandboxOverview,
   type SandboxOverview,
   type SlotRunners,
   statusesOf,
 } from "./sandboxOverview";
-import { type BuildPackageEntry, createSandboxBuilds } from "./sandboxBuilds";
+import {
+  type BuildPackageEntry,
+  createSandboxBuilds,
+  RUN_IMAGE_CHANGED,
+  runBuildMatchesImage,
+} from "./sandboxBuilds";
 import { createSandboxPreparation } from "./sandboxPreparation";
-import { checkReadoutRun, requireReadyReadoutRun } from "./sandboxReadoutService";
+import { checkReadoutRun } from "./sandboxReadoutService";
+import { createSampleTicketIssuer } from "./sandboxSampleTicket";
 import { createRunEnding } from "./sandboxRunEnding";
 import { readSandboxSecrets } from "./sandboxSecrets";
 import { createSandboxStarts, type SandboxStarts } from "./sandboxStarts";
@@ -46,7 +52,7 @@ export interface SandboxStatus {
   sandboxId: string;
   name: string;
   lastUsedAt: Date;
-  build: { release: string; packages: BuildPackageEntry[] };
+  build: { release: string; releaseIdentity?: string; packages: BuildPackageEntry[] };
   buildDigest: string;
   run: {
     runId: string;
@@ -141,6 +147,7 @@ interface SandboxServiceDependencies {
   logger: Logger;
   /** Live's release, which every new sandbox runs. */
   release: string;
+  releaseIdentity?: string;
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
   /** Each slot's run URL, `https://*.<parent>`; a slot without one opens runs on its port. */
@@ -152,27 +159,20 @@ interface SandboxServiceDependencies {
   /** Asked before any build with module packages starts. */
   admission: CandidateAdmission;
   packages: ModulePackageCatalog;
+  /** A smaller handoff budget for small test fixtures. */
+  migrationPlanSizeLimit?: number;
   /** Now; tests pass their own. */
   clock?: () => Date;
 }
 
 export function createSandboxService(dependencies: SandboxServiceDependencies): SandboxService {
-  const { orm, transact, secretBox, jobs, logger, databases, packages } = dependencies;
+  const { orm, transact, secretBox, jobs, logger, packages } = dependencies;
   const runUrls = dependencies.runUrls ?? {};
   const runners = dependencies.runners ?? EVERY_SLOT;
   const clock = dependencies.clock ?? (() => new Date());
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
   const ending = createRunEnding({ transact, jobs, logger, clock });
-  const preparation = createSandboxPreparation({
-    transact,
-    secretBox,
-    databases,
-    prepareLauncher: dependencies.prepareLauncher,
-    logger,
-    clock,
-    endRun: ending.end,
-    sizeLimit,
-  });
+  const preparation = createSandboxPreparation({ ...dependencies, clock, ending, sizeLimit });
   const access = createSandboxAccess(orm);
   const builds = createSandboxBuilds(dependencies);
   const occupation = createSlotOccupation({ orm, transact, ending, access });
@@ -236,13 +236,16 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       if (!sandbox) throw notFound();
       const current = await runs.findLiveRun(sandboxId);
       requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "REQUEST_REVIEW");
-      await runs.touch(sandboxId, clock());
       if (current?.state !== "READY") {
         throw new ApplicationError(
           "CONFLICT",
           "Start the sandbox and let it get ready before asking for review.",
         );
       }
+      if (!runBuildMatchesImage(current.build, dependencies.releaseIdentity)) {
+        throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
+      }
+      await runs.touch(sandboxId, clock());
       return {
         runId: current.id,
         buildDigest: current.buildDigest,
@@ -264,6 +267,9 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       const run = await runs.findLiveRun(sandboxId);
       if (run?.state !== "READY") {
         throw new ApplicationError("CONFLICT", "The sandbox isn't running yet.");
+      }
+      if (!runBuildMatchesImage(run.build, dependencies.releaseIdentity)) {
+        throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
       }
       const ticket = signSandboxTicket(
         { sandboxId, runId: run.id, userId: ctx.user.userId },
@@ -305,30 +311,6 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       ctx.requireSystem();
       await preparation.endLogin(sandboxId);
     },
-  };
-}
-
-function createSampleTicketIssuer({
-  orm,
-  access,
-  secretBox,
-  clock,
-}: Pick<SandboxServiceDependencies, "orm" | "secretBox"> & {
-  access: SandboxAccess;
-  clock: () => Date;
-}): SandboxService["sampleTicket"] {
-  return async (ctx, { runId, personName }, checkDeadline) => {
-    const { run, sandbox } = await access.requireAgentDemoRun(ctx, runId, checkDeadline);
-    requireReadyReadoutRun(run);
-    checkDeadline?.();
-    await sandboxRepository(orm).touch(sandbox.id, clock());
-    checkDeadline?.();
-    const ticket = signSandboxTicket(
-      { sandboxId: sandbox.id, runId: run.id, personName },
-      readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
-      clock(),
-    );
-    return { runId: run.id, ticket };
   };
 }
 

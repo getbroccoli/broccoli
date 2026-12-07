@@ -28,13 +28,17 @@ export async function fetchRunPackages(
   control: ControlTransport,
   run: ClaimedRun,
   logger: Logger,
+  signal?: AbortSignal,
 ): Promise<RunPackage[]> {
   const fetched: RunPackage[] = [];
   for (const entry of run.packages) {
+    signal?.throwIfAborted();
     const { status, bytes } = await control.fetchBytes({
       path: `/v1/run/packages/${entry.digest}`,
       credential: run.credential,
+      signal,
     });
+    signal?.throwIfAborted();
     if (status !== 200) throw new Error(`Live refused the package fetch with ${status}`);
     if (digestOf(bytes) !== entry.digest) {
       logger.warn(

@@ -1,8 +1,11 @@
 import { eq } from "drizzle-orm";
-import { expect, sandboxTest as test, SYSTEM } from "#test/support";
-import { createSlotControlService } from "../app";
-import { sandboxRuns } from "../db";
+import { claimFreshPackageRun, expect, sandboxTest as test, SYSTEM } from "#test/support";
+import { createBuildApprovals, createSlotControlService } from "../app";
+import { sandboxRepository, sandboxRuns } from "../db";
 import { PUBLIC_SUFFIX_SITES } from "../domain";
+
+const image = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
+const otherImage = "sha256:2222222222222222222222222222222222222222222222222222222222222222";
 
 test("claims a run on its own configured host", async ({ live }) => {
   const { runId } = await live.start();
@@ -47,4 +50,96 @@ test("fails the run when the generated host would share a site", async ({ live, 
   expect(await orm.select().from(sandboxRuns).where(eq(sandboxRuns.id, runId))).toMatchObject([
     { state: "FAILED", endReason: "FAILED" },
   ]);
+});
+
+test("refuses a receipt for different run facts", async ({ live, orm }) => {
+  const { control, claim, receipt } = await claimFreshPackageRun(live, image);
+  const runs = sandboxRepository(orm);
+  const before = (await runs.findRun(receipt.runId))!.migrationWitness;
+  expect(before).toMatchObject({ formatVersion: 1, state: "CLAIMED", ...claim.migrationWitness });
+  for (const change of [
+    { runId: "00000000-0000-4000-8000-000000000001" },
+    { preparationGeneration: "00000000-0000-4000-8000-000000000002" },
+    { launchGeneration: "2".repeat(64) },
+    { buildDigest: otherImage },
+    { releaseIdentity: otherImage },
+  ]) {
+    expect(
+      await control.acknowledgeMigration(SYSTEM, claim.credential, { ...receipt, ...change }),
+    ).toBe(false);
+  }
+  expect((await runs.findRun(receipt.runId))!.migrationWitness).toEqual(before);
+});
+
+test.for(["before ACK", "after ACK"])(
+  "an interrupted first fresh claim cannot hand over the run on retry (%s)",
+  async (stage, { live }) => {
+    const { control, claim, receipt, service } = await claimFreshPackageRun(live, image);
+    const { sandboxId } = claim;
+    if (stage === "after ACK") {
+      expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(true);
+    }
+
+    expect(await control.claim(SYSTEM, "AGENT", image)).toBeNull();
+    expect(await control.readRunSecrets(SYSTEM, claim.credential)).toBeNull();
+    expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(false);
+    expect(await control.claim(SYSTEM, "AGENT", image)).toBeNull();
+    expect((await service.status(live.agent, { sandboxId })).sandboxes[0]?.run).toMatchObject({
+      runId: claim.id,
+      state: "FAILED",
+      migrations: { releaseStep: "START_FAILED" },
+    });
+    await expect(service.startStored(live.agent, { sandboxId })).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringMatching(/\breset\b/i) as string,
+    });
+  },
+);
+
+test.for(["legacy", "acknowledged"] as const)(
+  "a %s READY run can be reclaimed for browsing only",
+  async (kind, { live }) => {
+    const { control, claim, receipt } = await claimFreshPackageRun(live, image);
+    if (kind === "acknowledged") {
+      expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(true);
+    }
+    const ready = { state: "READY", releaseIdentity: image } as const;
+    expect(await control.reportRunState(SYSTEM, claim.credential, ready)).toBe(true);
+
+    const next = await control.claim(SYSTEM, "AGENT", image);
+    expect(next?.id).toBe(claim.id);
+    expect(next!.credential).not.toBe(claim.credential);
+    expect(next!.migrationWitness).toBeUndefined();
+    expect(await control.acknowledgeMigration(SYSTEM, next!.credential, receipt)).toBe(false);
+    expect(await control.readRunSecrets(SYSTEM, next!.credential)).not.toBeNull();
+    expect(await control.reportRunState(SYSTEM, next!.credential, ready)).toBe(true);
+    const approvals = createBuildApprovals({ ...live.dependencies, releaseIdentity: image });
+    await expect(
+      approvals.approveBuild(live.owner, {
+        sandboxId: claim.sandboxId,
+        runId: claim.id,
+        buildDigest: receipt.buildDigest,
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message:
+        "This run has no trusted package migration evidence. Start a new sandbox test with packages that declare their migrations.",
+    });
+  },
+);
+
+test("refuses an expired migration receipt while its credential is current", async ({
+  live,
+  orm,
+}) => {
+  let now = new Date("2026-01-01T12:00:00Z");
+  const { control, claim, receipt } = await claimFreshPackageRun(live, image, { clock: () => now });
+  const runs = sandboxRepository(orm);
+  const before = (await runs.findRun(receipt.runId))!.migrationWitness;
+  if (before?.state !== "CLAIMED") throw new Error("Missing claim deadline");
+  expect(claim).toMatchObject({ migrationWitnessExpiresAt: before.expiresAt });
+  now = new Date(before.expiresAt);
+  expect(await control.readRunState(SYSTEM, claim.credential)).toEqual({ state: "RELEASING" });
+  expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(false);
+  expect((await runs.findRun(receipt.runId))!.migrationWitness).toEqual(before);
 });

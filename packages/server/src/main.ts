@@ -7,6 +7,7 @@ import {
   createLogger,
   createModules,
   loadEnv,
+  loadPackagedReleaseIdentity,
   loadSandboxPackages,
   MigrationFailed,
   migrationExitCode,
@@ -22,6 +23,8 @@ const env = loadEnv();
 const logger = createLogger(env.logLevel);
 const deployment = env.deployment;
 const selfHosted = deployment.mode === "self_hosted" ? deployment : undefined;
+const release = releaseVersion();
+const releaseIdentity = loadPackagedReleaseIdentity(import.meta.url, env.webDir);
 const slotSetups = selfHosted
   ? [
       {
@@ -43,7 +46,8 @@ const sandboxSlots =
     ? undefined
     : selfHostedSlots({
         slots: slotSetups,
-        release: releaseIdentity(),
+        release,
+        releaseIdentity,
         prepareCommand: entryCommand("sandboxPrepare"),
         publicUrl: selfHosted?.publicUrl,
         admission: configuredCandidateAdmission(deployment),
@@ -68,7 +72,8 @@ const server = await startServer(
       modules: [...optionalModules(ENABLED_MODULES), ...loaded.modules],
       sandboxes: sandboxSlots?.sandboxes(core),
       sandboxReadouts: sandboxSlots?.readouts(core),
-      release: releaseIdentity(),
+      release,
+      releaseIdentity,
     });
   },
   { slots: sandboxSlots?.slots },
@@ -102,7 +107,7 @@ function stopOnFailedMigrations(error: unknown): undefined {
 }
 
 /** This package's version, which new sandboxes record as their release. */
-function releaseIdentity(): string {
+function releaseVersion(): string {
   const manifest = readFileSync(new URL("../package.json", import.meta.url), "utf8");
   return (JSON.parse(manifest) as { version: string }).version;
 }

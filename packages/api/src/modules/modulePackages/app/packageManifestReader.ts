@@ -1,9 +1,14 @@
 import { Worker } from "node:worker_threads";
 
-import type { ModulePackageRefusal, PackageManifest } from "../domain";
+import { MAX_PACKAGE_BYTES, type ModulePackageRefusal, type PackageManifest } from "../domain";
 
 /** What the worker answers: the package's manifest, or why it cannot be read. */
-export type ManifestReading = { manifest: PackageManifest } | { refusal: ModulePackageRefusal };
+type Refusal = { refusal: ModulePackageRefusal };
+type ManifestResult = { manifest: PackageManifest };
+type MeasuredPlan = { unpackedBytes: number } & ({ encodedBytes: number } | { legacy: true });
+export type ManifestReading = ManifestResult | Refusal;
+export type PlanReading = MeasuredPlan | Refusal;
+export type ArchiveInspection = { bytes: Uint8Array; expectedDigest?: string };
 
 /** Reading a manifest takes milliseconds; a package that takes longer is refused. */
 const READ_TIMEOUT_MS = 10_000;
@@ -17,25 +22,38 @@ export function readPackageManifest(
   bytes: Buffer,
   timeoutMs = READ_TIMEOUT_MS,
 ): Promise<ManifestReading> {
+  return inspect<ManifestResult>({ bytes }, timeoutMs);
+}
+
+/** Verifies the stored digest and sizes the exact declared JSON entry inside the same worker. */
+export function measurePackageMigrationPlan(
+  bytes: Buffer,
+  expectedDigest: string,
+): Promise<PlanReading> {
+  return inspect<MeasuredPlan>({ bytes, expectedDigest }, READ_TIMEOUT_MS);
+}
+
+function inspect<Result>(request: ArchiveInspection, timeoutMs: number): Promise<Result | Refusal> {
+  if (request.bytes.length > MAX_PACKAGE_BYTES) return Promise.resolve(UNREADABLE);
   return new Promise((resolve) => {
     const worker = new Worker(WORKER, {
-      workerData: bytes,
+      workerData: request,
       resourceLimits: WORKER_LIMITS,
       ...SOURCE_MODE_OPTIONS,
     });
-    const finish = (reading: ManifestReading) => {
+    const finish = (reading: Result | Refusal) => {
       clearTimeout(timer);
       void worker.terminate();
       resolve(reading);
     };
     const timer = setTimeout(() => finish(UNREADABLE), timeoutMs);
-    worker.once("message", (reading: ManifestReading) => finish(reading));
+    worker.once("message", (reading: Result | Refusal) => finish(reading));
     worker.once("error", () => finish(UNREADABLE));
     worker.once("exit", () => finish(UNREADABLE));
   });
 }
 
-const UNREADABLE: ManifestReading = { refusal: "ARCHIVE_INVALID" };
+const UNREADABLE: Refusal = { refusal: "ARCHIVE_INVALID" };
 
 // Tests run the TypeScript source; the image runs the JavaScript built next to this file.
 const FROM_SOURCE = import.meta.url.endsWith(".ts");

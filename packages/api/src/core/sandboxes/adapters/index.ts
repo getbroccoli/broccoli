@@ -6,3 +6,4 @@ export {
 } from "./postgresSandboxDatabases";
 export { createProcessPrepareLauncher } from "./processPrepareLauncher";
 export { unixSocketReadoutTransport } from "./unixSocketReadoutTransport";
+export { loadPackagedReleaseIdentity } from "./packagedRelease";

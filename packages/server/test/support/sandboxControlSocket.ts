@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import {
   createSlotControlService,
   startSlotControl,
@@ -37,11 +37,13 @@ export async function sandboxControlSocket(
         },
       })
     : live.control;
+  const onContact: () => void = vi.fn();
   const serve = () =>
     startSlotControl({
       transport,
       control,
       slot,
+      onContact,
       readSlotCredential: async () =>
         readFile(keyFile, "utf8")
           .then((key) => key.trim())
@@ -59,6 +61,7 @@ export async function sandboxControlSocket(
   onTestFinished(close);
   return {
     transport,
+    onContact,
     socketPath,
     slotFolder,
     close,

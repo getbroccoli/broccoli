@@ -23,6 +23,7 @@ export {
 } from "./modules/modulePackages";
 export {
   configuredCandidateAdmission,
+  loadPackagedReleaseIdentity,
   createSandboxService,
   importMapHash,
   readRunnerHealth,
@@ -33,3 +34,4 @@ export {
   unixSocketControlTransport,
 } from "./core/sandboxes";
 export { prepareSandbox } from "./prepareSandbox";
+export { applySandboxPackageMigrations, proveSandboxMigrations } from "./sandboxMigrations";

@@ -158,6 +158,7 @@
       "src/features/termsDisplay",
       "src/i18n",
       "src/lib/modules",
+      "src/lib/useCopyToClipboard",
       "src/lib/useSessionChange"
     ],
     "src/features/termsDisplay": ["src/__generated__", "src/i18n"],

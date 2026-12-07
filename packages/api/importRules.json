@@ -12,7 +12,8 @@
       "src/core/server",
       "src/modules",
       "src/modules/modulePackages",
-      "src/prepareSandbox"
+      "src/prepareSandbox",
+      "src/sandboxMigrations"
     ],
     "src/configureDevelopmentMail": [
       "src/core/db",
@@ -38,6 +39,12 @@
       "src/modules",
       "src/modules/demo",
       "src/modules/employees"
+    ],
+    "src/sandboxMigrations": [
+      "src/core/db",
+      "src/core/sandboxes",
+      "src/modules/modulePackages",
+      "src/modules/optionalModule"
     ],
     "src/modules": [
       "src/core/approvals",

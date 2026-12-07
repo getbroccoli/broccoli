@@ -1,5 +1,7 @@
 import type { Orm, Tx } from "@broccoli/sdk/db";
 
+import type { PackageBudgetRefusal, SandboxBuild } from "../domain";
+
 /** A stored module package as a build names it. */
 export interface CatalogPackage {
   packageId: string;
@@ -17,6 +19,12 @@ export interface ModulePackageCatalog {
   findByDigests(db: Orm | Tx, digests: readonly string[]): Promise<CatalogPackage[]>;
   /** The stored bytes of the package with `digest`, or null when none is stored. */
   readBytes(db: Orm | Tx, digest: string): Promise<Buffer | null>;
+  /** Checks the exact archives and whether the fresh build can use a trusted migration plan. */
+  inspectFreshBuild(
+    db: Orm,
+    build: Pick<SandboxBuild, "packages" | "releaseIdentity">,
+    options?: { migrationPlanSizeLimit?: number; stillCurrent?: () => Promise<boolean> },
+  ): Promise<"DECLARED" | "BROWSABLE" | "SUPERSEDED" | PackageBudgetRefusal>;
   /** The newest packages, one connection's when given, with who uploaded them. */
   listNewest(
     db: Orm | Tx,

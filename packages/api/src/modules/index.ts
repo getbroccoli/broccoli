@@ -8,8 +8,7 @@ import { createAiSettingsService } from "../core/instance";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
-import type { Deployment } from "../core/env";
-import { type BuiltInModuleManifest, type Modules, startOrder } from "../core/moduleManifest";
+import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
 import {
   APPROVAL_TRIGGERING_EVENTS,
   approvalsModule,
@@ -43,6 +42,7 @@ import {
 import { externalAgentsModule } from "./externalAgents";
 import { createImportServices, importsModule } from "./imports";
 import { mcpAgentsModule } from "./mcpAgents";
+import { modulePackageCatalog } from "./modulePackages";
 import {
   checkManualProcesses,
   createManualProcessService,
@@ -52,11 +52,13 @@ import {
   processesModule,
   type TriggeringEventRegistration,
 } from "../core/processes";
-import { createSlack, slackModule, type SlackUrls } from "./slack";
+import { createSlack, slackModule } from "./slack";
 import { sandboxesModule } from "./sandboxes";
 import { systemModule } from "./system";
 import {
+  type BuiltInOptionalDependencies,
   moduleFiles,
+  orderOptionalModules,
   type ModuleParts,
   type OptionalModule,
   type OptionalModuleContribution,
@@ -69,40 +71,20 @@ import {
   taskRecordType,
   tasksModule,
 } from "../core/tasks";
-import type { SandboxReadoutService, SandboxService } from "../core/sandboxes";
 import { collectRegistrations } from "../utils";
+import type { ModuleSettings } from "./moduleSettings";
+
+export type { ModuleSettings } from "./moduleSettings";
 
 export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependencies };
 export type { ResetPart } from "./optionalModule";
 
 const employeeSetup = createEmployeeSetupService();
 
-/** Settings that only some modules need, given by the server's `main.ts`. */
-export interface ModuleSettings {
-  deployment: Deployment;
-  brandLookupUrl: string | null;
-  /** Null in a sandbox, which reaches no integration. */
-  slack: SlackUrls | null;
-  /** OpenRouter's API, and `OPENROUTER_API_KEY` or null. */
-  openRouter: { url: string; key: string | null };
-  /** Null in a sandbox, which makes no AI decisions. */
-  broccoliAiUrl: string | null;
-  /** Resend's API, for an owner who chose to send email with their Resend key. */
-  resendApiUrl: string;
-  /** The modules this build runs, of those it may leave out. */
-  modules: readonly OptionalModule[];
-  /** Live's sandboxes, where it serves a slot: Settings needs them, agent tools and upload the agent slot. */
-  sandboxes?: SandboxService;
-  sandboxReadouts?: SandboxReadoutService;
-  /** Live's release, which Settings shows where live serves no slot. */
-  release: string;
-}
-
 /** Every module of the API, each given only the dependencies it uses. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
-export function createModules(
-  core: ModuleDependencies,
-  {
+export function createModules(core: ModuleDependencies, settings: ModuleSettings): Modules {
+  const {
     deployment,
     brandLookupUrl,
     slack,
@@ -112,9 +94,7 @@ export function createModules(
     modules,
     sandboxes,
     sandboxReadouts,
-    release,
-  }: ModuleSettings,
-): Modules {
+  } = settings;
   // Built once: the Slack module serves it and the import reads Slack through it.
   const slackConnection = createSlack({ ...core, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
@@ -133,7 +113,13 @@ export function createModules(
     processes: { cancelRunOfRecord: (tx, cancel) => processes.cancelRunOfRecord(tx, cancel) },
   });
   // The modules built into the API that an optional module may depend on, by id.
-  const builtIns = { employees, bankHolidays, approvals, tasks, records };
+  const builtIns = {
+    employees,
+    bankHolidays,
+    approvals,
+    tasks,
+    records,
+  } satisfies BuiltInOptionalDependencies;
   // What every optional module gets, beside the exports of the modules it depends on.
   const shared: OptionalModuleDependencies = {
     ...core,
@@ -142,7 +128,7 @@ export function createModules(
     perRequest,
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
-  const ordered = startOrder(modules, Object.keys(shared), Object.keys(builtIns));
+  const ordered = orderOptionalModules(modules);
   const created = new Map<string, OptionalModuleContribution>();
   for (const { definition } of ordered) {
     const providers = definition.dependsOn.flatMap((id) => {
@@ -298,7 +284,7 @@ export function createModules(
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
       sandboxReadouts,
     }),
-    sandboxesModule(deployment.mode === "sandbox" ? null : { service: sandboxes ?? null, release }),
+    sandboxesModule(core, settings, modulePackageCatalog),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
     processesModule({ logger: core.logger, processes, manualProcesses, tasks }),
