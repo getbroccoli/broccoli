@@ -20,7 +20,8 @@ A manual check of a self-hosted setup held by one browser, with the owner accoun
 Name the company and start with just the owner in A ([QA setup](setup.md)): choose "Fresh company" on "How to start" and "Continue". A lands on `/setup` with "Setup Company" and "How to start" done and "Create your account" current; "Company defaults" is not in the list and never comes up.
 
 - [ ] On "How to start", choosing "Fresh company" lists three steps, "Setup Company", "How to start" and "Create your account"; choosing "Demo data" lists only the first two.
-- [ ] "Create account" stays disabled until the first and last name, the email and a password of at least 8 characters are filled in.
+- [ ] "First name" and "Last name" carry no required marker and may be left blank. "Your email" and "Password" each carry a `*`.
+- [ ] "Create account" stays disabled until the email and a password of at least 8 characters are filled in; it no longer waits for either name.
 - [ ] `bad` as the email with an 8-character password shows "Enter a valid email address." after submitting.
 - [ ] "Generate" fills a 20-character password, shows it in clear text and says "Save this password in your password manager."
 - [ ] "Hide" hides it; "Copy" shows "Copied"; typing brings back "Use at least 8 characters."
@@ -28,6 +29,8 @@ Name the company and start with just the owner in A ([QA setup](setup.md)): choo
 ## After setup
 
 - [ ] Submitting `Avery`, `Stone`, `owner@acme-corp.example` and a password ends on Today (`/`) with the app's navigation; the `broccoli_setup` cookie is gone.
+- [ ] On another run, leaving both names blank with `avery.stone@acme-corp.example` ends on Today, and `/people` lists the owner as Avery Stone.
+- [ ] With only a first name, such as `Avery`, the owner's employee still takes both names from the email, so `avery.stone@acme-corp.example` gives Avery Stone.
 - [ ] Time off is on: the owner has an allowance on England and Wales terms, Mon–Fri 7.5 hours a day, on the "20 days plus bank holidays" policy.
 - [ ] `/setup` and `/setup/company` both end on Today.
 - [ ] In B, any path now lands on `/login`; signing in as the owner ends on Today.

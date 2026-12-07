@@ -42,9 +42,9 @@ curl -b cookies -H 'content-type: application/json' "$URL/api/graphql" \
 
 After the company step, setup opens `/setup/start`, titled "How do you want to start?" ([QA: How to start](setup-start.md)).
 
-Choose "Fresh company" and "Continue" to start with the owner alone. Setup approves the empty import and opens `/setup` directly; no "Company defaults" page comes up, and finishing setup turns time off on with its defaults, so the owner starts with an allowance. On managed, the same choice opens `/setup/ready`. Create the owner below with a first and last name. Setup ends on Today (`/`), and the owner is on `/people` as the company's first employee.
+Choose "Fresh company" and "Continue" to start with the owner alone. Setup approves the empty import and opens `/setup` directly; no "Company defaults" page comes up, and finishing setup turns time off on with its defaults, so the owner starts with an allowance. With people already in the import, "Continue" is refused and asks the owner to review the import or remove its sources instead. On managed, the same choice opens `/setup/ready`; choose "Start using Broccoli" there, with no name fields. On self-hosted, create the owner below; the names are optional. Setup ends on Today (`/`), and the owner is on `/people` as the company's first employee.
 
-Choose "Demo data" and "Explore the demo" to look around the demo company instead: setup fills the demo company and signs you in as the demo's owner, without an account; `POST /api/auth/setup/demo` does the same. "Exit demo" in the green banner deletes the demo and takes setup back to the company step.
+Choose "Demo data" and "Explore the demo" to look around the demo company instead: setup fills the demo company and signs you in as the demo's owner, without an account; `POST /api/auth/setup/demo` does the same. "Demo data" is offered only when the import has nobody in it and no file is being read; otherwise its card is dimmed with the reason. "Exit demo" in the green banner deletes the demo and takes setup back to the company step.
 
 For an owner with an account and the demo company, start the demo from a terminal with the cookie jar instead, then create the owner below:
 
@@ -55,7 +55,9 @@ curl -b cookies -H 'content-type: application/json' "$URL/api/graphql" \
 
 ## Create the owner
 
-After an import, the fresh company path or the terminal demo start, the last step opens `/setup`. When the import has no people, as on the fresh company path and after the terminal demo start, the page asks for "First name" and "Last name" above "Your email"; both are required, with at most 100 characters each. Enter a name such as `Avery` and `Abbott`, `owner@example.com` and a password of at least 8 characters, then choose "Create account". This signs you in and ends on Today (`/`); when the import had no people, the owner is also on `/people`.
+After an import, the fresh company path or the terminal demo start, the last step opens `/setup`. When the import has no people, as on the fresh company path and after the terminal demo start, the page asks for "First name" and "Last name" above "Your email". Both names are optional, with at most 100 characters each; "Your email" and "Password" are required and marked with a `*`. Enter an email such as `avery.stone@example.com` and a password of at least 8 characters, with the names blank or filled in, then choose "Create account". This signs you in and ends on Today (`/`); when the import had no people, the owner is also on `/people`.
+
+When both names are blank, or only one is given, the owner's employee takes its names from the owner's user name, else from the email's local part: split on `.`, `_` or `-` and capitalised, with "Owner" as the last name when there is only one part. So `avery.stone@example.com` gives Avery Stone and `avery@example.com` gives Avery Owner.
 
 From a terminal:
 
@@ -64,7 +66,7 @@ curl -c cookies -b cookies -H 'content-type: application/json' -H "origin: $URL"
   -d '{"email":"owner@example.com","password":"correct-horse-battery","ownerName":{"firstName":"Avery","lastName":"Abbott"}}' "$URL/api/auth/setup"
 ```
 
-`ownerName` is required when the import has no people; without it the request answers invalid input.
+`ownerName` is optional. Without it, or with a blank part, the owner's employee takes its names from the owner's user name, else from the email's local part as above.
 
 ## Sign in again
 

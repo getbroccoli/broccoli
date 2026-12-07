@@ -13,7 +13,7 @@ A manual check that the demo company starts from How to start and that Exit demo
 - [ ] You are Oliver Bennett: the profile button shows his photo, name and "CEO", and Tasks shows his demo tasks.
 - [ ] The workspace menu shows "Demo" with "Exit demo", and no "Sign out".
 - [ ] A reload, a new tab and a restart of the stack keep you in the app; none opens setup.
-- [ ] Reading Slack or uploading a file first, then going back to "How to start" and choosing "Demo data", shows only the 40 demo people.
+- [ ] Reading Slack or uploading a file first, then going back to "How to start": "Demo data" is dimmed and cannot be selected, its card reads "Remove the people you added or finish reading the files to use the demo.", and "Import your people" is selected instead.
 
 ## Seeded
 
