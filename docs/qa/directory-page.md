@@ -26,6 +26,12 @@ A manual check of the People page against a development stack.
 - [ ] Typing in the search filters by first name, last name, full name or email, ignoring case, after a short pause; the URL holds `q` and the list goes back to the first page.
 - [ ] A search without matches shows "No people match “…”"; "Clear search" empties the field and the URL.
 
+## Diagram
+
+- [ ] "Diagram" sits beside the search field, before the Department filter, and opens "People · Org chart"; it is there for anyone the People data proves may read people, also when the search or department filter leaves the table empty.
+- [ ] With a search active, the chart ignores it: it reads everyone the caller may read and shows "All people · table search does not apply". A department filter also stays on the table and the chart ignores it.
+- [ ] Closing the chart returns to the same search, department, sort and page. The chart's checks are in [People org chart](people-org-chart.md).
+
 ## Set manager
 
 As an admin with at least three people (outside the demo):
