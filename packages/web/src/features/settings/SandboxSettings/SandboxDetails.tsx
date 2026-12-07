@@ -6,25 +6,26 @@ import { SandboxSettingsDocument, type StoredSandboxQuery } from "@/__generated_
 import { t } from "@/i18n";
 
 import { PanelCloseButton } from "./PanelCloseButton";
+import { type ApprovalReviewStatus, BuildApproval } from "./BuildApproval";
 import { SandboxActions } from "./SandboxActions";
 import { SandboxStateLabel } from "./SandboxStateLabel";
-import { sandboxState } from "./sandboxText";
+import { sameBroccoliImage, sandboxState } from "./sandboxText";
 import { useOpenSandbox } from "./useOpenSandbox";
 import { useSandboxChanges } from "./useSandboxChanges";
-
-/** The start of a package digest, enough to tell builds apart. */
-const DIGEST_SHOWN = 15;
 
 type Props = {
   sandbox: NonNullable<StoredSandboxQuery["storedSandbox"]>;
   onDeleted: () => void;
+  reviewStatus: ApprovalReviewStatus;
+  onRefresh: () => Promise<StoredSandboxQuery["storedSandbox"] | undefined>;
 };
 
 /** The panel's content for a sandbox: its header, build, and the actions its slot and state allow. */
-export function SandboxDetails({ sandbox, onDeleted }: Props) {
+export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: Props) {
   const state = sandboxState(sandbox.run);
-  const liveRelease = useQuery(SandboxSettingsDocument, { fetchPolicy: "cache-first" }).data
-    ?.sandboxes.release;
+  const live = useQuery(SandboxSettingsDocument, { fetchPolicy: "cache-first" }).data?.sandboxes
+    .liveBuild;
+  const image = sandbox.releaseIdentity;
   const { open, opening, error: openError } = useOpenSandbox();
   const changes = useSandboxChanges();
   const creator = sandbox.createdByAgent
@@ -73,11 +74,12 @@ export function SandboxDetails({ sandbox, onDeleted }: Props) {
                 {t("sandboxes.panel.broccoli")}
               </div>
               <div className="mt-1 text-sm font-medium">{sandbox.release}</div>
-              {sandbox.release === liveRelease && (
+              {sameBroccoliImage(sandbox, live) && (
                 <div className="text-[12.5px] text-muted-foreground">
                   {t("sandboxes.panel.sameAsLive")}
                 </div>
               )}
+              {image && <div className="text-xs text-muted-foreground wrap-anywhere">{image}</div>}
             </div>
             {sandbox.packages.map((entry) => (
               <div key={entry.digest} className="rounded-xl border border-border px-4 py-3.5">
@@ -91,12 +93,18 @@ export function SandboxDetails({ sandbox, onDeleted }: Props) {
                   </span>
                 </div>
                 <div className="text-[12.5px] text-muted-foreground [overflow-wrap:anywhere]">
-                  {entry.digest.slice(0, DIGEST_SHOWN)}…
+                  {entry.digest}
                 </div>
               </div>
             ))}
           </div>
         </section>
+        <BuildApproval
+          key={sandbox.id}
+          sandbox={sandbox}
+          reviewStatus={reviewStatus}
+          onRefresh={onRefresh}
+        />
       </div>
       <footer className="flex items-center justify-between gap-2 border-t border-border px-6 py-3">
         <SandboxActions sandbox={sandbox} state={state} changes={changes} onDeleted={onDeleted} />

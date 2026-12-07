@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button, Sheet, SheetContent, SheetTitle, Skeleton } from "@broccoli/web-sdk/ui";
 
 import { StoredSandboxDocument } from "@/__generated__/graphql";
@@ -7,10 +7,6 @@ import { t } from "@/i18n";
 
 import { PanelCloseButton } from "./PanelCloseButton";
 import { SandboxDetails } from "./SandboxDetails";
-import { sandboxState } from "./sandboxText";
-
-/** How often the panel reloads while its sandbox starts. */
-const POLL_MS = 2_000;
 
 type Props = {
   sandboxId: string;
@@ -19,17 +15,37 @@ type Props = {
 
 /** One sandbox over the list: its build, and Open and Stop while it runs. */
 export function SandboxPanel({ sandboxId, onClose }: Props) {
-  const { data, error, loading, refetch, startPolling, stopPolling } = useQuery(
-    StoredSandboxDocument,
-    { variables: { id: sandboxId }, fetchPolicy: "cache-and-network" },
-  );
+  const { data, error, loading, refetch } = useQuery(StoredSandboxDocument, {
+    variables: { id: sandboxId },
+    fetchPolicy: "cache-and-network",
+  });
   const sandbox = data?.storedSandbox;
-  const starting = sandbox ? sandboxState(sandbox.run) === "starting" : false;
+  const imageBound = Boolean(sandbox?.releaseIdentity);
+  const observedRun = useRef<{ id: string; state: string } | null>(null);
+  const runId = sandbox?.run?.id;
+  const runState = sandbox?.run?.state;
+  const needsApproval = Boolean(
+    imageBound &&
+    (runState === "READY" || runState === "ENDED" || runState === "FAILED") &&
+    sandbox?.buildApproval?.runId !== runId,
+  );
   useEffect(() => {
-    if (!starting) return;
-    startPolling(POLL_MS);
-    return stopPolling;
-  }, [starting, startPolling, stopPolling]);
+    if (loading) return;
+    const previous = observedRun.current;
+    observedRun.current = runId && runState ? { id: runId, state: runState } : null;
+    const changed = previous && (previous.id !== runId || previous.state !== runState);
+    const reclaimed =
+      previous?.id === runId && previous?.state === "RELEASING" && runState === "READY";
+    if (imageBound && (reclaimed || (needsApproval && changed))) {
+      void refetch().catch(() => {});
+    }
+  }, [imageBound, loading, needsApproval, refetch, runId, runState]);
+
+  const refreshReview = async () => {
+    const result = await refetch();
+    if (result.error) throw new Error("Sandbox review request failed", { cause: result.error });
+    return result.data?.storedSandbox;
+  };
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -39,7 +55,12 @@ export function SandboxPanel({ sandboxId, onClose }: Props) {
         className="max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0"
       >
         {sandbox ? (
-          <SandboxDetails sandbox={sandbox} onDeleted={onClose} />
+          <SandboxDetails
+            sandbox={sandbox}
+            onDeleted={onClose}
+            reviewStatus={loading ? "loading" : error ? "failed" : null}
+            onRefresh={refreshReview}
+          />
         ) : (
           <div className="flex flex-col gap-4 p-6">
             <div className="flex items-center justify-between">

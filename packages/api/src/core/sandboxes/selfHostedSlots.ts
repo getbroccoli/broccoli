@@ -51,6 +51,21 @@ export interface SlotSetup {
   port?: number;
 }
 
+interface SelfHostedSlotOptions {
+  slots: readonly SlotSetup[];
+  /** Live's release, which every new sandbox runs. */
+  release: string;
+  releaseIdentity?: string;
+  /** Runs prepare, the release's own entry, in a process of its own. */
+  prepareCommand: readonly string[];
+  /** Live's configured address, which a run URL needs. */
+  publicUrl?: string;
+  /** Whether a build may name module packages. */
+  admission: CandidateAdmission;
+  /** The stored module packages builds name. */
+  packages: ModulePackageCatalog;
+}
+
 /**
  * Live's slots on a self-hosted install: the sandbox service and jobs, and per slot the control
  * server on its folder's `control.sock`, the browser port piped to its runner's `ingress.sock`, and
@@ -60,23 +75,12 @@ export interface SlotSetup {
 export function selfHostedSlots({
   slots,
   release,
+  releaseIdentity,
   prepareCommand,
   publicUrl,
   admission,
   packages,
-}: {
-  slots: readonly SlotSetup[];
-  /** Live's release, which every new sandbox runs. */
-  release: string;
-  /** Runs prepare, the release's own entry, in a process of its own. */
-  prepareCommand: readonly string[];
-  /** Live's configured address, which a run URL needs. */
-  publicUrl?: string;
-  /** Whether a build may name module packages. */
-  admission: CandidateAdmission;
-  /** The stored module packages builds name. */
-  packages: ModulePackageCatalog;
-}): SandboxSlots {
+}: SelfHostedSlotOptions): SandboxSlots {
   const databases = selfHostedSandboxDatabases();
   const services = new WeakMap<ModuleDependencies, SandboxService>();
   // When each slot's runner last called live; a restart forgets it until the next call.
@@ -87,6 +91,7 @@ export function selfHostedSlots({
       createSandboxService({
         ...core,
         release,
+        releaseIdentity,
         databases,
         prepareLauncher: createProcessPrepareLauncher({ command: prepareCommand }),
         runUrls: Object.fromEntries(slots.map(({ slot, runUrl }) => [slot, runUrl])),
@@ -120,13 +125,23 @@ export function selfHostedSlots({
           "sandboxes.run_ready": async ({ slot }) => {
             await ingresses.get(slot)?.refresh();
           },
+          "sandboxes.run_claimed": async ({ slot }) => {
+            await ingresses.get(slot)?.refresh();
+          },
           "sandboxes.run_ended": ({ slot }) => {
             ingresses.get(slot)?.close();
             return Promise.resolve();
           },
         },
         async listen() {
-          const live = { publicUrl, databases, packages, sandboxes, contacts };
+          const live = {
+            publicUrl,
+            releaseIdentity,
+            databases,
+            packages,
+            sandboxes,
+            contacts,
+          };
           const servers: { close(): Promise<void> }[] = [];
           const close = async () => {
             for (const server of servers) await server.close();
@@ -157,6 +172,7 @@ async function listenSlot(
   { slot, slotFolder, runUrl, port = SLOT_PORTS[slot] }: SlotSetup,
   live: {
     publicUrl?: string;
+    releaseIdentity?: string;
     databases: ReturnType<typeof selfHostedSandboxDatabases>;
     packages: ModulePackageCatalog;
     sandboxes: SandboxService;
@@ -167,6 +183,7 @@ async function listenSlot(
     ...core,
     databases: live.databases,
     packages: live.packages,
+    releaseIdentity: live.releaseIdentity,
     // Startup refuses a run URL without live's address.
     runHosts:
       runUrl === undefined

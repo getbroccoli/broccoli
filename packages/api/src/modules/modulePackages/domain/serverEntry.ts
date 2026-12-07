@@ -7,17 +7,31 @@ import { z } from "zod";
 import type { OptionalModule } from "../../optionalModule";
 import type { PackageManifest } from "./packageManifest";
 
+type ServerEntry = Omit<OptionalModule, "migrations"> & {
+  migrations?: { folder: URL; table: string };
+};
+
 /**
  * The module a package's server entry default-exports, checked for shape only: its code runs
  * later, through the start checks every module passes. Its migrations must lie inside `packageFolder`.
  */
-export function parseServerEntry(exported: unknown, packageFolder: string): OptionalModule {
+export function parseServerEntry(
+  exported: unknown,
+  packageFolder: string,
+  declaredMigrations = false,
+): ServerEntry {
+  if (declaredMigrations) {
+    return {
+      definition: definitionOnly.parse(exported).definition as OptionalModule["definition"],
+    };
+  }
   const parsed = serverEntrySchema.safeParse(exported);
   if (!parsed.success) {
     throw new Error("The server entry does not export a module definition and its migrations.");
   }
   // The shape is checked; what `create` takes and returns, only running it shows.
-  const { definition, migrations } = parsed.data as OptionalModule;
+  const definition = parsed.data.definition as OptionalModule["definition"];
+  const { migrations } = parsed.data;
   if (!migrations) return { definition };
   // A copy, so the folder checked is the folder used even if the package changes its URL later.
   const folder = new URL(migrations.folder.href);
@@ -49,6 +63,7 @@ const serverEntrySchema = z.object({
   }),
   migrations: z.object({ folder: z.instanceof(URL), table: z.string().min(1) }).optional(),
 });
+const definitionOnly = serverEntrySchema.pick({ definition: true });
 
 function isInside(folder: URL, packageFolder: string): boolean {
   if (folder.protocol !== "file:") return false;

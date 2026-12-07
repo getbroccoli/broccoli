@@ -6,10 +6,16 @@ export {
   MODULE_PACKAGES_PATH,
   modulePackageCatalog,
   PACKAGE_TOO_LARGE,
+  prepareClaimedPackageMigrations,
   UploadLinkRefused,
 } from "./app";
 export { modulePackages } from "./db";
-export { MAX_PACKAGE_BYTES, ModulePackageRefused } from "./domain";
+export {
+  encodeMigrationPlan,
+  MAX_PACKAGE_BYTES,
+  ModulePackageRefused,
+  readMigrationPlan,
+} from "./domain";
 
 // Public types.
 export type {

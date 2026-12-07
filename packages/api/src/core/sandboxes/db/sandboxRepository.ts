@@ -3,6 +3,7 @@ import { ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
 import { user } from "../../auth";
 
 import type {
+  MigrationWitness,
   RunMigrations,
   SandboxBuild,
   SandboxEndReason,
@@ -53,6 +54,8 @@ export interface SandboxRepository {
   findLiveRun(sandboxId: string): Promise<StoredSandboxRun | null>;
   saveSecrets(sandboxId: string, secrets: string): Promise<void>;
   setPreparedAt(sandboxId: string, preparedAt: Date): Promise<void>;
+  /** Called while holding the sandbox row lock. */
+  setMigrationWitness(runId: string, witness: MigrationWitness | null): Promise<void>;
   /** Ends the run and clears its credential, unless it has ended; true when it ended now. */
   endRun(
     runId: string,
@@ -68,11 +71,13 @@ export interface SandboxRepository {
     from: readonly SandboxRunState[],
     to: SandboxRunState,
     migrations?: RunMigrations,
+    attestedReleaseIdentity?: string,
   ): Promise<boolean>;
   /** Gives the slot's live RELEASING or READY run a new credential hash; returns it with its sandbox. */
   claimRun(
-    slot: SandboxSlot,
+    runId: string,
     credentialHash: string,
+    options: { exact: boolean; witness?: MigrationWitness },
   ): Promise<{ run: StoredSandboxRun; sandbox: StoredSandbox } | null>;
   /** The live run holding this credential hash, with its sandbox. */
   findByCredential(
@@ -238,10 +243,10 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .returning({ id: sandboxRuns.id });
       return ended.length > 0;
     },
-    async moveRun(runId, from, to, migrations) {
+    async moveRun(runId, from, to, migrations, attestedReleaseIdentity) {
       const moved = await orm()
         .update(sandboxRuns)
-        .set({ state: to, ...(migrations ? { migrations } : {}) })
+        .set({ state: to, migrations, attestedReleaseIdentity })
         .where(
           and(
             eq(sandboxRuns.id, runId),
@@ -252,13 +257,25 @@ export function sandboxRepository(db: Orm | Tx): SandboxRepository {
         .returning({ id: sandboxRuns.id });
       return moved.length > 0;
     },
-    async claimRun(slot, credentialHash) {
+    async setMigrationWitness(runId, witness) {
+      await orm()
+        .update(sandboxRuns)
+        .set({ migrationWitness: witness })
+        .where(and(eq(sandboxRuns.id, runId), isNull(sandboxRuns.endedAt)));
+    },
+    async claimRun(runId, credentialHash, { exact, witness }) {
       const [run] = await orm()
         .update(sandboxRuns)
-        .set({ credentialHash })
+        .set({
+          credentialHash,
+          attestedReleaseIdentity: null,
+          migrationWitness: witness,
+          state: exact ? "RELEASING" : undefined,
+          migrations: exact ? null : undefined,
+        })
         .where(
           and(
-            eq(sandboxRuns.slot, slot),
+            eq(sandboxRuns.id, runId),
             isNull(sandboxRuns.endedAt),
             inArray(sandboxRuns.state, ["RELEASING", "READY"]),
           ),

@@ -2,4 +2,7 @@
 export const codegenMappers = {
   // A mutation namespace holds no data; its field resolves to an empty object.
   SandboxMutations: "Record<PropertyKey, never>",
+  ApprovedSandboxBuild: "./core/sandboxes#ModuleBuild",
+  SandboxBuildContents: "./core/sandboxes#SandboxBuild",
+  SandboxesOverview: "./modules/sandboxes/graphql/resolvers#SandboxesOverviewParent",
 };

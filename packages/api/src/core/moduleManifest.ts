@@ -7,7 +7,7 @@ import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { Tx } from "@broccoli/sdk/db";
 
 import type { AgentSecurityResolver } from "./agentAccess";
-import { CORE_JOURNAL_TABLE, type ModuleJournal, SANDBOX_JOURNAL_TABLE } from "./db";
+import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_TABLE } from "./db";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
 import type { SecurityResolver } from "./security";
@@ -77,14 +77,21 @@ export interface PackageWeb {
   files: readonly string[];
 }
 
+export interface OrderedModule {
+  definition: Pick<ModuleDefinition<never, unknown>, "id" | "sdkRange" | "dependsOn">;
+  migrations?: { table: string };
+}
+
 /**
  * A build's optional modules, each after the modules it depends on; refuses a module whose id is
  * taken, one built for another SDK, one that depends on a module the build does not run, modules
  * in a cycle, and a module whose journal table core or another module uses.
  */
-export function startOrder<
-  Module extends { definition: ModuleDefinition<never, unknown>; migrations?: { table: string } },
->(modules: readonly Module[], sharedKeys: readonly string[], builtInIds: readonly string[]) {
+export function startOrder<Module extends OrderedModule>(
+  modules: readonly Module[],
+  sharedKeys: readonly string[],
+  builtInIds: readonly string[],
+) {
   const byId = new Map<string, Module>();
   for (const module of modules) {
     const { definition } = module;
@@ -150,16 +157,4 @@ function checkJournalTables(
     }
     owners.set(postgresName(migrations.table), `module ${definition.id}`);
   }
-}
-
-/** Postgres keeps an identifier's first 63 bytes, cut at a character, so longer names can collide. */
-const MAX_IDENTIFIER_BYTES = 63;
-
-function postgresName(table: string): string {
-  let name = "";
-  for (const character of table) {
-    if (Buffer.byteLength(name + character) > MAX_IDENTIFIER_BYTES) break;
-    name += character;
-  }
-  return name;
 }

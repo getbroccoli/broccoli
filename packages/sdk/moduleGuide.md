@@ -34,6 +34,8 @@ A module is a workspace package, `packages/module-<name>`, beside the built-in o
 - `dependsOn`: the ids of the modules it needs, not npm packages: optional modules this Broccoli runs, whose `exports` it receives, or the built-in `employees`, `bankHolidays`, `approvals`, `tasks` and `records`, whose handles every module receives anyway.
 - `server` and `web`: the entries' paths inside the package, `server/index.mjs` and `web/index.js`.
 
+For build approval, every package in the sandbox build declares its migrations in the manifest. Use `"migrations": { "formatVersion": 1, "journal": { "root": "drizzle", "table": "__parking_migrations" } }` for a journal. The package includes the journal index and its SQL files. Use `"migrations": { "formatVersion": 1, "journal": null }` when the module has no migrations. Builds containing packages that omit the declaration are eligible for sandbox review only.
+
 Both definitions read their fields from the manifest, so the ids always match.
 
 ## The server entry
@@ -138,7 +140,11 @@ A module with one table of parking spaces, one migration, and a web entry with o
   "webSdk": "^{{webSdkVersion}}",
   "dependsOn": [],
   "server": "server/index.mjs",
-  "web": "web/index.js"
+  "web": "web/index.js",
+  "migrations": {
+    "formatVersion": 1,
+    "journal": { "root": "drizzle", "table": "__parking_migrations" }
+  }
 }
 ```
 

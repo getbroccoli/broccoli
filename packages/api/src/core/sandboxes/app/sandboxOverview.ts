@@ -16,7 +16,12 @@ import {
   slotReadout,
   type StartingData,
 } from "../domain";
-import type { BuildPackageEntry, SandboxBuilds } from "./sandboxBuilds";
+import {
+  type BuildPackageEntry,
+  RUN_IMAGE_CHANGED,
+  runBuildMatchesImage,
+  type SandboxBuilds,
+} from "./sandboxBuilds";
 import type { SandboxPackage, SandboxStatus } from "./sandboxService";
 
 /** The owner's view of sandboxes in Settings: each slot's state and every sandbox the caller may see. */
@@ -59,6 +64,7 @@ export interface SandboxSummary {
   slot: SandboxSlot;
   startingData: StartingData;
   release: string;
+  releaseIdentity?: string;
   packages: BuildPackageEntry[];
   /** The creator's name, or their email when they have none. */
   createdBy: string;
@@ -82,6 +88,7 @@ export interface SlotRunners {
 interface OverviewDependencies {
   orm: Orm;
   release: string;
+  releaseIdentity?: string;
   clock: () => Date;
   builds: SandboxBuilds;
   runners: SlotRunners;
@@ -133,39 +140,54 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
 
 /** Each sandbox's status: its build's packages and its live, else latest, run. */
 export async function statusesOf(
-  { orm, builds }: { orm: Orm; builds: SandboxBuilds },
+  {
+    orm,
+    builds,
+    releaseIdentity,
+  }: Pick<OverviewDependencies, "orm" | "builds" | "releaseIdentity">,
   shown: readonly StoredSandbox[],
 ): Promise<SandboxStatus[]> {
-  const runs = await sandboxRepository(orm).findCurrentRuns(shown.map(({ id }) => id));
-  const entries = await builds.entriesOf(orm, [
-    ...new Set(shown.flatMap(({ build }) => build.packages)),
-  ]);
-  return shown.map((sandbox) => {
-    const run = runs.find(({ sandboxId }) => sandboxId === sandbox.id);
-    return {
-      sandboxId: sandbox.id,
-      name: sandbox.name,
-      lastUsedAt: sandbox.lastUsedAt,
-      build: {
-        release: sandbox.build.release,
-        packages: sandbox.build.packages.map((digest) =>
-          entries.find((entry) => entry.digest === digest)!,
-        ),
-      },
-      buildDigest: sandbox.buildDigest,
-      run: run
-        ? {
-            runId: run.id,
-            state: run.state,
-            endReason: run.endReason,
-            startedAt: run.startedAt,
-            endedAt: run.endedAt,
-            migrations: run.migrations,
-            guidance: guidanceOf(run.migrations),
-          }
-        : null,
-    };
+  const runs = new Map(
+    (await sandboxRepository(orm).findCurrentRuns(shown.map(({ id }) => id))).map((run) => [
+      run.sandboxId,
+      run,
+    ]),
+  );
+  const selected = shown.map((sandbox) => {
+    const run = runs.get(sandbox.id);
+    return { sandbox, run, build: run?.build ?? sandbox.build };
   });
+  const entries = await builds.entriesOf(orm, [
+    ...new Set(selected.flatMap(({ build }) => build.packages)),
+  ]);
+  return selected.map(({ sandbox, run, build }) => ({
+    sandboxId: sandbox.id,
+    name: sandbox.name,
+    lastUsedAt: sandbox.lastUsedAt,
+    build: {
+      release: build.release,
+      releaseIdentity: build.releaseIdentity,
+      packages: build.packages.map((digest) => entries.find((entry) => entry.digest === digest)!),
+    },
+    buildDigest: run?.buildDigest ?? sandbox.buildDigest,
+    run: run
+      ? {
+          runId: run.id,
+          state: run.state,
+          endReason: run.endReason,
+          startedAt: run.startedAt,
+          endedAt: run.endedAt,
+          migrations:
+            run.migrations?.migrationPlanTooLarge || run.migrations?.packageArchivesTooLarge
+              ? { releaseStep: run.migrations.releaseStep }
+              : run.migrations,
+          guidance:
+            run.state === "READY" && !runBuildMatchesImage(build, releaseIdentity)
+              ? RUN_IMAGE_CHANGED
+              : guidanceOf(run.migrations),
+        }
+      : null,
+  }));
 }
 
 async function summariesOf(
@@ -185,6 +207,7 @@ async function summariesOf(
       slot: sandbox.slot,
       startingData: sandbox.startingData,
       release: build.release,
+      releaseIdentity: build.releaseIdentity,
       packages: build.packages,
       createdBy: personName(creator),
       createdByAgent: sandbox.slot === "AGENT",

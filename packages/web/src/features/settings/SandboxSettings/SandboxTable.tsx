@@ -8,6 +8,7 @@ import { SandboxStateLabel } from "./SandboxStateLabel";
 import {
   buildText,
   lastUsedText,
+  sameBroccoliImage,
   type SandboxAction,
   sandboxActions,
   sandboxState,
@@ -78,7 +79,11 @@ export function SandboxTable({ overview }: Props) {
                         {sandbox.name}
                       </Link>
                       <div className="text-muted-foreground">
-                        {buildText(sandbox.release, sandbox.packages, overview.release)}
+                        {buildText(
+                          sandbox.release,
+                          sandbox.packages,
+                          sameBroccoliImage(sandbox, overview.liveBuild),
+                        )}
                       </div>
                     </th>
                     <td className="px-4 py-3">

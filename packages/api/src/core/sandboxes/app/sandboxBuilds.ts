@@ -4,6 +4,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { SandboxBuild, SandboxSlot } from "../domain";
 import type { CandidateAdmission, ModulePackageCatalog } from "../ports";
+import { liveBuildOf, type BuildBaseline, type LiveImage, matchesBaseline } from "./buildBaseline";
 
 /** A module package of a build, as live stored it. */
 export interface BuildPackageEntry {
@@ -19,31 +20,51 @@ export interface SandboxBuilds {
    * builds only with packages its own connection uploaded.
    */
   resolve(
+    tx: Tx,
     ctx: SecurityContext,
     slot: SandboxSlot,
     packageIds: readonly string[],
-  ): Promise<SandboxBuild>;
-  /** The build once the slot may run it: only a build with packages asks the admission seam. */
-  admitted(slot: SandboxSlot, build: SandboxBuild): Promise<SandboxBuild>;
+  ): Promise<SelectedBuild>;
+  /** Reuses the stored packages and retains their baseline only if it still matches live. */
+  stored(
+    slot: SandboxSlot,
+    build: SandboxBuild,
+    tested: BuildBaseline | undefined,
+  ): Promise<SelectedBuild>;
   /** The packages of these digests in their order, named from live's stored rows. */
   entriesOf(db: Orm | Tx, digests: readonly string[]): Promise<BuildPackageEntry[]>;
 }
 
+export interface SelectedBuild {
+  build: SandboxBuild;
+  baseline: BuildBaseline;
+}
+
+export const RUN_IMAGE_CHANGED = "Broccoli has changed. Start the sandbox again.";
+
+/** Image-bound runs must match live, and a packaged live cannot adopt an unbound package run. */
+export function runBuildMatchesImage(build: SandboxBuild, liveIdentity: string | undefined) {
+  return (
+    build.releaseIdentity === liveIdentity ||
+    (build.releaseIdentity === undefined && build.packages.length === 0)
+  );
+}
+
 export function createSandboxBuilds({
-  orm,
   release,
+  releaseIdentity,
   admission,
   packages,
 }: {
-  orm: Orm;
-  release: string;
   admission: CandidateAdmission;
   packages: ModulePackageCatalog;
-}): SandboxBuilds {
+} & LiveImage): SandboxBuilds {
+  const image = { release, releaseIdentity };
+  const live = liveBuildOf(image);
   const builds: SandboxBuilds = {
-    async resolve(ctx, slot, packageIds) {
+    async resolve(tx, ctx, slot, packageIds) {
       const ids = [...new Set(packageIds)];
-      const usable = (await packages.findByIds(orm, ids)).filter(
+      const usable = (await packages.findByIds(tx, ids)).filter(
         ({ viaAgentConnection }) =>
           !ctx.agentConnection || viaAgentConnection === ctx.agentConnection.id,
       );
@@ -57,19 +78,34 @@ export function createSandboxBuilds({
       const sorted = usable.sort((a, b) =>
         a.module < b.module ? -1 : a.module > b.module ? 1 : 0,
       );
-      return builds.admitted(slot, { release, packages: sorted.map(({ digest }) => digest) });
+      if (sorted.length > 0) await admission.requireAdmitted(slot);
+      return {
+        build: { ...image, packages: sorted.map(({ digest }) => digest) },
+        baseline: live.baseline,
+      };
     },
 
-    async admitted(slot, build) {
+    async stored(slot, build, tested) {
       if (build.packages.length > 0) await admission.requireAdmitted(slot);
-      return build;
+      const baseline =
+        tested && matchesBaseline(tested, live.baseline)
+          ? live.baseline
+          : {
+              baseReleasedBuildId: null,
+              baseBuildDigest: null,
+            };
+      const selected =
+        releaseIdentity === undefined ? build : { ...image, packages: build.packages };
+      return { build: selected, baseline };
     },
 
     async entriesOf(db, digests) {
       const rows = await packages.findByDigests(db, digests);
       return digests.map((digest) => {
-        // Package rows are never deleted, so every digest a build names has one.
-        const { module, version } = rows.find((each) => each.digest === digest)!;
+        const row = rows.find((each) => each.digest === digest);
+        if (!row)
+          throw new ApplicationError("UNAVAILABLE", "A module package in this build is missing.");
+        const { module, version } = row;
         return { module, version, digest };
       });
     },

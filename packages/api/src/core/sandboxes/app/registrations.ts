@@ -6,6 +6,8 @@ declare module "@broccoli/sdk/events" {
   interface DomainEvents {
     /** Live recorded the run's child as ready; the slot's browser port opens. */
     "sandboxes.run_ready": { runId: string; slot: SandboxSlot };
+    /** A fresh exact claim waits for its own Ready report before the slot opens again. */
+    "sandboxes.run_claimed": { runId: string; slot: SandboxSlot };
     /** The run ended; the slot's browser port closes its connections. */
     "sandboxes.run_ended": { runId: string; slot: SandboxSlot };
   }

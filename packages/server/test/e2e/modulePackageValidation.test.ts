@@ -35,7 +35,7 @@ test.for(["non-gzip", "checksum", "missing web", "SDK range", "web SDK range", "
     }
     if (kind === "missing web") {
       body = Buffer.from(archiveWithManifest(bytes, env.dataDir, { web: undefined }));
-      error = invalid + "its manifest is invalid.";
+      error = invalid + "its manifest or declared migration files are invalid.";
     }
     if (kind === "SDK range" || kind === "web SDK range") {
       const web = kind === "web SDK range";

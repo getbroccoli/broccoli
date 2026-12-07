@@ -35,18 +35,9 @@ export function runOrigin(
   return runUrl === undefined ? slotOrigin(liveOrigin, run.slot) : runHostOrigin(runUrl, run.id);
 }
 
-/** "sha256:" and the hex SHA-256 of the build's canonical JSON, keys sorted. */
-export function buildDigest(build: SandboxBuild): string {
-  return `sha256:${createHash("sha256").update(canonicalJson(build)).digest("hex")}`;
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(canonicalJson).join(",")}]`;
-  }
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
+/** SHA-256 of the ordered digests and packaged identity, or the legacy release label. */
+export function buildDigest({ packages, release, releaseIdentity }: SandboxBuild): string {
+  const canonical =
+    releaseIdentity === undefined ? { packages, release } : { packages, releaseIdentity };
+  return `sha256:${createHash("sha256").update(JSON.stringify(canonical)).digest("hex")}`;
 }

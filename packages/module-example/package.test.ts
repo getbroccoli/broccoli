@@ -47,6 +47,10 @@ it("names Example, its SDK ranges, dependencies and entries in the packed manife
     dependsOn: [],
     server: "server/index.mjs",
     web: "web/index.js",
+    migrations: {
+      formatVersion: 1,
+      journal: { root: "drizzle", table: "__example_migrations" },
+    },
   });
 });
 

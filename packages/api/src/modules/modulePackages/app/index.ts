@@ -1,6 +1,6 @@
 // Public values.
 export { modulePackageCatalog } from "./modulePackageCatalog";
-export { createModulePackageLoader } from "./modulePackageLoader";
+export { createModulePackageLoader, prepareClaimedPackageMigrations } from "./modulePackageLoader";
 export { loadSandboxPackages } from "./sandboxPackages";
 export {
   createModulePackageService,

@@ -1,5 +1,5 @@
 {
-  "id": "e00c2288-ba49-4da5-ad61-838de66aa1d9",
+  "id": "336a26f2-642a-4e85-8f35-44917ec80fde",
   "prevId": "9c9db5ce-1d4c-4a34-bbff-3985a2d42a0c",
   "version": "7",
   "dialect": "postgresql",
@@ -2709,6 +2709,113 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.module_builds": {
+      "name": "module_builds",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "build": {
+          "name": "build",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "build_digest": {
+          "name": "build_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tested_in_run": {
+          "name": "tested_in_run",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sandbox_name": {
+          "name": "sandbox_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starting_data": {
+          "name": "starting_data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_by_agent": {
+          "name": "started_by_agent",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_released_build_id": {
+          "name": "base_released_build_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "base_build_digest": {
+          "name": "base_build_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "module_builds_approved_order": {
+          "name": "module_builds_approved_order",
+          "columns": [
+            {
+              "expression": "approved_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "module_builds_tested_in_run_unique": {
+          "name": "module_builds_tested_in_run_unique",
+          "nullsNotDistinct": false,
+          "columns": ["tested_in_run"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.sandboxes": {
       "name": "sandboxes",
       "schema": "",
@@ -2837,6 +2944,30 @@
           "primaryKey": false,
           "notNull": true
         },
+        "base_released_build_id": {
+          "name": "base_released_build_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "base_build_digest": {
+          "name": "base_build_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attested_release_identity": {
+          "name": "attested_release_identity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "migration_witness": {
+          "name": "migration_witness",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -2940,108 +3071,6 @@
           "value": "num_nonnulls(\"sandbox_runs\".\"ended_at\", \"sandbox_runs\".\"end_reason\") in (0, 2)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.permission_profiles": {
-      "name": "permission_profiles",
-      "schema": "",
-      "columns": {
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "built_in": {
-          "name": "built_in",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "added": {
-          "name": "added",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "removed": {
-          "name": "removed",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "operations_added": {
-          "name": "operations_added",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "operations_removed": {
-          "name": "operations_removed",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "permission_profiles_label_unique": {
-          "name": "permission_profiles_label_unique",
-          "columns": [
-            {
-              "expression": "lower(\"label\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.user_permission_profiles": {

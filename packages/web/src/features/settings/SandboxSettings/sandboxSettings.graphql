@@ -1,6 +1,10 @@
 query SandboxSettings {
   sandboxes {
     release
+    liveBuild {
+      release
+      releaseIdentity
+    }
     slots {
       slot
       url
@@ -12,6 +16,7 @@ query SandboxSettings {
       slot
       startingData
       release
+      releaseIdentity
       packages {
         module
         version
@@ -30,8 +35,25 @@ query SandboxSettings {
       id
       module
       version
+      digest
       submittedAt
       submittedBy
+    }
+  }
+}
+
+query SandboxApprovals($after: String) {
+  sandboxes {
+    approvedBuilds(first: 20, after: $after) {
+      edges {
+        node {
+          ...ApprovedSandboxBuild @unmask
+        }
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
     }
   }
 }
@@ -43,6 +65,7 @@ query StoredSandbox($id: ID!) {
     slot
     startingData
     release
+    releaseIdentity
     packages {
       module
       version
@@ -56,6 +79,56 @@ query StoredSandbox($id: ID!) {
       state
       endReason
     }
+    buildApproval {
+      runId
+      buildDigest
+      build {
+        ...SandboxBuildContents @unmask
+      }
+      startedByAgent
+      refusal
+      approval {
+        id
+      }
+    }
+  }
+}
+
+fragment SandboxBuildContents on SandboxBuildContents {
+  release
+  releaseIdentity
+  packages {
+    module
+    version
+    digest
+  }
+}
+
+fragment ApprovedSandboxBuild on ApprovedSandboxBuild {
+  id
+  build {
+    ...SandboxBuildContents @unmask
+  }
+  sandboxName
+  approvedBy
+  approvedAt
+}
+
+mutation ApproveSandboxBuild($input: SandboxBuildApproveInput!) {
+  sandboxes {
+    approveBuild(input: $input) {
+      approvedSandboxBuild {
+        ...ApprovedSandboxBuild @unmask
+        testedInRun
+        buildDigest
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
   }
 }
 
@@ -65,6 +138,8 @@ mutation CreateSandbox($input: CreateSandboxInput!) {
       sandbox {
         id
         lastUsedAt
+        release
+        releaseIdentity
         packages {
           module
           version
@@ -92,6 +167,8 @@ mutation RestartSandbox($input: RestartSandboxInput!) {
       sandbox {
         id
         lastUsedAt
+        release
+        releaseIdentity
         packages {
           module
           version
@@ -119,6 +196,8 @@ mutation ResetSandbox($id: ID!) {
       sandbox {
         id
         lastUsedAt
+        release
+        releaseIdentity
         packages {
           module
           version

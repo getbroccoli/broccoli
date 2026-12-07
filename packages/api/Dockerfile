@@ -1,8 +1,14 @@
 # The Broccoli image: the server with the API, the built web app and the migrations.
 # Build from the repository root: docker build -f packages/api/Dockerfile .
 
+ARG BROCCOLI_RUNTIME_BASE=node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+
 FROM node:24.21.0-bookworm AS build
+ARG TARGETARCH
 WORKDIR /repo
+# Application changes leave the checksum-pinned tool download cache intact.
+COPY packages/api/image/fetchPostgresTools.sh /tmp/fetchPostgresTools.sh
+RUN sh /tmp/fetchPostgresTools.sh "$TARGETARCH" /out/postgres-tools
 # Corepack installs the pnpm version pinned in package.json. `deploy --legacy`
 # copies the server's workspace dependencies, such as the API and the SDK, with their build.
 RUN corepack enable
@@ -12,12 +18,28 @@ RUN pnpm install --frozen-lockfile \
   && pnpm build \
   && pnpm --filter @broccoli/server deploy --legacy --prod /out/server \
   && ln -s ../node_modules/@broccoli/api/dist/externalAgentCode.js /out/server/dist/externalAgentCode.js
+# The deploy's self alias points back to the build checkout, which is absent in the runtime image.
+RUN unlink /out/server/node_modules/.pnpm/node_modules/@broccoli/server
 
-FROM node:24.21.0-bookworm-slim
+FROM ${BROCCOLI_RUNTIME_BASE}
+ARG BROCCOLI_RUNTIME_BASE
+ARG TARGETPLATFORM
 ENV NODE_ENV=production PORT=3000 WEB_DIR=/app/web
 WORKDIR /app/server
+RUN --mount=type=bind,from=build,source=/out/postgres-tools,target=/tmp/postgres-tools \
+  --mount=type=bind,from=build,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/packaging-cas.pem \
+  --mount=type=bind,source=packages/api/image/bookworm.sources,target=/tmp/bookworm.sources \
+  apt-get -o Dir::Etc::sourcelist=/tmp/bookworm.sources -o Dir::Etc::sourceparts=- \
+    -o Acquire::https::CaInfo=/tmp/packaging-cas.pem update \
+  && apt-get -o Dir::Etc::sourcelist=/tmp/bookworm.sources -o Dir::Etc::sourceparts=- \
+    -o Acquire::https::CaInfo=/tmp/packaging-cas.pem install -y --no-install-recommends \
+    /tmp/postgres-tools/*.deb libzstd1=1.5.4+dfsg2-5+deb12u1 zlib1g=1:1.2.13.dfsg-1+deb12u1 \
+  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/server ./
 COPY --from=build /repo/packages/web/dist /app/web
+RUN --mount=type=bind,source=packages/api/image/releaseIdentity.mjs,target=/tmp/releaseIdentity.mjs \
+  node /tmp/releaseIdentity.mjs "$TARGETPLATFORM" "$BROCCOLI_RUNTIME_BASE" \
+    "$(dpkg-query -W -f='${Package}=${Version}\n' postgresql-client-18 libpq5 postgresql-client-common libzstd1 zlib1g)"
 # A new named volume copies this folder's owner, so the app can write its secrets.
 RUN mkdir /data && chown node:node /data
 # Each slot's sockets: live (group node) and the slot's runner (root) meet here; a sandbox's uid can't.

@@ -22,4 +22,5 @@ export interface ModuleSettings {
   sandboxReadouts?: SandboxReadoutService;
   /** Live's release, which Settings shows where live serves no slot. */
   release: string;
+  releaseIdentity?: string;
 }

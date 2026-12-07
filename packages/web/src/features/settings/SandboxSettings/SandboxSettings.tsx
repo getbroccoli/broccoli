@@ -6,6 +6,7 @@ import { Button, Skeleton } from "@broccoli/web-sdk/ui";
 import { SandboxSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
+import { ApprovedBuilds } from "./ApprovedBuilds";
 import { BoldPart } from "./BoldPart";
 import { NewSandboxDialog } from "./NewSandboxDialog";
 import { SandboxTable } from "./SandboxTable";
@@ -54,6 +55,7 @@ export function SandboxSettings() {
           {t("sandboxes.new")}
         </Button>
       </div>
+      <ApprovedBuilds />
       {overview ? (
         <SandboxTable overview={overview} />
       ) : error ? (

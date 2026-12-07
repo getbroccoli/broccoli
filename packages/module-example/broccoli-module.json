@@ -5,5 +5,9 @@
   "webSdk": "^0.1.4",
   "dependsOn": [],
   "server": "server/index.mjs",
-  "web": "web/index.js"
+  "web": "web/index.js",
+  "migrations": {
+    "formatVersion": 1,
+    "journal": { "root": "drizzle", "table": "__example_migrations" }
+  }
 }

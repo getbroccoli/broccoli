@@ -4,18 +4,21 @@ export {
   SANDBOX_END_REASONS,
   SANDBOX_ROLE_CONNECTION_LIMIT,
   SANDBOX_RUN_FAILURES,
+  SandboxMigrationProofFailed,
+  SandboxRunnerImageMismatch,
   SANDBOX_RUN_STATES,
   SANDBOX_SLOT_READOUTS,
   STARTING_DATA,
 } from "./sandboxValues";
 export { RUNNER_CONTACT_WITHIN_MS, slotReadout } from "./slotReadout";
+export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
 export {
   requireSandboxAction,
   requireSandboxCaller,
   SANDBOX_ACTIONS,
   SANDBOX_NOT_FOUND,
 } from "./sandboxAuthority";
-export { guidanceOf, reportedMigrations } from "./runMigrations";
+export { guidanceOf, PACKAGE_BUDGET_GUIDANCE, reportedMigrations } from "./runMigrations";
 export { SandboxSlotBusy } from "./sandboxSlotBusy";
 export {
   admitRequest,
@@ -111,4 +114,10 @@ export type { SandboxTicket } from "./sandboxTicket";
 export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
 export type { SandboxSlot, SitePolicy } from "../../sandboxSites";
 export type { SandboxAction, SandboxOwnership } from "./sandboxAuthority";
-export type { ReportedMigrations, RunMigrations } from "./runMigrations";
+export type { PackageBudgetRefusal, ReportedMigrations, RunMigrations } from "./runMigrations";
+export {
+  migrationLaunchGeneration,
+  migrationReceipt,
+  MIGRATION_WITNESS_TTL_MS,
+} from "./migrationWitness";
+export type { MigrationClaim, MigrationReceipt, MigrationWitness } from "./migrationWitness";

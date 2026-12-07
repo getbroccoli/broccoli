@@ -5,10 +5,17 @@ import type { Logger } from "@broccoli/sdk";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
 import type { SlotControlService } from "../app";
-import { reportedMigrations, SANDBOX_RUN_FAILURES, type SandboxSlot } from "../domain";
+import {
+  migrationReceipt,
+  RELEASE_IDENTITY,
+  reportedMigrations,
+  SANDBOX_RUN_FAILURES,
+  SandboxRunnerImageMismatch,
+  type SandboxSlot,
+} from "../domain";
 import type { ControlTransport } from "./controlTransport";
 
-/** Control requests carry no body but the state report; anything longer is refused unread. */
+/** A claim can carry the runner's image identity. */
 const MAX_BODY_BYTES = 1024;
 /** A state report with up to 32 journal counts. */
 const MAX_STATE_REPORT_BYTES = 4096;
@@ -16,8 +23,9 @@ const STATE_ROUTE = "POST /v1/run/state";
 /** A package of the run's build, by its exact digest; any other path under it is unknown. */
 const PACKAGE_PATH = /^\/v1\/run\/packages\/(sha256:[0-9a-f]{64})$/;
 
+const claimReport = z.object({ releaseIdentity: z.string().regex(RELEASE_IDENTITY).optional() });
 const stateReport = z.discriminatedUnion("state", [
-  reportedMigrations.extend({ state: z.literal("READY") }),
+  reportedMigrations.extend({ ...claimReport.shape, state: z.literal("READY") }),
   reportedMigrations.extend({ state: z.literal("FAILED"), failure: z.enum(SANDBOX_RUN_FAILURES) }),
 ]);
 
@@ -25,6 +33,17 @@ const stateReport = z.discriminatedUnion("state", [
 class Unauthorized extends Error {}
 class BadRequest extends Error {}
 class NotFound extends Error {}
+
+interface SlotControlOptions {
+  transport: ControlTransport;
+  control: SlotControlService;
+  /** The slot whose runs a claim here takes. */
+  slot: SandboxSlot;
+  readSlotCredential: () => Promise<string | null>;
+  /** Called for every request it answers with success, so live knows the slot's runner calls. */
+  onContact?: () => void;
+  logger?: Logger;
+}
 
 /**
  * Live's control server with only the /v1 routes, never the main app. Reads the slot credential at
@@ -37,16 +56,7 @@ export async function startSlotControl({
   readSlotCredential,
   onContact,
   logger,
-}: {
-  transport: ControlTransport;
-  control: SlotControlService;
-  /** The slot whose runs a claim here takes. */
-  slot: SandboxSlot;
-  readSlotCredential: () => Promise<string | null>;
-  /** Called for every request it answers with success, so live knows the slot's runner calls. */
-  onContact?: () => void;
-  logger?: Logger;
-}): Promise<{ close(): Promise<void> }> {
+}: SlotControlOptions): Promise<{ close(): Promise<void> }> {
   const system = PrincipalSecurityContext.system();
   const known = <T>(value: T | null | false): T => {
     if (!value) throw new Unauthorized();
@@ -54,14 +64,22 @@ export async function startSlotControl({
   };
 
   const routes: Record<string, (request: IncomingMessage, body: Buffer) => Promise<unknown>> = {
-    "POST /v1/claim": async (request) => {
+    "POST /v1/claim": async (request, body) => {
       const expected = await readSlotCredential();
       const given = bearerOf(request);
       if (!expected || !given || !sameSecret(given, expected)) throw new Unauthorized();
-      return { run: await control.claim(system, slot) };
+      const evidence = claimReport.safeParse(body.length === 0 ? {} : parseJson(body));
+      if (!evidence.success) throw new BadRequest();
+      return { run: await control.claim(system, slot, evidence.data.releaseIdentity) };
     },
     "GET /v1/run/secrets": async (request) =>
       known(await control.readRunSecrets(system, runCredential(request))),
+    "POST /v1/run/migration-witness": async (request, body) => {
+      const receipt = migrationReceipt.safeParse(parseJson(body));
+      if (!receipt.success) throw new BadRequest();
+      known(await control.acknowledgeMigration(system, runCredential(request), receipt.data));
+      return {};
+    },
     [STATE_ROUTE]: async (request, body) => {
       const credential = runCredential(request);
       const report = stateReport.safeParse(parseJson(body));
@@ -93,6 +111,8 @@ export async function startSlotControl({
           if (error instanceof Unauthorized) return reply(response, 401, {});
           if (error instanceof BadRequest) return reply(response, 400, {});
           if (error instanceof NotFound) return reply(response, 404, {});
+          if (route === "POST /v1/claim" && error instanceof SandboxRunnerImageMismatch)
+            return reply(response, 409, {});
           logger?.error({ route, err: (error as Error).name }, "Sandbox control route failed");
           reply(response, 500, {});
         },
