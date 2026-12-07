@@ -11,7 +11,13 @@ import {
 import { applicationErrorOf } from "@/apollo";
 import { t } from "@/i18n";
 
-import { buildText, isReadyRelease, selectReleaseAttempt } from "./sandboxText";
+import {
+  buildText,
+  releaseReadinessAction,
+  selectReleaseAttempt,
+  shouldPollReleaseStatus,
+  watchReleaseAttempt,
+} from "./sandboxText";
 
 const POLL_MS = 2_000;
 const DISCOVERY_MS = 30_000;
@@ -29,17 +35,32 @@ export function useSandboxRelease(
   latest: SandboxBuildReleaseAttemptFragment | null | undefined,
   refreshApprovals: () => Promise<unknown>,
 ) {
-  const { submitted, clearSubmission, ...request } = useReleaseRequest();
-  const { matched, ...status } = useReleaseReadback(latest, submitted);
-  useReleaseCompletion(matched, submitted?.awaitingRestart !== false, () =>
-    refreshApprovals().then(clearSubmission),
-  );
-  return { ...status, ...request, busy: status.busy || request.requestPending };
+  const { submitted, clearSubmission, pinSubmission, ...request } = useReleaseRequest();
+  const [observation, setObservation] = useState({
+    id: null as string | null,
+    attempt: null as SandboxBuildReleaseAttemptFragment | null,
+  });
+  const observer = observation.attempt;
+  if (!submitted && !observer && isPending(latest) && latest.id !== observation.id) {
+    setObservation({ id: latest.id, attempt: latest });
+  }
+  const { matched, ...status } = useReleaseReadback(latest, submitted, observer);
+  if (submitted?.attemptId === null && matched) pinSubmission(matched.id);
+  const refresh = async () => {
+    await refreshApprovals();
+    if (matched && !isPending(matched)) {
+      clearSubmission();
+      setObservation((current) =>
+        current.attempt === observer ? { ...current, attempt: null } : current,
+      );
+    }
+  };
+  useReleaseCompletion(matched, submitted?.awaitingRestart !== false, refresh);
+  return { ...status, ...request, refresh, busy: status.busy || request.requestPending };
 }
 
 function useReleaseRequest() {
   const [submitted, setSubmitted] = useState<Submission | null>(null);
-  const [authorityRefused, setAuthorityRefused] = useState(false);
   const [release, mutation] = usePayloadMutation(ReleaseSandboxBuildDocument);
 
   const confirm = async ({
@@ -48,7 +69,6 @@ function useReleaseRequest() {
     build,
     sandbox,
   }: Pick<Submission, "approvedBuildId" | "previousAttemptId" | "build" | "sandbox">) => {
-    setAuthorityRefused(false);
     try {
       const result = await release({ variables: { input: { approvedBuildId } } });
       const attempt = result?.attempt;
@@ -63,11 +83,7 @@ function useReleaseRequest() {
       return true;
     } catch (error) {
       if (error instanceof PayloadFailure) return false;
-      const code = applicationErrorOf(error)?.code;
-      if (code === "FORBIDDEN" || code === "UNAUTHENTICATED") {
-        setAuthorityRefused(true);
-        return false;
-      }
+      if (isAuthorityRefusal(error)) return false;
       setSubmitted({
         approvedBuildId,
         attemptId: null,
@@ -85,24 +101,33 @@ function useReleaseRequest() {
     clearSubmission: () => {
       setSubmitted((current) => (current === submitted ? null : current));
     },
+    pinSubmission: (attemptId: string) => {
+      setSubmitted((current) =>
+        current === submitted && current
+          ? { ...current, attemptId, previousAttemptId: null }
+          : current,
+      );
+    },
     requestPending: mutation.loading,
-    refusal: authorityRefused
+    refusal: isAuthorityRefusal(mutation.error)
       ? t("sandboxes.releaseRequest.ownerOnly")
       : mutation.payloadError?.message,
-    reset() {
-      setAuthorityRefused(false);
-      mutation.reset();
-    },
+    reset: mutation.reset,
     confirm,
   };
+}
+
+function isAuthorityRefusal(error: unknown) {
+  const code = applicationErrorOf(error)?.code;
+  return code === "FORBIDDEN" || code === "UNAUTHENTICATED";
 }
 
 function useReleaseReadback(
   latest: SandboxBuildReleaseAttemptFragment | null | undefined,
   submitted: Submission | null,
+  observer: SandboxBuildReleaseAttemptFragment | null,
 ) {
-  const approvedBuildId =
-    submitted?.approvedBuildId ?? (isPending(latest) ? latest.approval.id : null);
+  const approvedBuildId = submitted?.approvedBuildId ?? observer?.approval.id ?? null;
   const status = useQuery(
     SandboxReleaseStatusDocument,
     approvedBuildId === null
@@ -116,36 +141,37 @@ function useReleaseReadback(
     (!readback?.releaseAttempt || readback.releaseAttempt.approval.id === approvedBuildId)
       ? readback
       : undefined;
-  const observed = exact?.releaseAttempt;
-  const { attempt: matched, superseded } = selectReleaseAttempt(observed, submitted);
-  const latestMatches = latest?.approval.id === approvedBuildId;
-  const useLatest = (!exact || !latestMatches) && (!submitted || latestMatches);
-  const attempt = observed ?? (useLatest ? latest : null);
-  const checking = submitted !== null && !exact;
-  const statusMissing = submitted !== null && Boolean(exact) && !matched && !superseded;
-  const pending =
-    isPending(attempt) || (latest?.approval.id !== approvedBuildId && isPending(latest));
-  const discover = useReleaseDiscovery(submitted);
+  const { attempt: matched, superseded } =
+    submitted || !observer
+      ? selectReleaseAttempt(exact?.releaseAttempt, submitted)
+      : watchReleaseAttempt(observer, exact?.releaseAttempt);
+  const known = submitted
+    ? submitted.attemptId !== null && submitted.awaitingRestart
+    : Boolean(observer);
+  const checking = approvedBuildId !== null && !exact;
+  const statusMissing = approvedBuildId !== null && Boolean(exact) && !matched && !superseded;
+  const pending = isPending(matched) || (known && !matched && !superseded);
+  const discovering = useReleaseDiscovery(submitted?.attemptId === null ? submitted : null);
   const polling =
-    approvedBuildId !== null && (pending || (discover && (checking || statusMissing)));
-  const { startPolling, stopPolling, refetch } = status;
-
-  useEffect(() => {
-    if (!polling) return;
-    startPolling(POLL_MS);
-    return stopPolling;
-  }, [polling, startPolling, stopPolling]);
+    approvedBuildId !== null &&
+    shouldPollReleaseStatus({
+      knownPending: pending,
+      discovering,
+      missing: checking || statusMissing,
+    });
+  useStatusPolling(polling, status.startPolling, status.stopPolling);
 
   return {
-    attempt,
-    busy: pending || checking,
+    attempt:
+      approvedBuildId === null ? latest : (matched ?? (!submitted && !exact ? observer : null)),
+    busy: pending || checking || (isPending(latest) && latest.id !== matched?.id),
     checking,
     statusUnavailable: approvedBuildId !== null && Boolean(status.error),
     statusMissing,
-    checkStatus: () => void refetch().catch(() => undefined),
+    checkStatus: () => void status.refetch().catch(() => undefined),
     matched,
     superseded,
-    watchedBuild: watchedBuild(submitted, latest),
+    watchedBuild: watchedBuild(submitted, observer),
   };
 }
 
@@ -178,25 +204,43 @@ function useReleaseCompletion(
 ) {
   const completed = useRef<string | null>(null);
   const checkReady = awaitingRestart && attempt?.phase === "RELEASED";
-  const { data, error, loading } = useQuery(
+  const { data, error, loading, startPolling, stopPolling } = useQuery(
     SandboxReleaseReadinessDocument,
     checkReady ? { fetchPolicy: "no-cache" } : skipToken,
   );
+  const action =
+    attempt && checkReady
+      ? releaseReadinessAction(attempt, { data: data?.sandboxes, error, loading })
+      : "finish";
+  useStatusPolling(action === "retry-readiness", startPolling, stopPolling);
   useEffect(() => {
     if (
       !attempt ||
       isPending(attempt) ||
       completed.current === attempt.id ||
-      (checkReady && loading)
+      action === "wait" ||
+      action === "retry-readiness"
     )
       return;
     completed.current = attempt.id;
-    if (checkReady && !error && isReadyRelease(data?.sandboxes, attempt)) {
+    if (action === "reload") {
       window.location.reload();
     } else {
       void refreshApprovals().catch(() => undefined);
     }
-  }, [attempt, checkReady, data, error, loading, refreshApprovals]);
+  }, [action, attempt, refreshApprovals]);
+}
+
+function useStatusPolling(
+  enabled: boolean,
+  startPolling: (ms: number) => void,
+  stopPolling: () => void,
+) {
+  useEffect(() => {
+    if (!enabled) return;
+    startPolling(POLL_MS);
+    return stopPolling;
+  }, [enabled, startPolling, stopPolling]);
 }
 
 function isPending<T extends Pick<SandboxBuildReleaseAttemptFragment, "phase">>(

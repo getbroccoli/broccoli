@@ -60,13 +60,16 @@ query SandboxSettings {
   }
 }
 
-query SandboxApprovals($after: String) {
+query SandboxApprovals($first: Int = 20, $after: String) {
   sandboxes {
+    liveBuild {
+      ...SandboxBuildContents @unmask
+    }
     releaseRefusal
     releaseAttempt {
       ...SandboxBuildReleaseAttempt @unmask
     }
-    approvedBuilds(first: 20, after: $after) {
+    approvedBuilds(first: $first, after: $after) {
       edges {
         node {
           ...ApprovedSandboxBuild @unmask

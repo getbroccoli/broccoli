@@ -3,7 +3,11 @@ import { expect, it } from "vitest";
 import { SandboxApprovalsDocument, StoredSandboxDocument } from "@/__generated__/graphql";
 import { createApolloClient } from "@/apollo";
 
-import { rememberSandboxApproval } from "./cache";
+import {
+  appendSandboxApprovalPage,
+  refreshSandboxApprovals,
+  rememberSandboxApproval,
+} from "./cache";
 
 const input = { sandboxId: "sandbox-1", runId: "run-1", buildDigest: "sha256:" + "1".repeat(64) };
 const build = {
@@ -105,6 +109,114 @@ it("places delayed approvals in server order and leaves older pages for the serv
   });
 });
 
+it("updates release status and clears stale eligibility while retaining earlier approval history", () => {
+  const { current, page, earlier } = approvalPages();
+  const incoming = page.sandboxes.approvedBuilds;
+  const merged = appendSandboxApprovalPage(current, page, "cursor-1");
+
+  expect(merged).toEqual({
+    sandboxes: {
+      ...page.sandboxes,
+      approvedBuilds: {
+        ...incoming,
+        edges: [{ node: { ...earlier, canRelease: false } }, ...incoming.edges],
+      },
+    },
+  });
+});
+
+it("ignores an approvals page when its cursor no longer matches the loaded tail", () => {
+  const { current, page } = approvalPages();
+  expect(appendSandboxApprovalPage(current, page, "stale-cursor")).toEqual(current);
+});
+
+it("keeps all 22 approvals after a failed refresh and retries eligibility for the older refused release", async () => {
+  const cache = loadedCache();
+  rememberSandboxApproval(cache, input, result);
+  const before = cache.readQuery(history)!;
+  const connection = before.sandboxes.approvedBuilds;
+  expect(connection.edges).toHaveLength(22);
+
+  await expect(
+    refreshSandboxApprovals(cache, () => Promise.reject(new Error("offline"))),
+  ).rejects.toThrow("offline");
+  expect(cache.readQuery(history)).toEqual(before);
+
+  const tail = connection.edges[21]!;
+  const refused = {
+    ...tail,
+    node: {
+      ...tail.node,
+      canRelease: true,
+      releaseAttempt: {
+        __typename: "SandboxBuildReleaseAttempt" as const,
+        id: "older-release",
+        phase: "RELEASE_REFUSED" as const,
+      },
+    },
+  };
+  const refreshed = {
+    ...connection,
+    edges: [...connection.edges.slice(0, 21), refused],
+    pageInfo: { ...connection.pageInfo, hasNextPage: false },
+  };
+  await refreshSandboxApprovals(cache, (variables) => {
+    expect(variables).toEqual({ first: 22, after: null });
+    return Promise.resolve({ sandboxes: { ...before.sandboxes, approvedBuilds: refreshed } });
+  });
+
+  expect(cache.readQuery(history)?.sandboxes.approvedBuilds).toEqual(refreshed);
+});
+
+function approvalPages() {
+  const earlier = {
+    ...approval,
+    canRelease: true,
+    releaseAttempt: { id: "refused-release", phase: "RELEASE_REFUSED" as const },
+  };
+  const current = {
+    sandboxes: {
+      liveBuild: { ...build, packages: [] },
+      releaseRefusal: null,
+      releaseAttempt: null,
+      approvedBuilds: {
+        edges: [{ node: earlier }],
+        pageInfo: { endCursor: "cursor-1", hasNextPage: true },
+      },
+    },
+  };
+  const older = { ...approval, id: "older-approval", approvedAt: "2026-12-01T12:00:00.000Z" };
+  const pending = {
+    id: "pending-release",
+    phase: "RELEASE_REQUESTED" as const,
+    requestedBy: "Owner",
+    requestedAt: approval.approvedAt,
+    releasedAt: null,
+    refusal: null,
+    approval: older,
+  };
+  const page = {
+    sandboxes: {
+      liveBuild: build,
+      releaseRefusal: "This installation cannot release builds.",
+      releaseAttempt: pending,
+      approvedBuilds: {
+        edges: [
+          {
+            node: {
+              ...older,
+              canRelease: false,
+              releaseAttempt: { id: pending.id, phase: pending.phase },
+            },
+          },
+        ],
+        pageInfo: { endCursor: "cursor-2", hasNextPage: false },
+      },
+    },
+  };
+  return { current, page, earlier };
+}
+
 function loadedCache(
   runId = input.runId,
   buildDigest = input.buildDigest,
@@ -156,6 +268,7 @@ function loadedCache(
   }));
   const sandboxes = {
     __typename: "SandboxesOverview",
+    liveBuild: build,
     releaseRefusal: null,
     releaseAttempt: null,
     approvedBuilds: {

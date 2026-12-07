@@ -1,5 +1,6 @@
-import { useQuery } from "@apollo/client/react";
+import { useLazyQuery, useQuery } from "@apollo/client/react";
 import { useRef, useState } from "react";
+import { useCache } from "@broccoli/web-sdk/data";
 import { Button } from "@broccoli/web-sdk/ui";
 
 import {
@@ -10,69 +11,54 @@ import {
 import { t } from "@/i18n";
 
 import { BuildContents } from "./BuildContents";
+import {
+  appendSandboxApprovalPage,
+  refreshSandboxApprovals,
+  releaseOverviewChanged,
+} from "./cache";
 import { ReleaseBuildDialog } from "./ReleaseBuildDialog";
 import { buildText, formatReleaseTime } from "./sandboxText";
 import { useSandboxRelease } from "./useSandboxRelease";
 
 type ReleaseChoice = SandboxApprovalsQuery["sandboxes"]["approvedBuilds"]["edges"][number]["node"];
 
-type Props = { liveBuild?: SandboxBuildContentsFragment };
+type ReleasePreview = { approval: ReleaseChoice; liveBuild: SandboxBuildContentsFragment };
 
-export function ApprovedBuilds({ liveBuild }: Props) {
-  const { data, error, loading, refetch, fetchMore } = useQuery(SandboxApprovalsDocument, {
-    fetchPolicy: "cache-and-network",
-    nextFetchPolicy: "cache-first",
-  });
-  const loadingMore = useRef(false);
-  const [failedCursor, setFailedCursor] = useState<string | null>(null);
-  const [selected, setSelected] = useState<ReleaseChoice | null>(null);
+export function ApprovedBuilds() {
+  const { data, failed, loading, loadMore, pageFailed, refresh } = useApprovalHistory();
+  const [selected, setSelected] = useState<ReleasePreview | null>(null);
   const releaseTrigger = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const release = useSandboxRelease(data?.sandboxes.releaseAttempt, refetch);
+  const release = useSandboxRelease(data?.sandboxes.releaseAttempt, refresh);
   const approvals = data?.sandboxes.approvedBuilds;
-  const after = approvals?.pageInfo.endCursor;
-  const pageFailed = after != null && failedCursor === after;
-
-  const loadMore = async () => {
-    if (!after || loading || loadingMore.current) return;
-    loadingMore.current = true;
-    setFailedCursor(null);
-    try {
-      await fetchMore({
-        variables: { after },
-        updateQuery: (current, { fetchMoreResult }) => appendPage(current, fetchMoreResult, after),
-      });
-    } catch {
-      setFailedCursor(after);
-    } finally {
-      loadingMore.current = false;
-    }
-  };
+  const liveBuild = data?.sandboxes.liveBuild;
 
   const hasStatus = Boolean(release.attempt || release.checking || release.statusMissing);
-  if (error && !hasStatus) {
-    return (
-      <div role="alert" className="flex flex-col items-start gap-3">
-        <p className="text-sm text-destructive">{t("sandboxes.approval.loadFailed")}</p>
-        <Button type="button" variant="outline" onClick={() => void refetch().catch(() => {})}>
-          {t("sandboxes.retry")}
-        </Button>
-      </div>
-    );
-  }
-  if (!approvals?.edges.length && !hasStatus) return null;
+  if (!approvals?.edges.length && !hasStatus && !failed) return null;
   return (
     <section aria-labelledby="approved-builds-title" className="flex flex-col gap-3">
       <h3 ref={heading} id="approved-builds-title" tabIndex={-1} className="font-medium">
         {t("sandboxes.approval.history")}
       </h3>
       <ReleaseStatus release={release} />
+      {failed && (
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-sm text-destructive">{t("sandboxes.approval.loadFailed")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void release.refresh().catch(() => undefined)}
+          >
+            {t("sandboxes.retry")}
+          </Button>
+        </div>
+      )}
       {data?.sandboxes.releaseRefusal && approvals?.edges.length ? (
         <p className="text-sm text-muted-foreground">{data.sandboxes.releaseRefusal}</p>
       ) : null}
       {approvals?.edges.map(({ node }) => {
         const label = buildText(node.build.release, node.build.packages);
-        const available = !error && node.canRelease && Boolean(liveBuild);
+        const available = !failed && node.canRelease && liveBuild;
         return (
           <div
             key={node.id}
@@ -101,7 +87,7 @@ export function ApprovedBuilds({ liveBuild }: Props) {
                 onClick={(event) => {
                   releaseTrigger.current = event.currentTarget;
                   release.reset();
-                  setSelected(node);
+                  setSelected({ approval: node, liveBuild: available });
                 }}
               >
                 {t(
@@ -114,10 +100,10 @@ export function ApprovedBuilds({ liveBuild }: Props) {
           </div>
         );
       })}
-      {selected && liveBuild && (
+      {selected && (
         <ReleaseBuildDialog
-          approval={selected}
-          liveBuild={liveBuild}
+          approval={selected.approval}
+          liveBuild={selected.liveBuild}
           returnFocus={releaseTrigger}
           pending={release.requestPending}
           error={release.refusal}
@@ -127,10 +113,10 @@ export function ApprovedBuilds({ liveBuild }: Props) {
           }}
           onConfirm={async () => {
             const accepted = await release.confirm({
-              approvedBuildId: selected.id,
-              previousAttemptId: selected.releaseAttempt?.id ?? null,
-              build: buildText(selected.build.release, selected.build.packages),
-              sandbox: selected.sandboxName,
+              approvedBuildId: selected.approval.id,
+              previousAttemptId: selected.approval.releaseAttempt?.id ?? null,
+              build: buildText(selected.approval.build.release, selected.approval.build.packages),
+              sandbox: selected.approval.sandboxName,
             });
             if (accepted) releaseTrigger.current = heading.current;
             return accepted;
@@ -142,7 +128,7 @@ export function ApprovedBuilds({ liveBuild }: Props) {
           {t("sandboxes.approval.pageFailed")}
         </p>
       )}
-      {approvals?.pageInfo.hasNextPage && after && (
+      {approvals?.pageInfo.hasNextPage && approvals.pageInfo.endCursor && (
         <Button
           className="self-start"
           type="button"
@@ -175,6 +161,9 @@ function ReleaseStatus({ release }: ReleaseStatusProps) {
               ? t(`sandboxes.releaseRequest.refusal.${attempt.refusal}`)
               : t(`sandboxes.releaseRequest.phase.${attempt.phase}`)}
           </p>
+          {attempt.refusal === "LIVE_BUILD_CHANGED" && (
+            <p className="mt-1 text-sm">{t("sandboxes.releaseRequest.freshTest")}</p>
+          )}
           <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">
             {attempt.phase === "RELEASED" && attempt.releasedAt
               ? t("sandboxes.releaseRequest.released", {
@@ -217,23 +206,72 @@ function ReleaseStatus({ release }: ReleaseStatusProps) {
   );
 }
 
-function appendPage(current: SandboxApprovalsQuery, page: SandboxApprovalsQuery, after: string) {
-  const tail = current?.sandboxes?.approvedBuilds;
-  // A refresh may have replaced the first page while this one was in flight.
-  if (tail?.pageInfo?.endCursor !== after) return current;
+function useApprovalHistory() {
+  const { data, error, loading, refetch, fetchMore } = useQuery(SandboxApprovalsDocument, {
+    fetchPolicy: "cache-and-network",
+    nextFetchPolicy: "cache-first",
+  });
+  const loadingMore = useRef<Promise<unknown> | null>(null);
+  const [failedCursor, setFailedCursor] = useState<string | null>(null);
+  const after = data?.sandboxes.approvedBuilds.pageInfo.endCursor;
+  const { refresh, refreshing, refreshFailed } = useApprovalRefresh(loadingMore, error && refetch);
 
-  const incoming = page.sandboxes.approvedBuilds;
-  const seen = new Set(tail.edges.map(({ node }) => node.id));
-  const edges = [...tail.edges];
-  for (const edge of incoming.edges) {
-    if (seen.has(edge.node.id)) continue;
-    seen.add(edge.node.id);
-    edges.push(edge);
-  }
-  return {
-    sandboxes: {
-      ...current.sandboxes,
-      approvedBuilds: { ...incoming, edges },
-    },
+  const loadMore = async () => {
+    if (!data || !after || loading || loadingMore.current || refreshing.current) return;
+    setFailedCursor(null);
+    const request = fetchMore({
+      variables: { after },
+      updateQuery: (current, { fetchMoreResult }) =>
+        appendSandboxApprovalPage(current, fetchMoreResult, after),
+    });
+    loadingMore.current = request;
+    try {
+      const { data: page } = await request;
+      if (page && releaseOverviewChanged(data, page)) void refresh().catch(() => undefined);
+    } catch {
+      setFailedCursor(after);
+    } finally {
+      loadingMore.current = null;
+    }
   };
+
+  return {
+    data,
+    loading,
+    failed: Boolean(error) || refreshFailed,
+    loadMore,
+    pageFailed: after != null && failedCursor === after,
+    refresh,
+  };
+}
+
+function useApprovalRefresh(
+  loadingMore: { current: Promise<unknown> | null },
+  recoverQuery: (() => Promise<unknown>) | undefined,
+) {
+  const cache = useCache();
+  const [readPage] = useLazyQuery(SandboxApprovalsDocument, { fetchPolicy: "no-cache" });
+  const refreshing = useRef<Promise<void> | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const refresh = () => {
+    refreshing.current ??= (async () => {
+      try {
+        await loadingMore.current?.catch(() => undefined);
+        if (recoverQuery) await recoverQuery();
+        else
+          await refreshSandboxApprovals(
+            cache,
+            async (variables) => (await readPage({ variables })).data,
+          );
+        setRefreshFailed(false);
+      } catch (failure) {
+        setRefreshFailed(true);
+        throw failure;
+      } finally {
+        refreshing.current = null;
+      }
+    })();
+    return refreshing.current;
+  };
+  return { refresh, refreshing, refreshFailed };
 }

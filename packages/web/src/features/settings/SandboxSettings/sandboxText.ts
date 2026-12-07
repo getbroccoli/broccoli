@@ -11,7 +11,7 @@ export type SandboxState = "running" | "starting" | "stopped" | "failed";
 
 type BroccoliImage = { release: string; releaseIdentity?: string | null };
 
-export function sameBroccoliImage(build: BroccoliImage, live?: BroccoliImage): boolean {
+export function sameBroccoliImage(build: BroccoliImage, live?: BroccoliImage | null): boolean {
   if (!live) return false;
   return build.releaseIdentity
     ? build.releaseIdentity === live.releaseIdentity
@@ -120,4 +120,36 @@ export function selectReleaseAttempt(
   }
   const superseded = submission?.attemptId != null && submission.attemptId !== attempt.id;
   return { attempt: superseded ? null : attempt, superseded };
+}
+
+export function watchReleaseAttempt(
+  pending: SandboxBuildReleaseAttemptFragment,
+  attempt: SandboxBuildReleaseAttemptFragment | null | undefined,
+) {
+  return selectReleaseAttempt(attempt, { attemptId: pending.id, previousAttemptId: null });
+}
+
+export function shouldPollReleaseStatus({
+  knownPending,
+  discovering,
+  missing,
+}: {
+  knownPending: boolean;
+  discovering: boolean;
+  missing: boolean;
+}) {
+  return knownPending || (discovering && missing);
+}
+
+export function releaseReadinessAction(
+  attempt: SandboxBuildReleaseAttemptFragment,
+  readiness: {
+    loading: boolean;
+    error: Error | undefined;
+    data: SandboxReleaseReadinessQuery["sandboxes"] | undefined;
+  },
+) {
+  if (readiness.loading) return "wait";
+  if (readiness.error) return "retry-readiness";
+  return isReadyRelease(readiness.data, attempt) ? "reload" : "finish";
 }

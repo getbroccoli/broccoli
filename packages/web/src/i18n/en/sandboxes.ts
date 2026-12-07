@@ -132,6 +132,7 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.refusal.BACKUP_SPACE": "Not enough space to back up live’s database.",
   "sandboxes.releaseRequest.refusal.LIVE_BUILD_CHANGED":
     "Live’s build has changed. Run and approve the build again.",
+  "sandboxes.releaseRequest.freshTest": "Start a new sandbox test on the current live build.",
   "sandboxes.releaseRequest.checking": "Checking the release request for {build} from {sandbox}.",
   "sandboxes.releaseRequest.statusUnavailable":
     "Release status for {build} from {sandbox} is temporarily unavailable.",

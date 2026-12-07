@@ -1,6 +1,13 @@
 import { expect, it } from "vitest";
 
-import { isReadyRelease, selectReleaseAttempt, slotHost } from "./sandboxText";
+import {
+  isReadyRelease,
+  releaseReadinessAction,
+  selectReleaseAttempt,
+  shouldPollReleaseStatus,
+  slotHost,
+  watchReleaseAttempt,
+} from "./sandboxText";
 
 const packages = [
   { module: "acme.first", version: "1.0", digest: "first-digest" },
@@ -64,4 +71,28 @@ it("reconciles an ambiguous release only when the observed attempt differs from 
 
   expect(selectReleaseAttempt(attempt, submission)).toEqual({ attempt: null, superseded: false });
   expect(selectReleaseAttempt(later, submission)).toEqual({ attempt: later, superseded: false });
+});
+
+it("keeps checking a known pending release when discovery expires during a status outage", () => {
+  const expired = { discovering: false, missing: true };
+  expect(shouldPollReleaseStatus({ ...expired, knownPending: true })).toBe(true);
+  expect(shouldPollReleaseStatus({ ...expired, knownPending: false })).toBe(false);
+});
+
+it("keeps an observer on its original pending attempt when the same approval is retried", () => {
+  const pending = { ...attempt, phase: "RELEASE_REQUESTED" as const, releasedAt: null };
+  const replacement = { ...attempt, id: "replacement-release" };
+
+  expect(watchReleaseAttempt(pending, replacement)).toEqual({ attempt: null, superseded: true });
+  expect(watchReleaseAttempt(pending, attempt)).toEqual({ attempt, superseded: false });
+});
+
+it("retries the readiness read after a committed release and reloads when the same attempt is live", () => {
+  const data = { activeRelease: { id: attempt.id }, liveBuild: build };
+  expect(
+    releaseReadinessAction(attempt, { loading: false, error: new Error("offline"), data }),
+  ).toBe("retry-readiness");
+  expect(releaseReadinessAction(attempt, { loading: false, error: undefined, data })).toBe(
+    "reload",
+  );
 });

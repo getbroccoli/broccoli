@@ -78,7 +78,7 @@ export function SandboxSettings() {
           {t("sandboxes.new")}
         </Button>
       </div>
-      <ApprovedBuilds liveBuild={liveBuild} />
+      <ApprovedBuilds />
       {overview ? (
         <SandboxTable overview={overview} />
       ) : error ? (
