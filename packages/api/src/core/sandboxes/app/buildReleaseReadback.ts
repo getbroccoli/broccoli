@@ -22,6 +22,7 @@ import {
 export interface BuildReleaseReadback {
   confirmed: ModuleBuild | null;
   liveBuild: SandboxBuild | null;
+  requireLiveBuild(): SandboxBuild;
   attempt: ModuleBuild | null;
   refusal: string | null;
   pages: (Connection<ModuleBuild> | Error)[];
@@ -65,6 +66,10 @@ export async function readBuildRelease(
   return {
     confirmed,
     liveBuild: live instanceof LiveBuildRefused ? null : live.build,
+    requireLiveBuild() {
+      if (live instanceof LiveBuildRefused) throw live;
+      return live.build;
+    },
     attempt,
     refusal,
     pages: history,

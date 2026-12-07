@@ -33,6 +33,8 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
   return {
     SandboxesOverview: {
       liveBuild: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
+        (await request(context).overview.load("live")).readback.requireLiveBuild(),
+      verifiedLiveBuild: async (_parent: unknown, _args: unknown, context: GraphqlContext) =>
         (await request(context).overview.load("live")).readback.liveBuild,
       activeRelease: async (_parent: unknown, _args: unknown, context: GraphqlContext) => {
         const { confirmed } = (await request(context).overview.load("live")).readback;

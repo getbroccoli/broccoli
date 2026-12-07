@@ -13,8 +13,9 @@ import {
 } from "#test/support";
 
 const releaseIdentity = "sha256:" + "1".repeat(64);
+const buildFields = "release releaseIdentity packages { module version digest }";
 const fields = `id testedInRun sandboxName startingData startedByAgent approvedBy approvedAt buildDigest
-  build { release releaseIdentity packages { module version digest } }`;
+  build { ${buildFields} }`;
 
 test("the owner retains one exact Example approval after the sandbox is stopped and deleted", async ({
   env,
@@ -90,6 +91,11 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
     };
   };
   const approved = data.sandboxes.approveBuild.approvedSandboxBuild;
+  const image = { release: live.dependencies.release, releaseIdentity };
+  const exampleBuild = {
+    ...image,
+    packages: [{ module: entry.moduleId, version: entry.version, digest: entry.digest }],
+  };
   expect(approved.id).toBeTypeOf("string");
   expect(approved.approvedAt).toBeTypeOf("string");
   expect(first).toEqual({
@@ -106,11 +112,7 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
             startedByAgent: true,
             sandboxName: demoSandbox.name,
             startingData: demoSandbox.startingData,
-            build: {
-              release: live.dependencies.release,
-              releaseIdentity,
-              packages: [{ module: entry.moduleId, version: entry.version, digest: entry.digest }],
-            },
+            build: exampleBuild,
           },
         },
       },
@@ -169,6 +171,17 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
     baseBuildDigest: digest([]),
   });
   await env.restart(sandboxServer);
+  const liveBuilds = async () =>
+    (
+      await browser.graphql(`{ sandboxes {
+      liveBuild { ${buildFields} }
+      verifiedLiveBuild { ${buildFields} }
+    } }`)
+    ).json();
+  const builtInBuild = { ...image, packages: [] };
+  expect(await liveBuilds()).toEqual({
+    data: { sandboxes: { liveBuild: builtInBuild, verifiedLiveBuild: builtInBuild } },
+  });
   // Stage startup's persisted outcomes on the real approval retained after sandbox deletion.
   const activatedReleaseId = randomUUID();
   for (const [phase, failure, refusal, activationOrder] of [
@@ -202,7 +215,7 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
     if (phase === "RELEASE_ACTIVATED" || phase === "RELEASE_FAILED") {
       const overview = await browser.graphql(`{ sandboxes {
         items { id }
-        liveBuild { releaseIdentity }
+        liveBuild: verifiedLiveBuild { releaseIdentity }
         activeRelease { id }
         releaseAttempt { id phase }
         approvedBuilds(first: 2) { edges { node { id releaseAttempt { id phase } canRelease } } }
@@ -221,10 +234,22 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
           },
         },
       });
+      const legacy = await browser.graphql("{ sandboxes { liveBuild { releaseIdentity } } }");
+      expect(await legacy.json()).toMatchObject({
+        data: null,
+        errors: [{ path: ["sandboxes", "liveBuild"] }],
+      });
     }
   }
   // An unrelated ID must not fall back to the latest attempt.
   expect(await status(next.runId)).toMatchObject({
     data: { sandboxes: { releaseAttempt: null } },
+  });
+  await orm.execute(sql`
+    update module_builds set phase = 'RELEASED', failure = null, released_at = approved_at
+    where id = ${approved.id}
+  `);
+  expect(await liveBuilds()).toEqual({
+    data: { sandboxes: { liveBuild: exampleBuild, verifiedLiveBuild: exampleBuild } },
   });
 });

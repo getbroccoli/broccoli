@@ -55,8 +55,10 @@ type SandboxesOverview {
   items: [StoredSandbox!]!
   "The module packages a new build may name, newest first."
   packages: [ModulePackageChoice!]!
-  "The verified build running on live, or null when live needs recovery."
-  liveBuild: SandboxBuildContents
+  "The verified build running on live."
+  liveBuild: SandboxBuildContents!
+  "The build running on live, or null when it cannot be verified."
+  verifiedLiveBuild: SandboxBuildContents
   "The confirmed release that supplied live's current packages. Use liveBuild for the build running now."
   activeRelease: SandboxBuildReleaseAttempt
   "Builds previously approved by an owner."
