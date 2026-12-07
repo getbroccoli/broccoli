@@ -5,6 +5,7 @@ import { jsonb } from "@broccoli/sdk/db";
 
 import { user } from "../../../core/auth";
 import { files } from "../../../core/files";
+import { departments } from "./departmentsTable";
 import { locations } from "./locationsTable";
 
 export const employees = pgTable(
@@ -19,6 +20,8 @@ export const employees = pgTable(
     jobTitle: text("job_title"),
     /** Where they work now; a location someone is in cannot be deleted. */
     locationId: uuid("location_id").references(() => locations.id),
+    /** The department they are in now; a department someone is in cannot be deleted. */
+    departmentId: uuid("department_id").references(() => departments.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /** The employee owns this file and deletes it with the employee. */
     avatarFileId: uuid("avatar_file_id").references(() => files.id),
@@ -43,7 +46,10 @@ export const employees = pgTable(
 
 const allColumns = getTableColumns(employees);
 
-/** The columns employee reads select: every one but the custom field values, which only custom fields read. */
+/**
+ * The columns employee reads select: every one but the custom field values, which only custom
+ * fields read, and the department, which only department counts read.
+ */
 export const EMPLOYEE_COLUMNS = Object.fromEntries(
-  Object.entries(allColumns).filter(([name]) => name !== "fields"),
-) as Omit<typeof allColumns, "fields">;
+  Object.entries(allColumns).filter(([name]) => name !== "fields" && name !== "departmentId"),
+) as Omit<typeof allColumns, "fields" | "departmentId">;

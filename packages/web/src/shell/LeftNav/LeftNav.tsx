@@ -19,6 +19,10 @@ import { NavList, type NavItem } from "./NavList";
 
 const TERMS_ITEM: NavItem = { to: "/settings/terms", label: t("terms.title") };
 const LOCATIONS_ITEM: NavItem = { to: "/settings/locations", label: t("settings.locations.title") };
+const DEPARTMENTS_ITEM: NavItem = {
+  to: "/settings/departments",
+  label: t("settings.departments.title"),
+};
 /** For admins, who alone change permission profiles and give them. */
 const PERMISSIONS_ITEM: NavItem = {
   to: "/settings/permissions",
@@ -73,6 +77,7 @@ export function LeftNav({ agentActivity }: Props) {
     TERMS_ITEM,
     ...settingsMenuItems.useParts().flat(),
     LOCATIONS_ITEM,
+    DEPARTMENTS_ITEM,
     ...(me.operations.includes("MANAGE_PERMISSIONS") ? [PERMISSIONS_ITEM] : []),
   ];
   const systemItems = [

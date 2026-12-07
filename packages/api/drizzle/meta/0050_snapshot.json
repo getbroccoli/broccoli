@@ -1,6 +1,6 @@
 {
-  "id": "3060314b-212d-4f5f-a641-4fac91b78358",
-  "prevId": "336a26f2-642a-4e85-8f35-44917ec80fde",
+  "id": "9c959742-5b51-4e5b-8e35-efc3dc417111",
+  "prevId": "71cdcf48-1900-4860-bc35-3779e71495e1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3585,6 +3585,53 @@
       },
       "isRLSEnabled": false
     },
+    "public.departments": {
+      "name": "departments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "departments_name_unique": {
+          "name": "departments_name_unique",
+          "columns": [
+            {
+              "expression": "lower(btrim(\"name\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "departments_name_not_blank": {
+          "name": "departments_name_not_blank",
+          "value": "btrim(\"departments\".\"name\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.employees": {
       "name": "employees",
       "schema": "",
@@ -3622,6 +3669,12 @@
         },
         "location_id": {
           "name": "location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "department_id": {
+          "name": "department_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -3695,6 +3748,15 @@
           "tableFrom": "employees",
           "tableTo": "locations",
           "columnsFrom": ["location_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "employees_department_id_departments_id_fk": {
+          "name": "employees_department_id_departments_id_fk",
+          "tableFrom": "employees",
+          "tableTo": "departments",
+          "columnsFrom": ["department_id"],
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"

@@ -138,3 +138,17 @@ test("deleting all employees also deletes occupied and empty locations", async (
 
   expect(await employeeServices(orm).listLocations(OWNER)).toEqual([]);
 });
+
+test("deleting all employees also deletes occupied and empty departments", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const engineering = await seed.department("Engineering");
+  await seed.department("Platform");
+  await seed.employee({ departmentId: engineering.id });
+
+  await transact((tx) => employeeSetup.deleteAllEmployees(OWNER, tx));
+
+  expect(await employeeServices(orm).listDepartments(OWNER)).toEqual([]);
+});

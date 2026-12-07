@@ -1,0 +1,69 @@
+query DepartmentSettings {
+  departments {
+    id
+    name
+    peopleCount
+  }
+}
+
+mutation CreateDepartment($input: DepartmentCreateInput!) {
+  employees {
+    createDepartment(input: $input) {
+      department {
+        id
+        name
+        peopleCount
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateDepartment($input: DepartmentUpdateInput!) {
+  employees {
+    updateDepartment(input: $input) {
+      department {
+        id
+        name
+        peopleCount
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteDepartment($input: DepartmentDeleteInput!) {
+  employees {
+    deleteDepartment(input: $input) {
+      deletedDepartmentId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}

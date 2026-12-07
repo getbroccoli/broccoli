@@ -7,6 +7,11 @@ import {
   type PermissionProfileFieldsFragment,
 } from "@/__generated__/graphql";
 
+/** Removes a deleted department from every cached list. */
+export function forgetDepartment(cache: ApolloCache, id: string): void {
+  evictRecord(cache, "Department", id);
+}
+
 /** A permission profile as the settings list shows it, with its saved grants. */
 export type PermissionProfile = PermissionProfileFieldsFragment;
 

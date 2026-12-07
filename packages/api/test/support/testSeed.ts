@@ -17,9 +17,10 @@ import { importPhotoRepository, importReader, lockImport } from "../../src/modul
 import type { ImportEmployeeValues } from "../../src/modules/imports/domain";
 import { slackConnectionRepository } from "../../src/modules/slack/db";
 import { calendarDate } from "./calendarDate";
+import { seedDepartment } from "./seedDepartment";
 import { TEST_SECRET_BOX } from "./testSecretBox";
 import { defaultTermsId, insertTerms, leaveTerms, moveToTerms } from "./seedTerms";
-import { seedPermissionProfile } from "./seedPermissionProfile";
+import { type ProfileOptions, seedPermissionProfile } from "./seedPermissionProfile";
 import { seedUser } from "./seedUser";
 import { seedAgentConnection } from "./seedAgentConnection";
 import { seedTask } from "./seedTask";
@@ -64,8 +65,7 @@ export class TestSeed {
   }
 
   /** A stored custom permission profile, active and not built in, skipping the use cases. */
-  permissionProfile = (options: Parameters<typeof seedPermissionProfile>[1] = {}) =>
-    seedPermissionProfile(this.orm, options);
+  permissionProfile = (options: ProfileOptions = {}) => seedPermissionProfile(this.orm, options);
 
   manager = (employeeId: string, managerId: string | null) =>
     employmentRepository(this.orm).setManagers(new Map([[employeeId, managerId]]), todayInUtc());
@@ -157,15 +157,16 @@ export class TestSeed {
     await instance.storeAiSource("external_agent");
   }
 
-  location(name: string) {
-    return testTransactor(this.orm)((tx) => locationRepository(tx).insert(name));
-  }
+  location = (name: string) =>
+    testTransactor(this.orm)((tx) => locationRepository(tx).insert(name));
+
+  department = (name: string) => seedDepartment(this.orm, name);
 
   employee({
     startDate = null,
     avatarFileId = null,
     ...overrides
-  }: SeedEmployee = {}): Promise<Employee> {
+  }: SeedEmployee & { departmentId?: string | null } = {}): Promise<Employee> {
     const number = ++this.#count;
     return testTransactor(this.orm)((tx) =>
       employeeRepository(tx).insert({
