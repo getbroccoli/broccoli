@@ -23,6 +23,12 @@ const credential = "run-credential";
 const releaseIdentity = "sha256:" + "1".repeat(64);
 const databaseUrl = "postgres://sandbox@127.0.0.1/none";
 const runId = "00000000-0000-4000-8000-000000000001";
+const startFailed = {
+  method: "POST",
+  path: "/v1/run/state",
+  credential,
+  body: { state: "FAILED", failure: "START_FAILED" },
+};
 
 it.each([
   { ownSite: false, origin: null },
@@ -39,12 +45,7 @@ it.each([
 
     expect(requests).toEqual([
       { method: "POST", path: "/v1/claim", credential: "slot-credential" },
-      {
-        method: "POST",
-        path: "/v1/run/state",
-        credential,
-        body: { state: "FAILED", failure: "START_FAILED" },
-      },
+      startFailed,
     ]);
     expect(fetchBytes).not.toHaveBeenCalled();
     expect(handOver).not.toHaveBeenCalled();
@@ -71,12 +72,7 @@ it("refuses a claim for the other slot before launch", async () => {
   );
   await retired;
 
-  expect(requests).toContainEqual({
-    method: "POST",
-    path: "/v1/run/state",
-    credential,
-    body: { state: "FAILED", failure: "START_FAILED" },
-  });
+  expect(requests).toContainEqual(startFailed);
   expect(start).not.toHaveBeenCalled();
 });
 
@@ -169,8 +165,8 @@ it("withholds handover when a pending heartbeat reports revocation after a succe
   expect(run.start).not.toHaveBeenCalled();
 });
 
-it.each(["fetch", "proof", "ACK"] as const)(
-  "withholds handover when %s exhausts the live claim's remaining time",
+it.each(["fetch", "proof", "ACK", "staging expiry", "staging revocation"] as const)(
+  "withholds child launch when the live claim is lost during %s",
   async (stage) => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     onTestFinished(() => {
@@ -195,20 +191,38 @@ it.each(["fetch", "proof", "ACK"] as const)(
       vi.advanceTimersByTime(remaining / 2 + 1);
       return Promise.reject(new Error("Receipt response unavailable"));
     });
+    const staged = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    let current = true;
+    const heartbeat = vi.fn(() => Promise.resolve(current ? 200 : 401));
     const run = await runClaim(fields, {
       releaseIdentity,
       proveMigrations,
       receipt,
+      heartbeat,
+      handOver: () => {
+        staged.resolve();
+        return resume.promise;
+      },
       fetchBytes: () => {
         vi.advanceTimersByTime(stage === "fetch" ? remaining + 1 : remaining / 2);
         return Promise.resolve({ status: 200, bytes });
       },
     });
+    await Promise.race([staged.promise, run.retired]);
+    if (stage === "staging expiry") vi.advanceTimersByTime(remaining / 2);
+    if (stage === "staging revocation") current = false;
+    resume.resolve();
     await run.retired;
+    const staging = stage === "staging expiry" || stage === "staging revocation";
+    if (staging) expect(receipt).toHaveBeenCalledBefore(run.handOver);
     expect(proveMigrations).toHaveBeenCalledTimes(stage === "fetch" ? 0 : 1);
-    expect(receipt).toHaveBeenCalledTimes(stage === "ACK" ? 1 : 0);
-    expect(run.handOver).not.toHaveBeenCalled();
+    expect(receipt).toHaveBeenCalledTimes(stage === "ACK" || staging ? 1 : 0);
+    expect(run.handOver).toHaveBeenCalledTimes(staging ? 1 : 0);
     expect(run.start).not.toHaveBeenCalled();
+    if (stage === "staging revocation") expect(heartbeat).toHaveLastResolvedWith(401);
+    expect(run.requests).toContainEqual(startFailed);
+    expect(existsSync(run.folder)).toBe(false);
   },
 );
 
@@ -231,13 +245,14 @@ async function runClaim(
     slot?: ClaimedRun["slot"];
     receipt?: () => Promise<number>;
     heartbeat?: () => Promise<number>;
+    handOver?: () => Promise<void>;
     fetchBytes?: () => Promise<{ status: number; bytes: Buffer }>;
   } = {},
 ) {
   const slotFolder = await mkdtemp(join(tmpdir(), "broccoli-runner-"));
   onTestFinished(() => rm(slotFolder, { recursive: true, force: true }));
   await writeFile(join(slotFolder, "slot-credential"), "slot-credential", { mode: 0o600 });
-  const run: ClaimedRun = {
+  let claim: ClaimedRun | null = {
     slot: options.slot ?? "AGENT",
     ...fields,
     id: runId,
@@ -251,9 +266,8 @@ async function runClaim(
     },
   };
   const requests: ControlRequest[] = [];
-  let claim: ClaimedRun | null = run;
   const fetchBytes = vi.fn(options.fetchBytes ?? (() => Promise.resolve({ status: 200, bytes })));
-  const handOver = vi.fn(() => Promise.resolve());
+  const handOver = vi.fn(options.handOver ?? (() => Promise.resolve()));
   const start = vi.fn(() => ({
     pid: 1,
     exited: Promise.resolve({ code: 1, signal: null }),
@@ -273,32 +287,28 @@ async function runClaim(
     proveMigrations: options.proveMigrations,
     control: {
       serve: () => Promise.reject(new Error("Runner is a control client")),
-      send: (request) => {
+      send: async (request) => {
         requests.push(request);
         if (request.path === "/v1/claim") {
           const body = { run: claim };
           claim = null;
-          return Promise.resolve({ status: 200, body });
+          return { status: 200, body };
         }
-        if (request.path === "/v1/run" && options.heartbeat) {
-          return options.heartbeat().then((status) => ({ status, body: {} }));
+        if (request.method === "GET" && request.path === "/v1/run") {
+          const status =
+            request.credential === credential ? ((await options.heartbeat?.()) ?? 200) : 401;
+          return { status, body: status === 200 ? { state: "RELEASING" } : {} };
         }
         if (request.path === "/v1/run/migration-witness" && options.receipt) {
-          return options.receipt().then((status) => ({ status, body: {} }));
+          return { status: await options.receipt(), body: {} };
         }
         const body = request.path === "/v1/run/secrets" ? { databaseUrl, sandboxKey: "key" } : {};
-        return Promise.resolve({ status: 200, body });
+        return { status: 200, body };
       },
       fetchBytes,
     },
   });
   onTestFinished(() => runner.stop());
-  return {
-    requests,
-    fetchBytes,
-    handOver,
-    start,
-    retired: runner.retired,
-    folder: join(slotFolder, "runs", runId),
-  };
+  const folder = join(slotFolder, "runs", runId);
+  return { requests, fetchBytes, handOver, start, retired: runner.retired, folder };
 }

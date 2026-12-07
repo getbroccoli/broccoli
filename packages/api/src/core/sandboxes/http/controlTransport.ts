@@ -56,7 +56,7 @@ export function unixSocketControlTransport(socketPath: string): ControlTransport
             socketPath,
             method,
             path,
-            timeout: signal ? undefined : SEND_TIMEOUT_MS,
+            timeout: SEND_TIMEOUT_MS,
             signal,
             headers: {
               ...(credential ? { authorization: `Bearer ${credential}` } : {}),

@@ -10,56 +10,62 @@ export type ProveMigrations = (
   signal: AbortSignal,
 ) => Promise<boolean>;
 
-/** Fetches the build and completes its required witness before handing it to the child. */
-export async function witnessLaunch({
-  run,
-  fetchPackages,
-  databaseUrl,
-  stopping,
-  proveMigrations,
-  send,
-}: {
+interface WitnessLaunchOptions {
   run: ClaimedRun;
   fetchPackages: (signal?: AbortSignal) => Promise<RunPackage[]>;
+  stagePackages: (
+    packages: readonly RunPackage[],
+    guard: { requireCurrent: () => void; waitForHeartbeat?: () => Promise<void> },
+  ) => Promise<string>;
   databaseUrl: string;
   stopping: AbortSignal;
   proveMigrations?: ProveMigrations;
   send: Send;
-}): Promise<RunPackage[]> {
+}
+
+/** Keeps the required witness and claim current through staging, and returns the spawn check. */
+export async function witnessLaunch(
+  options: WitnessLaunchOptions,
+): Promise<{ folder: string; requireCurrent: () => void }> {
+  const { run, fetchPackages, stagePackages, databaseUrl, stopping, proveMigrations, send } =
+    options;
   const { migrationWitness, migrationWitnessExpiresAt: expiresAt } = run;
-  if (!migrationWitness) return fetchPackages();
+  if (!migrationWitness) {
+    const requireCurrent = () => stopping.throwIfAborted();
+    return {
+      folder: await stagePackages(await fetchPackages(), { requireCurrent }),
+      requireCurrent,
+    };
+  }
   if (!proveMigrations || !run.build.releaseIdentity)
     throw new Error("Sandbox migration proof is unavailable");
   const finished = new AbortController();
+  const proofFinished = new AbortController();
   const revoked = new AbortController();
   const { active, requireCurrent } = witnessDeadline(expiresAt, stopping, revoked.signal);
-  const signal = AbortSignal.any([active, finished.signal]);
+  const signal = AbortSignal.any([active, proofFinished.signal]);
   requireCurrent();
-  const heartbeat = watchClaim(run.credential, send, { signal, active, revoked });
-  let packages: RunPackage[];
+  const readClaim = async () =>
+    (await send({ method: "GET", path: "/v1/run", credential: run.credential, signal: active }))
+      ?.status;
+  const heartbeat = watchClaim(readClaim, AbortSignal.any([active, finished.signal]), revoked);
+  let folder: string;
   try {
-    packages = await fetchPackages(signal);
+    const packages = await fetchPackages(signal);
     requireCurrent();
     const verified = await proveMigrations(packages, databaseUrl, signal);
     requireCurrent();
-    if (verified) {
-      await acknowledgeWitness(send, requireCurrent, {
-        credential: run.credential,
-        signal,
-        body: {
-          ...migrationWitness,
-          runId: run.id,
-          releaseIdentity: run.build.releaseIdentity,
-          buildDigest: buildDigest(run.build),
-        },
-      });
-    }
+    if (verified) await acknowledgeWitness(send, requireCurrent, { run, signal });
+    proofFinished.abort();
+    folder = await stagePackages(packages, { requireCurrent, waitForHeartbeat: heartbeat.pending });
   } finally {
+    proofFinished.abort();
     finished.abort();
-    await heartbeat;
+    await heartbeat.retired;
   }
   requireCurrent();
-  return packages;
+  if ((await readClaim()) !== 200) throw new Error("Live did not confirm the sandbox claim");
+  return { folder, requireCurrent };
 }
 
 function witnessDeadline(
@@ -85,12 +91,19 @@ function witnessDeadline(
 async function acknowledgeWitness(
   send: Send,
   requireCurrent: () => void,
-  request: Omit<ControlRequest, "method" | "path">,
+  { run, signal }: { run: ClaimedRun; signal: AbortSignal },
 ) {
   const submission: ControlRequest = {
-    ...request,
     method: "POST",
     path: "/v1/run/migration-witness",
+    credential: run.credential,
+    signal,
+    body: {
+      ...run.migrationWitness,
+      runId: run.id,
+      releaseIdentity: run.build.releaseIdentity,
+      buildDigest: buildDigest(run.build),
+    },
   };
   requireCurrent();
   const first = await send(submission);
@@ -100,22 +113,22 @@ async function acknowledgeWitness(
   if (receipt?.status !== 200) throw new Error("Live refused the sandbox migration receipt");
 }
 
-async function watchClaim(
-  credential: string,
-  send: Send,
-  {
-    signal,
-    active,
-    revoked,
-  }: { signal: AbortSignal; active: AbortSignal; revoked: AbortController },
+function watchClaim(
+  readClaim: () => Promise<number | undefined>,
+  signal: AbortSignal,
+  revoked: AbortController,
 ) {
-  while (!signal.aborted) {
-    await sleep(HEARTBEAT_INTERVAL_MS, signal);
-    if (signal.aborted) return;
-    // Routine shutdown wakes the loop but lets an outstanding reply report revocation.
-    if (
-      (await send({ method: "GET", path: "/v1/run", credential, signal: active }))?.status === 401
-    )
-      revoked.abort(new Error("Sandbox migration claim was revoked"));
-  }
+  let pending = Promise.resolve();
+  const retired = (async () => {
+    while (!signal.aborted) {
+      await sleep(HEARTBEAT_INTERVAL_MS, signal);
+      if (signal.aborted) return;
+      // Routine shutdown wakes the loop but lets an outstanding reply report revocation.
+      pending = readClaim().then((status) => {
+        if (status === 401) revoked.abort(new Error("Sandbox migration claim was revoked"));
+      });
+      await pending;
+    }
+  })();
+  return { retired, pending: () => pending };
 }

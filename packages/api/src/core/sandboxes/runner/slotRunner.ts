@@ -97,32 +97,36 @@ export async function startSlotRunner(
     { databaseUrl, sandboxKey }: RunSecrets,
     readoutToken: string,
   ) => {
-    const packages = await witnessLaunch({
+    const { folder, requireCurrent } = await witnessLaunch({
       run,
       fetchPackages: (signal) => fetchRunPackages(control, run, logger, signal),
+      stagePackages: async (packages, { requireCurrent, waitForHeartbeat }) => {
+        requireCurrent();
+        const folder = await createRunFolder(runsFolder, run.id, { sandboxKey, packages });
+        if (waitForHeartbeat) await waitForHeartbeat();
+        requireCurrent();
+        await launcher.handOver(folder);
+        return folder;
+      },
       databaseUrl,
       stopping,
       proveMigrations: options.proveMigrations,
       send,
     }).catch((error: unknown) => {
       if (run.migrationWitness)
-        logger.warn({ runId: run.id }, "Sandbox migration witness did not complete");
+        logger.warn({ runId: run.id }, "Sandbox witnessed startup did not complete");
       throw error;
     });
-    stopping.throwIfAborted();
-    const folder = await createRunFolder(runsFolder, run.id, { sandboxKey, packages }, launcher);
-    stopping.throwIfAborted();
-    return launcher.start(
-      childEnvironment(run, {
-        slot: options.slot,
-        databaseUrl,
-        folder,
-        childPort,
-        readoutToken,
-        extra: options.childCommandEnv,
-      }),
+    const env = childEnvironment(run, {
+      slot: options.slot,
+      databaseUrl,
       folder,
-    );
+      childPort,
+      readoutToken,
+      extra: options.childCommandEnv,
+    });
+    requireCurrent();
+    return launcher.start(env, folder);
   };
 
   const reportFailure = async (run: ClaimedRun, failure: SandboxRunFailure) =>

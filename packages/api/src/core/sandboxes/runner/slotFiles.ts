@@ -3,7 +3,6 @@ import { chmod, chown, mkdir, readFile, rename, rm, writeFile } from "node:fs/pr
 import type { Server } from "node:net";
 import { join } from "node:path";
 
-import type { ChildLauncher } from "./childLauncher";
 import type { RunPackage } from "./runPackages";
 
 /** The runner is healthy while its last claim or heartbeat succeeded within this long. */
@@ -11,13 +10,12 @@ const HEALTHY_WITHIN_MS = 15_000;
 
 /**
  * A fresh run folder with the sandbox key, 0600 in a 0700 folder, and the build's packages as
- * `packages/<hex>.tgz` with the `packages/selection.json` the child loads, then handed to the child.
+ * `packages/<hex>.tgz` with the `packages/selection.json` the child loads after handover.
  */
 export async function createRunFolder(
   runsFolder: string,
   runId: string,
   { sandboxKey, packages }: { sandboxKey: string; packages: readonly RunPackage[] },
-  launcher: ChildLauncher,
 ): Promise<string> {
   const folder = join(runsFolder, runId);
   await mkdir(join(folder, "secrets"), { recursive: true, mode: 0o700 });
@@ -32,7 +30,6 @@ export async function createRunFolder(
   await writeFile(join(folder, "packages", "selection.json"), JSON.stringify(selection), {
     mode: 0o600,
   });
-  await launcher.handOver(folder);
   return folder;
 }
 
