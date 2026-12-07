@@ -8,7 +8,6 @@ import { createAiSettingsService } from "../core/instance";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
-import type { Deployment } from "../core/env";
 import { type BuiltInModuleManifest, type Modules, startOrder } from "../core/moduleManifest";
 import {
   APPROVAL_TRIGGERING_EVENTS,
@@ -27,6 +26,7 @@ import { createBankHolidayService, createStaticBankHolidaySource } from "./bankH
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { moduleProfiles } from "./moduleProfiles";
+import type { ModuleSettings } from "./moduleSettings";
 import { createDemoFillService, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
@@ -43,6 +43,7 @@ import {
 import { externalAgentsModule } from "./externalAgents";
 import { createImportServices, importsModule } from "./imports";
 import { mcpAgentsModule } from "./mcpAgents";
+import { permissionsModule } from "./permissions";
 import {
   checkManualProcesses,
   createManualProcessService,
@@ -52,7 +53,7 @@ import {
   processesModule,
   type TriggeringEventRegistration,
 } from "../core/processes";
-import { createSlack, slackModule, type SlackUrls } from "./slack";
+import { createSlack, slackModule } from "./slack";
 import { sandboxesModule } from "./sandboxes";
 import { systemModule } from "./system";
 import {
@@ -69,34 +70,13 @@ import {
   taskRecordType,
   tasksModule,
 } from "../core/tasks";
-import type { SandboxReadoutService, SandboxService } from "../core/sandboxes";
 import { collectRegistrations } from "../utils";
 
 export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependencies };
+export type { ModuleSettings } from "./moduleSettings";
 export type { ResetPart } from "./optionalModule";
 
 const employeeSetup = createEmployeeSetupService();
-
-/** Settings that only some modules need, given by the server's `main.ts`. */
-export interface ModuleSettings {
-  deployment: Deployment;
-  brandLookupUrl: string | null;
-  /** Null in a sandbox, which reaches no integration. */
-  slack: SlackUrls | null;
-  /** OpenRouter's API, and `OPENROUTER_API_KEY` or null. */
-  openRouter: { url: string; key: string | null };
-  /** Null in a sandbox, which makes no AI decisions. */
-  broccoliAiUrl: string | null;
-  /** Resend's API, for an owner who chose to send email with their Resend key. */
-  resendApiUrl: string;
-  /** The modules this build runs, of those it may leave out. */
-  modules: readonly OptionalModule[];
-  /** Live's sandboxes, where it serves a slot: Settings needs them, agent tools and upload the agent slot. */
-  sandboxes?: SandboxService;
-  sandboxReadouts?: SandboxReadoutService;
-  /** Live's release, which Settings shows where live serves no slot. */
-  release: string;
-}
 
 /** Every module of the API, each given only the dependencies it uses. */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per module's wiring.
@@ -277,6 +257,7 @@ export function createModules(
       deleteAllEmployees,
       deleteFinishedImport: importServices.deleteFinishedImport,
     }),
+    permissionsModule({ ...core, profiles }),
     employeesModule({
       ...core,
       mode: deployment.mode,

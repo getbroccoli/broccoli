@@ -1,0 +1,69 @@
+import { mutationPayload } from "@broccoli/sdk/graphql";
+
+import type { Resolvers, ResolversTypes } from "../../../core/graphql";
+import type { PermissionProfileService } from "../app";
+
+export function createResolvers(service: PermissionProfileService): Resolvers {
+  return {
+    Query: {
+      permissionProfiles: async (_parent, _args, context) => {
+        const [profiles, objects] = await Promise.all([
+          service.readProfiles(context.getActor()),
+          service.readObjects(context.getActor()),
+        ]);
+        return { profiles, objects };
+      },
+    },
+    PermissionGrant: {
+      // The editor's `[String!]` spells the service's `"*"`, which means every ordinary editable field.
+      fields: ({ fields }) => (fields === undefined ? null : fields === "*" ? ["*"] : [...fields]),
+    },
+    Mutation: {
+      permissions: () => ({}),
+    },
+    PermissionsMutations: {
+      createProfile: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["PermissionProfileCreatePayload"]>(
+          async () => ({
+            profile: await service.createProfile(context.getActor(), {
+              label: input.label,
+              description: input.description ?? undefined,
+            }),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
+      saveProfile: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["PermissionProfileSavePayload"]>(
+          async () => ({
+            profile: await service.saveProfile(context.getActor(), {
+              key: input.key,
+              updatedAt: input.updatedAt,
+              label: input.label,
+              description: input.description ?? undefined,
+              grants: grantsToSave(input.grants),
+            }),
+          }),
+          ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
+        ),
+    },
+  };
+}
+
+/** The editor's grants as the service takes them: its `["*"]` is the service's `"*"`. */
+function grantsToSave(
+  grants: readonly {
+    readonly object: string;
+    readonly actions: readonly string[];
+    readonly scope: string;
+    readonly fields?: readonly string[] | null;
+    readonly sensitiveFields?: readonly string[] | null;
+  }[],
+): unknown {
+  return grants.map(({ object, actions, scope, fields, sensitiveFields }) => ({
+    object,
+    actions,
+    scope,
+    ...(fields == null ? {} : { fields: fields.includes("*") ? "*" : fields }),
+    ...(sensitiveFields == null ? {} : { sensitiveFields }),
+  }));
+}
