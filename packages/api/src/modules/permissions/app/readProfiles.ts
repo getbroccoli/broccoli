@@ -14,6 +14,9 @@ import {
 import { createEmployeeReadService } from "../../employees";
 import { definedLabel } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
+import { listedCustomProfile } from "./profileMapping";
+
+const owners = createOwnerService();
 
 /** Every profile Settings lists, with how many people hold it. */
 export async function readProfiles(
@@ -25,7 +28,7 @@ export async function readProfiles(
     listProfiles(orm, definitions),
     permissionProfileRepository(orm).countProfiles(),
     createEmployeeReadService({ orm }).countPeople(ctx),
-    createOwnerService().readOwner(orm),
+    owners.readOwner(orm),
   ]);
   return profiles.map((profile) => ({
     ...profile,
@@ -69,20 +72,6 @@ function listedDefinition(
     grants: [...definition.grants],
     operations: [...definition.operations],
     updatedAt: row?.updatedAt.toISOString() ?? CODE_UPDATED_AT,
-  };
-}
-
-function listedCustomProfile(row: StoredPermissionProfile): Omit<EditableProfile, "peopleCount"> {
-  return {
-    id: row.key,
-    key: row.key,
-    label: row.label,
-    description: row.description,
-    builtIn: false,
-    active: row.active,
-    grants: row.added,
-    operations: [],
-    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

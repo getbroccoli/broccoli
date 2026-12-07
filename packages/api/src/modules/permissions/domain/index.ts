@@ -1,2 +1,2 @@
 export { describeGrants, mergeGridGrants, sameGrants, type ProfileGrant } from "./profileGrants";
-export { definedLabel, nextCopyLabel } from "./profileLabels";
+export { assertProfileLabelAvailable, definedLabel, nextCopyLabel } from "./profileLabels";

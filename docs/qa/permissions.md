@@ -29,7 +29,7 @@ A manual check of custom permission profiles in Settings and of giving them from
 ## Saving
 
 - [ ] Saving a new profile with a blank name says "Enter a name." and adds nothing.
-- [ ] With the new profile still open, name it "HR", describe it "Hires and manages people.", tick Direct reports › View, Edit and Delete on Profiles, then Everyone › View (which greys Direct reports › View), then Save toasts "HR added.", closes the stack and lists HR under Custom with "Custom", 0 People, the coverage "Profiles: Edit, Delete (Direct reports); View (Everyone)" and its description.
+- [ ] With the new profile still open, name it "HR", describe it "Hires and manages people.", tick Direct reports › View, Edit and Delete on Profiles, then Everyone › View (which greys Direct reports › View), then Save toasts "HR added.", closes the stack and lists HR under Custom with "Custom", 0 People, the coverage "Profiles: Delete, Edit (Direct reports); View (Everyone)" and its description.
 - [ ] Reopening HR at `/settings/permissions/custom.<id>` shows Everyone › View ticked and Direct reports › View grey and empty, so the covered tick was not saved, while Direct reports › Edit and Delete stay ticked; History below the grids reads "You added HR with 1 field: Name".
 - [ ] A second profile called "hr" says "There is already a profile called hr."
 - [ ] Closing with ×, Cancel or Escape after a change asks "Discard N unsaved changes?"; "Keep editing" stays, "Discard" closes without saving.

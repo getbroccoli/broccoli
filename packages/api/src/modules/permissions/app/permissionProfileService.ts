@@ -17,11 +17,10 @@ import {
   parseCustomGrants,
   permissionProfileRepository,
   permissionProfilesRepository,
-  type PermissionProfilesRepository,
   type StoredGrant,
+  type StoredPermissionProfile,
 } from "../../../core/security";
-import { mergeGridGrants, nextCopyLabel } from "../domain";
-import { assertProfileLabelAvailable } from "./assertProfileLabelAvailable";
+import { assertProfileLabelAvailable, mergeGridGrants, nextCopyLabel } from "../domain";
 import { grantsToStore, permissionCatalog } from "./profileGrants";
 import { failureCode, logProfileChange } from "./profileLog";
 import { profileChanges, storedProfile } from "./profileMapping";
@@ -49,7 +48,7 @@ export interface EditableProfile {
 
 /** Creating and changing the workspace's permission profiles. */
 export interface PermissionProfileService {
-  /** Needs MANAGE_PERMISSIONS and the caller's own identity. Built-in profiles first, then module and custom ones by label, each with its people count. */
+  /** Needs MANAGE_PERMISSIONS and the caller's own identity. Built-in profiles first, then module profiles, then custom ones by label, each with its people count. */
   readProfiles(ctx: SecurityContext): Promise<EditableProfile[]>;
   /** What the grid offers: every permission object with the actions it supports. Needs MANAGE_PERMISSIONS and the caller's own identity. */
   readObjects(ctx: SecurityContext): Promise<{ object: string; actions: RecordAction[] }[]>;
@@ -147,7 +146,7 @@ export function createPermissionProfileService({
       ctx.requireOwnIdentity();
       const { key } = input;
       const saved = await logProfileChange(logger, "save", key, async () => {
-        const stored = await readCustomProfile(repository, definitions, key);
+        const stored = await readCustomProfile(definitions, key, () => repository.find(key));
         const label = input.label.trim();
         assertProfileLabelAvailable(definitions, label);
         const description = input.description ?? null;
@@ -238,17 +237,10 @@ export function createPermissionProfileService({
       ctx.require("MANAGE_PERMISSIONS");
       ctx.requireOwnIdentity();
       await logProfileChange(logger, "delete", key, async () => {
-        if (Object.hasOwn(definitions, key)) {
-          throw invalidInput([{ field: "key", code: "not_allowed" }]);
-        }
         await transact(async (tx) => {
-          const profile = await permissionProfilesRepository(tx).lock(key);
-          if (!profile) {
-            throw new ApplicationError("NOT_FOUND", "No permission profile has this key.");
-          }
-          if (profile.builtIn) {
-            throw invalidInput([{ field: "key", code: "not_allowed" }]);
-          }
+          const profile = await readCustomProfile(definitions, key, () =>
+            permissionProfilesRepository(tx).lock(key),
+          );
           const counts = await permissionProfileRepository(tx).countProfiles();
           const peopleCount = counts.get(key) ?? 0;
           if (peopleCount > 0) {
@@ -270,16 +262,16 @@ export function createPermissionProfileService({
   };
 }
 
-/** The stored custom profile a save changes; refuses a code profile or an unknown key. */
+/** The stored custom profile a change writes; refuses a profile kept in code or an unknown key. */
 async function readCustomProfile(
-  repository: PermissionProfilesRepository,
   definitions: ProfileDefinitions,
   key: string,
-) {
+  load: () => Promise<StoredPermissionProfile | null>,
+): Promise<StoredPermissionProfile> {
   if (Object.hasOwn(definitions, key)) {
     throw invalidInput([{ field: "key", code: "not_allowed" }]);
   }
-  const stored = await repository.find(key);
+  const stored = await load();
   if (!stored) {
     throw new ApplicationError("NOT_FOUND", "No permission profile has this key.");
   }

@@ -15,5 +15,5 @@ export {
 
 // Public types.
 export type { GrantableField, PermissionCatalog, StoredGrant } from "./domain";
-export type { PermissionProfilesRepository, StoredPermissionProfile } from "./db";
+export type { StoredPermissionProfile } from "./db";
 export type { RequestSecurity, SecurityResolver } from "./requestSecurity";

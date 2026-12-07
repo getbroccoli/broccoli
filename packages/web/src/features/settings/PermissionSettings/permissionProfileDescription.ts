@@ -1,7 +1,7 @@
 import type { RecordDescription } from "@/features/records";
 import { t } from "@/i18n";
 
-/** The profile's fields as its history shows them: the name, the description and what its grants became. */
+/** The profile's fields as its history shows them: its name, its description and its permissions in words. */
 export const PROFILE_DESCRIPTION: RecordDescription = {
   titleField: "label",
   fields: [

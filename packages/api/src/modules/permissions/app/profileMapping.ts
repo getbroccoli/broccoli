@@ -4,11 +4,15 @@ import type { StoredGrant, StoredPermissionProfile } from "../../../core/securit
 import { describeGrants, sameGrants } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
 
-/** A stored custom profile as the editor lists it, with how many people hold it. */
-export function storedProfile(
-  { key, label, description, added, active, updatedAt }: StoredPermissionProfile,
-  peopleCount: number,
-): EditableProfile {
+/** A stored custom profile as the editor lists it, without its people count. */
+export function listedCustomProfile({
+  key,
+  label,
+  description,
+  added,
+  active,
+  updatedAt,
+}: StoredPermissionProfile): Omit<EditableProfile, "peopleCount"> {
   return {
     id: key,
     key,
@@ -18,9 +22,13 @@ export function storedProfile(
     active,
     grants: added,
     operations: [],
-    peopleCount,
     updatedAt: updatedAt.toISOString(),
   };
+}
+
+/** A stored custom profile as the editor lists it, with how many people hold it. */
+export function storedProfile(row: StoredPermissionProfile, peopleCount: number): EditableProfile {
+  return { ...listedCustomProfile(row), peopleCount };
 }
 
 /** Every field a save changed on the loaded profile, in words for its grants. */
