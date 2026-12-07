@@ -21,7 +21,6 @@ export function OwnerNameFields({ value, onChange, readOnly }: Props) {
         <Input
           id="owner-first-name"
           autoComplete="given-name"
-          required
           maxLength={OWNER_NAME_MAX_LENGTH}
           readOnly={readOnly}
           className="h-12 rounded-xl bg-muted/30 px-4"
@@ -34,7 +33,6 @@ export function OwnerNameFields({ value, onChange, readOnly }: Props) {
         <Input
           id="owner-last-name"
           autoComplete="family-name"
-          required
           maxLength={OWNER_NAME_MAX_LENGTH}
           readOnly={readOnly}
           className="h-12 rounded-xl bg-muted/30 px-4"

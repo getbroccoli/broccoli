@@ -2,6 +2,7 @@ query StartStep {
   import {
     id
     version
+    demoAvailable
     sources {
       id
     }

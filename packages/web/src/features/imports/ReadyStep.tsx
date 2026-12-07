@@ -3,23 +3,12 @@ import { useQuery } from "@apollo/client/react";
 import { SetupStepForm } from "@broccoli/web-sdk/setup";
 import { ArrowRight } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
-import { useState } from "react";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
 import { Button } from "@broccoli/web-sdk/ui";
 
-import {
-  CompleteSetupDocument,
-  ReadyStepDocument,
-  type SetupOwnerNameInput,
-} from "@/__generated__/graphql";
-import {
-  BackFromSetup,
-  OwnerNameFields,
-  isOwnerNameComplete,
-  SetupLayout,
-  useSetupPages,
-} from "@/features/setup";
+import { CompleteSetupDocument, ReadyStepDocument } from "@/__generated__/graphql";
+import { BackFromSetup, ownerNameForRing, SetupLayout, useSetupPages } from "@/features/setup";
 import { t } from "@/i18n";
 
 import { ApprovedPeopleSummary } from "./ApprovedPeopleSummary";
@@ -41,37 +30,23 @@ type Props = {
  */
 export function ReadyStep({ search }: Props) {
   const { setupFlow } = useRouteContext({ from: "__root__" });
-  // With no approved people, the owner names themselves here.
-  const asksOwnerName = setupFlow.fresh;
   const { previous, reopensReview } = useSetupPages("ready");
-  const [ownerName, setOwnerName] = useState<SetupOwnerNameInput>({
-    firstName: "",
-    lastName: "",
-  });
   const { data } = useQuery(ReadyStepDocument, { fetchPolicy: "network-only" });
   const [completeSetup, { error, payloadError }] = usePayloadMutation(CompleteSetupDocument);
   const [run, starting] = useRouteAction();
   const invites = useSetupInvites(search);
   const company = data?.company.name;
-  const namesMissing = asksOwnerName && !isOwnerNameComplete(ownerName);
+  const ringName = ownerNameForRing({}, data?.me?.email ?? "");
   const noteHasLink =
     payloadError?.__typename === "InvalidInputError" &&
     payloadError.fields.some(({ field, code }) => field === "note" && code === "has_link");
 
   // `error` or `payloadError`, such as another tab having gone back to the review, shows a failure.
-  const start = () => {
-    if (namesMissing) {
-      return;
-    }
+  const start = () =>
     run(async () => {
-      const { invites: sent } = await completeSetup({
-        variables: {
-          input: { ...invites.choices, ...(asksOwnerName ? { ownerName } : {}) },
-        },
-      });
+      const { invites: sent } = await completeSetup({ variables: { input: invites.choices } });
       await invites.finish(sent ?? []);
     });
-  };
 
   return (
     <SetupLayout
@@ -94,7 +69,7 @@ export function ReadyStep({ search }: Props) {
               type="submit"
               size="lg"
               className="ml-auto h-10 gap-2 px-4"
-              disabled={starting || !invites.loaded || namesMissing}
+              disabled={starting || !invites.loaded}
             >
               {starting
                 ? t("setup.ready.starting")
@@ -104,10 +79,7 @@ export function ReadyStep({ search }: Props) {
           </div>
         }
       >
-        <ApprovedPeopleSummary showEmpty ownerName={asksOwnerName ? ownerName : undefined} />
-        {asksOwnerName && (
-          <OwnerNameFields value={ownerName} onChange={setOwnerName} readOnly={starting} />
-        )}
+        <ApprovedPeopleSummary showEmpty ownerName={setupFlow.fresh ? ringName : undefined} />
         <SetupInviteSection invites={invites} noteHasLink={noteHasLink} />
         {(error || payloadError) && !noteHasLink && (
           <p role="alert" className="text-center text-sm text-destructive">

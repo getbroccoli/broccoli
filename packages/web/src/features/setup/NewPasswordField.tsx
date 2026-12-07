@@ -45,7 +45,12 @@ export function NewPasswordField({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id}>{t("setup.owner.password")}</Label>
+        <Label htmlFor={id}>
+          {t("setup.owner.password")}
+          <span aria-hidden className="text-destructive">
+            *
+          </span>
+        </Label>
         <Button
           type="button"
           variant="ghost"
@@ -72,6 +77,7 @@ export function NewPasswordField({
           autoComplete="new-password"
           autoCapitalize="none"
           spellCheck={false}
+          required
           readOnly={readOnly}
           placeholder={t("setup.owner.passwordPlaceholder")}
           className="h-12 rounded-xl bg-muted/30 pr-40 pl-4"

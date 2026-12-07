@@ -11,7 +11,7 @@ import { useSessionChange } from "@/lib/useSessionChange";
 
 import { NewPasswordField } from "./NewPasswordField";
 import { OwnerNameFields } from "./OwnerNameFields";
-import { isOwnerNameComplete } from "./ownerName";
+import { ownerNameGiven } from "./ownerName";
 import {
   type OwnerSetupChoices,
   type OwnerSetupInvite,
@@ -97,7 +97,7 @@ export function OwnerSetupForm({
     setFailure(null);
     const { result, invites, fieldErrors } = await setUpOwner(email, password, {
       ...choices,
-      ...(ownerName ? { ownerName } : {}),
+      ...(ownerName && ownerNameGiven(ownerName) ? { ownerName } : {}),
     });
     if (result === "ok") {
       await onCreated(invites);
@@ -121,9 +121,6 @@ export function OwnerSetupForm({
     defaultValues: { email: defaultEmail, password: "" },
     validators: { onSubmit: ownerSetupSchema },
     onSubmit: ({ value }) => {
-      if (ownerName !== null && !isOwnerNameComplete(ownerName)) {
-        return;
-      }
       // Pressing Enter in the email field doesn't leave it.
       if (value.email !== enteredEmail.current) {
         enterEmail(value.email);
@@ -143,7 +140,6 @@ export function OwnerSetupForm({
     form.store,
     ({ values }) => values.email.trim() !== "" && values.password.length >= PASSWORD_LENGTH.min,
   );
-  const isFilledIn = credentialsFilledIn && (ownerName === null || isOwnerNameComplete(ownerName));
 
   return (
     <SetupStepForm
@@ -159,7 +155,7 @@ export function OwnerSetupForm({
             type="submit"
             size="lg"
             className="ml-auto h-10 gap-2 px-4"
-            disabled={isSubmitting || !isFilledIn || !canSubmit}
+            disabled={isSubmitting || !credentialsFilledIn || !canSubmit}
           >
             {isSubmitting ? t("setup.owner.submitting") : submitLabel}
             <ArrowRight weight="bold" aria-hidden />
@@ -176,13 +172,19 @@ export function OwnerSetupForm({
           const error = field.state.meta.errors[0]?.message;
           return (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="owner-email">{t("setup.owner.email")}</Label>
+              <Label htmlFor="owner-email">
+                {t("setup.owner.email")}
+                <span aria-hidden className="text-destructive">
+                  *
+                </span>
+              </Label>
               <Input
                 ref={emailInput}
                 id="owner-email"
                 name="username"
                 type="email"
                 autoComplete="username"
+                required
                 readOnly={isSubmitting}
                 placeholder={t("setup.owner.emailPlaceholder")}
                 className="h-12 rounded-xl bg-muted/30 px-4"

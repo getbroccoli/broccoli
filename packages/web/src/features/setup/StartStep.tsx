@@ -5,7 +5,7 @@ import { SetupStepForm } from "@broccoli/web-sdk/setup";
 import { Button, buttonVariants, cn, OptionCard, Skeleton } from "@broccoli/web-sdk/ui";
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ApproveImportDocument, StartStepDocument } from "@/__generated__/graphql";
 import { useStartDemo } from "@/features/demo";
@@ -47,12 +47,21 @@ export function StartStep() {
   const [approveImport, { error: approveError, payloadError: approveConflict }] =
     usePayloadMutation(ApproveImportDocument);
   const [run, approving] = useRouteAction();
-  const demo = useStartDemo();
+  const demo = useStartDemo({
+    onFinished: (started) => {
+      // A refusal means the import changed: read it again so the card shows it.
+      if (!started) {
+        void refetch();
+      }
+    },
+  });
   const version = data?.import.version;
+  const demoAvailable = data?.import.demoAvailable ?? true;
   const previous = previousPage("start", setupFlow);
   // Fresh company unless the owner already added a source, then Import your people.
   const defaultChoice: StartChoice = data && data.import.sources.length > 0 ? "IMPORT" : "FRESH";
-  const choice = chosen ?? defaultChoice;
+  const choice: StartChoice =
+    chosen === "DEMO" && !demoAvailable ? defaultChoice : (chosen ?? defaultChoice);
   const busy = approving || demo.starting;
 
   const startFresh = () =>
@@ -62,7 +71,9 @@ export function StartStep() {
           return false;
         }
         try {
-          await approveImport({ variables: { version } });
+          await approveImport({
+            variables: { version, onlyIf: "WITHOUT_READY_PEOPLE" },
+          });
         } catch (failure) {
           void refetch();
           throw failure;
@@ -129,7 +140,8 @@ export function StartStep() {
                   selected={choice}
                   onSelect={setChosen}
                   title={t(OPTIONS[value].title)}
-                  hint={t(OPTIONS[value].hint)}
+                  hint={optionHint(value, demoAvailable)}
+                  disabled={value === "DEMO" && !demoAvailable}
                 />
               ))}
             </fieldset>
@@ -149,15 +161,28 @@ export function StartStep() {
         )}
         {(approveError || approveConflict) && (
           <p role="alert" className="text-sm text-destructive">
-            {t(approveConflict ? "setup.review.peopleChanged" : "setup.review.approveFailed")}
+            {t(approveConflict ? "setup.start.peopleToReview" : "setup.review.approveFailed")}
           </p>
         )}
         {demo.failed && (
           <p role="alert" className="text-sm text-destructive">
-            {t("setup.start.failed")}
+            {t("setup.start.demoUnavailable")}
           </p>
         )}
       </SetupStepForm>
     </SetupLayout>
+  );
+}
+
+/** The demo's card hint gains the reason it is unavailable; the other cards show theirs. */
+function optionHint(value: StartChoice, demoAvailable: boolean): ReactNode {
+  if (value !== "DEMO" || demoAvailable) {
+    return t(OPTIONS[value].hint);
+  }
+  return (
+    <>
+      {t(OPTIONS[value].hint)}
+      <span className="mt-1 block">{t("setup.start.demoUnavailable")}</span>
+    </>
   );
 }

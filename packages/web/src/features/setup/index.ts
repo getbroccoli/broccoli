@@ -2,7 +2,7 @@ export { BackFromSetup } from "./BackFromSetup";
 export { CompanyStepForm } from "./CompanyStepForm";
 export { NewPasswordField } from "./NewPasswordField";
 export { OwnerNameFields } from "./OwnerNameFields";
-export { isOwnerNameComplete } from "./ownerName";
+export { ownerNameForRing } from "./ownerName";
 export { OwnerSetupForm } from "./OwnerSetupForm";
 export { readSession } from "./readSession";
 export { SetupInProgress } from "./SetupInProgress";

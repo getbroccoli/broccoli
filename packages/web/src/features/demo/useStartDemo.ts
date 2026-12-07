@@ -13,7 +13,12 @@ import { startDemoSetup } from "./demoApi";
  * demo's owner; a signed-in owner keeps their session, but the demo replaces every person
  * they had loaded, so the cache is cleared either way.
  */
-export function useStartDemo() {
+export function useStartDemo({
+  onFinished,
+}: {
+  /** Runs after an attempt, with whether the demo started. */
+  onFinished?: (started: boolean) => void;
+} = {}) {
   const { holdsSetup } = useRouteContext({ from: "__root__" });
   const [startDemoMutation] = usePayloadMutation(StartDemoDocument);
   const [failed, setFailed] = useState(false);
@@ -26,6 +31,7 @@ export function useStartDemo() {
           () => false,
         );
     setFailed(!started);
+    onFinished?.(started);
     return started;
   });
 

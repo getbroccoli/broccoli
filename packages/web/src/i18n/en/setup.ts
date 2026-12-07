@@ -68,21 +68,24 @@ export const setupEn = {
   "setup.company.failed": "Couldn’t save. Try again.",
   "setup.start.step": "How to start",
   "setup.start.title": "How do you want to start?",
-  "setup.start.description": "Pick one. You can add more people any time after setup.",
+  "setup.start.description": "Pick one to get started.",
   "setup.start.fresh": "Fresh company",
-  "setup.start.freshHint": "Just you for now. Add your team later from the People page.",
+  "setup.start.freshHint": "Just you for now. You can bring in your team later.",
   "setup.start.import": "Import your people",
   "setup.start.importHint": "Bring in your team from Slack and your files, then review them.",
   "setup.start.demo": "Demo data",
   "setup.start.demoHint": "Look around with a sample company. No AI needed.",
+  "setup.start.demoUnavailable":
+    "Remove the people you added or finish reading the files to use the demo.",
+  "setup.start.peopleToReview":
+    "Your import has people to review. Choose Import your people to review them or remove their sources.",
   "setup.start.freshNote":
-    "You add your name when you create your account, so you are the first person in Broccoli and time off works for you.",
+    "You are the only person in Broccoli for now. Time off works for you from the start.",
   "setup.start.importNote":
-    "Next you pick how Broccoli reads your files with AI. Your team hears nothing until you invite them.",
+    "Review your people before they join. Your team hears nothing until you invite them.",
   "setup.start.demoNote": "Exit the demo any time to delete it and start setup again.",
   "setup.start.continue": "Continue",
   "setup.start.exploreDemo": "Explore the demo",
-  "setup.start.failed": "Couldn’t continue. Try again.",
   "setup.ai.title": "Setup AI",
   "setup.ai.description": "Broccoli uses AI to read your files and match people. Pick one way.",
   "setup.ai.promise":
@@ -140,7 +143,7 @@ export const setupEn = {
   "setup.invites.createLinkOne": "create 1 invite link",
   "setup.ready.title": "Ready to start",
   "setup.ready.heading": "{company} is ready",
-  "setup.ready.description": "Everyone is in one place. You can add and change people any time.",
+  "setup.ready.description": "Everyone is in one place. Check them before you start.",
   "setup.ready.people": "{count} people",
   "setup.ready.peopleOne": "1 person",
   "setup.ready.fromSlack": "From Slack",

@@ -4,7 +4,13 @@ import { useState } from "react";
 import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
 
 import { type SetupOwnerNameInput, SetupOwnerPersonDocument } from "@/__generated__/graphql";
-import { BackFromSetup, OwnerSetupForm, SetupLayout, useSetupPages } from "@/features/setup";
+import {
+  BackFromSetup,
+  OwnerSetupForm,
+  ownerNameForRing,
+  SetupLayout,
+  useSetupPages,
+} from "@/features/setup";
 import { t } from "@/i18n";
 
 import { ApprovedPeopleSummary } from "../ApprovedPeopleSummary";
@@ -43,12 +49,13 @@ export function OwnerStep({ search }: Props) {
   const [noteHasLink, setNoteHasLink] = useState(false);
   // The form reads its email once, so it waits for the work email.
   const ready = !search.me || chosen.data !== undefined || chosen.error !== undefined;
+  const ringName = ownerNameForRing(ownerName, enteredEmail ?? workEmail);
 
   return (
     <SetupLayout step="owner" title={t("setup.owner.heading")} width="narrow">
       {ready && (
         <OwnerSetupForm
-          intro={<ApprovedPeopleSummary ownerName={asksOwnerName ? ownerName : undefined} />}
+          intro={<ApprovedPeopleSummary ownerName={asksOwnerName ? ringName : undefined} />}
           secondaryAction={
             asksOwnerName ? (
               <BackFromSetup previous={previous} reopensReview={reopensReview} search={search} />
