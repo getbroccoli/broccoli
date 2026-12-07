@@ -7,6 +7,7 @@ import { t } from "@/i18n";
 /** The path of a setup page, or of Today once setup is done. */
 export type SetupPath =
   | "/setup/company"
+  | "/setup/start"
   | "/setup/ai"
   | "/setup/import"
   | "/setup/import/review"
@@ -45,6 +46,12 @@ const COMPANY = {
   path: "/setup/company",
   step: "COMPANY",
   reopensAt: "IMPORT",
+} as const satisfies PageDefinition;
+const START = {
+  id: "start",
+  title: t("setup.start.step"),
+  path: "/setup/start",
+  step: "IMPORT",
 } as const satisfies PageDefinition;
 const AI = {
   id: "ai",
@@ -90,11 +97,16 @@ const FINISHED: SetupPath = "/";
 
 /**
  * Setup's pages depend on whether its last step creates an owner or uses the existing account,
- * and on the setup pages of the modules the build runs.
+ * on the setup pages of the modules the build runs, and on whether the approved import has any
+ * people, as on the Fresh company path, or whether the owner chose the demo.
  */
 export interface SetupFlow {
   mode: Mode;
   hasOwner: boolean;
+  /** The approved import has no people, so the owner is alone and the import's and modules' pages never come up. */
+  fresh: boolean;
+  /** The demo opens straight from How to start, so only the pages before it are setup's. */
+  demo?: boolean;
   /** The modules' own pages, after Approve and before Who, in order. */
   modulePages: readonly ModuleSetupPage[];
 }
@@ -148,21 +160,37 @@ export function setupStepPage(step: SetupStep, flow: SetupFlow): SetupPath {
 
 /** The page before `page`, when the owner may go back to it from there. */
 export function previousPage(page: SetupStepId, flow: SetupFlow): SetupPath | undefined {
-  const pages = pagesOf(flow);
-  const current = pageOf(page, flow);
-  const previous = pages[pages.findIndex(({ id }) => id === current.id) - 1];
-  return previous && isOpenAt(previous, current.step) ? previous.path : undefined;
+  const { current, previous } = pageWithPrevious(page, flow);
+  if (!previous) {
+    return undefined;
+  }
+  return isOpenAt(previous, current.step) || reopensReview(previous, current.step)
+    ? previous.path
+    : undefined;
 }
 
 /**
- * Whether Back from `page` must reopen the import review: the review comes straight before it,
- * as Who's does in a build without time off, and Approve has closed it.
+ * Whether Back from `page` must reopen the import review: the page before it belongs to the
+ * import step, which Approve closed, and setup has moved on to a later step.
  */
 export function backReopensReview(page: SetupStepId, flow: SetupFlow): boolean {
+  const { current, previous } = pageWithPrevious(page, flow);
+  return reopensReview(previous, current.step);
+}
+
+/** `page` and the page before it, so both Back helpers read the flow's order once. */
+function pageWithPrevious(
+  page: SetupStepId,
+  flow: SetupFlow,
+): { current: PageDefinition; previous: PageDefinition | undefined } {
   const pages = pagesOf(flow);
   const current = pageOf(page, flow);
-  const previous = pages[pages.findIndex(({ id }) => id === current.id) - 1];
-  return previous === REVIEW && !isOpenAt(previous, current.step);
+  return { current, previous: pages[pages.findIndex(({ id }) => id === current.id) - 1] };
+}
+
+/** Whether Back from a page at `step` to `previous` must reopen the import step, which Approve closed. */
+function reopensReview(previous: PageDefinition | undefined, step: SetupStep): boolean {
+  return previous?.step === "IMPORT" && step !== "IMPORT";
 }
 
 /** The page after `page`, or Today after the last one. */
@@ -209,13 +237,26 @@ interface Gate<Me> {
 function stepsOf({
   mode,
   hasOwner,
+  fresh,
+  demo,
   modulePages,
 }: SetupFlow): readonly (PageDefinition | StepDefinition)[] {
-  const first = mode === "SELF_HOSTED" ? [COMPANY, AI, PEOPLE] : [COMPANY, PEOPLE];
+  // On the Fresh company path, Start leads straight to the owner or ready page, so Back from
+  // them must land on Start and reopen the review.
+  const start = fresh ? { ...START, reopensAt: hasOwner ? "READY" : "OWNER" } : START;
+  // The demo opens straight from How to start, so nothing after it belongs to setup.
+  if (demo) {
+    return [COMPANY, start];
+  }
+  // Fresh lists the pages the owner sees alone: no import, modules or Who page.
+  if (fresh) {
+    return hasOwner ? [COMPANY, start, READY] : [COMPANY, start, OWNER];
+  }
+  const importStep = mode === "SELF_HOSTED" ? [AI, PEOPLE] : [PEOPLE];
+  const first = [COMPANY, start, ...importStep];
   const own = modulePages.map((page) => ({ ...page, step: hasOwner ? "READY" : "OWNER" }) as const);
-  return hasOwner
-    ? [...first, ...own, WHO_WITH_OWNER, READY]
-    : [...first, ...own, WHO_SELF_HOSTED, OWNER];
+  const who = [hasOwner ? WHO_WITH_OWNER : WHO_SELF_HOSTED];
+  return hasOwner ? [...first, ...own, ...who, READY] : [...first, ...own, ...who, OWNER];
 }
 
 function pagesOf(flow: SetupFlow): readonly PageDefinition[] {

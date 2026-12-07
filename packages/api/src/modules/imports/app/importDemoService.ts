@@ -1,7 +1,10 @@
+import { ApplicationError } from "@broccoli/sdk";
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { createSetupStepService, type DemoStart } from "../../../core/instance";
+import { lockImport } from "../db";
+import { importProgress } from "../domain";
 import { deleteImport } from "./importLifecycleService";
 import { requireImportAccess } from "./requireImportAccess";
 
@@ -46,9 +49,25 @@ async function prepareDemoStart(prepareDemoFill: () => Promise<DemoFill>): Promi
   const fillDemo = await prepareDemoFill();
   return async (ctx, tx) => {
     requireImportAccess(ctx);
+    await requireDemoAvailable(tx);
     if (await setupSteps.completeImportStep(ctx, tx)) {
       await deleteImport(tx);
       await fillDemo(tx);
     }
   };
+}
+
+/** Refuses replacing an import that holds people or is still reading a file. */
+async function requireDemoAvailable(tx: Tx): Promise<void> {
+  const imports = await lockImport(tx);
+  const [sources, records] = await Promise.all([
+    imports.listSources(),
+    imports.listEmployeeRecords(),
+  ]);
+  if (!importProgress(sources, records.length).demoAvailable) {
+    throw new ApplicationError(
+      "CONFLICT",
+      "Remove the people you added or finish reading the files before exploring the demo.",
+    );
+  }
 }

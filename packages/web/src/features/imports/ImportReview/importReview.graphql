@@ -36,9 +36,9 @@ query ImportReview(
   }
 }
 
-mutation ApproveImport($version: String!) {
+mutation ApproveImport($version: String!, $onlyIf: ImportApprovalCondition) {
   imports {
-    approve(version: $version) {
+    approve(version: $version, onlyIf: $onlyIf) {
       import {
         id
       }

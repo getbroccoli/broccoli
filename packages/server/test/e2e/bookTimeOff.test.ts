@@ -180,6 +180,7 @@ async function setUpBooking(env: TestEnv) {
   });
   const setup = await browser.post("/api/auth/setup", {
     ...TEST_OWNER,
+    ownerName: { firstName: "First", lastName: "Last" },
     timeOff: {
       terms: [
         {

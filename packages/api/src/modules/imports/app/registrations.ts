@@ -7,6 +7,8 @@ declare module "@broccoli/sdk/records" {
   interface CauseKinds {
     /** People approved in the import, from a file or Slack, became employees. */
     ADDED_FROM_IMPORT: true;
+    /** The setup owner became an employee when a fresh company finished setup. */
+    ADDED_AS_OWNER_AT_SETUP: true;
   }
 }
 

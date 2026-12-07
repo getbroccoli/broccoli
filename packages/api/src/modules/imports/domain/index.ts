@@ -44,7 +44,9 @@ export {
   parseMappingAnswers,
 } from "./mappingAnswers";
 export { parseStaffFileName } from "./fileName";
+export { type ImportApprovalCondition } from "./importApprovalCondition";
 export { type ImportProgress, importProgress, isReading } from "./importProgress";
+export { ownerNameFrom } from "./ownerName";
 export {
   type ExternalAgentParseFileWay,
   type ExternalAgentFileProgress,

@@ -13,11 +13,11 @@ export function moduleSetupPage(moduleId: string, Page: RouteComponent): RouteCo
   // Made once per page, so the layout keeps its identity and the page never remounts.
   const Layout = (props: SetupFrameLayoutProps) => <SetupLayout {...props} step={moduleId} />;
   const FramedPage = () => {
-    const { next } = useSetupPages(moduleId);
+    const { next, previous } = useSetupPages(moduleId);
     const navigate = useNavigate();
     const goNext = (search: SetupInviteSearch) => void navigate({ to: next, search });
     return (
-      <SetupFrameProvider value={{ Layout, goNext }}>
+      <SetupFrameProvider value={{ Layout, goNext, previous }}>
         <Page />
       </SetupFrameProvider>
     );

@@ -1,4 +1,8 @@
 query ReadyStep {
+  me {
+    id
+    email
+  }
   company {
     id
     name

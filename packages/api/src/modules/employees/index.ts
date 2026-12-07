@@ -58,7 +58,7 @@ export {
   createPeopleAdapter,
   createWorkingCalendarsAdapter,
 } from "./adapters";
-export { employeeFieldErrors, parseEmployeeField } from "./domain";
+export { employeeFieldErrors, parseEmployeeField, parseNewEmployee } from "./domain";
 
 // Public types.
 export type {

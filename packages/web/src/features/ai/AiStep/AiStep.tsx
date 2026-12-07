@@ -8,14 +8,14 @@ import { t } from "@/i18n";
 import { AiFooter } from "./AiFooter";
 import { AiForm } from "./AiForm";
 
-/** The Setup AI step: how Broccoli reads the owner's files, or demo data instead. */
+/** The Setup AI step: how Broccoli reads the owner's files. */
 export function AiStep() {
-  // Back from Gather: refresh, as the people gathered there decide whether demo data is offered.
+  // Back from Gather: refresh, as the AI choice may have changed there.
   const { data, error, refetch } = useQuery(AiStepDocument, { fetchPolicy: "cache-and-network" });
   const ai = data?.setup.ai;
 
   if (ai) {
-    return <AiForm ai={ai} demoAvailable={data.import.demoAvailable} />;
+    return <AiForm ai={ai} />;
   }
   return (
     <SetupStepForm onSubmit={() => {}} footer={<AiFooter checking={null} disabled busy={false} />}>

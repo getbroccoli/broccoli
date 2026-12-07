@@ -11,7 +11,7 @@ import { LinkProps } from '@tanstack/react-router';
 import { ReactNode } from 'react';
 
 // @public
-export function BackToReview(): JSX.Element;
+export function BackToReview(input: Props): JSX.Element;
 
 // @public
 export const DEFAULT_SETUP_INVITE_SEARCH: {
@@ -30,10 +30,16 @@ export interface ModuleSetupPage {
 // @public
 export function parseSetupInviteSearch(search: Record<string, unknown>): SetupInviteSearch;
 
+// @public (undocumented)
+type Props = {
+    to?: string;
+};
+
 // @public
 export interface SetupFrame {
     goNext: (search: SetupInviteSearch) => void;
     Layout: ComponentType<SetupFrameLayoutProps>;
+    previous: string | undefined;
 }
 
 // @public (undocumented)
@@ -71,6 +77,7 @@ export interface SetupInviteSearch {
 export interface SetupPart {
     finishInput: () => Record<string, unknown>;
     forget: () => void;
+    freshFinishInput?: () => Record<string, unknown>;
     page: ModuleSetupPage;
 }
 

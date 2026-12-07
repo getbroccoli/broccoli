@@ -167,6 +167,7 @@ interface SettingsTerms {
 interface SetupPart {
     finishInput: () => Record<string, unknown>;
     forget: () => void;
+    freshFinishInput?: () => Record<string, unknown>;
     page: ModuleSetupPage;
 }
 

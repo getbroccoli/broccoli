@@ -20,8 +20,10 @@ export interface InstanceRepository {
   readInstance(): Promise<Instance>;
   /** As `readInstance`, locking the row until the transaction ends. */
   lockInstance(): Promise<Instance>;
-  /** The owner's id and sign-in email, or null before an owner exists. */
-  readOwner(): Promise<{ userId: string; email: string } | null>;
+  /** The owner's id, sign-in email and display name, or null before an owner exists. */
+  readOwner(): Promise<{ userId: string; email: string; name: string } | null>;
+  /** Sets the user's display name. */
+  setUserName(userId: string, name: string): Promise<void>;
   saveSetupSession(session: SetupSession): Promise<void>;
   clearSetupSession(): Promise<void>;
   saveDemoExpiresAt(expiresAt: Date | null): Promise<void>;
@@ -87,12 +89,16 @@ export function instanceRepository(db: Orm | Tx): InstanceRepository {
     insertCredentiallessUser: async ({ id, name, email }) => {
       await orm().insert(user).values({ id, name, email, emailVerified: false });
     },
-    readOwner: async (): Promise<{ userId: string; email: string } | null> => {
+    readOwner: async (): Promise<{ userId: string; email: string; name: string } | null> => {
       const [row] = await orm()
-        .select({ userId: user.id, email: user.email })
+        .select({ userId: user.id, email: user.email, name: user.name })
         .from(instance)
         .innerJoin(user, eq(user.id, instance.ownerUserId));
       return row ?? null;
+    },
+
+    setUserName: async (userId, name): Promise<void> => {
+      await orm().update(user).set({ name }).where(eq(user.id, userId));
     },
 
     saveSetupSession: async ({ tokenHash, expiresAt }: SetupSession): Promise<void> => {

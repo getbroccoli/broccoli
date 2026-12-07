@@ -5,7 +5,14 @@ test("an admin can clone terms and gets an input error for a taken clone name", 
   expect(await (await approveReviewedImport(browser)).json()).toMatchObject({
     data: { imports: { approve: { error: null } } },
   });
-  expect((await browser.post("/api/auth/setup", TEST_OWNER)).status).toBe(200);
+  expect(
+    (
+      await browser.post("/api/auth/setup", {
+        ...TEST_OWNER,
+        ownerName: { firstName: "First", lastName: "Last" },
+      })
+    ).status,
+  ).toBe(200);
   const id = await env.seed.defaultTermsId();
   const mutation = `mutation Clone($id: ID!) {
     records {
@@ -45,7 +52,14 @@ test("an admin can create, rename and delete terms while the default terms repor
   expect(await (await approveReviewedImport(browser)).json()).toMatchObject({
     data: { imports: { approve: { error: null } } },
   });
-  expect((await browser.post("/api/auth/setup", TEST_OWNER)).status).toBe(200);
+  expect(
+    (
+      await browser.post("/api/auth/setup", {
+        ...TEST_OWNER,
+        ownerName: { firstName: "First", lastName: "Last" },
+      })
+    ).status,
+  ).toBe(200);
   const defaultId = await env.seed.defaultTermsId();
 
   const createdResponse = await browser.graphql(`mutation {

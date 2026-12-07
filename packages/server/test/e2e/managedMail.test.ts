@@ -168,6 +168,12 @@ async function startManagedMailEnv() {
       )
     ).json(),
   ).toMatchObject({ data: { company: { update: { error: null } } } });
+  // One ready person keeps the owner from becoming an employee, so the inviter's name stays
+  // the user's, which the hostile-name test below changes.
+  const source = await env.seed.importSource();
+  await env.seed.importEmployees(source.id, [
+    { firstName: "Imported", lastName: "Person", email: "imported@example.com" },
+  ]);
   expect(await (await approveReviewedImport(owner)).json()).toMatchObject({
     data: { imports: { approve: { error: null } } },
   });

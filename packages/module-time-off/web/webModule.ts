@@ -21,6 +21,7 @@ import { t } from "./i18n";
 import { LeaveYearNote } from "./PersonTerms/LeaveYearNote";
 import { ownRulesChangeSentence } from "./PersonTerms/ownRulesHistoryText";
 import { allowanceNote } from "./PersonTerms/ownRulesText";
+import { defaultTimeOffChoice } from "./SetUpTimeOff/defaultTimeOffChoice";
 import { clearTimeOffSetup, readTimeOffSetup } from "./SetUpTimeOff/timeOffChoice";
 import { timeOffSearch } from "./timeOffSearch";
 import { TimeOffTermsRows } from "./PersonTerms/TimeOffTermsRows";
@@ -104,6 +105,8 @@ export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = define
     setup: {
       page: { id: "timeOff", title: t("setup.timeOff.step"), path: "/setup/time-off" },
       finishInput: () => ({ timeOff: readTimeOffSetup().timeOff ?? null }),
+      // A fresh company skips this page: its owner gets the defaults instead of nothing.
+      freshFinishInput: () => ({ timeOff: defaultTimeOffChoice() }),
       forget: clearTimeOffSetup,
     },
     agent: {

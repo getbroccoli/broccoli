@@ -6,7 +6,6 @@ import {
   importServices,
   OWNER,
   SETUP_HOLDER,
-  fakeSlackApi,
   storedFileIds,
   test,
   instances,
@@ -96,27 +95,76 @@ test("keeps setup at import when the demo fill fails", async ({ orm, seed }) => 
   expect(await hasEmployees(orm)).toBe(false);
 });
 
-test("starting the demo after a Slack read discards the import and its files", async ({
+test("refuses starting the demo when the import has an employee record and leaves it", async ({
   orm,
   seed,
 }) => {
   await seed.setupStep("import");
-  await seed.slackConnection();
-  const imports = importServices(orm, { slackApi: fakeSlackApi() });
-  await imports.readSlack(SETUP_HOLDER);
-  await seed.fileSource({ content: "Name\nAvery Stone", status: "mapped" });
+  const source = await seed.importSource();
+  await seed.importEmployees(source.id, [
+    { firstName: "Avery", lastName: "Stone", email: "avery@example.com" },
+  ]);
+  const imports = importServices(orm);
+
+  await expect(imports.startDemo(SETUP_HOLDER)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "Remove the people you added or finish reading the files before exploring the demo.",
+  });
+
+  expect((await instances.readInstance(orm)).step).toBe("import");
+  expect(await imports.reads.listSources(SETUP_HOLDER)).toMatchObject([{ id: source.id }]);
+  expect((await imports.reads.readReview(SETUP_HOLDER)).employeeCount).toBe(1);
+});
+
+test("refuses starting the demo while a file is being read", async ({ orm, seed }) => {
+  await seed.setupStep("import");
+  await seed.fileSource({ content: "Name\nAvery Stone" });
+  const imports = importServices(orm);
+
+  await expect(imports.startDemo(SETUP_HOLDER)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "Remove the people you added or finish reading the files before exploring the demo.",
+  });
+
+  expect((await instances.readInstance(orm)).step).toBe("import");
+});
+
+test("the prepared demo start refuses when the import has an employee record", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  await seed.setupStep("import");
+  const source = await seed.importSource();
+  await seed.importEmployees(source.id, [{}]);
+  const startDemo = await createImportDemoService({
+    transact,
+    prepareDemoFill: () => Promise.resolve(() => Promise.resolve()),
+  }).prepareDemoStart();
+
+  await expect(transact((tx) => startDemo(SETUP_HOLDER, tx))).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "Remove the people you added or finish reading the files before exploring the demo.",
+  });
+
+  expect((await instances.readInstance(orm)).step).toBe("import");
+});
+
+test("starting the demo with only a failed file discards the import and its file", async ({
+  orm,
+  seed,
+}) => {
+  await seed.setupStep("import");
+  await seed.fileSource({ content: "Name\nAvery Stone", status: "failed", failure: "unavailable" });
   const importFiles = await storedFileIds(orm);
-  expect(importFiles).toHaveLength(2);
+  expect(importFiles).toHaveLength(1);
+  const imports = importServices(orm);
 
   await imports.startDemo(SETUP_HOLDER);
 
   expect(await imports.reads.listSources(SETUP_HOLDER)).toEqual([]);
-  expect((await imports.reads.readReview(SETUP_HOLDER)).listEmployees({}).edges).toEqual([]);
-  const employees = await employeeServices(orm).listEmployees(OWNER, { first: 100 });
-  expect(employees.edges.map(({ node }) => node.email)).not.toContain("avery@example.com");
   const remainingFiles = await storedFileIds(orm);
   expect(remainingFiles.filter((id) => importFiles.includes(id))).toEqual([]);
-  expect(remainingFiles).toEqual(employees.edges.map(({ node }) => node.avatarFileId).sort());
 });
 
 test("gives the demo company's employees managers", async ({ orm, seed }) => {

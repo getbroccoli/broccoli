@@ -52,6 +52,12 @@ const NOT_AT_OWNER_STEP = {
 const setupBody = credentialsBody
   .extend({
     ownerEmployeeKey: z.string().nullish(),
+    ownerName: z
+      .object({
+        firstName: z.string().trim().max(100).optional(),
+        lastName: z.string().trim().max(100).optional(),
+      })
+      .nullish(),
     inviteAudience: z.enum(SETUP_INVITE_AUDIENCES).optional(),
     inviteNote: z.string().nullish(),
   })
@@ -114,6 +120,7 @@ export function setupPlugin(
               addApprovedPeople,
               choices: {
                 ownerEmployeeKey: ctx.body.ownerEmployeeKey ?? null,
+                ownerName: ctx.body.ownerName ?? null,
                 inviteAudience: ctx.body.inviteAudience ?? "only_admins",
                 inviteNote: ctx.body.inviteNote ?? null,
                 moduleChoices: Object.fromEntries(

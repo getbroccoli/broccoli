@@ -221,6 +221,7 @@ const setup: SessionQuery["setup"] = {
   step: "DONE",
   mode: "SELF_HOSTED",
   holder: "NOBODY",
+  approvedPeopleCount: 0,
   demoExpiresAt: null,
   ownerSignInMethod: null,
   passwordResetByEmail: false,
@@ -228,7 +229,8 @@ const setup: SessionQuery["setup"] = {
 };
 const setupHolder = {
   me: null,
-  setup: { ...setup, step: "OWNER", holder: "YOU" },
+  // Approved people keep this off the fresh path, whose list leaves module pages out.
+  setup: { ...setup, step: "OWNER", holder: "YOU", approvedPeopleCount: 1 },
 } satisfies Partial<SessionQuery>;
 
 afterEach(() => vi.restoreAllMocks());

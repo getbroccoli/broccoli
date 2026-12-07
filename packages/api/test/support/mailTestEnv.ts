@@ -16,7 +16,15 @@ export async function startMailTestEnv() {
   assert.deepEqual(await (await approveReviewedImport(owner)).json(), {
     data: { imports: { approve: { import: { id: "import" }, error: null } } },
   });
-  assert.equal((await owner.post("/api/auth/setup", TEST_OWNER)).status, 200);
+  assert.equal(
+    (
+      await owner.post("/api/auth/setup", {
+        ...TEST_OWNER,
+        ownerName: { firstName: "First", lastName: "Last" },
+      })
+    ).status,
+    200,
+  );
   return { env, owner, resend };
 }
 

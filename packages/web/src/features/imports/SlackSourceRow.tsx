@@ -26,7 +26,7 @@ interface SlackSourceRowProps {
   connection: ImportStepQuery["slackConnection"];
   /** The Slack source, or undefined until its members are imported. */
   source: ImportStepQuery["import"]["sources"][number] | undefined;
-  /** Told when a read of Slack starts and ends, as the page cannot offer the demo meanwhile. */
+  /** Told when a read of Slack starts and ends, so the page can refresh when it ends. */
   onReadingChange: (reading: boolean) => void;
 }
 

@@ -5,10 +5,13 @@ import { useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { Button, FieldError, Input, Label } from "@broccoli/web-sdk/ui";
 
+import { type SetupOwnerNameInput } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";
 import { useSessionChange } from "@/lib/useSessionChange";
 
 import { NewPasswordField } from "./NewPasswordField";
+import { OwnerNameFields } from "./OwnerNameFields";
+import { ownerNameGiven } from "./ownerName";
 import {
   type OwnerSetupChoices,
   type OwnerSetupInvite,
@@ -50,6 +53,9 @@ type Props = {
   children?: ReactNode;
   /** What the owner chose on "Who uses Broccoli". */
   choices: OwnerSetupChoices;
+  /** The owner's name when the approved import has no people; null when the import named them. */
+  ownerName: SetupOwnerNameInput | null;
+  onOwnerNameChange: (name: SetupOwnerNameInput) => void;
   /** Whether the choices are known, so the account may be created with them. */
   canSubmit: boolean;
   /** Runs once the account exists, with the invites it sent, before the owner enters the app. */
@@ -72,6 +78,8 @@ export function OwnerSetupForm({
   onEmailEntered,
   children,
   choices,
+  ownerName,
+  onOwnerNameChange,
   canSubmit,
   onCreated,
   onNoteRefused,
@@ -87,7 +95,10 @@ export function OwnerSetupForm({
   const [failure, setFailure] = useState<MessageKey | null>(null);
   const [createAndReload, creating] = useSessionChange(async (email: string, password: string) => {
     setFailure(null);
-    const { result, invites, fieldErrors } = await setUpOwner(email, password, choices);
+    const { result, invites, fieldErrors } = await setUpOwner(email, password, {
+      ...choices,
+      ...(ownerName && ownerNameGiven(ownerName) ? { ownerName } : {}),
+    });
     if (result === "ok") {
       await onCreated(invites);
       return true;
@@ -125,7 +136,7 @@ export function OwnerSetupForm({
   });
   // The credentials stay as sent while the account is created.
   const isSubmitting = useStore(form.store, (state) => state.isSubmitting) || creating;
-  const isFilledIn = useStore(
+  const credentialsFilledIn = useStore(
     form.store,
     ({ values }) => values.email.trim() !== "" && values.password.length >= PASSWORD_LENGTH.min,
   );
@@ -144,7 +155,7 @@ export function OwnerSetupForm({
             type="submit"
             size="lg"
             className="ml-auto h-10 gap-2 px-4"
-            disabled={isSubmitting || !isFilledIn || !canSubmit}
+            disabled={isSubmitting || !credentialsFilledIn || !canSubmit}
           >
             {isSubmitting ? t("setup.owner.submitting") : submitLabel}
             <ArrowRight weight="bold" aria-hidden />
@@ -153,18 +164,27 @@ export function OwnerSetupForm({
       }
     >
       {intro}
+      {ownerName !== null && (
+        <OwnerNameFields value={ownerName} onChange={onOwnerNameChange} readOnly={isSubmitting} />
+      )}
       <form.Field name="email">
         {(field) => {
           const error = field.state.meta.errors[0]?.message;
           return (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="owner-email">{t("setup.owner.email")}</Label>
+              <Label htmlFor="owner-email">
+                {t("setup.owner.email")}
+                <span aria-hidden className="text-destructive">
+                  *
+                </span>
+              </Label>
               <Input
                 ref={emailInput}
                 id="owner-email"
                 name="username"
                 type="email"
                 autoComplete="username"
+                required
                 readOnly={isSubmitting}
                 placeholder={t("setup.owner.emailPlaceholder")}
                 className="h-12 rounded-xl bg-muted/30 px-4"

@@ -9,6 +9,8 @@ export interface SetupFrame {
   Layout: ComponentType<SetupFrameLayoutProps>;
   /** Opens the page after the module's step in this instance's setup flow, keeping `search`. */
   goNext: (search: SetupInviteSearch) => void;
+  /** The setup page before the module's page, where Back lands after reopening the review. */
+  previous: string | undefined;
 }
 
 export interface SetupFrameLayoutProps {

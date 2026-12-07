@@ -115,6 +115,7 @@ test("completes setup and replaces setup access with the owner's signed-in sessi
 
   const response = await browser.post("/api/auth/setup", {
     ...TEST_OWNER,
+    ownerName: { firstName: "First", lastName: "Last" },
     email: "OWNER@EXAMPLE.COM",
   });
 

@@ -35,7 +35,7 @@ export function createSetupOwner(
     tx,
     { token: "setup-token", now: new Date("2026-01-02T12:00:00Z") },
     async () => {
-      const owner = { id: "setup-owner", name: "Owner", email: "owner@example.com" };
+      const owner = { id: "setup-owner", name: "", email: "owner@example.com" };
       await ormOf(tx).insert(user).values(owner);
       return { user: owner };
     },
