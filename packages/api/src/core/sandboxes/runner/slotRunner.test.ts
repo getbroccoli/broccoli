@@ -4,11 +4,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { setTimeout as delay } from "node:timers/promises";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createLogger, type ClaimedRun } from "#test/support";
-import { buildDigest } from "../domain";
+import { buildDigest, MIGRATION_WITNESS_TTL_MS } from "../domain";
 import type { ControlRequest } from "../http";
 import { startSlotRunner, type SlotRunnerOptions } from "./slotRunner";
+
+vi.mock("node:timers/promises", { spy: true });
 
 const bytes = Buffer.from("Fleet package fixture");
 const fleet = {
@@ -17,6 +20,7 @@ const fleet = {
   digest: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
 };
 const credential = "run-credential";
+const releaseIdentity = "sha256:" + "1".repeat(64);
 const databaseUrl = "postgres://sandbox@127.0.0.1/none";
 const runId = "00000000-0000-4000-8000-000000000001";
 
@@ -84,11 +88,7 @@ it.each([
 ])(
   "hands over the run according to its $outcome migration proof",
   async ({ verified, status, starts }) => {
-    const releaseIdentity = "sha256:" + "1".repeat(64);
-    const migrationWitness = {
-      preparationGeneration: "00000000-0000-4000-8000-000000000002",
-      launchGeneration: "2".repeat(64),
-    };
+    const fields = witnessedPackage();
     const proveMigrations = vi.fn(() =>
       verified === null
         ? Promise.reject(new Error("Fresh package preparation did not finish"))
@@ -100,10 +100,7 @@ it.each([
       received.resolve();
       return answer.promise;
     });
-    const run = await runClaim(
-      { ownSite: true, origin: "https://demo.runs.test", packages: [fleet], migrationWitness },
-      { releaseIdentity, proveMigrations, receipt },
-    );
+    const run = await runClaim(fields, { releaseIdentity, proveMigrations, receipt });
     try {
       await Promise.race([received.promise, run.retired]);
       expect(proveMigrations).toHaveBeenCalledExactlyOnceWith(
@@ -122,7 +119,7 @@ it.each([
             credential,
             body: {
               runId,
-              ...migrationWitness,
+              ...fields.migrationWitness,
               releaseIdentity,
               buildDigest: buildDigest({
                 release: "1.0",
@@ -146,11 +143,95 @@ it.each([
   },
 );
 
+it("withholds handover when a pending heartbeat reports revocation after a successful receipt", async () => {
+  const checking = Promise.withResolvers<void>();
+  const revoked = Promise.withResolvers<number>();
+  const receipt = vi.fn(() => Promise.resolve(200));
+  vi.mocked(delay).mockResolvedValueOnce(undefined);
+  const run = await runClaim(witnessedPackage(), {
+    releaseIdentity,
+    receipt,
+    heartbeat: () => {
+      checking.resolve();
+      return revoked.promise;
+    },
+    proveMigrations: async (_packages, _databaseUrl, signal) => {
+      await checking.promise;
+      // Deliver the outstanding live reply when the successful proof begins shutting down.
+      signal.addEventListener("abort", () => revoked.resolve(401), { once: true });
+      return true;
+    },
+  });
+  onTestFinished(() => revoked.resolve(401));
+  await run.retired;
+  expect(receipt).toHaveBeenCalledOnce();
+  expect(run.handOver).not.toHaveBeenCalled();
+  expect(run.start).not.toHaveBeenCalled();
+});
+
+it.each(["fetch", "proof", "ACK"] as const)(
+  "withholds handover when %s exhausts the live claim's remaining time",
+  async (stage) => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    // Node's native AbortSignal.timeout uses an internal timer outside Vitest's fake clock.
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
+      return controller.signal;
+    });
+    onTestFinished(() => timeout.mockRestore());
+    const fields = witnessedPackage();
+    const remaining = 20_000;
+    vi.advanceTimersByTime(MIGRATION_WITNESS_TTL_MS - remaining);
+    const proveMigrations = vi.fn(() => {
+      if (stage === "proof") vi.advanceTimersByTime(remaining / 2 + 1);
+      return Promise.resolve(true);
+    });
+    const receipt = vi.fn(() => {
+      if (stage !== "ACK") return Promise.resolve(200);
+      vi.advanceTimersByTime(remaining / 2 + 1);
+      return Promise.reject(new Error("Receipt response unavailable"));
+    });
+    const run = await runClaim(fields, {
+      releaseIdentity,
+      proveMigrations,
+      receipt,
+      fetchBytes: () => {
+        vi.advanceTimersByTime(stage === "fetch" ? remaining + 1 : remaining / 2);
+        return Promise.resolve({ status: 200, bytes });
+      },
+    });
+    await run.retired;
+    expect(proveMigrations).toHaveBeenCalledTimes(stage === "fetch" ? 0 : 1);
+    expect(receipt).toHaveBeenCalledTimes(stage === "ACK" ? 1 : 0);
+    expect(run.handOver).not.toHaveBeenCalled();
+    expect(run.start).not.toHaveBeenCalled();
+  },
+);
+
+function witnessedPackage() {
+  return {
+    ownSite: true,
+    origin: "https://demo.runs.test",
+    packages: [fleet],
+    migrationWitness: {
+      preparationGeneration: "00000000-0000-4000-8000-000000000002",
+      launchGeneration: "2".repeat(64),
+    },
+    migrationWitnessExpiresAt: Date.now() + MIGRATION_WITNESS_TTL_MS,
+  };
+}
+
 async function runClaim(
   fields: Pick<ClaimedRun, "ownSite" | "origin" | "packages" | "migrationWitness">,
   options: Pick<SlotRunnerOptions, "releaseIdentity" | "proveMigrations"> & {
     slot?: ClaimedRun["slot"];
     receipt?: () => Promise<number>;
+    heartbeat?: () => Promise<number>;
+    fetchBytes?: () => Promise<{ status: number; bytes: Buffer }>;
   } = {},
 ) {
   const slotFolder = await mkdtemp(join(tmpdir(), "broccoli-runner-"));
@@ -171,7 +252,7 @@ async function runClaim(
   };
   const requests: ControlRequest[] = [];
   let claim: ClaimedRun | null = run;
-  const fetchBytes = vi.fn(() => Promise.resolve({ status: 200, bytes }));
+  const fetchBytes = vi.fn(options.fetchBytes ?? (() => Promise.resolve({ status: 200, bytes })));
   const handOver = vi.fn(() => Promise.resolve());
   const start = vi.fn(() => ({
     pid: 1,
@@ -198,6 +279,9 @@ async function runClaim(
           const body = { run: claim };
           claim = null;
           return Promise.resolve({ status: 200, body });
+        }
+        if (request.path === "/v1/run" && options.heartbeat) {
+          return options.heartbeat().then((status) => ({ status, body: {} }));
         }
         if (request.path === "/v1/run/migration-witness" && options.receipt) {
           return options.receipt().then((status) => ({ status, body: {} }));

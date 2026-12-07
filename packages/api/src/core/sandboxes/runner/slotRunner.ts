@@ -97,16 +97,16 @@ export async function startSlotRunner(
     { databaseUrl, sandboxKey }: RunSecrets,
     readoutToken: string,
   ) => {
-    const packages = await fetchRunPackages(control, run, logger);
-    await witnessLaunch({
+    const packages = await witnessLaunch({
       run,
-      packages,
+      fetchPackages: (signal) => fetchRunPackages(control, run, logger, signal),
       databaseUrl,
       stopping,
       proveMigrations: options.proveMigrations,
       send,
     }).catch((error: unknown) => {
-      logger.warn({ runId: run.id }, "Sandbox migration witness did not complete");
+      if (run.migrationWitness)
+        logger.warn({ runId: run.id }, "Sandbox migration witness did not complete");
       throw error;
     });
     stopping.throwIfAborted();

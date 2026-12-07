@@ -77,7 +77,7 @@ export interface SandboxRepository {
   claimRun(
     runId: string,
     credentialHash: string,
-    options: { exact: boolean; witness?: MigrationWitness },
+    options: { exact: boolean; witness?: MigrationWitness | null },
   ): Promise<{ run: StoredSandboxRun; sandbox: StoredSandbox } | null>;
   /** The live run holding this credential hash, with its sandbox. */
   findByCredential(

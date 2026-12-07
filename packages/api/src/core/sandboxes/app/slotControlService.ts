@@ -76,6 +76,8 @@ export interface ClaimedRun {
   build: SandboxBuild;
   credential: string;
   migrationWitness?: MigrationClaim;
+  /** Live’s absolute deadline for the trusted first handover. */
+  migrationWitnessExpiresAt?: number;
   /** The run's own origin, from configuration and the run id; null serves it on the slot port. */
   origin: string | null;
   /** True only when `origin` is a site of its own. */
@@ -149,10 +151,9 @@ export function createSlotControlService({
       }
       const credential = randomSecret();
       const claimed = await claimRunWithWitness(
-        transact,
+        { transact, clock, ending },
         current,
         credentialHash(credential),
-        clock,
       );
       if (!claimed) {
         return null;
@@ -178,6 +179,7 @@ export function createSlotControlService({
           preparationGeneration: witness.preparationGeneration,
           launchGeneration: witness.launchGeneration,
         },
+        migrationWitnessExpiresAt: witness?.expiresAt,
         origin,
         ownSite: origin !== null,
         packages: await packagesOf(packages, orm, run.build),

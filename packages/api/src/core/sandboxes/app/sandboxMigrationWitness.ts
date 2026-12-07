@@ -6,6 +6,7 @@ import {
   MIGRATION_WITNESS_TTL_MS,
   type MigrationReceipt,
 } from "../domain";
+import type { RunEnding } from "./sandboxRunEnding";
 
 /** Only the first claim of a freshly prepared package build can earn a receipt. */
 function claimMigrationWitness(run: StoredSandboxRun, hash: string, now: Date) {
@@ -25,23 +26,38 @@ function claimMigrationWitness(run: StoredSandboxRun, hash: string, now: Date) {
   };
 }
 
-export function claimRunWithWitness(
-  transact: Transact,
+export async function claimRunWithWitness(
+  { transact, clock, ending }: { transact: Transact; clock: () => Date; ending: RunEnding },
   selected: Pick<StoredSandboxRun, "id" | "sandboxId">,
   hash: string,
-  clock: () => Date,
 ) {
-  return transact(async (tx) => {
+  const result = await transact(async (tx) => {
     const runs = sandboxRepository(tx);
     if (!(await runs.lock(selected.sandboxId))) return null;
     const run = await runs.findRun(selected.id);
     if (!run) return null;
+    const firstClaimPending = run.migrationWitness?.state === "CLAIMED";
+    if (run.state === "RELEASING" && firstClaimPending) {
+      // The first claim may already have reached the sandbox database.
+      const ended = await ending.endIn(tx, {
+        runId: run.id,
+        reason: "FAILED",
+        migrations: { releaseStep: "START_FAILED" },
+      });
+      return { ended, claimed: null };
+    }
     const exact = run.build.releaseIdentity !== undefined;
     const witness = claimMigrationWitness(run, hash, clock());
-    const claimed = await runs.claimRun(run.id, hash, { exact, witness });
+    const claimed = await runs.claimRun(run.id, hash, {
+      exact,
+      // A READY legacy run completed its initial handover without a migration receipt.
+      witness: run.state === "READY" && firstClaimPending ? null : witness,
+    });
     if (claimed && exact) tx.publish("sandboxes.run_claimed", { runId: run.id, slot: run.slot });
-    return claimed && { ...claimed, witness };
+    return { ended: null, claimed: claimed && { ...claimed, witness } };
   });
+  if (result?.ended) ending.logEnded([result.ended]);
+  return result?.claimed ?? null;
 }
 
 export function hasCurrentMigrationWitness(run: StoredSandboxRun): boolean {

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { claimFreshPackageRun, expect, sandboxTest as test, SYSTEM } from "#test/support";
-import { createSlotControlService } from "../app";
+import { createBuildApprovals, createSlotControlService } from "../app";
 import { sandboxRepository, sandboxRuns } from "../db";
 import { PUBLIC_SUFFIX_SITES } from "../domain";
 
@@ -52,10 +52,7 @@ test("fails the run when the generated host would share a site", async ({ live, 
   ]);
 });
 
-test("refuses a receipt for different run facts and for a replaced first claim", async ({
-  live,
-  orm,
-}) => {
+test("refuses a receipt for different run facts", async ({ live, orm }) => {
   const { control, claim, receipt } = await claimFreshPackageRun(live, image);
   const runs = sandboxRepository(orm);
   const before = (await runs.findRun(receipt.runId))!.migrationWitness;
@@ -72,13 +69,47 @@ test("refuses a receipt for different run facts and for a replaced first claim",
     ).toBe(false);
   }
   expect((await runs.findRun(receipt.runId))!.migrationWitness).toEqual(before);
-  const next = await control.claim(SYSTEM, "AGENT", image);
-  expect(next?.id).toBe(receipt.runId);
-  expect(next!.migrationWitness).toBeUndefined();
-  expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(false);
-  expect(await control.acknowledgeMigration(SYSTEM, next!.credential, receipt)).toBe(false);
-  expect((await runs.findRun(receipt.runId))!.migrationWitness).toEqual(before);
 });
+
+test("an interrupted first fresh claim cannot hand over the run on retry", async ({ live }) => {
+  const { control, claim, receipt } = await claimFreshPackageRun(live, image);
+
+  expect(await control.claim(SYSTEM, "AGENT", image)).toBeNull();
+  expect(await control.readRunSecrets(SYSTEM, claim.credential)).toBeNull();
+  expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(false);
+  expect(await control.claim(SYSTEM, "AGENT", image)).toBeNull();
+});
+
+test.for(["legacy", "acknowledged"] as const)(
+  "a %s READY run can be reclaimed for browsing only",
+  async (kind, { live }) => {
+    const { control, claim, receipt } = await claimFreshPackageRun(live, image);
+    if (kind === "acknowledged") {
+      expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(true);
+    }
+    const ready = { state: "READY", releaseIdentity: image } as const;
+    expect(await control.reportRunState(SYSTEM, claim.credential, ready)).toBe(true);
+
+    const next = await control.claim(SYSTEM, "AGENT", image);
+    expect(next?.id).toBe(claim.id);
+    expect(next!.credential).not.toBe(claim.credential);
+    expect(next!.migrationWitness).toBeUndefined();
+    expect(await control.acknowledgeMigration(SYSTEM, next!.credential, receipt)).toBe(false);
+    expect(await control.readRunSecrets(SYSTEM, next!.credential)).not.toBeNull();
+    expect(await control.reportRunState(SYSTEM, next!.credential, ready)).toBe(true);
+    const approvals = createBuildApprovals({ ...live.dependencies, releaseIdentity: image });
+    await expect(
+      approvals.approveBuild(live.owner, {
+        sandboxId: claim.sandboxId,
+        runId: claim.id,
+        buildDigest: receipt.buildDigest,
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "This run has no trusted package migration evidence.",
+    });
+  },
+);
 
 test("refuses an expired migration receipt while its credential is current", async ({
   live,
@@ -89,7 +120,8 @@ test("refuses an expired migration receipt while its credential is current", asy
   const runs = sandboxRepository(orm);
   const before = (await runs.findRun(receipt.runId))!.migrationWitness;
   if (before?.state !== "CLAIMED") throw new Error("Missing claim deadline");
-  now = new Date(before.expiresAt + 1);
+  expect(claim).toMatchObject({ migrationWitnessExpiresAt: before.expiresAt });
+  now = new Date(before.expiresAt);
   expect(await control.readRunState(SYSTEM, claim.credential)).toEqual({ state: "RELEASING" });
   expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(false);
   expect((await runs.findRun(receipt.runId))!.migrationWitness).toEqual(before);

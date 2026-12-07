@@ -6,7 +6,7 @@ export interface ControlTransport {
   serve(handler: RequestListener): Promise<{ close(): Promise<void> }>;
   send(request: ControlRequest): Promise<{ status: number; body: unknown }>;
   /** A GET whose answer is raw bytes, such as a package; rejects above 16 MiB. */
-  fetchBytes(request: { path: string; credential: string }): Promise<{
+  fetchBytes(request: { path: string; credential: string; signal?: AbortSignal }): Promise<{
     status: number;
     bytes: Buffer;
   }>;
@@ -81,16 +81,17 @@ export function unixSocketControlTransport(socketPath: string): ControlTransport
         call.on("error", reject);
         call.end(payload);
       }),
-    fetchBytes: ({ path, credential }) =>
+    fetchBytes: ({ path, credential, signal }) =>
       new Promise((resolve, reject) => {
+        // A whole-request deadline, so a trickled answer can't hold the runner.
+        const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
         const call = request(
           {
             socketPath,
             method: "GET",
             path,
             headers: { authorization: `Bearer ${credential}` },
-            // A whole-request deadline, so a trickled answer can't hold the runner.
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+            signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
           },
           (response) => {
             const chunks: Buffer[] = [];
