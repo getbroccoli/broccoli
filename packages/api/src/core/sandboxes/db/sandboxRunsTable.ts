@@ -14,6 +14,7 @@ import {
   SANDBOX_END_REASONS,
   SANDBOX_RUN_STATES,
   SANDBOX_SLOTS,
+  type MigrationWitness,
   type RunMigrations,
   type SandboxBuild,
 } from "../domain";
@@ -34,6 +35,10 @@ export const sandboxRuns = pgTable(
     viaAgentConnection: text("via_agent_connection"),
     build: jsonb("build").$type<SandboxBuild>().notNull(),
     buildDigest: text("build_digest").notNull(),
+    baseReleasedBuildId: uuid("base_released_build_id"),
+    baseBuildDigest: text("base_build_digest"),
+    attestedReleaseIdentity: text("attested_release_identity"),
+    migrationWitness: jsonb("migration_witness").$type<MigrationWitness>(),
     state: text("state", { enum: SANDBOX_RUN_STATES }).notNull(),
     /** SHA-256 hex of the runner's current credential; null until claimed and once ended. */
     credentialHash: text("credential_hash"),

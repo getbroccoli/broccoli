@@ -9,6 +9,7 @@ export {
   STARTING_DATA,
 } from "./sandboxValues";
 export { RUNNER_CONTACT_WITHIN_MS, slotReadout } from "./slotReadout";
+export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
 export {
   requireSandboxAction,
   requireSandboxCaller,
@@ -112,3 +113,9 @@ export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./brow
 export type { SandboxSlot, SitePolicy } from "../../sandboxSites";
 export type { SandboxAction, SandboxOwnership } from "./sandboxAuthority";
 export type { ReportedMigrations, RunMigrations } from "./runMigrations";
+export {
+  migrationLaunchGeneration,
+  migrationReceipt,
+  MIGRATION_WITNESS_TTL_MS,
+} from "./migrationWitness";
+export type { MigrationClaim, MigrationReceipt, MigrationWitness } from "./migrationWitness";

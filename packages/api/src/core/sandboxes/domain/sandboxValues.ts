@@ -24,9 +24,10 @@ export type SandboxEndReason = (typeof SANDBOX_END_REASONS)[number];
 export const SANDBOX_RUN_FAILURES = ["APPLIED_MIGRATION_DIFFERS", "START_FAILED"] as const;
 export type SandboxRunFailure = (typeof SANDBOX_RUN_FAILURES)[number];
 
-/** What a sandbox runs: live's release and, later, module packages by digest. */
+/** What a sandbox runs, with the packaged release identity absent on legacy builds. */
 export interface SandboxBuild {
   release: string;
+  releaseIdentity?: string;
   packages: readonly string[];
 }
 
