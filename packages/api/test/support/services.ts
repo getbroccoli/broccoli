@@ -28,12 +28,14 @@ import { type BrandLookup } from "../../src/integrations/brandLookup";
 import type { SlackApi, SlackAuthorization } from "../../src/integrations/slack";
 import { createCompanyService } from "../../src/modules/company";
 import {
+  createDepartmentService,
   createEmployeeInviteService,
   createEmployeeManagerService,
   createEmployeePermissionService,
   createEmployeeReadService,
   createEmployeeService,
   createLocationService,
+  type DepartmentService,
   type EmployeeManagerService,
   type EmployeePermissionService,
   type EmployeeReadService,
@@ -72,6 +74,7 @@ export type EmployeeServices = EmployeeService &
   EmployeeReadService &
   EmployeeManagerService &
   EmployeePermissionService &
+  DepartmentService &
   LocationService;
 
 /** Every employee service on `orm`, with silent logs. */
@@ -90,6 +93,7 @@ export function employeeServices(
     ...createEmployeeManagerService(dependencies),
     ...createEmployeePermissionService({ ...dependencies, profiles }),
     ...createLocationService(dependencies),
+    ...createDepartmentService(dependencies),
   };
 }
 
