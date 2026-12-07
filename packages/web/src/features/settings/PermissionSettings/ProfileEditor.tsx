@@ -4,12 +4,14 @@ import { Button, Input, Label, Sheet, SheetContent, SheetTitle } from "@broccoli
 
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { DiscardChangesDialog } from "@/features/employees";
+import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../cache";
 import { useUnsavedChanges } from "../useUnsavedChanges";
 import { objectLabel } from "./objectLabel";
 import { PermissionGrid } from "./PermissionGrid";
+import { PROFILE_DESCRIPTION } from "./permissionProfileDescription";
 import { changedCount, ticksOfProfile, toggleTick } from "./profileDraft";
 import type { RecordAction, Scope, Ticks } from "./profileGrid";
 import { useProfileSave } from "./useProfileSave";
@@ -136,9 +138,17 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
               </section>
             ))}
 
+            {stored && (
+              <RecordHistory
+                recordType="PERMISSION_PROFILE"
+                recordId={stored.key}
+                description={PROFILE_DESCRIPTION}
+              />
+            )}
+
             {failure && (
               <p role="alert" className="text-sm text-destructive">
-                {t(failure, { name: label.trim() })}
+                {failure}
               </p>
             )}
           </div>

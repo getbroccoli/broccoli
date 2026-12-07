@@ -5,6 +5,7 @@ import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
   CreatePermissionProfileDocument,
   type PermissionSettingsQuery,
+  RecordHistoryDocument,
   SavePermissionProfileDocument,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
@@ -41,10 +42,12 @@ export function useProfileSave({ profile, objects, label, description, ticks }: 
       const saved = data?.permissions.saveProfile.profile;
       if (saved) rememberProfile(cache, saved);
     },
+    // The editor's own history is open below it, and its save line is already in the server's answer.
+    refetch: [RecordHistoryDocument],
   });
   const busy = creating.loading || saving.loading;
   const failed = stored ? saving : creating;
-  const failure = profileFailure(failed.payloadError, failed.error);
+  const failure = profileFailure(failed.payloadError, failed.error, label);
 
   const save = async (): Promise<boolean> => {
     if (busy) return false;
@@ -59,7 +62,7 @@ export function useProfileSave({ profile, objects, label, description, ticks }: 
   const draft = () => ({
     label: label.trim(),
     description: description.trim() || null,
-    grants: grantInputsOf(objects, ticks),
+    grants: grantInputsOf(objects, ticks, profile),
   });
 
   async function saveExisting(profile: PermissionProfile): Promise<boolean> {

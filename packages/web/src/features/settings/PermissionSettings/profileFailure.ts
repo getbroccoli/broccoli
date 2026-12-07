@@ -1,14 +1,22 @@
-import type { MessageKey } from "@/i18n";
+import { t, type MessageKey } from "@/i18n";
 
-/** The message for a refused or failed profile save: by the field error's code, a conflict, else generic. */
+/** The message for a refused or failed profile save: the server's conflict, a field error, else generic. */
 export function profileFailure(
-  error: { __typename: string; fields?: readonly { field: string; code: string }[] } | null,
+  error: {
+    __typename: string;
+    message?: string;
+    fields?: readonly { field: string; code: string }[];
+  } | null,
   failure: unknown,
-): MessageKey | null {
-  if (!error) return failure ? "settings.permissions.failed" : null;
-  if (error.__typename === "ConflictError") return "settings.permissions.conflict";
+  label: string,
+): string | null {
+  if (!error) return failure ? t("settings.permissions.failed") : null;
+  if (error.__typename === "ConflictError") {
+    return error.message ?? t("settings.permissions.stale");
+  }
   const field = error.fields?.[0];
-  return (field && FIELD_MESSAGES[`${field.field}:${field.code}`]) || "settings.permissions.failed";
+  const message = field && FIELD_MESSAGES[`${field.field}:${field.code}`];
+  return message ? t(message, { name: label.trim() }) : t("settings.permissions.failed");
 }
 
 const FIELD_MESSAGES: Partial<Record<string, MessageKey>> = {

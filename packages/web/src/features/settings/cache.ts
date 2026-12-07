@@ -30,6 +30,24 @@ export function forgetTerms(cache: ApolloCache, id: string): void {
   evictRecord(cache, "Terms", id);
 }
 
+/** Removes a deleted profile from the cached settings list, the give pickers and the cache itself. */
+export function forgetProfile(cache: ApolloCache, id: string): void {
+  cache.updateQuery({ query: PermissionSettingsDocument }, (data) =>
+    data
+      ? {
+          permissionProfiles: {
+            ...data.permissionProfiles,
+            profiles: data.permissionProfiles.profiles.filter((profile) => profile.id !== id),
+          },
+        }
+      : data,
+  );
+  cache.updateQuery({ query: ModuleProfilesDocument }, (data) =>
+    data ? { moduleProfiles: data.moduleProfiles.filter((profile) => profile.id !== id) } : data,
+  );
+  evictRecord(cache, "PermissionProfile", id);
+}
+
 /**
  * Puts a saved profile in the cached list in the server's order: the code profiles as they are,
  * then the custom ones by label; a list not in the cache stays out of it.

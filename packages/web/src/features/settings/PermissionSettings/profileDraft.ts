@@ -23,11 +23,13 @@ export function ticksOfProfile(
   return Object.fromEntries(objects.map(({ object }) => [object, ticksOf(object, grants)]));
 }
 
-/** The draft grants for every object, ready to save. */
+/** The draft grants for every object, ready to save; undefined when the grid matches the loaded profile. */
 export function grantInputsOf(
   objects: readonly ObjectEntry[],
   ticks: Record<string, Ticks>,
-): PermissionGrantInput[] {
+  savedProfile: PermissionProfile | null,
+): PermissionGrantInput[] | undefined {
+  if (savedProfile && changedObjects(objects, ticks, savedProfile) === 0) return undefined;
   return objects.flatMap(({ object }) => grantsOf(object, ticks[object] ?? {})).map(toInput);
 }
 
@@ -46,16 +48,10 @@ export function changedCount({
   ticks: Record<string, Ticks>;
 }): number {
   if (!profile) return 1;
-  const saved = ticksOfProfile(profile, objects);
-  return [
-    label !== profile.label,
-    description !== (profile.description ?? ""),
-    ...objects.map(
-      ({ object }) =>
-        JSON.stringify(grantsOf(object, ticks[object] ?? {})) !==
-        JSON.stringify(grantsOf(object, saved[object] ?? {})),
-    ),
-  ].filter(Boolean).length;
+  return (
+    [label !== profile.label, description !== (profile.description ?? "")].filter(Boolean).length +
+    changedObjects(objects, ticks, profile)
+  );
 }
 
 /** The row's ticks with one action ticked or unticked. */
@@ -67,6 +63,20 @@ export function toggleTick(
 ): Ticks {
   const held = (ticks[scope] ?? []).filter((one) => one !== action);
   return { ...ticks, [scope]: checked ? [...held, action] : held };
+}
+
+/** How many objects' grids differ from the loaded profile's. */
+function changedObjects(
+  objects: readonly ObjectEntry[],
+  ticks: Record<string, Ticks>,
+  profile: PermissionProfile,
+): number {
+  const saved = ticksOfProfile(profile, objects);
+  return objects.filter(
+    ({ object }) =>
+      JSON.stringify(grantsOf(object, ticks[object] ?? {})) !==
+      JSON.stringify(grantsOf(object, saved[object] ?? {})),
+  ).length;
 }
 
 /** The saved grants as the grid reads them; the server validated them, and an unknown one is left out. */
