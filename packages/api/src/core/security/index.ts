@@ -9,6 +9,6 @@ export {
 export { assembleProfiles, parseCustomGrants } from "./domain";
 
 // Public types.
-export type { GrantableField, PermissionCatalog } from "./domain";
+export type { GrantableField, PermissionCatalog, StoredGrant } from "./domain";
 export type { StoredPermissionProfile } from "./db";
 export type { RequestSecurity, SecurityResolver } from "./requestSecurity";

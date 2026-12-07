@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import { boolean, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
-import type { Grant, Operation } from "@broccoli/sdk/security";
+import type { Operation } from "@broccoli/sdk/security";
 import { jsonb } from "@broccoli/sdk/db";
+
+import type { StoredGrant } from "../domain";
 
 /**
  * A workspace's changes to permission profiles: a custom profile's labels and grants, and the
@@ -17,7 +19,7 @@ export const permissionProfiles = pgTable(
     label: text("label").notNull(),
     /** Null for built-in profiles, which take code's description. */
     description: text("description"),
-    added: jsonb("added").$type<Grant[]>().notNull().default([]),
+    added: jsonb("added").$type<StoredGrant[]>().notNull().default([]),
     removed: jsonb("removed").$type<string[]>().notNull().default([]),
     operationsAdded: jsonb("operations_added").$type<Operation[]>().notNull().default([]),
     operationsRemoved: jsonb("operations_removed").$type<Operation[]>().notNull().default([]),

@@ -2,8 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { invalidInput } from "@broccoli/sdk";
 import type { Orm, Tx } from "@broccoli/sdk/db";
 import { isUniqueViolation, ormOf } from "@broccoli/sdk/db";
-import type { Grant } from "@broccoli/sdk/security";
-
+import type { StoredGrant } from "../domain";
 import { PERMISSION_PROFILE_LABEL_UNIQUE, permissionProfiles } from "./permissionProfilesTable";
 
 /** A stored permission profile row: a custom profile's label and grants, or a built-in profile's changes. */
@@ -13,7 +12,7 @@ export interface StoredPermissionProfile {
   active: boolean;
   label: string;
   description: string | null;
-  added: Grant[];
+  added: StoredGrant[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -23,14 +22,14 @@ export interface NewPermissionProfile {
   key: string;
   label: string;
   description: string | null;
-  added: Grant[];
+  added: StoredGrant[];
 }
 
 /** A save's changes; the caller carries the `updated_at` it loaded. */
 export interface PermissionProfileChanges {
   label: string;
   description: string | null;
-  added: Grant[];
+  added: StoredGrant[];
 }
 
 /** A workspace's stored permission profiles, in Postgres. */

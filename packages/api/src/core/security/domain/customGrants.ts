@@ -8,6 +8,11 @@ export type PermissionCatalog = Record<
   { actions: readonly RecordAction[]; editableFields: readonly string[] }
 >;
 
+/** A grant stored in a profile; its object may be one the catalog no longer offers, such as a switched-off module's. */
+export interface StoredGrant extends Omit<Grant, "object"> {
+  object: string;
+}
+
 /** Every action a grant may give; typed as a record, so a new action cannot be left out. */
 const ACTIONS: Record<RecordAction, true> = {
   create: true,

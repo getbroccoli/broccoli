@@ -1,5 +1,5 @@
 import type { Orm, Tx } from "@broccoli/sdk/db";
-import type { ProfileDefinitions } from "@broccoli/sdk/security";
+import type { Grant, ProfileDefinitions } from "@broccoli/sdk/security";
 
 import { permissionProfilesRepository } from "../db";
 
@@ -21,7 +21,8 @@ export async function readProfileDefinitions(
         builtIn: false,
         label,
         description: description ?? undefined,
-        grants: added,
+        // A stored grant on an object no module offers matches no record, so security never uses it.
+        grants: added as Grant[],
         operations: [],
       },
     ]),

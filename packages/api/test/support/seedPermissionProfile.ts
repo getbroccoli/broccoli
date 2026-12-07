@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import type { Orm } from "@broccoli/sdk/db";
-import type { Grant } from "@broccoli/sdk/security";
 
-import { permissionProfiles } from "../../src/core/security";
+import { permissionProfiles, type StoredGrant } from "../../src/core/security";
 
 export async function seedPermissionProfile(
   orm: Orm,
@@ -14,7 +13,7 @@ export async function seedPermissionProfile(
   }: {
     label?: string;
     description?: string | null;
-    grants?: Omit<Grant, "key">[];
+    grants?: Omit<StoredGrant, "key">[];
   } = {},
 ): Promise<{ key: string }> {
   const key = `custom.${randomUUID()}`;

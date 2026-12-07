@@ -6,7 +6,6 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type {
   BuiltInProfile,
-  Grant,
   ProfileDefinitions,
   RecordAction,
   SecurityContext,
@@ -18,6 +17,7 @@ import {
   permissionProfilesRepository,
   type PermissionCatalog,
   readProfileDefinitions,
+  type StoredGrant,
   type StoredPermissionProfile,
 } from "../../../core/security";
 import { employeeRecordType, termsRecordType } from "../../employees";
@@ -29,7 +29,7 @@ export interface EditableProfile {
   description: string | null;
   builtIn: boolean;
   active: boolean;
-  grants: Grant[];
+  grants: StoredGrant[];
   /** The version a save carries back; a built-in profile kept as code never changes. */
   updatedAt: string;
 }
@@ -47,7 +47,7 @@ export interface PermissionProfileService {
     ctx: SecurityContext,
     input: { label: string; description?: string },
   ): Promise<EditableProfile>;
-  /** Needs MANAGE_PERMISSIONS. Replaces a custom profile's label, description and grants in one transaction. */
+  /** Needs MANAGE_PERMISSIONS. Replaces a custom profile's label, description and the grants on objects the editor offers, and keeps its grants on objects it no longer offers, in one transaction. */
   saveProfile(
     ctx: SecurityContext,
     input: {
@@ -122,10 +122,14 @@ export function createPermissionProfileService({
       }
       const label = input.label.trim();
       assertLabelAvailable(definitions, label);
-      const added = parseCustomGrants(input.grants, catalog).map((grant) => ({
-        ...grant,
-        key: `custom.${randomUUID()}`,
-      }));
+      const kept = stored.added.filter(({ object }) => !Object.hasOwn(catalog, object));
+      const added = [
+        ...kept,
+        ...parseCustomGrants(input.grants, catalog).map((grant) => ({
+          ...grant,
+          key: `custom.${randomUUID()}`,
+        })),
+      ];
       const updatedAt = parseUpdatedAt(input.updatedAt);
       const saved = await transact(async (tx) => {
         const row = await permissionProfilesRepository(tx).save(key, updatedAt, {
