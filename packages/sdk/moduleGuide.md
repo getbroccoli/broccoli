@@ -58,7 +58,7 @@ What `create` may return; each key is optional except `name`:
 - `fields`: custom fields on other modules' records, from `@broccoli/sdk/customFields`.
 - `grants` and `permissions`: grants and permission profiles, from `@broccoli/sdk/security`.
 - `options`: settings admins change in Settings, from `@broccoli/sdk/module`; see "Settings admins change".
-- `recordTypes`: its record types, from `@broccoli/sdk/records`.
+- `recordTypes`: its record types, from `@broccoli/sdk/records`. A record type offered to screens through the record port describes each field's kind: `text`, `number`, `date`, `boolean`, `choice`, `person`, `link` or `markdown`. A `markdown` field is text written in Markdown: the page catalog's `Markdown` shows it formatted, a `RecordForm` edits it, and it is never `sortable` or `filterable`. A page returns at most `MAX_MARKDOWN_LENGTH` (20,000) characters. A person's edit sends the whole text in the editor's normal form: padded table cells, `<url>` autolinks, `\` hard breaks, ATX headings and fenced code. An agent that writes in that form sees only the person's change. Store the text exactly as given, write images as `![alt](attachment:<attachmentId>)`, and never render Markdown or HTML yourself.
 - `exports`: the handles it gives the modules that depend on it.
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
 - `appPages` and `pageActions`: pages in the main layout and the actions their buttons call, from `@broccoli/sdk/module`; see "Pages in the main layout".
@@ -147,6 +147,8 @@ The web entry and its chunks import only these by name, which the app shares wit
 - `@apollo/client` and `@apollo/client/react`;
 - `@tanstack/react-router`;
 - `@broccoli/web-sdk/…`, any of its subpaths but `codegen`, `package.json` and `styles.css`, which are for builds.
+
+For React pages, `@broccoli/web-sdk/markdown` has `<Markdown text attachments />`, which shows Markdown formatted, and `<MarkdownField />`, its WYSIWYG editor. Pass the record's own attachments (`MarkdownAttachment`, `{ id, mimeType, url }`) as `attachments`; an image names one as `![alt](attachment:<attachmentId>)`, and no other image loads. The module stores the Markdown exactly as given and never renders Markdown or HTML itself.
 
 ## The module stylesheet
 
