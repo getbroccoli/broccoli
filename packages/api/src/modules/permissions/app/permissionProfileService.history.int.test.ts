@@ -5,6 +5,7 @@ import {
   ADMIN,
   createLogger,
   createRecordHistoryReaderService,
+  customFieldsService,
   employeeServices,
   EXAMPLE_PROFILES,
   expect,
@@ -97,6 +98,32 @@ test("describes a grant change in words", async ({ orm, seed, transact }) => {
           },
         ],
       },
+    },
+  ]);
+});
+
+test("names the field limits in the words of a fields-only change", async ({ orm, transact }) => {
+  const service = permissionProfileService(orm);
+  const history = profileHistory(orm, transact);
+  const edit = { object: "employee", actions: ["update"], scope: "all_reports" };
+  const { key, updatedAt } = await service.createProfile(ADMIN, {
+    label: "HR",
+    grants: [{ ...edit, fields: ["jobTitle"] }],
+  });
+
+  await service.saveProfile(ADMIN, {
+    key,
+    updatedAt,
+    label: "HR",
+    grants: [{ ...edit, fields: ["jobTitle", "locationId"] }],
+  });
+
+  const { edges } = await history.readHistory(ADMIN, "permission_profile", key, {});
+  expect(edges[0]?.node.changes).toMatchObject([
+    {
+      field: "grants",
+      oldValue: "Edit employee (all reports): jobTitle",
+      newValue: "Edit employee (all reports): jobTitle, locationId",
     },
   ]);
 });
@@ -194,6 +221,8 @@ function profileHistory(orm: Orm, transact: Transact) {
     transact,
     profiles: EXAMPLE_PROFILES,
     logger: createLogger("silent"),
+    customFields: customFieldsService(orm, []),
+    recordTypes: () => ({}),
   });
   return createRecordHistoryReaderService(orm, recordTypes ?? {});
 }

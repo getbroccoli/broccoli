@@ -264,7 +264,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       deleteAllEmployees,
       deleteFinishedImport: importServices.deleteFinishedImport,
     }),
-    permissionsModule({ ...core, profiles }),
+    permissionsModule({ ...core, profiles, customFields, recordTypes: () => allRecordTypes }),
     employeesModule({
       ...core,
       mode: deployment.mode,

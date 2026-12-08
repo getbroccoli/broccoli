@@ -232,10 +232,7 @@ test("lists the employee object with its actions", async ({ orm }) => {
   const objects = await permissionProfileService(orm).readObjects(ADMIN);
   const employee = objects.find(({ object }) => object === "employee");
 
-  expect(employee && { ...employee, actions: [...employee.actions].sort() }).toEqual({
-    object: "employee",
-    actions: ["act_as", "create", "delete", "read", "update"],
-  });
+  expect(employee?.actions.toSorted()).toEqual(["act_as", "create", "delete", "read", "update"]);
 });
 
 test("does not offer act_as on a module object", async ({ orm }) => {
