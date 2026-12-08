@@ -126,7 +126,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     approvals,
     tasks,
     records: createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core)),
-  } satisfies BuiltInOptionalDependencies;
+  };
   // What every optional module gets, beside the exports of the modules it depends on.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
