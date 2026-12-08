@@ -5,6 +5,7 @@ import { YourAgentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { PageHeader } from "@/shell";
 
+import { AgentTokensSection } from "../AgentTokens";
 import { agentAbilities } from "../agentAbilities";
 import { ConnectAgentSteps } from "./ConnectAgentSteps";
 import { ConnectedAgentCard } from "./ConnectedAgentCard";
@@ -65,6 +66,11 @@ export function YourAgentPage() {
           </section>
           <ConnectAgentSteps address={address} />
           <WaitingForAgent />
+        </div>
+      )}
+      {data && me && !me.actingAs && (
+        <div className="mt-8">
+          <AgentTokensSection />
         </div>
       )}
     </div>

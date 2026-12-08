@@ -1,0 +1,66 @@
+query AgentTokens {
+  myAgentTokens(first: 50) {
+    edges {
+      node {
+        id
+        name
+        modules
+        access
+        createdAt
+        expiresAt
+        lastUsedAt
+      }
+    }
+  }
+  agentTokenOptions {
+    areas {
+      id
+      name
+    }
+    defaultDays
+    maxDays
+  }
+}
+
+mutation CreateAgentToken($input: CreateAgentTokenInput!) {
+  mcpAgents {
+    createAgentToken(input: $input) {
+      agentToken {
+        id
+        name
+        modules
+        access
+        createdAt
+        expiresAt
+        lastUsedAt
+      }
+      secret
+      error {
+        __typename
+        ... on InvalidInputError {
+          message
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation RevokeAgentToken($id: ID!) {
+  mcpAgents {
+    revokeAgentToken(id: $id) {
+      agentToken {
+        id
+      }
+      error {
+        __typename
+        ... on NotFoundError {
+          message
+        }
+      }
+    }
+  }
+}

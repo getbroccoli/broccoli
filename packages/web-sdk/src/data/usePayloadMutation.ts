@@ -1,6 +1,7 @@
 import type {
   ApolloCache,
   DocumentNode,
+  MutationFetchPolicy,
   MutationUpdaterFunction,
   OperationVariables,
   TypedDocumentNode,
@@ -29,13 +30,16 @@ export function usePayloadMutation<Data, Variables extends OperationVariables>(
     update?: MutationUpdaterFunction<Data, Variables, ApolloCache>;
     /** Active queries to refetch after a success; the run and `loading` end once they are back. */
     refetch?: RefetchQuery[];
+    /** "no-cache" keeps a result the cache must not hold, such as a secret shown once. */
+    fetchPolicy?: MutationFetchPolicy;
   },
 ) {
   const client = useApolloClient();
   const refetch = options?.refetch;
-  // Only `update` reaches Apollo: its other options could treat a payload error as success.
+  // Only `update` and `fetchPolicy` reach Apollo: its other options could treat a payload error as success.
   const [mutate, { reset: resetMutation, ...state }] = useMutation(document, {
     update: options?.update,
+    fetchPolicy: options?.fetchPolicy,
   });
   const [payloadError, setPayloadError] = useState<PayloadErrorOf<Data> | null>(null);
   const [refetching, setRefetching] = useState(false);

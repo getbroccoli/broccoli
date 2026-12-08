@@ -19,6 +19,8 @@ type Props = {
   connectedAt: string;
   /** When the page opened, in milliseconds. */
   openedAt: number;
+  /** Who the agent acts as: the person's name, or their email without an employee. */
+  personName: string;
 };
 
 /**
@@ -27,7 +29,7 @@ type Props = {
  * list again on each call.
  * shortcut: the live list keeps a visit's newest 50 calls; page it too if a visit ever makes more.
  */
-export function AgentActivity({ client, connectedAt, openedAt }: Props) {
+export function AgentActivity({ client, connectedAt, openedAt, personName }: Props) {
   const { data, error } = useQuery(YourAgentActivityDocument, { fetchPolicy: "network-only" });
   const lines = data?.myAgentActivity.edges.map(({ node }) => node);
   // The lines the first read finds from before the page opened; any later line is live.
@@ -95,7 +97,7 @@ export function AgentActivity({ client, connectedAt, openedAt }: Props) {
               ))}
             </ol>
           )}
-          {historyShown && <AgentActivityHistory isEarlier={isEarlier} />}
+          {historyShown && <AgentActivityHistory isEarlier={isEarlier} personName={personName} />}
         </div>
       )}
       {liveLines.length > 0 && <PromptIdeas />}
