@@ -102,6 +102,26 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
 - [ ] Another agent connection of the same owner sees none of these sandboxes in `sandbox_status`, and its calls with their ids answer "This sandbox doesn't exist."
 
+## A module's own email
+
+With the setup of [The agent loop](#the-agent-loop): an agent with write access, the example package uploaded, and the run hosts set.
+
+- [ ] `sandbox_start` with `packageIds: ["<example package ID>"]`; wait for `READY`.
+- [ ] In the sandbox database, pick an item the demo assigns to an employee, say Sam, and set its coordinator to another employee who holds Coordinator, say Ben: `update example_items set coordinator_id = '<Ben id>' where id = '<item id>'`. If no item is assigned, create one as the owner from the Items page and assign it to Sam. This is the one write this checklist makes to the disposable sandbox database, using the lookup in [Mail and logs](#mail-and-logs); everything else there stays read-only.
+- [ ] Change the item's assignee to Sam (if not already) so `review-item` starts. Sign in as Sam with a `readSandbox.mjs ticket` link.
+- [ ] Desktop: open the item's review task and press Problem. The task closes as today.
+- [ ] `… node readSandbox.mjs mail <run id>` lists one new message to Ben:
+  - template `acme.example.item_problem`;
+  - subject "Sam … reported a problem with <reference>";
+  - text with "Open the item" and the root-relative `/items/<reference>`;
+  - "Sent to … because you coordinate this item."
+- [ ] Settings › Sandboxes on live shows the same message under the run's mail.
+- [ ] `… node readSandbox.mjs logs <run id> info` shows "Notification sent" with `emailTemplateKey` `acme.example.item_problem`.
+- [ ] Sign in as Ben with a ticket and open `/items/<reference>` on the run's host: the item page opens.
+- [ ] 390 px: repeat with a second item (coordinator set, assigned to Sam): one more message, and the review page and its buttons fit without horizontal scrolling.
+- [ ] Press Finished on a third such item: no new message.
+- [ ] Set an item's reference to `<img src=x onerror=alert(1)>` and press Problem on its review: the captured subject and text show it literally, and the path has it encoded.
+
 ## Agent sign-in, API, logs and mail
 
 Use the live MCP connection with write access and a ready agent run with demo data. Get its run ID from `sandbox_status` and use the same ID for all four tools.

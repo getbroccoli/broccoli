@@ -328,6 +328,18 @@ A page step may name an `assignee`, with the same rules as a task step's. Its pa
         "name": "acme.example.setItemStatus",
         "params": { "itemId": { "$run": "subject" }, "status": "done" }
       }
+    },
+    {
+      "key": "email_coordinator",
+      "kind": "action",
+      "after": [{ "step": "review", "when": { "result": "problem" } }],
+      "action": {
+        "name": "notifications.notify",
+        "params": {
+          "recipient": { "kind": "record_employee", "field": "coordinator" },
+          "emailTemplateKey": "acme.example.item_problem"
+        }
+      }
     }
   ]
 }

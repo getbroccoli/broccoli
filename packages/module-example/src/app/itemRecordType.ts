@@ -65,10 +65,10 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
             assigneeId,
           ]),
         ),
-      employeeFields: ["assignee"],
+      employeeFields: ["assignee", "coordinator"],
       readEmployees: async (tx, id) => {
         const [item] = await itemRepository(tx).findByIds(itemIds([id]));
-        return item ? { assignee: item.assigneeId } : null;
+        return item ? { assignee: item.assigneeId, coordinator: item.coordinatorId } : null;
       },
     },
   };

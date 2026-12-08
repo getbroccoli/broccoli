@@ -1,6 +1,9 @@
 import { assert } from "vitest";
 import { ApplicationError } from "@broccoli/sdk";
+import { todayInLondon } from "@broccoli/sdk/dates";
 import { ormOf, sql, type Orm } from "@broccoli/sdk/db";
+import type { RecordType } from "@broccoli/sdk/records";
+import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
 
 import {
   checkManualProcesses,
@@ -8,12 +11,16 @@ import {
   createEventBus,
   createLogger,
   createManualProcessService,
+  createNotificationPeopleAdapter,
   createPeopleAdapter,
+  createRecordPortService,
   employeeRecordType,
   employeesHandle,
   expect,
   exampleModule,
   lockWait,
+  moduleEmailTemplates,
+  notificationFlow,
   recordsHandle,
   seedItem,
   signedIn,
@@ -220,8 +227,23 @@ async function openReassignment(orm: Orm, seed: TestSeed) {
   const transact = transactor(orm, createEventBus(logger), beforeCommit);
   const employees = employeesHandle(orm);
   const example = exampleModule.create({ orm, employees, records: recordsHandle(orm) });
-  const { processActions: actions, triggeringEvents } = example;
   const recordTypes = { ...example.recordTypes, employee: employeeRecordType(orm) };
+  const people = createNotificationPeopleAdapter({ orm, profiles: PERMISSION_PROFILES });
+  const ports = createRecordPortService(recordTypes);
+  const emailTemplates = moduleEmailTemplates(
+    [{ id: exampleModule.id, emailTemplates: example.emailTemplates }],
+    {
+      readRecipientSecurity: (employeeId) => people.readRecipientSecurity(employeeId),
+      isReadable: async (ctx, recordType, recordId) =>
+        (await ports.readRecordsByIds(ctx, recordType as RecordType, [recordId])).length > 0,
+    },
+  );
+  const actions = {
+    ...example.processActions,
+    ...notificationFlow(orm, { today: todayInLondon, recordTypes, emailTemplates }).notifications
+      .actions,
+  };
+  const { triggeringEvents } = example;
   const tasks = taskService(orm, { transact });
   const service = createManualProcessService({
     orm,
