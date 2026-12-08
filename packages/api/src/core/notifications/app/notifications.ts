@@ -2,7 +2,11 @@ import { z } from "zod";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { JobHandlers, JobQueue, Jobs } from "@broccoli/sdk/jobs";
-import type { Notifications, NotifyOutcome } from "@broccoli/sdk/notifications";
+import type {
+  NotificationEmailContext,
+  Notifications,
+  NotifyOutcome,
+} from "@broccoli/sdk/notifications";
 import type { ProcessActionRun } from "@broccoli/sdk/processes";
 import type { RecordProcessCapabilities, RecordTypeRegistry } from "@broccoli/sdk/records";
 
@@ -12,13 +16,6 @@ import { type EmailTemplate, MailRefusedError, senderName } from "../../../integ
 import { ModuleEmailRefusedError } from "../domain";
 import type { NotificationPeoplePort } from "../ports";
 import type { NotifyParams } from "./registrations";
-
-/** What every notification email gets besides its own values. */
-export interface NotificationEmailContext {
-  recipientEmail: string;
-  linkOrigin: string;
-  companyName: string;
-}
 
 /** An email a module registers for its records, by key, such as "tasks.task_assigned". */
 export interface NotificationEmailTemplateRegistration<Values> {

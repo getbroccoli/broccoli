@@ -9,7 +9,7 @@ const NOTIFY_ACTION = "notifications.notify";
 /** A module as the template and notify step checks read it. */
 export interface EmailTemplateModule {
   id: string;
-  recordTypes?: object;
+  recordTypes?: Readonly<Record<string, unknown>>;
   processes?: readonly ProcessDeclaration[];
   emailTemplates?: Readonly<Record<string, NotificationEmailTemplate<unknown>>>;
 }
