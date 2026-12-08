@@ -1,0 +1,34 @@
+query RecordAttachments($recordType: String!, $recordId: ID!) {
+  recordAttachments(recordType: $recordType, recordId: $recordId) {
+    canChange
+    attachments {
+      edges {
+        node {
+          id
+          name
+          sizeBytes
+          mimeType
+          url
+          addedBy {
+            kind
+            email
+          }
+          addedAt
+        }
+      }
+    }
+  }
+}
+
+mutation RecordAttachmentDelete($id: ID!) {
+  records {
+    deleteAttachment(input: { id: $id }) {
+      error {
+        __typename
+      }
+      historyLine {
+        id
+      }
+    }
+  }
+}

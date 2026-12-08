@@ -55,8 +55,9 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
     if (misnamed)
       throw refuse(`registers page action ${misnamed}, which must be named ${module.id}.<name>`);
     const portOf: PortOf = (recordType) => reachedBy(module)(recordType)?.port;
+    const attachmentsOn = (recordType: string) => reachedBy(module)(recordType)?.attachments === true;
     const pages = (module.appPages ?? []).map((page) => {
-      const checked = checkedPage(module.id, page, portOf, canonicalId);
+      const checked = checkedPage(module.id, page, portOf, canonicalId, attachmentsOn);
       if (typeof checked === "string") throw refuse(`page ${page.path} ${checked}`);
       const shape = addressShapeOf(checked.segments);
       const taken = shapes.get(shape);
@@ -85,6 +86,7 @@ function checkedPage(
   page: AppPageDeclaration,
   portOf: PortOf,
   canonicalId: ReturnType<typeof canonicalIdOf>,
+  attachmentsOn: (recordType: string) => boolean,
 ): CheckedAppPage | string {
   const segments = parseAppPagePath(page.path);
   if (typeof segments === "string") return segments;
@@ -109,7 +111,7 @@ function checkedPage(
       return `finds param ${name} by field ${field}, which is no filterable text field of ${recordType}`;
     recordParams[name] = { recordType, field: field ?? null };
   }
-  const spec = checkPageSpec(page, "app", portOf, canonicalId);
+  const spec = checkPageSpec(page, "app", portOf, canonicalId, attachmentsOn);
   if (typeof spec === "string") return spec;
   return { moduleId, path: page.path, segments, menu: page.menu ?? null, recordParams, spec };
 }

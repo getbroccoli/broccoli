@@ -1,5 +1,6 @@
 import type { ComponentRegistry } from "@json-render/react";
 
+import { AttachmentsPart } from "./AttachmentsPart";
 import { ButtonPart } from "./ButtonPart";
 import { DialogPart } from "./DialogPart";
 import { FieldPart } from "./FieldPart";
@@ -29,4 +30,5 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   TaskList: TaskListPart,
   Button: ButtonPart,
   Dialog: DialogPart,
+  Attachments: AttachmentsPart,
 };

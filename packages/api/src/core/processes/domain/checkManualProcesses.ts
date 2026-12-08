@@ -6,7 +6,7 @@ import type {
   ProcessActionRegistration,
   ProcessDeclaration,
 } from "@broccoli/sdk/processes";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { RecordTypeRegistration, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
 
 import {
@@ -19,6 +19,7 @@ import { actionProblem } from "./actionParams";
 import type { TriggeringEvents } from "./eventTrigger";
 import { assigneeProblem, triggerProblem } from "./processTriggerChecks";
 import {
+  type AttachmentsOn,
   type CanonicalId,
   canonicalIdOf,
   checkPageSpec,
@@ -34,7 +35,7 @@ export type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./pageStep
 export interface ManualProcessModule {
   id: string;
   dependsOn: readonly string[];
-  recordTypes?: RecordTypeRegistry;
+  recordTypes?: Record<string, RecordTypeRegistration>;
   processes?: readonly ProcessDeclaration[];
   pages?: readonly PageDeclaration[];
 }
@@ -78,6 +79,7 @@ export function checkManualProcesses(
     const refuse = (reason: string) => new Error(`Module ${module.id}: ${reason}.`);
     const reachedOf = reachedBy(module);
     const portOf = (recordType: string) => reachedOf(recordType)?.port;
+    const attachmentsOn = (recordType: string) => reachedOf(recordType)?.attachments === true;
     const employeeFieldsOf = (recordType: string) =>
       reachedOf(recordType)?.processes?.employeeFields ?? [];
     const pageIds = uniqueKeys(module.pages ?? [], ({ id }) => id, "two pages have the id", refuse);
@@ -89,7 +91,7 @@ export function checkManualProcesses(
     }
     const pages = new Map<string, CheckedPageStep["page"]>();
     for (const page of module.pages ?? []) {
-      const spec = parsePage(page, portOf, canonicalId);
+      const spec = parsePage(page, portOf, canonicalId, attachmentsOn);
       if (typeof spec === "string") throw refuse(`page ${page.id} ${spec}`);
       pages.set(page.id, { title: page.title, spec });
     }
@@ -189,8 +191,9 @@ function parsePage(
   page: PageDeclaration,
   portOf: PortOf,
   canonicalId: CanonicalId,
+  attachmentsOn: AttachmentsOn,
 ): PageSpec | string {
-  const spec = checkPageSpec(page, "process", portOf, canonicalId);
+  const spec = checkPageSpec(page, "process", portOf, canonicalId, attachmentsOn);
   if (typeof spec === "string") return spec;
   // The declaration's title names the page in the app; its heading may not say otherwise.
   for (const [key, element] of Object.entries(spec.elements)) {
