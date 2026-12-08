@@ -2,7 +2,12 @@ import { invalidInput } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
-import type { PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
+import {
+  type PermissionProfile,
+  type ProfileDefinitions,
+  profilesOf,
+  type SecurityContext,
+} from "@broccoli/sdk/security";
 import { employeeNotFound } from "@broccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../../core/records";
@@ -38,10 +43,10 @@ export async function chooseDelivery(
 /** Who to invite, and how. */
 interface NewInvites {
   employeeIds: string[];
-  /** None keeps an open invite's. */
+  /** None keeps an open invite's, unless its email has changed since. */
   profiles: PermissionProfile[] | null;
-  /** The loaded profiles' keys; a new invite keeps the others an open one gives, such as an off module's. */
-  loaded: readonly PermissionProfile[];
+  /** The loaded profiles, whose keys a new invite keeps from an open one while they are off. */
+  definitions: ProfileDefinitions;
   note: string | null;
   invitedByUserId: string | null;
   delivery: InviteDelivery;
@@ -56,34 +61,33 @@ export async function createInvites(
   ctx: SecurityContext,
   tx: Tx,
   { jobs, secretBox }: { jobs: JobQueue; secretBox: SecretBox },
-  { employeeIds, profiles, loaded, note, invitedByUserId, delivery, linkOrigin }: NewInvites,
+  { employeeIds, profiles, definitions, note, invitedByUserId, delivery, linkOrigin }: NewInvites,
 ): Promise<SentInvite[]> {
   const now = new Date();
   const { invited, openOf, employeesById } = await readInvitees(tx, employeeIds);
   const made: SentInvite[] = [];
   for (const employee of invited) {
     const replaced = openOf.get(employee.id);
-    const { token, tokenHash } = createInviteToken();
-    const invite = await inviteRepository(tx).replace(
-      {
-        employeeId: employee.id,
-        email: employee.email.toLowerCase(),
-        tokenHash,
-        // A new link without profiles keeps the ones its invite had.
-        profiles: profiles
-          ? [...profiles, ...(replaced?.profiles ?? []).filter((kept) => !loaded.includes(kept))]
-          : (replaced?.profiles ?? []),
-        note,
-        invitedByUserId,
-        expiresAt: inviteExpiry(now),
-      },
+    const inviteProfiles = profilesForSend({
+      asked: profiles,
+      replaced,
+      currentEmail: employee.email,
+      definitions,
+    });
+    const { invite, token } = await replaceInvite(tx, {
+      employeeId: employee.id,
+      email: employee.email,
+      profiles: inviteProfiles,
+      note,
+      invitedByUserId,
       now,
-    );
+    });
     const historyLine = await appendSignInLine(ctx, tx, employee.id, {
       kind: "INVITE_SENT",
       ref: invite.id,
       from: replaced ? "INVITED" : "NOT_INVITED",
       to: "INVITED",
+      profilesChange: profilesChangeOf(replaced?.profiles ?? [], inviteProfiles, definitions),
     });
     if (delivery === "sent_by_email") {
       await jobs.send(tx, "employees.sendInvite", {
@@ -102,7 +106,7 @@ export async function createInvites(
   return made;
 }
 
-/** Writes the line that changes the person's `signIn` field. */
+/** Writes the line that changes the person's `signIn` field, and its profiles when an invite send changed them. */
 export async function appendSignInLine(
   ctx: SecurityContext,
   tx: Tx,
@@ -112,11 +116,13 @@ export async function appendSignInLine(
     ref,
     from,
     to,
+    profilesChange,
   }: {
     kind: "INVITE_SENT" | "INVITE_CANCELLED" | "INVITE_ACCEPTED";
     ref: string;
     from: string;
     to: string;
+    profilesChange?: { oldValue: string; newValue: string } | null;
   },
 ) {
   const [line] = await recordHistory.append(ctx, tx, {
@@ -124,10 +130,90 @@ export async function appendSignInLine(
     operation: "UPDATED",
     cause: { kind, ref },
     records: [
-      { recordId: employeeId, changes: [{ field: "signIn", oldValue: from, newValue: to }] },
+      {
+        recordId: employeeId,
+        changes: [
+          { field: "signIn", oldValue: from, newValue: to },
+          ...(profilesChange ? [{ field: "permissionProfiles", ...profilesChange }] : []),
+        ],
+      },
     ],
   });
   return line!;
+}
+
+/**
+ * Creates the person's invite, replacing any open one, and its token. One `now` for every invite
+ * of a send keeps their expiry together.
+ */
+async function replaceInvite(
+  tx: Tx,
+  {
+    employeeId,
+    email,
+    profiles,
+    note,
+    invitedByUserId,
+    now,
+  }: {
+    employeeId: string;
+    email: string;
+    profiles: PermissionProfile[];
+    note: string | null;
+    invitedByUserId: string | null;
+    now: Date;
+  },
+) {
+  const { token, tokenHash } = createInviteToken();
+  const invite = await inviteRepository(tx).replace(
+    {
+      employeeId,
+      email: email.toLowerCase(),
+      tokenHash,
+      profiles,
+      note,
+      invitedByUserId,
+      expiresAt: inviteExpiry(now),
+    },
+    now,
+  );
+  return { invite, token };
+}
+
+/**
+ * The profiles a new invite carries: the ones asked for beside those an open invite gave from an
+ * off module, or the open invite's own while its email still matches the person's.
+ */
+function profilesForSend({
+  asked,
+  replaced,
+  currentEmail,
+  definitions,
+}: {
+  asked: PermissionProfile[] | null;
+  replaced: { email: string; profiles: PermissionProfile[] } | undefined;
+  currentEmail: string;
+  definitions: ProfileDefinitions;
+}): PermissionProfile[] {
+  if (asked) {
+    return [
+      ...asked,
+      ...(replaced?.profiles ?? []).filter((kept) => !Object.hasOwn(definitions, kept)),
+    ];
+  }
+  const keepsReplaced = replaced?.email === currentEmail.toLowerCase();
+  return keepsReplaced ? (replaced?.profiles ?? []) : [];
+}
+
+/** How the profiles an invite gives differ from the open invite's, or null when they do not. */
+function profilesChangeOf(
+  before: readonly PermissionProfile[],
+  after: readonly PermissionProfile[],
+  definitions: ProfileDefinitions,
+) {
+  const oldValue = profilesOf(before, false, definitions).join(", ");
+  const newValue = profilesOf(after, false, definitions).join(", ");
+  return oldValue === newValue ? null : { oldValue, newValue };
 }
 
 /**

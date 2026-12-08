@@ -152,6 +152,10 @@ export function createEmployeeInviteService({
     send: async (ctx, input, linkOrigin) => {
       ctx.requireOwnIdentity();
       ctx.require("MANAGE_WORKSPACE");
+      // Giving profiles is giving permissions, which managing the workspace alone does not imply.
+      if (input.profiles) {
+        ctx.require("MANAGE_PERMISSIONS");
+      }
       const definitions = await readProfileDefinitions(orm, profiles);
       const { employeeIds, profiles: given, note } = parseInviteInput(input, definitions);
       // A demo's owner is provisional; an account they invited would outlive the demo.
@@ -163,7 +167,7 @@ export function createEmployeeInviteService({
         createInvites(ctx, tx, newInvite, {
           employeeIds,
           profiles: given,
-          loaded: Object.keys(definitions),
+          definitions,
           note,
           invitedByUserId: ctx.user?.userId ?? null,
           delivery,
@@ -171,7 +175,14 @@ export function createEmployeeInviteService({
         }),
       );
       logger.info(
-        { employeeIds: sent.map(({ employee }) => employee.id), delivery },
+        {
+          employeeIds: sent.map(({ employee }) => employee.id),
+          delivery,
+          permissionProfiles: given,
+          profilesChanged: sent.filter(({ historyLine }) =>
+            historyLine.changes.some(({ field }) => field === "permissionProfiles"),
+          ).length,
+        },
         "Invites created",
       );
       return sent;
@@ -188,7 +199,7 @@ export function createEmployeeInviteService({
       return createInvites(ctx, tx, newInvite, {
         employeeIds,
         profiles: [],
-        loaded: Object.keys(definitions),
+        definitions,
         note: trimmedNote,
         invitedByUserId,
         // In `tx`: setup holds its locks here, so another connection could wait on them.
