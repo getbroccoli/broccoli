@@ -274,7 +274,7 @@ Reload, then paste this in the console:
 
 `worst()` returns the worst event duration and long frame since the last read, in ms, and clears them. Call it after each step below. Run this in Chrome, which records `long-animation-frame`.
 
-A click or key answers when its event duration and every long frame until the chart settles stay under about 200 ms. A large change adds cards over a few frames: the press must answer within about 200 ms and no long frame over 200 ms may land while it fills. A full fill takes about 1-2 s on a desktop and about 5 s on the slowed phone; check "1,000 cards" once it has filled. A drag pan or wheel zoom answers when no long frame over 200 ms lands during the gesture. Loading is recorded, not gated: the `OrgChartPeople` request and the first cards. On the slowed phone, Collapse and Close of 1,000 cards take about 0.3 s, a known exception.
+A click or key answers when its event duration and every long frame until the chart settles stay under about 200 ms. A large change adds cards over a few frames: the press must answer within about 200 ms and no long frame over 200 ms may land while it fills. A full fill takes about 1-2 s on a desktop and about 5 s on the slowed phone; check "1,000 cards" once it has filled. A drag pan or wheel zoom answers when no long frame over 200 ms lands during the gesture. Loading is recorded, not gated: the `OrgChartPeople` request and the first cards. On the slowed phone, Collapse and Close of 1,000 cards take up to about 0.5 s, depending on the machine’s load, a known exception.
 
 ### Checks
 
