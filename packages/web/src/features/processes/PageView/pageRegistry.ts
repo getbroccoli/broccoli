@@ -7,6 +7,7 @@ import { FieldPart } from "./FieldPart";
 import { InputFormPart } from "./InputFormPart";
 import { MarkdownPart } from "./MarkdownPart";
 import { PagePart } from "./PagePart";
+import { ProgressPart } from "./ProgressPart";
 import { RecordDetailPart } from "./RecordDetailPart";
 import { RecordFormPart } from "./RecordFormPart";
 import { RecordListPart } from "./RecordListPart";
@@ -21,6 +22,7 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   Section: SectionPart,
   Text: TextPart,
   RecordList: RecordListPart,
+  Progress: ProgressPart,
   RecordDetail: RecordDetailPart,
   Field: FieldPart,
   Status: StatusPart,

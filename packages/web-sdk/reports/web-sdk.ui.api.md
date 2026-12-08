@@ -334,6 +334,9 @@ export function Skeleton(input: React.ComponentProps<"div">): JSX.Element;
 export function Switch(input: Switch_2.Root.Props): JSX.Element;
 
 // @public
+export function TablePager(input: DataTablePager): JSX.Element;
+
+// @public
 export function TableSearchField(input: TableSearchFieldProps): JSX.Element;
 
 // @public (undocumented)
@@ -348,6 +351,9 @@ interface TableSearchFieldProps {
     // (undocumented)
     query: string | undefined;
 }
+
+// @public
+export function TableSkeleton(): JSX.Element;
 
 // @public
 export function TableState(input: TableStateProps): JSX.Element;

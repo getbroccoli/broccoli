@@ -117,6 +117,7 @@ An app page is a page spec with its own address, shown in the main layout, with 
 - Slots: `Page` takes `actions`, Buttons right of the title, and `side`, a side column beside the children on wide screens and above them on narrow ones.
 - `Button.requires` with `{ "recordType", "access": "create" }` shows the button only to a viewer who may add a record of that type.
 - `RecordList.selectionField` writes the picked row's field, such as its name, rather than its id, to `selection`, to build an address.
+- From catalog `^0.1.7`, process and app pages alike: `RecordList.order` `{ "field", "direction" }` sorts on a sortable field; `fold` `{ "title" }` folds the list under its title and row count; `checkField` shows a boolean field as a read-only checkbox before each row. `Progress` shows one record's number field `done` as a share of its number field `total`. The Example module's `checklist.ts` uses them all.
 
 Buttons and rows run two actions, besides the state actions:
 

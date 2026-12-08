@@ -52,7 +52,7 @@ test("reads stored field values only for visible items", async ({ orm, seed }) =
       coordinator: null,
       date,
       status: "planned",
-      notes: null,
+      ...{ notes: null, points: null, done: false },
     },
   });
 });

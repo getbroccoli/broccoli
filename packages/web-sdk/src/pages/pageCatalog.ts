@@ -92,6 +92,15 @@ export const PAGE_CATALOG = {
         recordType: z.string().min(1),
         columns: fieldNamesSchema,
         filter: z.array(recordListFilterSchema).max(MAX_LIST_FILTERS).optional(),
+        order: z
+          .object({ field: z.string().min(1), direction: z.enum(["ASC", "DESC"]) })
+          .strict()
+          .optional(),
+        fold: z
+          .object({ title: z.string().min(1) })
+          .strict()
+          .optional(),
+        checkField: z.string().min(1).optional(),
         selection: stateBindingSchema.optional(),
         selectionField: z.string().min(1).optional(),
       })
@@ -99,7 +108,16 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: ["select"],
     description:
-      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound.",
+      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown as a read-only checkbox before each row's columns. On a narrow screen each row shows as a line of its values.",
+  },
+  Progress: {
+    props: z
+      .object({ ...recordSchema, done: z.string().min(1), total: z.string().min(1) })
+      .strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0.",
   },
   RecordDetail: {
     props: z.object({ ...recordSchema, fields: fieldNamesSchema }).strict(),

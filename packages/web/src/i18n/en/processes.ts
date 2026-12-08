@@ -33,4 +33,8 @@ export const processesEn = {
   "processes.form.nameUnknown": "Name unavailable",
   "processes.list.yes": "Yes",
   "processes.list.no": "No",
+  "processes.list.fold": "{title} · {count}",
+  "processes.list.foldMore": "{title} · {count}+",
+  "processes.list.check": "{field}: {title}",
+  "processes.progress.ofTotal": "{done} of {total}",
 } as const;

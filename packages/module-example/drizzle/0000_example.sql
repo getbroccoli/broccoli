@@ -7,6 +7,7 @@ CREATE TABLE "example_items" (
 	"date" date,
 	"status" text NOT NULL,
 	"notes" text,
+	"points" integer,
 	CONSTRAINT "example_items_status_check" CHECK ("example_items"."status" in ('planned', 'active', 'done'))
 );
 --> statement-breakpoint

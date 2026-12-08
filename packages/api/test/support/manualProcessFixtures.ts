@@ -155,6 +155,8 @@ const jobRegistration = {
       { name: "driver", label: "Driver", kind: "person", filterable: true },
       { name: "notes", label: "Notes", kind: "text" },
       { name: "description", label: "Description", kind: "markdown" },
+      { name: "stops", label: "Stops", kind: "number" },
+      { name: "loaded", label: "Loaded", kind: "boolean" },
     ],
     list: () => {
       throw new Error("Unexpected list");

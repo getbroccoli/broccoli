@@ -1,6 +1,11 @@
 import { satisfies } from "semver";
 import { parseCalendarDate } from "@broccoli/sdk/dates";
-import type { RecordPort, RecordTypeRegistration, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type {
+  FieldKind,
+  RecordPort,
+  RecordTypeRegistration,
+  RecordTypeRegistry,
+} from "@broccoli/sdk/records";
 import {
   PAGE_CATALOG_VERSION,
   type PageElement,
@@ -116,8 +121,14 @@ function recordReadProblem(
         : null;
     }
     case "Status":
-    case "Markdown":
-      return kindedFieldProblem(element.props, SHOWN_FIELD_KINDS[element.type], portOf);
+    case "Markdown": {
+      const { recordType, field } = element.props;
+      return kindedFieldProblem(recordType, [field], SHOWN_FIELD_KINDS[element.type], portOf);
+    }
+    case "Progress": {
+      const { recordType, done, total } = element.props;
+      return kindedFieldProblem(recordType, [done, total], SHOWN_FIELD_KINDS.Progress, portOf);
+    }
     case "Attachments": {
       const { recordType } = element.props;
       if (!portOf(recordType)) return `names record type ${recordType}, ${UNREACHED}`;
@@ -130,10 +141,12 @@ function recordReadProblem(
   }
 }
 
-/** The kind of field each element shows, and how it refuses a field of another kind. */
+/** The kind of field each element shows, a list in its `checkField`, and how it refuses another. */
 const SHOWN_FIELD_KINDS = {
   Status: { kind: "choice", refusal: "a status, which is not a choice" },
   Markdown: { kind: "markdown", refusal: "Markdown, which is not a Markdown field" },
+  Progress: { kind: "number", refusal: "progress, which is not a number" },
+  RecordList: { kind: "boolean", refusal: "a check, which is not a boolean" },
 } as const;
 
 /** Why a form cannot edit its fields: one absent, or of a kind a form does not take. */
@@ -150,15 +163,20 @@ function recordFormProblem({ recordType, fields }: RecordFormProps, portOf: Port
     : null;
 }
 
-/** Why a field is not of the one kind the element shows; null when it is. */
+/** Why the fields cannot be read, or one is not of the one kind the element shows; null when all are. */
 function kindedFieldProblem(
-  { recordType, field }: { recordType: string; field: string },
-  shown: { kind: "choice" | "markdown"; refusal: string },
+  recordType: string,
+  fieldNames: readonly string[],
+  shown: { kind: FieldKind; refusal: string },
   portOf: PortOf,
 ): string | null {
-  const problem = recordFieldsProblem(recordType, [field], portOf);
-  const actual = portOf(recordType)?.fields.find(({ name }) => name === field)?.kind;
-  return problem ?? (actual === shown.kind ? null : `shows field ${field} as ${shown.refusal}`);
+  const problem = recordFieldsProblem(recordType, fieldNames, portOf);
+  if (problem) return problem;
+  const described = portOf(recordType)!.fields;
+  const other = fieldNames.find(
+    (name) => described.find((f) => f.name === name)!.kind !== shown.kind,
+  );
+  return other ? `shows field ${other} as ${shown.refusal}` : null;
 }
 
 /** Why the fields cannot be read from the record type: no port the module reaches, or a field it does not describe. */
@@ -174,16 +192,23 @@ function recordFieldsProblem(
 }
 
 function recordListProblem(
-  { recordType, columns, filter = [], selectionField }: RecordListProps,
+  { recordType, columns, filter = [], order, checkField, selectionField }: RecordListProps,
   portOf: PortOf,
   canonicalId: CanonicalId,
 ): string | null {
-  const columnsProblem = recordFieldsProblem(recordType, columns, portOf);
+  const columnsProblem =
+    recordFieldsProblem(recordType, columns, portOf) ??
+    (checkField === undefined
+      ? null
+      : kindedFieldProblem(recordType, [checkField], SHOWN_FIELD_KINDS.RecordList, portOf));
   if (columnsProblem) return columnsProblem;
   const port = portOf(recordType)!;
   const fields = new Map(port.fields.map((field) => [field.name, field]));
   if (selectionField !== undefined && !fields.has(selectionField)) {
     return `picks field ${selectionField}, which ${recordType} does not describe`;
+  }
+  if (order && !fields.get(order.field)?.sortable) {
+    return `sorts on field ${order.field}, which ${recordType} does not mark sortable`;
   }
   const unfiltered = filter.find(({ field }) => !fields.get(field)?.filterable);
   if (unfiltered) {
