@@ -62,7 +62,6 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
   const keepCardInView = (event: FocusEvent<HTMLDivElement>): void => {
     const element = event.target;
     if (!(element instanceof Element) || !element.matches(":focus-visible")) return;
-    resetPaneScroll(element);
     const { transform, width, height } = viewportStore.getState();
     const [x, y, zoom] = transform;
     const left = x + positionAbsoluteX * zoom;
@@ -139,15 +138,4 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
       />
     </div>
   );
-}
-
-/**
- * React Flow's container hides its overflow but the browser still scrolls it when a card takes
- * keyboard focus, which drifts the cards away from their lines.
- */
-function resetPaneScroll(focused: Element): void {
-  const pane = focused.closest(".react-flow");
-  if (!(pane instanceof HTMLElement)) return;
-  if (pane.scrollLeft !== 0) pane.scrollLeft = 0;
-  if (pane.scrollTop !== 0) pane.scrollTop = 0;
 }
