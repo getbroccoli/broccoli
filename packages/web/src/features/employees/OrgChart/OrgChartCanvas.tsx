@@ -113,10 +113,17 @@ export function OrgChartCanvas({
     if (!holdsRemovedCard && !lostFocus) return;
     const nearestId = nearestShownId(tree, removedId, shownIds);
     if (nearestId === null) return;
-    const frame = requestAnimationFrame(() => {
-      // No recheck: moving focus off the removed card first leaves Base UI nothing to park on.
+    const focusNearest = (): boolean => {
       const card = document.querySelector(`.react-flow__node[data-id="${CSS.escape(nearestId)}"]`);
-      card?.querySelector("button")?.focus();
+      const button = card?.querySelector("button");
+      button?.focus();
+      return button != null;
+    };
+    // Moving focus before React Flow unmounts the removed card leaves Base UI nothing to park.
+    if (holdsRemovedCard && focusNearest()) return;
+    // Base UI parks lost focus in its own frame, queued after ours, so focus a frame later still.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(focusNearest);
     });
     return () => cancelAnimationFrame(frame);
   }, [tree, shownIds]);
