@@ -12,9 +12,12 @@ export function grantsToStore(grants: readonly ProfileGrant[]): StoredGrant[] {
 
 /** Every object Admin grants, with its actions; `act_as` is offered only on employees. */
 export function permissionCatalog(definitions: ProfileDefinitions): PermissionCatalog {
-  const catalog = new Map<string, { actions: RecordAction[] }>();
+  const catalog = new Map<
+    string,
+    { actions: RecordAction[]; fields: string[]; sensitiveFields: string[] }
+  >();
   for (const grant of definitions.ADMIN.grants) {
-    const entry = catalog.get(grant.object) ?? { actions: [] };
+    const entry = catalog.get(grant.object) ?? { actions: [], fields: [], sensitiveFields: [] };
     for (const action of grant.actions) {
       if (action === "act_as" && grant.object !== "employee") continue;
       if (!entry.actions.includes(action)) entry.actions.push(action);
