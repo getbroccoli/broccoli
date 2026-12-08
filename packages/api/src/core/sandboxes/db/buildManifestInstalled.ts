@@ -6,7 +6,10 @@ import type { Orm } from "@broccoli/sdk/db";
 import { CORE_JOURNAL, MIGRATION_LOCK_KEY, MIGRATIONS_SCHEMA } from "../../db";
 import { moduleBuilds } from "./moduleBuildsTable";
 
-/** Allows a missing release schema only when core's journal establishes the earlier checkpoint. */
+/**
+ * Allows a missing release schema only when core's journal establishes the earlier checkpoint.
+ * Startup reads `module_builds` before migrating, so a migration changing its columns adds a checkpoint here.
+ */
 export async function buildManifestInstalled(orm: Pick<Orm, "transaction">): Promise<boolean> {
   const { approvals, releases } = await coreReleaseMigrations();
   return orm.transaction(async (db) => {
