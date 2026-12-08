@@ -4,10 +4,11 @@ A manual check of custom permission profiles in Settings and of giving them from
 
 ## Setup
 
-1. Start the stack and create the owner `owner@example.com`, then add Ana, Priya, Ben and Carl as [QA setup](setup.md) shows under Add employees. On Ben's panel, set his manager to Ana.
-2. Invite Ana and Priya and join as each in its own browser, so the owner stays signed in.
-3. In the owner's browser, open `/settings/permissions`.
-4. For the Deactivated check, open the development database as [Departments](departments.md) shows. The check switches a custom profile off and back on there.
+1. Start the stack and create the owner `owner@example.com`, then add Ana, Priya, Ben and Carl as [QA setup](setup.md) shows under Add employees. On Ben's panel, set his manager to Ana, and on Carl's, set his to Ben, so Carl is in Ana's All reports and not her Direct reports.
+2. For the Fields section, declare the example module's sensitive fields as [Custom fields](custom-fields.md) "Sensitive fields" does: in `packages/server/src/modules.ts`, import `EXAMPLE_FIELDS`, `EXAMPLE_SALARY`, `EXAMPLE_NATIONAL_INSURANCE` and `EXAMPLE_GRANTS`, return `exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY, EXAMPLE_NATIONAL_INSURANCE], EXAMPLE_GRANTS)`, and restart with `pnpm dev`, keeping the database. No grant names the National Insurance number, so only a profile naming it reaches it.
+3. Invite Ana and Priya and join as each in its own browser, so the owner stays signed in.
+4. In the owner's browser, open `/settings/permissions`.
+5. For the Deactivated check, open the development database as [Departments](departments.md) shows. The check switches a custom profile off and back on there.
 
 ## The Profiles list
 
@@ -78,6 +79,22 @@ Create a second custom profile "Reviewers" with Everyone › View on People, ope
 - [ ] Removing People ops from Ana, then reloading the list, makes its People 0, and Ana's own History records "changed permissions Employee, People ops → Employee".
 - [ ] Delete on People ops at 0 toasts "People ops deleted." and removes it from the list and the picker.
 - [ ] At desktop width, History sits below the last grid; at phone width the editor, bottom Save bar and History are usable.
+
+## Fields
+
+Run this after Renaming and history, where HR is gone, so its name is free. Setup declares the sensitive National Insurance number, which no module grant reaches.
+
+- [ ] New profile "HR" on the object labelled Profiles: ticking All reports › View shows **Fields** reading "All fields"; the Time off grid has no Fields button on any row.
+- [ ] Opening Fields shows each ordinary employee field with an Edit checkbox, checked, and View reading "Same as row"; National Insurance number and Salary sit under "Sensitive fields", each with its own View and Edit.
+- [ ] Each checkbox's accessible name names the object, the row, the field and the column, such as "Profiles: All reports, Job title, Edit", and Tab reaches every one.
+- [ ] Unticking Edit on every ordinary field but Job title and Location, then ticking National Insurance number's Edit, ticks its View too; the button reads "2 of N fields + 1 sensitive", N being the ordinary fields listed. Save, reopen HR and Fields: the same ticks and words.
+- [ ] Unticking Location's Edit and saving adds a History line naming the ordinary and sensitive fields as `jobTitle` and `example.nationalInsuranceNumber`; ticking Location's Edit again and saving adds another naming `jobTitle, locationId` and the sensitive field.
+- [ ] Ticking Everyone › Edit, then View and Edit on Everyone's National Insurance number, greys All reports › Edit while keeping its tick, because Everyone now reaches every ordinary field and the sensitive field. Unticking Edit on Everyone's National Insurance number makes All reports › Edit a real tick again; opening Everyone's Fields and unticking Edit on every ordinary field but Job title keeps it real, because Everyone does not reach Location. Untick Everyone › Edit and View again, so HR keeps only its All reports row.
+- [ ] Giving HR to Ana and opening Carl as her: Job title, Location and National Insurance number are editable; changing Job title and the number saves both, and History shows one line with both.
+- [ ] Department, Start date and Work email are read-only for Ana on Carl. First and last name stay editable through Employee's built-in grant on everyone below her, even though HR names no name field: record it as expected until built-in profiles can be narrowed (BRO-353).
+- [ ] As Priya, Carl's panel has no National Insurance number; as Ana, the panel of someone outside her reports, such as the owner or Priya, has none either.
+- [ ] Back as the owner, removing the example module from `packages/server/src/modules.ts` and restarting with `pnpm dev`, keeping the database, then reopening HR shows "example.nationalInsuranceNumber: no longer available" in its field list; saving drops the line, and Ana's Carl panel no longer shows the field. Put the example back and restart.
+- [ ] At phone width (390 px) the Fields button opens its list full width inside the screen, every checkbox is reachable and labelled, and Save stays reachable below the grids.
 
 ## Access
 
