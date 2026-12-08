@@ -4,6 +4,7 @@ import {
   employeeRecordType,
   expect,
   recordsHandle,
+  seedAsset,
   seedItem,
   signedIn,
   SYSTEM,
@@ -94,13 +95,16 @@ test.for([
   await expect(page.update(fields)).rejects.toMatchObject({ code: "INVALID_INPUT" });
 });
 
-test("an employee is refused before their item is looked up", async ({ orm, seed }) => {
-  const page = await itemPage(orm, seed);
-  const unknown = "00000000-0000-4000-8000-000000000001";
-  await expect(page.update({ points: 3 }, page.employee, unknown)).rejects.toMatchObject({
-    code: "FORBIDDEN",
-  });
-});
+test.for([{ points: 3 }, { members: [] }, { asset: null }])(
+  "an employee is refused before their item is looked up when saving %o",
+  async (fields, { orm, seed }) => {
+    const page = await itemPage(orm, seed);
+    const unknown = "00000000-0000-4000-8000-000000000001";
+    await expect(page.update(fields, page.employee, unknown)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  },
+);
 
 test("missing and unreadable items give the same refusal", async ({ orm, seed }) => {
   const page = await itemPage(orm, seed);
@@ -117,6 +121,140 @@ test("missing and unreadable items give the same refusal", async ({ orm, seed })
   const refusal = { code: "NOT_FOUND", message: "There is no such item." };
   await expect(page.update({ points: 3 }, ownReader, unknown)).rejects.toMatchObject(refusal);
   await expect(page.update({ points: 3 }, ownReader, other)).rejects.toMatchObject(refusal);
+});
+
+test("adding members records one line per added person", async ({ orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  await page.update({ members: [page.ben.id, page.sam.id] });
+  expect(await page.row()).toMatchObject({ memberIds: [page.ben.id, page.sam.id] });
+  expect(await page.history()).toMatchObject([
+    {
+      changes: [
+        { field: "members", oldValue: null, newValue: page.ben.id, newLabel: "Ben Cole" },
+        { field: "members", oldValue: null, newValue: page.sam.id, newLabel: "Samuel Hart" },
+      ],
+    },
+  ]);
+  expect(page.events).toEqual([{ itemId: page.itemId, fields: ["members"] }]);
+});
+
+test("replacing members records who was removed and who was added", async ({ orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  const dee = await seed.employee({ firstName: "Dee", lastName: "Moss" });
+  const itemId = await seedItem(orm, { reference: "C-5", memberIds: [page.ben.id, page.sam.id] });
+  await page.update({ members: [page.sam.id, dee.id] }, page.coordinator, itemId);
+  expect(await page.row(itemId)).toMatchObject({ memberIds: [page.sam.id, dee.id] });
+  expect(await page.history(itemId)).toMatchObject([
+    {
+      changes: [
+        { field: "members", oldValue: page.ben.id, oldLabel: "Ben Cole", newValue: null },
+        { field: "members", oldValue: null, newValue: dee.id, newLabel: "Dee Moss" },
+      ],
+    },
+  ]);
+});
+
+test("saving the same members in another order writes nothing", async ({ orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  const itemId = await seedItem(orm, { reference: "C-5", memberIds: [page.ben.id, page.sam.id] });
+  await page.update({ members: [page.sam.id, page.ben.id] }, page.coordinator, itemId);
+  expect(await page.row(itemId)).toMatchObject({ memberIds: [page.ben.id, page.sam.id] });
+  expect(await page.history(itemId)).toEqual([]);
+  expect(page.events).toEqual([]);
+});
+
+test.for([
+  { reason: "a duplicate person", members: (ids: string[]) => [ids[0], ids[0]] },
+  { reason: "a person that is not a uuid", members: () => ["ben"] },
+  {
+    reason: "more than 100 people",
+    members: () =>
+      Array.from(
+        { length: 101 },
+        (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      ),
+  },
+])("refuses $reason in members, leaving them unchanged", async ({ members }, { orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  const itemId = await seedItem(orm, { reference: "C-5", memberIds: [page.ben.id] });
+  const refusal = page.update({ members: members([page.sam.id]) }, page.coordinator, itemId);
+  await expect(refusal).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  await expect(refusal).rejects.not.toMatchObject({ fieldErrors: [{ code: "not_found" }] });
+  expect(await page.row(itemId)).toMatchObject({ memberIds: [page.ben.id] });
+  expect(await page.history(itemId)).toEqual([]);
+});
+
+test("refuses members naming no employee", async ({ orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  const unknown = "00000000-0000-4000-8000-000000000001";
+  await expect(page.update({ members: [page.ben.id, unknown] })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "members", code: "not_found" }],
+  });
+  expect(await page.row()).toMatchObject({ memberIds: [] });
+  expect(await page.history()).toEqual([]);
+});
+
+test("refuses members sent with another field", async ({ orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  await expect(page.update({ members: [page.ben.id], points: 3 })).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+  });
+});
+
+test("picking another asset records both names and publishes the changed field", async ({
+  orm,
+  seed,
+}) => {
+  const page = await itemPage(orm, seed);
+  const north = await seedAsset(orm, { name: "North yard" });
+  const south = await seedAsset(orm, { name: "South yard" });
+  const itemId = await seedItem(orm, { reference: "C-5", assetId: north });
+  await page.update({ asset: south }, page.coordinator, itemId);
+  expect(await page.row(itemId)).toMatchObject({ assetId: south });
+  expect(await page.history(itemId)).toMatchObject([
+    {
+      changes: [
+        {
+          field: "asset",
+          oldValue: north,
+          oldLabel: "North yard",
+          newValue: south,
+          newLabel: "South yard",
+        },
+      ],
+    },
+  ]);
+  expect(page.events).toEqual([{ itemId, fields: ["asset"] }]);
+});
+
+test("clearing the asset records the old name", async ({ orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  const north = await seedAsset(orm, { name: "North yard" });
+  const itemId = await seedItem(orm, { reference: "C-5", assetId: north });
+  await page.update({ asset: null }, page.coordinator, itemId);
+  expect(await page.row(itemId)).toMatchObject({ assetId: null });
+  expect(await page.history(itemId)).toMatchObject([
+    { changes: [{ field: "asset", oldValue: north, oldLabel: "North yard", newValue: null }] },
+  ]);
+});
+
+test("unknown and unreadable assets give the same refusal", async ({ orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  // May update every item but reads no assets.
+  const itemUpdater = signedIn(orm, {
+    employeeId: page.ben.id,
+    grants: [
+      { key: "item.all", object: "acme.example.item", actions: ["read", "update"], scope: "all" },
+    ],
+  });
+  const north = await seedAsset(orm, { name: "North yard" });
+  const unknown = "00000000-0000-4000-8000-000000000001";
+  const refusal = { code: "INVALID_INPUT", fieldErrors: [{ field: "asset", code: "not_found" }] };
+  await expect(page.update({ asset: unknown }, itemUpdater)).rejects.toMatchObject(refusal);
+  await expect(page.update({ asset: north }, itemUpdater)).rejects.toMatchObject(refusal);
+  expect(await page.row()).toMatchObject({ assetId: null });
+  expect(await page.history()).toEqual([]);
 });
 
 async function itemPage(orm: Orm, seed: TestSeed) {
@@ -150,9 +288,9 @@ async function itemPage(orm: Orm, seed: TestSeed) {
         action: "acme.example.updateItem",
         values: { itemId: id, ...fields },
       }),
-    row: async () => (await itemRepository(orm).findByIds([itemId]))[0],
-    history: async () =>
-      (await records.readHistory(SYSTEM, "acme.example.Item", itemId, {})).edges.map(
+    row: async (id = itemId) => (await itemRepository(orm).findByIds([id]))[0],
+    history: async (id = itemId) =>
+      (await records.readHistory(SYSTEM, "acme.example.Item", id, {})).edges.map(
         (edge) => edge.node,
       ),
   };

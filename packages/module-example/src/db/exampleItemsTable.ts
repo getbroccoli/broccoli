@@ -20,6 +20,10 @@ export const exampleItems = pgTable(
     status: text("status", { enum: ITEM_STATUSES }).notNull(),
     notes: text("notes"),
     points: integer("points"),
+    memberIds: uuid("member_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
   },
   (table) => [
     // The port's default order, title then id, pages through this index.

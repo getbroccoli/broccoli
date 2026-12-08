@@ -180,7 +180,7 @@ const itemPage: AppPageDeclaration = {
       page: {
         type: "Page",
         props: { title: { $state: "/route/item/title" }, subtitle: "Item" },
-        slots: { side: ["detail", "points", "status", "assignee"] },
+        slots: { side: ["detail", "points", "status", "assignee", "asset", "members"] },
         children: ["history"],
       },
       detail: {
@@ -203,12 +203,14 @@ const itemPage: AppPageDeclaration = {
       points: itemFieldForm("points"),
       status: itemFieldForm("status"),
       assignee: itemFieldForm("assignee"),
+      asset: itemFieldForm("asset"),
+      members: itemFieldForm("members"),
     },
   },
 };
 
 /** One field of the item in a form that saves each change as the person makes it. */
-function itemFieldForm(field: "points" | "status" | "assignee") {
+function itemFieldForm(field: "points" | "status" | "assignee" | "asset" | "members") {
   return {
     type: "RecordForm",
     props: {

@@ -4,15 +4,16 @@ import type { Employees } from "@broccoli/sdk/employees";
 import type { FieldChange, HistoryAppend, Records } from "@broccoli/sdk/records";
 import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
-import { type Item, itemRepository } from "../db";
+import { type AssetRepository, type Item, itemRepository } from "../db";
+import { ASSET } from "./assetRecordType";
 
 /** Items' permission object and record type. */
 export const ITEM = "acme.example.item";
 const ITEM_RECORD = "acme.example.Item";
 
-/** One item change still to make: the field's before and after values and the write that stores them. */
+/** One item change still to make: the field's history lines and the write that stores its values. */
 export interface ItemChange {
-  change: FieldChange;
+  changes: FieldChange[];
   write: () => Promise<void>;
 }
 
@@ -67,19 +68,99 @@ export async function assigneeChange(
   };
 }
 
-/** Writes one item field, appends its history line and publishes the change. */
+/** Each member added or removed, removals first in the old order and then additions in the new order. */
+export function membersChanges(
+  oldIds: readonly string[],
+  newIds: readonly string[],
+  names: ReadonlyMap<string, string>,
+): FieldChange[] {
+  const before = new Set(oldIds);
+  const after = new Set(newIds);
+  return [
+    ...oldIds
+      .filter((id) => !after.has(id))
+      .map((id) => ({
+        field: "members",
+        oldValue: id,
+        oldLabel: names.get(id) ?? null,
+        newValue: null,
+      })),
+    ...newIds
+      .filter((id) => !before.has(id))
+      .map((id) => ({
+        field: "members",
+        oldValue: null,
+        newValue: id,
+        newLabel: names.get(id) ?? null,
+      })),
+  ];
+}
+
+/** The item's new member ids and their history lines; an id that names no employee is refused. */
+export async function membersChange(
+  employees: Employees,
+  tx: Tx,
+  oldIds: readonly string[],
+  given: readonly string[],
+): Promise<{ memberIds: string[]; changes: FieldChange[] }> {
+  const found = await employees.trusted(tx).read([...oldIds, ...given]);
+  if (given.some((id) => !found.has(id))) {
+    throw new ApplicationError("INVALID_INPUT", "A member is not a person in Broccoli.", [
+      { field: "members", code: "not_found" },
+    ]);
+  }
+  const names = new Map(
+    [...found].map(([id, employee]) => [id, `${employee.firstName} ${employee.lastName}`]),
+  );
+  return { memberIds: [...given], changes: membersChanges(oldIds, given, names) };
+}
+
+/** The item's new asset and its history line with both names; an unknown or unreadable asset is refused. */
+export async function assetChange(
+  assets: AssetRepository,
+  ctx: SecurityContext,
+  oldId: string | null,
+  given: string | null,
+): Promise<{ assetId: string | null; change: FieldChange }> {
+  const found = await assets.findByIds(
+    [oldId, given].filter((id): id is string => id !== null),
+    await ctx.recordScope(ASSET, "read"),
+  );
+  const assetId = given == null ? null : parseUuid(given);
+  if (given != null && !(assetId && found.some(({ id }) => id === assetId))) {
+    throw new ApplicationError("INVALID_INPUT", "The asset is not a record in Broccoli.", [
+      { field: "asset", code: "not_found" },
+    ]);
+  }
+  const name = (id: string | null) => found.find((asset) => asset.id === id)?.name ?? null;
+  return {
+    assetId,
+    change: {
+      field: "asset",
+      oldValue: oldId,
+      oldLabel: name(oldId),
+      newValue: assetId,
+      newLabel: name(assetId),
+    },
+  };
+}
+
+/** Writes one item field, appends its history lines and publishes the change. */
 export async function saveItemField(
   tx: Tx,
   records: Records,
   author: SecurityContext,
-  { itemId, change, cause, write }: ItemSave,
+  { itemId, changes, cause, write }: ItemSave,
 ): Promise<void> {
   await write();
   await records.trusted(tx).appendHistory(author, {
     recordType: ITEM_RECORD,
     operation: "UPDATED",
     cause,
-    records: [{ recordId: itemId, changes: [change] }],
+    records: [{ recordId: itemId, changes }],
   });
-  tx.publish("acme.example.item_updated", { itemId, fields: [change.field] });
+  tx.publish("acme.example.item_updated", {
+    itemId,
+    fields: [...new Set(changes.map(({ field }) => field))],
+  });
 }

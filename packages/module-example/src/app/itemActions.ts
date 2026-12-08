@@ -38,7 +38,7 @@ export function itemActions(
         await saveItemField(tx, records, author, {
           itemId: item.id,
           cause,
-          change,
+          changes: [change],
           write: () => itemRepository(tx).setAssignee(item.id, assigneeId),
         });
       },

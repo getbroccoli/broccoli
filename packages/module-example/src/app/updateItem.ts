@@ -3,12 +3,24 @@ import type { Tx } from "@broccoli/sdk/db";
 import type { Employees } from "@broccoli/sdk/employees";
 import type { PageActionRegistration } from "@broccoli/sdk/module";
 import type { Records } from "@broccoli/sdk/records";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
-import { ITEM_STATUSES, type Item, itemRepository } from "../db";
-import { type ItemChange, assigneeChange, ITEM, lockItem, saveItemField } from "./itemChanges";
+import { assetRepository, ITEM_STATUSES, type Item, itemRepository } from "../db";
+import {
+  assetChange,
+  assigneeChange,
+  type ItemChange,
+  ITEM,
+  lockItem,
+  membersChange,
+  saveItemField,
+} from "./itemChanges";
 
 /** Most points one item holds: a page save refuses a larger number as input, so a typo never stores one. */
 const MAX_POINTS = 1000;
+
+/** Most members one item holds: bounds one history entry and one call's values. */
+const MAX_MEMBERS = 100;
 
 /** A page save changes exactly one field of one item. */
 const UPDATE_ITEM_PARAMS = z.union([
@@ -16,6 +28,14 @@ const UPDATE_ITEM_PARAMS = z.union([
   z.strictObject({ itemId: z.uuid(), points: z.number().int().min(0).max(MAX_POINTS).nullable() }),
   z.strictObject({ itemId: z.uuid(), assignee: z.uuid().nullable() }),
   z.strictObject({ itemId: z.uuid(), status: z.enum(ITEM_STATUSES) }),
+  z.strictObject({
+    itemId: z.uuid(),
+    members: z
+      .array(z.uuid())
+      .max(MAX_MEMBERS)
+      .refine((ids) => new Set(ids).size === ids.length),
+  }),
+  z.strictObject({ itemId: z.uuid(), asset: z.uuid().nullable() }),
 ]);
 
 type UpdateItemParams = z.infer<typeof UPDATE_ITEM_PARAMS>;
@@ -32,11 +52,11 @@ export function updateItem(employees: Employees, records: Records) {
         if ("assignee" in params) await employees.trusted(tx).holdWrites();
         const scope = await ctx.recordScope(ITEM, "read");
         const item = await lockItem(tx, params.itemId, scope);
-        const change = await itemChangeOf(employees, tx, item, params);
+        const change = await itemChangeOf(employees, ctx, tx, item, params);
         if (!change) return;
         await saveItemField(tx, records, ctx, {
           itemId: item.id,
-          change: change.change,
+          changes: change.changes,
           cause: { kind: "EDITED_DIRECTLY" },
           write: change.write,
         });
@@ -48,6 +68,7 @@ export function updateItem(employees: Employees, records: Records) {
 /** The item's change, or nothing when the sent value is already stored. */
 async function itemChangeOf(
   employees: Employees,
+  ctx: SecurityContext,
   tx: Tx,
   item: Item,
   params: UpdateItemParams,
@@ -56,11 +77,13 @@ async function itemChangeOf(
   if ("points" in params) {
     if (item.points === params.points) return null;
     return {
-      change: {
-        field: "points",
-        oldValue: item.points === null ? null : String(item.points),
-        newValue: params.points === null ? null : String(params.points),
-      },
+      changes: [
+        {
+          field: "points",
+          oldValue: item.points === null ? null : String(item.points),
+          newValue: params.points === null ? null : String(params.points),
+        },
+      ],
       write: () => itemRepository(tx).setPoints(item.id, params.points),
     };
   }
@@ -73,11 +96,31 @@ async function itemChangeOf(
       "assignee",
     );
     if (item.assigneeId === assigneeId) return null;
-    return { change, write: () => itemRepository(tx).setAssignee(item.id, assigneeId) };
+    return { changes: [change], write: () => itemRepository(tx).setAssignee(item.id, assigneeId) };
+  }
+  if ("members" in params) {
+    const { memberIds, changes } = await membersChange(
+      employees,
+      tx,
+      item.memberIds,
+      params.members,
+    );
+    if (changes.length === 0) return null;
+    return { changes, write: () => itemRepository(tx).setMembers(item.id, memberIds) };
+  }
+  if ("asset" in params) {
+    const { assetId, change } = await assetChange(
+      assetRepository(tx),
+      ctx,
+      item.assetId,
+      params.asset,
+    );
+    if (item.assetId === assetId) return null;
+    return { changes: [change], write: () => itemRepository(tx).setAsset(item.id, assetId) };
   }
   if (item.status === params.status) return null;
   return {
-    change: { field: "status", oldValue: item.status, newValue: params.status },
+    changes: [{ field: "status", oldValue: item.status, newValue: params.status }],
     write: () => itemRepository(tx).setStatus(item.id, params.status),
   };
 }
@@ -86,11 +129,13 @@ async function itemChangeOf(
 function doneChange(tx: Tx, item: Item, done: boolean): ItemChange | null {
   if ((item.status === "done") === done) return null;
   return {
-    change: {
-      field: "done",
-      oldValue: String(item.status === "done"),
-      newValue: String(done),
-    },
+    changes: [
+      {
+        field: "done",
+        oldValue: String(item.status === "done"),
+        newValue: String(done),
+      },
+    ],
     write: () => itemRepository(tx).setStatus(item.id, done ? "done" : "active"),
   };
 }

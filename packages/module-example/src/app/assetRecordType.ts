@@ -11,7 +11,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 import { exampleAssets, type Asset, assetRepository, itemRepository, type Points } from "../db";
 
 /** Assets' permission object; an asset is about nobody. */
-const ASSET = "acme.example.asset";
+export const ASSET = "acme.example.asset";
 /** Items' permission object: an asset's points count only the items its reader may read. */
 const ITEM = "acme.example.item";
 

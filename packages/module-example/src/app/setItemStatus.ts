@@ -15,7 +15,7 @@ export function setItemStatus(records: Records): ProcessActionRegistration<SetIt
       await saveItemField(tx, records, author, {
         itemId: item.id,
         cause,
-        change: { field: "status", oldValue: item.status, newValue: params.status },
+        changes: [{ field: "status", oldValue: item.status, newValue: params.status }],
         write: () => itemRepository(tx).setStatus(item.id, params.status),
       });
     },
