@@ -33,14 +33,16 @@ export function hiddenStoredGrants(
  * The submitted grants with the restrictions the grid cannot express kept from the stored grant
  * each action leaves unchanged: its named fields and its sensitive fields. A submitted grant whose
  * actions left stored grants with different limits becomes one grant per limit set; an action with
- * no matching stored grant takes the grid's own limits.
+ * no matching stored grant takes the grid's own limits. A stored grant no action claimed survives
+ * with its own limits, cut down to the actions the grid still ticks, because grants union at runtime.
  */
 export function mergeGridGrants(
   stored: readonly StoredGrant[],
   submitted: readonly ProfileGrant[],
 ): ProfileGrant[] {
   const claimed = new Set<string>();
-  return submitted.flatMap((grant) => splitByStoredLimits(stored, grant, claimed));
+  const merged = submitted.flatMap((grant) => splitByStoredLimits(stored, grant, claimed));
+  return [...merged, ...unclaimedStoredGrants(stored, submitted, claimed)];
 }
 
 /** Whether two saves hold the same grants, ignoring keys, grant grouping and action order. */
@@ -91,6 +93,42 @@ function splitByStoredLimits(
     else parts.push({ actions: [action], limits });
   }
   return parts.map(({ actions, limits }) => ({ ...submitted, actions, ...limits }));
+}
+
+/** The stored grants no submitted action claimed, cut down to the actions the grid still ticks. */
+function unclaimedStoredGrants(
+  stored: readonly StoredGrant[],
+  submitted: readonly ProfileGrant[],
+  claimed: ReadonlySet<string>,
+): ProfileGrant[] {
+  return stored.flatMap((existing, position) => {
+    const actions = existing.actions.filter(
+      (action) => isTicked(submitted, existing, action) && !claimed.has(claimOf(position, action)),
+    );
+    return actions.length === 0 ? [] : [keptGrant(existing, actions)];
+  });
+}
+
+/** Whether the grid still ticks the action on the stored grant's row. */
+function isTicked(
+  submitted: readonly ProfileGrant[],
+  existing: StoredGrant,
+  action: RecordAction,
+): boolean {
+  return submitted.some(
+    (grant) => isSameGridScope(grant, existing) && grant.actions.includes(action),
+  );
+}
+
+/** A stored grant as the editor's shape, so a new key is generated for it on save. */
+function keptGrant(existing: StoredGrant, actions: readonly RecordAction[]): ProfileGrant {
+  return {
+    object: existing.object,
+    actions,
+    scope: existing.scope,
+    fields: existing.fields,
+    sensitiveFields: existing.sensitiveFields,
+  };
 }
 
 /** The first stored grant on the same row that gives the action and no other part claimed it. */
