@@ -270,7 +270,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
         publicUrl: variables.SELF_HOSTED_PUBLIC_URL,
         agentSlotFolder: variables.SELF_HOSTED_AGENT_SLOT_FOLDER,
         agentSandboxRunUrl: normalizedRunUrl(variables, "SELF_HOSTED_AGENT_SANDBOX_RUN_URL"),
-        ...(agentRunsShareSite(variables) && { agentSandboxSharedSite: true }),
+        ...(agentRunsNeedSharedSite(variables) && { agentSandboxSharedSite: true }),
         peopleSlotFolder: variables.SELF_HOSTED_PEOPLE_SLOT_FOLDER,
         peopleSandboxRunUrl: normalizedRunUrl(variables, "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL"),
       };
@@ -293,6 +293,16 @@ function readSlotRunUrl(variables: EnvVariables, name: RunUrlVariable, runUrl: s
 
 function agentRunsShareSite(variables: EnvVariables): boolean {
   return variables.SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE === "1";
+}
+
+/** Sharing is allowed and the agent run URL needs it; under a private public suffix each run keeps its own site. */
+function agentRunsNeedSharedSite(variables: EnvVariables): boolean {
+  const runUrl = variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL;
+  if (!agentRunsShareSite(variables) || runUrl === undefined) return false;
+  const ownSite = { sharedSite: false };
+  return (
+    "problem" in readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, PUBLIC_SUFFIX_SITES, ownSite)
+  );
 }
 
 /**

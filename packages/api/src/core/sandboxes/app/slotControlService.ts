@@ -86,7 +86,7 @@ export interface ClaimedRun {
   migrationWitnessExpiresAt?: number;
   /** The run's own origin, from configuration and the run id; null serves it on the slot port. */
   origin: string | null;
-  /** True only when `origin` is a site of its own. */
+  /** True only when `origin` is a host of the run's own that the claim approved: a site of its own, or a host on the agent slot's shared site. */
   ownSite: boolean;
   /** The packages of `build`, in its order, which the runner fetches by digest. */
   packages: { moduleId: string; version: string; digest: string }[];

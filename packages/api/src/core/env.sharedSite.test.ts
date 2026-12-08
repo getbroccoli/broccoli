@@ -18,6 +18,16 @@ it("stores an agent run URL that shares one site when SELF_HOSTED_AGENT_SANDBOX_
   });
 });
 
+it("says agent runs keep their own sites when the run URL is under a private public suffix", () => {
+  const deployment = loadEnv({
+    ...sharedRunUrl,
+    SELF_HOSTED_AGENT_SANDBOX_RUN_URL: "https://*.pages.dev",
+    SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE: "1",
+  }).deployment;
+  expect(deployment).toMatchObject({ agentSandboxRunUrl: "https://*.pages.dev" });
+  expect(deployment).not.toHaveProperty("agentSandboxSharedSite");
+});
+
 it("refuses an agent run URL that shares one site without SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE", () => {
   const read = () => loadEnv(sharedRunUrl);
   expect(read).toThrow("SELF_HOSTED_AGENT_SANDBOX_RUN_URL");

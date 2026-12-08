@@ -14,7 +14,7 @@ export interface BrowserAdmission {
   runId: string;
   /** The run's own origin; null serves it on the slot port, for trusted demos only. */
   origin: string | null;
-  /** True only when `origin` is a site of its own, so other sites are kept out. */
+  /** True only when `origin` is the run's own host that the claim approved, so other hosts and sites are kept out. */
   ownSite: boolean;
   /** The web shell's import map hash, which the policy allows as the only inline script. */
   importMapHash: string;

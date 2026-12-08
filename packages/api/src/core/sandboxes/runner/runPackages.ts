@@ -13,7 +13,7 @@ export interface RunPackage {
 }
 
 /**
- * True for a build with packages whose claim lacks a site of its own; live's claim judged the site,
+ * True for a build with packages whose claim lacks an approved host of its own; live's claim judged the host,
  * and the runner refuses such a run before it asks for anything.
  */
 export function lacksOwnSite(run: ClaimedRun): boolean {
