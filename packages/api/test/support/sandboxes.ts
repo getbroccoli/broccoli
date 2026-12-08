@@ -224,7 +224,7 @@ export async function storedCandidate(
     digest,
     module: moduleId,
     version,
-    manifest: { sdk: "^0.1.2", webSdk: "^0.1.7", dependsOn: [] },
+    manifest: { sdk: "^0.1.2", webSdk: "^0.1.8", dependsOn: [] },
     submittedBy: live.owner.user!.userId,
     viaAgentConnection,
     submittedAt: new Date("2026-01-01T00:00:00Z"),

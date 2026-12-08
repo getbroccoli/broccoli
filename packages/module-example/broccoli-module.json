@@ -2,7 +2,7 @@
   "id": "acme.example",
   "version": "0.1.0",
   "sdk": "^0.1.2",
-  "webSdk": "^0.1.7",
+  "webSdk": "^0.1.8",
   "dependsOn": [],
   "server": "server/index.mjs",
   "web": "web/index.js",

@@ -40,7 +40,7 @@ export async function storeSandboxExample(live: SandboxLive, version: ExampleVer
     submittedBy: live.owner.user!.userId,
     viaAgentConnection: live.agent.agentConnection!.id,
     submittedAt: new Date(),
-    manifest: { sdk: "^0.1.2", webSdk: "^0.1.7", dependsOn: [] },
+    manifest: { sdk: "^0.1.2", webSdk: "^0.1.8", dependsOn: [] },
   });
   return { entry, bytes, fileId, packageId };
 }

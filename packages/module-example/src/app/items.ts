@@ -106,7 +106,7 @@ const PICKED_ITEM = {
 export const itemPage: PageDeclaration = {
   id: "item",
   title: "Item",
-  catalog: "^0.1.7",
+  catalog: "^0.1.8",
   spec: {
     root: "page",
     elements: {
