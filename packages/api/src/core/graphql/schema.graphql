@@ -69,6 +69,8 @@ enum Operation {
   RESET_WORKSPACE
   "Start and open sandboxes to build modules."
   DEVELOP_MODULES
+  "A module's settings in Settings."
+  MANAGE_MODULE_OPTIONS
 }
 
 "A module this build runs."

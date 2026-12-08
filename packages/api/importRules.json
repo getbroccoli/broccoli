@@ -55,6 +55,7 @@
       "src/core/instance",
       "src/core/jobs",
       "src/core/moduleManifest",
+      "src/core/moduleOptions",
       "src/core/notifications",
       "src/core/records",
       "src/core/processes",
@@ -239,6 +240,7 @@
       "src/core/tasks"
     ],
     "src/core/customFields": ["src/core/graphql", "src/core/records", "src/core/security"],
+    "src/core/moduleOptions": ["src/core/graphql", "src/core/moduleManifest", "src/core/records"],
     "src/core/modulePackageWeb": ["src/core/moduleManifest"],
     "src/core/webApp": ["src/core/moduleManifest", "src/core/modulePackageWeb"]
   },

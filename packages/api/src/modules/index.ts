@@ -10,6 +10,11 @@ import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
 import {
+  createModuleOptionsService,
+  moduleOptionsManifest,
+  parseModuleOptionDeclarations,
+} from "../core/moduleOptions";
+import {
   APPROVAL_TRIGGERING_EVENTS,
   approvalsModule,
   createApprovalService,
@@ -122,13 +127,15 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     records,
   } satisfies BuiltInOptionalDependencies;
   // What every optional module gets, beside the exports of the modules it depends on.
-  const shared: OptionalModuleDependencies = {
+  const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
     ...builtIns,
     decisions: aiSettings.decisions,
     perRequest,
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
+  // Each module reads its own options; their declarations are parsed once every module is created.
+  const moduleOptions = createModuleOptionsService({ ...core, declarations: () => optionDeclarations });
   const ordered = orderOptionalModules(modules);
   const created = new Map<string, OptionalModuleContribution>();
   for (const { definition } of ordered) {
@@ -136,7 +143,11 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       const provider = created.get(id);
       return provider ? [[id, provider.exports] as const] : [];
     });
-    created.set(definition.id, definition.create({ ...shared, ...Object.fromEntries(providers) }));
+    const options = moduleOptions.readerOf(definition.id);
+    created.set(
+      definition.id,
+      definition.create({ ...shared, options, ...Object.fromEntries(providers) }),
+    );
   }
   const optionalModules = [...created.values()];
   // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
@@ -155,7 +166,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
     ...optionalModules.flatMap((module) => (module.recordTypes ? [module.recordTypes] : [])),
   ]);
-  // Fails the start on a malformed declaration; `loadCustomFields` checks them against stored ones.
+  // Fails the start on a malformed declaration; `loadDeclarations` checks them against stored ones.
   const customFields = createCustomFields({
     ...core,
     employees,
@@ -164,6 +175,14 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     // Built below, as processes read the record types with their custom fields.
     processes: { fieldsInUse: (tx) => processes.fieldsInUse(tx) },
   });
+  // Fails the start on a malformed declaration, naming the module and the option.
+  const optionDeclarations = parseModuleOptionDeclarations(
+    [...created].map(([id, { options, permissions }]) => ({
+      id,
+      options,
+      profiles: permissions?.profiles?.map(({ key }) => key) ?? [],
+    })),
+  );
   // After the declarations parse, so a grant names fields already known to be well formed.
   const profiles = moduleProfiles(created, customFields.grantableFields());
   // Processes and notifications read the custom date and person fields through these.
@@ -293,6 +312,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
     customFieldsManifest(customFields),
+    moduleOptionsManifest(core.orm, moduleOptions),
   ];
   // Every record type the modules register, for history, cloning and the records handle.
   const allRecordTypes = customFields.addTo(
@@ -313,7 +333,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     passwordResetEmail,
     // Only a sandbox database holds the sandbox's own tables, right after core's.
     ...moduleFiles(ordered, deployment.mode === "sandbox" ? [SANDBOX_JOURNAL] : []),
-    loadCustomFields: customFields.load,
+    loadDeclarations: async (signal) => {
+      await customFields.load(signal);
+      await moduleOptions.createMissingRows();
+    },
     publicProcesses: publicProcessRouter({
       manualProcesses,
       processes: checkedProcesses,
