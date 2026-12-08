@@ -136,12 +136,24 @@ const assetPage: AppPageDeclaration = {
         type: "RecordList",
         props: {
           recordType: "acme.example.Item",
-          columns: ["reference", "status", "assignee"],
+          columns: ["reference", "points", "status", "assignee"],
           filter: [{ field: "asset", equals: { $state: "/route/asset/id" } }],
+          checkField: "done",
+          checkState: { $bindState: "/checked" },
           selection: { $bindState: "/selected/item" },
           selectionField: "reference",
         },
         on: {
+          check: {
+            action: "call",
+            params: {
+              name: "acme.example.updateItem",
+              values: {
+                itemId: { $state: "/checked/id" },
+                done: { $state: "/checked/value" },
+              },
+            },
+          },
           select: {
             action: "navigate",
             params: { page: "/items/:item", params: { item: { $state: "/selected/item" } } },
@@ -156,7 +168,7 @@ const assetPage: AppPageDeclaration = {
   },
 };
 
-/** One item, found by its reference, with its date, status and assignee beside. */
+/** One item, found by its reference, with its date and the three fields that save on change beside. */
 const itemPage: AppPageDeclaration = {
   path: "/items/:item",
   frame: "app",
@@ -168,7 +180,7 @@ const itemPage: AppPageDeclaration = {
       page: {
         type: "Page",
         props: { title: { $state: "/route/item/title" }, subtitle: "Item" },
-        slots: { side: ["detail"] },
+        slots: { side: ["detail", "points", "status", "assignee"] },
         children: ["history"],
       },
       detail: {
@@ -176,7 +188,7 @@ const itemPage: AppPageDeclaration = {
         props: {
           recordType: "acme.example.Item",
           recordId: { $state: "/route/item/id" },
-          fields: ["date", "status", "assignee"],
+          fields: ["date"],
         },
         children: [],
       },
@@ -188,8 +200,37 @@ const itemPage: AppPageDeclaration = {
         },
         children: [],
       },
+      points: itemFieldForm("points"),
+      status: itemFieldForm("status"),
+      assignee: itemFieldForm("assignee"),
     },
   },
 };
+
+/** One field of the item in a form that saves each change as the person makes it. */
+function itemFieldForm(field: "points" | "status" | "assignee") {
+  return {
+    type: "RecordForm",
+    props: {
+      recordType: "acme.example.Item",
+      recordId: { $state: "/route/item/id" },
+      fields: [field],
+      state: { $bindState: `/edit/${field}` },
+    },
+    on: {
+      change: {
+        action: "call",
+        params: {
+          name: "acme.example.updateItem",
+          values: {
+            itemId: { $state: "/route/item/id" },
+            [field]: { $state: `/edit/${field}/${field}` },
+          },
+        },
+      },
+    },
+    children: [],
+  };
+}
 
 export const assetPages = [assetsPage, newAssetPage, assetPage, itemPage];

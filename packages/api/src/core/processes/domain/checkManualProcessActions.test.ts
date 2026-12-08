@@ -150,13 +150,16 @@ it("accepts a form's Markdown field as text for the action after Save", () => {
   });
 });
 
-it("refuses a form field that is neither a person nor Markdown", () => {
-  expect(() => check(dispatch.steps, [board(), job({ details: form("reference") })])).toThrow(
-    new Error(
-      "Module acme.fleet: page job element details shows field reference in a form, which is neither a person nor a Markdown field.",
-    ),
-  );
-});
+it.each(["reference", "stops"])(
+  "refuses process form field %s that is neither a person nor Markdown",
+  (field) => {
+    expect(() => check(dispatch.steps, [board(), job({ details: form(field) })])).toThrow(
+      new Error(
+        `Module acme.fleet: page job element details shows field ${field} in a form, which is neither a person nor a Markdown field.`,
+      ),
+    );
+  },
+);
 
 it("refuses a form field the record port does not describe", () => {
   expect(() => check(dispatch.steps, [board(), job({ details: form("unknown") })])).toThrow(

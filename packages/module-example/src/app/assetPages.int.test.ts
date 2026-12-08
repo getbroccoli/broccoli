@@ -1,29 +1,8 @@
 import { z } from "zod";
 import type { Orm } from "@broccoli/sdk/db";
-import {
-  PERMISSION_PROFILES,
-  PrincipalSecurityContext,
-  type SecurityContext,
-} from "@broccoli/sdk/security";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
-import {
-  actingAs,
-  checkAppPages,
-  createAppPageService,
-  createEventBus,
-  createLogger,
-  createRecordPortService,
-  employeesHandle,
-  exampleModule,
-  expect,
-  recordsHandle,
-  seedAsset,
-  seedItem,
-  signedIn,
-  test,
-  transactor,
-  type TestSeed,
-} from "#test/support";
+import { actingAs, assetPages, expect, seedAsset, seedItem, signedIn, test } from "#test/support";
 import { assetRepository, exampleAssets } from "../db";
 
 const RENAME = "acme.example.renameAsset";
@@ -302,46 +281,4 @@ test("an employee, who reads only their own items, may create none", async ({ or
 
 async function names(orm: Orm, id: string) {
   return (await assetRepository(orm).findByIds([id])).map(({ name }) => name);
-}
-
-function assetPages(
-  orm: Orm,
-  seed: TestSeed,
-  pageActions?: Parameters<typeof createAppPageService>[0]["actions"],
-) {
-  const module = exampleModule.create({
-    orm,
-    employees: employeesHandle(orm),
-    records: recordsHandle(orm),
-  });
-  const actions = pageActions ?? module.pageActions;
-  const pages = checkAppPages([
-    { id: "acme.example", dependsOn: [], ...module, pageActions: actions },
-  ]);
-  const logger = createLogger("silent");
-  const ports = createRecordPortService(module.recordTypes);
-  const service = createAppPageService({
-    pages,
-    actions,
-    records: ports,
-    transact: transactor(orm, createEventBus(logger)),
-    logger,
-  });
-  const grantsOf = (key: string) =>
-    module.permissions.profiles!.find((profile) => profile.key === key)!.grants;
-  const as = async (profile: string) =>
-    signedIn(orm, {
-      employeeId: (await seed.employee()).id,
-      grants: profile === "EMPLOYEE" ? module.permissions.grants!.EMPLOYEE! : grantsOf(profile),
-    });
-  const profiles = {
-    ...PERMISSION_PROFILES,
-    ...Object.fromEntries(
-      module.permissions.profiles!.map(({ key, grants }) => [
-        key,
-        { builtIn: false, grants, operations: [] },
-      ]),
-    ),
-  };
-  return { service, ports, as, grantsOf, profiles };
 }

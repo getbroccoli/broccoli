@@ -26,6 +26,8 @@ export function AppPage({ page }: Props) {
   const [call, called] = usePayloadMutation(CallPageActionDocument);
   // One call at a time, and no move while it runs: a row's click is no control the fieldset disables.
   const calling = useRef(false);
+  // `calling` as a render sees it, so the page stays disabled while a call saves and reads again.
+  const [busy, setBusy] = useState(false);
   // A call answered after the viewer left the page neither moves them nor reloads.
   const left = useRef(false);
   // Counts the calls that saved and kept the viewer here, so a dialog over the page closes on each.
@@ -63,6 +65,7 @@ export function AppPage({ page }: Props) {
     call: ({ name, values, then }) => {
       if (calling.current) return;
       calling.current = true;
+      setBusy(true);
       void call({ variables: { input: { action: String(name), valuesJson: values } } })
         .then(async ({ resultJson }) => {
           if (left.current) return;
@@ -79,7 +82,10 @@ export function AppPage({ page }: Props) {
         })
         // A failure shows through `payloadError` or `error`.
         .catch(() => undefined)
-        .finally(() => (calling.current = false));
+        .finally(() => {
+          calling.current = false;
+          setBusy(false);
+        });
     },
   };
   const failure = refusalOf(called.payloadError, called.error);
@@ -94,11 +100,11 @@ export function AppPage({ page }: Props) {
   // A Page root shows the alert under its header; any other root, above the page.
   const framed = rootTypeOf(page.specJson) === "Page";
   return (
-    // Disabled while a call is on its way, so a second press cannot send it twice.
-    <fieldset disabled={called.loading} className="min-w-0">
+    // Disabled while a call runs and the page reads again, so a second press cannot be sent twice or be dropped.
+    <fieldset disabled={busy} className="min-w-0">
       {!framed && alert}
       <PageNotice value={framed && alert}>
-        <PageCall value={{ busy: called.loading, refusal: failure, saves, takeRefusal }}>
+        <PageCall value={{ busy, refusal: failure, saves, takeRefusal }}>
           <PageView
             spec={page.specJson}
             state={page.stateJson}

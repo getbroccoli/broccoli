@@ -1,30 +1,31 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { useId, useLayoutEffect, useState } from "react";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
-import { MarkdownField } from "@broccoli/web-sdk/markdown";
-import { MAX_MARKDOWN_LENGTH } from "@broccoli/web-sdk/pages";
 
-import { EmployeeSearch, type PersonOption, personName } from "@/features/employees";
+import { type PersonOption, personName } from "@/features/employees";
 import { t } from "@/i18n";
 
 import type { ListField } from "./listField";
 import { idOf } from "./idOf";
+import { RecordFormField, type FormValue } from "./RecordFormField";
 import { RecordUnavailable } from "./RecordUnavailable";
 import { usePageRecord } from "./usePageRecord";
 
-/** Each person field's picked id, null for none, as the form writes them into its state. */
-type FormValues = Record<string, string | null>;
+/** Each field's value, as the form writes it into its state. */
+type FormValues = Record<string, FormValue>;
 
 type Props = { recordType: string; recordId?: unknown; fields: string[]; state?: FormValues };
 
 /**
- * Inputs for a record's person and Markdown fields, showing its values: the first change writes
- * every field to `<state>`, the record's values with the change, and saves nothing, as a step's
- * action does. Until then `<state>` stays empty, so a page shows Save only after a deliberate change.
+ * Inputs for a record's fields, showing its values: the first change writes every field to
+ * `<state>`, the record's values with the change, and saves nothing, as a step's action does. Until
+ * then `<state>` stays empty, so a page shows Save only after a deliberate change. With its
+ * `change` event bound, each committed change writes its field and gives `change`, so such a form
+ * holds one field and saves at once.
  */
-export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props>) {
+export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<Props>) {
   const { recordType, recordId, fields, state } = element.props;
   const [form, setForm] = useBoundProp<FormValues | undefined>(state, bindings?.state);
+  const change = on("change");
   const id = idOf(recordId);
   // Blank only for a form the page declares without a record, never one whose binding is unset.
   const blankWithoutId = !Object.hasOwn(element.props, "recordId");
@@ -41,13 +42,13 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
   const values: FormValues =
     form ??
     Object.fromEntries(
-      fields.map((name) => {
-        const field = record.fields.find((each) => each.name === name);
-        return [
-          name,
-          field?.kind === "MARKDOWN" ? textOf(record.values[name]) : idOf(record.values[name]),
-        ];
-      }),
+      fields.map((name) => [
+        name,
+        startOf(
+          record.fields.find((each) => each.name === name),
+          record.values[name],
+        ),
+      ]),
     );
   const nameOf = (id: string) => {
     const person = picked.get(id) ?? record.labels.people.get(id);
@@ -56,79 +57,38 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
       record.labels.peopleLoading ? "processes.form.nameLoading" : "processes.form.nameUnknown",
     );
   };
+  const edit = (name: string, value: FormValue) => {
+    setForm({ ...values, [name]: value });
+    change.emit();
+  };
   return (
     <div className="grid gap-4">
-      {record.fields.map((field) =>
-        field.kind === "PERSON" ? (
-          <PersonInput
-            key={field.name}
-            id={`${formId}-${field.name}`}
-            field={field}
-            value={values[field.name] ?? null}
-            shown={nameOf}
-            onPick={(person) => {
-              if (person) setPicked((names) => new Map(names).set(person.id, person));
-              setForm({ ...values, [field.name]: person?.id ?? null });
-            }}
-          />
-        ) : field.kind === "MARKDOWN" ? (
-          <MarkdownField
-            key={`${id}-${field.name}`}
-            id={`${formId}-${field.name}`}
-            label={field.label}
-            defaultValue={textOf(record.values[field.name])}
-            maxLength={MAX_MARKDOWN_LENGTH}
-            onChange={(text) => setForm({ ...values, [field.name]: text })}
-          />
-        ) : null,
-      )}
+      {record.fields.map((field) => (
+        <RecordFormField
+          // The record's id, so another record starts a new editor with its own text.
+          key={`${id}-${field.name}`}
+          id={`${formId}-${field.name}`}
+          field={field}
+          value={values[field.name] ?? null}
+          shown={nameOf}
+          disabled={change.bound && !record.canUpdate}
+          onChange={(value) => edit(field.name, value)}
+          onPersonPicked={(person) => setPicked((names) => new Map(names).set(person.id, person))}
+        />
+      ))}
     </div>
   );
+}
+
+/** A field's starting value: a Markdown text, a number or a boolean as stored, else an id or null. */
+function startOf(field: ListField | undefined, value: unknown): FormValue {
+  if (field?.kind === "MARKDOWN") return textOf(value);
+  if (field?.kind === "BOOLEAN") return value === true;
+  if (field?.kind === "NUMBER") return typeof value === "number" ? value : null;
+  return idOf(value);
 }
 
 /** A Markdown field's text, or empty when the record holds none. */
 function textOf(value: unknown): string {
   return typeof value === "string" ? value : "";
-}
-
-function PersonInput({
-  id,
-  field,
-  value,
-  shown,
-  onPick,
-}: {
-  id: string;
-  field: ListField;
-  value: string | null;
-  shown: (id: string) => string;
-  onPick: (person: PersonOption | null) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm text-muted-foreground">
-        {field.label}
-      </label>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          render={
-            <Button id={id} type="button" variant="outline" size="lg" className="justify-start">
-              {value ? shown(value) : t("processes.form.none")}
-            </Button>
-          }
-        />
-        <PopoverContent align="start" className="w-72 p-0">
-          <EmployeeSearch
-            label={field.label}
-            selectedId={value ?? ""}
-            onPick={(person) => {
-              onPick(person);
-              setOpen(false);
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-    </div>
-  );
 }

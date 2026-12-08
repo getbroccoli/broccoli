@@ -13,6 +13,8 @@ export type PageRecord =
       fields: ListField[];
       values: Record<string, unknown>;
       labels: LinkedLabels;
+      /** Whether the viewer may update the record, so a saving form is enabled. */
+      canUpdate: boolean;
     }
   | { status: "loading" | "refused" | "missing" }
   | { status: "failed"; retry: () => void };
@@ -47,12 +49,19 @@ export function usePageRecord(
   if (!type) return { status: "refused" };
   if (!recordId)
     return blankWithoutId
-      ? { status: "ready", type, fields, values: {}, labels }
+      ? { status: "ready", type, fields, values: {}, labels, canUpdate: false }
       : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
   }
   if (!records.data) return { status: "loading" };
   if (!values) return { status: "missing" };
-  return { status: "ready", type, fields, values, labels };
+  return {
+    status: "ready",
+    type,
+    fields,
+    values,
+    labels,
+    canUpdate: record?.access.canUpdate ?? false,
+  };
 }

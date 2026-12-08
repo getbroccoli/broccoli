@@ -6,7 +6,13 @@ import type { ListField } from "./listField";
 import { PickButton } from "./PickButton";
 import type { LinkedLabels } from "./useLinkedLabels";
 
-export type ListRow = { id: string; title: string; values: Record<string, unknown> };
+export type ListRow = {
+  id: string;
+  title: string;
+  values: Record<string, unknown>;
+  /** Whether the viewer may update the record, read only when the list's rows can be ticked. */
+  canUpdate?: boolean;
+};
 
 type Props = {
   rows: ListRow[] | undefined;

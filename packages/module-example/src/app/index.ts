@@ -7,6 +7,7 @@ export { boardPage, itemsProcess, itemPage, notesPage, reassignPage } from "./it
 export { itemActions } from "./itemActions";
 export { reviewPage, reviewProcess, itemUpdated } from "./review";
 export { setItemStatus } from "./setItemStatus";
+export { updateItem } from "./updateItem";
 export { requestActions } from "./requestActions";
 export { requestPage, requestProcess } from "./request";
 export { assetActions } from "./assetActions";

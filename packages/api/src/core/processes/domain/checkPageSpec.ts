@@ -13,7 +13,6 @@ import {
   type PageSpec,
   parsePageSpec,
   portFilterOf,
-  type RecordFormProps,
   type RecordListFilter,
   type RecordListProps,
 } from "@broccoli/web-sdk/pages";
@@ -78,7 +77,7 @@ export function checkPageSpec(
     if (kind === "process" && element.type === "RecordList" && element.props.selectionField) {
       return `element ${key} picks field ${element.props.selectionField}, which only an app page's list may pick`;
     }
-    const reason = recordReadProblem(element, portOf, canonicalId, attachmentsOn);
+    const reason = recordReadProblem(element, kind, portOf, canonicalId, attachmentsOn);
     if (reason) return `element ${key} ${reason}`;
   }
   return parsed.spec;
@@ -101,6 +100,7 @@ function registrationsByType(modules: readonly PageModule[]) {
 /** Why an element reading records cannot read them through a port the module reaches; null when none. */
 function recordReadProblem(
   element: PageElement,
+  kind: PageKind,
   portOf: PortOf,
   canonicalId: CanonicalId,
   attachmentsOn: AttachmentsOn,
@@ -113,7 +113,7 @@ function recordReadProblem(
     case "Field":
       return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
     case "RecordForm":
-      return recordFormProblem(element.props, portOf);
+      return recordFormProblem(element, kind, portOf);
     case "Button": {
       const { requires } = element.props;
       return requires && !portOf(requires.recordType)
@@ -153,18 +153,38 @@ const SHOWN_FIELD_KINDS = {
   RecordList: { kind: "boolean", refusal: "a check, which is not a boolean" },
 } as const;
 
-/** Why a form cannot edit its fields: one absent, or of a kind a form does not take. */
-function recordFormProblem({ recordType, fields }: RecordFormProps, portOf: PortOf): string | null {
+/** Why a form cannot edit its fields: one absent, of a kind a form of this page's kind does not take, or a Markdown field saved on change. */
+function recordFormProblem(
+  { props, on }: Extract<PageElement, { type: "RecordForm" }>,
+  kind: PageKind,
+  portOf: PortOf,
+): string | null {
+  const { recordType, fields } = props;
   const problem = recordFieldsProblem(recordType, fields, portOf);
   if (problem) return problem;
   const described = portOf(recordType)!.fields;
+  const { kinds, refusal } = formFieldKinds(kind);
   const other = fields.find((name) => {
-    const kind = described.find((field) => field.name === name)!.kind;
-    return kind !== "person" && kind !== "markdown";
+    const field = described.find((describedField) => describedField.name === name)!;
+    return !kinds.includes(field.kind);
   });
-  return other
-    ? `shows field ${other} in a form, which is neither a person nor a Markdown field`
-    : null;
+  if (other) return `shows field ${other} in a form, which is ${refusal}`;
+  // A Markdown editor changes on every keystroke, so saving on change would save each one.
+  const markdown =
+    kind === "app" && on?.change
+      ? fields.find((name) => described.find((field) => field.name === name)!.kind === "markdown")
+      : undefined;
+  return markdown ? `saves field ${markdown} in a form on change, which is a Markdown field` : null;
+}
+
+/** The field kinds a form of this page's kind takes, and how it refuses another. */
+function formFieldKinds(kind: PageKind): { kinds: readonly FieldKind[]; refusal: string } {
+  return kind === "app"
+    ? {
+        kinds: ["person", "boolean", "choice", "number", "markdown"],
+        refusal: "not a person, boolean, choice, number or Markdown field",
+      }
+    : { kinds: ["person", "markdown"], refusal: "neither a person nor a Markdown field" };
 }
 
 /** Why the fields cannot be read, or one is not of the one kind the element shows; null when all are. */

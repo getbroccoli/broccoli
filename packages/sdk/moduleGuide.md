@@ -139,6 +139,30 @@ A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its child
           "on": { "press": { "action": "call", "params": { "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } } } } } }
 ```
 
+Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `on.change` to `call`, so each change saves at once and the page reads again. The form holds exactly one field, so each call sends only that field's value, read from the form's own state path: two people changing different fields never overwrite each other. The action takes exactly one field, checks the record's update right first with `ctx.requireEveryRecord(object, "update")`, locks the record within the viewer's read scope, writes it and appends one history line; an unchanged value writes nothing. A Markdown field cannot save on change, because its editor changes on every keystroke; bind it to a form that saves on a button instead.
+
+```json
+"points": { "type": "RecordForm",
+            "props": { "recordType": "acme.example.Item", "recordId": { "$state": "/route/item/id" },
+                       "fields": ["points"], "state": { "$bindState": "/edit/points" } },
+            "on": { "change": { "action": "call",
+                    "params": { "name": "acme.example.updateItem",
+                                "values": { "itemId": { "$state": "/route/item/id" },
+                                            "points": { "$state": "/edit/points/points" } } } } } }
+```
+
+A `RecordList` with `checkField` and a `checkState` path shows an editable checkbox before each row: a tick writes `{ "id", "value" }` there, then runs `on.check`, so the same action can save the boolean:
+
+```json
+"items": { "type": "RecordList",
+           "props": { "recordType": "acme.example.Item", "columns": ["reference", "points"],
+                      "checkField": "done", "checkState": { "$bindState": "/checked" } },
+           "on": { "check": { "action": "call",
+                   "params": { "name": "acme.example.updateItem",
+                               "values": { "itemId": { "$state": "/checked/id" },
+                                           "done": { "$state": "/checked/value" } } } } } }
+```
+
 A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageActionRegistration`: a zod `params` schema the values must match, and `run(ctx, tx, params)`.
 
 - `ctx` is the signed-in person who pressed the button, or the employee they act as: check their rights in `run`, as any use case does. `ctx.recordScope(object, action)` only reads a scope; refuse yourself when it does not reach the record, such as with `isInRecordScope(scope, subject)`, or call `ctx.requireWrite(object, subjects, fields)`. A record about nobody has the subject `"public"`, which only a scope holding it, such as `"all"`, reaches. Any signed-in person may call an action by name, not only from its page; a connected agent also needs write scope.
