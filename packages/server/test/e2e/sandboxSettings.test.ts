@@ -23,7 +23,7 @@ const reset = `mutation($id: ID!) { sandboxes { resetSandbox(id: $id) { sandbox 
 const remove = `mutation($id: ID!) { sandboxes { deleteSandbox(id: $id) { sandboxId ${error} } } }`;
 const open = `mutation($id: ID!) { sandboxes { openSandbox(id: $id) { url ${error} } } }`;
 const stored = `query($id: ID!) { storedSandbox(id: $id) { ${fields} } }`;
-const overview = `{ sandboxes { release slots { slot url readout } items { ${fields} } packages { id module version digest submittedAt submittedBy } } }`;
+const overview = `{ sandboxes { release slots { slot url readout sharedSite } items { ${fields} } packages { id module version digest submittedAt submittedBy } } }`;
 const input = { name: "People demo", startingData: "DEMO_DATA" } as const;
 const runUrl = "https://*.pages.dev";
 
@@ -80,8 +80,8 @@ test("Settings lists every stored sandbox newest first and the available package
       sandboxes: {
         release: live.dependencies.release,
         slots: [
-          { slot: "AGENT", readout: "RUNNER_NOT_CONNECTED" },
-          { slot: "PEOPLE", url: runUrl, readout: "RUNNER_NOT_CONNECTED" },
+          { slot: "AGENT", readout: "RUNNER_NOT_CONNECTED", sharedSite: false },
+          { slot: "PEOPLE", url: runUrl, readout: "RUNNER_NOT_CONNECTED", sharedSite: false },
         ],
         packages: [
           { id: packageId, ...pkg, submittedAt: expect.any(String) as string, submittedBy: "User" },

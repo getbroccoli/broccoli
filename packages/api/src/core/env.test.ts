@@ -281,6 +281,7 @@ it.each([
   ["SELF_HOSTED_RELEASES", "1"],
   ["SELF_HOSTED_PEOPLE_SLOT_FOLDER", "/slots/people"],
   ["SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL", "https://*.pages.dev"],
+  ["SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE", "1"],
 ])("reserves %s for self-hosted mode", (variable, value) => {
   for (const env of [MANAGED, sandboxEnv]) {
     const read = () => loadEnv({ ...env, [variable]: value });

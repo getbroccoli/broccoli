@@ -55,6 +55,8 @@ export interface SandboxSlotStatus {
   /** Live's host on the slot's port, or the slot's run URL pattern. */
   url: string;
   readout: SandboxSlotReadout;
+  /** Whether the slot's runs share one browser site with each other. */
+  sharedSite: boolean;
 }
 
 /** A stored sandbox as the owner sees it: its build, newest run and creator. */
@@ -93,11 +95,12 @@ interface OverviewDependencies {
   builds: SandboxBuilds;
   runners: SlotRunners;
   runUrls: Partial<Record<SandboxSlot, string>>;
+  sharedSiteSlots: readonly SandboxSlot[];
   listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
 }
 
 export function createSandboxOverview(live: OverviewDependencies): SandboxOverview {
-  const { orm, release, clock, runners, runUrls } = live;
+  const { orm, release, clock, runners, runUrls, sharedSiteSlots } = live;
   return {
     async overview(ctx, liveOrigin) {
       requireSandboxCaller(ctx);
@@ -112,7 +115,8 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
           lastContactAt: runners.lastContactAt(slot),
           now,
         });
-        slots.push({ slot, url: runUrls[slot] ?? slotOrigin(origin, slot), readout });
+        const url = runUrls[slot] ?? slotOrigin(origin, slot);
+        slots.push({ slot, url, readout, sharedSite: sharedSiteSlots.includes(slot) });
       }
       const shown = await runs.listSandboxes({ createdVia: ctx.agentConnection?.id });
       const offered = await live.listPackages(ctx);

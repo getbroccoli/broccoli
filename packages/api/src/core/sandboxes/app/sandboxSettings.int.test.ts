@@ -71,8 +71,18 @@ test("the owner sees every stored sandbox newest first with only its public fiel
   expect(await service.overview(live.owner, liveOrigin)).toEqual({
     release: live.dependencies.release,
     slots: [
-      { slot: "AGENT", url: "https://hr.example.com:8082", readout: "SLOT_FREE" },
-      { slot: "PEOPLE", url: "https://hr.example.com:8081", readout: "SLOT_BUSY" },
+      {
+        slot: "AGENT",
+        url: "https://hr.example.com:8082",
+        readout: "SLOT_FREE",
+        sharedSite: false,
+      },
+      {
+        slot: "PEOPLE",
+        url: "https://hr.example.com:8081",
+        readout: "SLOT_BUSY",
+        sharedSite: false,
+      },
     ],
     items: [secondSummary, firstSummary],
     packages: [],
@@ -166,6 +176,14 @@ test("overview advertises each configured run URL pattern", async ({ live }) => 
   expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
     { slot: "AGENT", url: runUrls.AGENT },
     { slot: "PEOPLE", url: runUrls.PEOPLE },
+  ]);
+});
+
+test("overview says which slots' runs share one site", async ({ live }) => {
+  const service = createSandboxService({ ...live.dependencies, sharedSiteSlots: ["AGENT"] });
+  expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
+    { slot: "AGENT", sharedSite: true },
+    { slot: "PEOPLE", sharedSite: false },
   ]);
 });
 

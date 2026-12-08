@@ -143,6 +143,7 @@ function notSetUp(ctx: SecurityContext, release: string, origin: string) {
       slot,
       url: slotOrigin(origin, slot),
       readout: "SLOT_NOT_SET_UP" as const,
+      sharedSite: false,
     })),
     items: [],
     packages: [],

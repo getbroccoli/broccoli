@@ -94,10 +94,10 @@ export {
 } from "./sandboxNames";
 // The slots and their run sites, shared with the environment.
 export {
-  isOwnSite,
   PUBLIC_SUFFIX_SITES,
   readRunUrl,
   runHostOrigin,
+  runSiteAllowed,
   runUrlsOverlap,
   SANDBOX_SLOTS,
   SLOT_PORTS,
@@ -130,7 +130,7 @@ export type {
 } from "./sandboxReadout";
 export type { SandboxTicket } from "./sandboxTicket";
 export type { AdmissionDecision, BrowserAdmission, BrowserRequest } from "./browserAdmission";
-export type { SandboxSlot, SitePolicy } from "../../sandboxSites";
+export type { RunSites, SandboxSlot, SitePolicy } from "../../sandboxSites";
 export type { SandboxAction, SandboxOwnership } from "./sandboxAuthority";
 export type { PackageBudgetRefusal, ReportedMigrations, RunMigrations } from "./runMigrations";
 export {
