@@ -27,7 +27,7 @@ import {
   witnessAfterReady,
 } from "./sandboxMigrationWitness";
 import { createRunEnding } from "./sandboxRunEnding";
-import { claimableRun, runnerMatches } from "./runImageChecks";
+import { claimableRun, runnerMatches } from "./claimableRun";
 import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 
 /** What live tells a slot's runner over the control channel; system context only. */

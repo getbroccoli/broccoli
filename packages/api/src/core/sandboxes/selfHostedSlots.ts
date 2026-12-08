@@ -32,7 +32,7 @@ import type {
   ReadoutTransport,
   SandboxDatabases,
 } from "./ports";
-import { controlSiteOf, createManagedOriginReader } from "./slotOrigins";
+import { controlSiteOf, createManagedOriginReader } from "./controlSite";
 
 /** Live's sandbox slots: the one sandbox service of a composition, and the slots' jobs and servers. */
 export interface SandboxSlots {

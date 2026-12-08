@@ -24,7 +24,7 @@ import { requireReusableSandbox } from "./sandboxMigrationWitness";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, sealSandboxSecrets } from "./sandboxSecrets";
 import type { SlotOccupation } from "./slotOccupation";
-import { requireStart, requireUsableSlot } from "./startChecks";
+import { requireStart, requireUsableSlot } from "./requireStart";
 
 /** A run a lifecycle call inserted. */
 export interface StartedRun {
