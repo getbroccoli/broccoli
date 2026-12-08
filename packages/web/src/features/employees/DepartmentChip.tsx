@@ -17,7 +17,7 @@ export function DepartmentChip({ department, colour }: Props) {
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[11px] font-medium",
+        "inline-flex max-w-full items-center self-start truncate rounded-full px-2 py-0.5 text-[11px] font-medium",
         colour ?? UNCOLOURED_DEPARTMENT,
       )}
     >
