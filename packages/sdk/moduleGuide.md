@@ -62,7 +62,7 @@ What `create` may return; each key is optional except `name`:
 - `exports`: the handles it gives the modules that depend on it.
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
 - `appPages` and `pageActions`: pages in the main layout and the actions their buttons call, from `@broccoli/sdk/module`; see "Pages in the main layout".
-- `parts`: its parts of other modules: `setup`, `demo`, `reset`, `termsPart` (from `@broccoli/sdk/employees`) and `agentTools` (from `@broccoli/sdk/agents`).
+- `parts`: its parts of other modules: `setup`, `demo` (its `fill(ctx, tx, people)` writes the demo company's rows; see "Demo data"), `reset`, `termsPart` (from `@broccoli/sdk/employees`) and `agentTools` (from `@broccoli/sdk/agents`).
 
 The exact types of what `create` returns, unrelated to `broccoli-module.json`, are `ModuleManifest` in `packages/sdk/src/module/moduleManifest.ts`, and `OptionalModuleContribution` and `ModuleParts` in `packages/api/src/modules/optionalModule/optionalModule.ts`. `packages/sdk/package.json` lists every subpath.
 
@@ -153,6 +153,77 @@ Broccoli keeps each change to a record as a history line, and a page shows it wi
 - An `append` names `recordType`, `operation`, `cause` and `records`; each record lists its `changes`. A change's `field` is the record port's field name, so the page labels it, and `oldLabel` and `newLabel` show a value that is an id by name, such as a person's.
 - History's readers are the record's readers: reading follows the record's read rule, and `History` shows nothing to a viewer who may not read the record.
 - Add a `History` element with `recordType` and `recordId` to a page to show one record's history, newest first: who changed what and when.
+
+## Demo data
+
+A module with records fills them for a sandbox created from demo data through `parts.demo`. Its `fill` gets the demo company's people, so its screens open with sample rows. The parking example uses these two files; `drizzle/0000_parking.sql` creates the table in `src/parkingSpaces.ts`:
+
+```ts
+import { pgTable, sql, text, timestamp, uuid } from "@broccoli/sdk/db";
+
+/** The module's own table, which its migration creates. */
+export const parkingSpaces = pgTable("parking_spaces", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`uuidv7()`),
+  label: text("label").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+```
+
+`src/demo.ts`, the demo part:
+
+```ts
+import { ormOf, type Tx } from "@broccoli/sdk/db";
+import type { Employee } from "@broccoli/sdk/employees";
+import type { SecurityContext } from "@broccoli/sdk/security";
+
+import { parkingSpaces } from "./parkingSpaces";
+
+/** The demo company's rows, written into the module's own table. */
+export const parkingDemo = {
+  fill: async (_ctx: SecurityContext, tx: Tx, people: readonly Employee[]) => {
+    await ormOf(tx)
+      .insert(parkingSpaces)
+      .values(people.slice(0, 3).map(({ firstName }) => ({ label: `${firstName}'s space` })));
+  },
+};
+```
+
+`create` returns it as `parts: { demo: parkingDemo }`. Its arguments:
+
+- `ctx`: the `SecurityContext`; the fill runs as Broccoli, so it checks no rights.
+- `tx`: its transaction; a throw rolls back every row the module wrote in it.
+- `people`: every employee of the demo company, read before the transaction. Their `id` goes into an employee column, and their names, email and job title into a screen.
+
+Write the module's own tables through `ormOf(tx)`, as above, or call the module's own repositories with `tx`. A demo part writes rows, not events: no process starts and no mail is captured, so a new sandbox's captured mail starts empty. It never runs on live.
+
+A package's demo part runs once per sandbox database, after its migrations, at the first server start. It runs again only after `sandbox_reset`, which prepares a fresh database. It does not run on `sandbox_update`, on a restart of the same sandbox, or for a package added to a sandbox later; rows already written stay. If it throws, its rows are rolled back, the start continues, and `sandbox_logs` shows "Module demo data not written" with the module's id and the error. It is not retried: fix the part, build the package again and call `sandbox_reset`.
+
+## Processes that email people
+
+A process step of kind `action` emails the people of the run's record by running `notifications.notify`. Its params name the record field to read and the template to send:
+
+```json
+{
+  "key": "email_coordinator",
+  "kind": "action",
+  "action": {
+    "name": "notifications.notify",
+    "params": {
+      "recipient": { "kind": "record_employee", "field": "coordinator" },
+      "emailTemplateKey": "<the registered template's key>"
+    }
+  }
+}
+```
+
+- `recipient`: `{ "kind": "record_employee", "field": "assignee" }` names one employee field of the run's record; `{ "kind": "record_employees", "field": "members" }` names a person-list field.
+- The record type's `processes` lists those fields as `employeeFields` and `employeeListFields`, and reads them in the run's transaction with `readEmployees(tx, id, fields?)`, which returns each named field's employee id or null, and `readEmployeeLists(tx, id, fields?)`, which returns each named list's employee ids; both return null when the record is gone. A step naming a field the type does not list is refused.
+- `emailTemplateKey` names an email template Broccoli registered; a key none registered is refused.
+- Nobody is emailed about their own change: each person equal to the triggering event's `byEmployeeId`, else the step's author, gets nothing. When neither names anyone, everyone else gets it.
+- A `record_employees` list queues one email job per person, each keyed by the run, the step and the person; `record_employee` queues one, keyed by the run and the step. Each job reads the record as it is when it runs, and drops the email when the recipient may no longer see it.
+- A step that would email more than 200 people other than the change author fails, and queues nothing. An empty employee field or list emails nobody and completes the step.
 
 ## The web entry
 
@@ -307,6 +378,8 @@ A module styles its own screens with Tailwind classes under its own prefix, such
 
 A module's tables come from its own migrations: SQL files in `drizzle/` and the journal `drizzle/meta/_journal.json`, which lists them in order. Only the SQL files the journal lists are packed and run. Separate statements in one file with a line `--> statement-breakpoint`. Prefix table names with the module's name.
 
+Migrations only add: a new table, or a new nullable column. Never drop or rename a table, column or journal entry in a release; wait for a later release, once nothing reads the old shape. Fix a bad migration forward with a new one through the sandbox loop; the backup taken by **Back up and release** is the last resort. A sandbox that already applied a migration refuses a changed copy of it, so a fix is always a new migration.
+
 ## The package
 
 The package is one gzip-compressed tar file, `dist/broccoli-module.tgz`, with these entries at its root:
@@ -364,21 +437,22 @@ A module with one table of parking spaces, one migration, and a web entry with o
 }
 ```
 
-`src/index.ts`:
+`src/parkingSpaces.ts` and `src/demo.ts` are the table and the demo part from "Demo data". `src/index.ts`:
 
 ```ts
 import { defineModule } from "@broccoli/sdk/module";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
+import { parkingDemo } from "./demo";
 import { parkingMigrations } from "./migrations";
 
-/** Parking spaces, in the module's own table. */
+/** Parking spaces, in the module's own table, and the demo company's sample rows. */
 export const parkingModule = defineModule({
   id: manifest.id,
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: () => ({ name: manifest.id }),
+  create: () => ({ name: manifest.id, parts: { demo: parkingDemo } }),
 });
 
 export default { definition: parkingModule, migrations: parkingMigrations };
@@ -579,9 +653,9 @@ The web app refuses a web entry the same way at its start:
 When your Broccoli has an agent slot, its sandbox tools run the package without touching live's data. Packages run only where the owner gave each run its own host (`SELF_HOSTED_AGENT_SANDBOX_RUN_URL`); without it, `sandbox_start` refuses them and starts only demo sandboxes:
 
 1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`. Never put the package's bytes in a tool call.
-2. `sandbox_start` with a `name` and the `packageIds` starts a new sandbox with demo data and those packages. If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
-3. `sandbox_update` swaps the running sandbox's build for new packages and keeps its data; only new migrations run.
-4. `sandbox_reset` starts the sandbox again on fresh demo data, for example after you changed a migration it already applied.
+2. `sandbox_start` with a `name` and the `packageIds` starts a new sandbox with demo data and those packages. Each package's demo part runs once here, after its migrations, so its screens open with the rows it wrote. If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.
+3. `sandbox_update` swaps the running sandbox's build for new packages and keeps its data; only new migrations run, and no package's demo part does.
+4. `sandbox_reset` starts the sandbox again on fresh demo data, for example after you changed a migration it already applied; every package's demo part runs again, so changes to its sample rows are gone.
 5. `sandbox_status` shows the build, the run's state and the migrations the sandbox applied, with what to do next.
 6. `sandbox_request_review` asks the owner to review the ready sandbox. You can't approve or release it yourself.
 

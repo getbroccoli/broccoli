@@ -107,7 +107,7 @@ With an agent connected with write access as in [QA: connect your agent](connect
 With the setup of [The agent loop](#the-agent-loop): an agent with write access, the example package uploaded, and the run hosts set.
 
 - [ ] `sandbox_start` with `packageIds: ["<example package ID>"]`; wait for `READY`.
-- [ ] The sandbox seeds no example items, Items cannot create one, and no one holds Coordinator. In the sandbox database, as in [Mail and logs](#mail-and-logs), insert an item assigned to and coordinated by Ben Foster, and give Ben Foster the Coordinator profile:
+- [ ] The demo data seeds example items, but none is coordinated by Ben Foster; the Items page cannot create one; and no one holds Coordinator. In the sandbox database, as in [Mail and logs](#mail-and-logs), insert an item assigned to and coordinated by Ben Foster, and give Ben Foster the Coordinator profile:
 
   ```sql
   insert into example_items (reference, date, status, assignee_id, coordinator_id)
@@ -129,6 +129,17 @@ With the setup of [The agent loop](#the-agent-loop): an agent with write access,
 - [ ] 390 px: repeat with a second item (assignee and coordinator Ben, then reassigned to Samuel): one more message, and the review page and its buttons fit without horizontal scrolling.
 - [ ] Press Finished on a third such item: no new message.
 - [ ] Set an item's reference to `<img src=x onerror=alert(1)>` and press Problem on its review: the captured subject and text show it literally, and the path has it encoded.
+
+## A package's demo data
+
+With an agent connected with write access and run hosts set as in [The agent loop](#the-agent-loop):
+
+- [ ] Build the example package and upload it as an agent, as in [Upload a package as an agent](module-packages.md#upload-a-package-as-an-agent). `sandbox_start` with a name and its `packageIds`.
+- [ ] Open the sandbox at desktop width: Items today, an item and the assets page each show sample records with demo people's names.
+- [ ] Repeat at 390 px: the same records show with no horizontal scroll.
+- [ ] `sandbox_update` with the same package: the board shows the same items, with no duplicates.
+- [ ] Change an item, then `sandbox_reset`: the change is gone and the sample items are back.
+- [ ] In a scratch copy, make the example module's demo part throw, build it, upload it and call `sandbox_update` with the new package, then `sandbox_reset`: the sandbox opens, and `sandbox_logs` with `module: "acme.example"` shows "Module demo data not written" with the error; the module's pages show no sample records.
 
 ## Agent sign-in, API, logs and mail
 
