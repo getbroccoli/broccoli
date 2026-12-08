@@ -23,7 +23,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
       new Map(
         (await items.findByIds(ids)).map(({ id, assigneeId }) => [id, assigneeId ?? "public"]),
       ),
-    permissions: { object: ITEM, editableFields: ["assignee"] },
+    permissions: { object: ITEM, editableFields: ["assignee", "notes"] },
     port: {
       label: "Item",
       labelPlural: "Items",
@@ -44,6 +44,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
             coordinator: exampleItems.coordinatorId,
             date: exampleItems.date,
             status: exampleItems.status,
+            notes: exampleItems.notes,
           },
           toRecord: itemRecord,
         }),
@@ -84,6 +85,7 @@ const ITEM_FIELDS: FieldDescription[] = [
   { name: "coordinator", label: "Coordinator", kind: "person", filterable: true },
   { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
   { name: "status", label: "Status", kind: "choice", options: STATUS_OPTIONS, filterable: true },
+  { name: "notes", label: "Notes", kind: "markdown" },
 ];
 
 function itemRecord(item: Item): PortRecord {
@@ -97,6 +99,7 @@ function itemRecord(item: Item): PortRecord {
       coordinator: item.coordinatorId,
       date: item.date,
       status: item.status,
+      notes: item.notes,
     },
   };
 }

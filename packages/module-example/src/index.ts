@@ -1,3 +1,4 @@
+import type { Logger } from "@broccoli/sdk";
 import type { Employees } from "@broccoli/sdk/employees";
 import {
   defineModule,
@@ -15,6 +16,7 @@ import {
   itemActions,
   itemPage,
   itemUpdated,
+  notesPage,
   reviewPage,
   reviewProcess,
   itemRecordType,
@@ -35,16 +37,19 @@ import { exampleMigrations } from "./migrations";
 export { itemRecordType, assetRecordType } from "./app";
 export { exampleMigrations } from "./migrations";
 
+/** What the module takes from Broccoli; the API always gives a logger, tests may leave it out. */
+type ExampleDependencies = Pick<ModuleDependencies, "orm"> & {
+  employees: Employees;
+  records: Records;
+  logger?: Logger;
+};
+
 export const exampleModule = defineModule({
   id: manifest.id,
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: ({
-    orm,
-    employees,
-    records,
-  }: Pick<ModuleDependencies, "orm"> & { employees: Employees; records: Records }) => ({
+  create: ({ orm, employees, records, logger }: ExampleDependencies) => ({
     name: manifest.id,
     recordTypes: {
       "acme.example.Asset": assetRecordType(orm),
@@ -55,12 +60,12 @@ export const exampleModule = defineModule({
     parts: { reset: exampleReset(records) },
     processes: [itemsProcess, reviewProcess, requestProcess],
     processActions: {
-      ...itemActions(employees, records),
+      ...itemActions(employees, records, logger),
       "acme.example.setItemStatus": setItemStatus(records),
       ...requestActions(records),
     },
     triggeringEvents: { "acme.example.item_updated": itemUpdated },
-    pages: [boardPage, itemPage, reassignPage, reviewPage, requestPage],
+    pages: [boardPage, itemPage, reassignPage, notesPage, reviewPage, requestPage],
     appPages: assetPages,
     pageActions: assetActions,
   }),

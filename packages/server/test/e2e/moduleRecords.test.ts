@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- records, their fields and access over HTTP in one file. */
 import { sql } from "drizzle-orm";
 import { onTestFinished } from "vitest";
 import { recordsHandle } from "@broccoli/api/testing";
@@ -58,6 +59,13 @@ test("describes only the record types the caller may read", async ({ env }) => {
                 { id: "active", label: "Active" },
                 { id: "done", label: "Done" },
               ],
+            },
+            {
+              ...fieldDefaults,
+              name: "notes",
+              label: "Notes",
+              kind: "MARKDOWN",
+              filterable: false,
             },
           ],
         },
@@ -153,7 +161,7 @@ test("an admin may delete items and assets and update only the item's assignee, 
     { item: own, asset },
   );
 
-  const itemAccess = { canUpdate: true, canDelete: true, editableFields: ["assignee"] };
+  const itemAccess = { canUpdate: true, canDelete: true, editableFields: ["assignee", "notes"] };
   const assetAccess = { canUpdate: false, canDelete: true, editableFields: [] };
   expect(await response.json()).toEqual({
     data: {

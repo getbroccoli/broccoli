@@ -25,8 +25,10 @@ export const itemsProcess: ManualProcessDeclaration = {
       after: [
         { step: "board", when: { result: "open" } },
         { step: "reassign", when: { result: "back" } },
+        { step: "notes", when: { result: "back" } },
+        "saveNotes",
       ],
-      results: ["back", "reassign"],
+      results: ["back", "reassign", "editNotes"],
     },
     {
       key: "reassign",
@@ -45,6 +47,26 @@ export const itemsProcess: ManualProcessDeclaration = {
         params: {
           itemId: { $step: "board.values.itemId" },
           assigneeId: { $step: "reassign.values.assignee" },
+        },
+      },
+    },
+    {
+      key: "notes",
+      kind: "page",
+      page: "notes",
+      after: [{ step: "item", when: { result: "editNotes" } }],
+      results: ["save", "back"],
+      values: { notes: "/notes/notes" },
+    },
+    {
+      key: "saveNotes",
+      kind: "action",
+      after: [{ step: "notes", when: { result: "save" } }],
+      action: {
+        name: "acme.example.setItemNotes",
+        params: {
+          itemId: { $step: "board.values.itemId" },
+          notes: { $step: "notes.values.notes" },
         },
       },
     },
@@ -80,24 +102,39 @@ const PICKED_ITEM = {
   recordId: { $state: "/steps/board/values/itemId" },
 };
 
-/** The picked item: its reference, status, asset, assignee and date, Reassign for those who may change it, and Back. */
+/** The picked item: its reference, status, details and notes, Edit notes and Reassign for those who may change it, and Back. */
 export const itemPage: PageDeclaration = {
   id: "item",
   title: "Item",
-  catalog: "^0.1.2",
+  catalog: "^0.1.5",
   spec: {
     root: "page",
     elements: {
       page: {
         type: "Page",
         props: { title: "Item" },
-        children: ["reference", "status", "details", "reassign", "back"],
+        children: [
+          "reference",
+          "status",
+          "details",
+          "notesSection",
+          "editNotes",
+          "reassign",
+          "back",
+        ],
       },
       reference: { type: "Field", props: { ...PICKED_ITEM, field: "reference" } },
       status: { type: "Status", props: { ...PICKED_ITEM, field: "status" } },
       details: {
         type: "RecordDetail",
         props: { ...PICKED_ITEM, fields: ["asset", "assignee", "date"] },
+      },
+      notesSection: { type: "Section", props: { title: "Notes" }, children: ["notes"] },
+      notes: { type: "Markdown", props: { ...PICKED_ITEM, field: "notes" } },
+      editNotes: {
+        type: "Button",
+        props: { label: "Edit notes", requires: { ...PICKED_ITEM, access: "update" } },
+        on: { press: { action: "result", params: { code: "editNotes" } } },
       },
       reassign: {
         type: "Button",
@@ -136,6 +173,40 @@ export const reassignPage: PageDeclaration = {
         props: { label: "Save" },
         // The form writes this binding after an explicit pick, including None.
         visible: { $state: "/form" },
+        on: { press: { action: "result", params: { code: "save" } } },
+      },
+      back: {
+        type: "Button",
+        props: { label: "Back", variant: "secondary" },
+        on: { press: { action: "result", params: { code: "back" } } },
+      },
+    },
+  },
+};
+
+/** The picked item's notes in a form: Save stores them, Back leaves them as they were. */
+export const notesPage: PageDeclaration = {
+  id: "notes",
+  title: "Edit notes",
+  catalog: "^0.1.5",
+  spec: {
+    root: "page",
+    elements: {
+      page: {
+        type: "Page",
+        props: { title: "Edit notes" },
+        children: ["reference", "form", "save", "back"],
+      },
+      reference: { type: "Field", props: { ...PICKED_ITEM, field: "reference" } },
+      form: {
+        type: "RecordForm",
+        props: { ...PICKED_ITEM, fields: ["notes"], state: { $bindState: "/notes" } },
+      },
+      save: {
+        type: "Button",
+        props: { label: "Save" },
+        // The form writes this binding after a deliberate change, including clearing the notes.
+        visible: { $state: "/notes" },
         on: { press: { action: "result", params: { code: "save" } } },
       },
       back: {
