@@ -5,7 +5,11 @@ import { type ReactNode } from "react";
 import { useViewer } from "@broccoli/web-sdk/people";
 import { cn } from "@broccoli/web-sdk/ui";
 
-import { LeftNavAgentConnectionDocument, ManualProcessesDocument } from "@/__generated__/graphql";
+import {
+  LeftNavAgentConnectionDocument,
+  ManualProcessesDocument,
+  ModuleOptionsSettingsDocument,
+} from "@/__generated__/graphql";
 
 import { useDemoPresent } from "@/features/demo";
 import { useTasksNeedingYou } from "@/features/tasks";
@@ -73,20 +77,33 @@ export function LeftNav({ agentActivity }: Props) {
       besideDot: agentConnected && !inSettings ? agentActivity : undefined,
     },
   ];
-  const areaItems = [
-    TERMS_ITEM,
-    ...settingsMenuItems.useParts().flat(),
-    LOCATIONS_ITEM,
-    DEPARTMENTS_ITEM,
-    ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
-      ? [PERMISSIONS_ITEM]
-      : []),
-  ];
-  const systemItems = [
-    EMAIL_ITEM,
-    ...(me.operations.includes("DEVELOP_MODULES") && mode !== "SANDBOX" ? [SANDBOXES_ITEM] : []),
-    ...(me.operations.includes("RESET_WORKSPACE") && demoPresent === false ? [WORKSPACE_ITEM] : []),
-  ];
+  const moduleOptionsItems = useModuleOptionsItems(inSettings);
+  const settingsMenuParts = settingsMenuItems.useParts().flat();
+  // Without workspace settings, Settings holds only the modules whose settings the person changes.
+  const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
+  const areaItems = managesWorkspace
+    ? [
+        TERMS_ITEM,
+        ...settingsMenuParts,
+        ...moduleOptionsItems,
+        LOCATIONS_ITEM,
+        DEPARTMENTS_ITEM,
+        ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
+          ? [PERMISSIONS_ITEM]
+          : []),
+      ]
+    : moduleOptionsItems;
+  const systemItems = managesWorkspace
+    ? [
+        EMAIL_ITEM,
+        ...(me.operations.includes("DEVELOP_MODULES") && mode !== "SANDBOX"
+          ? [SANDBOXES_ITEM]
+          : []),
+        ...(me.operations.includes("RESET_WORKSPACE") && demoPresent === false
+          ? [WORKSPACE_ITEM]
+          : []),
+      ]
+    : [];
   return (
     <aside className="shrink-0 md:h-full md:w-56 md:overflow-hidden">
       <div
@@ -116,8 +133,12 @@ export function LeftNav({ agentActivity }: Props) {
           </span>
           <span className={groupLabelClass}>{t("settings.areas")}</span>
           <NavList label={t("settings.areas")} items={areaItems} />
-          <span className={cn(groupLabelClass, "md:pt-4")}>{t("settings.system")}</span>
-          <NavList label={t("settings.system")} items={systemItems} />
+          {systemItems.length > 0 && (
+            <>
+              <span className={cn(groupLabelClass, "md:pt-4")}>{t("settings.system")}</span>
+              <NavList label={t("settings.system")} items={systemItems} />
+            </>
+          )}
           <ProfileMenu />
         </div>
       </div>
@@ -130,6 +151,20 @@ const menuClass =
 
 const groupLabelClass =
   "px-2 pb-1 text-[10.5px] font-medium tracking-wide text-foreground/40 uppercase max-md:hidden";
+
+/** One Settings entry per module whose settings the person may change, read once Settings opens. */
+function useModuleOptionsItems(inSettings: boolean): NavItem[] {
+  const modules = useQuery(ModuleOptionsSettingsDocument, {
+    fetchPolicy: "cache-first",
+    skip: !inSettings,
+  }).data?.moduleOptions;
+  return (modules ?? []).map(({ id, label }) => ({
+    id: `module-options-${id}`,
+    to: "/settings/modules/$moduleId",
+    params: { moduleId: id },
+    label,
+  }));
+}
 
 /** The menu entries of the manual processes the build's modules declare, by position. */
 function useManualProcessItems(): NavItem[] {
