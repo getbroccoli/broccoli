@@ -37,8 +37,10 @@ it("shows the stored id for an unknown choice", () => {
 it.for([
   { kind: "DATE", stored: "2026-12-08", shown: "08/12/2026" },
   { kind: "DATE", stored: "TBD", shown: "TBD" },
+  { kind: "DATE", stored: "2026-02-30", shown: "2026-02-30" },
   { kind: "BOOLEAN", stored: "true", shown: "Yes" },
   { kind: "BOOLEAN", stored: "false", shown: "No" },
+  { kind: "BOOLEAN", stored: "pending", shown: "pending" },
   { kind: "TEXT", stored: "JOB-14", shown: "JOB-14" },
 ] as const)("shows a stored $kind value of $stored as $shown", ({ kind, stored, shown }) => {
   const field = { name: "value", label: "Value", kind, to: null, options: [] };
