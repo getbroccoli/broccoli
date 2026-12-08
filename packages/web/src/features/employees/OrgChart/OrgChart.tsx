@@ -86,7 +86,7 @@ export function OrgChart({
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex h-[96vh] max-h-[calc(100dvh-2rem)] w-[90vw] flex-col overflow-hidden sm:max-w-[90vw]"
+        className="top-auto bottom-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-xl rounded-b-none sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:h-[96vh] sm:max-h-[calc(100dvh-2rem)] sm:w-[90vw] sm:max-w-[90vw] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-b-xl"
         closeLabel={t("people.orgChart.close")}
       >
         <DialogHeader>
