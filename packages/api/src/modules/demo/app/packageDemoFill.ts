@@ -6,9 +6,6 @@ import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/se
 import { claimPackageDemo } from "../../../core/sandboxes";
 import type { DemoPart } from "./demoFillService";
 
-/** The people page size when the fill reads the demo company's people before any fill transaction. */
-const PEOPLE_PAGE_SIZE = 100;
-
 /** A package's demo part and the id of the module that declares it. */
 export interface PackageDemoPart {
   moduleId: string;
@@ -54,6 +51,9 @@ export function createPackageDemoFill({
     },
   };
 }
+
+/** The people page size when the fill reads the demo company's people before any fill transaction. */
+const PEOPLE_PAGE_SIZE = 100;
 
 async function readPeople(
   employees: Employees,

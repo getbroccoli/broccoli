@@ -63,8 +63,8 @@ export function createDemoFillService({
           { kind: "ADDED_WITH_DEMO" },
         );
         if (idsByEmail) {
-          const people = await employees.trusted(tx).read([...idsByEmail.values()]);
-          for (const { fill } of demoParts) await fill(ctx, tx, [...people.values()]);
+          const demoEmployees = await employees.trusted(tx).read([...idsByEmail.values()]);
+          for (const { fill } of demoParts) await fill(ctx, tx, [...demoEmployees.values()]);
           await addDemoTasks(ctx, tx, tasks, demoTasks(today), idsByEmail);
         }
       };

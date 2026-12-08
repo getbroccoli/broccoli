@@ -51,6 +51,7 @@ export function createOptionalModules(
     transact: core.transact,
     logger: core.logger,
     employees: shared.employees,
+    // Only a package has a web entry; a built-in demo part already ran in prepare.
     parts: ordered.flatMap(({ definition: { id }, web }) => {
       const demo = web === undefined ? undefined : created.get(id)?.parts?.demo;
       return demo ? [{ moduleId: id, demo }] : [];
