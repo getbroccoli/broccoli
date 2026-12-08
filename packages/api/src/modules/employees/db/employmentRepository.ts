@@ -1,4 +1,4 @@
-import { and, eq, gte, isNull, or, type SQL, sql, type SQLWrapper } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, or, type SQL, sql, type SQLWrapper } from "drizzle-orm";
 import { alias, type PgColumn, QueryBuilder } from "drizzle-orm/pg-core";
 import type { CalendarDate } from "@broccoli/sdk/dates";
 import { anyOf, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
@@ -34,6 +34,7 @@ export interface EmploymentRepository {
   lockForReads(): Promise<void>;
   /** The direct manager of each employee's employment held on `date`; those without one are left out. */
   findManagerIds(employeeIds: readonly string[], date: CalendarDate): Promise<Map<string, string>>;
+  findManagersWithReports(employeeIds: string[], date: CalendarDate): Promise<Set<string>>;
   /**
    * Everyone above each employee in reporting lines active on `date`: their manager first, that
    * one's, and so on, in one query; employees without a manager are left out.
@@ -129,6 +130,14 @@ export function employmentRepository(db: Orm | Tx): EmploymentRepository {
             and ${employments.directManagerId} is not null and ${heldOn(date)}`,
         );
       return new Map(rows.map(({ employeeId, managerId }) => [employeeId, managerId!]));
+    },
+    async findManagersWithReports(employeeIds, date) {
+      if (employeeIds.length === 0) return new Set();
+      const rows = await orm()
+        .selectDistinct({ id: employments.directManagerId })
+        .from(employments)
+        .where(and(inArray(employments.directManagerId, employeeIds), heldOn(date)));
+      return new Set(rows.flatMap(({ id }) => (id === null ? [] : [id])));
     },
 
     findManagersAbove: async (employeeIds, date) => {

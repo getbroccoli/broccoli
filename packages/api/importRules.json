@@ -148,9 +148,11 @@
     "src/core/moduleManifest": [
       "src/core/agentAccess",
       "src/core/db",
+      "src/core/env",
       "src/core/graphql",
       "src/core/instance",
       "src/core/records",
+      "src/core/sandboxes",
       "src/core/security"
     ],
     "src/core/graphql": ["src/core/logger", "src/core/security", "src/resolvers.gen"],
@@ -184,7 +186,14 @@
       "src/utils"
     ],
     "src/core/auth": [],
-    "src/core/sandboxes": ["src/core/auth", "src/core/db", "src/core/env", "src/core/sandboxSites"],
+    "src/core/sandboxes": [
+      "src/core/auth",
+      "src/core/db",
+      "src/core/env",
+      "src/core/instance",
+      "src/core/sandboxSites",
+      "src/core/security"
+    ],
     "src/core/sandboxSites": [],
     "src/core/files": ["src/core/files/tickets"],
     "src/core/files/tickets": [],

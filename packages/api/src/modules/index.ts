@@ -42,6 +42,7 @@ import {
   createEmployeeSetupService,
   createEmployeesHandle,
   createPeopleAdapter,
+  createSandboxPeopleService,
   createWorkingCalendarsAdapter,
   EMPLOYEE_TRIGGERING_EVENTS,
   employeeDirectory,
@@ -139,6 +140,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const { created, moduleOptions, packageDemo } = createOptionalModules(core, ordered, shared);
   const agentAccess = createAgentAccess(core, ordered, created);
   const optionalModules = [...created.values()];
+  // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
   const moduleDeclarations = moduleDeclarationsOf(ordered, created);
   checkRecordPorts(moduleDeclarations);
   checkModuleEmailTemplates(moduleDeclarations);
@@ -300,8 +302,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     ),
   );
   const pages = appPagesModule(core, moduleDeclarations, allRecordTypes);
+  const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
     manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
+    sandboxPeople: (query) => sandboxPeople.readPeople(system, query),
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },

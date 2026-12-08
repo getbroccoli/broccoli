@@ -20,6 +20,12 @@ it("reads the sign-in subject and its two-minute expiry", () => {
   });
 });
 
+it("caps the signed ticket expiry at an earlier review deadline", () => {
+  const deadline = new Date("2026-01-01T10:00:45Z");
+  const ticket = signSandboxTicket(subject, key, now, deadline);
+  expect(readSandboxTicket(ticket, key)?.expiresAt).toEqual(deadline);
+});
+
 it("refuses a ticket signed with a different sandbox key", () => {
   const ticket = signSandboxTicket(subject, Buffer.alloc(32, 2).toString("base64url"), now);
   expect(readSandboxTicket(ticket, key)).toBeNull();

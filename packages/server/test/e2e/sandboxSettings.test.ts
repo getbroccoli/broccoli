@@ -282,15 +282,17 @@ test("a stale replacement returns a conflict payload and leaves the people slot 
   expect((await live.service.read(live.owner, first.sandboxId)).run?.id).toBe(first.runId);
 });
 
-test("an owner acting as an employee cannot stop a sandbox", async ({ browser, env, live }) => {
+test("Act as blocks opening and stopping a sandbox", async ({ browser, env, live }) => {
   const ids = await live.start();
   const employee = await env.seed.employee();
   expect((await browser.post("/api/auth/act-as", { employeeId: employee.id })).status).toBe(200);
-  expect(await (await browser.graphql(stop, { id: ids.sandboxId })).json()).toMatchObject({
-    errors: [
-      { message: "Stop acting as someone else to do this.", extensions: { code: "FORBIDDEN" } },
-    ],
-  });
+  for (const mutation of [open, stop]) {
+    expect(await (await browser.graphql(mutation, { id: ids.sandboxId })).json()).toMatchObject({
+      errors: [
+        { message: "Stop acting as someone else to do this.", extensions: { code: "FORBIDDEN" } },
+      ],
+    });
+  }
 });
 
 test("opening a preparing sandbox returns a conflict", async ({ browser, live }) => {

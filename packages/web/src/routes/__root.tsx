@@ -16,7 +16,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   // Who is signed in and how far setup is, for the gates of every route below.
   beforeLoad: async ({ context, location }) => {
     // A public link reads no session: its visitor may have none, and nothing sends them elsewhere.
-    const isPublic = location.pathname.startsWith(PUBLIC_LINKS);
+    const isPublic =
+      location.pathname.startsWith(PUBLIC_LINKS) ||
+      location.pathname.startsWith("/sandbox-review/");
     const session = isPublic ? PUBLIC_SESSION : await readSession(context.apolloClient);
     const { me, setup, enabledModules: modules } = session;
     const enabledModules: ReadonlySet<string> = new Set(modules.map(({ id }) => id));
@@ -63,7 +65,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     const withAppShell = !!me && (!!app || layout === "WITH_NAVIGATION");
     return (
       <ViewerProvider value={me}>
-        {sandbox && <SandboxBanner name={sandbox.name} release={sandbox.release} />}
+        {sandbox && <SandboxBanner name={sandbox.name} release={sandbox.release} subject={me} />}
         {withAppShell ? (
           <AppShell agentActivity={<AgentCallBubbles />}>
             <Outlet />

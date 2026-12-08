@@ -65,6 +65,7 @@ export function managedServer({
     }),
   );
   const tokenCheck = { ...signer, audience: `instance:${instanceId}` };
+  const publicOrigin = async () => (await instances.readInstance(orm)).assignment!.publicOrigin;
   return {
     auth,
     router: express
@@ -73,6 +74,7 @@ export function managedServer({
       .use(waitingGate(auth)),
     initStatus: async () => ((await auth.current()) ? "ready" : "waiting"),
     // The waiting gate answers until init stored the assignment, so it exists here.
-    publicOrigin: async () => (await instances.readInstance(orm)).assignment!.publicOrigin,
+    publicOrigin,
+    trustedPublicOrigin: publicOrigin,
   };
 }

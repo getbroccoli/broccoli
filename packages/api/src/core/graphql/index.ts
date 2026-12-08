@@ -6,3 +6,4 @@ export { DateScalar, DateTimeScalar } from "./scalars";
 // Public types.
 export type { GraphqlApi } from "./apollo";
 export type { Resolvers, ResolversTypes } from "../../resolvers.gen";
+export { graphqlBrowserSession } from "./apollo";

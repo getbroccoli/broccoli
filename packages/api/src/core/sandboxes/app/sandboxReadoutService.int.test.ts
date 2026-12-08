@@ -183,17 +183,15 @@ test("lets the owner read the agent's mail as inert text", async ({ live, runId 
   });
 });
 
-test("returns the log entry as inert text with its cursor intact", async ({ live, runId }) => {
-  const page = {
-    entries: [{ ...entry, seq: 4, text: "first\u0000\t<b>line</b>\n" }],
-    evicted: 1,
-    nextBefore: 4,
-  };
+test.for([
+  ["agent", {}],
+  ["owner", { source: "runner" }],
+] as const)("preserves %j log provenance and cursor", async ([reader, source], { live, runId }) => {
+  const row = { ...entry, ...source, seq: 4, text: "first\u0000\t<b>line</b>\n" };
+  const page = { entries: [row], evicted: 1, nextBefore: row.seq };
   const service = readout(live, { get: () => Promise.resolve({ status: 200, body: page }) });
-  expect(await service.readLogs(live.agent, { ...logQuery, runId })).toEqual({
-    ...page,
-    entries: [{ ...entry, seq: 4, text: "first\t<b>line</b>\n" }],
-  });
+  const logs = await service.readLogs(live[reader], { ...logQuery, runId });
+  expect(logs).toEqual({ ...page, entries: [{ ...row, text: "first\t<b>line</b>\n" }] });
 });
 
 test("refuses an out-of-range limit before calling the slot", async ({ live, runId }) => {

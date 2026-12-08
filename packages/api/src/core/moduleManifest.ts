@@ -14,6 +14,7 @@ import type {
 import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_TABLE } from "./db";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
+import type { ReviewPeoplePage, ReviewPeopleQuery } from "./sandboxes";
 import type { SecurityResolver } from "./security";
 
 /**
@@ -41,6 +42,7 @@ export interface BuiltInModuleManifest extends ModuleManifest {
 
 /** Every module of the API, and what self-hosted setup and sign-in need from them. */
 export interface Modules {
+  sandboxPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
   manifests: readonly BuiltInModuleManifest[];
   setupDemo: SetupDemo;
   addApprovedPeople: AddApprovedPeople;

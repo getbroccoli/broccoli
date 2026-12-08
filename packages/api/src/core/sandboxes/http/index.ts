@@ -1,5 +1,6 @@
 // Public values.
-export { childMailReadout } from "./childMailReadout";
+export { childReadout } from "./childReadout";
+export { liveSandboxReviewRouter, type LiveSandboxReviewContext } from "./liveSandboxReviewRouter";
 export { unixSocketControlTransport } from "./controlTransport";
 export { bearerOf, sameSecret, startSlotControl } from "./slotControl";
 export { type SlotIngress, startSlotIngress } from "./slotIngress";

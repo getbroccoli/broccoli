@@ -43,6 +43,7 @@ export {
   createEmployeeService,
   createEmployeesHandle,
   createEmployeeSetupService,
+  createSandboxPeopleService,
   createWorkingPatternService,
   createEmployeeTermsService,
   createEmployeeWorkingPatternService,

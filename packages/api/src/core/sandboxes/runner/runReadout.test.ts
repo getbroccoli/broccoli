@@ -174,6 +174,7 @@ async function readout(overrides: Partial<ReadoutRun> = {}) {
     runId: randomUUID(),
     logs: createLogBuffer(),
     readMail: () => Promise.resolve({ mail: [], nextBefore: null }),
+    readPeople: () => Promise.resolve({ people: [], nextAfter: null }),
     checkRun: () => Promise.resolve("RUN_READY"),
     ...overrides,
   };

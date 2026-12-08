@@ -4,16 +4,18 @@ import type { Logger } from "@broccoli/sdk";
 import type { EventHandlers } from "@broccoli/sdk/events";
 import type { JobHandlers } from "@broccoli/sdk/jobs";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { Router } from "express";
 
 import { CustomFieldDefinitionsRefused } from "./customFields";
 import { type Database, transactor } from "./db";
 import type { GraphqlApi } from "./graphql";
-import type { JobOwner } from "./jobs";
+import { type JobOwner, type ModuleJobs } from "./jobs";
 import type { Readiness } from "./readiness";
 import {
   activateRequestedRelease,
   buildManifestInstalled,
   type JobAdmissionRelease,
+  type LiveSandboxReviewContext,
   prepareSupervisedBuild,
   readReleaseBackupRows,
   recordReleaseFailure,
@@ -127,11 +129,34 @@ async function recordFailedStart(
   }
 }
 
+/** Each module's jobs beside the slots' own, as the start hands them to the runner. */
+export function jobHandlersOf(
+  modules: readonly { name: string; jobs?: JobHandlers }[],
+  slots: SlotServers | undefined,
+): (JobHandlers | ModuleJobs)[] {
+  return [
+    ...modules.flatMap(({ name, jobs }) => (jobs ? [[name, jobs] satisfies ModuleJobs] : [])),
+    ...(slots ? [slots.jobs] : []),
+  ];
+}
+
+/** Mounts live's trusted review surface, when the composition serves sandbox slots. */
+export function mountReviewRouter(
+  app: { use(router: Router): unknown },
+  slots: SlotServers | undefined,
+  context: LiveSandboxReviewContext,
+) {
+  const router = slots?.reviewRouter?.(context);
+  if (router) app.use(router);
+}
+
 export interface SlotServers {
   jobs: JobHandlers;
   /** Delivered after commit, like the modules' events. */
   events: EventHandlers;
   listen(signal?: AbortSignal): Promise<{ close(): Promise<void> }>;
+  /** Live's trusted review surface, served beside the app when live serves sandbox slots. */
+  reviewRouter?(context: LiveSandboxReviewContext): Router;
 }
 
 export interface RunningServer {

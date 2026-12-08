@@ -12,10 +12,11 @@ import {
 } from "../domain";
 import type { ControlTransport } from "../http";
 import { startChildIngress } from "./childIngress";
-import { type ChildLauncher, childEnvironment } from "./childLauncher";
+import { connectRunBrowser } from "./connectRunBrowser";
+import { type ChildExit, type ChildLauncher, childEnvironment } from "./childLauncher";
 import { failureOf, readReleaseStep } from "./releaseStepFile";
 import { fetchRunPackages, lacksOwnSite } from "./runPackages";
-import { readoutRunOf, startRunReadout } from "./runReadout";
+import { startRunReadout } from "./runReadout";
 import { type Send, sleep, superviseChild, watchRunEnd } from "./runSupervision";
 import {
   createRunFolder,
@@ -172,33 +173,20 @@ export async function startSlotRunner(
     const serving = { ready: false };
     const revoke = new AbortController();
     const watched = watchRunEnd(child.exited, halted, revoke.signal);
-    readout.serve(
-      readoutRunOf(run, child, {
-        childPort,
-        readoutToken,
-        // Not through `send`: only claim and heartbeat write the health file, so reads never race it.
-        askLive: (signal) =>
-          control
-            .send({ method: "GET", path: "/v1/run", credential: run.credential, signal })
-            .catch(() => null),
-        revoke: () => revoke.abort(),
-        slot: options.slot,
-        runSignal: watched.signal,
-        isReady: () => serving.ready,
-      }),
-    );
+    const openIngress = connectRunBrowser(run, child, {
+      ...options,
+      readout,
+      ingress,
+      readoutToken,
+      serving: watched.signal,
+      isReady: () => serving.ready,
+      revoke,
+    });
     const end = await superviseChild({
       run,
       releaseIdentity: options.releaseIdentity,
       serving,
-      openIngress: () =>
-        ingress.open({
-          slot: options.slot,
-          runId: run.id,
-          origin: run.origin,
-          ownSite: run.ownSite,
-          importMapHash: options.importMapHash,
-        }),
+      openIngress,
       releaseStep: () => readReleaseStep(join(runsFolder, run.id)),
       endOf: () => watched.end,
       ended: watched.signal,
@@ -210,10 +198,7 @@ export async function startSlotRunner(
     readout.unserve();
     ingress.close();
     if (end === "exited") {
-      logger.info(
-        { runId: run.id, code: watched.exit?.code, signal: watched.exit?.signal },
-        "Sandbox child exited",
-      );
+      logChildExited(run.id, watched.exit, logger);
       if (!serving.ready) {
         await reportFailure(
           run,
@@ -301,3 +286,8 @@ export async function startSlotRunner(
 }
 
 type RunSecrets = { databaseUrl: string; sandboxKey: string };
+
+/** The child's exit, once the run has ended because of it. */
+function logChildExited(runId: string, exit: ChildExit | undefined, logger: Logger) {
+  logger.info({ runId, code: exit?.code, signal: exit?.signal }, "Sandbox child exited");
+}

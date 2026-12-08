@@ -25,7 +25,6 @@ import {
   createJobRunner,
   createSupervisedJobRunner,
   JOB_RUNNER_CONNECTIONS,
-  type ModuleJobs,
 } from "./jobs";
 import {
   actingAsPlugin,
@@ -56,6 +55,7 @@ import {
   stopStartupResources,
   type SupervisedReleaseStartup,
 } from "./serverLifecycle";
+import { jobHandlersOf, mountReviewRouter } from "./serverLifecycle";
 
 export type { RunningServer, SlotServers, StartOptions } from "./serverLifecycle";
 
@@ -144,6 +144,7 @@ export async function startServer(
       agentAccess,
       employeeDirectory,
       findSandboxSampleUserId,
+      sandboxPeople,
       profiles,
       passwordResetEmail,
       migrations,
@@ -202,6 +203,7 @@ export async function startServer(
           deployment: env.deployment,
           sandboxKey: encryptionKey,
           findSampleUserId: findSandboxSampleUserId,
+          sandboxPeople,
           clock,
         });
         break;
@@ -218,15 +220,13 @@ export async function startServer(
       resolveSecurity,
       deployment.publicOrigin,
       stop,
+      deployment.trustedPublicOrigin,
     );
   } catch (error) {
     const stopStartup = () => stopStartupResources(database, jobRunner, owner);
     return stopFailedStart(error, releaseStartup, stopStartup);
   }
-  const jobHandlers = () => [
-    ...modules.flatMap(({ name, jobs }) => (jobs ? [[name, jobs] satisfies ModuleJobs] : [])),
-    ...(slotServers ? [slotServers.jobs] : []),
-  ];
+  const jobHandlers = () => jobHandlersOf(modules, slotServers);
   let slotListeners: { close(): Promise<void> } | undefined;
   const stopServing = async () => {
     try {
@@ -243,6 +243,7 @@ export async function startServer(
     app.use([MCP_PATH, "/api/graphql", "/api/public-processes"], refuseUntilStarted(readiness));
     app.use("/api/auth", refuseBearerAuth);
     app.use(deployment.router);
+    mountReviewRouter(app, slotServers, { resolveSecurity, deployment, webShell });
     app.use(agentDiscoveryRouter(deployment.auth, deployment.publicOrigin));
     // Before the auth handler, so a module's router can guard its own sign-in endpoints.
     for (const module of modules) {

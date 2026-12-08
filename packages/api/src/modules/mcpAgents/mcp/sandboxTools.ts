@@ -104,13 +104,23 @@ function registerRunTools(
   server.registerTool("sandbox_logs", SANDBOX_LOGS, ({ since, before, minLevel, ...input }) =>
     run({
       tool: "sandbox_logs",
-      answer: () =>
-        readouts.readLogs(ctx, {
+      answer: async () => {
+        const page = await readouts.readLogs(ctx, {
           ...input,
           since: since === undefined ? null : new Date(since),
           before: before ?? null,
           minLevel: minLevel ?? null,
-        }),
+        });
+        const entries = page.entries.map(({ seq, at, stream, level, text, truncated }) => ({
+          seq,
+          at,
+          stream,
+          level,
+          text,
+          truncated,
+        }));
+        return { ...page, entries };
+      },
       countOf: ({ entries }) => entries.length,
     }),
   );

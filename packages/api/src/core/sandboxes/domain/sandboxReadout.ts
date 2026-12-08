@@ -44,6 +44,8 @@ export interface LogEntry {
   level: LogLevelLabel | null;
   text: string;
   truncated: boolean;
+  /** Present only on entries the trusted runner added. */
+  source?: "runner";
 }
 
 export interface LogPage {
@@ -128,11 +130,18 @@ const logEntrySchema = z.strictObject({
   truncated: z.boolean(),
 });
 
-/** A log page as a runner may send it: exact keys, bounded entries and strings. */
-export const logPageSchema: z.ZodType<LogPage> = z.strictObject({
+/** The agent tool's log page, with exact keys and bounded entries and strings. */
+export const logPageSchema = z.strictObject({
   entries: z.array(logEntrySchema).max(MAX_LOG_ENTRIES_PER_READ),
   evicted: z.number().int().nonnegative(),
   nextBefore: z.number().int().positive().nullable(),
+});
+
+/** The same page with optional provenance added by the runner. */
+export const runnerLogPageSchema: z.ZodType<LogPage> = logPageSchema.extend({
+  entries: z
+    .array(logEntrySchema.extend({ source: z.literal("runner").optional() }))
+    .max(MAX_LOG_ENTRIES_PER_READ),
 });
 
 export const sandboxMailCursor = z.string().refine((cursor) => readMailCursor(cursor) !== null);

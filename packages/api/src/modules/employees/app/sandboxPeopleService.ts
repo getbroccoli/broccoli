@@ -1,0 +1,70 @@
+import type { Orm } from "@broccoli/sdk/db";
+import { todayInLondon } from "@broccoli/sdk/dates";
+import { type ProfileDefinitions, profilesOf, type SecurityContext } from "@broccoli/sdk/security";
+
+import { createInstanceService } from "../../../core/instance";
+import { permissionProfileRepository } from "../../../core/security";
+import {
+  type ReviewPeoplePage,
+  type ReviewPeopleQuery,
+  REVIEW_PEOPLE_LIMIT,
+} from "../../../core/sandboxes";
+import { employmentRepository, sandboxPeopleRepository } from "../db";
+
+export interface SandboxPeopleService {
+  readPeople(ctx: SecurityContext, query: ReviewPeopleQuery): Promise<ReviewPeoplePage>;
+}
+
+export function createSandboxPeopleService(
+  orm: Orm,
+  profiles: ProfileDefinitions,
+): SandboxPeopleService {
+  const instance = createInstanceService();
+  const people = sandboxPeopleRepository(orm);
+  const permissions = permissionProfileRepository(orm);
+  const employments = employmentRepository(orm);
+  return {
+    async readPeople(ctx, query) {
+      ctx.requireSystem();
+      const ownerId = (await instance.readInstance(orm)).ownerUserId;
+      if (ownerId === null) return { people: [], nextAfter: null };
+      const found = await people.findPage({ ...query, ownerId, limit: REVIEW_PEOPLE_LIMIT + 1 });
+      const page = found.slice(0, REVIEW_PEOPLE_LIMIT);
+      const [held, managers] = await Promise.all([
+        permissions.findProfiles(page.map(({ id }) => id)),
+        employments.findManagersWithReports(
+          page.flatMap(({ employeeId }) => (employeeId === null ? [] : [employeeId])),
+          todayInLondon(),
+        ),
+      ]);
+      return {
+        people: page.map(({ id, employeeId, name, sample }) => ({
+          id,
+          name: name.trim().slice(0, 160) || "Unnamed person",
+          sample: sample === true && id !== ownerId,
+          label: roleOf(
+            id === ownerId,
+            held.get(id) ?? [],
+            profiles,
+            managers.has(employeeId ?? ""),
+          ),
+        })),
+        nextAfter: found.length > REVIEW_PEOPLE_LIMIT ? page.at(-1)!.id : null,
+      };
+    },
+  };
+}
+
+function roleOf(
+  owner: boolean,
+  held: string[],
+  profiles: ProfileDefinitions,
+  manager: boolean,
+): string {
+  const effective = profilesOf(held, owner, profiles);
+  if (owner) return "Owner";
+  if (effective.includes("ADMIN")) return manager ? "Admin · Manager" : "Admin";
+  if (manager) return "Manager";
+  const custom = effective.find((profile) => profiles[profile]?.label);
+  return (custom && profiles[custom]?.label?.slice(0, 100)) || "Employee";
+}

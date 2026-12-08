@@ -86,6 +86,9 @@ sandboxAgentTest(
     );
     for (const name of ["sandbox_logs", "sandbox_mail"])
       expect(tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint, name).toBe(true);
+    const schema = tools.find((tool) => tool.name === "sandbox_logs")?.outputSchema;
+    expect(schema).toHaveProperty("properties.entries.items.properties.seq");
+    expect(schema).not.toHaveProperty("properties.entries.items.properties.source");
     const initialized = await callMcpMethod(env, slotAgent.accessToken, "initialize", {
       protocolVersion: "2025-11-25",
       capabilities: {},
@@ -179,13 +182,8 @@ sandboxAgentTest.for(["same", "new"] as const)(
   async (connection, { env, slotAgent }) => {
     const input = { name: "Demo", packageIds: [] };
     const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", input);
-    const {
-      result: {
-        structuredContent: { runId },
-      },
-    } = (await started.json()) as {
-      result: { structuredContent: { runId: string } };
-    };
+    const reply = (await started.json()) as { result: { structuredContent: { runId: string } } };
+    const { runId } = reply.result.structuredContent;
     let token = slotAgent.accessToken;
     if (connection === "new") {
       const clientId = await registerAgentClient(env, "Second developer client");
@@ -272,7 +270,11 @@ readyAgentTest(
   "returns the ready run's GraphQL result, filtered logs and mail through MCP",
   async ({ env, slotAgent, runId }) => {
     const result = { data: { me: { isOwner: false } } };
-    const logs = { entries: [], evicted: 2, nextBefore: null };
+    const at = "2026-01-15T10:00:00Z";
+    const row = { seq: 4, at, stream: "stdout", level: "info", text: "sample", truncated: false };
+    const logs = { entries: [row], evicted: 2, nextBefore: row.seq };
+    const runnerLogs = { ...logs, entries: [{ ...row, source: "runner" }] };
+    const filtered = { entries: [], evicted: 2, nextBefore: null };
     const mail = { mail: [], nextBefore: null };
     const folder = join(env.dataDir, "agent-slot");
     await writeFile(join(folder, "slot-credential"), "demo-slot", { mode: 0o600 });
@@ -283,8 +285,11 @@ readyAgentTest(
         if (req.method === "POST" && pathname === path + "/graphql")
           return res.end(JSON.stringify({ result }));
         if (req.method === "GET" && searchParams.get("limit") === "1") {
-          if (pathname === path + "/logs" && searchParams.get("module") === "timeOff")
-            return res.end(JSON.stringify(logs));
+          if (pathname === path + "/logs") {
+            const module = searchParams.get("module");
+            if (module === null) return res.end(JSON.stringify(runnerLogs));
+            if (module === "timeOff") return res.end(JSON.stringify(filtered));
+          }
           if (pathname === path + "/mail") return res.end(JSON.stringify(mail));
         }
         res.writeHead(404).end();
@@ -292,15 +297,13 @@ readyAgentTest(
     );
     onTestFinished(() => socket.close());
 
-    for (const [name, expected] of Object.entries({
-      sandbox_call: { result },
-      sandbox_logs: logs,
-      sandbox_mail: mail,
-    })) {
-      const response = await callMcpTool(env, slotAgent.accessToken, name, {
-        runId,
-        ...accessInputs[name],
-      });
+    for (const [name, input, expected] of [
+      ["sandbox_call", accessInputs.sandbox_call, { result }],
+      ["sandbox_logs", accessInputs.sandbox_logs, filtered],
+      ["sandbox_logs", { limit: 1 }, logs],
+      ["sandbox_mail", accessInputs.sandbox_mail, mail],
+    ] as const) {
+      const response = await callMcpTool(env, slotAgent.accessToken, name, { runId, ...input });
       const reply = (await response.json()) as { result: { structuredContent?: unknown } };
       expect(reply.result.structuredContent, name).toEqual(expected);
     }
@@ -308,9 +311,8 @@ readyAgentTest(
 );
 
 async function sandboxTools(env: TestEnv, token: string) {
+  type Tool = { name: string; outputSchema?: unknown; annotations?: { readOnlyHint?: boolean } };
   const response = await callMcpMethod(env, token, "tools/list");
-  const { result } = (await response.json()) as {
-    result: { tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] };
-  };
+  const { result } = (await response.json()) as { result: { tools: Tool[] } };
   return result.tools.filter(({ name }) => name.startsWith("sandbox_"));
 }

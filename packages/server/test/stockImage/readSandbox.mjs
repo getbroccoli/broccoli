@@ -1,5 +1,6 @@
 // Reads a sandbox run's captured mail or logs as live's owner, through the agent connection that
-// started the run, and prints the page as JSON; `--as-another-agent` reads as another connection.
+// started the run, and prints the page as JSON. `--as-owner` uses the browser owner's authority.
+// `--as-another-agent` reads as another connection.
 // `ticket` prints a one-time sign-in link for one of the sandbox's demo users, through the owner's
 // own `openTicket` with that user's id. A QA fixture, never shipped; run it as `startSandbox.mjs`.
 import { randomUUID } from "node:crypto";
@@ -22,16 +23,20 @@ import {
 
 const args = process.argv.slice(2);
 const asAnotherAgent = args.includes("--as-another-agent");
-const [command, runId, extra] = args.filter((arg) => arg !== "--as-another-agent");
+const asOwner = args.includes("--as-owner");
+const [command, runId, extra] = args.filter(
+  (arg) => arg !== "--as-another-agent" && arg !== "--as-owner",
+);
 if (!["mail", "logs", "ticket"].includes(command) || !runId || (command === "ticket" && !extra)) {
   process.stderr.write(
-    "Usage: node readSandbox.mjs mail <runId> | logs <runId> [minLevel] | ticket <runId> <userId>\n",
+    "Usage: node readSandbox.mjs mail <runId> | logs <runId> [minLevel] | ticket <runId> <userId> [--as-owner | --as-another-agent]\n",
   );
   process.exit(2);
 }
 const env = loadEnv();
-const { agentSlotFolder, publicUrl } = env.deployment.mode === "self_hosted" ? env.deployment : {};
-if (!agentSlotFolder || !publicUrl) {
+const { agentSlotFolder, peopleSlotFolder, publicUrl } =
+  env.deployment.mode === "self_hosted" ? env.deployment : {};
+if ((!agentSlotFolder && !peopleSlotFolder) || !publicUrl) {
   process.stderr.write("Run it in live's container with SELF_HOSTED_PUBLIC_URL set.\n");
   process.exit(2);
 }
@@ -59,7 +64,7 @@ try {
   } else {
     const owner = await ownerContext(
       // The readout compares connection ids only, so another id needs no stored connection.
-      asAnotherAgent ? randomUUID() : rows[0].via_agent_connection,
+      asAnotherAgent ? randomUUID() : asOwner ? null : rows[0].via_agent_connection,
     );
     const page =
       command === "mail"
@@ -77,10 +82,13 @@ try {
   await database.close();
 }
 
-/** Live's readout service for the agent slot; nothing here listens or works jobs. */
+/** Live's readout service for the configured slots; nothing here listens or works jobs. */
 function readouts() {
   const slot = selfHostedSlots({
-    slots: [{ slot: "AGENT", slotFolder: agentSlotFolder }],
+    slots: [
+      ...(agentSlotFolder ? [{ slot: "AGENT", slotFolder: agentSlotFolder }] : []),
+      ...(peopleSlotFolder ? [{ slot: "PEOPLE", slotFolder: peopleSlotFolder }] : []),
+    ],
     release: "qa",
     prepareCommand: [],
     admission: configuredCandidateAdmission(env.deployment),
@@ -139,6 +147,8 @@ async function ownerContext(connectionId, userId) {
     usersOfEmployees: () => Promise.resolve(new Map()),
   };
   return PrincipalSecurityContext.user(user, directory, {
-    agentConnection: { id: connectionId, scopes: new Set(["broccoli:read", "broccoli:write"]) },
+    agentConnection: connectionId
+      ? { id: connectionId, scopes: new Set(["broccoli:read", "broccoli:write"]) }
+      : null,
   });
 }

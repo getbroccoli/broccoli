@@ -4,7 +4,7 @@ import type { EventHandlers } from "@broccoli/sdk/events";
 import type { JobHandlers } from "@broccoli/sdk/jobs";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-
+import type { Router } from "express";
 import {
   createProcessPrepareLauncher,
   selfHostedSandboxDatabases,
@@ -20,12 +20,14 @@ import {
 } from "./app";
 import { PUBLIC_SUFFIX_SITES, type SandboxSlot, SLOT_PORTS } from "./domain";
 import {
+  type LiveSandboxReviewContext,
+  liveSandboxReviewRouter,
   type SlotIngress,
   startSlotControl,
   startSlotIngress,
   unixSocketControlTransport,
 } from "./http";
-import type { CandidateAdmission, ModulePackageCatalog } from "./ports";
+import type { CandidateAdmission, ModulePackageCatalog, SlotReadouts } from "./ports";
 
 /** Live's sandbox slots: the one sandbox service of a composition, and the slots' jobs and servers. */
 export interface SandboxSlots {
@@ -38,6 +40,8 @@ export interface SandboxSlots {
     events: EventHandlers;
     listen(signal?: AbortSignal): Promise<{ close(): Promise<void> }>;
     readouts: SandboxReadoutService;
+    /** Live's trusted review surface, served beside the app when live serves sandbox slots. */
+    reviewRouter?(context: LiveSandboxReviewContext): Router;
   };
 }
 
@@ -84,6 +88,7 @@ export function selfHostedSlots({
   packages,
 }: SelfHostedSlotOptions): SandboxSlots {
   const databases = selfHostedSandboxDatabases();
+  const transports = slotTransports(slots);
   const services = new WeakMap<ModuleDependencies, SandboxService>();
   // When each slot's runner last called live; a restart forgets it until the next call.
   const contacts = new Map<SandboxSlot, Date>();
@@ -104,13 +109,15 @@ export function selfHostedSlots({
         },
         admission,
         packages,
+        readouts: transports,
       });
     services.set(core, built);
     return built;
   };
   const readouts = new WeakMap<ModuleDependencies, SandboxReadoutService>();
   const readoutsOf = (core: ModuleDependencies) => {
-    const built = readouts.get(core) ?? slotReadouts(core, slots);
+    const built =
+      readouts.get(core) ?? createSandboxReadoutService({ ...core, readouts: transports });
     readouts.set(core, built);
     return built;
   };
@@ -123,6 +130,8 @@ export function selfHostedSlots({
       let startup: AbortSignal | undefined;
       return {
         readouts: readoutsOf(core),
+        reviewRouter: (context: LiveSandboxReviewContext) =>
+          liveSandboxReviewRouter(sandboxes.reviews, context, core.logger),
         jobs: slots.length === 0 ? {} : sandboxJobs({ sandboxes, logger: core.logger }),
         events: {
           // Events may arrive late or out of order: ready rereads live's state, and an end wins.
@@ -132,7 +141,8 @@ export function selfHostedSlots({
           "sandboxes.run_claimed": async ({ slot }) => {
             await ingresses.get(slot)?.refresh(startup);
           },
-          "sandboxes.run_ended": ({ slot }) => {
+          "sandboxes.run_ended": ({ slot, runId }) => {
+            sandboxes.reviews.revokeRun(runId);
             ingresses.get(slot)?.close();
             return Promise.resolve();
           },
@@ -209,6 +219,7 @@ async function listenSlot(
   const controlServer = await startSlotControl({
     transport: unixSocketControlTransport(join(slotFolder, "control.sock"), signal),
     control,
+    reviews: live.sandboxes.reviews,
     slot,
     readSlotCredential: () => readSlotCredential(slotFolder),
     onContact: () => live.contacts.set(slot, new Date()),
@@ -240,10 +251,7 @@ async function listenSlot(
 }
 
 /** Reads of each slot's logs and mail through its runner's `readout.sock`. */
-function slotReadouts(
-  core: ModuleDependencies,
-  slots: readonly SlotSetup[],
-): SandboxReadoutService {
+function slotTransports(slots: readonly SlotSetup[]): SlotReadouts {
   // Opens a runner's socket only per read, so live starts and serves without a runner.
   const transports = new Map(
     slots.map(({ slot, slotFolder }) => [
@@ -253,10 +261,7 @@ function slotReadouts(
       ),
     ]),
   );
-  return createSandboxReadoutService({
-    ...core,
-    readouts: { transportFor: (slot) => transports.get(slot) ?? null },
-  });
+  return { transportFor: (slot) => transports.get(slot) ?? null };
 }
 
 /** The runner creates the slot credential; until it has, nothing can claim. */

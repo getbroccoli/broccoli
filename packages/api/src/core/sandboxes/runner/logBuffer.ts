@@ -14,6 +14,8 @@ import {
 export interface LogBuffer {
   /** Adds the complete lines in `chunk`, joining a line split across chunks of one stream. */
   write(stream: LogEntry["stream"], chunk: Buffer): void;
+  /** Appends a bounded audit entry from the runner. */
+  appendRunner(text: string): void;
   /** The newest entries matching `query`, oldest first, in a page that fits the wire. */
   read(query: LogQuery): LogPage;
 }
@@ -34,10 +36,12 @@ export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer
   let bytes = 0;
   let evicted = 0;
 
-  const add = (stream: LogEntry["stream"], line: string, truncated: boolean) => {
+  const add = (stream: LogEntry["stream"], line: string, truncated: boolean, source?: "runner") => {
     const text = line.endsWith("\r") ? line.slice(0, -1) : line;
     if (text === "") return;
-    const { level, moduleId } = metadataOf(text);
+    const { level, moduleId } = source
+      ? { level: "info" as const, moduleId: null }
+      : metadataOf(text);
     const entry = {
       seq: nextSeq++,
       at: clock().toISOString(),
@@ -45,6 +49,7 @@ export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer
       level,
       text,
       truncated,
+      ...(source ? { source } : {}),
     };
     const buffered = { entry, moduleId };
     entries.push(buffered);
@@ -56,6 +61,10 @@ export function createLogBuffer(clock: () => Date = () => new Date()): LogBuffer
   };
 
   return {
+    appendRunner(text) {
+      const bounded = utf8Prefix(text, MAX_LOG_LINE_BYTES);
+      add("stdout", bounded, bounded !== text, "runner");
+    },
     write(stream, chunk) {
       const partial = partials[stream];
       let start = 0;

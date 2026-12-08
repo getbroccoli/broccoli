@@ -31,10 +31,12 @@ export function selfHostedServer({
   ...options
 }: SelfHostedServerOptions): DeploymentServer {
   const publicOrigin = publicUrl && new URL(publicUrl).origin;
+  const configuredOrigin = publicOrigin ? () => Promise.resolve(publicOrigin) : undefined;
   return {
     auth: selfHostedAuth({ ...options, publicUrl }),
     router: setupRouter(publicUrl),
     publicOrigin: (request) =>
       Promise.resolve(publicOrigin || `${request.protocol}://${request.host}`),
+    trustedPublicOrigin: configuredOrigin,
   };
 }
