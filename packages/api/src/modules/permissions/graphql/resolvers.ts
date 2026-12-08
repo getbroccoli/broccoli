@@ -71,12 +71,14 @@ function grantsToSave(
     readonly actions: readonly string[];
     readonly scope: string;
     readonly fields?: readonly string[] | null;
+    readonly sensitiveFields?: readonly string[] | null;
   }[],
 ): unknown {
-  return grants.map(({ object, actions, scope, fields }) => ({
+  return grants.map(({ object, actions, scope, fields, sensitiveFields }) => ({
     object,
     actions,
     scope,
     ...(fields == null ? {} : { fields: fields.includes("*") ? "*" : fields }),
+    ...(sensitiveFields == null ? {} : { sensitiveFields }),
   }));
 }
