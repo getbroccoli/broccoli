@@ -15,6 +15,7 @@ import {
   SYSTEM,
   waitForStartup,
   type SandboxLive,
+  type TestBroccoliServerOptions,
 } from "@broccoli/api/testing";
 
 export const sandboxCommand = sourceCommand("main");
@@ -41,6 +42,7 @@ export async function sandboxHost(
     clock?: () => Date;
     resendApiUrl?: string;
     publicUrl?: string;
+    modules?: TestBroccoliServerOptions["modules"];
   } = {},
 ) {
   const slot = options.slot ?? "AGENT";
@@ -64,6 +66,7 @@ export async function sandboxHost(
       publicUrl: options.publicUrl,
     },
     resendApiUrl: options.resendApiUrl,
+    modules: options.modules,
   });
   onTestFinished(() => server.stop());
   assert.equal((await waitForStartup(server)).status, "ready");
