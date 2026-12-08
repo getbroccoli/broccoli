@@ -12,10 +12,12 @@ type Props = {
   selectedId: string;
   /** Called with the person, or null for none. */
   onPick: (person: PersonOption | null) => void;
+  /** The none row's text; "None" unless a caller names the empty choice. */
+  noneLabel?: string;
 };
 
 /** Searches employees by name or email to pick one, or none. */
-export function EmployeeSearch({ label, excludedId, selectedId, onPick }: Props) {
+export function EmployeeSearch({ label, excludedId, selectedId, onPick, noneLabel }: Props) {
   const { search, setSearch, typed, query } = usePersonSearch();
   const { data, previousData, loading, error } = useQuery(EmployeeOptionsDocument, {
     variables: { search: query || null },
@@ -37,6 +39,7 @@ export function EmployeeSearch({ label, excludedId, selectedId, onPick }: Props)
       settled={query === typed && !loading && Boolean(data)}
       failed={Boolean(error)}
       onPick={onPick}
+      noneLabel={noneLabel}
     />
   );
 }

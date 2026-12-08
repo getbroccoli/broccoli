@@ -8,12 +8,14 @@ import { t } from "@/i18n";
 
 import type { OrgChartPerson } from "./useOrgChartPeople";
 
-/** What a card shows, and the two separate things it does: follow the name or toggle the reports. */
+/** What a card shows, and the three separate things it does: follow the name, toggle the reports or focus the person. */
 export type OrgChartCardData = {
   person: OrgChartPerson;
   reportCount: number;
   open: boolean;
+  focused: boolean;
   onToggle: () => void;
+  onFocus: () => void;
   onFollow: () => void;
 };
 
@@ -24,10 +26,13 @@ type Props = NodeProps<OrgChartCardNode>;
 
 /** One person on the chart: photo or initials, the name as a profile link, job title, location and a report chip. */
 export function OrgChartCard({ data }: Props) {
-  const { person, reportCount, open, onToggle, onFollow } = data;
+  const { person, reportCount, open, focused, onToggle, onFocus, onFollow } = data;
   const { id, firstName, lastName, jobTitle, location, avatarUrl } = person;
+  const name = `${firstName} ${lastName}`;
   return (
-    <div className="flex h-24 w-[260px] items-start gap-2.5 rounded-xl border border-border bg-card p-3 shadow-sm">
+    <div
+      className={`relative flex h-24 w-[260px] items-start gap-2.5 rounded-xl border border-border bg-card p-3 shadow-sm${focused ? " ring-2 ring-ring" : ""}`}
+    >
       <Handle type="target" position={Position.Top} isConnectable={false} className="opacity-0" />
       <Avatar
         url={avatarUrl ?? null}
@@ -36,19 +41,27 @@ export function OrgChartCard({ data }: Props) {
         className="size-9"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <button
+          type="button"
+          aria-label={t("people.orgChart.card.focus", { name })}
+          className="nodrag absolute inset-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={onFocus}
+        />
         <div className="flex min-w-0 items-center gap-1.5">
           <Link
             to="/people/$employeeId"
             params={{ employeeId: id }}
             search={(previous) => previous}
             onClick={onFollow}
-            className="nodrag nopan min-w-0 truncate text-[13px] font-medium hover:underline"
-          >{`${firstName} ${lastName}`}</Link>
+            className="nodrag nopan relative min-w-0 truncate text-[13px] font-medium hover:underline"
+          >
+            {name}
+          </Link>
           {reportCount > 0 && (
             <Button
               variant="outline"
               size="xs"
-              className="nodrag nopan h-5 shrink-0 gap-1 rounded-full px-1.5 text-[11px]"
+              className="nodrag nopan relative h-5 shrink-0 gap-1 rounded-full px-1.5 text-[11px]"
               aria-expanded={open}
               aria-label={t(
                 reportCount === 1 ? "people.orgChart.reports.one" : "people.orgChart.reports",

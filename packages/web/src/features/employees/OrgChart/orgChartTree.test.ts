@@ -142,7 +142,12 @@ it("returns a new set when toggling and leaves the previous set unchanged", () =
 it("builds an empty tree from an empty list", () => {
   const tree = buildOrgTree([]);
 
-  expect(tree).toEqual({ people: new Map(), rootIds: [], childIds: new Map() });
+  expect(tree).toEqual({
+    people: new Map(),
+    rootIds: [],
+    childIds: new Map(),
+    managerIds: new Map(),
+  });
 });
 
 function person(

@@ -19,6 +19,19 @@ A manual check of opening the org chart from People, its opening level, report c
 - [ ] With a search in the toolbar, the table keeps it, and the chart ignores it: it reads everyone the caller may read and shows "All people · table search does not apply". A department filter also stays on the table and the chart ignores it.
 - [ ] Closing the chart returns to the same search, department, sort and page.
 
+## Focus, Expand all and Collapse
+
+- [ ] Focus sits in the toolbar and reads "Focus: All" before anyone is focused.
+- [ ] Open Focus, type "Dan" and pick Daniel Okafor. The chart shows only his line, Oliver Bennett → Priya Shah → Daniel Okafor, then Daniel's eight direct reports in name order, including future starter Lewis Grant. Daniel is centred at 100%, and Focus reads "Focus: Daniel Okafor".
+- [ ] Expand all adds nothing to Daniel's branch, because his reports have no reports. Collapse leaves the line and Daniel with his chip closed, and Daniel stays centred.
+- [ ] Clicking Priya Shah's card body focuses her: Oliver Bennett → Priya Shah, then her three direct reports, Charlotte Evans, Daniel Okafor and Ravi Kumar.
+- [ ] Expand all adds Isla Murray and Daniel's team, 12 people below Priya. Collapse leaves only Oliver and Priya.
+- [ ] Pressing Oliver Bennett's chip on the line focuses Oliver.
+- [ ] Choosing All in Focus returns to the opening view, Oliver and his four direct reports, fitted as on open.
+- [ ] With no one focused, Expand all shows the whole company and Collapse leaves only Oliver.
+- [ ] Clicking a card body focuses that person, while its name opens the person and its chip toggles the team, as the sections above describe.
+- [ ] The person panel's Manager picker and Set managers still read "None", not "All".
+
 ## Report chips
 
 - [ ] A manager's name has a chip with the number of direct reports: Oliver 4, Priya 3 and Daniel 8. Someone without reports, such as Emily Clarke, has no chip.
@@ -62,6 +75,7 @@ To fail a page, put a local intercepting proxy in front of `/api/graphql`: answe
 
 - [ ] As the demo's owner, Diagram is there and the chart opens.
 - [ ] As an employee who is not an admin, Diagram is there, and the chart shows the same people the directory does with the same panel links and no admin-only control.
+- [ ] With the network panel open, focusing sends no request beyond the Focus search itself: choosing a person, Expand all, Collapse and All send none.
 - [ ] Settings › Permissions lists no new permission profile or grant for the chart.
 - [ ] Signed out, `/people` redirects to the sign-in page as [Login and the auth gate](login-and-auth-gate.md) shows, and there is no Diagram.
 
@@ -71,3 +85,5 @@ To fail a page, put a local intercepting proxy in front of `/api/graphql`: answe
 - [ ] At 390 px, the toolbar wraps and Diagram stays reachable next to the search field and Department filter.
 - [ ] At 390 px, the modal fits the screen without the page scrolling sideways, and a card's name, job title and location are readable.
 - [ ] At 390 px, panning reaches every card of an open team, the zoom controls stay reachable, and following a name opens the panel and closes back to People.
+- [ ] At 390 px, the toolbar wraps without sideways page scroll, the Focus picker's popover fits the screen, and a focused card fits at 100%.
+- [ ] At 390 px, tapping a card focuses that person, Expand all and Collapse still act on the focused branch, All returns to the opening view, and panning still works.

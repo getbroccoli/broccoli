@@ -18,6 +18,8 @@ type Props = {
   failed: boolean;
   /** Called with the person, or null for none. */
   onPick: (person: PersonOption | null) => void;
+  /** The none row's text; "None" unless a caller names the empty choice. */
+  noneLabel?: string;
 };
 
 /**
@@ -33,6 +35,7 @@ export function PersonSearch({
   settled,
   failed,
   onPick,
+  noneLabel,
 }: Props) {
   const [highlighted, setHighlighted] = useState(selectedId || NONE);
   const typing = search.trim() !== "";
@@ -54,7 +57,9 @@ export function PersonSearch({
       <CommandList>
         {!typing && (
           <CommandItem value={NONE} onSelect={() => pick(null)}>
-            <span className="text-muted-foreground">{t("people.panel.employeePicker.none")}</span>
+            <span className="text-muted-foreground">
+              {noneLabel ?? t("people.panel.employeePicker.none")}
+            </span>
             {!selectedId && <Check aria-hidden className="ml-auto size-3.5" />}
           </CommandItem>
         )}
