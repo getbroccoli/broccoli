@@ -50,6 +50,7 @@ export function FieldValue({ field, value, labels }: Props) {
       return value === true ? t("processes.list.yes") : t("processes.list.no");
     case "NUMBER":
     case "TEXT":
+    case "MARKDOWN":
       return id;
   }
 }

@@ -1,6 +1,8 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
-import { useLayoutEffect, useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { MarkdownField } from "@broccoli/web-sdk/markdown";
+import { MAX_MARKDOWN_LENGTH } from "@broccoli/web-sdk/pages";
 
 import { EmployeeSearch, type PersonOption, personName } from "@/features/employees";
 import { t } from "@/i18n";
@@ -29,13 +31,24 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
   const record = usePageRecord(recordType, id, fields, { blankWithoutId });
   // Names of the people picked here, which the record's own labels do not hold.
   const [picked, setPicked] = useState<ReadonlyMap<string, PersonOption>>(new Map());
+  // Per form, so two forms on a page with a field of the same name keep their labels apart.
+  const formId = useId();
   useLayoutEffect(() => {
     // Picks belong to the record they were made for: another record starts with none, before it paints.
     return () => setForm(undefined);
   }, [id, setForm]);
   if (record.status !== "ready") return <RecordUnavailable record={record} />;
   const values: FormValues =
-    form ?? Object.fromEntries(fields.map((name) => [name, idOf(record.values[name])]));
+    form ??
+    Object.fromEntries(
+      fields.map((name) => {
+        const field = record.fields.find((each) => each.name === name);
+        return [
+          name,
+          field?.kind === "MARKDOWN" ? textOf(record.values[name]) : idOf(record.values[name]),
+        ];
+      }),
+    );
   const nameOf = (id: string) => {
     const person = picked.get(id) ?? record.labels.people.get(id);
     if (person) return personName(person);
@@ -45,9 +58,8 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
   };
   return (
     <div className="grid gap-4">
-      {record.fields
-        .filter((field) => field.kind === "PERSON")
-        .map((field) => (
+      {record.fields.map((field) =>
+        field.kind === "PERSON" ? (
           <PersonInput
             key={field.name}
             field={field}
@@ -58,9 +70,24 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
               setForm({ ...values, [field.name]: person?.id ?? null });
             }}
           />
-        ))}
+        ) : field.kind === "MARKDOWN" ? (
+          <MarkdownField
+            key={`${id}-${field.name}`}
+            id={`${formId}-${field.name}`}
+            label={field.label}
+            defaultValue={textOf(record.values[field.name])}
+            maxLength={MAX_MARKDOWN_LENGTH}
+            onChange={(text) => setForm({ ...values, [field.name]: text })}
+          />
+        ) : null,
+      )}
     </div>
   );
+}
+
+/** A Markdown field's text, or empty when the record holds none. */
+function textOf(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }
 
 function PersonInput({
