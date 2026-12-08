@@ -34,7 +34,7 @@ type Props = {
   value: FormValue;
   /** A person's name by id, or how their name reads while unknown. */
   shown: (id: string) => string;
-  /** A viewer without the field's access keeps its value and cannot change it. */
+  /** A viewer without the record's update right keeps its value and cannot change it. */
   disabled: boolean;
   onChange: (value: FormValue) => void;
   /** A person this form picked, so the field shows their name before the page reads it again. */

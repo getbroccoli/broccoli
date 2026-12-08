@@ -20,7 +20,7 @@ export async function expectHistoryReplaysTo(orm: Orm, employeeId: string): Prom
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   } while (after !== null);
 
-  const replayed: Record<string, string | number | boolean | null> = {
+  const replayed: Record<string, string | null> = {
     firstName: null,
     lastName: null,
     email: null,

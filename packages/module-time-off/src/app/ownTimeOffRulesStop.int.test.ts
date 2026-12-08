@@ -291,8 +291,8 @@ test("records the change from the terms' rules to not offered in the person's hi
     { node: { changes: [{ field: `timeOff.${person.timeOffTypeId}` }] } },
   ]);
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(String(change.oldValue))).toEqual({ startDate, rules: null });
-  expect(JSON.parse(String(change.newValue))).toEqual({ startDate, notOffered: true });
+  expect(JSON.parse(change.oldValue!)).toEqual({ startDate, rules: null });
+  expect(JSON.parse(change.newValue!)).toEqual({ startDate, notOffered: true });
 });
 
 test("refuses an employee who tries to stop offering a type", async ({ orm, seed, transact }) => {

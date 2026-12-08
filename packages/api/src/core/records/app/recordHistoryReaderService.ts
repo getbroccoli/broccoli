@@ -176,9 +176,7 @@ export function createRecordHistoryReaderService(
           const type = registrationOf(registry, line.recordType)?.references?.[field];
           if (!type) continue;
           const ids = referencedIds.get(type) ?? new Set<string>();
-          for (const id of [oldValue, newValue]) {
-            if (typeof id === "string") ids.add(id);
-          }
+          for (const id of [oldValue, newValue]) if (id !== null) ids.add(id);
           referencedIds.set(type, ids);
         }
       }
@@ -201,11 +199,8 @@ export function createRecordHistoryReaderService(
           changes: line.changes.map((stored: GuardedFieldChange & Partial<VisibleFieldChange>) => {
             const change = withoutReasonGuard(stored);
             const type = registrationOf(registry, line.recordType)?.references?.[change.field];
-            const shown = (value: string | number | boolean | null) =>
-              !hides(change.field) &&
-              (value === null ||
-                !type ||
-                (typeof value === "string" && readable.get(type)!(value)));
+            const shown = (id: string | null) =>
+              !hides(change.field) && (id === null || !type || readable.get(type)!(id));
             // A line hidden once, as the records handle returns it, stays hidden.
             const oldShown = !change.oldHidden && shown(change.oldValue);
             const newShown = !change.newHidden && shown(change.newValue);

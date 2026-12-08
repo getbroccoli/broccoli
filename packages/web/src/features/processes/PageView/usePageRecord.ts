@@ -13,8 +13,8 @@ export type PageRecord =
       fields: ListField[];
       values: Record<string, unknown>;
       labels: LinkedLabels;
-      /** Fields the viewer may change, so a saving form disables the others. */
-      editableFields: readonly string[];
+      /** Whether the viewer may update the record, so a saving form is enabled. */
+      canUpdate: boolean;
     }
   | { status: "loading" | "refused" | "missing" }
   | { status: "failed"; retry: () => void };
@@ -49,7 +49,7 @@ export function usePageRecord(
   if (!type) return { status: "refused" };
   if (!recordId)
     return blankWithoutId
-      ? { status: "ready", type, fields, values: {}, labels, editableFields: [] }
+      ? { status: "ready", type, fields, values: {}, labels, canUpdate: false }
       : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
@@ -62,6 +62,6 @@ export function usePageRecord(
     fields,
     values,
     labels,
-    editableFields: record?.access.editableFields ?? [],
+    canUpdate: record?.access.canUpdate ?? false,
   };
 }

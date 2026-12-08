@@ -61,7 +61,7 @@ test("cancelling a planned week writes one history line for the cancelled settin
   });
   expect(line.changes).toHaveLength(1);
   expect(line.changes[0]).toMatchObject({ field: "workingWeek", newValue: null });
-  expect(JSON.parse(String(line.changes[0]!.oldValue))).toEqual({
+  expect(JSON.parse(line.changes[0]!.oldValue!)).toEqual({
     startDate: "2026-12-01",
     minutes: [480, 480, 480, 480, 0, 0, 0],
     bankHolidayCalendar: "england_and_wales",

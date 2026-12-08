@@ -52,7 +52,7 @@ test("publishing a stop writes one terms history line with the old rules and sto
     newLabel: "Family leave",
     newValue: JSON.stringify({ stopDate: "2027-01-01" }),
   });
-  expect(JSON.parse(String(line.changes[0]!.oldValue))).toEqual({
+  expect(JSON.parse(line.changes[0]!.oldValue!)).toEqual({
     startDate: "2026-01-01",
     balance: "no_balance",
     entitlementDays: null,

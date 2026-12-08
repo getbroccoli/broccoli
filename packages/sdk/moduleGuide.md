@@ -138,7 +138,7 @@ A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its child
           "on": { "press": { "action": "call", "params": { "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } } } } } }
 ```
 
-Fields that save on change (catalog `^0.1.8`) bind a one-field `RecordForm`'s `on.change` to `call`, so each change saves at once and the page reads again. The form holds exactly one field, so each call sends only that field's value, read from the form's own state path: two people changing different fields never overwrite each other, and a field limit refuses only the field that was touched. The action takes exactly one field, checks `ctx.requireWrite(object, [subject], [field])` for it, writes it and appends one history line; an unchanged value writes nothing.
+Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `on.change` to `call`, so each change saves at once and the page reads again. The form holds exactly one field, so each call sends only that field's value, read from the form's own state path: two people changing different fields never overwrite each other. The action takes exactly one field, checks the record's update right first with `ctx.requireEveryRecord(object, "update")`, locks the record within the viewer's read scope, writes it and appends one history line; an unchanged value writes nothing.
 
 ```json
 "points": { "type": "RecordForm",

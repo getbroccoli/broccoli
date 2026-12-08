@@ -10,8 +10,8 @@ export type ListRow = {
   id: string;
   title: string;
   values: Record<string, unknown>;
-  /** Fields the viewer may change, read only when the list's rows can be ticked. */
-  editableFields?: readonly string[];
+  /** Whether the viewer may update the record, read only when the list's rows can be ticked. */
+  canUpdate?: boolean;
 };
 
 type Props = {

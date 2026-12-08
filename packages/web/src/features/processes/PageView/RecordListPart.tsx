@@ -77,7 +77,7 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
     id: node.id,
     title: node.title,
     values: node.valuesJson as Record<string, unknown>,
-    editableFields: node.access?.editableFields,
+    canUpdate: node.access?.canUpdate,
   }));
   const fields = columns.flatMap((name) => type?.fields.find((field) => field.name === name) ?? []);
   const labels = useLinkedLabels(fields, rows);
@@ -91,7 +91,7 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
           <RowCheck
             checked={row.values[checkField] === true}
             label={t("processes.list.check", { field: checkLabel, title: row.title })}
-            disabled={!bindings?.checkState || !row.editableFields?.includes(checkField)}
+            disabled={!bindings?.checkState || !row.canUpdate}
             onChange={(value) => {
               setCheck({ id: row.id, value });
               checkEvent.emit();

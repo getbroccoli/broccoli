@@ -58,7 +58,7 @@ test("ticking an item records the coordinator's change to done", async ({ orm, s
   expect(await page.history()).toMatchObject([
     {
       author: { kind: "SIGNED_IN_USER", id: page.coordinator.user!.userId },
-      changes: [{ field: "done", oldValue: false, newValue: true }],
+      changes: [{ field: "done", oldValue: "false", newValue: "true" }],
     },
   ]);
 });
@@ -75,7 +75,7 @@ test("saving points records the previous and new number", async ({ orm, seed }) 
   await page.update({ points: 3 });
   expect(await page.row()).toMatchObject({ points: 3 });
   expect(await page.history()).toMatchObject([
-    { changes: [{ field: "points", oldValue: 8, newValue: 3 }] },
+    { changes: [{ field: "points", oldValue: "8", newValue: "3" }] },
   ]);
 });
 
@@ -121,37 +121,6 @@ test("an employee cannot change points on their own item", async ({ orm, seed })
   expect(await page.history()).toEqual([]);
 });
 
-test("an assignee-only grant permits reassignment and refuses points by name", async ({
-  orm,
-  seed,
-}) => {
-  const page = await itemPage(orm, seed);
-  const limited = signedIn(orm, {
-    employeeId: page.ben.id,
-    grants: [
-      {
-        key: "acme.example.item.read",
-        object: "acme.example.item",
-        actions: ["read"],
-        scope: "all",
-      },
-      {
-        key: "acme.example.item.assign",
-        object: "acme.example.item",
-        actions: ["update"],
-        scope: "all",
-        fields: ["assignee"],
-      },
-    ],
-  });
-  await expect(page.update({ points: 3 }, limited)).rejects.toMatchObject({
-    code: "FORBIDDEN",
-    fieldErrors: [{ field: "points", code: "not_allowed" }],
-  });
-  await page.update({ assignee: page.ben.id }, limited);
-  expect(await page.row()).toMatchObject({ points: 8, assigneeId: page.ben.id });
-});
-
 test.for([
   { reason: "no field", fields: {} },
   { reason: "two fields", fields: { points: 3, done: true } },
@@ -164,11 +133,27 @@ test.for([
   await expect(page.update(fields)).rejects.toMatchObject({ code: "INVALID_INPUT" });
 });
 
+test("an employee is refused before their item is looked up", async ({ orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  const unknown = "00000000-0000-4000-8000-000000000001";
+  await expect(page.update({ points: 3 }, page.employee, unknown)).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+});
+
 test("missing and unreadable items give the same refusal", async ({ orm, seed }) => {
   const page = await itemPage(orm, seed);
+  // May update every item but reads only their own, so another's item is out of reach.
+  const ownReader = signedIn(orm, {
+    employeeId: page.sam.id,
+    grants: [
+      { key: "read.self", object: "acme.example.item", actions: ["read"], scope: "self" },
+      { key: "update.all", object: "acme.example.item", actions: ["update"], scope: "all" },
+    ],
+  });
   const other = await seedItem(orm, { reference: "C-5", assigneeId: page.ben.id });
   const unknown = "00000000-0000-4000-8000-000000000001";
   const refusal = { code: "NOT_FOUND", message: "There is no such item." };
-  await expect(page.update({ points: 3 }, page.employee, unknown)).rejects.toMatchObject(refusal);
-  await expect(page.update({ points: 3 }, page.employee, other)).rejects.toMatchObject(refusal);
+  await expect(page.update({ points: 3 }, ownReader, unknown)).rejects.toMatchObject(refusal);
+  await expect(page.update({ points: 3 }, ownReader, other)).rejects.toMatchObject(refusal);
 });

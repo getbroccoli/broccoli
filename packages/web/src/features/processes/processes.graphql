@@ -103,7 +103,7 @@ query RecordListRows(
         title
         valuesJson
         access @include(if: $withAccess) {
-          editableFields
+          canUpdate
         }
       }
     }
@@ -140,7 +140,6 @@ query PageRecord($recordType: ID!, $ids: [ID!]!) {
     valuesJson
     access {
       canUpdate
-      editableFields
     }
   }
 }

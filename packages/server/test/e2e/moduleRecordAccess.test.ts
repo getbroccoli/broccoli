@@ -79,7 +79,7 @@ test("refuses an assignee who asks to list assets", async ({ env }) => {
   });
 });
 
-test("an admin may delete items and assets and update the item's editable fields, read in the same query", async ({
+test("an admin may delete items and assets and update only the item's assignee, read in the same query", async ({
   env,
 }) => {
   const { admin, own, asset } = await exampleItems(env);
@@ -93,11 +93,7 @@ test("an admin may delete items and assets and update the item's editable fields
     { item: own, asset },
   );
 
-  const itemAccess = {
-    canUpdate: true,
-    canDelete: true,
-    editableFields: ["assignee", "notes", "points", "done", "status"],
-  };
+  const itemAccess = { canUpdate: true, canDelete: true, editableFields: ["assignee", "notes"] };
   const assetAccess = { canUpdate: false, canDelete: true, editableFields: [] };
   expect(await response.json()).toEqual({
     data: {

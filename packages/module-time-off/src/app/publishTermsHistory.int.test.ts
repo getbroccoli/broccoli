@@ -65,7 +65,7 @@ test("publishing rules records the later policy assignment it cancels", async ({
   const changed = added.find(({ node }) => node.changes[0]?.newValue !== null)!.node;
   expect(changed.changes).toHaveLength(1);
   expect(changed.changes[0]!.field).toBe(`timeOff.${policy!.timeOffTypeId}`);
-  expect(JSON.parse(String(changed.changes[0]!.newValue))).toEqual({
+  expect(JSON.parse(changed.changes[0]!.newValue!)).toEqual({
     startDate: "2026-07-01",
     balance: "balance_from_allowance",
     entitlementDays: 25,
@@ -84,7 +84,7 @@ test("publishing rules records the later policy assignment it cancels", async ({
     newLabel: "Annual leave",
     newValue: null,
   });
-  expect(JSON.parse(String(cancelled.changes[0]!.oldValue))).toEqual({
+  expect(JSON.parse(cancelled.changes[0]!.oldValue!)).toEqual({
     startDate: "2027-01-01",
     balance: "balance_from_allowance",
     entitlementDays: 22,
@@ -133,7 +133,7 @@ test("publishing a working week records the later working pattern assignment it 
   const changed = added.find(({ node }) => node.changes[0]?.newValue !== null)!.node;
   expect(changed.changes).toHaveLength(1);
   expect(changed.changes[0]!.field).toBe("workingWeek");
-  expect(JSON.parse(String(changed.changes[0]!.newValue))).toEqual({
+  expect(JSON.parse(changed.changes[0]!.newValue!)).toEqual({
     startDate: "2026-07-01",
     minutes: [420, 420, 420, 420, 420, 0, 0],
     bankHolidayCalendar: "scotland",
@@ -147,7 +147,7 @@ test("publishing a working week records the later working pattern assignment it 
   });
   expect(cancelled.changes).toHaveLength(1);
   expect(cancelled.changes[0]).toMatchObject({ field: "workingWeek", newValue: null });
-  expect(JSON.parse(String(cancelled.changes[0]!.oldValue))).toEqual({
+  expect(JSON.parse(cancelled.changes[0]!.oldValue!)).toEqual({
     startDate: "2027-01-01",
     minutes: [480, 480, 480, 480, 0, 0, 0],
     bankHolidayCalendar: "england_and_wales",

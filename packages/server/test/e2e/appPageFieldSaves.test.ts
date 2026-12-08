@@ -2,31 +2,23 @@ import type { Browser } from "@broccoli/api/testing";
 import { seedAsset, seedItem } from "@broccoli/module-example/testing";
 import { databaseFor, expect, exampleTest as test, signInEmployee } from "#test/support";
 
-test("the list and the item page expose the viewer's editable fields", async ({ env }) => {
+test("the list and the item page tell whether the viewer may update the item", async ({ env }) => {
   await env.seed.owner();
-  const profile = await env.seed.permissionProfile({
-    grants: [
-      { object: "acme.example.item", actions: ["read"], scope: "all" },
-      { object: "acme.example.item", actions: ["update"], scope: "all", fields: ["assignee"] },
-    ],
-  });
   const ben = await signInEmployee(env, "Ben", ["acme.example.COORDINATOR"]);
   const samuel = await signInEmployee(env, "Samuel");
-  const limited = await signInEmployee(env, "Jo", [profile.key]);
   const id = await seedItem(databaseFor(env), { reference: "C-4", assigneeId: samuel.id });
-  for (const { browser, fields } of [
-    { browser: ben.browser, fields: ["assignee", "notes", "points", "done", "status"] },
-    { browser: samuel.browser, fields: [] },
-    { browser: limited.browser, fields: ["assignee"] },
+  for (const { browser, canUpdate } of [
+    { browser: ben.browser, canUpdate: true },
+    { browser: samuel.browser, canUpdate: false },
   ]) {
     const response = await browser.graphql(
       `query($id:ID!){
- recordsByIds(recordType:"acme.example.Item",ids:[$id]){...Fields}
- records(recordType:"acme.example.Item"){edges{node{...Fields}}}
- } fragment Fields on RecordRow {id access{editableFields}}`,
+ recordsByIds(recordType:"acme.example.Item",ids:[$id]){...Access}
+ records(recordType:"acme.example.Item"){edges{node{...Access}}}
+ } fragment Access on RecordRow {id access{canUpdate}}`,
       { id },
     );
-    const row = { id, access: { editableFields: fields } };
+    const row = { id, access: { canUpdate } };
     expect(await response.json()).toEqual({
       data: { recordsByIds: [row], records: { edges: [{ node: row }] } },
     });

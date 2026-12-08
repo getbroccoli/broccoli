@@ -7,7 +7,6 @@ import { t } from "@/i18n";
 import type { ListField } from "./listField";
 import { idOf } from "./idOf";
 import { RecordFormField, type FormValue } from "./RecordFormField";
-import { isFieldEditable } from "./recordFormFieldValues";
 import { RecordUnavailable } from "./RecordUnavailable";
 import { usePageRecord } from "./usePageRecord";
 
@@ -72,7 +71,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           field={field}
           value={values[field.name] ?? null}
           shown={nameOf}
-          disabled={change.bound && !isFieldEditable(field.name, record.editableFields)}
+          disabled={change.bound && !record.canUpdate}
           onChange={(value) => edit(field.name, value)}
           onPersonPicked={(person) => setPicked((names) => new Map(names).set(person.id, person))}
         />

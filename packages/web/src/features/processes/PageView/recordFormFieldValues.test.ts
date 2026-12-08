@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { numberCommit, isFieldEditable } from "./recordFormFieldValues";
+import { numberCommit } from "./recordFormFieldValues";
 
 it.each([
   { reason: "commits a changed number", draft: "3", current: 8, result: 3 },
@@ -8,11 +8,4 @@ it.each([
   { reason: "skips invalid text", draft: "abc", current: 8, result: undefined },
 ])("$reason", ({ draft, current, result }) => {
   expect(numberCommit(draft, current)).toBe(result);
-});
-
-it.each([
-  { field: "assignee", allowed: true },
-  { field: "points", allowed: false },
-])("allows editing $field: $allowed", ({ field, allowed }) => {
-  expect(isFieldEditable(field, ["assignee"])).toBe(allowed);
 });
