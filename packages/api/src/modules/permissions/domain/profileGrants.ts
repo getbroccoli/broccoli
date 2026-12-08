@@ -96,11 +96,15 @@ function positionOfAction(
   );
 }
 
-/** The restrictions an action keeps: the stored grant's where it holds one, otherwise the grid's. */
+/** The restrictions an action keeps: its stored grant's as stored, otherwise the grid's. */
 function limitsOf(existing: StoredGrant | undefined, submitted: ProfileGrant): GrantLimits {
+  if (!existing) {
+    return { fields: submitted.fields, sensitiveFields: submitted.sensitiveFields };
+  }
+
   return {
-    fields: namedFields(existing?.fields) ?? submitted.fields,
-    sensitiveFields: existing?.sensitiveFields ?? submitted.sensitiveFields,
+    fields: existing.fields,
+    sensitiveFields: existing.sensitiveFields ?? submitted.sensitiveFields,
   };
 }
 

@@ -130,6 +130,61 @@ test("keeps a copied grant's field restrictions when the grid splits its actions
   });
 });
 
+test("keeps a copied module grant without ordinary fields after an unrelated grid edit", async ({
+  orm,
+}) => {
+  const key = "example.DISPATCHER";
+  const object = "example.job";
+  const field = "example.cost";
+  const profiles = assembleProfiles(
+    [
+      {
+        id: "example",
+        objects: [object],
+        permissions: {
+          profiles: [
+            {
+              key,
+              label: "Dispatcher",
+              description: "Plans jobs.",
+              grants: [
+                {
+                  key: "example.jobs.cost",
+                  object,
+                  actions: ["read", "update"],
+                  scope: "all",
+                  sensitiveFields: [field],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+    [{ id: field, module: "example", object: object as PermissionObject, sensitive: true }],
+  );
+  const service = permissionProfileService(orm, { profiles });
+  const copy = await service.duplicateProfile(ADMIN, { key });
+
+  await service.saveProfile(ADMIN, {
+    key: copy.key,
+    updatedAt: copy.updatedAt,
+    label: copy.label,
+    grants: [
+      { object, actions: ["read"], scope: "all" },
+      { object, actions: ["update"], scope: "all", fields: "*" },
+      { object: "working_pattern", actions: ["read"], scope: "all" },
+    ],
+  });
+
+  const stored = await permissionProfilesRepository(orm).find(copy.key);
+  const editGrant = stored?.added.find(
+    (grant) => grant.object === object && grant.actions.includes("update"),
+  );
+  expect(editGrant).toMatchObject({ sensitiveFields: [field] });
+  expect(editGrant).not.toHaveProperty("fields");
+});
+
 test("keeps a copied module profile's field limits when the grid groups its actions", async ({
   orm,
 }) => {
