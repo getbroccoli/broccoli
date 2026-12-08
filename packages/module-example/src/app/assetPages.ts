@@ -1,6 +1,6 @@
 import type { AppPageDeclaration } from "@broccoli/sdk/module";
 
-const CATALOG = "^0.1.6";
+const CATALOG = "^0.1.7";
 
 /** The asset's name, written to `/form/name`. */
 const NAME_FORM = {
