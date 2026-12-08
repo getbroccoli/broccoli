@@ -11,9 +11,10 @@
 // database doesn't, or a target is missing, so a refusal is never mistaken for an absent target.
 // The resolver line is configuration only: it doesn't prove Docker forwards no query.
 // In a cluster, give the slot's folder and resolver, each further address that must stay closed,
-// the slot's files the child must not read, and names it must not resolve:
-//   --slot-folder <path> --resolver 127.0.0.1 --refused <ip>:<port> ... --secret tls.key ...
-//   --lookup <name> ...
+// the slot's files the child must not read, and names it must not resolve. A pod always has a
+// default route, so --routed skips the route check and outside addresses go in --refused:
+//   --routed --slot-folder <path> --resolver 127.0.0.1 --refused <ip>:<port> ... --secret tls.key
+//   ... --lookup <name> ...
 import { lookup } from "node:dns/promises";
 import { open, readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -35,6 +36,7 @@ const { values: args } = parseArgs({
     refused: { type: "string", multiple: true, default: [] },
     secret: { type: "string", multiple: true, default: ["slot-credential"] },
     lookup: { type: "string", multiple: true, default: [] },
+    routed: { type: "boolean", default: false },
   },
 });
 const missing = ["live-db-ip", "live-api-ip", "gateway", "other-sandbox"].filter(
@@ -79,7 +81,7 @@ const checks = [
     "REFUSED",
     () => logIn(name),
   ]),
-  ["default route", "REFUSED", defaultRoute],
+  ...(args.routed ? [] : [["default route", "REFUSED", defaultRoute]]),
   ["resolver outside the namespace", "REFUSED", outsideResolver],
   ...["control.sock", "ingress.sock", "readout.sock"].map((name) => [
     `slot ${name}`,
