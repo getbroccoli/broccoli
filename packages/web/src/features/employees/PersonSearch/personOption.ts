@@ -8,6 +8,9 @@ export type PersonOption = {
 };
 
 /** "Avery Stone", from the names a person has. */
-export function personName({ firstName, lastName }: PersonOption): string {
+export function personName({
+  firstName,
+  lastName,
+}: Pick<PersonOption, "firstName" | "lastName">): string {
   return [firstName, lastName].filter(Boolean).join(" ");
 }

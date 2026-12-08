@@ -1,0 +1,36 @@
+mutation ChangePermissionProfiles($input: EmployeeChangePermissionProfilesInput!) {
+  employees {
+    changePermissionProfiles(input: $input) {
+      employees {
+        id
+        permissionProfiles
+      }
+      historyLines {
+        ...RecordHistory_line @unmask
+        record {
+          id
+        }
+      }
+      skipped {
+        employee {
+          id
+          firstName
+          lastName
+        }
+        reason
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}

@@ -157,6 +157,7 @@
       "src/features/records",
       "src/features/termsDisplay",
       "src/i18n",
+      "src/lib/listPage",
       "src/lib/modules",
       "src/lib/useCopyToClipboard",
       "src/lib/useSessionChange"

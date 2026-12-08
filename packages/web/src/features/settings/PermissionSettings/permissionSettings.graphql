@@ -30,6 +30,30 @@ query PermissionSettings {
   }
 }
 
+query WhoHasIt($profile: ID!, $search: String, $first: Int, $after: String) {
+  employees(
+    filter: { permissionProfile: $profile, search: $search }
+    first: $first
+    after: $after
+  ) {
+    edges {
+      node {
+        id
+        firstName
+        lastName
+        avatarUrl
+        permissionProfileGiven(profile: $profile) {
+          ...RecordHistory_line @unmask
+        }
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
 mutation CreatePermissionProfile($input: PermissionProfileCreateInput!) {
   permissions {
     createProfile(input: $input) {
