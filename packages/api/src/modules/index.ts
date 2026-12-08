@@ -305,7 +305,11 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   );
   const appPages = appPagesModule(core, moduleDeclarations, allRecordTypes);
   return {
-    manifests: [...manifests, recordsManifest(core, allRecordTypes), appPages],
+    manifests: [
+      ...manifests,
+      recordsManifest(core, allRecordTypes, attachmentDeps(core)),
+      appPages,
+    ],
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     employeeDirectory: employeeDirectory(core.orm),

@@ -161,6 +161,28 @@ export interface RecordAttachmentInput {
 }
 
 // @public
+export interface RecordAttachmentUploadLink {
+    // (undocumented)
+    command: string;
+    // (undocumented)
+    expiresAt: string;
+    // (undocumented)
+    uploadUrl: string;
+}
+
+// @public
+export interface RecordAttachmentUploadLinkInput {
+    // (undocumented)
+    fileName: string;
+    // (undocumented)
+    origin: string;
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: RecordType;
+}
+
+// @public
 export type RecordCondition = {
     field: string;
     equals: unknown;
@@ -252,6 +274,7 @@ export interface RecordProcessCapabilities {
 
 // @public
 export interface Records {
+    attachmentUploadLink(ctx: SecurityContext, input: RecordAttachmentUploadLinkInput): Promise<RecordAttachmentUploadLink>;
     listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
     requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject): Promise<Exclude<WriteMode, "refused">>;

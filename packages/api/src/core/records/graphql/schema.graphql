@@ -102,6 +102,40 @@ type RecordChangeConnection {
   pageInfo: PageInfo!
 }
 
+"One record's attachments, and whether the caller may change them."
+type RecordAttachments {
+  "True when the caller may add and delete attachments on the record."
+  canChange: Boolean!
+  "The record's attachments, oldest first."
+  attachments("Page size, 1 to 10000." first: Int = 50, after: String): RecordAttachmentConnection!
+}
+
+"One file attached to a record."
+type RecordAttachment {
+  id: ID!
+  "The sanitised display name, which history keeps after the file is deleted."
+  name: String!
+  sizeBytes: Int!
+  mimeType: String!
+  "The relative, same-origin path that downloads the file."
+  url: String!
+  "Who added it."
+  addedBy: RecordChangeAuthor!
+  addedAt: DateTime!
+  "The record it belongs to; null once that is deleted."
+  record: AnyRecord
+}
+
+type RecordAttachmentEdge {
+  cursor: String!
+  node: RecordAttachment!
+}
+
+type RecordAttachmentConnection {
+  edges: [RecordAttachmentEdge!]!
+  pageInfo: PageInfo!
+}
+
 type Query {
   "A record's history, newest first; still readable after the record is deleted. Readable by whoever the record's type allows."
   recordHistory(
@@ -116,6 +150,12 @@ type Query {
     "Only changes to none of these fields, matched as changingAnyOf matches."
     changingNoneOf: [String!]
   ): RecordChangeConnection!
+  "One record's attachments, oldest first; readable by whoever may read the record. Refused when its type does not turn attachments on or the caller may not read it."
+  recordAttachments(
+    "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."
+    recordType: String!
+    recordId: ID!
+  ): RecordAttachments!
   "The record types that offer a record port and whose records the caller has any read grant on, even when none is readable now."
   recordTypes: [RecordTypeDescription!]!
   "One page of a type's records the caller may read that meet every filter, by the order's field with empty (null) values last in both directions, then title and id ascending. At most 20 per request. Refused when the type offers no record port or the caller has no read grant on it, and as invalid input, naming the field, a filter on a field not marked filterable or an order on one not marked sortable."
@@ -155,7 +195,27 @@ type RecordsMutations {
   `recordType` for a type that cannot be cloned. Admins only.
   """
   clone(input: RecordCloneInput!): RecordClonePayload!
+  """
+  Deletes one attachment the caller may change the record for; its history keeps the name.
+  An unknown or hidden attachment answers NotFoundError.
+  """
+  deleteAttachment(input: RecordAttachmentDeleteInput!): RecordAttachmentDeletePayload!
 }
+
+input RecordAttachmentDeleteInput {
+  "The attachment's id."
+  id: ID!
+}
+
+type RecordAttachmentDeletePayload {
+  "The record the attachment was deleted from; null on failure."
+  record: AnyRecord
+  "The deletion's history line; null on failure."
+  historyLine: RecordChange
+  error: RecordAttachmentDeleteError
+}
+
+union RecordAttachmentDeleteError = NotFoundError
 
 input RecordCloneInput {
   "A record type without a dot in capitals, such as EMPLOYEE or TIME_OFF; a namespaced one in its exact case, such as acme.fleet.Job."

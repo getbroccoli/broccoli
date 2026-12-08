@@ -60,6 +60,11 @@ export interface RecordAttachmentLinkService {
   /** The claims of a ticket that is signed, unexpired and unused; null for any other. */
   readUploadTicket(raw: string): Promise<AttachmentTicket | null>;
   /**
+   * Checks a link before its body is read: the signed record still exists and the caller may
+   * change it; NOT_FOUND otherwise, so a lost read hides the record.
+   */
+  authorizeUpload(ctx: SecurityContext, ticket: AttachmentTicket): Promise<void>;
+  /**
    * Adds the signed file to the signed record as the ticket's agent, using the ticket in the same
    * transaction; throws `AttachmentLinkRefused` once it is used, expired or its connection ended.
    */
@@ -140,6 +145,10 @@ export function createRecordAttachmentLinkService({
       // So a retry of a used link is refused before its body is read; `addByLink` consumes it.
       if (!claims || (await managedTicketRepository(orm).isConsumed(claims.jti))) return null;
       return claims;
+    },
+
+    authorizeUpload: async (ctx, ticket) => {
+      await linkTarget(ctx, ticket, { registry, reader, logger });
     },
 
     addByLink: async (ctx, { ticket, bytes }) => {

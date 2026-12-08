@@ -192,6 +192,7 @@
       "src/core/files",
       "src/core/graphql",
       "src/core/pagination",
+      "src/core/security",
       "src/utils"
     ],
     "src/core/jobs": ["src/core/logger", "src/core/sandboxes"],
