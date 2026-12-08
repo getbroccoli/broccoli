@@ -1,5 +1,3 @@
-import dagre, { type EdgeLabel, type GraphLabel, type NodeLabel } from "@dagrejs/dagre";
-
 /** A card's width on the chart, in pixels. */
 export const CARD_WIDTH = 260;
 
@@ -29,13 +27,34 @@ export function layoutOrgChart(
   const lines = shownLines(ids, childIds);
   if (lines.length === 0) return { positions: rootGrid(ids, 0) };
   const teamIds = new Set(lines.flatMap(({ managerId, reportId }) => [managerId, reportId]));
-  const teamPositions = dagrePositions(
+  const teamPositions = treePositions(
     ids.filter((id) => teamIds.has(id)),
     lines,
   );
   const loners = ids.filter((id) => !teamIds.has(id));
   const positions = new Map([...teamPositions, ...rootGrid(loners, gridStartY(teamPositions))]);
   return { positions };
+}
+
+/** The rectangle around every card, with all zeros when there are none. */
+export function layoutBounds(positions: ReadonlyMap<string, OrgChartPosition>): {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+} {
+  if (positions.size === 0) return { x: 0, y: 0, width: 0, height: 0 };
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const { x, y } of positions.values()) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + CARD_WIDTH);
+    bottom = Math.max(bottom, y + CARD_HEIGHT);
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /** The reporting lines between shown people only, in the chart's child order. */
@@ -67,33 +86,51 @@ function rootGrid(ids: readonly string[], startY: number): Map<string, OrgChartP
   );
 }
 
-/** Dagre's ranks and centring, keeping the child order, for a chart that has reporting lines. */
-function dagrePositions(
+/**
+ * A top-down tree: each depth is a row, leaves take the next free slot left to right, and a
+ * manager sits centred over their first and last shown report.
+ */
+function treePositions(
   ids: readonly string[],
   lines: readonly ShownLine[],
 ): Map<string, OrgChartPosition> {
-  const graph = new dagre.graphlib.Graph<GraphLabel, NodeLabel, EdgeLabel>();
-  graph.setGraph({ rankdir: "TB", nodesep: NODE_GAP, ranksep: RANK_GAP });
-  graph.setDefaultEdgeLabel(() => ({}));
-  for (const id of ids) {
-    graph.setNode(id, { width: CARD_WIDTH, height: CARD_HEIGHT });
-  }
+  const reportsById = new Map<string, string[]>();
+  const reportIds = new Set<string>();
   for (const { managerId, reportId } of lines) {
-    graph.setEdge(managerId, reportId);
+    const reports = reportsById.get(managerId) ?? [];
+    reports.push(reportId);
+    reportsById.set(managerId, reports);
+    reportIds.add(reportId);
   }
-  // Dagre's crossing-minimising order swaps siblings, and a top-down tree has no crossings to
-  // minimise, so the order the tree inserts its edges is kept.
-  dagre.layout(graph, { disableOptimalOrderHeuristic: true });
   const positions = new Map<string, OrgChartPosition>();
+  let nextLeaf = 0;
+  const placeBranch = (id: string, depth: number): number => {
+    const reports = reportsById.get(id) ?? [];
+    let x: number;
+    if (reports.length === 0) {
+      x = nextLeaf * (CARD_WIDTH + NODE_GAP);
+      nextLeaf += 1;
+    } else {
+      let firstX = 0;
+      let lastX = 0;
+      for (const [index, reportId] of reports.entries()) {
+        const reportX = placeBranch(reportId, depth + 1);
+        if (index === 0) firstX = reportX;
+        lastX = reportX;
+      }
+      x = (firstX + lastX) / 2;
+    }
+    positions.set(id, { x, y: depth * (CARD_HEIGHT + RANK_GAP) });
+    return x;
+  };
   for (const id of ids) {
-    const { x = 0, y = 0 } = graph.node(id);
-    positions.set(id, { x: x - CARD_WIDTH / 2, y: y - CARD_HEIGHT / 2 });
+    if (!reportIds.has(id)) placeBranch(id, 0);
   }
   return positions;
 }
 
 /** One rank gap below the lowest team card, where the loners' grid starts. */
 function gridStartY(teamPositions: ReadonlyMap<string, OrgChartPosition>): number {
-  const lowestY = Math.max(...[...teamPositions.values()].map(({ y }) => y));
-  return lowestY + CARD_HEIGHT + RANK_GAP;
+  const { y, height } = layoutBounds(teamPositions);
+  return y + height + RANK_GAP;
 }
