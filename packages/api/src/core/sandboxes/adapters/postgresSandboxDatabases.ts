@@ -4,35 +4,43 @@ import { readFile, statfs } from "node:fs/promises";
 import pg from "pg";
 import { ApplicationError } from "@broccoli/sdk";
 
-import { SANDBOX_ROLE_CONNECTION_LIMIT, sandboxDatabaseName } from "../domain";
+import { budgetedSandboxRoom, SANDBOX_ROLE_CONNECTION_LIMIT, sandboxDatabaseName } from "../domain";
 import type { SandboxDatabases } from "../ports";
 
 /** Where self-hosted Compose runs the sandbox server: the `postgres-sandbox` service. */
-const SELF_HOSTED_SANDBOX_SERVER = { host: "postgres-sandbox", port: 5432 } as const;
+const SANDBOX_SERVER = { host: "postgres-sandbox", port: 5432 } as const;
 
 /** The sandbox server's data volume, mounted read-only into live only to measure its free room. */
 const SELF_HOSTED_SANDBOX_DATA_FOLDER = "/run/broccoli/sandbox-postgres-data";
 
 /** The admin login the sandbox server's entrypoint generates, mounted read-only into live. */
-const SELF_HOSTED_ADMIN_PASSWORD_FILE = "/run/broccoli/sandbox-postgres/admin-password";
+const ADMIN_PASSWORD_FILE = "/run/broccoli/sandbox-postgres/admin-password";
 
 /** The sandbox server's built-in superuser. */
-const SELF_HOSTED_ADMIN_USER = "postgres";
+const ADMIN_USER = "postgres";
 
 /** Admin work on the maintenance database: databases always target `postgres`, never a sandbox's. */
 export function createPostgresSandboxDatabases({
   server,
   admin,
-  dataFolder,
+  ...volume
 }: {
   server: { host: string; port: number };
-  /** A folder on the sandbox server's data volume, whose free room `freeBytes` measures. */
-  dataFolder: string;
   /** The admin login, read when first needed. */
   admin: () => Promise<{ user: string; password?: string }>;
-}): SandboxDatabases {
-  const asAdmin = async <T>(work: (client: pg.Client) => Promise<T>): Promise<T> => {
-    const client = new pg.Client({ ...server, ...(await readAdmin(admin)), database: "postgres" });
+} & (
+  { dataFolder: string } | { freeBytes: (client: pg.Client) => Promise<number> }
+)): SandboxDatabases {
+  const asAdmin = async <T>(
+    work: (client: pg.Client) => Promise<T>,
+    limits?: Pick<pg.ClientConfig, "connectionTimeoutMillis" | "statement_timeout">,
+  ): Promise<T> => {
+    const client = new pg.Client({
+      ...server,
+      ...(await readAdmin(admin)),
+      ...limits,
+      database: "postgres",
+    });
     client.on("error", () => {});
     await client.connect();
     try {
@@ -87,10 +95,10 @@ export function createPostgresSandboxDatabases({
         await client.query(`drop database if exists ${quoted(name)} with (force)`);
         await client.query(`drop role if exists ${quoted(name)}`);
       }),
-    freeBytes: async () => {
-      const volume = await statfs(dataFolder);
-      return volume.bavail * volume.bsize;
-    },
+    freeBytes: () =>
+      "freeBytes" in volume
+        ? asAdmin(volume.freeBytes, { connectionTimeoutMillis: 3_000, statement_timeout: 10_000 })
+        : volumeFreeBytes(volume.dataFolder),
     sizeBytes: (sandboxId) =>
       asAdmin(async (client) => {
         const size = await client.query<{ size: string }>(
@@ -112,13 +120,41 @@ export function createPostgresSandboxDatabases({
 /** The self-hosted sandbox server of the Compose topology; nothing else configures it. */
 export function selfHostedSandboxDatabases(): SandboxDatabases {
   return createPostgresSandboxDatabases({
-    server: SELF_HOSTED_SANDBOX_SERVER,
+    server: SANDBOX_SERVER,
     dataFolder: SELF_HOSTED_SANDBOX_DATA_FOLDER,
-    admin: async () => ({
-      user: SELF_HOSTED_ADMIN_USER,
-      password: (await readFile(SELF_HOSTED_ADMIN_PASSWORD_FILE, "utf8")).trim(),
-    }),
+    admin: readAdminPassword,
   });
+}
+
+/** Managed live estimates room using its configured sandbox volume size and Postgres usage. */
+export function managedSandboxDatabases(volumeBytes: number): SandboxDatabases {
+  return createPostgresSandboxDatabases({
+    server: SANDBOX_SERVER,
+    admin: readAdminPassword,
+    async freeBytes(client) {
+      const { rows } = await client.query<{ used: string }>(
+        "select sum(pg_database_size(datname))::text as used from pg_database",
+      );
+      const used = rows[0]?.used;
+      if (
+        typeof used !== "string" ||
+        !/^[0-9]+$/.test(used) ||
+        !Number.isSafeInteger(Number(used))
+      ) {
+        throw new Error("Sandbox Postgres returned an invalid volume size");
+      }
+      return budgetedSandboxRoom(volumeBytes, Number(used));
+    },
+  });
+}
+
+async function volumeFreeBytes(dataFolder: string): Promise<number> {
+  const volume = await statfs(dataFolder);
+  return volume.bavail * volume.bsize;
+}
+
+async function readAdminPassword(): Promise<{ user: string; password: string }> {
+  return { user: ADMIN_USER, password: (await readFile(ADMIN_PASSWORD_FILE, "utf8")).trim() };
 }
 
 /** Postgres error codes a retried step meets when an earlier attempt already got that far. */

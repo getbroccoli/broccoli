@@ -117,6 +117,16 @@ Use the live MCP connection with write access and a ready agent run with demo da
 - [ ] In another owner tab watching the pending attempt, confirm Settings reloads the app when the ready live build matches the approval. Opening Settings after completion shows the active release without another reload.
 - [ ] If the release response is lost, Settings checks the recorded attempt when live answers. After a backup-space refusal, the owner can retry once the installation is eligible. If live changed, start a fresh test on its new build and approve it. Refreshing or reconnecting alone does not submit a release.
 
+## Managed slots in a disposable local environment
+
+- Use the managed chart and synthetic accounts in an isolated local cluster with no external routes.
+- In Settings › Sandboxes › New sandbox, check that Slot offers People and Second people when both are configured. Select each to start a trusted demo and open its assigned HTTPS origin by the normal sign-in link. Start the agent slot through the connected demo agent and open its assigned origin too.
+- Start a second run on the same managed host. Check that a separate browser stays signed out. Sign in to the new run in the first browser with a fresh link and check that the earlier run's cookies expire and live stays signed in.
+- Reopen a managed run from live to refresh its two-hour idle clock. Continued browsing inside the sandbox alone does not refresh it.
+- Check that the slot has its own mounts and PID and IPC namespaces. Plant benign file and IPC markers in the sandbox, then verify that ending the run and letting the runner restart removes them before the next claim.
+- With a required cleanup mount omitted in the disposable configuration, check that the runner stays unhealthy and leaves the existing run-folder marker intact.
+- Check that a managed run can reach its own sandbox database. Check the network policy permits no route from the runner to live, sibling slots or the internet. Check that managed candidate admission remains refused.
+
 ## End and clean up
 
 - [ ] Restarting the runner (`docker compose -p sandbox-qa restart sandbox-agent-slot`) while a run is ready restarts the same sandbox with a new run credential; once it is ready again, reloading the signed-in sandbox tab lands on its `/login`, `mail` still lists the run's emails and `logs` starts with the new child's lines.

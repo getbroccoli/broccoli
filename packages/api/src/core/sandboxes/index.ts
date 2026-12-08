@@ -21,16 +21,21 @@ export {
 export { captureMailFor, ONE_LIVE_RUN_PER_SLOT, sandboxRuns, sandboxes } from "./db";
 export { startSlotControl, startSlotIngress, unixSocketControlTransport } from "./http";
 export {
+  ManagedCleanupFailed,
+  MANAGED_RUNS_FOLDER,
   readRunnerHealth,
   recordReleaseStep,
+  removeSandboxUidResidue,
   SANDBOX_CHILD_UID,
   startSlotRunner,
   uidChildLauncher,
 } from "./runner";
 export { sandboxServer } from "./sandboxServer";
+export { managedSlotsConfiguration, SANDBOX_SLOT_FOLDER } from "./managedSlotSetups";
 export { selfHostedSlots } from "./selfHostedSlots";
 export {
   buildDigest,
+  isPeopleSlot,
   DEFAULT_LOG_ENTRIES_PER_READ,
   graphqlOperation,
   graphqlRelayReply,
@@ -51,6 +56,8 @@ export {
   SANDBOX_RUN_STATES,
   SANDBOX_SLOT_READOUTS,
   SANDBOX_SLOTS,
+  SELF_HOSTED_SANDBOX_SLOTS,
+  SLOT_NAMES,
   SANDBOX_TICKET_LIFETIME_MS,
   sandboxDatabaseName,
   sandboxLogLevel,

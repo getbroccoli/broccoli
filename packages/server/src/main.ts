@@ -9,6 +9,7 @@ import {
   loadEnv,
   loadPackagedReleaseIdentity,
   loadSandboxPackages,
+  managedSlotsConfiguration,
   MigrationFailed,
   migrationExitCode,
   modulePackageCatalog,
@@ -25,27 +26,34 @@ const deployment = env.deployment;
 const selfHosted = deployment.mode === "self_hosted" ? deployment : undefined;
 const release = releaseVersion();
 const releaseIdentity = loadPackagedReleaseIdentity(import.meta.url, env.webDir);
-const slotSetups = selfHosted
-  ? [
-      {
-        slot: "AGENT" as const,
-        slotFolder: selfHosted.agentSlotFolder,
-        runUrl: selfHosted.agentSandboxRunUrl,
-      },
-      {
-        slot: "PEOPLE" as const,
-        slotFolder: selfHosted.peopleSlotFolder,
-        runUrl: selfHosted.peopleSandboxRunUrl,
-      },
-    ].flatMap(({ slotFolder, ...setup }) =>
-      slotFolder === undefined ? [] : [{ ...setup, slotFolder }],
-    )
-  : [];
+const managedSandboxes = deployment.mode === "managed" ? deployment.sandboxes : undefined;
+const slotConfiguration = selfHosted
+  ? {
+      slots: [
+        {
+          slot: "AGENT" as const,
+          slotFolder: selfHosted.agentSlotFolder,
+          runUrl: selfHosted.agentSandboxRunUrl,
+        },
+        {
+          slot: "PEOPLE" as const,
+          slotFolder: selfHosted.peopleSlotFolder,
+          runUrl: selfHosted.peopleSandboxRunUrl,
+        },
+      ].flatMap(({ slot, slotFolder, runUrl }) =>
+        slotFolder === undefined
+          ? []
+          : [{ slot, slotFolder, site: runUrl ? { runUrl } : undefined }],
+      ),
+    }
+  : managedSandboxes
+    ? managedSlotsConfiguration(managedSandboxes, logger)
+    : { slots: [] };
 const sandboxSlots =
-  slotSetups.length === 0
+  slotConfiguration.slots.length === 0
     ? undefined
     : selfHostedSlots({
-        slots: slotSetups,
+        ...slotConfiguration,
         release,
         releaseIdentity,
         prepareCommand: entryCommand("sandboxPrepare"),

@@ -9,6 +9,8 @@ import {
   policyHeaders,
 } from "../domain";
 import { listenOnSlotSocket } from "./slotFiles";
+import { MAX_BROWSER_CONNECTIONS } from "../http";
+import { listenOnSlot } from "../helpers";
 
 /** The runner parent's door to its child, which browsers reach through live's 8082 pipe. */
 export interface ChildIngress {
@@ -30,14 +32,16 @@ export interface ChildIngress {
  */
 export async function startChildIngress({
   socketPath,
+  port,
   childPort,
   socketGroup,
 }: {
-  socketPath: string;
   childPort: number;
   /** The group live runs as; unset keeps the creator's. */
   socketGroup?: number;
-}): Promise<ChildIngress> {
+} & (
+  { socketPath: string; port?: never } | { socketPath?: never; port: number }
+)): Promise<ChildIngress> {
   let admitted: BrowserAdmission | undefined;
   const connections = new Set<Socket>();
   const server = createServer((browser, answer) => {
@@ -58,7 +62,12 @@ export async function startChildIngress({
     for (const socket of connections) socket.destroy();
   };
 
-  await listenOnSlotSocket(server, socketPath, socketGroup);
+  if (port !== undefined) {
+    server.maxConnections = MAX_BROWSER_CONNECTIONS;
+    await listenOnSlot(server, { port });
+  } else {
+    await listenOnSlotSocket(server, socketPath, socketGroup);
+  }
 
   return {
     open: (run) => {

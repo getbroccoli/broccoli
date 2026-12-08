@@ -70,6 +70,16 @@ test("reserves the people slot for a person session", async ({ live }) => {
   });
 });
 
+test("reserves the second people slot for a person session", async ({ live }) => {
+  const service = createSandboxService({
+    ...live.dependencies,
+    runners: { composed: ["PEOPLE", "SECOND_PEOPLE"], lastContactAt: () => null },
+  });
+  await expect(
+    service.start(live.agent, { ...demoSandbox, slot: "SECOND_PEOPLE" }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
 test.for(["LIVE_SETTINGS_WITH_DEMO_PEOPLE", "MASKED_SNAPSHOT", "FULL_SNAPSHOT"] as const)(
   "refuses %s as starting data",
   async (startingData, { live }) => {

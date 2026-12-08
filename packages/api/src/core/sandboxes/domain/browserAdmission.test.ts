@@ -16,6 +16,8 @@ const run: BrowserAdmission = {
   importMapHash: "fixture",
 };
 const portRun = { ...run, origin: null, ownSite: false };
+const fixedHost = "agent.example.com";
+const fixedRun = { ...run, origin: `https://${fixedHost}`, ownSite: false };
 const host = "current.runs.test";
 const plain = `broccoli-sandbox-agent-${run.runId}.session_token=fixture`;
 const secure = `__Host-${plain}`;
@@ -102,6 +104,62 @@ it("forwards only this run's plain cookies on the slot port", () => {
     }),
   ).toEqual({ kind: "FORWARDED", cookie: plain });
 });
+
+it("requires the configured Host on a fixed HTTPS origin", () => {
+  expect(
+    admitRequest(fixedRun, { method: "GET", path: "/", headers: { host: "people.example.com" } }),
+  ).toEqual({ kind: "REFUSED", status: 421 });
+});
+
+it("forwards only this run's secure cookie on the trusted fixed host", () => {
+  expect(
+    admitRequest(fixedRun, {
+      method: "GET",
+      path: "/",
+      headers: { host: fixedHost, cookie, "sec-fetch-site": "same-site" },
+    }),
+  ).toEqual({ kind: "FORWARDED", cookie: secure });
+});
+
+it("keeps only the child's current secure cookie on the fixed host", () => {
+  const allowed = secure + "; Path=/; Secure; HttpOnly; SameSite=Strict";
+  const headers = childAnswerHeaders(fixedRun, {
+    request: { method: "GET", path: "/", headers: { host: fixedHost } },
+    status: 200,
+    headers: [
+      ["Set-Cookie", allowed],
+      ["Set-Cookie", plain],
+      ["Set-Cookie", allowed.replace("-agent-", "-people-")],
+      ["Set-Cookie", "better-auth.session_token=live"],
+    ],
+  });
+  expect(new Headers(headers).getSetCookie()).toEqual([allowed]);
+});
+
+it.each([303, 401])(
+  "expires only its earlier secure cookie after fixed-host sign-in (%i)",
+  (status) => {
+    const earlier = "__Host-" + previous;
+    const cookies = [
+      secure,
+      earlier + "=old",
+      earlier.replace("-agent-", "-people-") + "=old",
+      "better-auth.session_token=live",
+    ];
+    const headers = childAnswerHeaders(fixedRun, {
+      request: {
+        method: "POST",
+        path: "/api/auth/sandbox/sign-in",
+        headers: { host: fixedHost, cookie: cookies.join("; ") },
+      },
+      status,
+      headers: [],
+    });
+    expect(new Headers(headers).getSetCookie()).toEqual(
+      status === 303 ? [earlier + "=; Max-Age=0; Path=/; Secure"] : [],
+    );
+  },
+);
 
 it("limits sandbox pages to the configured content security policy", () => {
   expect(contentSecurityPolicy(run.importMapHash).split("; ")).toEqual([

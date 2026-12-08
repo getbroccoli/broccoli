@@ -4,7 +4,7 @@ import { connect, createServer, type Server, type Socket } from "node:net";
 export const ACTIVITY_THROTTLE_MS = 60_000;
 
 /** Browser connections a slot relays at once, so one slot can't spend live's descriptors. */
-const MAX_BROWSER_CONNECTIONS = 64;
+export const MAX_BROWSER_CONNECTIONS = 64;
 
 export interface SlotIngress {
   /** Opens or closes to match `isReady()`; a `close()` while it reads wins, so a stale read never reopens. */
@@ -17,27 +17,30 @@ export interface SlotIngress {
 
 /**
  * Live's side of a slot's ingress: while open, each browser connection on `port` is piped,
- * unparsed, to the runner's `ingress.sock`. It starts closed, so a browser connection closes
+ * unparsed, to the runner's ingress. It starts closed, so a browser connection closes
  * without a byte until a refresh finds a ready run in the slot.
  */
 export async function startSlotIngress({
   port,
   host,
   socketPath,
+  target,
   isReady,
   onActivity = () => Promise.resolve(),
   maxConnections = MAX_BROWSER_CONNECTIONS,
 }: {
   port: number;
   host?: string;
-  socketPath: string;
   /** Whether live has the slot's run as ready, read from its database. */
   isReady: (signal?: AbortSignal) => Promise<boolean>;
   /** Called on a new browser connection and on its data, at most once a minute; must not reject. */
   onActivity?: () => Promise<void>;
   /** Connections beyond it close before reaching the runner; tests pass a small one. */
   maxConnections?: number;
-}): Promise<SlotIngress & { port: number }> {
+} & (
+  | { socketPath: string; target?: never }
+  | { socketPath?: never; target: { host: string; port: number } }
+)): Promise<SlotIngress & { port: number }> {
   let isOpen = false;
   let lastActivity = -Infinity;
   const noteActivity = () => {
@@ -53,7 +56,7 @@ export async function startSlotIngress({
       browser.destroy();
       return;
     }
-    pipeBothWays(browser, connect(socketPath));
+    pipeBothWays(browser, target ? connect(target) : connect(socketPath));
     noteActivity();
     browser.on("data", noteActivity);
     browsers.add(browser);
@@ -66,10 +69,9 @@ export async function startSlotIngress({
     isOpen = false;
     for (const browser of browsers) browser.destroy();
   };
-  await listenOn(server, port, host);
-  const address = server.address();
+  const listenerPort = await listenOn(server, port, host);
   return {
-    port: typeof address === "object" && address ? address.port : port,
+    port: listenerPort,
     refresh: async (signal) => {
       const read = ++generation;
       const ready = await isReady(signal);
@@ -87,11 +89,12 @@ export async function startSlotIngress({
 }
 
 /** Binds the server, rejecting if the port is taken. */
-function listenOn(server: Server, port: number, host: string | undefined): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
+function listenOn(server: Server, port: number, host: string | undefined): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
     server.once("error", reject).listen(port, host, () => {
       server.off("error", reject);
-      resolve();
+      const address = server.address();
+      resolve(typeof address === "object" && address ? address.port : port);
     });
   });
 }

@@ -35,7 +35,7 @@ class BadRequest extends Error {}
 class NotFound extends Error {}
 
 interface SlotControlOptions {
-  transport: ControlTransport;
+  transport: Pick<ControlTransport, "serve">;
   control: SlotControlService;
   /** The slot whose runs a claim here takes. */
   slot: SandboxSlot;

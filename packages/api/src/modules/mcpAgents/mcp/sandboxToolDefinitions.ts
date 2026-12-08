@@ -17,13 +17,16 @@ import {
 
 /** The sandbox tools, offered only where live has an agent slot; every one needs write scope. */
 export const SANDBOX_TOOLS: Record<string, { scope: AgentScope }> = {
-  sandbox_submit_candidate: { scope: "broccoli:write" },
   sandbox_start: { scope: "broccoli:write" },
   sandbox_update: { scope: "broccoli:write" },
   sandbox_reset: { scope: "broccoli:write" },
   sandbox_stop: { scope: "broccoli:write" },
   sandbox_status: { scope: "broccoli:write" },
   sandbox_request_review: { scope: "broccoli:write" },
+};
+
+export const SANDBOX_UPLOAD_TOOLS: Record<string, { scope: AgentScope }> = {
+  sandbox_submit_candidate: { scope: "broccoli:write" },
 };
 
 /** Run tools also need the agent slot's readout transport. */
@@ -34,7 +37,7 @@ export const SANDBOX_RUN_TOOLS: Record<string, { scope: AgentScope }> = {
   sandbox_mail: { scope: "broccoli:write" },
 };
 
-/** The line the agent reads when it connects to a Broccoli with an agent slot. */
+/** The agent's upload instruction, where its slot offers package uploads. */
 export const SANDBOX_INSTRUCTION =
   "To try a module, upload it with sandbox_submit_candidate, then run it with sandbox_start.";
 
@@ -83,6 +86,18 @@ export const SANDBOX_UPDATE = {
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
+};
+
+export const SANDBOX_DEMO_START = {
+  ...SANDBOX_START,
+  description:
+    "Start a new demo sandbox on live's release with a name, or restart a stored sandbox with sandboxId. Omit packageIds. If the slot is busy, pass its run id as replaceRunId to replace it.",
+};
+
+export const SANDBOX_DEMO_UPDATE = {
+  ...SANDBOX_UPDATE,
+  description:
+    "Switch the running sandbox to live's release and keep its data. Pass an empty packageIds list.",
 };
 
 export const SANDBOX_RESET = {

@@ -1,13 +1,14 @@
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import { mutationPayload } from "@broccoli/sdk/graphql";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { perRequest, type Resolvers, type ResolversTypes } from "../../../core/graphql";
 import {
+  isPeopleSlot,
   requireSandboxCaller,
   type BuildApprovals,
-  SANDBOX_SLOTS,
   type SandboxesOverview,
+  SELF_HOSTED_SANDBOX_SLOTS,
   type SandboxService,
   slotOrigin,
 } from "../../../core/sandboxes";
@@ -89,12 +90,17 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
       createSandbox: (_parent, { input }, context) =>
         payload(async () => {
           const ctx = context.getActor();
+          const slot = input.slot ?? "PEOPLE";
+          requireSandboxCaller(ctx);
+          if (!isPeopleSlot(slot)) {
+            throw invalidInput([{ field: "slot", code: "invalid" }]);
+          }
           const { sandboxId } = await service().start(ctx, {
             name: input.name,
             startingData: input.startingData,
             packageIds: input.packageIds ?? [],
             replaceRunId: input.replaceRunId ?? undefined,
-            slot: "PEOPLE",
+            slot,
           });
           return changed(ctx, sandboxId);
         }),
@@ -139,7 +145,7 @@ function notSetUp(ctx: SecurityContext, release: string, origin: string) {
   requireSandboxCaller(ctx);
   return {
     release,
-    slots: SANDBOX_SLOTS.map((slot) => ({
+    slots: SELF_HOSTED_SANDBOX_SLOTS.map((slot) => ({
       slot,
       url: slotOrigin(origin, slot),
       readout: "SLOT_NOT_SET_UP" as const,

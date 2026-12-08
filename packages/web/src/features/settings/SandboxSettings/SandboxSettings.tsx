@@ -28,7 +28,9 @@ export function SandboxSettings() {
   const liveRelease =
     liveBuild &&
     buildText(t("sandboxes.release", { release: liveBuild.release }), liveBuild.packages);
-  const peopleSlot = overview?.slots.find(({ slot }) => slot === "PEOPLE");
+  const peopleSlots = overview?.slots.filter(({ slot }) => slot !== "AGENT");
+  const composedPeopleSlots = peopleSlots?.filter(({ readout }) => readout !== "SLOT_NOT_SET_UP");
+  const offeredSlots = composedPeopleSlots?.length ? composedPeopleSlots : peopleSlots;
   // Runs start and runners come and go outside the page: poll while the owner watches either.
   const waiting =
     creating || Boolean(overview?.items.some(({ run }) => sandboxState(run) === "starting"));
@@ -91,19 +93,19 @@ export function SandboxSettings() {
       ) : (
         <Skeleton className="h-[160px] rounded-xl" />
       )}
-      {overview && peopleSlot && (
+      {overview && offeredSlots?.length ? (
         <NewSandboxDialog
           open={creating}
           onOpenChange={setCreating}
           release={overview.release}
-          peopleSlot={peopleSlot}
+          peopleSlots={offeredSlots}
           packages={overview.packages}
           onCreated={(sandboxId) => {
             setCreating(false);
             void navigate({ to: "/settings/sandboxes/$sandboxId", params: { sandboxId } });
           }}
         />
-      )}
+      ) : null}
     </section>
   );
 }

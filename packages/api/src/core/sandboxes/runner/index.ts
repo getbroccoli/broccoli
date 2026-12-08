@@ -1,6 +1,11 @@
 // Public values.
 export { startChildIngress } from "./childIngress";
 export { SANDBOX_CHILD_UID, uidChildLauncher } from "./childLauncher";
+export {
+  ManagedCleanupFailed,
+  MANAGED_RUNS_FOLDER,
+  removeSandboxUidResidue,
+} from "./managedResidue";
 export { recordReleaseStep } from "./releaseStepFile";
 export { readRunnerHealth } from "./slotFiles";
 export { startSlotRunner } from "./slotRunner";

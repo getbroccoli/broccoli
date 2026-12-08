@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -63,6 +63,17 @@ it("requests secrets and starts a demo build without its own site", async () => 
 
   expect(requests).toContainEqual({ method: "GET", path: "/v1/run/secrets", credential });
   expect(start).toHaveBeenCalledTimes(1);
+});
+
+it("retires before setting up the slot or claiming a run when already aborted", async () => {
+  const { slotFolder, requests, start, retired } = await runClaim(
+    { ownSite: false, origin: null, packages: [] },
+    { abandon: AbortSignal.abort() },
+  );
+  await retired;
+  expect(await readdir(slotFolder)).toEqual(["slot-credential"]);
+  expect(requests).toEqual([]);
+  expect(start).not.toHaveBeenCalled();
 });
 
 it("refuses a claim for the other slot before launch", async () => {
@@ -244,6 +255,7 @@ async function runClaim(
   fields: Pick<ClaimedRun, "ownSite" | "origin" | "packages" | "migrationWitness">,
   options: Pick<SlotRunnerOptions, "releaseIdentity" | "proveMigrations"> & {
     slot?: ClaimedRun["slot"];
+    abandon?: AbortSignal;
     receipt?: () => Promise<number>;
     heartbeat?: () => Promise<number>;
     handOver?: () => Promise<void>;
@@ -275,7 +287,7 @@ async function runClaim(
     stdout: Readable.from([]),
     stderr: Readable.from([]),
   }));
-  const runner = await startSlotRunner({
+  const runnerOptions: SlotRunnerOptions = {
     slot: "AGENT",
     slotFolder,
     runsFolder: join(slotFolder, "runs"),
@@ -289,7 +301,9 @@ async function runClaim(
     control: {
       serve: () => Promise.reject(new Error("Runner is a control client")),
       send: async (request) => {
-        requests.push(request);
+        const wire = { ...request };
+        delete wire.signal;
+        requests.push(wire);
         if (request.path === "/v1/claim") {
           const body = { run: claim };
           claim = null;
@@ -308,8 +322,9 @@ async function runClaim(
       },
       fetchBytes,
     },
-  });
+  };
+  const runner = await startSlotRunner(runnerOptions, options.abandon);
   onTestFinished(() => runner.stop());
   const folder = join(slotFolder, "runs", runId);
-  return { requests, fetchBytes, handOver, start, retired: runner.retired, folder };
+  return { slotFolder, requests, fetchBytes, handOver, start, retired: runner.retired, folder };
 }

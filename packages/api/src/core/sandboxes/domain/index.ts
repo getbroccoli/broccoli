@@ -69,19 +69,25 @@ export {
 export type { GraphqlDeadline, GraphqlOperation, GraphqlRelayReply } from "./sandboxGraphql";
 export {
   buildDigest,
+  configuredSlotUrl,
   runOrigin,
   sandboxDatabaseName,
   SLOT_NAMES,
+  slotLabel,
   slotOrigin,
 } from "./sandboxNames";
+export type { SlotSite, SlotSites } from "./sandboxNames";
+export { budgetedSandboxRoom } from "./sandboxVolume";
 // The slots and their run sites, shared with the environment.
 export {
   isOwnSite,
+  isPeopleSlot,
   PUBLIC_SUFFIX_SITES,
   readRunUrl,
   runHostOrigin,
   runUrlsOverlap,
   SANDBOX_SLOTS,
+  SELF_HOSTED_SANDBOX_SLOTS,
   SLOT_PORTS,
 } from "../../sandboxSites";
 export {

@@ -19,7 +19,7 @@ import {
   CreateSandboxDocument,
   SandboxSettingsDocument,
   type SandboxSettingsQuery,
-  type SandboxSlotReadout,
+  type SandboxSlot,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
@@ -34,7 +34,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   /** The release live runs, which the new sandbox runs. */
   release: string;
-  peopleSlot: { url: string; readout: SandboxSlotReadout };
+  peopleSlots: SandboxSettingsQuery["sandboxes"]["slots"];
   /** The module packages a build may add, newest first. */
   packages: SandboxSettingsQuery["sandboxes"]["packages"];
   onCreated: (sandboxId: string) => void;
@@ -45,21 +45,31 @@ export function NewSandboxDialog({
   open,
   onOpenChange,
   release,
-  peopleSlot,
+  peopleSlots,
   packages,
   onCreated,
 }: Props) {
   const [name, setName] = useState("");
+  const [selectedSlot, setSelectedSlot] = useState<SandboxSlot>();
   const [packageIds, setPackageIds] = useState<ReadonlySet<string>>(new Set());
   const [createSandbox, creation] = usePayloadMutation(CreateSandboxDocument, {
     refetch: [SandboxSettingsDocument],
   });
+  const peopleSlot = peopleSlots.find(({ slot }) => slot === selectedSlot) ?? peopleSlots[0]!;
   const canCreate = peopleSlot.readout === "SLOT_FREE" && name.trim() !== "" && !creation.loading;
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
+    if (!canCreate) return;
     const created = await createSandbox({
-      variables: { input: { name, startingData: "DEMO_DATA", packageIds: [...packageIds] } },
+      variables: {
+        input: {
+          name,
+          slot: peopleSlot.slot,
+          startingData: "DEMO_DATA",
+          packageIds: [...packageIds],
+        },
+      },
     }).catch(() => null);
     if (!created?.sandbox) return;
     clear();
@@ -69,6 +79,7 @@ export function NewSandboxDialog({
   // The dialog stays mounted under the list, so each opening starts empty.
   const clear = () => {
     setName("");
+    setSelectedSlot(undefined);
     setPackageIds(new Set());
     creation.reset();
   };
@@ -101,6 +112,13 @@ export function NewSandboxDialog({
                 onChange={(event) => setName(event.target.value)}
               />
             </div>
+            {peopleSlots.length > 1 && (
+              <PeopleSlotChoices
+                slots={peopleSlots}
+                selected={peopleSlot.slot}
+                onSelect={setSelectedSlot}
+              />
+            )}
             <fieldset className="flex flex-col gap-2">
               <legend className="pb-1.5 text-sm font-medium">{t("sandboxes.dialog.build")}</legend>
               <p className="text-sm text-muted-foreground">
@@ -148,11 +166,7 @@ export function NewSandboxDialog({
             <p className="flex items-start gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-sm">
               <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <span>
-                <BoldPart
-                  text={t("sandboxes.dialog.slotNote", { host: slotHost(peopleSlot.url) })}
-                  bold={t("sandboxes.dialog.peopleSlot")}
-                />{" "}
-                {t(`sandboxes.readout.${peopleSlot.readout}`)} {t("sandboxes.dialog.signedIn")}
+                <SlotAvailability slot={peopleSlot} showStatus={peopleSlots.length === 1} />
               </span>
             </p>
             {creation.payloadError && (
@@ -182,6 +196,55 @@ export function NewSandboxDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type SlotAvailabilityProps = {
+  slot: Props["peopleSlots"][number];
+  showStatus: boolean;
+};
+
+function SlotAvailability({ slot, showStatus }: SlotAvailabilityProps) {
+  if (slot.readout === "SLOT_NOT_SET_UP") return t("sandboxes.readout.SLOT_NOT_SET_UP");
+  return (
+    <>
+      {slot.slot === "PEOPLE" ? (
+        <BoldPart
+          text={t("sandboxes.dialog.slotNote", { host: slotHost(slot.url) })}
+          bold={t("sandboxes.dialog.peopleSlot")}
+        />
+      ) : (
+        t("sandboxes.dialog.secondPeopleSlotNote", { host: slotHost(slot.url) })
+      )}{" "}
+      {showStatus && t(`sandboxes.readout.${slot.readout}`)} {t("sandboxes.dialog.signedIn")}
+    </>
+  );
+}
+
+type PeopleSlotChoicesProps = {
+  slots: Props["peopleSlots"];
+  selected: SandboxSlot;
+  onSelect: (slot: SandboxSlot) => void;
+};
+
+function PeopleSlotChoices({ slots, selected, onSelect }: PeopleSlotChoicesProps) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="pb-1.5 text-sm font-medium">{t("sandboxes.dialog.slot")}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {slots.map(({ slot, readout }) => (
+          <OptionCard
+            key={slot}
+            name="sandbox-slot"
+            value={slot}
+            selected={selected}
+            onSelect={() => onSelect(slot)}
+            title={t(`sandboxes.slot.${slot}`)}
+            hint={t(`sandboxes.readout.${readout}`)}
+          />
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

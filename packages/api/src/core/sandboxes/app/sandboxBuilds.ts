@@ -64,6 +64,8 @@ export function createSandboxBuilds({
   const builds: SandboxBuilds = {
     async resolve(tx, ctx, slot, packageIds) {
       const ids = [...new Set(packageIds)];
+      if (ids.length > 0 && admission.packageUploads === false)
+        await admission.requireAdmitted(slot);
       const usable = (await packages.findByIds(tx, ids)).filter(
         ({ viaAgentConnection }) =>
           !ctx.agentConnection || viaAgentConnection === ctx.agentConnection.id,

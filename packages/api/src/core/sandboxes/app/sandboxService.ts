@@ -1,5 +1,4 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
+import { ApplicationError, type Logger } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
@@ -13,11 +12,11 @@ import {
   type RunMigrations,
   SANDBOX_DATABASE_SIZE_LIMIT,
   SANDBOX_NOT_FOUND,
-  SANDBOX_SLOTS,
+  SELF_HOSTED_SANDBOX_SLOTS,
   type SandboxEndReason,
   type SandboxRunState,
   type SandboxSlot,
-  signSandboxTicket,
+  type SlotSites,
 } from "../domain";
 import type {
   CandidateAdmission,
@@ -39,11 +38,9 @@ import {
   runBuildMatchesImage,
 } from "./sandboxBuilds";
 import { createSandboxPreparation } from "./sandboxPreparation";
-import { checkReadoutRun } from "./sandboxReadoutService";
-import { createSampleTicketIssuer } from "./sandboxSampleTicket";
 import { createRunEnding } from "./sandboxRunEnding";
-import { readSandboxSecrets } from "./sandboxSecrets";
 import { createSandboxStarts, type SandboxStarts } from "./sandboxStarts";
+import { createSandboxTickets } from "./sandboxTickets";
 import { createSandboxUpkeep, type SandboxUpkeep } from "./sandboxUpkeep";
 import { createSlotOccupation } from "./slotOccupation";
 
@@ -133,7 +130,10 @@ export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOve
 }
 
 /** Without the slots' runners given, both slots count as served and their runners as silent. */
-const EVERY_SLOT: SlotRunners = { composed: SANDBOX_SLOTS, lastContactAt: () => null };
+const DEFAULT_RUNNERS: SlotRunners = {
+  composed: SELF_HOSTED_SANDBOX_SLOTS,
+  lastContactAt: () => null,
+};
 
 /** More packages than an agent uploads while building one module. */
 const MAX_LISTED_PACKAGES = 100;
@@ -150,8 +150,8 @@ interface SandboxServiceDependencies {
   releaseIdentity?: string;
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
-  /** Each slot's run URL, `https://*.<parent>`; a slot without one opens runs on its port. */
-  runUrls?: Partial<Record<SandboxSlot, string>>;
+  slotSites?: SlotSites;
+  managedOrigin?: () => Promise<string | null>;
   /** The slots this installation serves and their runners' last contact; tests leave it out for both slots. */
   runners?: SlotRunners;
   /** The most a sandbox database may hold; tests pass a small one. */
@@ -166,9 +166,9 @@ interface SandboxServiceDependencies {
 }
 
 export function createSandboxService(dependencies: SandboxServiceDependencies): SandboxService {
-  const { orm, transact, secretBox, jobs, logger, packages } = dependencies;
-  const runUrls = dependencies.runUrls ?? {};
-  const runners = dependencies.runners ?? EVERY_SLOT;
+  const { orm, transact, secretBox, jobs, logger, packages, admission } = dependencies;
+  const slotSites = dependencies.slotSites ?? {};
+  const runners = dependencies.runners ?? DEFAULT_RUNNERS;
   const clock = dependencies.clock ?? (() => new Date());
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
   const ending = createRunEnding({ transact, jobs, logger, clock });
@@ -178,6 +178,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
   const occupation = createSlotOccupation({ orm, transact, ending, access });
   const listPackages = async (ctx: SecurityContext) => {
     requireSandboxCaller(ctx);
+    if (admission.packageUploads === false) return [];
     return packages.listNewest(orm, {
       viaAgentConnection: ctx.agentConnection?.id,
       limit: MAX_LISTED_PACKAGES,
@@ -191,15 +192,15 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     access,
     builds,
     occupation,
-    runUrls,
+    slotSites,
     runners,
     composedSlots: runners.composed,
     listPackages,
   };
-  const sampleTicket = createSampleTicketIssuer({ orm, access, secretBox, clock });
 
   return {
     ...createSandboxStarts(live),
+    ...createSandboxTickets(live),
     ...createSandboxUpkeep(live),
     ...createSandboxOverview(live),
     composedSlots: runners.composed,
@@ -257,37 +258,6 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       };
     },
 
-    async openTicket(ctx, { sandboxId }, liveOrigin) {
-      const sandbox = await access.requireSandbox(ctx, sandboxId, "OPEN");
-      if (!ctx.user) {
-        throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
-      }
-      const runs = sandboxRepository(orm);
-      if (ctx.agentConnection) await runs.touch(sandboxId, clock());
-      const run = await runs.findLiveRun(sandboxId);
-      if (run?.state !== "READY") {
-        throw new ApplicationError("CONFLICT", "The sandbox isn't running yet.");
-      }
-      if (!runBuildMatchesImage(run.build, dependencies.releaseIdentity)) {
-        throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
-      }
-      const ticket = signSandboxTicket(
-        { sandboxId, runId: run.id, userId: ctx.user.userId },
-        readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
-        clock(),
-      );
-      return ticketUrl(ticket, run, await liveOrigin(), runUrls[run.slot]);
-    },
-
-    sampleTicket,
-    async openSampleTicket(ctx, input, liveOrigin) {
-      const { ticket, runId } = await sampleTicket(ctx, input);
-      const run = { id: runId, slot: "AGENT" } as const;
-      const link = ticketUrl(ticket, run, await liveOrigin(), runUrls.AGENT);
-      await checkReadoutRun(orm, runId);
-      return link;
-    },
-
     async end(ctx, { runId, reason }) {
       await access.requireRun(ctx, runId, "STOP");
       await ending.end(runId, reason);
@@ -298,7 +268,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       return {
         state: run.state,
         endReason: run.endReason,
-        slotUrl: runOrigin({ id: run.id, slot: run.slot }, await liveOrigin(), runUrls[run.slot]),
+        slotUrl: runOrigin(run, await liveOrigin(), slotSites),
       };
     },
 
@@ -312,16 +282,6 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
       await preparation.endLogin(sandboxId);
     },
   };
-}
-
-function ticketUrl(
-  ticket: string,
-  run: { id: string; slot: SandboxSlot },
-  liveOrigin: string,
-  runUrl: string | undefined,
-) {
-  const origin = runOrigin(run, liveOrigin, runUrl);
-  return { url: `${origin}/sign-in#${ticket}` };
 }
 
 function notFound(): ApplicationError {

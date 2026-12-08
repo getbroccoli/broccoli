@@ -14,9 +14,10 @@ The words Broccoli's code and docs use, and what each one means. Only Broccoli's
 - **Build**: a release of Broccoli plus the exact module packages it runs, each by its digest.
 - **Release**: one version of Broccoli's own code, as live runs it; a new sandbox runs live's release.
 - **Sandbox**: a build running on its own database with its own users, opened from live (the instance people work in) to try modules without touching live's data.
-- **Slot**: where a sandbox runs, with its own port on live's host or its own run hosts: the agent slot (8082), where only agents start sandboxes, and the people slot (8081), where only people do. One run at a time per slot.
+- **Slot**: where a sandbox runs, one run at a time. Only agents start runs in the agent slot and only people start runs in the people slots. Self-hosted has one people slot and one agent slot. Managed can also serve a second people slot, with a fixed HTTPS origin per configured slot.
+- **Slot session**: a managed connection that live opens to a runner for control or readout. Both endpoints authenticate with certificates pinned to that slot.
 - **Run**: one time a sandbox runs in a slot, from preparing its database until it ends; a sandbox has many runs and at most one live run.
-- **Run host**: a run's own HTTPS host, `<run id>.<name>` from its slot's run URL (`SELF_HOSTED_AGENT_SANDBOX_RUN_URL` or `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL`), which browsers treat as a site of its own; without it, a run opens on its slot's port.
+- **Run host**: a run's own HTTPS host, `<run id>.<name>` from its slot's run URL (`SELF_HOSTED_AGENT_SANDBOX_RUN_URL` or `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL`), which browsers treat as a site of its own; without it, a self-hosted run opens on its slot's port. Managed runs open on the slot's configured fixed HTTPS origin.
 - **Captured mail**: an email a sandbox run sent, kept in its own database instead of going out, the newest 200 per sandbox; live reads a run's captured mail, and nothing reaches a real inbox.
 - **Sandbox log**: a run's server lines, kept in its runner's memory while the run lasts, the oldest dropped first when it fills; live reads them, and a new run starts with none.
 - **Candidate**: a module package uploaded to live and run in a sandbox; it reaches live only once approved.

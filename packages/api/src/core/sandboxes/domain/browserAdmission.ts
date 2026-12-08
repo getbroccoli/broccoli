@@ -12,7 +12,7 @@ import type { SandboxSlot } from "../../sandboxSites";
 export interface BrowserAdmission {
   slot: SandboxSlot;
   runId: string;
-  /** The run's own origin; null serves it on the slot port, for trusted demos only. */
+  /** The configured HTTPS origin; null serves it on the slot port, for trusted demos only. */
   origin: string | null;
   /** True only when `origin` is a site of its own, so other sites are kept out. */
   ownSite: boolean;
@@ -42,14 +42,11 @@ export function admitRequest(run: BrowserAdmission, request: BrowserRequest): Ad
     return { kind: "REFUSED", status: 404 };
   }
   const cookie = header("cookie") ?? "";
-  if (!run.ownSite || run.origin === null) {
-    return { kind: "FORWARDED", cookie: keepRunCookies(cookie, runCookiePrefix(run)) };
-  }
-  if (header("host")?.toLowerCase() !== new URL(run.origin).host) {
+  if (run.origin !== null && header("host")?.toLowerCase() !== new URL(run.origin).host) {
     return { kind: "REFUSED", status: 421 };
   }
   const site = header("sec-fetch-site");
-  if (site === "cross-site" || site === "same-site") {
+  if (run.origin !== null && run.ownSite && (site === "cross-site" || site === "same-site")) {
     return isSignInNavigation(request.method, request.path, header("sec-fetch-mode"))
       ? { kind: "FORWARDED", cookie: undefined }
       : { kind: "REFUSED", status: 403 };
@@ -59,7 +56,7 @@ export function admitRequest(run: BrowserAdmission, request: BrowserRequest): Ad
 
 /**
  * The child's answer headers for the browser: without those that could weaken the policy or touch
- * other cookies, then the policy. A port-mode sign-in also expires the slot's earlier-run cookies.
+ * other cookies, then the policy. Signing in on a reused host expires the slot's earlier-run cookies.
  */
 export function childAnswerHeaders(
   run: BrowserAdmission,
@@ -73,7 +70,7 @@ export function childAnswerHeaders(
     );
   });
   const expiries =
-    run.origin === null && isSignedIn(answer.request, answer.status)
+    !run.ownSite && isSignedIn(answer.request, answer.status)
       ? earlierRunCookieExpiries(single(answer.request.headers.cookie) ?? "", run.slot, run.runId)
       : [];
   return [
@@ -155,7 +152,7 @@ const SIGN_IN_PATH = "/sign-in";
 const SIGN_IN_ENDPOINT = "/api/auth/sandbox/sign-in";
 
 function runCookiePrefix(run: BrowserAdmission): string {
-  return sandboxCookiePrefix(run.slot, run.runId, run.ownSite);
+  return sandboxCookiePrefix(run.slot, run.runId, run.origin !== null);
 }
 
 function isSignInNavigation(method: string, path: string, mode: string | undefined): boolean {

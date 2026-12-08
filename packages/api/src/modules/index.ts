@@ -8,6 +8,7 @@ import { createAiSettingsService } from "../core/instance";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
+import { allowsCandidateUploads } from "../core/env";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
 import {
   APPROVAL_TRIGGERING_EVENTS,
@@ -170,14 +171,13 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const recordTypesWithFields = customFields.addTo(recordTypes);
   const notificationPeople = createNotificationPeopleAdapter(core);
   const { readEmployeeNames } = notificationPeople;
+  const taskEmails = taskEmailTemplates({ orm: core.orm, readEmployeeNames });
   const system = PrincipalSecurityContext.system();
   const notifications = createNotifications({
     ...core,
     recordTypes: recordTypesWithFields,
     // The emails notify steps may name, registered by the modules that own their records.
-    emailTemplates: collectRegistrations("notification email template", [
-      taskEmailTemplates({ orm: core.orm, readEmployeeNames }),
-    ]),
+    emailTemplates: collectRegistrations("notification email template", [taskEmails]),
     people: notificationPeople,
     readMailer: () => mailSettings.readMailer(system),
     readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
@@ -284,6 +284,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       tasks,
       toolParts: partsOf("agentTools"),
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
+      packageUploads: allowsCandidateUploads(deployment.mode),
       sandboxReadouts,
     }),
     sandboxesModule(core, settings, modulePackageCatalog),

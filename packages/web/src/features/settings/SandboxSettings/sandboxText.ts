@@ -60,7 +60,7 @@ export function buildText(
 export type SandboxAction = "open" | "start" | "stop" | "reset" | "delete";
 
 export function sandboxActions(slot: SandboxSlot, state: SandboxState): SandboxAction[] {
-  const people = slot === "PEOPLE";
+  const people = slot !== "AGENT";
   switch (state) {
     case "running":
       return people ? ["open", "stop", "reset", "delete"] : ["open", "stop", "delete"];

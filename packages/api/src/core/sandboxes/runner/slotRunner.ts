@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readdir, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Logger } from "@broccoli/sdk";
 
@@ -10,24 +10,20 @@ import {
   type SandboxRunFailure,
   type SandboxSlot,
 } from "../domain";
-import type { ControlTransport } from "../http";
-import { startChildIngress } from "./childIngress";
+import { type ControlTransport, SEND_TIMEOUT_MS } from "../http";
 import { type ChildLauncher, childEnvironment } from "./childLauncher";
+import { MANAGED_RUNS_FOLDER } from "./managedResidue";
 import { failureOf, readReleaseStep } from "./releaseStepFile";
 import { fetchRunPackages, lacksOwnSite } from "./runPackages";
-import { readoutRunOf, startRunReadout } from "./runReadout";
+import { readoutRunOf } from "./runReadout";
 import { type Send, sleep, superviseChild, watchRunEnd } from "./runSupervision";
-import {
-  createRunFolder,
-  ensureSlotCredential,
-  readSlotCredential,
-  writeStatus,
-} from "./slotFiles";
+import { startSlotEndpoints } from "./slotEndpoints";
+import { createRunFolder, managedRunnerBirth, readSlotCredential, writeStatus } from "./slotFiles";
 import { type ProveMigrations, witnessLaunch } from "./witnessLaunch";
 
 /** How often an idle runner asks live for a run: a started sandbox opens within seconds. */
 const CLAIM_INTERVAL_MS = 2_000;
-export interface SlotRunnerOptions {
+export type SlotRunnerOptions = {
   slot: SandboxSlot;
   /** The trusted runner's own packaged image identity. */
   releaseIdentity?: string;
@@ -35,11 +31,8 @@ export interface SlotRunnerOptions {
   importMapHash: string;
   /** Holds `slot-credential` (created 0640 if missing), `ingress.sock` and `readout.sock` (0660). */
   slotFolder: string;
-  /** One folder per run, `<runsFolder>/<runId>`, with `secrets/encryption-key` 0600. */
-  runsFolder: string;
   /** The runner's own health, root-only. */
   statusFile: string;
-  control: ControlTransport;
   launcher: ChildLauncher;
   /** Verifies declared package journals before an eligible child can start. */
   proveMigrations?: ProveMigrations;
@@ -50,7 +43,14 @@ export interface SlotRunnerOptions {
   /** The group live runs as, which the slot credential and the ingress socket get; unset keeps the creator's. */
   socketGroup?: number;
   logger: Logger;
-}
+} & (
+  | { control: ControlTransport; managed?: never; runsFolder: string }
+  | {
+      control?: never;
+      runsFolder?: never;
+      managed: { databaseHost: string; cleanupCommand: readonly [string, ...string[]] };
+    }
+);
 
 /**
  * The trusted parent of a slot: removes leftover run folders, claims one run from live, starts its
@@ -64,7 +64,12 @@ export async function startSlotRunner(
   options: SlotRunnerOptions,
   abandon?: AbortSignal,
 ): Promise<{ stop(): Promise<void>; retired: Promise<void> }> {
-  const { slotFolder, runsFolder, statusFile, control, launcher, childPort, logger } = options;
+  const { slotFolder, statusFile, launcher, childPort, logger } = options;
+  if (abandon?.aborted) return { stop: () => Promise.resolve(), retired: Promise.resolve() };
+  const runsFolder = options.managed ? MANAGED_RUNS_FOLDER : options.runsFolder;
+  const runnerBirth = options.managed ? await managedRunnerBirth() : undefined;
+  const endpoints = await startSlotEndpoints(options);
+  const { control, ingress, readout } = endpoints;
   const halt = new AbortController();
   const stopping = abandon ? AbortSignal.any([halt.signal, abandon]) : halt.signal;
   const halted = new Promise<"halted">((resolve) =>
@@ -75,18 +80,23 @@ export async function startSlotRunner(
 
   /** Live's answer, or null while live is unreachable; logs an outage once. */
   const send: Send = async (request) => {
-    const response = await control.send(request).catch(() => null);
+    const bounds = [halt.signal, AbortSignal.timeout(SEND_TIMEOUT_MS)];
+    if (request.signal) bounds.push(request.signal);
+    const response = await control
+      .send({ ...request, signal: AbortSignal.any(bounds) })
+      .catch(() => null);
     if (!response) {
-      if (!unreachable) {
+      if (!unreachable && !halt.signal.aborted && !request.signal?.aborted) {
         logger.warn({ route: request.path }, "Live unreachable from the runner");
       }
       unreachable = true;
       return null;
     }
     unreachable = false;
+    if (halt.signal.aborted) return response;
     if (response.status === 200) {
       // A status that fails to write goes stale, which the health check reports.
-      await writeStatus(statusFile, new Date()).catch(() => {});
+      await writeStatus(statusFile, new Date(), runnerBirth).catch(() => {});
     } else {
       logger.warn({ route: request.path, status: response.status }, "Live refused the runner");
     }
@@ -125,6 +135,7 @@ export async function startSlotRunner(
     const env = childEnvironment(run, {
       slot: options.slot,
       databaseUrl,
+      databaseHost: options.managed?.databaseHost,
       folder,
       childPort,
       readoutToken,
@@ -161,11 +172,11 @@ export async function startSlotRunner(
       path: "/v1/run/secrets",
       credential: run.credential,
     });
-    if (secrets?.status !== 200) return;
+    if (secrets?.status !== 200 || halt.signal.aborted) return;
     // In memory only: the child's environment is the one other place it exists.
     const readoutToken = randomBytes(32).toString("base64url");
     const child = await launch(run, secrets.body as RunSecrets, readoutToken).catch(
-      (error: unknown) => failedLaunch(run, error),
+      (error: unknown) => (halt.signal.aborted ? null : failedLaunch(run, error)),
     );
     if (!child) return;
     logger.info({ runId: run.id, pid: child.pid }, "Sandbox child started");
@@ -225,44 +236,24 @@ export async function startSlotRunner(
     // The child may still run, so its folder stays: both end with the container once the runner retires.
   };
 
-  // An earlier parent's processes died with its container; only its run folders may remain.
-  await mkdir(runsFolder, { recursive: true, mode: 0o711 });
-  const leftovers = await readdir(runsFolder);
-  for (const name of leftovers) await removeRunFolder(name);
-  logger.info({ count: leftovers.length }, "Sandbox leftovers swept");
-  await ensureSlotCredential(slotFolder, options.socketGroup);
+  const abandonRun = () => {
+    halt.abort();
+    void endpoints.stop().catch(() => {});
+  };
+  abandon?.addEventListener("abort", abandonRun, { once: true });
+  if (isAbandoned()) abandonRun();
 
-  const ingress = await startChildIngress({
-    socketPath: join(slotFolder, "ingress.sock"),
-    childPort,
-    socketGroup: options.socketGroup,
-  });
-
-  const readout = await startRunReadout({
-    socketPath: join(slotFolder, "readout.sock"),
-    readSlotCredential: () => readSlotCredential(slotFolder),
-    socketGroup: options.socketGroup,
-    logger,
-  });
-
-  abandon?.addEventListener(
-    "abort",
-    () => {
-      halt.abort();
-      void ingress.stop();
-      void readout.stop();
-    },
-    { once: true },
-  );
-
-  const retired = (async () => {
+  const runSlot = async () => {
     while (!halt.signal.aborted) {
+      const credential = await readSlotCredential(slotFolder);
+      if (halt.signal.aborted) return;
       const claimed = await send({
         method: "POST",
         path: "/v1/claim",
-        credential: await readSlotCredential(slotFolder),
+        credential,
         body: options.releaseIdentity ? { releaseIdentity: options.releaseIdentity } : undefined,
       });
+      if (halt.signal.aborted) return;
       const run = claimed?.status === 200 ? (claimed.body as { run: ClaimedRun | null }).run : null;
       if (run) {
         logger.info({ runId: run.id, sandboxId: run.sandboxId }, "Sandbox run claimed");
@@ -285,11 +276,24 @@ export async function startSlotRunner(
       }
       await sleep(CLAIM_INTERVAL_MS, halt.signal);
     }
-    if (isAbandoned()) return;
-    await ingress.stop();
-    await readout.stop();
-    logger.info("Sandbox runner retired");
-  })();
+  };
+  const retired = runSlot()
+    .then(
+      async () => {
+        await endpoints.stop();
+        if (!isAbandoned()) logger.info("Sandbox runner retired");
+      },
+      async (error: unknown) => {
+        await endpoints.stop().catch(() => {
+          logger.warn(
+            { slot: options.slot, outcome: "STOP_FAILED" },
+            "Sandbox runner endpoints failed to stop",
+          );
+        });
+        throw error;
+      },
+    )
+    .finally(() => abandon?.removeEventListener("abort", abandonRun));
 
   return {
     stop: () => {

@@ -1,5 +1,5 @@
 // Public values.
-export { SANDBOX_SLOTS, SLOT_PORTS } from "./sandboxSlots";
+export { isPeopleSlot, SANDBOX_SLOTS, SELF_HOSTED_SANDBOX_SLOTS, SLOT_PORTS } from "./sandboxSlots";
 export {
   isOwnSite,
   PUBLIC_SUFFIX_SITES,

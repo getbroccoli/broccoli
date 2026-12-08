@@ -3,6 +3,7 @@ import { chmod, chown, mkdir, readFile, rename, rm, writeFile } from "node:fs/pr
 import type { Server } from "node:net";
 import { join } from "node:path";
 
+import { listenOnSlot } from "../helpers";
 import type { RunPackage } from "./runPackages";
 
 /** The runner is healthy while its last claim or heartbeat succeeded within this long. */
@@ -38,16 +39,47 @@ export async function readRunnerHealth(
   statusFile: string,
   now: Date,
 ): Promise<"HEALTHY" | "STALE"> {
-  const status = await readFile(statusFile, "utf8").catch(() => null);
-  const last = status === null ? NaN : Date.parse((JSON.parse(status) as { at: string }).at);
-  return now.getTime() - last <= HEALTHY_WITHIN_MS ? "HEALTHY" : "STALE";
+  const contents = await readFile(statusFile, "utf8").catch(() => null);
+  if (contents === null) return "STALE";
+  const { at, runner } = JSON.parse(contents) as { at: string; runner?: RunnerBirth };
+  if (!(now.getTime() - Date.parse(at) <= HEALTHY_WITHIN_MS)) return "STALE";
+  if (runner && !(await isCurrentRunner(runner))) return "STALE";
+  return "HEALTHY";
 }
 
 /** Written aside and renamed, so the health check never reads a half-written file. */
-export async function writeStatus(statusFile: string, at: Date): Promise<void> {
+export async function writeStatus(
+  statusFile: string,
+  at: Date,
+  runner?: RunnerBirth,
+): Promise<void> {
   const next = `${statusFile}.next`;
-  await writeFile(next, JSON.stringify({ at: at.toISOString() }), { mode: 0o600 });
+  await writeFile(next, JSON.stringify({ at: at.toISOString(), runner }), { mode: 0o600 });
   await rename(next, statusFile);
+}
+
+/** A managed heartbeat belongs to its own process even when a replacement reuses the PID. */
+export async function managedRunnerBirth(): Promise<RunnerBirth> {
+  const pid = process.pid;
+  return { pid, started: await processStart(pid) };
+}
+
+interface RunnerBirth {
+  pid: number;
+  started: string;
+}
+
+async function isCurrentRunner({ pid, started }: RunnerBirth): Promise<boolean> {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  return (await processStart(pid).catch(() => null)) === started;
+}
+
+async function processStart(pid: number): Promise<string> {
+  const stat = await readFile(`/proc/${pid}/stat`, "utf8");
+  // The command can contain spaces or parentheses. Field 22 follows its closing parenthesis.
+  const ticks = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19];
+  if (!ticks || !/^\d+$/.test(ticks)) throw new Error("Cannot identify the sandbox runner process");
+  return ticks;
 }
 
 /** Creates the slot credential once, exclusively, so a restart keeps the one live reads. */
@@ -62,8 +94,11 @@ export async function ensureSlotCredential(slotFolder: string, group?: number): 
   await groupReadable(path, 0o640, group);
 }
 
-export async function readSlotCredential(slotFolder: string): Promise<string> {
-  return (await readFile(join(slotFolder, "slot-credential"), "utf8")).trim();
+export async function readSlotCredential(
+  slotFolder: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  return (await readFile(join(slotFolder, "slot-credential"), { encoding: "utf8", signal })).trim();
 }
 
 /** Listens on `socketPath` in place of a stale socket, 0660 for live's group, so only root and live connect. */
@@ -73,12 +108,7 @@ export async function listenOnSlotSocket(
   socketGroup?: number,
 ): Promise<void> {
   await rm(socketPath, { force: true });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject).listen(socketPath, () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
+  await listenOnSlot(server, { path: socketPath });
   await groupReadable(socketPath, 0o660, socketGroup);
 }
 

@@ -33,6 +33,7 @@ export function mcpAgentsModule(
     tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask">;
     /** Live's sandboxes, where it has an agent slot; without them no sandbox tool is offered. */
     sandboxes?: SandboxService;
+    packageUploads: boolean;
     sandboxReadouts?: SandboxReadoutService;
   },
 ): BuiltInModuleManifest {
@@ -43,12 +44,14 @@ export function mcpAgentsModule(
   const sandboxTools = sandboxes && {
     sandboxes,
     readouts: dependencies.sandboxReadouts,
-    packages: createModulePackageService({
-      ...dependencies,
-      files: createFileStorageService(),
-      connections,
-      uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
-    }),
+    packages: dependencies.packageUploads
+      ? createModulePackageService({
+          ...dependencies,
+          files: createFileStorageService(),
+          connections,
+          uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
+        })
+      : undefined,
     review: createSandboxReviewService({
       ...dependencies,
       sandboxes,

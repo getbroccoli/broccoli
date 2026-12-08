@@ -1,10 +1,23 @@
 import { createHash } from "node:crypto";
+import { ApplicationError } from "@broccoli/sdk";
 
 import { runHostOrigin, type SandboxSlot, SLOT_PORTS } from "../../sandboxSites";
 import type { SandboxBuild } from "./sandboxValues";
 
-/** How messages name each slot. */
-export const SLOT_NAMES = { AGENT: "agent", PEOPLE: "people" } as const;
+/** The names used in slot commands and paths. */
+export const SLOT_NAMES = {
+  AGENT: "agent",
+  PEOPLE: "people",
+  SECOND_PEOPLE: "second-people",
+} as const;
+
+export function slotLabel(slot: SandboxSlot): string {
+  return SLOT_NAMES[slot].replace("-", " ");
+}
+
+/** Configuration for a slot's per-run hosts or its fixed HTTPS origin. */
+export type SlotSite = { runUrl: string } | { fixedOrigin: string };
+export type SlotSites = Partial<Record<SandboxSlot, SlotSite>>;
 
 const SANDBOX_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -24,15 +37,38 @@ export function slotOrigin(liveOrigin: string, slot: SandboxSlot): string {
 }
 
 /**
- * Where browsers open a run: its own host under the slot's run URL when one is set, else the slot
- * port on live's host. Configuration and the run id decide it, never a request.
+ * Where browsers open a run, from the slot configuration and the run id.
  */
 export function runOrigin(
   run: { id: string; slot: SandboxSlot },
   liveOrigin: string,
-  runUrl: string | undefined,
+  sites: SlotSites,
 ): string {
-  return runUrl === undefined ? slotOrigin(liveOrigin, run.slot) : runHostOrigin(runUrl, run.id);
+  const site = sites[run.slot];
+  return site && "runUrl" in site
+    ? runHostOrigin(site.runUrl, run.id)
+    : configuredSlotUrl(run.slot, liveOrigin, sites);
+}
+
+/** The slot's configured URL, with fixed origins checked against live and the other slots. */
+export function configuredSlotUrl(slot: SandboxSlot, liveOrigin: string, sites: SlotSites): string {
+  const site = sites[slot];
+  if (!site) return slotOrigin(liveOrigin, slot);
+  if ("runUrl" in site) return site.runUrl;
+  const { fixedOrigin } = site;
+  if (
+    fixedOrigin === new URL(liveOrigin).origin ||
+    Object.entries(sites).some(
+      ([other, configured]) =>
+        other !== slot &&
+        configured &&
+        "fixedOrigin" in configured &&
+        configured.fixedOrigin === fixedOrigin,
+    )
+  ) {
+    throw new ApplicationError("UNAVAILABLE", "This sandbox slot needs a distinct origin.");
+  }
+  return fixedOrigin;
 }
 
 /** SHA-256 of the ordered digests and packaged identity, or the legacy release label. */

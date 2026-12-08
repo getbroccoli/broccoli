@@ -1,4 +1,5 @@
 import { request, type RequestOptions } from "node:http";
+import type { TLSSocket } from "node:tls";
 
 import { readBody } from "./readBody";
 
@@ -8,38 +9,50 @@ import { readBody } from "./readBody";
  */
 export async function getJson({
   socketPath,
+  createConnection,
   port,
   path,
   bearer,
-  timeoutMs,
   maxBytes,
   payload,
-  signal = AbortSignal.timeout(timeoutMs),
+  signal,
 }: {
   /** A Unix socket, or else `port` on loopback. */
   socketPath?: string;
+  /** Opens one authenticated session under this request's signal. */
+  createConnection?: (signal: AbortSignal) => Promise<TLSSocket>;
   port?: number;
   path: string;
   bearer: string;
-  timeoutMs: number;
   maxBytes: number;
   payload?: string;
-  signal?: AbortSignal;
+  signal: AbortSignal;
 }): Promise<{ status: number; body: unknown }> {
-  const { status, body } = await requestBody(
-    {
-      ...(socketPath ? { socketPath } : { host: "127.0.0.1", port }),
-      method: payload === undefined ? "GET" : "POST",
-      path,
-      headers: {
-        authorization: `Bearer ${bearer}`,
-        ...(payload === undefined ? {} : { "content-type": "application/json" }),
+  signal.throwIfAborted();
+  const socket = await createConnection?.(signal);
+  try {
+    signal.throwIfAborted();
+    const { status, body } = await requestBody(
+      {
+        ...(socket
+          ? { createConnection: () => socket }
+          : socketPath
+            ? { socketPath }
+            : { host: "127.0.0.1", port }),
+        method: payload === undefined ? "GET" : "POST",
+        path,
+        headers: {
+          authorization: `Bearer ${bearer}`,
+          ...(payload === undefined ? {} : { "content-type": "application/json" }),
+        },
+        signal,
       },
-      signal,
-    },
-    { maxBytes, payload },
-  );
-  return { status, body: JSON.parse(body.toString("utf8")) as unknown };
+      { maxBytes, payload },
+    );
+    return { status, body: JSON.parse(body.toString("utf8")) as unknown };
+  } finally {
+    socket?.destroy();
+  }
 }
 
 /** One HTTP request with a bounded response, without following a redirect. */

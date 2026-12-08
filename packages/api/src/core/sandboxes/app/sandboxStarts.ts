@@ -9,12 +9,15 @@ import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/secu
 import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
   buildDigest,
+  configuredSlotUrl,
+  isPeopleSlot,
   PACKAGE_BUDGET_GUIDANCE,
   requireSandboxAction,
   SANDBOX_NOT_FOUND,
-  SLOT_NAMES,
+  slotLabel,
   type SandboxRunState,
   type SandboxSlot,
+  type SlotSites,
   type StartingData,
 } from "../domain";
 import type { ModulePackageCatalog } from "../ports";
@@ -73,6 +76,8 @@ interface StartsDependencies {
   occupation: SlotOccupation;
   /** The slots this installation serves; a start in another is refused. */
   composedSlots: readonly SandboxSlot[];
+  slotSites: SlotSites;
+  managedOrigin?: () => Promise<string | null>;
 }
 
 export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
@@ -81,7 +86,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
       const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
       const sandboxName = parseSandboxName(name);
-      requireComposed(live.composedSlots, slot);
+      await requireUsableSlot(live, slot);
       const { run } = await occupation.occupy(ctx, { slot, replaceRunId }, async (tx) => {
         const selected = await builds.resolve(tx, ctx, slot, packageIds);
         const rows = newSandbox(
@@ -103,7 +108,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
-      requireComposed(live.composedSlots, sandbox.slot);
+      await requireUsableSlot(live, sandbox.slot);
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
       const run = await occupation.occupy(ctx, slot, async (tx, previous) => {
         // The build as it is under the lock, so a concurrent update is never undone.
@@ -122,6 +127,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async update(ctx, { sandboxId, packageIds }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "UPDATE");
+      await requireUsableSlot(live, sandbox.slot);
       const acted = await sandboxRepository(orm).findLiveRun(sandboxId);
       const { ended, run } = await transact(async (tx) => {
         const runs = sandboxRepository(tx);
@@ -144,7 +150,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     async reset(ctx, { sandboxId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESET");
       const { slot } = sandbox;
-      requireComposed(live.composedSlots, slot);
+      await requireUsableSlot(live, slot);
       const [tested] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
       let snapshot = {
         runFacts: resetRunFacts(sandbox, tested),
@@ -225,17 +231,26 @@ function notRunning(): ApplicationError {
   return new ApplicationError("CONFLICT", "This sandbox isn't running; use sandbox_start.");
 }
 
-/** Refuses a run in a slot this installation doesn't serve, which no runner would claim. */
-function requireComposed(composedSlots: readonly SandboxSlot[], slot: SandboxSlot): void {
+/** Refuses an unusable slot before the operation can reserve, replace or prepare a run. */
+async function requireUsableSlot(
+  { composedSlots, slotSites, managedOrigin }: StartsDependencies,
+  slot: SandboxSlot,
+): Promise<void> {
   if (!composedSlots.includes(slot)) {
-    throw new ApplicationError("UNAVAILABLE", `This installation has no ${SLOT_NAMES[slot]} slot.`);
+    throw new ApplicationError("UNAVAILABLE", `This installation has no ${slotLabel(slot)} slot.`);
   }
+  const site = slotSites[slot];
+  if (!site || !("fixedOrigin" in site)) return;
+  const origin = await managedOrigin?.();
+  if (!origin)
+    throw new ApplicationError(
+      "UNAVAILABLE",
+      "The live instance hasn't been assigned an origin yet.",
+    );
+  configuredSlotUrl(slot, origin, slotSites);
 }
 
-/**
- * Who may start in the slot: people in the people slot from their own session, agents with write
- * scope in the agent slot; both on demo data only.
- */
+/** People start in people slots. Agents with write scope start in the agent slot. */
 function requireStart(
   ctx: SecurityContext,
   { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
@@ -245,8 +260,11 @@ function requireStart(
   if (!ctx.user) {
     throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
   }
-  if (slot === "PEOPLE" && ctx.agentConnection) {
-    throw new ApplicationError("FORBIDDEN", "Only people can start a sandbox in the people slot.");
+  if (isPeopleSlot(slot) && ctx.agentConnection) {
+    throw new ApplicationError(
+      "FORBIDDEN",
+      `Only people can start a sandbox in the ${slotLabel(slot)} slot.`,
+    );
   }
   if (slot === "AGENT" && !ctx.agentConnection) {
     throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");

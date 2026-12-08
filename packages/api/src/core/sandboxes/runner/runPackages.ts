@@ -25,7 +25,7 @@ export function lacksOwnSite(run: ClaimedRun): boolean {
  * or its bytes don't match its digest, so the child never starts on them.
  */
 export async function fetchRunPackages(
-  control: ControlTransport,
+  control: Pick<ControlTransport, "fetchBytes">,
   run: ClaimedRun,
   logger: Logger,
   signal?: AbortSignal,

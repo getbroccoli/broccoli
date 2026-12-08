@@ -52,13 +52,19 @@ export async function superviseChild({
   let lastHeartbeat = Date.now();
   for (;;) {
     if (!serving.ready && (await isChildReady(childPort))) {
+      const report = await releaseStep();
+      const endedBeforeReport = endOf();
+      if (endedBeforeReport) return endedBeforeReport;
       const response = await send({
         method: "POST",
         path: "/v1/run/state",
         credential,
-        body: { state: "READY", ...(await releaseStep()), releaseIdentity },
+        signal: ended,
+        body: { state: "READY", ...report, releaseIdentity },
       });
       if (response?.status === 401) return "revoked";
+      const endedBeforeIngress = endOf();
+      if (endedBeforeIngress) return endedBeforeIngress;
       if (response?.status === 200) {
         serving.ready = true;
         openIngress();
@@ -67,11 +73,14 @@ export async function superviseChild({
     }
     if (Date.now() - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) {
       lastHeartbeat = Date.now();
-      if ((await send({ method: "GET", path: "/v1/run", credential }))?.status === 401) {
+      if (
+        (await send({ method: "GET", path: "/v1/run", credential, signal: ended }))?.status === 401
+      ) {
         return "revoked";
       }
     }
-    await sleep(serving.ready ? HEARTBEAT_INTERVAL_MS : READY_POLL_MS, ended);
+    const nextBeat = Math.max(0, lastHeartbeat + HEARTBEAT_INTERVAL_MS - Date.now());
+    await sleep(serving.ready ? nextBeat : Math.min(READY_POLL_MS, nextBeat), ended);
     const end = endOf();
     if (end) return end;
   }

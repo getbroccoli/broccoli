@@ -13,7 +13,12 @@ import {
 import type { McpAgentToolService } from "../app";
 import { type AgentCaller, MCP_AGENT_TOOLS, registerMcpAgentTools } from "./mcpAgentTools";
 import { modulePackageUploadHandlers } from "./modulePackageUpload";
-import { SANDBOX_INSTRUCTION, SANDBOX_RUN_TOOLS, SANDBOX_TOOLS } from "./sandboxToolDefinitions";
+import {
+  SANDBOX_INSTRUCTION,
+  SANDBOX_RUN_TOOLS,
+  SANDBOX_TOOLS,
+  SANDBOX_UPLOAD_TOOLS,
+} from "./sandboxToolDefinitions";
 import type { SandboxTools } from "./sandboxTools";
 import { MODULE_GUIDE } from "./moduleGuide";
 
@@ -51,19 +56,19 @@ export function mcpAgentRouter(
     toolParts: readonly AgentToolPart[];
     activity: AgentActivityService;
     logger: Logger;
-    /** Only where live has an agent slot: the sandbox tools and the package upload. */
+    /** The sandbox tools when live has an agent slot. */
     sandboxes?: SandboxTools;
   },
 ): express.Router {
   const offered = offeredTools(toolParts, sandboxes);
-  const instructions = instructionsOf(toolParts, sandboxes !== undefined);
+  const instructions = instructionsOf(toolParts, sandboxes?.packages !== undefined);
   const perPerson = rateLimit({
     windowMs: 60_000,
     limit: CALLS_PER_PERSON_PER_MINUTE,
     keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
   });
   const router = express.Router();
-  if (sandboxes) {
+  if (sandboxes?.packages) {
     router.post(
       "/module-packages",
       ...modulePackageUploadHandlers(resolveAgentSecurity, sandboxes.packages, logger),
@@ -275,6 +280,7 @@ function offeredTools(toolParts: readonly AgentToolPart[], sandboxes?: SandboxTo
   const offered = {
     ...MCP_AGENT_TOOLS,
     ...(sandboxes ? SANDBOX_TOOLS : {}),
+    ...(sandboxes?.packages ? SANDBOX_UPLOAD_TOOLS : {}),
     ...(sandboxes?.readouts ? SANDBOX_RUN_TOOLS : {}),
   };
   for (const [name, scope] of toolParts.flatMap(({ scopes }) => Object.entries(scopes))) {
@@ -286,10 +292,10 @@ function offeredTools(toolParts: readonly AgentToolPart[], sandboxes?: SandboxTo
 }
 
 /** What the agent reads when it connects: Broccoli's lines, then each module's. */
-function instructionsOf(toolParts: readonly AgentToolPart[], withSandboxes: boolean): string {
+function instructionsOf(toolParts: readonly AgentToolPart[], withPackageUpload: boolean): string {
   return [
     ...INSTRUCTIONS,
-    ...(withSandboxes ? [SANDBOX_INSTRUCTION] : []),
+    ...(withPackageUpload ? [SANDBOX_INSTRUCTION] : []),
     ...toolParts.flatMap(({ instruction }) => instruction ?? []),
   ].join(" ");
 }
