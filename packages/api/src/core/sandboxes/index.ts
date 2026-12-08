@@ -23,7 +23,13 @@ export {
   SandboxReadoutRefused,
   sandboxJobs,
 } from "./app";
-export { captureMailFor, ONE_LIVE_RUN_PER_SLOT, sandboxRuns, sandboxes } from "./db";
+export {
+  captureMailFor,
+  claimPackageDemo,
+  ONE_LIVE_RUN_PER_SLOT,
+  sandboxRuns,
+  sandboxes,
+} from "./db";
 export { buildManifestInstalled, readReleaseBackupRows, recordReleaseFailure } from "./db";
 export { startSlotControl, startSlotIngress, unixSocketControlTransport } from "./http";
 export {

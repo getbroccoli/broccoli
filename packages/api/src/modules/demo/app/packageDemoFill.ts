@@ -1,0 +1,70 @@
+import type { Logger } from "@broccoli/sdk";
+import type { Transact } from "@broccoli/sdk/db";
+import type { Employee, Employees } from "@broccoli/sdk/employees";
+import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+
+import { claimPackageDemo } from "../../../core/sandboxes";
+import type { DemoPart } from "./demoFillService";
+
+/** The people page size when the fill reads the demo company's people before any fill transaction. */
+const PEOPLE_PAGE_SIZE = 100;
+
+/** A package's demo part and the id of the module that declares it. */
+export interface PackageDemoPart {
+  moduleId: string;
+  demo: DemoPart;
+}
+
+/** Fills package demo parts once per sandbox database, at its first server start. */
+export interface PackageDemoFillService {
+  /** Claims the database's one fill, then writes each package's part in its own transaction. */
+  fillOnce: () => Promise<void>;
+}
+
+export function createPackageDemoFill({
+  transact,
+  logger,
+  employees,
+  parts,
+}: {
+  transact: Transact;
+  logger: Logger;
+  employees: Employees;
+  parts: readonly PackageDemoPart[];
+}): PackageDemoFillService {
+  // Sandbox demo parts write as Broccoli, past the caller's scope.
+  const system = PrincipalSecurityContext.system();
+  return {
+    async fillOnce() {
+      const claimed = await transact((tx) => claimPackageDemo(tx));
+      if (!claimed) {
+        logger.debug({ moduleIds: parts.map(({ moduleId }) => moduleId) }, "Module demo data kept");
+        return;
+      }
+      // Before any fill transaction: reading people inside one would need another connection.
+      const people = await readPeople(employees, system);
+      for (const { moduleId, demo } of parts) {
+        try {
+          await transact((tx) => demo.fill(system, tx, people));
+          logger.info({ moduleId }, "Module demo data written");
+        } catch (err) {
+          logger.error({ err, moduleId }, "Module demo data not written");
+        }
+      }
+    },
+  };
+}
+
+async function readPeople(
+  employees: Employees,
+  ctx: SecurityContext,
+): Promise<readonly Employee[]> {
+  const people: Employee[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const page = await employees.list(ctx, { first: PEOPLE_PAGE_SIZE, after });
+    people.push(...page.edges.map(({ node }) => node));
+    if (!page.pageInfo.hasNextPage) return people;
+    after = page.pageInfo.endCursor;
+  }
+}

@@ -1,5 +1,6 @@
 // Public values.
 export { capturedMailRepository, captureMailFor } from "./capturedMail";
+export { claimPackageDemo } from "./packageDemo";
 export { buildManifestInstalled } from "./buildManifestInstalled";
 export { sandboxRepository } from "./sandboxRepository";
 export { ONE_LIVE_RUN_PER_SLOT, sandboxRuns } from "./sandboxRunsTable";

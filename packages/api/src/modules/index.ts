@@ -136,7 +136,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
   const ordered = orderOptionalModules(modules);
-  const { created, moduleOptions } = createOptionalModules(core, ordered, shared);
+  const { created, moduleOptions, packageDemo } = createOptionalModules(core, ordered, shared);
   const optionalModules = [...created.values()];
   // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
   const moduleDeclarations = ordered.map(({ definition: { id, dependsOn } }) => ({
@@ -149,7 +149,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
-  const resets = partsOf("reset");
+  const [resets, demoParts] = [partsOf("reset"), partsOf("demo")];
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
@@ -244,7 +244,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     slack: slackConnection,
     decisions: aiSettings.decisions,
     originalFileReader: aiSettings.originalFileReader,
-    prepareDemoFill: createDemoFillService({ demoParts: partsOf("demo"), tasks }).prepareDemoFill,
+    prepareDemoFill: createDemoFillService({ demoParts, tasks, employees }).prepareDemoFill,
     invites,
     setupParts: partsOf("setup"),
     deleteAllEmployees,
@@ -316,6 +316,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     loadDeclarations: async (signal) => {
       await customFields.load(signal);
       await moduleOptions.createMissingRows();
+      if (deployment.mode === "sandbox") await packageDemo.fillOnce();
     },
     publicProcesses: publicProcessRouter({
       manualProcesses,

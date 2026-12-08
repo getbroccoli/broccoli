@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { type CalendarDate, todayInUtc } from "@broccoli/sdk/dates";
 import type { Tx } from "@broccoli/sdk/db";
+import type { Employee, Employees } from "@broccoli/sdk/employees";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 
 import { parseRasterImage, type RasterImage } from "../../../utils";
@@ -15,7 +16,11 @@ export type DemoFill = (tx: Tx) => Promise<void>;
 
 /** A module's part of the demo company, written once its people exist. */
 export interface DemoPart {
-  fill: (ctx: SecurityContext, tx: Tx) => Promise<void>;
+  /**
+   * Fills it in the caller's transaction, as the system; a package's part also runs once per sandbox
+   * database on server start, with the same people.
+   */
+  fill: (ctx: SecurityContext, tx: Tx, people: readonly Employee[]) => Promise<void>;
 }
 
 /** The demo company's people, with each module's part, prepared for a demo start. */
@@ -31,10 +36,12 @@ export interface DemoFillService {
 export function createDemoFillService({
   demoParts,
   tasks,
+  employees,
 }: {
   /** The parts of the modules the build runs. */
   demoParts: readonly DemoPart[];
   tasks: Pick<TaskService, "createTask">;
+  employees: Employees;
 }): DemoFillService {
   return {
     async prepareDemoFill(today = todayInUtc()) {
@@ -56,7 +63,8 @@ export function createDemoFillService({
           { kind: "ADDED_WITH_DEMO" },
         );
         if (idsByEmail) {
-          for (const { fill } of demoParts) await fill(ctx, tx);
+          const people = await employees.trusted(tx).read([...idsByEmail.values()]);
+          for (const { fill } of demoParts) await fill(ctx, tx, [...people.values()]);
           await addDemoTasks(ctx, tx, tasks, demoTasks(today), idsByEmail);
         }
       };
