@@ -21,13 +21,21 @@ export type OrgChartPosition = { x: number; y: number };
 /** A reporting line between two shown people. */
 type ShownLine = { managerId: string; reportId: string };
 
-/** Places the shown people top down, one row per generation, with reports under their manager. */
+/** Places the shown people top down: team members by generation, and people with no shown manager or reports in a wrapped grid below the teams. */
 export function layoutOrgChart(
   ids: readonly string[],
   childIds: ReadonlyMap<string, readonly string[]>,
 ): { positions: Map<string, OrgChartPosition> } {
   const lines = shownLines(ids, childIds);
-  return { positions: lines.length === 0 ? rootGrid(ids) : dagrePositions(ids, lines) };
+  if (lines.length === 0) return { positions: rootGrid(ids, 0) };
+  const teamIds = new Set(lines.flatMap(({ managerId, reportId }) => [managerId, reportId]));
+  const teamPositions = dagrePositions(
+    ids.filter((id) => teamIds.has(id)),
+    lines,
+  );
+  const loners = ids.filter((id) => !teamIds.has(id));
+  const positions = new Map([...teamPositions, ...rootGrid(loners, gridStartY(teamPositions))]);
+  return { positions };
 }
 
 /** The reporting lines between shown people only, in the chart's child order. */
@@ -46,14 +54,14 @@ function shownLines(
   return lines;
 }
 
-/** Rows of ROOT_ROW_SIZE cards, left to right then top to bottom, for roots with no reporting line. */
-function rootGrid(ids: readonly string[]): Map<string, OrgChartPosition> {
+/** Rows of ROOT_ROW_SIZE cards, left to right then top to bottom, starting at startY. */
+function rootGrid(ids: readonly string[], startY: number): Map<string, OrgChartPosition> {
   return new Map(
     ids.map((id, index) => [
       id,
       {
         x: (index % ROOT_ROW_SIZE) * (CARD_WIDTH + NODE_GAP),
-        y: Math.floor(index / ROOT_ROW_SIZE) * (CARD_HEIGHT + RANK_GAP),
+        y: startY + Math.floor(index / ROOT_ROW_SIZE) * (CARD_HEIGHT + RANK_GAP),
       },
     ]),
   );
@@ -82,4 +90,10 @@ function dagrePositions(
     positions.set(id, { x: x - CARD_WIDTH / 2, y: y - CARD_HEIGHT / 2 });
   }
   return positions;
+}
+
+/** One rank gap below the lowest team card, where the loners' grid starts. */
+function gridStartY(teamPositions: ReadonlyMap<string, OrgChartPosition>): number {
+  const lowestY = Math.max(...[...teamPositions.values()].map(({ y }) => y));
+  return lowestY + CARD_HEIGHT + RANK_GAP;
 }

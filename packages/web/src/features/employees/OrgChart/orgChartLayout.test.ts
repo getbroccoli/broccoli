@@ -1,6 +1,6 @@
 import { assert, expect, it } from "vitest";
 
-import { layoutOrgChart, ROOT_ROW_SIZE } from "./orgChartLayout";
+import { layoutOrgChart, type OrgChartPosition, ROOT_ROW_SIZE } from "./orgChartLayout";
 
 it("places a manager above their reports", () => {
   const ids = ["manager", "report-a", "report-b"];
@@ -60,20 +60,45 @@ it("wraps people without reporting lines into rows of four in shown order", () =
 
   const { positions } = layoutOrgChart(ids, new Map());
 
-  expect(ROOT_ROW_SIZE).toBe(4);
-  for (const [index, id] of ids.slice(1).entries()) {
-    const previousId = ids[index];
-    assert(previousId);
-    const previous = positions.get(previousId);
-    const current = positions.get(id);
-    assert(previous && current);
-    if ((index + 1) % ROOT_ROW_SIZE === 0) {
-      expect(current.y).toBeGreaterThan(previous.y);
-    } else {
-      expect(current.y).toBe(previous.y);
-      expect(current.x).toBeGreaterThan(previous.x);
-    }
+  expectRowsOfFour(positions, ids);
+});
+
+it("wraps people without reporting lines into rows of four next to a team", () => {
+  const loners = ["ann", "ben", "cal", "dan", "eve", "hal", "ivy", "jon", "kai"];
+  const ids = ["ann", "ben", "cal", "dan", "eve", "fay", "gia", "hal", "ivy", "jon", "kai"];
+  const childIds = new Map([["fay", ["gia"]]]);
+
+  const { positions } = layoutOrgChart(ids, childIds);
+
+  expectRowsOfFour(positions, loners);
+});
+
+it("places people without reporting lines below the teams", () => {
+  const loners = ["ann", "ben", "cal", "dan", "eve", "hal", "ivy", "jon", "kai"];
+  const ids = ["ann", "ben", "cal", "dan", "eve", "fay", "gia", "hal", "ivy", "jon", "kai"];
+  const childIds = new Map([["fay", ["gia"]]]);
+
+  const { positions } = layoutOrgChart(ids, childIds);
+
+  const manager = positions.get("fay");
+  const report = positions.get("gia");
+  assert(manager && report);
+  expect(report.y).toBeGreaterThan(manager.y);
+  for (const id of loners) {
+    expect(positions.get(id)?.y, `${id} should be below the team`).toBeGreaterThan(report.y);
   }
+});
+
+it("keeps a team's reports on one row next to people without reporting lines", () => {
+  const ids = ["ann", "fay", "gia", "hal", "ivy", "zoe"];
+  const childIds = new Map([["fay", ["gia", "hal", "ivy"]]]);
+
+  const { positions } = layoutOrgChart(ids, childIds);
+
+  const firstReport = positions.get("gia");
+  assert(firstReport);
+  expect(positions.get("hal")?.y).toBe(firstReport.y);
+  expect(positions.get("ivy")?.y).toBe(firstReport.y);
 });
 
 it("keeps a team of twelve direct reports on one row", () => {
@@ -97,3 +122,21 @@ it("returns the same layout for the same input", () => {
 
   expect(second).toEqual(first);
 });
+
+/** Expects the ids in rows of ROOT_ROW_SIZE, left to right then top to bottom, in their order. */
+function expectRowsOfFour(positions: Map<string, OrgChartPosition>, ids: readonly string[]) {
+  expect(ROOT_ROW_SIZE).toBe(4);
+  for (const [index, id] of ids.slice(1).entries()) {
+    const previousId = ids[index];
+    assert(previousId);
+    const previous = positions.get(previousId);
+    const current = positions.get(id);
+    assert(previous && current);
+    if ((index + 1) % ROOT_ROW_SIZE === 0) {
+      expect(current.y, `${id} should start a new row`).toBeGreaterThan(previous.y);
+    } else {
+      expect(current.y, `${id} should share ${previousId}'s row`).toBe(previous.y);
+      expect(current.x, `${id} should be right of ${previousId}`).toBeGreaterThan(previous.x);
+    }
+  }
+}
