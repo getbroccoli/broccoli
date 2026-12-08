@@ -40,6 +40,11 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
   } = element.props;
   const [, select] = useBoundProp<string>(undefined, bindings?.selection);
   const selectEvent = on("select");
+  const [, setCheck] = useBoundProp<{ id: string; value: boolean }>(
+    undefined,
+    bindings?.checkState,
+  );
+  const checkEvent = on("check");
   const pick =
     bindings?.selection || selectEvent.bound
       ? ({ id, values }: Row) => {
@@ -60,6 +65,7 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
       ],
       order,
       after,
+      withAccess: Boolean(bindings?.checkState),
     },
     skip: !type,
     // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
@@ -71,6 +77,7 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
     id: node.id,
     title: node.title,
     values: node.valuesJson as Record<string, unknown>,
+    editableFields: node.access?.editableFields,
   }));
   const fields = columns.flatMap((name) => type?.fields.find((field) => field.name === name) ?? []);
   const labels = useLinkedLabels(fields, rows);
@@ -84,6 +91,11 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
           <RowCheck
             checked={row.values[checkField] === true}
             label={t("processes.list.check", { field: checkLabel, title: row.title })}
+            disabled={!bindings?.checkState || !row.editableFields?.includes(checkField)}
+            onChange={(value) => {
+              setCheck({ id: row.id, value });
+              checkEvent.emit();
+            }}
           />
         );
 

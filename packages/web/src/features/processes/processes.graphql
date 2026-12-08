@@ -86,6 +86,7 @@ query RecordListRows(
   $fields: [String!]
   $order: RecordOrder
   $after: String
+  $withAccess: Boolean! = false
 ) {
   records(
     recordType: $recordType
@@ -101,6 +102,9 @@ query RecordListRows(
         recordType
         title
         valuesJson
+        access @include(if: $withAccess) {
+          editableFields
+        }
       }
     }
     pageInfo {
@@ -136,6 +140,7 @@ query PageRecord($recordType: ID!, $ids: [ID!]!) {
     valuesJson
     access {
       canUpdate
+      editableFields
     }
   }
 }
