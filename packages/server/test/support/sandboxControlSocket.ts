@@ -27,6 +27,7 @@ export async function sandboxControlSocket(
         runHosts: {
           liveUrl: "https://live.test",
           runUrl: "https://*.runs.test",
+          sharedSite: false,
           sites: {
             parse: (host) => ({
               domain: host,

@@ -7,11 +7,12 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { sandboxRepository } from "../db";
 import {
-  isOwnSite,
   type MigrationClaim,
   type MigrationReceipt,
   type ReportedMigrations,
   runHostOrigin,
+  runSiteAllowed,
+  type RunSites,
   type SandboxBuild,
   type SandboxRunFailure,
   SandboxRunnerImageMismatch,
@@ -97,8 +98,11 @@ export type RunPackageRead =
   | { outcome: "NOT_IN_RUN_BUILD" }
   | { outcome: "NO_LIVE_RUN" };
 
-/** The slot's run hosts: `runUrl` is `https://*.<parent>`, each run's host a site apart from live's. */
-export interface RunHosts {
+/**
+ * The slot's run hosts: `runUrl` is `https://*.<parent>`, each run's host a site apart from live's,
+ * and its own unless `sharedSite`.
+ */
+export interface RunHosts extends RunSites {
   runUrl: string;
   liveUrl: string;
   sites: SitePolicy;
@@ -166,7 +170,7 @@ export function createSlotControlService({
       }
       const { run, sandbox, witness } = claimed;
       const origin = runHosts ? runHostOrigin(runHosts.runUrl, run.id) : null;
-      if (runHosts && origin !== null && !isOwnSite(origin, runHosts.liveUrl, runHosts.sites)) {
+      if (runHosts && origin !== null && !runSiteAllowed(origin, runHosts)) {
         logger.warn(
           { runId: run.id, failure: "START_FAILED" },
           "Sandbox run host isn't a site of its own",

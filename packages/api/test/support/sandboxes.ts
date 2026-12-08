@@ -271,7 +271,7 @@ export async function claimFreshPackageRun(
   const control = createSlotControlService({
     ...deps,
     clock: options.clock,
-    runHosts: { liveUrl, runUrl, sites: PUBLIC_SUFFIX_SITES },
+    runHosts: { liveUrl, runUrl, sites: PUBLIC_SUFFIX_SITES, sharedSite: false },
   });
   const claim = await control.claim(SYSTEM, "AGENT", releaseIdentity);
   if (!claim?.migrationWitness) throw new Error("Missing first-claim migration witness");

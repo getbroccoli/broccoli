@@ -39,6 +39,11 @@ export interface SelfHostedDeployment {
    * its own, which candidate packages need. Unset opens runs on the slot port.
    */
   agentSandboxRunUrl?: string;
+  /**
+   * Agent-slot runs share one site under a registrable domain that serves nothing else, rather than
+   * each its own under a private public suffix.
+   */
+  agentSandboxSharedSite?: true;
   /** The people slot's socket folder, as the agent slot's; unset serves no people slot. */
   peopleSlotFolder?: string;
   /** The people slot's run URL, as the agent slot's. */
@@ -144,6 +149,7 @@ const variablesSchema = z.object({
   SELF_HOSTED_PUBLIC_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
   SELF_HOSTED_AGENT_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_AGENT_SANDBOX_RUN_URL: z.preprocess(blankAsUnset, z.string().optional()),
+  SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE: z.preprocess(blankAsUnset, z.literal("1").optional()),
   SELF_HOSTED_PEOPLE_SLOT_FOLDER: z.preprocess(blankAsUnset, z.string().optional()),
   SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL: z.preprocess(blankAsUnset, z.string().optional()),
   BROCCOLI_AI_URL: z.preprocess(blankAsUnset, z.url({ protocol: /^https?$/ }).optional()),
@@ -185,6 +191,7 @@ const envSchema = variablesSchema
           "SELF_HOSTED_PUBLIC_URL",
           "SELF_HOSTED_AGENT_SLOT_FOLDER",
           "SELF_HOSTED_AGENT_SANDBOX_RUN_URL",
+          "SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE",
           "SELF_HOSTED_PEOPLE_SLOT_FOLDER",
           "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL",
         ],
@@ -263,6 +270,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
         publicUrl: variables.SELF_HOSTED_PUBLIC_URL,
         agentSlotFolder: variables.SELF_HOSTED_AGENT_SLOT_FOLDER,
         agentSandboxRunUrl: normalizedRunUrl(variables, "SELF_HOSTED_AGENT_SANDBOX_RUN_URL"),
+        ...(agentRunsShareSite(variables) && { agentSandboxSharedSite: true }),
         peopleSlotFolder: variables.SELF_HOSTED_PEOPLE_SLOT_FOLDER,
         peopleSandboxRunUrl: normalizedRunUrl(variables, "SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL"),
       };
@@ -273,8 +281,18 @@ type RunUrlVariable = "SELF_HOSTED_AGENT_SANDBOX_RUN_URL" | "SELF_HOSTED_PEOPLE_
 
 function normalizedRunUrl(variables: EnvVariables, name: RunUrlVariable): string | undefined {
   const runUrl = variables[name];
-  const read = runUrl && readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, PUBLIC_SUFFIX_SITES);
+  const read = runUrl && readSlotRunUrl(variables, name, runUrl);
   return read && "normalized" in read ? read.normalized : undefined;
+}
+
+/** The slot's run URL as `readRunUrl` reads it; only the agent slot's runs may share a site. */
+function readSlotRunUrl(variables: EnvVariables, name: RunUrlVariable, runUrl: string) {
+  const sharedSite = name === "SELF_HOSTED_AGENT_SANDBOX_RUN_URL" && agentRunsShareSite(variables);
+  return readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, PUBLIC_SUFFIX_SITES, { sharedSite });
+}
+
+function agentRunsShareSite(variables: EnvVariables): boolean {
+  return variables.SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE === "1";
 }
 
 /**
@@ -292,8 +310,11 @@ function refuseSharedSlots(
   ] as const) {
     const runUrl = variables[name];
     if (runUrl === undefined) continue;
-    const read = readRunUrl(runUrl, variables.SELF_HOSTED_PUBLIC_URL, PUBLIC_SUFFIX_SITES);
+    const read = readSlotRunUrl(variables, name, runUrl);
     if ("problem" in read) refuse(name, read.problem);
+  }
+  if (agentRunsShareSite(variables) && variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL === undefined) {
+    refuse("SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE", "Needs SELF_HOSTED_AGENT_SANDBOX_RUN_URL");
   }
   const {
     SELF_HOSTED_AGENT_SLOT_FOLDER: agentFolder,

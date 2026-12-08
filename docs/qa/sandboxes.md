@@ -22,6 +22,7 @@ A manual check that the self-hosted Compose stack starts demo sandboxes in both 
 - [ ] Reset asks "Reset QA people?"; confirming starts a fresh run, and data added before the reset is gone.
 - [ ] Delete asks "Delete QA people?"; confirming closes the panel and the list no longer shows it.
 - [ ] An agent's sandbox lists "Deleted after 7 days unused" and, stopped, offers only Delete; running, Open, Stop and Delete.
+- [ ] With `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1`, Settings › Sandboxes shows "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site." under the description, at desktop width and at 390 px; without it, the note is absent.
 - [ ] `docker compose -p sandbox-qa stop sandbox-people-slot` makes New sandbox say "Its runner isn't answering; check the sandbox-people-slot service." within 15 seconds, plus up to 2 while the dialog stays open and reloads; `start` brings back "It's free now.".
 
 ## Start and open a sandbox
@@ -67,6 +68,9 @@ Needs a wildcard DNS name and certificate under a private public suffix, and a p
 - [ ] With `SELF_HOSTED_AGENT_SANDBOX_RUN_URL` set, `startSandbox.mjs` prints a link `https://<run id>.<name>/sign-in#…`; it signs in with a `__Host-broccoli-sandbox-agent-<run id>.session_token` cookie that is `Secure`, `HttpOnly`, `SameSite=Strict` and has no `Domain`.
 - [ ] After a second run starts, the first run's host answers `421`, and a cross-site request to the new run's `/` gets `403` while a cross-site link to its `/sign-in` opens the page without cookies.
 - [ ] No request the runner forwards to the child carries live's, the other slot's or another run's cookie names.
+- [ ] `SELF_HOSTED_AGENT_SANDBOX_RUN_URL=https://*.sandboxes.dev.broccoli.hr` alone stops startup, naming `SELF_HOSTED_AGENT_SANDBOX_RUN_URL` and "isn't a private public suffix, so runs would share one site".
+- [ ] With `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1` and `SELF_HOSTED_PUBLIC_URL=https://app.broccoli.hr`, startup stops with "Must not contain live's host or lie under its site". With `BROCCOLI_MODE=managed`, the setting stops startup with "Only for BROCCOLI_MODE=self_hosted".
+- [ ] With the setting, the agent run URL and live on another domain, live starts and logs "Agent sandbox runs share one browser site"; an agent's package build starts in the agent slot and Open goes to `https://<run id>.sandboxes.dev.broccoli.hr` (blocked without wildcard DNS and a certificate there). A request from an earlier run's host to the new run gets `403`.
 - [ ] With `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL` set on a second name, New sandbox shows that pattern as the people slot's address, and Open on a running people sandbox opens `https://<run id>.<people name>/sign-in`. Live refuses to start when the two run URLs are the same name or one is under the other: "Must not overlap SELF_HOSTED_AGENT_SANDBOX_RUN_URL".
 - [ ] With the example package uploaded by the owner's agent, New sandbox lists "acme.example <version>" with who uploaded it and when. Without `SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL`, creating with it ticked shows "Candidate packages need the people slot's own run sites. Set SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example." and nothing starts; with it, the sandbox starts, the list reads "<release> + acme.example <version>", and the panel shows the acme.example package card with "Not on live".
 

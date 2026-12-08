@@ -3,6 +3,8 @@ export const sandboxesEn = {
   "sandboxes.title": "Sandboxes",
   "sandboxes.description":
     "Try a module build before it reaches live. A sandbox has its own database and sign-in, sends no email and calls no integrations.",
+  "sandboxes.sharedSiteNote":
+    "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site.",
   "sandboxes.liveRuns": "Live runs {release} with no module packages.",
   "sandboxes.release": "Broccoli {release}",
   "sandboxes.new": "New sandbox",

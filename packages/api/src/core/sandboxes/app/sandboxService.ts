@@ -152,6 +152,8 @@ interface SandboxServiceDependencies {
   prepareLauncher: PrepareLauncher;
   /** Each slot's run URL, `https://*.<parent>`; a slot without one opens runs on its port. */
   runUrls?: Partial<Record<SandboxSlot, string>>;
+  /** The slots whose runs share one site; tests leave it out for none. */
+  sharedSiteSlots?: readonly SandboxSlot[];
   /** The slots this installation serves and their runners' last contact; tests leave it out for both slots. */
   runners?: SlotRunners;
   /** The most a sandbox database may hold; tests pass a small one. */
@@ -168,6 +170,7 @@ interface SandboxServiceDependencies {
 export function createSandboxService(dependencies: SandboxServiceDependencies): SandboxService {
   const { orm, transact, secretBox, jobs, logger, packages } = dependencies;
   const runUrls = dependencies.runUrls ?? {};
+  const sharedSiteSlots = dependencies.sharedSiteSlots ?? [];
   const runners = dependencies.runners ?? EVERY_SLOT;
   const clock = dependencies.clock ?? (() => new Date());
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
@@ -192,6 +195,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     builds,
     occupation,
     runUrls,
+    sharedSiteSlots,
     runners,
     composedSlots: runners.composed,
     listPackages,

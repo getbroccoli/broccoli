@@ -29,6 +29,9 @@ export async function startApplication(entryUrl: string) {
   const logger = createLogger(env.logLevel);
   const deployment = env.deployment;
   const selfHosted = deployment.mode === "self_hosted" ? deployment : undefined;
+  if (selfHosted?.agentSandboxSharedSite) {
+    logger.warn({ slot: "AGENT" }, "Agent sandbox runs share one browser site");
+  }
   const release = releaseVersion(entryUrl);
   const releaseIdentity = loadPackagedReleaseIdentity(entryUrl, env.webDir);
   const supervisedRelease = selfHosted?.supervisedReleases && releaseIdentity !== undefined;
@@ -38,6 +41,7 @@ export async function startApplication(entryUrl: string) {
           slot: "AGENT" as const,
           slotFolder: selfHosted.agentSlotFolder,
           runUrl: selfHosted.agentSandboxRunUrl,
+          sharedSite: selfHosted.agentSandboxSharedSite,
         },
         {
           slot: "PEOPLE" as const,

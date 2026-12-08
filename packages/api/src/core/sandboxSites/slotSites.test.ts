@@ -1,11 +1,17 @@
 import { expect, it } from "vitest";
-import { isOwnSite, PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin, runUrlsOverlap } from ".";
+import { PUBLIC_SUFFIX_SITES, readRunUrl, runHostOrigin, runSiteAllowed, runUrlsOverlap } from ".";
 
 const live = "https://live.example";
+const ownSite = { sharedSite: false };
+const sharedSite = { sharedSite: true };
+const ownSiteRules = { liveUrl: live, sites: PUBLIC_SUFFIX_SITES, ...ownSite };
+const sharedSiteRules = { ...ownSiteRules, ...sharedSite };
 it.each(["https://*.pages.dev", "https://*.pages.dev:8443"])(
   "accepts the private suffix in %s",
   (runUrl) => {
-    expect(readRunUrl(runUrl + "/", live, PUBLIC_SUFFIX_SITES)).toEqual({ normalized: runUrl });
+    expect(readRunUrl(runUrl + "/", live, PUBLIC_SUFFIX_SITES, ownSite)).toEqual({
+      normalized: runUrl,
+    });
   },
 );
 it.each([
@@ -35,24 +41,62 @@ it.each([
     "Must not contain live's host or lie under its site",
   ],
 ] as const)("refuses %s with live at %s: %s", (value, liveUrl, problem) => {
-  expect(readRunUrl(value, liveUrl, PUBLIC_SUFFIX_SITES)).toEqual({ problem });
+  expect(readRunUrl(value, liveUrl, PUBLIC_SUFFIX_SITES, ownSite)).toEqual({ problem });
 });
 it.each(["acme.pages.dev", "com", "co.uk", "agent-runs.test"])(
   "refuses %s as a shared site or ICANN suffix",
   (parent) => {
-    expect(readRunUrl(`https://*.${parent}`, live, PUBLIC_SUFFIX_SITES)).toEqual({
+    expect(readRunUrl(`https://*.${parent}`, live, PUBLIC_SUFFIX_SITES, ownSite)).toEqual({
       problem: `${parent} isn't a private public suffix, so runs would share one site`,
     });
   },
 );
 it("recognizes the generated run host as its own site apart from live", () => {
   const origin = runHostOrigin("https://*.pages.dev:8443", "current");
-  expect(isOwnSite(origin, live, PUBLIC_SUFFIX_SITES)).toBe(true);
-  expect(isOwnSite(live, live, PUBLIC_SUFFIX_SITES)).toBe(false);
-  expect(isOwnSite("https://current.acme.pages.dev", live, PUBLIC_SUFFIX_SITES)).toBe(false);
+  expect(runSiteAllowed(origin, ownSiteRules)).toBe(true);
+  expect(runSiteAllowed(live, ownSiteRules)).toBe(false);
+  expect(runSiteAllowed("https://current.acme.pages.dev", ownSiteRules)).toBe(false);
+});
+
+it.each(["https://*.sandboxes.dev.broccoli.hr", "https://*.pages.dev"])(
+  "accepts %s when runs may share one site",
+  (runUrl) => {
+    expect(readRunUrl(runUrl, live, PUBLIC_SUFFIX_SITES, sharedSite)).toEqual({
+      normalized: runUrl,
+    });
+  },
+);
+
+it("refuses a shared run URL under live's site", () => {
+  expect(
+    readRunUrl(
+      "https://*.sandboxes.dev.broccoli.hr",
+      "https://app.broccoli.hr",
+      PUBLIC_SUFFIX_SITES,
+      sharedSite,
+    ),
+  ).toEqual({ problem: "Must not contain live's host or lie under its site" });
+});
+
+it.each(["com", "co.uk"])(
+  "refuses the public suffix %s even when runs may share a site",
+  (parent) => {
+    expect(readRunUrl(`https://*.${parent}`, live, PUBLIC_SUFFIX_SITES, sharedSite)).toEqual({
+      problem: `${parent} isn't a private public suffix or a name under a registrable domain`,
+    });
+  },
+);
+
+it("allows a run host on a shared site apart from live only when runs may share one", () => {
+  const origin = "https://current.sandboxes.dev.broccoli.hr";
+  expect(runSiteAllowed(origin, sharedSiteRules)).toBe(true);
+  expect(runSiteAllowed(origin, ownSiteRules)).toBe(false);
+  expect(runSiteAllowed(origin, { ...sharedSiteRules, liveUrl: "https://app.broccoli.hr" })).toBe(
+    false,
+  );
 });
 it("keeps a run URL written with the root dot in its plain form", () => {
-  expect(readRunUrl("https://*.pages.dev.", live, PUBLIC_SUFFIX_SITES)).toEqual({
+  expect(readRunUrl("https://*.pages.dev.", live, PUBLIC_SUFFIX_SITES, ownSite)).toEqual({
     normalized: "https://*.pages.dev",
   });
 });

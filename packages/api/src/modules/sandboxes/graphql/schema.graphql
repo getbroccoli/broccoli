@@ -178,6 +178,8 @@ type SandboxSlotStatus {
   "The address browsers open the slot at."
   url: String!
   readout: SandboxSlotReadout!
+  "Whether this slot's runs share one browser site with each other."
+  sharedSite: Boolean!
 }
 
 "A sandbox live keeps: a build with its own database."

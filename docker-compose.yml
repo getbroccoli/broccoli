@@ -40,6 +40,8 @@ services:
       # https://*.<name> gives each sandbox run its own site, where <name> is your entry in the
       # Public Suffix List's private section; unset serves runs on port 8082 (docs/guides/setup-guide.md).
       SELF_HOSTED_AGENT_SANDBOX_RUN_URL: ${SELF_HOSTED_AGENT_SANDBOX_RUN_URL:-}
+      # 1 lets agent runs share one site under a domain you own that serves nothing else.
+      SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE: ${SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE:-}
       # The people slot, where the owner starts sandboxes from Settings; the same rules, on port 8081.
       SELF_HOSTED_PEOPLE_SLOT_FOLDER: /run/broccoli/slots/people
       SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL: ${SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL:-}

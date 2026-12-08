@@ -47,6 +47,8 @@ export interface SlotSetup {
   slotFolder: string;
   /** `https://*.<parent>`: each run's own host; unset opens runs on the slot port. */
   runUrl?: string;
+  /** The slot's runs share one site under the run URL's registrable domain. */
+  sharedSite?: boolean;
   /** The browser port; the slot's own by default, tests pass a free one. */
   port?: number;
 }
@@ -95,6 +97,7 @@ export function selfHostedSlots({
         databases,
         prepareLauncher: createProcessPrepareLauncher({ command: prepareCommand }),
         runUrls: Object.fromEntries(slots.map(({ slot, runUrl }) => [slot, runUrl])),
+        sharedSiteSlots: slots.filter(({ sharedSite }) => sharedSite).map(({ slot }) => slot),
         runners: {
           composed: slots.map(({ slot }) => slot),
           lastContactAt: (slot) => contacts.get(slot) ?? null,
@@ -181,7 +184,7 @@ export function selfHostedSlots({
 /** The slot's control server and browser port, still closed; closing stops both. */
 async function listenSlot(
   core: ModuleDependencies,
-  { slot, slotFolder, runUrl, port = SLOT_PORTS[slot] }: SlotSetup,
+  { slot, slotFolder, runUrl, sharedSite = false, port = SLOT_PORTS[slot] }: SlotSetup,
   live: {
     publicUrl?: string;
     releaseIdentity?: string;
@@ -201,7 +204,7 @@ async function listenSlot(
     runHosts:
       runUrl === undefined
         ? undefined
-        : { runUrl, liveUrl: live.publicUrl!, sites: PUBLIC_SUFFIX_SITES },
+        : { runUrl, liveUrl: live.publicUrl!, sites: PUBLIC_SUFFIX_SITES, sharedSite },
   });
   const controlServer = await startSlotControl({
     transport: unixSocketControlTransport(join(slotFolder, "control.sock"), signal),
