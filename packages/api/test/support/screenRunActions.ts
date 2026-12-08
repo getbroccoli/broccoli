@@ -113,6 +113,7 @@ export function screenRunProcess(
         fields: [
           { name: "title", label: "Title", kind: "text" },
           { name: "manager", label: "Manager", kind: "person" },
+          { name: "notes", label: "Notes", kind: "markdown" },
         ],
         list: () => {
           throw new Error("The screen run reads a selection by id");

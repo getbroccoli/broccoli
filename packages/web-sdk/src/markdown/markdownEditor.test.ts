@@ -2,8 +2,9 @@
 import { readFileSync } from "node:fs";
 
 import { editorViewCtx } from "@milkdown/core";
-import { getMarkdown } from "@milkdown/utils";
-import { expect, it } from "vitest";
+import { toggleTaskListCommand } from "@milkdown/preset-gfm";
+import { callCommand, getMarkdown } from "@milkdown/utils";
+import { expect, it, vi } from "vitest";
 
 import { createMarkdownEditor, textToSave } from "./markdownEditor";
 
@@ -107,6 +108,35 @@ it("ticks an open task when its box is clicked", async () => {
   expect(editor.action(getMarkdown())).toBe("- [x] open\n- [x] done\n");
 });
 
+it("writes a task item left empty as text that loads back the same", async () => {
+  const { editor, view } = await editorOf("");
+  editor.action(callCommand(toggleTaskListCommand.key));
+  view.dispatch(view.state.tr.insertText("temp"));
+
+  pressEnter(view.dom);
+  const written = editor.action(getMarkdown());
+
+  expect(written).toMatch(/^- \[ \] temp\n/);
+  expect(await writtenBy(written)).toBe(written);
+});
+
+it("keeps sending the text after a task item is left empty", async () => {
+  const texts: string[] = [];
+  const { editor, view } = await editorOf("", (text) => texts.push(text));
+  editor.action(callCommand(toggleTaskListCommand.key));
+  view.dispatch(view.state.tr.insertText("temp"));
+
+  pressEnter(view.dom);
+  pressEnter(view.dom);
+  view.dispatch(view.state.tr.insertText("Y"));
+
+  await vi.waitFor(() => expect(texts.at(-1)).toBe("- [ ] temp\n\nY\n"));
+});
+
+it.for(["-\n", "1.\n", "#\n"])("writes the empty block %j back byte-identical", async (text) => {
+  expect(await writtenBy(text)).toBe(text);
+});
+
 const HOSTILE_HTML =
   '<p>Hi <b>bold</b> <a href="javascript:alert(1)">click</a> <a href="https://ok.test">ok</a></p>' +
   "<script>alert(1)</script>" +
@@ -119,9 +149,9 @@ function fixture(name: string) {
   return readFileSync(new URL(name, import.meta.url), "utf8");
 }
 
-async function editorOf(text: string) {
+async function editorOf(text: string, onText: (text: string) => void = () => {}) {
   const root = document.createElement("div");
-  const editor = await createMarkdownEditor({ root, text, onText: () => {} });
+  const editor = await createMarkdownEditor({ root, text, onText });
   return { root, editor, view: editor.ctx.get(editorViewCtx) };
 }
 
@@ -135,4 +165,9 @@ function paste(target: HTMLElement, type: "text/html" | "text/plain", data: stri
   const clipboardData = new DataTransfer();
   clipboardData.setData(type, data);
   target.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true }));
+}
+
+/** Presses Enter as a person does, through the editor's key handling. */
+function pressEnter(target: HTMLElement) {
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 }
