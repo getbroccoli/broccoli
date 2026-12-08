@@ -62,6 +62,8 @@ Settings reads release eligibility and the persisted attempt through the same ow
 
 On ordinary startup, live reads the highest verified confirmed build and loads its exact stored module packages before serving. It checks the packages’ migration histories before applying migrations. A pending release or an activation that needs recovery stops ordinary startup. Sandbox starts inherit the active module packages and replace only those explicitly selected. Approval and Settings readback use the confirmed predecessor and the current packaged image.
 
+The stock Compose file opts live, and not its slot runners, into releases (`SELF_HOSTED_RELEASES=1`). On PostgreSQL 18 with a packaged image, live then holds one writer session that also runs its jobs, and the container's ordinary restart consumes a committed request before modules load. It dumps live’s database to `/data/backups/<release id>.dump` with a completed-backup record beside it, activates the approved build, loads exactly its packages and marks the release released once it is ready. A refusal before activation keeps the previous build; a failure after activation stops startup until recovery. Startup then keeps the backups of the last three releases.
+
 ## 4. Data access
 
 Drizzle’s TypeScript schema generates reviewed Postgres migrations. Startup serializes migrations with an advisory lock, applies core first, then each enabled module’s migrations in dependency order. Each has its own journal, in a table distinct from core's and every other module's. They are applied and checked complete before the server listens; a failing or incomplete journal stops start, naming core or its module.
