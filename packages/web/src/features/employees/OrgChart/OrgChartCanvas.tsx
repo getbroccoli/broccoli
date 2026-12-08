@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { t } from "@/i18n";
 
 import type { DepartmentColour } from "../departmentColour";
-import { OrgChartCard, type OrgChartCardNode } from "./OrgChartCard";
+import { OrgChartCard, cardSentence, type OrgChartCardNode } from "./OrgChartCard";
 import { CARD_HEIGHT, CARD_WIDTH, layoutOrgChart, type OrgChartPosition } from "./orgChartLayout";
 import { dimmedIds, shownIds as chartShownIds, type OrgTree } from "./orgChartTree";
 import type { OrgChartPerson } from "./useOrgChartPeople";
@@ -182,6 +182,7 @@ function buildGraph(
   const nodes = shownIds.flatMap((id): OrgChartCardNode[] => {
     const person = peopleById.get(id);
     if (!person) return [];
+    const reportCount = tree.childIds.get(id)?.length ?? 0;
     return [
       {
         id,
@@ -191,7 +192,8 @@ function buildGraph(
         style: { pointerEvents: "all" },
         data: {
           person,
-          reportCount: tree.childIds.get(id)?.length ?? 0,
+          sentence: cardSentence(person, managerName(tree, peopleById, id), reportCount),
+          reportCount,
           open: openIds.has(id),
           focused: id === focusId,
           dimmed: dimmed.has(id),
@@ -215,4 +217,15 @@ function buildGraph(
       })),
   );
   return { nodes, edges };
+}
+
+/** The name of the person's manager, or null when they have no manager in the list. */
+function managerName(
+  tree: OrgTree,
+  peopleById: ReadonlyMap<string, OrgChartPerson>,
+  personId: string,
+): string | null {
+  const managerId = tree.managerIds.get(personId) ?? null;
+  const manager = managerId === null ? null : peopleById.get(managerId);
+  return manager ? `${manager.firstName} ${manager.lastName}` : null;
 }

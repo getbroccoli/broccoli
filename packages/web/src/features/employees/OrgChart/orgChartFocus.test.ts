@@ -6,6 +6,7 @@ import {
   focusOn,
   initialOpenIds,
   managerLine,
+  nearestShownId,
   pressChip,
   shownIds,
   visibleIds,
@@ -164,6 +165,30 @@ it("returns a new view on a chip press and leaves the previous view unchanged", 
   expect(next).not.toBe(view);
   expect(next.openIds).not.toBe(view.openIds);
   expect(view).toEqual({ focusId: "daniel", openIds: new Set(["daniel"]) });
+});
+
+it("moves to the removed person's manager when that manager is shown", () => {
+  const tree = companyTree();
+
+  expect(nearestShownId(tree, "cal", ["ceo", "cto", "daniel", "ada"])).toBe("daniel");
+});
+
+it("moves to the manager's manager when the manager is hidden too", () => {
+  const tree = companyTree();
+
+  expect(nearestShownId(tree, "cal", ["ceo", "cto", "priya"])).toBe("cto");
+});
+
+it("moves to the first shown card when nobody on the line is shown", () => {
+  const tree = companyTree();
+
+  expect(nearestShownId(tree, "zoe", ["daniel", "ada"])).toBe("daniel");
+});
+
+it("moves nowhere when nothing is shown", () => {
+  const tree = companyTree();
+
+  expect(nearestShownId(tree, "cal", [])).toBeNull();
 });
 
 function companyTree() {
