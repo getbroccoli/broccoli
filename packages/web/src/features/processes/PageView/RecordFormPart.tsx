@@ -18,9 +18,9 @@ type FormValues = Record<string, string | null>;
 type Props = { recordType: string; recordId?: unknown; fields: string[]; state?: FormValues };
 
 /**
- * Inputs for a record's person fields, showing its values: the first pick writes every field to
- * `<state>`, the record's values with the pick, and saves nothing, as a step's action does. Until
- * then `<state>` stays empty, so a page shows Save only after a deliberate pick for this record.
+ * Inputs for a record's person and Markdown fields, showing its values: the first change writes
+ * every field to `<state>`, the record's values with the change, and saves nothing, as a step's
+ * action does. Until then `<state>` stays empty, so a page shows Save only after a deliberate change.
  */
 export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props>) {
   const { recordType, recordId, fields, state } = element.props;

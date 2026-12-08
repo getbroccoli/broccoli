@@ -105,9 +105,7 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
 
   return (
     <div className="flex flex-col gap-2">
-      <Label id={labelId} htmlFor={id}>
-        {label}
-      </Label>
+      <Label id={labelId}>{label}</Label>
       {editor && format && (
         <MarkdownToolbar id={id} editor={editor} format={format} label={label} />
       )}

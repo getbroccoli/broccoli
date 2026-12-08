@@ -21,7 +21,7 @@ import {
   ListIcon,
   ListOrderedIcon,
 } from "lucide-react";
-import { useRef, useState, type ReactNode, type Ref } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { t } from "../copy";
 import { Button, FieldError, Input, Label } from "../ui";
@@ -208,17 +208,14 @@ function ToolButton({
   isActive,
   onClick,
   children,
-  ref,
 }: {
   label: string;
   isActive: boolean;
   onClick: () => void;
   children: ReactNode;
-  ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <Button
-      ref={ref}
       type="button"
       variant="ghost"
       size="icon"

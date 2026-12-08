@@ -151,69 +151,63 @@ export const itemPage: PageDeclaration = {
 };
 
 /** The picked item's assignee in a form: Save gives it to the item, Back leaves it as it was. */
-export const reassignPage: PageDeclaration = {
+export const reassignPage = itemEditPage({
   id: "reassign",
   title: "Reassign item",
+  field: "assignee",
+  statePath: "/form",
   catalog: "^0.1.2",
-  spec: {
-    root: "page",
-    elements: {
-      page: {
-        type: "Page",
-        props: { title: "Reassign item" },
-        children: ["reference", "form", "save", "back"],
-      },
-      reference: { type: "Field", props: { ...PICKED_ITEM, field: "reference" } },
-      form: {
-        type: "RecordForm",
-        props: { ...PICKED_ITEM, fields: ["assignee"], state: { $bindState: "/form" } },
-      },
-      save: {
-        type: "Button",
-        props: { label: "Save" },
-        // The form writes this binding after an explicit pick, including None.
-        visible: { $state: "/form" },
-        on: { press: { action: "result", params: { code: "save" } } },
-      },
-      back: {
-        type: "Button",
-        props: { label: "Back", variant: "secondary" },
-        on: { press: { action: "result", params: { code: "back" } } },
-      },
-    },
-  },
-};
+});
 
 /** The picked item's notes in a form: Save stores them, Back leaves them as they were. */
-export const notesPage: PageDeclaration = {
+export const notesPage = itemEditPage({
   id: "notes",
   title: "Edit notes",
+  field: "notes",
+  statePath: "/notes",
   catalog: "^0.1.5",
-  spec: {
-    root: "page",
-    elements: {
-      page: {
-        type: "Page",
-        props: { title: "Edit notes" },
-        children: ["reference", "form", "save", "back"],
-      },
-      reference: { type: "Field", props: { ...PICKED_ITEM, field: "reference" } },
-      form: {
-        type: "RecordForm",
-        props: { ...PICKED_ITEM, fields: ["notes"], state: { $bindState: "/notes" } },
-      },
-      save: {
-        type: "Button",
-        props: { label: "Save" },
-        // The form writes this binding after a deliberate change, including clearing the notes.
-        visible: { $state: "/notes" },
-        on: { press: { action: "result", params: { code: "save" } } },
-      },
-      back: {
-        type: "Button",
-        props: { label: "Back", variant: "secondary" },
-        on: { press: { action: "result", params: { code: "back" } } },
+});
+
+/** A page that edits one field of the picked item in a form: Save stores it, Back leaves it as it was. */
+function itemEditPage({
+  id,
+  title,
+  field,
+  statePath,
+  catalog,
+}: {
+  id: string;
+  title: string;
+  field: string;
+  statePath: string;
+  catalog: string;
+}): PageDeclaration {
+  return {
+    id,
+    title,
+    catalog,
+    spec: {
+      root: "page",
+      elements: {
+        page: { type: "Page", props: { title }, children: ["reference", "form", "save", "back"] },
+        reference: { type: "Field", props: { ...PICKED_ITEM, field: "reference" } },
+        form: {
+          type: "RecordForm",
+          props: { ...PICKED_ITEM, fields: [field], state: { $bindState: statePath } },
+        },
+        save: {
+          type: "Button",
+          props: { label: "Save" },
+          // The form writes this binding only after a deliberate change, including a cleared field.
+          visible: { $state: statePath },
+          on: { press: { action: "result", params: { code: "save" } } },
+        },
+        back: {
+          type: "Button",
+          props: { label: "Back", variant: "secondary" },
+          on: { press: { action: "result", params: { code: "back" } } },
+        },
       },
     },
-  },
-};
+  };
+}

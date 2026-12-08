@@ -11,6 +11,7 @@ import {
 } from "@milkdown/preset-commonmark";
 import { gfm, taskCheckboxPlugin } from "@milkdown/preset-gfm";
 
+import { t } from "../copy";
 import { markdownUrl } from "./markdownUrl";
 
 type MarkdownEditorOptions = {
@@ -51,16 +52,13 @@ export function textToSave(original: string, loaded: string, current: string): s
   return current === loaded ? original : current;
 }
 
-/** Shown when an image in the text has no alt text. */
-const EMPTY_ALT_TEXT = "Image";
-
 /** An image is a chip with its alt text, so the editor never loads one and paste adds none. */
 const imageChip = imageSchema.extendSchema((previous) => (ctx) => ({
   ...previous(ctx),
   parseDOM: [],
   toDOM: (node) => {
     const alt = typeof node.attrs.alt === "string" ? node.attrs.alt : "";
-    return ["span", { "data-type": "image" }, alt || EMPTY_ALT_TEXT];
+    return ["span", { "data-type": "image" }, alt || t("markdown.image")];
   },
 }));
 

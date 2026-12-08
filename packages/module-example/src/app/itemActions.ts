@@ -30,9 +30,7 @@ export function itemActions(
         mayUpdate(author);
         // Before the item, as deleting an employee takes employee writes before it clears their items' assignee.
         await employees.trusted(tx).holdWrites();
-        const itemId = parseUuid(params.itemId);
-        const [item] = itemId ? await itemRepository(tx).lockByIds([itemId]) : [];
-        if (!item) throw new ApplicationError("NOT_FOUND", "There is no such item.");
+        const item = await lockItem(tx, params.itemId);
         const { assigneeId, change } = await assigneeChange(
           employees,
           tx,
@@ -56,9 +54,7 @@ export function itemActions(
       run: async (_, tx, { params, author }) => {
         // First, so a person who may not write learns nothing of the item.
         mayUpdate(author);
-        const itemId = parseUuid(params.itemId);
-        const [item] = itemId ? await itemRepository(tx).lockByIds([itemId]) : [];
-        if (!item) throw new ApplicationError("NOT_FOUND", "There is no such item.");
+        const item = await lockItem(tx, params.itemId);
         if (params.notes !== null && params.notes.length > MAX_NOTES_LENGTH) {
           throw invalidInput([{ field: "notes", code: "too_long" }]);
         }
@@ -69,6 +65,16 @@ export function itemActions(
       },
     },
   };
+}
+
+/**
+ * The item `itemId`, locked for update; not found when the id is malformed or names no item.
+ */
+async function lockItem(tx: Tx, itemId: string) {
+  const id = parseUuid(itemId);
+  const [item] = id ? await itemRepository(tx).lockByIds([id]) : [];
+  if (!item) throw new ApplicationError("NOT_FOUND", "There is no such item.");
+  return item;
 }
 
 /**
