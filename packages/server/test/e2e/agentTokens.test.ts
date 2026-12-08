@@ -148,6 +148,17 @@ test("a token is refused by the sign-in routes", async ({ env }) => {
   expect(response.status).toBe(401);
 });
 
+test("the areas name the time off module for people", async ({ env }) => {
+  const sam = await signInSam(env);
+
+  const response = await sam.browser.graphql(`{ agentTokenOptions { areas { id name } } }`);
+
+  const { data } = (await response.json()) as {
+    data: { agentTokenOptions: { areas: { id: string; name: string }[] } };
+  };
+  expect(data.agentTokenOptions.areas).toContainEqual({ id: "timeOff", name: "Time off" });
+});
+
 /** Sam, an employee who signed in with a password, and the owner's browser. */
 async function signInSam(env: TestEnv) {
   const { browser: owner } = await env.signInAsOwner();

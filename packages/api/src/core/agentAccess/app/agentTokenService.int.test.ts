@@ -1,9 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { ormOf } from "@broccoli/sdk/db";
 import { afterEach, beforeEach, vi } from "vitest";
 
 import {
   actingAs,
   ADMIN,
+  agentConnectionService,
   agentTokenService,
   domainEvents,
   expect,
@@ -11,10 +13,11 @@ import {
   signedIn,
   SYSTEM,
   test,
+  testTransactor,
 } from "#test/support";
 import { user } from "../../auth";
 import { agentTokens } from "../db";
-import { hashAgentTokenSecret } from "../domain";
+import { AGENT_TOKEN_CLIENT_ID, hashAgentTokenSecret } from "../domain";
 
 const FACTORY = { name: "Factory", modules: ["timeOff"], access: "READ_AND_WRITE" as const };
 
@@ -272,6 +275,48 @@ test("deleting the person removes their tokens", async ({ orm, seed }) => {
 
   expect(await orm.select().from(agentTokens).where(eq(agentTokens.userId, userId))).toEqual([]);
   expect(await agentTokenService(orm).useToken(SYSTEM, { secret })).toBeNull();
+});
+
+test("revoking a token waits for a call that holds it", async ({ orm, seed }) => {
+  const userId = OWNER.user!.userId;
+  const { id } = await seed.agentToken({ userId });
+  const held = Promise.withResolvers<number>();
+  const release = Promise.withResolvers<void>();
+  const call = testTransactor(orm)(async (tx) => {
+    await agentConnectionService(orm).holdConnection(SYSTEM, tx, {
+      userId,
+      clientId: AGENT_TOKEN_CLIENT_ID,
+      connectionId: id,
+    });
+    const { rows } = await ormOf(tx).execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+    held.resolve(rows[0]!.pid);
+    await release.promise;
+  });
+  const holderPid = await held.promise;
+  let revokeSettled = false;
+  const revoke = Promise.allSettled([agentTokenService(orm).revokeToken(OWNER, { id })]).then(
+    () => (revokeSettled = true),
+  );
+
+  try {
+    await expect
+      .poll(async () => {
+        const { rows } = await orm.execute<{ waiting: boolean }>(sql`
+          select exists (
+            select from pg_stat_activity
+            where datname = current_database()
+              and ${holderPid} = any(pg_blocking_pids(pid))
+          ) as waiting
+        `);
+        return revokeSettled || rows[0]!.waiting;
+      })
+      .toBe(true);
+    expect(revokeSettled).toBe(false);
+  } finally {
+    release.resolve();
+    await call;
+    await revoke;
+  }
 });
 
 beforeEach(() => {

@@ -369,6 +369,16 @@ test("a password reset revokes the person's tokens", async ({ orm, seed }) => {
   expect(await agentTokenService(orm).useToken(SYSTEM, { secret })).toBeNull();
 });
 
+test("disconnect leaves the person's tokens live", async ({ orm, seed }) => {
+  const userId = OWNER.user!.userId;
+  const { secret } = await seed.agentToken({ userId });
+  await seed.agentConnection({ userId });
+
+  await agentConnectionService(orm).disconnectMyAgent(OWNER);
+
+  expect(await agentTokenService(orm).useToken(SYSTEM, { secret })).not.toBeNull();
+});
+
 test("the connection of a token call is the token", async ({ orm, seed }) => {
   const userId = signedIn(orm, { employeeId: null, profiles: ["OWNER"] }).user!.userId;
   const { id } = await seed.agentToken({ userId });
