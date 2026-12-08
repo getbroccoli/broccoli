@@ -34,6 +34,7 @@ import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { createModuleNotifications } from "./moduleNotifications";
 import { moduleProfiles } from "./moduleProfiles";
+import { moduleAreaName } from "./moduleAreaName";
 import { attachmentDeps } from "./recordAttachments";
 import { createOptionalModules } from "./createOptionalModules";
 import { createDemoFillService, demoModule } from "./demo";
@@ -161,7 +162,13 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     transact: core.transact,
     logger: core.logger,
     areas: [
-      ...toolParts.map(({ module }) => ({ id: module, name: created.get(module)?.name ?? module })),
+      ...toolParts.map(({ module }) => ({
+        id: module,
+        name: moduleAreaName(
+          module,
+          created.get(module)?.options?.label ?? created.get(module)?.name,
+        ),
+      })),
       { id: "employees", name: "People" },
       { id: "tasks", name: "Tasks" },
       { id: "moduleOptions", name: "Module options" },

@@ -4,7 +4,12 @@ import type { Connection, Orm, PageArgs, Transact, Tx } from "@broccoli/sdk/db";
 import { paginate } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import { AGENT_TOKEN_SORT_VALUES, agentTokenRepository, type StoredAgentToken } from "../db";
+import {
+  AGENT_TOKEN_SORT_VALUES,
+  agentConnectionRepository,
+  agentTokenRepository,
+  type StoredAgentToken,
+} from "../db";
 import {
   type AgentTokenAccess,
   type AgentTokenArea,
@@ -95,6 +100,8 @@ export function createAgentTokenService({
     async revokeToken(ctx, { id }) {
       const userId = ownUserIdOf(ctx);
       const token = await transact(async (tx) => {
+        // The same lock as a call's holdConnection, so a revoke never crosses a link upload.
+        await agentConnectionRepository(tx).lockPerson(userId);
         const token = await agentTokenRepository(tx).revokeLive(userId, id, new Date());
         if (!token) {
           throw new ApplicationError("NOT_FOUND", "Agent token not found.");

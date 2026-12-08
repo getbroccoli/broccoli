@@ -1,4 +1,4 @@
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError, parseUuid } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
@@ -137,7 +137,7 @@ export function createAgentConnectionService({
     },
     async endConnections(ctx, { userId, reason }) {
       ctx.requireSystem();
-      await endAllConnections({ transact, logger }, { userId, reason });
+      await endAllConnections({ transact, logger }, { userId, reason, revokeTokens: true });
     },
     async ensureAgentResource(ctx, resource) {
       ctx.requireSystem();
@@ -157,11 +157,11 @@ export function createAgentConnectionService({
       if (!userId || !callConnection) {
         return null;
       }
-      const token = await agentTokenRepository(orm).findLiveById(
-        userId,
-        callConnection.id,
-        new Date(),
-      );
+      // A token's id is a uuid; an OAuth connection's is not, so it never reaches the uuid column.
+      const tokenId = parseUuid(callConnection.id);
+      const token = tokenId
+        ? await agentTokenRepository(orm).findLiveById(userId, tokenId, new Date())
+        : null;
       if (token) {
         return { id: token.id, clientId: AGENT_TOKEN_CLIENT_ID };
       }
@@ -181,7 +181,7 @@ export function createAgentConnectionService({
       const { userId } = ctx.user;
       const ended = await endAllConnections(
         { transact, logger },
-        { userId, reason: "disconnected_by_person" },
+        { userId, reason: "disconnected_by_person", revokeTokens: false },
       );
       // The same pick as the page's next read, when several connections ended at once.
       return ended.length > 0 ? agentConnectionRepository(orm).findLastEnding(userId) : null;
@@ -220,13 +220,19 @@ async function connectionOfToken(
 /** Ends every connection of the person, for `reason`, and returns them. */
 async function endAllConnections(
   { transact, logger }: { transact: Transact; logger: Logger },
-  { userId, reason }: { userId: string; reason: AgentConnectionEnding },
+  {
+    userId,
+    reason,
+    revokeTokens,
+  }: { userId: string; reason: AgentConnectionEnding; revokeTokens: boolean },
 ): Promise<StoredEndedAgentConnection[]> {
   const { ended, revokedTokenIds } = await transact(async (tx) => {
     const connections = agentConnectionRepository(tx);
     await connections.lockPerson(userId);
     const ended = await connections.endConnections(userId, null, { reason, endedAt: new Date() });
-    const revokedTokenIds = await agentTokenRepository(tx).revokeAllLive(userId, new Date());
+    const revokedTokenIds = revokeTokens
+      ? await agentTokenRepository(tx).revokeAllLive(userId, new Date())
+      : [];
     if (ended.length > 0 || revokedTokenIds.length > 0) {
       tx.publish("agentAccess.connection_changed", { userId });
     }

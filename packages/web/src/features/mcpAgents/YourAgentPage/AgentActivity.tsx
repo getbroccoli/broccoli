@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { useEffect, useReducer, useState } from "react";
 import { Button } from "@broccoli/web-sdk/ui";
 
-import { YourAgentActivityDocument } from "@/__generated__/graphql";
+import { AgentTokensDocument, YourAgentActivityDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import "./agentActivity.css";
@@ -14,13 +14,16 @@ import { PromptIdeas } from "./PromptIdeas";
 const TICK_MS = 1_000;
 
 type Props = {
-  client: string;
+  /** The connected agent's name; unused for a person with tokens only. */
+  client?: string;
   /** When the agent connected; an agent that replaced another lists only its own calls. */
-  connectedAt: string;
+  connectedAt?: string;
   /** When the page opened, in milliseconds. */
   openedAt: number;
   /** Who the agent acts as: the person's name, or their email without an employee. */
   personName: string;
+  /** Shows a person's token calls when they have no connected agent; hidden without tokens or calls. */
+  tokenOnly?: boolean;
 };
 
 /**
@@ -29,9 +32,21 @@ type Props = {
  * list again on each call.
  * shortcut: the live list keeps a visit's newest 50 calls; page it too if a visit ever makes more.
  */
-export function AgentActivity({ client, connectedAt, openedAt, personName }: Props) {
+export function AgentActivity({
+  client,
+  connectedAt,
+  openedAt,
+  personName,
+  tokenOnly = false,
+}: Props) {
   const { data, error } = useQuery(YourAgentActivityDocument, { fetchPolicy: "network-only" });
+  const { data: tokenData } = useQuery(AgentTokensDocument, {
+    skip: !tokenOnly,
+    fetchPolicy: "cache-and-network",
+  });
   const lines = data?.myAgentActivity.edges.map(({ node }) => node);
+  const hasTokens = (tokenData?.myAgentTokens.edges.length ?? 0) > 0;
+  const hasTokenCalls = lines?.some(({ tokenName }) => tokenName !== null) ?? false;
   // The lines the first read finds from before the page opened; any later line is live.
   const [earlierIds, setEarlierIds] = useState<ReadonlySet<string>>();
   if (lines && !earlierIds) {
@@ -41,19 +56,27 @@ export function AgentActivity({ client, connectedAt, openedAt, personName }: Pro
   }
   const [historyShown, setHistoryShown] = useState(false);
   useTicking();
+  // A person with tokens has no connection to start from, so calls since the page opened are live.
+  const since = connectedAt ?? new Date(openedAt).toISOString();
   const liveLines = earlierIds
-    ? (lines ?? []).filter(({ id, calledAt }) => !earlierIds.has(id) && calledAt >= connectedAt)
+    ? (lines ?? []).filter(({ id, calledAt }) => !earlierIds.has(id) && calledAt >= since)
     : [];
   // Earlier means from before the page opened and not live, so no clock skew shows a call twice.
   const liveIds = new Set(liveLines.map(({ id }) => id));
   const isEarlier = ({ id, calledAt }: { id: string; calledAt: string }) =>
     !liveIds.has(id) && Date.parse(calledAt) < openedAt;
 
+  if (tokenOnly && !hasTokens && !hasTokenCalls) {
+    return null;
+  }
+
   return (
     <section aria-labelledby="agent-activity" className="flex flex-col gap-2.5">
       <div className="flex items-center gap-2.5">
         <h2 id="agent-activity" className="text-[15px] font-semibold">
-          {t("mcpAgents.activity.title", { client })}
+          {tokenOnly
+            ? t("mcpAgents.activity.tokenTitle")
+            : t("mcpAgents.activity.title", { client: client ?? t("mcpAgents.unnamedClient") })}
         </h2>
         {data && (
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-deep">
@@ -83,7 +106,13 @@ export function AgentActivity({ client, connectedAt, openedAt, personName }: Pro
       ) : (
         liveLines.length === 0 && (
           <div className="flex flex-col gap-3 rounded-2xl border border-dashed p-5">
-            <p className="text-sm">{t("mcpAgents.activity.empty", { client })}</p>
+            <p className="text-sm">
+              {tokenOnly
+                ? t("mcpAgents.activity.tokenEmpty")
+                : t("mcpAgents.activity.empty", {
+                    client: client ?? t("mcpAgents.unnamedClient"),
+                  })}
+            </p>
             <PromptIdeas />
           </div>
         )
@@ -93,7 +122,7 @@ export function AgentActivity({ client, connectedAt, openedAt, personName }: Pro
           {liveLines.length > 0 && (
             <ol aria-live="polite" className="divide-y">
               {liveLines.map((line) => (
-                <AgentActivityLine key={line.id} line={line} />
+                <AgentActivityLine key={line.id} line={line} personName={personName} />
               ))}
             </ol>
           )}

@@ -26,9 +26,9 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 ## Create a token
 
 - [ ] Your agent shows Tokens below the address and connect steps, with "No tokens yet. Create one for an agent that runs without you." and **Create token**.
-- [ ] Create token shows Name, Areas, Access and Expires after; Areas lists timeOff, People, Tasks, Module options and Sandboxes; Read only is chosen, Expires after is 90 days, and Create token stays disabled until there is a name and an area.
-- [ ] Name "Factory", tick timeOff, choose Read and write, keep 90 days, Create token: "Copy Factory" shows the token once, its **Copy** button, named Copy token, copies it, and the example MCP config holds this address plus `/api/mcp` with `Authorization: Bearer <token>`, above "You will not see it again." and **Done**.
-- [ ] Done: the list shows Factory with "timeOff · Read and write", "Expires in 90 days" and "Never used"; the secret is gone, also after a reload.
+- [ ] Create token shows Name, Areas, Access and Expires after; Areas lists Time off, People, Tasks, Module options and Sandboxes; Read only is chosen, Expires after is 90 days, and Create token stays disabled until there is a name and an area.
+- [ ] Name "Factory", tick Time off, choose Read and write, keep 90 days, Create token: "Copy Factory" shows the token once, its **Copy** button, named Copy token, copies it, and the example MCP config holds this address plus `/api/mcp` with `Authorization: Bearer <token>`, above "You will not see it again." and **Done**.
+- [ ] Done: the list shows Factory with "Time off · Read and write", "Expires in 90 days" and "Never used"; the secret is gone, also after a reload.
 
 ## The token's calls
 
@@ -36,7 +36,7 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 - [ ] `who_am_i` answers with the person, and `my_leave_balance` answers their Annual leave figures.
 - [ ] `find_people` with `{"query":"Sam"}` answers 403 "This token does not reach employees.", and `tools/list` never listed it.
 - [ ] `claude mcp add --transport http --header "Authorization: Bearer $TOKEN" broccoli $URL/api/mcp`, then `/mcp`, shows the same tools, and "Who am I in Broccoli?" names the person.
-- [ ] Reload Your agent: Factory shows "Last used …". Its **Show history** has a line per call, its right column naming the person and Factory, with a Refused badge beside the `find_people` call.
+- [ ] Reload Your agent: Factory shows "Last used …". With no connected agent, "What your tokens are doing" lists the calls, each naming the person and Factory, such as "Sam via Factory"; its **Show history** has a line per call, its right column naming the person and Factory, with a Refused badge beside the `find_people` call.
 
 ## Duplicate and revoke
 
@@ -46,7 +46,7 @@ call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i",
 
 ## Read only
 
-- [ ] Create "Reporting", tick timeOff, choose Read only, keep 90 days: the list shows it with "timeOff · Read only" and "Never used".
+- [ ] Create "Reporting", tick Time off, choose Read only, keep 90 days: the list shows it with "Time off · Read only" and "Never used".
 - [ ] `my_leave_balance` answers with `TOKEN` set to Reporting's secret, while `request_leave` answers 403 with `insufficient_scope` in `WWW-Authenticate`, and Show history marks it Refused.
 - [ ] Reload and Show history: these calls name Reporting in the right column, beside Factory's earlier ones.
 
@@ -62,7 +62,7 @@ await fetch("/api/graphql", {
 }).then((response) => response.json());
 ```
 
-- [ ] It gives a GraphQL `UNAUTHENTICATED` error, "Sign in to continue.", and no data; it is not an HTTP 401.
+- [ ] It answers 401 with a GraphQL `UNAUTHENTICATED` error, "Sign in to continue.", and no data.
 - [ ] `fetch("/api/auth/get-session", { headers: { authorization: `Bearer ${secret}` } })` answers 401.
 
 ## Acting as the person
