@@ -74,19 +74,7 @@ async function itemChangeOf(
   params: UpdateItemParams,
 ): Promise<ItemChange | null> {
   if ("done" in params) return doneChange(tx, item, params.done);
-  if ("points" in params) {
-    if (item.points === params.points) return null;
-    return {
-      changes: [
-        {
-          field: "points",
-          oldValue: item.points === null ? null : String(item.points),
-          newValue: params.points === null ? null : String(params.points),
-        },
-      ],
-      write: () => itemRepository(tx).setPoints(item.id, params.points),
-    };
-  }
+  if ("points" in params) return pointsChange(tx, item, params.points);
   if ("assignee" in params) {
     const { assigneeId, change } = await assigneeChange(
       employees,
@@ -137,5 +125,20 @@ function doneChange(tx: Tx, item: Item, done: boolean): ItemChange | null {
       },
     ],
     write: () => itemRepository(tx).setStatus(item.id, done ? "done" : "active"),
+  };
+}
+
+/** The item's points change, its values as text in history, or nothing when unchanged. */
+function pointsChange(tx: Tx, item: Item, points: number | null): ItemChange | null {
+  if (item.points === points) return null;
+  return {
+    changes: [
+      {
+        field: "points",
+        oldValue: item.points === null ? null : String(item.points),
+        newValue: points === null ? null : String(points),
+      },
+    ],
+    write: () => itemRepository(tx).setPoints(item.id, points),
   };
 }

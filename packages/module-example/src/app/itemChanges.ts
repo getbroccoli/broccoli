@@ -68,8 +68,31 @@ export async function assigneeChange(
   };
 }
 
+/**
+ * The item's new member ids and their history lines; an added id that names no employee is refused,
+ * while a stored id that no longer does stays until someone removes it.
+ */
+export async function membersChange(
+  employees: Employees,
+  tx: Tx,
+  oldIds: readonly string[],
+  given: readonly string[],
+): Promise<{ memberIds: string[]; changes: FieldChange[] }> {
+  const stored = new Set(oldIds);
+  const found = await employees.trusted(tx).read([...oldIds, ...given]);
+  if (given.some((id) => !stored.has(id) && !found.has(id))) {
+    throw new ApplicationError("INVALID_INPUT", "A member is not a person in Broccoli.", [
+      { field: "members", code: "not_found" },
+    ]);
+  }
+  const names = new Map(
+    [...found].map(([id, employee]) => [id, `${employee.firstName} ${employee.lastName}`]),
+  );
+  return { memberIds: [...given], changes: membersChanges(oldIds, given, names) };
+}
+
 /** Each member added or removed, removals first in the old order and then additions in the new order. */
-export function membersChanges(
+function membersChanges(
   oldIds: readonly string[],
   newIds: readonly string[],
   names: ReadonlyMap<string, string>,
@@ -94,29 +117,6 @@ export function membersChanges(
         newLabel: names.get(id) ?? null,
       })),
   ];
-}
-
-/**
- * The item's new member ids and their history lines; an added id that names no employee is refused,
- * while a stored id that no longer does stays until someone removes it.
- */
-export async function membersChange(
-  employees: Employees,
-  tx: Tx,
-  oldIds: readonly string[],
-  given: readonly string[],
-): Promise<{ memberIds: string[]; changes: FieldChange[] }> {
-  const stored = new Set(oldIds);
-  const found = await employees.trusted(tx).read([...oldIds, ...given]);
-  if (given.some((id) => !stored.has(id) && !found.has(id))) {
-    throw new ApplicationError("INVALID_INPUT", "A member is not a person in Broccoli.", [
-      { field: "members", code: "not_found" },
-    ]);
-  }
-  const names = new Map(
-    [...found].map(([id, employee]) => [id, `${employee.firstName} ${employee.lastName}`]),
-  );
-  return { memberIds: [...given], changes: membersChanges(oldIds, given, names) };
 }
 
 /** The item's new asset and its history line with both names; an unknown or unreadable asset is refused. */

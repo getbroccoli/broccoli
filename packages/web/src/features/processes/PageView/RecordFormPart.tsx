@@ -82,7 +82,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   );
 }
 
-/** A field's starting value: a Markdown text, a number or a boolean as stored, else an id or null. */
+/** A field's starting value in the form, in the shape its kind stores. */
 function startOf(field: ListField | undefined, value: unknown): FormValue {
   if (field?.kind === "MARKDOWN") return textOf(value);
   if (field?.kind === "BOOLEAN") return value === true;

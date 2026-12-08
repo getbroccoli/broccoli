@@ -141,8 +141,6 @@ A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its child
 
 Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `on.change` to `call`, so each change saves at once and the page reads again. The form holds exactly one field, so each call sends only that field's value, read from the form's own state path: two people changing different fields never overwrite each other. The action takes exactly one field, checks the record's update right first with `ctx.requireEveryRecord(object, "update")`, locks the record within the viewer's read scope, writes it and appends one history line; an unchanged value writes nothing. A Markdown field cannot save on change, because its editor changes on every keystroke; bind it to a form that saves on a button instead.
 
-An app page's form may also save a `people` field or a `link` field. A `people` field holds several employees: its value is an array of distinct employee ids, empty when nobody, which the page shows as a row per person with a remove button and adds through a people search; it cannot be filtered or sorted yet, and one history line records each person added or removed. A `link` field holds one other record's id, which the page picks through a search of that record type and shows by its title.
-
 ```json
 "points": { "type": "RecordForm",
             "props": { "recordType": "acme.example.Item", "recordId": { "$state": "/route/item/id" },
@@ -152,6 +150,8 @@ An app page's form may also save a `people` field or a `link` field. A `people` 
                                 "values": { "itemId": { "$state": "/route/item/id" },
                                             "points": { "$state": "/edit/points/points" } } } } } }
 ```
+
+An app page's form may also save a `people` field or a `link` field. A `people` field holds several employees: its value is an array of distinct employee ids, empty when nobody, which the page shows as a row per person with a remove button and adds through a people search; it is neither filterable nor sortable, and one history line records each person added or removed. A `link` field holds one other record's id, which the page picks through a search of that record type and shows by its title.
 
 A `RecordList` with `checkField` and a `checkState` path shows an editable checkbox before each row: a tick writes `{ "id", "value" }` there, then runs `on.check`, so the same action can save the boolean:
 
