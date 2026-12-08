@@ -12,6 +12,10 @@ export async function refreshPage(
 ): Promise<void> {
   await Promise.all([
     router.invalidate(),
-    apolloClient.refetchQueries({ include: [RecordListRowsDocument, PageRecordDocument] }),
+    apolloClient.refetchQueries({
+      include: [RecordListRowsDocument, PageRecordDocument],
+      // A skipped query waits in standby with placeholder variables, which the server refuses.
+      onQueryUpdated: (query) => query.options.fetchPolicy !== "standby",
+    }),
   ]);
 }

@@ -8,8 +8,8 @@ export type PageCallState = {
   refusal: string | null;
   /** How many calls succeeded on this page, so a dialog sees each new one. */
   saves: number;
-  /** Forgets the last refusal. */
-  clearRefusal: () => void;
+  /** An open dialog shows the refusal in place of the page, from none; the returned function gives it back. */
+  takeRefusal: () => () => void;
 };
 
 /** The page's calls; idle by default, as on a page that makes none. */
@@ -17,5 +17,5 @@ export const PageCall = createContext<PageCallState>({
   busy: false,
   refusal: null,
   saves: 0,
-  clearRefusal: () => undefined,
+  takeRefusal: () => () => undefined,
 });

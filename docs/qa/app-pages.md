@@ -16,7 +16,7 @@ A manual check that a module's app pages open at their own addresses in the main
 - [ ] "New asset" opens a dialog over the page, titled "New asset", with the name field focused and Cancel then Save at the bottom right.
 - [ ] Entering `Truck-12` and Save closes the dialog and says "Saved."; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
 - [ ] "New asset" again shows an empty field. Typing a name, then Cancel, adds nothing; the same with Escape and with ×. Each time, reopening shows an empty field.
-- [ ] Saving `Truck-12` again shows "An asset with this name already exists." inside the dialog, which stays open with the name; Cancel closes it and the message is gone.
+- [ ] Saving `Truck-12` again shows "An asset with this name already exists." inside the dialog only, not under the page header; the dialog stays open with the name; Cancel closes it and the message is gone.
 - [ ] Saving an empty name shows "The input is invalid." inside the dialog and changes nothing.
 - [ ] While Save is on its way, Save and Cancel are disabled and Escape leaves the dialog open.
 - [ ] Typing `/assets/new` opens the page that adds an asset; entering `Truck-13` and Save opens `/assets/Truck-13`, titled "Truck-13".

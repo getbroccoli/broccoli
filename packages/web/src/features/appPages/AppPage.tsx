@@ -2,7 +2,7 @@
 import { useApolloClient } from "@apollo/client/react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { type AppPageQuery, CallPageActionDocument } from "@/__generated__/graphql";
@@ -30,6 +30,17 @@ export function AppPage({ page }: Props) {
   const left = useRef(false);
   // Counts the calls that saved and kept the viewer here, so a dialog over the page closes on each.
   const [saves, setSaves] = useState(0);
+  // Open dialogs, each showing the refusal in place of the page, from none.
+  const [dialogs, setDialogs] = useState(0);
+  const { reset } = called;
+  const takeRefusal = useCallback(() => {
+    reset();
+    setDialogs((count) => count + 1);
+    return () => {
+      reset();
+      setDialogs((count) => count - 1);
+    };
+  }, [reset]);
   useEffect(() => {
     left.current = false;
     return () => {
@@ -58,7 +69,10 @@ export function AppPage({ page }: Props) {
           // A result that addresses no page still saved, so the page says so where it is.
           if (next && moveTo({ ...next, params })) return;
           setSaves((count) => count + 1);
-          await refreshPage(router, apolloClient);
+          await refreshPage(router, apolloClient).catch((error: unknown) => {
+            // Only its name: an error's text may carry record values.
+            console.error("Page failed to refresh after a call", (error as Error).name);
+          });
           toast(t("appPages.saved"));
         })
         // A failure shows through `payloadError` or `error`.
@@ -67,7 +81,7 @@ export function AppPage({ page }: Props) {
     },
   };
   const failure = refusalOf(called.payloadError, called.error);
-  const alert = failure && (
+  const alert = failure && dialogs === 0 && (
     <p
       role="alert"
       className="mb-6 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
@@ -82,9 +96,7 @@ export function AppPage({ page }: Props) {
     <fieldset disabled={called.loading} className="min-w-0">
       {!framed && alert}
       <PageNotice value={framed && alert}>
-        <PageCall
-          value={{ busy: called.loading, refusal: failure, saves, clearRefusal: called.reset }}
-        >
+        <PageCall value={{ busy: called.loading, refusal: failure, saves, takeRefusal }}>
           <PageView
             spec={page.specJson}
             state={page.stateJson}

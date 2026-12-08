@@ -19,13 +19,15 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
   const openPath = bindings?.open;
   const formPath = bindings?.form;
   const { get, set } = useStateStore();
-  const { busy, refusal, saves, clearRefusal } = use(PageCall);
+  const { busy, refusal, saves, takeRefusal } = use(PageCall);
 
   useEffect(() => {
     if (!open || !formPath) return;
     const before = get(formPath);
     return () => set(formPath, before);
   }, [open, formPath, get, set]);
+
+  useEffect(() => (open ? takeRefusal() : undefined), [open, takeRefusal]);
 
   const seenSaves = useRef(saves);
   useEffect(() => {
@@ -35,13 +37,14 @@ export function DialogPart({ element, bindings, children, slots }: ComponentRend
   }, [saves, open, openPath, set]);
 
   const dismiss = () => {
-    if (busy || !openPath) return;
-    clearRefusal();
-    set(openPath, false);
+    if (!busy && openPath) set(openPath, false);
   };
   return (
     <Dialog open={open} onOpenChange={(next) => !next && dismiss()}>
-      <DialogContent className="sm:max-w-160" closeLabel={t("processes.page.dialogClose")}>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-160"
+        closeLabel={t("processes.page.dialogClose")}
+      >
         <DialogTitle className="text-lg">{title}</DialogTitle>
         {/* A portal puts the dialog outside the page's fieldset, so it disables its own controls. */}
         <fieldset disabled={busy} className="contents">
