@@ -10,6 +10,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import type { FileStorageService } from "../../files";
 import { ATTACHMENT_SORT_VALUES, recordAttachmentRepository } from "../db";
+import { registrationOf } from "../domain";
 import {
   createRecordAttachmentLinkService,
   type RecordAttachmentLinkDependencies,
@@ -243,7 +244,7 @@ export function createRecordAttachmentService(
     },
 
     deleteForRecords: async (tx, recordType, recordIds) => {
-      const registration = enabledRegistration(registry, recordType);
+      const registration = registrationOf(registry, recordType);
       const canonicalIds = registration
         ? [...new Set(recordIds.flatMap((id) => registration.canonicalId(id) ?? []))]
         : [];

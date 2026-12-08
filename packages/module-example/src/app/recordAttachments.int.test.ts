@@ -170,6 +170,23 @@ test("a trusted reset accepts an upper-case record id and deletes its attachment
   expect(await storedFileIds(orm)).toEqual([]);
 });
 
+test("a trusted reset deletes attachments and stored bytes after the record type turns attachments off", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { registry, coordinator, item, input } = await attachmentItems(orm, seed);
+  const service = recordAttachmentService(orm, registry);
+  await service.add(coordinator, input);
+  const disabled = { ...registry, [ITEM_TYPE]: { ...registry[ITEM_TYPE], attachments: false } };
+  const records = recordsHandle(orm, disabled);
+
+  await transact((tx) => records.trusted(tx).deleteAttachments(ITEM_TYPE, [item.toUpperCase()]));
+
+  expect.soft((await service.list(coordinator, ITEM_TYPE, item, {})).edges).toHaveLength(0);
+  expect(await storedFileIds(orm)).toHaveLength(0);
+});
+
 test("the trusted reset deletes just the selected records' attachments without writing history", async ({
   orm,
   seed,
