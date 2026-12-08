@@ -101,7 +101,6 @@ function notifyAction(
     Object.values(recordTypes).flatMap(
       (registration) => registration?.processes?.employeeFields ?? [],
     );
-  // Read on each check: custom person-list fields join once they are loaded.
   const employeeListFields = () =>
     Object.values(recordTypes).flatMap(
       (registration) => registration?.processes?.employeeListFields ?? [],
