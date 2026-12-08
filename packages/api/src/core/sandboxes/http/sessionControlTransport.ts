@@ -108,10 +108,11 @@ async function keepControlSession(
       backoff = INITIAL_BACKOFF_MS;
       accept(socket);
       await once(socket, "close", { signal: stop });
-    } catch {
+    } catch (error) {
       if (!stop.aborted && backoff === INITIAL_BACKOFF_MS) {
+        const { code, name } = error as NodeJS.ErrnoException;
         logger.warn(
-          { slot, outcome: "CONTROL_DISCONNECTED" },
+          { slot, outcome: "CONTROL_DISCONNECTED", code: code ?? name },
           "Sandbox control session disconnected",
         );
       }
