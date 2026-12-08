@@ -9,3 +9,4 @@ export { requestActions } from "./requestActions";
 export { requestPage, requestProcess } from "./request";
 export { assetActions } from "./assetActions";
 export { assetPages } from "./assetPages";
+export { checklistPage, checklistProcess } from "./checklist";

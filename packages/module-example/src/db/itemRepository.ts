@@ -1,4 +1,4 @@
-import { and, anyOf, eq, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { and, anyOf, eq, type Orm, ormOf, sql, type Tx } from "@broccoli/sdk/db";
 import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
 
 import { exampleItems } from "./exampleItemsTable";
@@ -14,6 +14,11 @@ export interface ItemRepository {
   lockByIds(ids: readonly string[], scope?: RecordScope): Promise<Item[]>;
   /** Every item's id, for deleting what hangs off them before the items go. */
   ids(): Promise<string[]>;
+  /**
+   * Each of these assets' points on done items and on all items `scope` reaches, empty points
+   * counting 0; assets without such items left out, all of them for a scope reaching no item.
+   */
+  pointsByAsset(assetIds: readonly string[], scope: RecordScope): Promise<Map<string, Points>>;
   setAssignee(id: string, assigneeId: string | null): Promise<void>;
   setNotes(id: string, notes: string | null): Promise<void>;
   setStatus(id: string, status: Item["status"]): Promise<void>;
@@ -21,6 +26,8 @@ export interface ItemRepository {
 }
 
 export type Item = typeof exampleItems.$inferSelect;
+
+export type Points = { done: number; total: number };
 
 export function itemRepository(db: Orm | Tx): ItemRepository {
   return {
@@ -42,6 +49,23 @@ export function itemRepository(db: Orm | Tx): ItemRepository {
     ids: async () => {
       const rows = await ormOf(db).select({ id: exampleItems.id }).from(exampleItems);
       return rows.map(({ id }) => id);
+    },
+    pointsByAsset: async (assetIds, scope) => {
+      if (scope === "none") return new Map();
+      const rows = await ormOf(db)
+        .select({
+          assetId: exampleItems.assetId,
+          done: sql`coalesce(sum(${exampleItems.points}) filter (where ${exampleItems.status} = 'done'), 0)`.mapWith(
+            Number,
+          ),
+          total: sql`coalesce(sum(${exampleItems.points}), 0)`.mapWith(Number),
+        })
+        .from(exampleItems)
+        .where(
+          and(anyOf(exampleItems.assetId, assetIds), inRecordScope(scope, exampleItems.assigneeId)),
+        )
+        .groupBy(exampleItems.assetId);
+      return new Map(rows.map(({ assetId, done, total }) => [assetId!, { done, total }]));
     },
     setAssignee: async (id, assigneeId) => {
       await ormOf(db).update(exampleItems).set({ assigneeId }).where(eq(exampleItems.id, id));

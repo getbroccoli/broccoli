@@ -141,6 +141,7 @@ const READS_NOTHING: { [Component in PageComponent]: (props: PagePropsOf<Compone
     RecordForm: () => false,
     InputForm: () => true,
     RecordList: () => false,
+    Progress: () => false,
     RecordDetail: () => false,
     Field: () => false,
     Status: () => false,

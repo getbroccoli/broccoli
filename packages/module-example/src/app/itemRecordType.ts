@@ -90,6 +90,8 @@ const ITEM_FIELDS: FieldDescription[] = [
   { name: "date", label: "Date", kind: "date", filterable: true, sortable: true },
   { name: "status", label: "Status", kind: "choice", options: STATUS_OPTIONS, filterable: true },
   { name: "notes", label: "Notes", kind: "markdown" },
+  { name: "points", label: "Points", kind: "number" },
+  { name: "done", label: "Done", kind: "boolean" },
 ];
 
 function itemRecord(item: Item): PortRecord {
@@ -104,6 +106,8 @@ function itemRecord(item: Item): PortRecord {
       date: item.date,
       status: item.status,
       notes: item.notes,
+      points: item.points,
+      done: item.status === "done",
     },
   };
 }

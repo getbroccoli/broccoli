@@ -25,7 +25,7 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] After reloading `/apps/acme.example/items`, not acting as anyone, the first Tab reaches "Back to Broccoli" and further Tabs never reach a menu item.
 - [ ] A screen reader's landmarks list a banner and the main content, and no navigation.
 - [ ] "Back to Broccoli" opens Today with the menu; the browser's back and forward buttons move between Today and the board, each in its own frame, with no flash of the other.
-- [ ] At a phone width (390 px), the header fits on one line, the table scrolls sideways with Asset pinned, and nothing else overflows the page.
+- [ ] At a phone width (390 px), the header fits on one line, the board reads as rows (Asset, then Assignee and Status below it), and nothing scrolls sideways.
 - [ ] Opening another page and coming back shows the board again; the counts noted in setup are unchanged.
 
 ## Moving between pages, as Ben
@@ -161,6 +161,19 @@ The example module's request form is public at `/f/acme.example/request`. Use a 
 - [ ] Signed in as Ben in another tab, the link still shows the public form without his menu or name, and his menu has no request form.
 - [ ] At 390 px, the inputs and Send span the page's width and nothing overflows.
 - [ ] On the published `package-qa-run` address, check that the link's document has `Content-Security-Policy: frame-ancestors https://acme.example`, any other `/f/…` path has `frame-ancestors 'none'`, and `/apps/acme.example/items` has none from this feature. A page on another origin framing the link (`<iframe src="http://localhost:<port>/f/acme.example/request">`) shows the browser's refusal. On a controlled local page served at `https://acme.example`, the same frame loads. This policy comes from the built server; Vite's development page has no frame policy.
+
+## A checklist, as Ben
+
+Seed one more asset in the Compose database: `insert into example_assets (name) values ('Asset 2') returning id;`, then eight items on it: C-1 and C-2 done with 1 point each, C-3 done with no points, C-4 and C-5 planned with 8, C-6 active with 5, C-7 planned with 5, C-8 active with 2; assignees alternating Ben and Samuel; dates spread over the last week, C-8 without one (`insert into example_items (reference, asset_id, assignee_id, date, status, points) values …`). Seed an asset without items: `insert into example_assets (name) values ('Empty asset') returning id;`. Open `/apps/acme.example/checklist/<Asset 2 id>` as Ben, at 1440 px and at 390 px.
+
+- [ ] The page "Checklist" shows "Points done", a bar about 7 % full and "2 of 30". A screen reader announces a progress bar at 2 of 30.
+- [ ] "Items" lists C-4 to C-8 with Reference, Points and Assignee, each row starting with an unticked checkbox; assignees show photo or initials and name.
+- [ ] Below, a "Done · 3" button, folded. Pressing it shows C-1 to C-3 with ticked checkboxes; pressing again folds them. Clicking a checkbox changes nothing and sends no mutation; Tab reaches the fold button, Enter opens it.
+- [ ] "Latest items" lists all eight newest date first, the undated item last.
+- [ ] At 390 px, every list reads as rows; Items and Done show a checkbox, the reference, then "Points 8", "Assignee" and the person, wrapping; Latest items shows the reference, then Date and Status. Nothing scrolls sideways (`document.documentElement.scrollWidth` is 390), rows are at least 44 px high, the fold button spans the width, and the bar and "2 of 30" fit. The Items board reads as rows too, and picking a row still opens the item.
+- [ ] At 1440 px, the Items board is the same table as before: Asset, Assignee and Status, a row pick, the pager.
+- [ ] As Samuel, `/apps/acme.example/checklist/<Asset 2 id>` shows Page not found; his Items board shows only his items, as rows at 390 px.
+- [ ] `/apps/acme.example/checklist/<Empty asset id>` shows "0 of 0", an empty bar, "No items to show." and no Done button.
 
 ## Without the example module
 

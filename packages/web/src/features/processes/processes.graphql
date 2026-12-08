@@ -83,9 +83,17 @@ query RecordListRows(
   $recordType: ID!
   $filter: [RecordFieldFilter!]
   $fields: [String!]
+  $order: RecordOrder
   $after: String
 ) {
-  records(recordType: $recordType, filter: $filter, fields: $fields, first: 50, after: $after) {
+  records(
+    recordType: $recordType
+    filter: $filter
+    fields: $fields
+    order: $order
+    first: 50
+    after: $after
+  ) {
     edges {
       node {
         id

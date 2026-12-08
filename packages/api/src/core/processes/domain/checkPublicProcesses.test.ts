@@ -202,6 +202,7 @@ it.for([
   },
   { type: "Button", props: { label: "Edit", requires: { ...selectedJob, access: "update" } } },
   { type: "TaskList", props: {} },
+  { type: "Progress", props: { ...selectedJob, done: "stops", total: "stops" } },
 ])("refuses a public page that reads records through $type", (element) => {
   expect(() => check({ visibility: ["in_app", "public"] }, element)).toThrow(
     refusal(

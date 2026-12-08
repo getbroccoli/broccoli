@@ -132,6 +132,17 @@ export const PAGE_CATALOG: {
                 contains: z.ZodOptional<z.ZodString>;
                 isMe: z.ZodOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>>;
+            order: z.ZodOptional<z.ZodObject<{
+                field: z.ZodString;
+                direction: z.ZodEnum<{
+                    ASC: "ASC";
+                    DESC: "DESC";
+                }>;
+            }, z.core.$strict>>;
+            fold: z.ZodOptional<z.ZodObject<{
+                title: z.ZodString;
+            }, z.core.$strict>>;
+            checkField: z.ZodOptional<z.ZodString>;
             selection: z.ZodOptional<z.ZodObject<{
                 $bindState: z.ZodString;
             }, z.core.$strict>>;
@@ -139,7 +150,24 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["select"];
-        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound.";
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown as a read-only checkbox before each row's columns. On a narrow screen each row shows as a line of its values.";
+    };
+    readonly Progress: {
+        readonly props: z.ZodObject<{
+            done: z.ZodString;
+            total: z.ZodString;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "One record's number field `done` as a share of its number field `total`: a bar under the label of `done`, with `done` of `total` as text. An empty or negative value counts as 0.";
     };
     readonly RecordDetail: {
         readonly props: z.ZodObject<{
