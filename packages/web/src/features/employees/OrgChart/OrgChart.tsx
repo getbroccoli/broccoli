@@ -12,6 +12,7 @@ import {
 
 import { t } from "@/i18n";
 
+import type { DepartmentColour } from "../departmentColour";
 import { OrgChartCanvas } from "./OrgChartCanvas";
 import { OrgChartToolbar } from "./OrgChartToolbar";
 import { branchManagerIds, buildOrgTree, focusOn, initialOpenIds, pressChip } from "./orgChartTree";
@@ -22,6 +23,12 @@ type Props = {
   canManage: boolean;
   /** The table's search, which the chart reads nothing of. */
   tableSearch: string | undefined;
+  /** Every department, in the order the query returned them; empty until they load or when they fail. */
+  departments: readonly { id: string; name: string }[];
+  /** Whether the departments still load, so the filter doesn't name a picked one unavailable yet. */
+  departmentsLoading: boolean;
+  /** Each department's colour, so the chart's chips and filter match the People list. */
+  colourById: ReadonlyMap<string, DepartmentColour>;
   onOpenChange: (open: boolean) => void;
 };
 
@@ -32,7 +39,14 @@ type ChosenView = {
 };
 
 /** People · Org chart: everyone the caller may read, top down and read only, in the People modal. */
-export function OrgChart({ canManage, tableSearch, onOpenChange }: Props) {
+export function OrgChart({
+  canManage,
+  tableSearch,
+  departments,
+  departmentsLoading,
+  colourById,
+  onOpenChange,
+}: Props) {
   const { people, status, retry } = useOrgChartPeople();
   const tree = useMemo(() => buildOrgTree(people), [people]);
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);
@@ -40,6 +54,8 @@ export function OrgChart({ canManage, tableSearch, onOpenChange }: Props) {
     focusId: null,
     chosenOpenIds: null,
   });
+  // The chart's own department filter, separate from the People list's and the focus.
+  const [departmentId, setDepartmentId] = useState<string | undefined>();
   const focusId =
     chosenView.focusId !== null && tree.people.has(chosenView.focusId) ? chosenView.focusId : null;
   const focusedPerson = focusId === null ? undefined : peopleById.get(focusId);
@@ -89,7 +105,7 @@ export function OrgChart({ canManage, tableSearch, onOpenChange }: Props) {
               <div
                 key={card}
                 aria-hidden
-                className="flex h-24 w-[260px] shrink-0 items-start gap-2.5 rounded-xl border border-border bg-card p-3"
+                className="flex h-28 w-[260px] shrink-0 items-start gap-2.5 rounded-xl border border-border bg-card p-3"
               >
                 <Skeleton className="size-9 rounded-full" />
                 <div className="flex flex-1 flex-col gap-2 pt-0.5">
@@ -125,6 +141,11 @@ export function OrgChart({ canManage, tableSearch, onOpenChange }: Props) {
               }
               onFocus={focusPerson}
               onAll={showAll}
+              departments={departments}
+              departmentsLoading={departmentsLoading}
+              colourById={colourById}
+              departmentId={departmentId}
+              onDepartmentChange={setDepartmentId}
               onCollapse={collapse}
               onExpandAll={expandAll}
             />
@@ -139,6 +160,8 @@ export function OrgChart({ canManage, tableSearch, onOpenChange }: Props) {
                 peopleById={peopleById}
                 focusId={focusId}
                 openIds={openIds}
+                departmentId={departmentId}
+                colourById={colourById}
                 onToggle={pressCardChip}
                 onFocus={focusPerson}
                 onFollow={() => onOpenChange(false)}

@@ -83,6 +83,23 @@ export function shownIds(
   return shown;
 }
 
+/** The people a picked department dims: everyone outside it, people without one included. */
+export function dimmedIds(
+  people: readonly { id: string; department: { id: string } | null }[],
+  departmentId: string | undefined,
+): Set<string> {
+  if (departmentId === undefined) {
+    return new Set();
+  }
+  const dimmed = new Set<string>();
+  for (const person of people) {
+    if (person.department?.id !== departmentId) {
+      dimmed.add(person.id);
+    }
+  }
+  return dimmed;
+}
+
 /**
  * The managers of a branch: everyone at or below the person who has direct reports. Without a
  * focus the branch is the whole chart.

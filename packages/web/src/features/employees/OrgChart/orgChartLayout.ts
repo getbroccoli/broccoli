@@ -4,7 +4,7 @@ import dagre, { type EdgeLabel, type GraphLabel, type NodeLabel } from "@dagrejs
 export const CARD_WIDTH = 260;
 
 /** A card's height on the chart, in pixels. */
-export const CARD_HEIGHT = 96;
+export const CARD_HEIGHT = 112;
 
 /** How many cards with no shown reporting line fit on one row. */
 export const ROOT_ROW_SIZE = 4;

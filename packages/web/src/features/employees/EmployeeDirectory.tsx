@@ -213,6 +213,9 @@ export function EmployeeDirectory() {
         <OrgChart
           canManage={isAdmin}
           tableSearch={search.q}
+          departments={departments.data?.departments ?? []}
+          departmentsLoading={departments.loading}
+          colourById={departmentColourById}
           onOpenChange={() => setChartOpenedOn(undefined)}
         />
       )}

@@ -5,8 +5,9 @@ A manual check of opening the org chart from People, its opening level, report c
 ## Setup
 
 1. Start the stack and create the owner with the demo company as in [QA setup](setup.md); "Demo data" then "Explore the demo" signs you in as the demo company's owner, Oliver Bennett.
-2. Open `/people`.
-3. The empty, one-person and manager-free charts each need their own data; their sections say how to get it.
+2. The demo has no departments: in Settings › Departments add "Engineering" and "Sales", then in each person's panel set Priya Shah, Daniel Okafor and Ravi Kumar to Engineering and Charlotte Evans to Sales. Oliver Bennett keeps none.
+3. Open `/people`.
+4. The empty, one-person and manager-free charts each need their own data; their sections say how to get it.
 
 ## Entry and opening level
 
@@ -31,6 +32,17 @@ A manual check of opening the org chart from People, its opening level, report c
 - [ ] With no one focused, Expand all shows the whole company and Collapse leaves only Oliver.
 - [ ] Clicking a card body focuses that person, while its name opens the person and its chip toggles the team, as the sections above describe.
 - [ ] The person panel's Manager picker and Set managers still read "None", not "All".
+
+## Departments
+
+- [ ] On People, note the chip colours of Engineering and Sales. Press Diagram: Priya Shah carries Engineering's chip, in that colour, and Oliver Bennett's card shows none.
+- [ ] Open Priya Shah's team with her report chip: Charlotte Evans carries Sales's chip, and Daniel Okafor and Ravi Kumar carry Engineering's, each in the same colour as on People.
+- [ ] Focus Priya Shah and pick Engineering in the chart's Department filter: Oliver Bennett and Charlotte Evans dim, Priya Shah, Daniel Okafor and Ravi Kumar stay bright, every line stays drawn and Priya Shah stays centred.
+- [ ] The Department filter takes Engineering's colour, as on People.
+- [ ] On Charlotte Evans's dimmed card, the chip stays a label and never opens the person, the card body focuses her and her name opens the panel.
+- [ ] Reopen Diagram, focus Priya Shah and pick Engineering again: Expand all dims the newly shown cards outside Engineering, and choosing All in Focus keeps Engineering picked, dimming everyone outside it in the opening view.
+- [ ] Choosing "All departments" clears the dimming and nothing moves.
+- [ ] Closing and reopening starts at "All departments", and the People list's own Department filter still reads "All departments".
 
 ## Report chips
 
@@ -76,6 +88,7 @@ To fail a page, put a local intercepting proxy in front of `/api/graphql`: answe
 - [ ] As the demo's owner, Diagram is there and the chart opens.
 - [ ] As an employee who is not an admin, Diagram is there, and the chart shows the same people the directory does with the same panel links and no admin-only control.
 - [ ] With the network panel open, focusing sends no request beyond the Focus search itself: choosing a person, Expand all, Collapse and All send none.
+- [ ] With the network panel open, choosing a department and clearing it with "All departments" sends no request.
 - [ ] Settings › Permissions lists no new permission profile or grant for the chart.
 - [ ] Signed out, `/people` redirects to the sign-in page as [Login and the auth gate](login-and-auth-gate.md) shows, and there is no Diagram.
 
@@ -87,3 +100,4 @@ To fail a page, put a local intercepting proxy in front of `/api/graphql`: answe
 - [ ] At 390 px, panning reaches every card of an open team, the zoom controls stay reachable, and following a name opens the panel and closes back to People.
 - [ ] At 390 px, the toolbar wraps without sideways page scroll, the Focus picker's popover fits the screen, and a focused card fits at 100%.
 - [ ] At 390 px, tapping a card focuses that person, Expand all and Collapse still act on the focused branch, All returns to the opening view, and panning still works.
+- [ ] At 390 px, the department chips, the Engineering pick and "All departments" work as at 1440 px: the toolbar wraps without sideways page scroll, the chip fits the card, and the dimming reads on a phone.

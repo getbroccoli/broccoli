@@ -1,7 +1,7 @@
 import type { FragmentType } from "@apollo/client";
 import { useFragment } from "@apollo/client/react";
 import { formatCalendarDate } from "@broccoli/web-sdk/format";
-import { type DataTableColumn, cn } from "@broccoli/web-sdk/ui";
+import type { DataTableColumn } from "@broccoli/web-sdk/ui";
 
 import {
   EmployeeColumns_EmployeeFragmentDoc,
@@ -12,6 +12,7 @@ import { SignInCell } from "@/features/invites";
 import { t } from "@/i18n";
 
 import { CustomFieldPersonName } from "./CustomFieldPersonName";
+import { DepartmentChip } from "./DepartmentChip";
 import { type DepartmentColour } from "./departmentColour";
 import { customRecordFields } from "./EmployeePanel/customFieldDescription";
 import type { PeopleSortKey } from "./employeeListSearch";
@@ -61,14 +62,10 @@ export function employeeColumns(
       className: "min-w-36 max-w-[200px] truncate",
       cell: ({ department }) =>
         department ? (
-          <span
-            className={cn(
-              "inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[11px] font-medium",
-              departmentColourById.get(department.id) ?? UNCOLOURED_DEPARTMENT,
-            )}
-          >
-            {department.name}
-          </span>
+          <DepartmentChip
+            department={department}
+            colour={departmentColourById.get(department.id)}
+          />
         ) : (
           EMPTY_VALUE
         ),
@@ -131,9 +128,6 @@ export function customFieldColumn(
 }
 
 const EMPTY_VALUE = <span className="text-muted-foreground">—</span>;
-
-/** A chip whose department is not in the loaded list yet, such as while departments load. */
-const UNCOLOURED_DEPARTMENT = "bg-muted text-muted-foreground";
 
 /**
  * Reads the table's fragment for the employees a query returned. Undefined while the

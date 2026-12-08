@@ -10,9 +10,10 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { t } from "@/i18n";
 
+import type { DepartmentColour } from "../departmentColour";
 import { OrgChartCard, type OrgChartCardNode } from "./OrgChartCard";
 import { CARD_HEIGHT, CARD_WIDTH, layoutOrgChart, type OrgChartPosition } from "./orgChartLayout";
-import { shownIds as chartShownIds, type OrgTree } from "./orgChartTree";
+import { dimmedIds, shownIds as chartShownIds, type OrgTree } from "./orgChartTree";
 import type { OrgChartPerson } from "./useOrgChartPeople";
 import "@xyflow/react/dist/style.css";
 
@@ -22,6 +23,10 @@ type Props = {
   /** The focused person's id, or null when the whole chart is shown. */
   focusId: string | null;
   openIds: ReadonlySet<string>;
+  /** The department the chart dims everyone outside of; undefined for all of them. */
+  departmentId: string | undefined;
+  /** Each department's colour, so each card's chip matches the People list. */
+  colourById: ReadonlyMap<string, DepartmentColour>;
   onToggle: (id: string) => void;
   onFocus: (id: string) => void;
   onFollow: (id: string) => void;
@@ -44,6 +49,8 @@ export function OrgChartCanvas({
   peopleById,
   focusId,
   openIds,
+  departmentId,
+  colourById,
   onToggle,
   onFocus,
   onFollow,
@@ -52,6 +59,11 @@ export function OrgChartCanvas({
   const positions = useMemo(
     () => layoutOrgChart(shownIds, tree.childIds).positions,
     [shownIds, tree.childIds],
+  );
+  // Dimming is separate from the shown set, so picking a department relays nothing out.
+  const dimmed = useMemo(
+    () => dimmedIds([...peopleById.values()], departmentId),
+    [peopleById, departmentId],
   );
   const graph = useMemo(
     () =>
@@ -62,11 +74,25 @@ export function OrgChartCanvas({
         positions,
         focusId,
         openIds,
+        dimmed,
+        colourById,
         onToggle,
         onFocus,
         onFollow,
       ),
-    [tree, peopleById, shownIds, positions, focusId, openIds, onToggle, onFocus, onFollow],
+    [
+      tree,
+      peopleById,
+      shownIds,
+      positions,
+      focusId,
+      openIds,
+      dimmed,
+      colourById,
+      onToggle,
+      onFocus,
+      onFollow,
+    ],
   );
   const ariaLabels = useMemo(
     () => ({
@@ -146,6 +172,8 @@ function buildGraph(
   positions: ReadonlyMap<string, OrgChartPosition>,
   focusId: string | null,
   openIds: ReadonlySet<string>,
+  dimmed: ReadonlySet<string>,
+  colourById: ReadonlyMap<string, DepartmentColour>,
   onToggle: (id: string) => void,
   onFocus: (id: string) => void,
   onFollow: (id: string) => void,
@@ -166,6 +194,8 @@ function buildGraph(
           reportCount: tree.childIds.get(id)?.length ?? 0,
           open: openIds.has(id),
           focused: id === focusId,
+          dimmed: dimmed.has(id),
+          departmentColour: person.department ? colourById.get(person.department.id) : undefined,
           onToggle: () => onToggle(id),
           onFocus: () => onFocus(id),
           onFollow: () => onFollow(id),

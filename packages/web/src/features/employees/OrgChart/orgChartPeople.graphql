@@ -11,6 +11,10 @@ query OrgChartPeople($first: Int, $after: String) {
           id
           name
         }
+        department {
+          id
+          name
+        }
         avatarUrl
       }
     }
