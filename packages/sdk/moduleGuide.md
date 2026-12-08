@@ -79,7 +79,7 @@ A module declares its options in `create`'s `options`, `ModuleOptionsContributio
 
 ## Pages in the main layout
 
-An app page is a page spec with its own address, shown in the main layout, with an optional menu entry and no process. `create` returns them as `appPages`, `AppPageDeclaration` in `packages/sdk/src/module/appPages.ts`; Broccoli checks them at start and refuses to start on a bad one. The Example module's `packages/module-example/src/app/assetPages.ts` is a whole set.
+An app page is a page spec with its own address, shown in the main layout, with an optional menu entry and no process. `create` returns them as `appPages`, `AppPageDeclaration` in `packages/sdk/src/module/appPages.ts`; Broccoli checks them at start and refuses to start on a bad one. The parking example's `src/parkingPage.ts` is a whole page.
 
 ```json
 {
@@ -157,7 +157,7 @@ Broccoli keeps each change to a record as a history line, and a page shows it wi
 
 ## Demo data
 
-A module with records fills them for a sandbox created from demo data through `parts.demo`. Its `fill` gets the demo company's people, so its screens open with sample rows. The parking example uses these two files; `drizzle/0000_parking.sql` creates the table in `src/parkingSpaces.ts`:
+A module with records fills them for a sandbox created from demo data through `parts.demo`. Its `fill` gets the demo company's people, so its screens open with sample rows. The parking example uses these two files; `drizzle/0000_parking.sql` creates the table in `src/parkingSpaces.ts`, and its record type's port lists the rows:
 
 ```ts
 import { pgTable, sql, text, timestamp, uuid } from "@broccoli/sdk/db";
@@ -451,7 +451,7 @@ The built server entry imports `@broccoli/sdk` and `zod`, and the web entry the 
 
 ## Example: a parking module
 
-A module with one table of parking spaces, one migration, and a web entry with one page that its menu entry opens. Write these files in `packages/module-parking/`.
+A module with one table of parking spaces, its record type and port, one page that its menu entry opens, one migration and demo rows. Write these files in `packages/module-parking/`.
 
 `package.json`; replace each `<version>` with the version `packages/module-time-off/package.json` pins for that package:
 
@@ -470,7 +470,6 @@ A module with one table of parking spaces, one migration, and a web entry with o
   },
   "devDependencies": {
     "@broccoli/web-sdk": "workspace:*",
-    "@tailwindcss/cli": "4.3.3",
     "tsdown": "<version>",
     "typescript": "<version>"
   }
@@ -495,22 +494,163 @@ A module with one table of parking spaces, one migration, and a web entry with o
 }
 ```
 
-`src/parkingSpaces.ts` and `src/demo.ts` are the table and the demo part from "Demo data". `src/index.ts`:
+`src/parkingSpaces.ts` and `src/demo.ts` are the table and the demo part from "Demo data". `src/registrations.ts` adds the module's ids to the SDK's types, with no runtime code:
 
 ```ts
-import { defineModule } from "@broccoli/sdk/module";
+declare module "@broccoli/sdk/records" {
+  interface RecordTypes {
+    /** A parking space; the record id is the space's. */
+    "acme.parking.Space": true;
+  }
+}
+
+declare module "@broccoli/sdk/security" {
+  interface PermissionObjects {
+    /** A parking space; about nobody. */
+    "acme.parking.space": true;
+  }
+}
+
+export {};
+```
+
+`src/parkingRecordType.ts`, its record type and record port:
+
+```ts
+import { parseUuid } from "@broccoli/sdk";
+import { inArray, type Orm } from "@broccoli/sdk/db";
+import {
+  type FieldDescription,
+  listRecords,
+  type PortRecord,
+  type RecordTypeRegistration,
+} from "@broccoli/sdk/records";
+import { isInRecordScope, type PermissionObject } from "@broccoli/sdk/security";
+
+import { parkingSpaces } from "./parkingSpaces";
+
+/** The permission object its grant names, and the record type its page names. */
+export const PARKING_SPACE = "acme.parking.space" satisfies PermissionObject;
+export const PARKING_SPACE_TYPE = "acme.parking.Space";
+
+/** A parking space's row. */
+type Space = typeof parkingSpaces.$inferSelect;
+
+const PARKING_SPACE_FIELDS: FieldDescription[] = [
+  { name: "label", label: "Label", kind: "text", filterable: true, sortable: true },
+];
+
+/** How screens list and read parking spaces: the fields, and each caller's read scope. */
+export function parkingSpaceRecordType(orm: Orm): RecordTypeRegistration {
+  return {
+    graphqlType: "RecordRow",
+    canonicalId: parseUuid,
+    loadRecords: async (ids) =>
+      new Map((await spacesByIds(orm, ids)).map((space) => [space.id, spaceRecord(space)])),
+    subjectsOf: async (ids) =>
+      new Map((await spacesByIds(orm, ids)).map(({ id }) => [id, "public"])),
+    permissions: { object: PARKING_SPACE, editableFields: [] },
+    port: {
+      label: "Parking space",
+      labelPlural: "Parking spaces",
+      title: "label",
+      fields: PARKING_SPACE_FIELDS,
+      list: (ctx, args) =>
+        listRecords(ctx, args, {
+          db: orm,
+          table: parkingSpaces,
+          id: parkingSpaces.id,
+          title: parkingSpaces.label,
+          scope: { object: PARKING_SPACE },
+          fields: PARKING_SPACE_FIELDS,
+          columns: { label: parkingSpaces.label },
+          toRecord: spaceRecord,
+        }),
+      read: async (ctx, ids) => {
+        if (!isInRecordScope(await ctx.recordScope(PARKING_SPACE, "read"), "public")) {
+          return new Map();
+        }
+        return new Map(
+          (await spacesByIds(orm, ids)).map((space) => [space.id, spaceRecord(space)]),
+        );
+      },
+    },
+  };
+}
+
+function spaceRecord(space: Space): PortRecord {
+  return { id: space.id, title: space.label, values: { label: space.label } };
+}
+
+async function spacesByIds(orm: Orm, ids: readonly string[]): Promise<Space[]> {
+  const canonical = ids.flatMap((id) => parseUuid(id) ?? []);
+  if (canonical.length === 0) return [];
+  return orm.select().from(parkingSpaces).where(inArray(parkingSpaces.id, canonical));
+}
+```
+
+`src/parkingPage.ts`, the page in the main layout; its `RecordList` reads the record type's port, so the demo rows show:
+
+```ts
+import type { AppPageDeclaration } from "@broccoli/sdk/module";
+
+import { PARKING_SPACE_TYPE } from "./parkingRecordType";
+
+/** The parking spaces, opened from the app menu. */
+export const parkingPage = {
+  path: "/parking",
+  frame: "app",
+  menu: { label: "Parking", position: 30 },
+  catalog: "^0.1.7",
+  spec: {
+    root: "page",
+    elements: {
+      page: { type: "Page", props: { title: "Parking" }, children: ["spaces"] },
+      spaces: {
+        type: "RecordList",
+        props: { recordType: PARKING_SPACE_TYPE, columns: ["label"] },
+      },
+    },
+  },
+} satisfies AppPageDeclaration;
+```
+
+`src/index.ts`:
+
+```ts
+import { defineModule, type ModuleDependencies } from "@broccoli/sdk/module";
+import type { ModuleGrant } from "@broccoli/sdk/security";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
 import { parkingDemo } from "./demo";
 import { parkingMigrations } from "./migrations";
+import { parkingPage } from "./parkingPage";
+import { PARKING_SPACE, PARKING_SPACE_TYPE, parkingSpaceRecordType } from "./parkingRecordType";
 
-/** Parking spaces, in the module's own table, and the demo company's sample rows. */
+/** Everyone reads the spaces; admins and the owner change them through their automatic grants. */
+const parkingGrants = [
+  {
+    profile: "EMPLOYEE",
+    key: "acme.parking.space.read.all",
+    object: PARKING_SPACE,
+    actions: ["read"],
+    scope: "all",
+  },
+] satisfies readonly ModuleGrant[];
+
+/** Parking's records, its page, the demo company's rows and its migration. */
 export const parkingModule = defineModule({
   id: manifest.id,
   version: manifest.version,
   sdkRange: manifest.sdk,
   dependsOn: manifest.dependsOn,
-  create: () => ({ name: manifest.id, parts: { demo: parkingDemo } }),
+  create: ({ orm }: Pick<ModuleDependencies, "orm">) => ({
+    name: manifest.id,
+    recordTypes: { [PARKING_SPACE_TYPE]: parkingSpaceRecordType(orm) },
+    grants: parkingGrants,
+    appPages: [parkingPage],
+    parts: { demo: parkingDemo },
+  }),
 });
 
 export default { definition: parkingModule, migrations: parkingMigrations };
@@ -548,52 +688,15 @@ CREATE TABLE "parking_spaces" (
 }
 ```
 
-`web/index.ts`:
+`web/index.ts`, the web entry the package needs; the app draws its page from the server spec, so the entry adds nothing:
 
 ```ts
 import { defineWebModule } from "@broccoli/web-sdk/module";
-import { lazyRouteComponent } from "@broccoli/web-sdk/router";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
 
-/** Parking's web entry: its page, opened from the app menu. */
-export default defineWebModule({
-  id: manifest.id,
-  webSdkRange: manifest.webSdk,
-  parts: { appMenu: [{ to: "/parking", label: "Parking" }] },
-  pages: [
-    {
-      frame: "app",
-      path: "/parking",
-      component: lazyRouteComponent(() => import("./ParkingPage"), "ParkingPage"),
-    },
-  ],
-});
-```
-
-`web/ParkingPage.tsx`:
-
-```tsx
-/** The parking page. */
-export function ParkingPage() {
-  return (
-    <h1
-      tabIndex={-1}
-      className="acmeparking:text-[26px] acmeparking:font-semibold acmeparking:decoration-dotted acmeparking:outline-none"
-    >
-      Parking
-    </h1>
-  );
-}
-```
-
-`web/styles.css`, the module stylesheet's source:
-
-```css
-@import "tailwindcss/theme.css" theme(reference inline) prefix(acmeparking);
-@import "@broccoli/web-sdk/styles.css" reference;
-@import "tailwindcss/utilities.css" layer(utilities) source(none);
-@source "./";
+/** The package's web entry; every screen is an app page. */
+export default defineWebModule({ id: manifest.id, webSdkRange: manifest.webSdk, parts: {} });
 ```
 
 `web/tsconfig.json`:
@@ -654,7 +757,6 @@ stage=dist/package
 archive="$PWD/dist/broccoli-module.tgz"
 rm -rf "$stage" "$archive" "$archive.part"
 pnpm exec tsdown >&2
-pnpm exec tailwindcss -i web/styles.css -o "$stage/web/styles.css" --minify >&2
 mkdir -p "$stage/drizzle/meta"
 cp broccoli-module.json "$stage/"
 cp drizzle/meta/_journal.json "$stage/drizzle/meta/"
@@ -682,10 +784,9 @@ Then, from the checkout's root:
 
 ## Check the package
 
-- `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `web/styles.css`, the page's chunk `web/ParkingPage-<hash>.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
+- `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz broccoli-module.json` shows the manifest.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@broccoli/sdk/…`, `@broccoli/web-sdk/…` and any `zod` by name instead of containing them; the web files import nothing else by name but the libraries the app shares.
-- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz web/styles.css` shows `.acmeparking\:decoration-dotted`, every other class selector also starts with `.acmeparking\:`, and there is no `:root`, `html` or `body` rule; a rule for every element (`*`) appears only inside `@layer properties` and sets only `--tw-…` properties.
 - `sha256sum packages/module-parking/dist/broccoli-module.tgz` (or `shasum -a 256`) prints the digest the build printed; building again prints the same line.
 
 Broccoli given this package at start first checks its bytes against its digest, then its archive, manifest and server entry, and refuses one that breaks the rules of this guide: "Module package `<id>` `<version>` (`<digest>`) was refused: <reason>." Among them, a manifest whose `web` is not a `.js` file under `web/` is invalid, and a `webSdk` range without this Broccoli's web SDK is refused with "its web SDK range doesn't include this server's web SDK `{{webSdkVersion}}`".
