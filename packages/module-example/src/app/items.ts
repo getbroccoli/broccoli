@@ -106,7 +106,7 @@ const PICKED_ITEM = {
 export const itemPage: PageDeclaration = {
   id: "item",
   title: "Item",
-  catalog: "^0.1.5",
+  catalog: "^0.1.6",
   spec: {
     root: "page",
     elements: {
@@ -165,7 +165,7 @@ export const notesPage = itemEditPage({
   title: "Edit notes",
   field: "notes",
   statePath: "/notes",
-  catalog: "^0.1.5",
+  catalog: "^0.1.6",
 });
 
 /** A page that edits one field of the picked item in a form: Save stores it, Back leaves it as it was. */
