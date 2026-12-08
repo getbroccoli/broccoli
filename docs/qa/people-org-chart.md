@@ -105,6 +105,189 @@ To fail a page, put a local intercepting proxy in front of `/api/graphql`: answe
 - [ ] Settings › Permissions lists no new permission profile or grant for the chart.
 - [ ] Signed out, `/people` redirects to the sign-in page as [Login and the auth gate](login-and-auth-gate.md) shows, and there is no Diagram.
 
+## 1,000 people
+
+A fresh company of 1,000 employees in four shapes, checked at 1440 × 900 and on a phone.
+
+### Setup
+
+Start a database without an owner (`pnpm dev --drop-db`) and follow [QA setup](setup.md): name the company, choose "Fresh company", and create the owner with `owner@example.com`, password `correct-horse-battery`, first name Avery and last name Abbott. Open `/people` at 1440 × 900 with the devtools console on that tab.
+
+### Generator
+
+Paste this in the console as the owner:
+
+```js
+window.shape = async (name) => {
+  const post = async (query) => {
+    const res = await fetch("/api/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+    const body = await res.json();
+    if (body.errors) throw new Error(JSON.stringify(body.errors));
+    return body.data;
+  };
+  const check = (label, payload) => {
+    if (!payload.error) return;
+    console.error(label, payload.error);
+    throw new Error(`${label}: ${payload.error.message}`);
+  };
+  const read = async () =>
+    (await post("{ employees(first: 1000) { edges { node { id email } } } }")).employees.edges.map(
+      (edge) => edge.node,
+    );
+  const people = await read();
+  const id = { 0: people.find((p) => p.email === "owner@example.com")?.id };
+  people.forEach((p) => {
+    const n = /^perf\.(\d{4})@example\.com$/.exec(p.email);
+    if (n) id[+n[1]] = p.id;
+  });
+  if (!id[0]) throw new Error("No owner@example.com; sign in as the owner");
+
+  const first =
+    "Alex Sam Jordan Taylor Morgan Casey Riley Jamie Avery Quinn Rowan Skyler Charlie Dakota Emerson Finley Harper Indigo Jules Kai Lennon Marlowe Noel Oakley Parker Reese Sage Toby Blake Drew Ellis Frankie".split(
+      " ",
+    );
+  const last =
+    "Adams Baker Clark Davis Evans Fisher Grant Hughes Irwin Jones Kelly Lewis Miller Nelson Owens Price Reed Smith Turner Ward Young Allen Brooks Cooper Dixon Edwards Foster Green Hall Ivory James King".split(
+      " ",
+    );
+  const titles = [
+    "Designer",
+    "Engineer",
+    "Analyst",
+    "Manager",
+    "Coordinator",
+    "Recruiter",
+    "Accountant",
+    "Support Agent",
+  ];
+  const missing = [];
+  for (let i = 1; i < 1000; i++) if (!id[i]) missing.push(i);
+  let created = 0;
+  let next = 0;
+  const create = async () => {
+    while (next < missing.length) {
+      const i = missing[next++];
+      const email = `perf.${String(i).padStart(4, "0")}@example.com`;
+      const data = await post(
+        `mutation { employees { create(input: { firstName: "${first[i % 32]}", lastName: "${last[Math.floor(i / 32)]}", email: "${email}", jobTitle: "${titles[i % 8]}" }) { employee { id } error { ... on Error { message } } } } }`,
+      );
+      check(`create ${email}`, data.employees.create);
+      created++;
+      if (created % 100 === 0) console.log(`created ${created}`);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, create));
+  console.log(created ? `created ${created}` : "created 0");
+
+  const map = {};
+  (await read()).forEach((p) => {
+    const n = /^perf\.(\d{4})@example\.com$/.exec(p.email);
+    if (p.email === "owner@example.com") map[0] = p.id;
+    else if (n) map[+n[1]] = p.id;
+  });
+  if (Object.keys(map).length < 1000) throw new Error("Expected 1,000 people");
+
+  const manager = new Array(1000).fill(null);
+  if (name === "flat") {
+    for (let i = 1; i < 1000; i++) manager[i] = 0;
+  } else if (name === "balanced") {
+    for (let i = 1; i < 1000; i++) manager[i] = Math.floor((i - 1) / 10);
+  } else if (name === "mixed") {
+    for (let i = 1; i <= 8; i++) manager[i] = 0;
+    for (let i = 9; i <= 208; i++) manager[i] = 1;
+    manager[209] = 2;
+    for (let i = 210; i <= 228; i++) manager[i] = i - 1;
+    const queue = [3, 4, 5, 6, 7, 8];
+    for (let i = 249; i < 1000;) {
+      const parent = queue.shift();
+      for (let k = 0; k < 6 && i < 1000; k++, i++) {
+        manager[i] = parent;
+        queue.push(i);
+      }
+    }
+  } else if (name !== "manager-free") {
+    throw new Error(`Unknown shape "${name}"`);
+  }
+
+  const set = async (label, employeeIds, managerId) => {
+    const data = await post(
+      `mutation { employees { setManagers(input: { employeeIds: ${JSON.stringify(employeeIds)}, managerId: ${managerId === null ? "null" : `"${managerId}"`} }) { error { ... on Error { message } } } } }`,
+    );
+    check(label, data.employees.setManagers);
+  };
+  await set(
+    `${name}: clear`,
+    Array.from({ length: 1000 }, (_, i) => map[i]),
+    null,
+  );
+
+  const groups = {};
+  for (let i = 1; i < 1000; i++) {
+    if (manager[i] === null) continue;
+    (groups[manager[i]] ||= []).push(map[i]);
+  }
+  for (const [m, list] of Object.entries(groups)) {
+    await set(`${name}: manager ${m}`, list, map[+m]);
+  }
+  console.log(`${name}: ${created} created, ${Object.keys(groups).length} managers`);
+  return { shape: name, created, managers: Object.keys(groups).length };
+};
+```
+
+`await shape("balanced")` creates the 999 employees on the first call; later calls skip them and only apply the shape. The shapes are `"balanced"`, `"flat"`, `"mixed"` and `"manager-free"`. Every payload's error is logged; a non-null one stops the snippet, so fix it before measuring.
+
+### Recorder
+
+Reload, then paste this in the console:
+
+```js
+(() => {
+  const events = [];
+  const frames = [];
+  new PerformanceObserver((list) =>
+    list.getEntries().forEach((e) => events.push(e.duration)),
+  ).observe({
+    type: "event",
+    durationThreshold: 16,
+  });
+  new PerformanceObserver((list) =>
+    list.getEntries().forEach((e) => frames.push(e.duration)),
+  ).observe({
+    type: "long-animation-frame",
+  });
+  window.worst = () => {
+    const worst = {
+      event: Math.round(Math.max(0, ...events)),
+      frame: Math.round(Math.max(0, ...frames)),
+    };
+    events.length = 0;
+    frames.length = 0;
+    return worst;
+  };
+})();
+```
+
+`worst()` returns the worst event duration and long frame since the last read, in ms, and clears them. Call it after each step below. Run this in Chrome, which records `long-animation-frame`.
+
+A click or key answers when its event duration and every long frame until the chart settles stay under about 200 ms. A drag pan or wheel zoom answers when no long frame over 200 ms lands during the gesture. Loading is recorded, not gated: the `OrgChartPeople` request and the first cards.
+
+### Checks
+
+For each shape: paste the generator, run `await shape("<name>")`, reload, paste the recorder, press Diagram, and do the checks below. The first shape call logs 999 creates; the others log 0. `managers` reads 100 for balanced, 1 for flat, 148 for mixed and 0 for manager-free.
+
+- [ ] Every payload's error is null, and the counts match the line above.
+- [ ] Record the `OrgChartPeople` time and the time to the first cards (loading, not gated).
+- [ ] With no one focused, Expand all shows 1,000 cards. Flat shows one team of 999 under the owner. Manager-free opens with 1,000 cards and the hint, and Expand all changes nothing.
+- [ ] Expand all, then Collapse, then open and close a report chip: `worst()` is under 200 ms for the event and the frame.
+- [ ] Drag to pan across the widest row; wheel to zoom in and out; the zoom buttons and fit: `worst()` has no frame over 200 ms.
+- [ ] Focus: type a generated name; `worst()` is under 200 ms, the `EmployeeOptions` request is under 200 ms in the network panel, and picking the employee shows the focused chart with its event under 200 ms. Then All.
+- [ ] Close with ×: `worst()` is under 200 ms.
+- [ ] At 390 × 844 with touch emulation and 4× CPU slowdown in Chrome's Performance panel, repeat these checks by tap and drag; record "throttled" or "unthrottled".
+
 ## Desktop and 390 px
 
 - [ ] At 1440 × 900, the chart is still a centred modal 90vw wide and 96vh tall.
@@ -116,3 +299,4 @@ To fail a page, put a local intercepting proxy in front of `/api/graphql`: answe
 - [ ] At 390 px, the toolbar wraps without sideways page scroll, the Focus picker's popover fits the screen, and a focused card fits at 100%.
 - [ ] At 390 px, tapping a card focuses that person, Expand all and Collapse still act on the focused branch, All returns to the opening view, and panning still works.
 - [ ] At 390 px, the department chips, the Engineering pick and "All departments" work as at 1440 px: the toolbar wraps without sideways page scroll, the chip fits the card, and the dimming reads on a phone.
+- [ ] Run the 1,000 people section at both sizes: 1440 × 900 and 390 × 844.
