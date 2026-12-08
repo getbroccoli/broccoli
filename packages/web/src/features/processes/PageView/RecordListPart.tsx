@@ -8,8 +8,9 @@ import { useState } from "react";
 import { RecordListRowsDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { FieldValue, type ListField } from "./FieldValue";
+import { FieldValue } from "./FieldValue";
 import { foldTitleOf } from "./foldTitleOf";
+import type { ListField } from "./listField";
 import { PickButton } from "./PickButton";
 import { type ListRow, RecordListRows } from "./RecordListRows";
 import { RowCheck } from "./RowCheck";

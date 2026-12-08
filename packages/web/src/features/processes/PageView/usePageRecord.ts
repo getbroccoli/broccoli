@@ -2,12 +2,18 @@ import { useQuery } from "@apollo/client/react";
 
 import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 
-import type { ListField } from "./FieldValue";
+import type { ListField, ListRecordType } from "./listField";
 import { type LinkedLabels, useLinkedLabels } from "./useLinkedLabels";
 
 /** One record's fields as the viewer may read them, or why they cannot show. */
 export type PageRecord =
-  | { status: "ready"; fields: ListField[]; values: Record<string, unknown>; labels: LinkedLabels }
+  | {
+      status: "ready";
+      type: ListRecordType;
+      fields: ListField[];
+      values: Record<string, unknown>;
+      labels: LinkedLabels;
+    }
   | { status: "loading" | "refused" | "missing" }
   | { status: "failed"; retry: () => void };
 
@@ -40,11 +46,13 @@ export function usePageRecord(
   if (!types.data) return { status: "loading" };
   if (!type) return { status: "refused" };
   if (!recordId)
-    return blankWithoutId ? { status: "ready", fields, values: {}, labels } : { status: "missing" };
+    return blankWithoutId
+      ? { status: "ready", type, fields, values: {}, labels }
+      : { status: "missing" };
   if (records.error && !records.data) {
     return { status: "failed", retry: () => void records.refetch() };
   }
   if (!records.data) return { status: "loading" };
   if (!values) return { status: "missing" };
-  return { status: "ready", fields, values, labels };
+  return { status: "ready", type, fields, values, labels };
 }

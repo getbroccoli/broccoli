@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 
 import { RecordListPeopleDocument, type RecordListPeopleQuery } from "@/__generated__/graphql";
 
-import type { ListField } from "./FieldValue";
+import type { ListField } from "./listField";
 
 /** What a list shows for the ids it holds: people's names, and the ids each link column holds. */
 export interface LinkedLabels {

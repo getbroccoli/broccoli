@@ -208,6 +208,7 @@ it("reports invalid props when the issue has no path", () => {
 });
 
 it.for([
+  { type: "History", props: { recordType: "acme.fleet.Job", recordId: "J-1" } },
   { type: "Text", props: { text: "Jobs" } },
   { type: "RecordList", props: { recordType: "acme.fleet.Job", columns: ["truck"] } },
 ])("rejects children on $type", (leaf) => {

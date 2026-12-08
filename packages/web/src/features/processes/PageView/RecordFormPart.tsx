@@ -7,7 +7,7 @@ import { MAX_MARKDOWN_LENGTH } from "@broccoli/web-sdk/pages";
 import { EmployeeSearch, type PersonOption, personName } from "@/features/employees";
 import { t } from "@/i18n";
 
-import type { ListField } from "./FieldValue";
+import type { ListField } from "./listField";
 import { idOf } from "./idOf";
 import { RecordUnavailable } from "./RecordUnavailable";
 import { usePageRecord } from "./usePageRecord";

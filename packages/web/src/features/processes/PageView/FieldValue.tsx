@@ -1,14 +1,8 @@
-import { formatCalendarDate } from "@broccoli/web-sdk/format";
 import { Avatar } from "@broccoli/web-sdk/people";
 
-import type { RecordListTypeQuery } from "@/__generated__/graphql";
-import { t } from "@/i18n";
-
 import { LinkedTitle } from "./LinkedTitle";
+import { type ListField, textValueOf } from "./listField";
 import type { LinkedLabels } from "./useLinkedLabels";
-
-/** A field of a record type as a list shows it. */
-export type ListField = RecordListTypeQuery["recordTypes"][number]["fields"][number];
 
 type Props = { field: ListField; value: unknown; labels: LinkedLabels };
 
@@ -42,15 +36,13 @@ export function FieldValue({ field, value, labels }: Props) {
           <LinkedTitle recordType={field.to} ids={labels.linkIds.get(field.name) ?? [id]} id={id} />
         )
       );
-    case "CHOICE":
-      return field.options.find((option) => option.id === id)?.label ?? id;
     case "DATE":
-      return <span className="tabular-nums">{formatCalendarDate(id)}</span>;
+      return <span className="tabular-nums">{textValueOf(field, id)}</span>;
+    case "CHOICE":
     case "BOOLEAN":
-      return value === true ? t("processes.list.yes") : t("processes.list.no");
     case "NUMBER":
     case "TEXT":
     case "MARKDOWN":
-      return id;
+      return textValueOf(field, id);
   }
 }

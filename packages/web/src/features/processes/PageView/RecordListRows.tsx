@@ -1,7 +1,8 @@
 import { cn, type DataTablePager, TablePager, TableSkeleton } from "@broccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
-import { FieldValue, type ListField } from "./FieldValue";
+import { FieldValue } from "./FieldValue";
+import type { ListField } from "./listField";
 import { PickButton } from "./PickButton";
 import type { LinkedLabels } from "./useLinkedLabels";
 

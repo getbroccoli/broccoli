@@ -169,7 +169,7 @@ const itemPage: AppPageDeclaration = {
         type: "Page",
         props: { title: { $state: "/route/item/title" }, subtitle: "Item" },
         slots: { side: ["detail"] },
-        children: [],
+        children: ["history"],
       },
       detail: {
         type: "RecordDetail",
@@ -177,6 +177,14 @@ const itemPage: AppPageDeclaration = {
           recordType: "acme.example.Item",
           recordId: { $state: "/route/item/id" },
           fields: ["date", "status", "assignee"],
+        },
+        children: [],
+      },
+      history: {
+        type: "History",
+        props: {
+          recordType: "acme.example.Item",
+          recordId: { $state: "/route/item/id" },
         },
         children: [],
       },

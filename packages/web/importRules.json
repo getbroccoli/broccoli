@@ -197,6 +197,7 @@
     "src/features/processes": [
       "src/__generated__",
       "src/features/employees",
+      "src/features/records",
       "src/i18n",
       "src/lib/postJson",
       "src/shell"

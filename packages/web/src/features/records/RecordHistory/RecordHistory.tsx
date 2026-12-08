@@ -19,6 +19,8 @@ type Props = {
   tagOf?: (line: HistoryLine) => string | null;
   /** False where a tab already names the history. */
   titled?: boolean;
+  /** True to read the history anew when the record's page opens, as after a page action. */
+  freshOnOpen?: boolean;
 };
 
 /**
@@ -32,13 +34,14 @@ export function RecordHistory({
   filter,
   tagOf,
   titled = true,
+  freshOnOpen = false,
 }: Props) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderFailed, setOlderFailed] = useState(false);
   const { data, error, refetch, fetchMore } = useQuery(RecordHistoryDocument, {
     variables: { recordType, recordId, first: HISTORY_PAGE_SIZE, ...filter },
-    // A save adds its line only to the unfiltered history; a filtered one reloads when shown.
-    fetchPolicy: filter ? "cache-and-network" : "cache-first",
+    // A save adds its line only to the unfiltered history; a filtered one, or a page's, reads anew.
+    fetchPolicy: filter || freshOnOpen ? "cache-and-network" : "cache-first",
   });
   const history = data?.recordHistory;
 

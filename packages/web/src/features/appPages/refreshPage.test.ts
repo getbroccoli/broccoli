@@ -2,11 +2,15 @@ import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
 import { of } from "rxjs";
 import { expect, it, vi } from "vitest";
 
-import { PageRecordDocument, RecordListRowsDocument } from "@/__generated__/graphql";
+import {
+  PageRecordDocument,
+  RecordHistoryDocument,
+  RecordListRowsDocument,
+} from "@/__generated__/graphql";
 
 import { refreshPage } from "./refreshPage";
 
-it("reloads the page and fetches its record lists and records again, skipped ones aside", async () => {
+it("reloads the page and fetches its record lists, records and history again, skipped ones aside", async () => {
   const sent: string[] = [];
   const link = new ApolloLink((operation) => {
     sent.push(operation.operationName ?? "");
@@ -16,6 +20,7 @@ it("reloads the page and fetches its record lists and records again, skipped one
       data: {
         records: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
         recordsByIds: [],
+        recordHistory: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
       },
     });
   });
@@ -30,19 +35,35 @@ it("reloads the page and fetches its record lists and records again, skipped one
     variables: { recordType: "acme.example.Asset", ids: ["A-1"] },
     fetchPolicy: "network-only",
   });
+  const history = apolloClient.watchQuery({
+    query: RecordHistoryDocument,
+    variables: { recordType: "acme.example.Asset", recordId: "A-1" },
+    fetchPolicy: "network-only",
+  });
   // A button that checks no record leaves its query skipped, with placeholder variables.
   const skipped = apolloClient.watchQuery({
     query: PageRecordDocument,
     variables: { recordType: "", ids: [] },
     fetchPolicy: "standby",
   });
-  const subscriptions = [rows, record, skipped].map((query) => query.subscribe(() => undefined));
-  await vi.waitFor(() => expect(sent.toSorted()).toEqual(["PageRecord", "RecordListRows"]));
+  const subscriptions = [rows, record, history, skipped].map((query) =>
+    query.subscribe(() => undefined),
+  );
+  await vi.waitFor(() =>
+    expect(sent.toSorted()).toEqual(["PageRecord", "RecordHistory", "RecordListRows"]),
+  );
   const router = { invalidate: vi.fn(() => Promise.resolve()) };
 
   await refreshPage(router, apolloClient);
 
   expect(router.invalidate).toHaveBeenCalledOnce();
-  expect(sent.toSorted()).toEqual(["PageRecord", "PageRecord", "RecordListRows", "RecordListRows"]);
+  expect(sent.toSorted()).toEqual([
+    "PageRecord",
+    "PageRecord",
+    "RecordHistory",
+    "RecordHistory",
+    "RecordListRows",
+    "RecordListRows",
+  ]);
   for (const subscription of subscriptions) subscription.unsubscribe();
 });
