@@ -267,3 +267,23 @@ it("refuses History for a record type its module does not reach", () => {
     "Module acme.fleet: page /jobs element list names record type acme.garage.Car, which has no record port in the module or a module it depends on.",
   );
 });
+
+function jobForm(field: string) {
+  return withElement(job, "rename", {
+    type: "RecordForm",
+    props: {
+      recordType: "acme.fleet.Job",
+      recordId: { $state: "/route/job/id" },
+      fields: [field],
+      state: { $bindState: "/edit" },
+    },
+  });
+}
+
+it.each(["driver", "loaded", "status", "stops"])("accepts %s in an app page form", (field) => {
+  expect(refusal(fleetPages([jobForm(field)]))).toBeNull();
+});
+
+it.each(["date", "truck"])("refuses %s in an app page form", (field) => {
+  expect(refusal(fleetPages([jobForm(field)]))).toContain(`field ${field}`);
+});

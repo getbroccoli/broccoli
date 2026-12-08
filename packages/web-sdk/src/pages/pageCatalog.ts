@@ -101,14 +101,15 @@ export const PAGE_CATALOG = {
           .strict()
           .optional(),
         checkField: z.string().min(1).optional(),
+        checkState: stateBindingSchema.optional(),
         selection: stateBindingSchema.optional(),
         selectionField: z.string().min(1).optional(),
       })
       .strict(),
     takesChildren: false,
-    events: ["select"],
+    events: ["select", "check"],
     description:
-      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown as a read-only checkbox before each row's columns. On a narrow screen each row shows as a line of its values.",
+      "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound. `order` sorts the rows by one sortable field, empty values last. `fold` shows the list folded under its `title` and its first page's row count, with a + when more pages follow, opening on a press; a folded list with no rows shows nothing. `checkField` names a boolean field shown before each row's columns: a read-only checkbox, or an editable one when the list has a `checkState` path, whose tick writes `{ id, value }` there and then runs `on.check`'s action when bound. On a narrow screen each row shows as a line of its values.",
   },
   Progress: {
     props: z
@@ -154,9 +155,9 @@ export const PAGE_CATALOG = {
       })
       .strict(),
     takesChildren: false,
-    events: [],
+    events: ["change"],
     description:
-      "Inputs for a record type's person and Markdown `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.",
+      "Inputs for a record type's person and Markdown `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field.",
   },
   InputForm: {
     props: inputFormPropsSchema,

@@ -141,6 +141,8 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
   if (parsedRepeat?.success === false) return "repeats over something other than a state path.";
   const bindings = parseBindings(type, on ?? {}, kind);
   if (typeof bindings === "string") return bindings;
+  const pairProblem = formOrCheckProblem(type, parsedProps.data, bindings);
+  if (pairProblem) return pairProblem;
   const parsed = {
     type,
     props: parsedProps.data,
@@ -193,11 +195,30 @@ function parseBindings(
   return bindings;
 }
 
-/** The state paths an element writes: its list selection, its form's state, its dialog's state and its state actions' paths. */
+/** Why a saving form or a checked list is refused: a saving form holds one field, and a check names its field. */
+function formOrCheckProblem(
+  type: PageComponent,
+  props: unknown,
+  bindings: Record<string, PageActionBinding>,
+): string | null {
+  if (type === "RecordForm") {
+    const { fields } = props as PagePropsOf<"RecordForm">;
+    return bindings.change && fields.length > 1
+      ? "saves each change, so it holds one field."
+      : null;
+  }
+  if (type !== "RecordList") return null;
+  const { checkField, checkState } = props as PagePropsOf<"RecordList">;
+  if (checkField) return null;
+  if (checkState) return "writes checkState, which needs a checkField.";
+  return bindings.check ? "handles event check, which needs a checkField." : null;
+}
+
+/** The state paths an element writes: its list selection and check, its form's state, its dialog's state and its state actions' paths. */
 function writtenPaths(element: PageElement): string[] {
   const bound =
     element.type === "RecordList"
-      ? [element.props.selection?.$bindState]
+      ? [element.props.selection?.$bindState, element.props.checkState?.$bindState]
       : element.type === "RecordForm" || element.type === "InputForm"
         ? [element.props.state.$bindState]
         : element.type === "Dialog"
