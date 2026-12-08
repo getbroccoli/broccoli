@@ -109,13 +109,14 @@ export async function waitForRun(live: SandboxLive, runId: string, state: "READY
 }
 
 /**
- * A port nothing listens on, from below the kernel's ephemeral ports, so no outbound connection or
- * `listen(0)` takes it before the caller's server binds it; another worker rarely picks the same one.
+ * A port nothing listens on, below the default ephemeral ports, so an outbound connection or
+ * `listen(0)` doesn't take it before the caller's server binds it; another worker rarely picks it too.
  */
 export async function freePort() {
   for (let attempt = 0; attempt < 100; attempt++) {
     const port = randomInt(FIRST_FREE_PORT, FIRST_EPHEMERAL_PORT);
-    if (!handedOutPorts.has(port) && (await canListen(port))) {
+    // Checked after the probe, which a concurrent call may have overtaken.
+    if ((await canListen(port)) && !handedOutPorts.has(port)) {
       handedOutPorts.add(port);
       return port;
     }
@@ -152,14 +153,14 @@ export async function demoPerson(
   return { id: person!.id, query };
 }
 
-/** Linux's ephemeral ports start here; macOS's start higher, at 49152. */
+/** Where Linux's default ephemeral ports start; macOS's start higher, at 49152. */
 const FIRST_EPHEMERAL_PORT = 32_768;
 /** The lowest port handed out, clear of the fixed ports of common development services. */
 const FIRST_FREE_PORT = 20_000;
 /** Ports this worker already gave out, which a test may not have bound yet. */
 const handedOutPorts = new Set<number>();
 
-/** Probes every interface, as the slot and child servers bind it. */
+/** Probes every interface, which also covers a server bound to loopback only. */
 async function canListen(port: number) {
   const server = createServer();
   const listening = await new Promise<boolean>((resolve) =>
