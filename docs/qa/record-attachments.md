@@ -80,6 +80,14 @@ cp diagram.png scan.pdf
 - [ ] Samuel's copied URL now answers 404.
 - [ ] `recordHistory` for I-1 has one more line: `attachments` from `plan.pdf` to null, author Ana.
 
+## An attachment image in Markdown, as Ana
+
+- [ ] Opening I-1's Item page sends one `RecordAttachments` request, shared by its Notes and Attachments sections.
+- [ ] On I-1's Item page, **Add file** `diagram.png`, then copy its id from the download link's path, `/api/record-attachments/<id>`.
+- [ ] Set I-1's notes in the Compose database to `![diagram](attachment:<id>)` with that id, as [manual processes](manual-processes.md#notes-in-markdown-as-ben) seeds notes, and reload I-1: the Notes section shows the picture.
+- [ ] Change the reference to an external image, `![pixel](https://example.com/p.png)`, and reload: "pixel" shows as a link, not a picture, and devtools has no request to `example.com`.
+- [ ] Put the attachment reference back, then **Delete** `diagram.png` under Attachments: the picture leaves the Notes section without reloading the page, as both read one shared query.
+
 ## The agent attaches a file, as Ana
 
 - [ ] Connect an agent with write access as Ana, as [connect your agent](connect-your-agent.md) does.

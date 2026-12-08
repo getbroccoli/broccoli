@@ -11,7 +11,7 @@ A manual check that the test-only example module builds into one package file, a
 ## Inspect the archive
 
 - [ ] `tar -tzf packages/module-example/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with no wrapper folder.
-- [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.example`, version `0.1.0`, `sdk` `^0.1.1`, `webSdk` `^0.1.7`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
+- [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz broccoli-module.json` shows id `acme.example`, version `0.1.0`, `sdk` `^0.1.2`, `webSdk` `^0.1.7`, an empty `dependsOn`, and the entries `server/index.mjs` and `web/index.js`.
 - [ ] `server/index.mjs` is JavaScript that imports `@broccoli/sdk/…` and `zod` by name, and `web/index.js` and its chunk `web/ExamplePage-<hash>.js` are JavaScript that import only `react/jsx-runtime`, `@apollo/client` and `@broccoli/web-sdk/…` by name, instead of containing them.
 - [ ] `tar -xzOf packages/module-example/dist/broccoli-module.tgz web/styles.css` holds `.acmeexample\:decoration-wavy`, every other class selector starts with `.acmeexample\:`, and there is no `:root`, `html` or `body` rule; a `*` rule appears only inside `@layer properties` and sets only `--tw-…` properties.
 - [ ] Under `drizzle/` the archive holds only `meta/_journal.json` and one `.sql` file per journal entry, none missing.

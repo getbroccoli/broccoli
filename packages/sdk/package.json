@@ -1,6 +1,6 @@
 {
   "name": "@broccoli/sdk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "The contract Broccoli's modules build on: shared types and pure helpers, without I/O.",
