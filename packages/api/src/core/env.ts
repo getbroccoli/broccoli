@@ -295,7 +295,10 @@ function agentRunsShareSite(variables: EnvVariables): boolean {
   return variables.SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE === "1";
 }
 
-/** Sharing is allowed and the agent run URL needs it; under a private public suffix each run keeps its own site. */
+/**
+ * Sharing is allowed and the agent run URL needs it; under a private public suffix each run keeps
+ * its own site.
+ */
 function agentRunsNeedSharedSite(variables: EnvVariables): boolean {
   const runUrl = variables.SELF_HOSTED_AGENT_SANDBOX_RUN_URL;
   if (!agentRunsShareSite(variables) || runUrl === undefined) return false;
