@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
-import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
+import { useNavigate, useRouteContext, useRouterState, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { BulkBar, Button, DataTable, TableState } from "@broccoli/web-sdk/ui";
 
@@ -31,6 +31,7 @@ import {
 import { ChangeTermsDialog } from "./ChangeTermsDialog";
 import { NoDepartmentEmployees } from "./NoDepartmentEmployees";
 import { NoMatchingEmployees } from "./NoMatchingEmployees";
+import { OrgChart } from "./OrgChart";
 import { SetManagersButton } from "./SetManagersButton";
 import { useCustomFieldPeople } from "./useCustomFieldPeople";
 
@@ -45,6 +46,11 @@ export function EmployeeDirectory() {
   const canInvite = isAdmin && !demoExpiresAt && !me.actingAs;
   const [inviting, setInviting] = useState(false);
   const [changingTerms, setChangingTerms] = useState(false);
+  // The chart belongs to the history entry it was opened on, so any navigation, including Back to
+  // a profile, closes it instead of stacking the profile over it; its open state stays local.
+  const routeKey = useRouterState({ select: (state) => state.location.state.key });
+  const [chartOpenedOn, setChartOpenedOn] = useState<string>();
+  const chartOpen = chartOpenedOn !== undefined && chartOpenedOn === routeKey;
   const search = useSearch({ from: "/_authenticated/people" });
   const navigate = useNavigate({ from: "/people" });
   // A selection belongs to the filter it was made under, so another filter starts a new one;
@@ -100,6 +106,9 @@ export function EmployeeDirectory() {
     error: error ?? (customSort && !sortListed ? customFields.error : undefined),
   });
   const rows = useEmployeeRows(list.rows);
+  // A readable row, or departments read with access, proves the existing people grant, also when a
+  // filter leaves the table empty.
+  const canOpenChart = (data?.employees.edges.length ?? 0) > 0 || Boolean(departments.data);
   // Until the current query returns, the table shows the previous filter's rows; nobody can act on them.
   const selectable = data ? selected : [];
   const listedPeople = new Set(listed?.flatMap(({ id, type }) => (type === "PERSON" ? [id] : [])));
@@ -163,11 +172,18 @@ export function EmployeeDirectory() {
             colourById={departmentColourById}
             department={search.department}
             onDepartmentChange={(department) => writeSearch({ department, after: undefined }, true)}
+            canOpenChart={canOpenChart}
+            onOpenChart={() => setChartOpenedOn(routeKey)}
             customFieldsFailed={!listed && !customSort && !!customFields.error}
             onRetryCustomFields={() => void customFields.refetch()}
           />
         }
-        notice={list.error ? errorNotice() : undefined}
+        notice={
+          list.error
+            ? // Only what failed: the list waits for the fields its custom sort needs.
+              errorNotice(() => void (error ? refetch() : customFields.refetch()))
+            : undefined
+        }
         emptyState={
           search.q ? (
             <NoMatchingEmployees query={search.q} onClear={() => list.changeQuery(undefined)} />
@@ -193,6 +209,13 @@ export function EmployeeDirectory() {
           onChanged={() => select(new Set())}
         />
       )}
+      {chartOpen && (
+        <OrgChart
+          canManage={isAdmin}
+          tableSearch={search.q}
+          onOpenChange={() => setChartOpenedOn(undefined)}
+        />
+      )}
       <InviteDialog
         people={selectable}
         open={inviting}
@@ -201,27 +224,23 @@ export function EmployeeDirectory() {
       />
     </>
   );
+}
 
-  function errorNotice() {
-    return (
-      <TableState
-        isError
-        icon={WarningCircle}
-        title={t("people.error.title")}
-        detail={t("people.error.detail")}
-        action={
-          <Button
-            variant="outline"
-            size="sm"
-            // Only what failed: the list waits for the fields its custom sort needs.
-            onClick={() => void (error ? refetch() : customFields.refetch())}
-          >
-            {t("people.error.retry")}
-          </Button>
-        }
-      />
-    );
-  }
+/** The table's load failure, with a retry of whichever read failed. */
+function errorNotice(retry: () => void) {
+  return (
+    <TableState
+      isError
+      icon={WarningCircle}
+      title={t("people.error.title")}
+      detail={t("people.error.detail")}
+      action={
+        <Button variant="outline" size="sm" onClick={retry}>
+          {t("people.error.retry")}
+        </Button>
+      }
+    />
+  );
 }
 
 /** Nobody selected, for a selection that belongs to another filter. */
