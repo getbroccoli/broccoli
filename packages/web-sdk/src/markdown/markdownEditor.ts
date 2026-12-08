@@ -9,7 +9,7 @@ import {
   linkSchema,
   remarkPreserveEmptyLinePlugin,
 } from "@milkdown/preset-commonmark";
-import { gfm } from "@milkdown/preset-gfm";
+import { gfm, taskCheckboxPlugin } from "@milkdown/preset-gfm";
 
 import { markdownUrl } from "./markdownUrl";
 
@@ -34,6 +34,7 @@ export async function createMarkdownEditor({
     })
     .use(commonmark)
     .use(gfm)
+    .use(taskCheckboxPlugin)
     .use(listener)
     .use(history)
     .use(clipboard)

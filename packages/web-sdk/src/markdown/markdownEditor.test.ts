@@ -95,6 +95,18 @@ it("writes no line break tag for empty paragraphs a person leaves", async () => 
   expect(editor.action(getMarkdown())).toBe("a\n\n\n\n\n\nb\n");
 });
 
+it("ticks an open task when its box is clicked", async () => {
+  const { editor, root } = await editorOf("- [ ] open\n- [x] done\n");
+  const box = root.querySelector<HTMLInputElement>(
+    'li[data-item-type="task"] input[type="checkbox"]',
+  );
+  expect(box?.checked).toBe(false);
+
+  box?.click();
+
+  expect(editor.action(getMarkdown())).toBe("- [x] open\n- [x] done\n");
+});
+
 const HOSTILE_HTML =
   '<p>Hi <b>bold</b> <a href="javascript:alert(1)">click</a> <a href="https://ok.test">ok</a></p>' +
   "<script>alert(1)</script>" +

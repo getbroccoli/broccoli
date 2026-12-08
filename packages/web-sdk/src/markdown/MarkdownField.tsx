@@ -91,6 +91,7 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
     const view = editor?.ctx.get(editorViewCtx);
     if (!view) return;
 
+    view.dom.setAttribute("role", "textbox");
     view.dom.setAttribute("aria-multiline", "true");
     view.dom.setAttribute("aria-labelledby", labelId);
     if (shownError) {
