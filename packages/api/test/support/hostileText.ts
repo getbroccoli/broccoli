@@ -28,5 +28,6 @@ export async function storedTextSnapshot(orm: Orm) {
     from ${sql.identifier("public")}.${sql.identifier(tablename)} as stored
   `,
   );
-  return (await orm.execute(sql.join(reads, sql` union all `))).rows;
+  // Without an outer order, a parallel plan may return the tables in any order.
+  return (await orm.execute(sql`${sql.join(reads, sql` union all `)} order by name`)).rows;
 }
