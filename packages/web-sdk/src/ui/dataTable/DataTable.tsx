@@ -105,7 +105,7 @@ export function DataTable<Row, SortKey extends string>({
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
       {selecting && bulkBar ? (
-        <div className="flex min-h-[53px] items-center gap-3 border-b border-border/60 bg-row-selected px-3 py-2.5">
+        <div className="flex min-h-[53px] flex-wrap items-center gap-3 border-b border-border/60 bg-row-selected px-3 py-2.5">
           {bulkBar}
         </div>
       ) : (

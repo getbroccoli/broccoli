@@ -1,4 +1,4 @@
-export { addEmployeeHistoryLines, forgetEmployeeLists } from "./cache";
+export { addEmployeeHistoryLines, forgetEmployeeLists, forgetProfileAssignments } from "./cache";
 export { EmployeeDirectory } from "./EmployeeDirectory";
 export {
   DEFAULT_EMPLOYEE_PANEL_SEARCH,

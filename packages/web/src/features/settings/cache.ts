@@ -6,7 +6,7 @@ import {
   PermissionSettingsDocument,
   type PermissionProfileFieldsFragment,
 } from "@/__generated__/graphql";
-import { forgetEmployeeLists } from "@/features/employees";
+import { forgetProfileAssignments } from "@/features/employees";
 
 /** Removes a deleted department from every cached list. */
 export function forgetDepartment(cache: ApolloCache, id: string): void {
@@ -54,9 +54,7 @@ export function forgetProfile(cache: ApolloCache, id: string): void {
  * count, so both read again when next shown.
  */
 export function forgetProfileHolders(cache: ApolloCache, id: string): void {
-  forgetEmployeeLists(cache);
-  const profileId = cache.identify({ __typename: "PermissionProfile", id });
-  if (profileId) cache.evict({ id: profileId, fieldName: "peopleCount" });
+  forgetProfileAssignments(cache, [id]);
 }
 
 /**

@@ -1,4 +1,5 @@
 export {
+  AssignableProfileChoices,
   type CopiedLink,
   CopiedLinkDialog,
   CopyLinks,
