@@ -35,6 +35,11 @@
       "types": "./dist/i18n/index.d.ts",
       "default": "./dist/i18n/index.js"
     },
+    "./markdown": {
+      "development": "./src/markdown/index.ts",
+      "types": "./dist/markdown/index.d.ts",
+      "default": "./dist/markdown/index.js"
+    },
     "./module": {
       "development": "./src/module/index.ts",
       "types": "./dist/module/index.d.ts",
