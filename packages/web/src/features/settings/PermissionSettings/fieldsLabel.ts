@@ -8,7 +8,7 @@ type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][numb
 /** One field the catalog lists for an object. */
 export type CatalogField = ObjectEntry["fields"][number];
 
-/** The fields a "*" withholds on `self` and `managers`, as the SDK's `WILDCARD_EXCLUDED_FIELDS` does: the reporting line and the invite address. */
+/** The fields a "*" withholds on `self` and `managers`, as the SDK's wildcard rule does: the reporting line and the invite address. */
 const WITHHELD_FIELDS: readonly string[] = ["managerId", "email"];
 
 /** The fields a scope's field list offers: `self` and `managers` never reach the reporting line or the invite address, so neither is listed there. */

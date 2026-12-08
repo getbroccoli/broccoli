@@ -1,6 +1,5 @@
 import { invalidInput } from "@broccoli/sdk";
 import type { FieldError } from "@broccoli/sdk";
-import { isWildcardNarrowed, WILDCARD_EXCLUDED_FIELDS } from "@broccoli/sdk/security";
 import type { Grant, RecordAction, Scope } from "@broccoli/sdk/security";
 
 /**
@@ -38,6 +37,9 @@ const SCOPES: Record<Scope, true> = {
   managers: true,
   all: true,
 };
+
+/** The ordinary fields `"*"` withholds on `self` and `managers`; mirrors the SDK's wildcard rule. */
+const WITHHELD_FIELDS: readonly string[] = ["managerId", "email"];
 
 /** Whether a grant may name an action at a scope: nobody is the subject of a record being created, so only Everyone may Add. */
 export function mayGrantAtScope(action: RecordAction, scope: Scope): boolean {
@@ -171,8 +173,8 @@ function parseFields(
   const creates = actions?.includes("create") ?? false;
   const withheld =
     scope !== null &&
-    isWildcardNarrowed(scope) &&
-    names.some((name) => WILDCARD_EXCLUDED_FIELDS.includes(name));
+    (scope === "self" || scope === "managers") &&
+    names.some((name) => WITHHELD_FIELDS.includes(name));
   if (creates || withheld) {
     errors.push({ field: `grants.${index}.fields`, code: "not_allowed" });
     return null;
