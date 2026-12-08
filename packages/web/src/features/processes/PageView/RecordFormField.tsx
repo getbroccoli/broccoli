@@ -272,10 +272,17 @@ function NumberInput({
   onChange: (value: FormValue) => void;
 }) {
   const current = numberOf(value);
-  const [draft, setDraft] = useState(numberTextOf(current));
-  const commit = () => {
+  // The text typed for a number; a number a refetch brings replaces it.
+  const [typed, setTyped] = useState({ value: current, text: numberTextOf(current) });
+  const draft = typed.value === current ? typed.text : numberTextOf(current);
+  const commit = (input: HTMLInputElement) => {
+    // A partial entry such as "-" reports no value at all: it goes back to the value and saves nothing.
+    if (input.validity.badInput) {
+      setTyped({ value: current, text: numberTextOf(current) });
+      return;
+    }
     const next = numberCommit(draft, current);
-    if (next === undefined) setDraft(numberTextOf(current));
+    if (next === undefined) setTyped({ value: current, text: numberTextOf(current) });
     else onChange(next);
   };
   return (
@@ -287,17 +294,17 @@ function NumberInput({
         inputMode="decimal"
         value={draft}
         disabled={disabled}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
+        onChange={(event) => setTyped({ value: current, text: event.target.value })}
+        onBlur={(event) => commit(event.currentTarget)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
-            commit();
+            commit(event.currentTarget);
           }
           if (event.key === "Escape") {
             // Escape goes back to the value without also closing the page.
             event.stopPropagation();
-            setDraft(numberTextOf(current));
+            setTyped({ value: current, text: numberTextOf(current) });
           }
         }}
       />

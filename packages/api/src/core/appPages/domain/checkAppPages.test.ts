@@ -268,8 +268,9 @@ it("refuses History for a record type its module does not reach", () => {
   );
 });
 
-function jobForm(field: string) {
+function jobForm(field: string, on?: object) {
   return withElement(job, "rename", {
+    on,
     type: "RecordForm",
     props: {
       recordType: "acme.fleet.Job",
@@ -280,10 +281,20 @@ function jobForm(field: string) {
   });
 }
 
-it.each(["driver", "loaded", "status", "stops"])("accepts %s in an app page form", (field) => {
-  expect(refusal(fleetPages([jobForm(field)]))).toBeNull();
-});
+it.each(["driver", "loaded", "status", "stops", "description"])(
+  "accepts %s in an app page form",
+  (field) => {
+    expect(refusal(fleetPages([jobForm(field)]))).toBeNull();
+  },
+);
 
 it.each(["date", "truck"])("refuses %s in an app page form", (field) => {
   expect(refusal(fleetPages([jobForm(field)]))).toContain(`field ${field}`);
+});
+
+it("refuses an app page form saving a Markdown field on change, which changes on every keystroke", () => {
+  const change = { action: "call", params: { name: "acme.fleet.renameJob", values: {} } };
+  expect(refusal(fleetPages([jobForm("description", { change })]))).toBe(
+    "Module acme.fleet: page /jobs/:job element rename saves field description in a form on change, which is a Markdown field.",
+  );
 });

@@ -13,7 +13,6 @@ import {
   type PageSpec,
   parsePageSpec,
   portFilterOf,
-  type RecordFormProps,
   type RecordListFilter,
   type RecordListProps,
 } from "@broccoli/web-sdk/pages";
@@ -114,7 +113,7 @@ function recordReadProblem(
     case "Field":
       return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
     case "RecordForm":
-      return recordFormProblem(element.props, kind, portOf);
+      return recordFormProblem(element, kind, portOf);
     case "Button": {
       const { requires } = element.props;
       return requires && !portOf(requires.recordType)
@@ -154,12 +153,13 @@ const SHOWN_FIELD_KINDS = {
   RecordList: { kind: "boolean", refusal: "a check, which is not a boolean" },
 } as const;
 
-/** Why a form cannot edit its fields: one absent, or of a kind a form of this page's kind does not take. */
+/** Why a form cannot edit its fields: one absent, of a kind a form of this page's kind does not take, or a Markdown field saved on change. */
 function recordFormProblem(
-  { recordType, fields }: RecordFormProps,
+  { props, on }: Extract<PageElement, { type: "RecordForm" }>,
   kind: PageKind,
   portOf: PortOf,
 ): string | null {
+  const { recordType, fields } = props;
   const problem = recordFieldsProblem(recordType, fields, portOf);
   if (problem) return problem;
   const described = portOf(recordType)!.fields;
@@ -168,7 +168,13 @@ function recordFormProblem(
     const field = described.find((describedField) => describedField.name === name)!;
     return !kinds.includes(field.kind);
   });
-  return other ? `shows field ${other} in a form, which is ${refusal}` : null;
+  if (other) return `shows field ${other} in a form, which is ${refusal}`;
+  // A Markdown editor changes on every keystroke, so saving on change would save each one.
+  const markdown =
+    kind === "app" && on?.change
+      ? fields.find((name) => described.find((field) => field.name === name)!.kind === "markdown")
+      : undefined;
+  return markdown ? `saves field ${markdown} in a form on change, which is a Markdown field` : null;
 }
 
 /** The field kinds a form of this page's kind takes, and how it refuses another. */

@@ -2,7 +2,7 @@ import { createContext } from "react";
 
 /** What a page's calls are doing, as a dialog over it reads them. */
 export type PageCallState = {
-  /** A call is on its way. */
+  /** A call runs, and the page reads again before another may start. */
   busy: boolean;
   /** Why the last call was refused, as the page shows it; null when it was not. */
   refusal: string | null;
