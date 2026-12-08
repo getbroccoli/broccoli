@@ -1,12 +1,14 @@
 import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { ModuleOptionDeclarations, ModuleOptionsContribution } from "@broccoli/sdk/module";
+import type {
+  ModuleDependencies,
+  ModuleOptionDeclarations,
+  ModuleOptionsContribution,
+  ModuleOptionsReader,
+} from "@broccoli/sdk/module";
 
 import { createLogger } from "../../src/core/logger";
-import {
-  createModuleOptionsService,
-  parseModuleOptionDeclarations,
-} from "../../src/core/moduleOptions";
 import { createRecordHistoryReaderService } from "../../src/core/records";
+import { createOptionalModules, type OptionalModuleDependencies } from "../../src/modules";
 import { testTransactor } from "./testTransactor";
 
 const DECLARED = {
@@ -35,8 +37,8 @@ export const EXAMPLE_OPTIONS = {
 } satisfies ModuleOptionsContribution<typeof DECLARED>;
 
 /**
- * The options service over these modules' declarations, each module's row created as at start,
- * and the history reader that serves their history.
+ * The options service over these modules, created as at start: each module gets its reader from
+ * `create`, declares the profiles its options name, and has its row; with the history reader.
  */
 export async function moduleOptionsService(
   orm: Orm,
@@ -48,20 +50,34 @@ export async function moduleOptionsService(
     transact?: Transact;
   } = {},
 ) {
-  const parsed = parseModuleOptionDeclarations(
-    // Each module declares the profiles its options name.
-    modules.map((module) => ({ ...module, profiles: module.options.changedBy ?? [] })),
-  );
-  const declarations = () => parsed;
-  const service = createModuleOptionsService({
-    orm,
-    transact,
-    logger: createLogger("silent"),
-    declarations,
-  });
+  const readers = new Map<string, ModuleOptionsReader>();
+  const ordered = modules.map(({ id, options }) => ({
+    definition: {
+      id,
+      version: "0.1.0",
+      sdkRange: "*",
+      dependsOn: [],
+      create: (dependencies: OptionalModuleDependencies) => {
+        readers.set(id, dependencies.options);
+        const profiles = (options.changedBy ?? []).map((key) => ({
+          key,
+          label: key,
+          description: key,
+          grants: [],
+        }));
+        return { name: id, options, permissions: { profiles } };
+      },
+    },
+  }));
+  const core = { orm, transact, logger: createLogger("silent") } as ModuleDependencies;
+  // The test modules take nothing beyond their reader.
+  const shared = core as unknown as Omit<OptionalModuleDependencies, "options">;
+  const { moduleOptions: service } = createOptionalModules(core, ordered, shared);
   await service.createMissingRows();
   const history = createRecordHistoryReaderService(orm, {
     module_options: service.recordType,
   });
-  return { service, history };
+  /** The reader the module got from `create`. */
+  const readerOf = (id: string) => readers.get(id)!;
+  return { service, history, readerOf };
 }

@@ -12,8 +12,8 @@ import {
 test("a module reads its defaults until an admin changes them, then the new values", async ({
   orm,
 }) => {
-  const { service } = await moduleOptionsService(orm);
-  const reader = service.readerOf("example");
+  const { service, readerOf } = await moduleOptionsService(orm);
+  const reader = readerOf("example");
   const before = await reader.read(orm);
 
   await service.update(ADMIN, { moduleId: "example", values: { keyPrefix: "BRO" } });

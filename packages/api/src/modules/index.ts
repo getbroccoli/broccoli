@@ -80,6 +80,7 @@ import type { ModuleSettings } from "./moduleSettings";
 export type { ModuleSettings } from "./moduleSettings";
 
 export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependencies };
+export { createOptionalModules };
 export type { ResetPart } from "./optionalModule";
 
 const employeeSetup = createEmployeeSetupService();
