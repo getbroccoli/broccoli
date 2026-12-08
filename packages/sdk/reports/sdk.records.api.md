@@ -207,12 +207,14 @@ export interface RecordPort {
 export interface RecordProcessCapabilities {
     dateFields?: readonly string[];
     employeeFields?: readonly string[];
+    employeeListFields?: readonly string[];
     findByDateBetween?(tx: Tx, input: {
         field: string;
         from: CalendarDate;
         until: CalendarDate;
         recordIds?: readonly string[];
     }): Promise<Map<string, CalendarDate>>;
+    readEmployeeLists?(tx: Tx, id: string, fields?: readonly string[]): Promise<Record<string, readonly string[]> | null>;
     readEmployees?(tx: Tx, id: string, fields?: readonly string[]): Promise<Record<string, string | null> | null>;
     readSubjects(tx: Tx, ids: readonly string[]): Promise<Map<string, string | null>>;
 }

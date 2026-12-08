@@ -1,8 +1,10 @@
 import { z } from "zod";
-import type { Logger } from "@broccoli/sdk";
+import { ApplicationError, type Logger } from "@broccoli/sdk";
+import type { Tx } from "@broccoli/sdk/db";
 import type { JobHandlers, JobQueue, Jobs } from "@broccoli/sdk/jobs";
 import type { Notifications, NotifyOutcome } from "@broccoli/sdk/notifications";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { ProcessActionRun } from "@broccoli/sdk/processes";
+import type { RecordProcessCapabilities, RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { InstanceMailer } from "../../instance";
 import type { ProcessActionRegistration, ProcessActionRegistrations } from "../../processes";
@@ -53,6 +55,12 @@ export interface NotificationService extends Notifications {
 }
 
 /**
+ * One step queues every job in the run's transaction, so this bounds that transaction and its
+ * mail burst.
+ */
+const MAX_NOTIFY_RECIPIENTS = 200;
+
+/**
  * A notify step says who to tell and with which email; the send job is the only place that knows
  * about email, so another channel later changes no process.
  */
@@ -85,7 +93,7 @@ function notificationsHandle({ jobs }: NotificationsDependencies): Notifications
 }
 
 function notifyAction(
-  { recordTypes, emailTemplates }: NotificationsDependencies,
+  { recordTypes, emailTemplates, logger }: NotificationsDependencies,
   notifications: Notifications,
 ): ProcessActionRegistration<NotifyParams> {
   // Read on each check: custom person fields join once they are loaded.
@@ -93,14 +101,30 @@ function notifyAction(
     Object.values(recordTypes).flatMap(
       (registration) => registration?.processes?.employeeFields ?? [],
     );
+  const employeeListFields = () =>
+    Object.values(recordTypes).flatMap(
+      (registration) => registration?.processes?.employeeListFields ?? [],
+    );
   return {
     params: z.object({
-      recipient: z.object({
-        kind: z.literal("record_employee"),
-        field: z.string().refine((field) => employeeFields().includes(field), {
-          message: "Not registered",
-        }),
-      }),
+      recipient: z.discriminatedUnion("kind", [
+        z
+          .object({
+            kind: z.literal("record_employee"),
+            field: z.string().refine((field) => employeeFields().includes(field), {
+              message: "Not registered",
+            }),
+          })
+          .strict(),
+        z
+          .object({
+            kind: z.literal("record_employees"),
+            field: z.string().refine((field) => employeeListFields().includes(field), {
+              message: "Not registered",
+            }),
+          })
+          .strict(),
+      ]),
       emailTemplateKey: oneOf(Object.keys(emailTemplates)),
     }),
     employeeFieldsOf: (params) => {
@@ -110,35 +134,82 @@ function notifyAction(
         ? [recipient.field]
         : [];
     },
-    async run(_ctx, tx, { run, step, params }) {
+    async run(_ctx, tx, { run, step, params, author }) {
       const capabilities = recordTypes[run.recordType as keyof RecordTypeRegistry]?.processes;
-      if (
-        !capabilities?.readEmployees ||
-        !capabilities.employeeFields?.includes(params.recipient.field)
-      ) {
-        throw new Error(`A ${run.recordType} has no employee field ${params.recipient.field}`);
+      const recipients = await resolveRecipients(tx, run, params.recipient, capabilities);
+      const byEmployeeId =
+        byEmployeeIdOf(run.triggerEvent?.payload) ?? author.user?.employeeId ?? null;
+      const mailed = recipients.filter((id): id is string => !!id && id !== byEmployeeId);
+      if (mailed.length > MAX_NOTIFY_RECIPIENTS) {
+        logger.warn(
+          { runId: run.id, stepKey: step.key, recipientCount: mailed.length },
+          "Notify step refused: too many recipients",
+        );
+        throw new ApplicationError(
+          "CONFLICT",
+          `A notify step may tell at most ${MAX_NOTIFY_RECIPIENTS} people.`,
+        );
       }
-      const employees = await capabilities.readEmployees(tx, run.recordId, [
-        params.recipient.field,
-      ]);
-      const byEmployeeId = (
-        run.triggerEvent?.payload as { byEmployeeId?: string | null } | undefined
-      )?.byEmployeeId;
-      const outcome = await notifications.trusted(tx).notify({
-        recipientEmployeeId: employees?.[params.recipient.field] ?? null,
-        byEmployeeId: byEmployeeId ?? null,
-        emailTemplateKey: params.emailTemplateKey,
-        record: { recordType: run.recordType, recordId: run.recordId },
-        key: `${run.id}:${step.key}`,
-      });
-      tx.publish("notifications.notify_decided", {
-        runId: run.id,
-        stepKey: step.key,
-        emailTemplateKey: params.emailTemplateKey,
-        outcome,
-      });
+      const trusted = notifications.trusted(tx);
+      for (const recipientEmployeeId of recipients.length > 0 ? recipients : [null]) {
+        const outcome = await trusted.notify({
+          recipientEmployeeId,
+          byEmployeeId,
+          emailTemplateKey: params.emailTemplateKey,
+          record: { recordType: run.recordType, recordId: run.recordId },
+          key: notifyKey(run.id, step.key, params.recipient.kind, recipientEmployeeId),
+        });
+        tx.publish("notifications.notify_decided", {
+          runId: run.id,
+          stepKey: step.key,
+          emailTemplateKey: params.emailTemplateKey,
+          recipientEmployeeId,
+          outcome,
+        });
+      }
     },
   };
+}
+
+/** The distinct people a notify step names; an empty list still notifies once, with nobody. */
+async function resolveRecipients(
+  tx: Tx,
+  run: ProcessActionRun,
+  recipient: NotifyParams["recipient"],
+  capabilities: RecordProcessCapabilities | undefined,
+): Promise<(string | null)[]> {
+  if (recipient.kind === "record_employee") {
+    if (!capabilities?.readEmployees || !capabilities.employeeFields?.includes(recipient.field)) {
+      throw new Error(`A ${run.recordType} has no employee field ${recipient.field}`);
+    }
+    const employees = await capabilities.readEmployees(tx, run.recordId, [recipient.field]);
+    return [employees?.[recipient.field] ?? null];
+  }
+  if (
+    !capabilities?.readEmployeeLists ||
+    !capabilities.employeeListFields?.includes(recipient.field)
+  ) {
+    throw new Error(`A ${run.recordType} has no person-list field ${recipient.field}`);
+  }
+  const lists = await capabilities.readEmployeeLists(tx, run.recordId, [recipient.field]);
+  return [...new Set(lists?.[recipient.field] ?? [])];
+}
+
+/** Who made the change the triggering event names, if anyone. */
+function byEmployeeIdOf(payload: unknown): string | null {
+  return (payload as { byEmployeeId?: string | null } | undefined)?.byEmployeeId ?? null;
+}
+
+/** The provider's idempotency key: the run and step, plus the person for a list. */
+function notifyKey(
+  runId: string,
+  stepKey: string,
+  kind: NotifyParams["recipient"]["kind"],
+  recipientEmployeeId: string | null,
+): string {
+  return kind === "record_employees" && recipientEmployeeId
+    ? `${runId}:${stepKey}:${recipientEmployeeId}`
+    : `${runId}:${stepKey}`;
 }
 
 function sendJob({
