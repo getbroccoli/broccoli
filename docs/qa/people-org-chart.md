@@ -113,6 +113,8 @@ A fresh company of 1,000 employees in four shapes, checked at 1440 × 900 and on
 
 Start a database without an owner (`pnpm dev --drop-db`) and follow [QA setup](setup.md): name the company, choose "Fresh company", and create the owner with `owner@example.com`, password `correct-horse-battery`, first name Avery and last name Abbott. Open `/people` at 1440 × 900 with the devtools console on that tab.
 
+The development build is several times slower, so measure a production build: with the dev stack running, run `pnpm build`, then `API_PROXY_TARGET=<dev stack URL> pnpm --filter @broccoli/web preview`, and open the address it prints.
+
 ### Generator
 
 Paste this in the console as the owner:
@@ -138,12 +140,16 @@ window.shape = async (name) => {
     (await post("{ employees(first: 1000) { edges { node { id email } } } }")).employees.edges.map(
       (edge) => edge.node,
     );
-  const people = await read();
-  const id = { 0: people.find((p) => p.email === "owner@example.com")?.id };
-  people.forEach((p) => {
-    const n = /^perf\.(\d{4})@example\.com$/.exec(p.email);
-    if (n) id[+n[1]] = p.id;
-  });
+  const readIds = async () => {
+    const ids = {};
+    (await read()).forEach((p) => {
+      const n = /^perf\.(\d{4})@example\.com$/.exec(p.email);
+      if (p.email === "owner@example.com") ids[0] = p.id;
+      else if (n) ids[+n[1]] = p.id;
+    });
+    return ids;
+  };
+  const id = await readIds();
   if (!id[0]) throw new Error("No owner@example.com; sign in as the owner");
 
   const first =
@@ -183,12 +189,7 @@ window.shape = async (name) => {
   await Promise.all(Array.from({ length: 4 }, create));
   console.log(created ? `created ${created}` : "created 0");
 
-  const map = {};
-  (await read()).forEach((p) => {
-    const n = /^perf\.(\d{4})@example\.com$/.exec(p.email);
-    if (p.email === "owner@example.com") map[0] = p.id;
-    else if (n) map[+n[1]] = p.id;
-  });
+  const map = await readIds();
   if (Object.keys(map).length < 1000) throw new Error("Expected 1,000 people");
 
   const manager = new Array(1000).fill(null);
@@ -273,7 +274,7 @@ Reload, then paste this in the console:
 
 `worst()` returns the worst event duration and long frame since the last read, in ms, and clears them. Call it after each step below. Run this in Chrome, which records `long-animation-frame`.
 
-A click or key answers when its event duration and every long frame until the chart settles stay under about 200 ms. A drag pan or wheel zoom answers when no long frame over 200 ms lands during the gesture. Loading is recorded, not gated: the `OrgChartPeople` request and the first cards.
+A click or key answers when its event duration and every long frame until the chart settles stay under about 200 ms. A large change adds cards over a few frames: the press must answer within about 200 ms and no long frame over 200 ms may land while it fills. A full fill takes about 1-2 s on a desktop and about 5 s on the slowed phone; check "1,000 cards" once it has filled. A drag pan or wheel zoom answers when no long frame over 200 ms lands during the gesture. Loading is recorded, not gated: the `OrgChartPeople` request and the first cards. On the slowed phone, Collapse and Close of 1,000 cards take about 0.3 s, a known exception.
 
 ### Checks
 
