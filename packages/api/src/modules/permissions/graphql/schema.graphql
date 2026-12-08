@@ -53,11 +53,11 @@ type PermissionObjectCatalogEntry {
   "The actions it supports."
   actions: [String!]!
   "The fields a grant may name: its ordinary editable fields, then its sensitive ones."
-  fields: [PermissionField!]!
+  fields: [PermissionCatalogField!]!
 }
 
 "One field the advanced editor's field list offers."
-type PermissionField {
+type PermissionCatalogField {
   "The field as grants store it, such as `jobTitle` or `example.nationalInsuranceNumber`."
   name: String!
   "A custom field's label; null for a built-in field, which the web labels."

@@ -7,14 +7,19 @@ import type { Scope } from "./permissions";
 export type WritableFields = "*" | readonly string[] | { readonly except: readonly string[] };
 
 /**
- * What a "*" on `self` or `managers` leaves out: the reporting line would let a holder move
- * themselves or their manager, and the invite address decides who may sign in.
+ * Every ordinary field a "*" withholds on `self` and `managers`: the reporting line would let a
+ * holder move themselves or their manager, and the invite address decides who may sign in.
  */
-const NARROW_WILDCARD_EXCLUDED: readonly string[] = ["managerId", "email"];
+export const WILDCARD_EXCLUDED_FIELDS: readonly string[] = ["managerId", "email"];
+
+/** Whether a "*" at this scope withholds the fields above instead of reaching every ordinary field. */
+export function isWildcardNarrowed(scope: Scope): boolean {
+  return scope === "self" || scope === "managers";
+}
 
 /** A wildcard grant's fields: every ordinary one, but on `self` or `managers` not the ones above. */
 export function wildcardFields(scope: Scope): WritableFields {
-  return scope === "self" || scope === "managers" ? { except: NARROW_WILDCARD_EXCLUDED } : "*";
+  return isWildcardNarrowed(scope) ? { except: WILDCARD_EXCLUDED_FIELDS } : "*";
 }
 
 /** The union of two reaches' writable fields. */

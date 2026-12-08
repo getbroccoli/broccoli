@@ -1,5 +1,6 @@
 import { invalidInput } from "@broccoli/sdk";
 import type { FieldError } from "@broccoli/sdk";
+import { isWildcardNarrowed, WILDCARD_EXCLUDED_FIELDS } from "@broccoli/sdk/security";
 import type { Grant, RecordAction, Scope } from "@broccoli/sdk/security";
 
 /**
@@ -137,11 +138,6 @@ function parseScope(raw: unknown, index: number, errors: FieldError[]): Scope | 
   return raw as Scope;
 }
 
-/**
- * Fields a named list may not hold on `self` or `managers`, where `"*"` withholds them too.
- */
-const WITHHELD_ON_SELF_OR_MANAGERS: readonly string[] = ["managerId", "email"];
-
 /** The parts of a draft grant the field rules depend on: its place in the list and what it parsed to. */
 type DraftGrant = {
   index: number;
@@ -170,16 +166,13 @@ function parseFields(
     return undefined;
   }
   if (raw === "*") return "*";
-  const names = parseFieldNames(raw);
-  const valid = names !== null && names.every((name) => offered.fields.includes(name));
-  if (!valid) {
-    errors.push({ field: `grants.${index}.fields`, code: "invalid" });
-    return null;
-  }
+  const names = parseOfferedNames(raw, offered.fields, `grants.${index}.fields`, errors);
+  if (names === null) return null;
   const creates = actions?.includes("create") ?? false;
   const withheld =
-    (scope === "self" || scope === "managers") &&
-    names.some((name) => WITHHELD_ON_SELF_OR_MANAGERS.includes(name));
+    scope !== null &&
+    isWildcardNarrowed(scope) &&
+    names.some((name) => WILDCARD_EXCLUDED_FIELDS.includes(name));
   if (creates || withheld) {
     errors.push({ field: `grants.${index}.fields`, code: "not_allowed" });
     return null;
@@ -200,12 +193,13 @@ function parseSensitiveFields(
   // An unknown object already refused the grant, and its fields cannot be checked.
   if (!offered) return null;
   if (raw === undefined) return undefined;
-  const names = parseFieldNames(raw);
-  const valid = names !== null && names.every((name) => offered.sensitiveFields.includes(name));
-  if (!valid) {
-    errors.push({ field: `grants.${index}.sensitiveFields`, code: "invalid" });
-    return null;
-  }
+  const names = parseOfferedNames(
+    raw,
+    offered.sensitiveFields,
+    `grants.${index}.sensitiveFields`,
+    errors,
+  );
+  if (names === null) return null;
   if (names.length > 0 && actions !== null && !actions.includes("read")) {
     errors.push({ field: `grants.${index}.sensitiveFields`, code: "not_allowed" });
     return null;
@@ -213,12 +207,26 @@ function parseSensitiveFields(
   return names;
 }
 
-/** The distinct names in a field list; null when it holds anything but strings or repeats one. */
-function parseFieldNames(raw: unknown): string[] | null {
-  if (!Array.isArray(raw)) return null;
+/**
+ * The distinct names in a field list, each one the object offers; null with a field error when the
+ * list holds anything else, names one it does not offer, or repeats one.
+ */
+function parseOfferedNames(
+  raw: unknown,
+  offered: readonly string[],
+  field: string,
+  errors: FieldError[],
+): string[] | null {
+  if (!Array.isArray(raw)) {
+    errors.push({ field, code: "invalid" });
+    return null;
+  }
   const names: string[] = [];
   for (const name of raw) {
-    if (typeof name !== "string" || names.includes(name)) return null;
+    if (typeof name !== "string" || names.includes(name) || !offered.includes(name)) {
+      errors.push({ field, code: "invalid" });
+      return null;
+    }
     names.push(name);
   }
   return names;

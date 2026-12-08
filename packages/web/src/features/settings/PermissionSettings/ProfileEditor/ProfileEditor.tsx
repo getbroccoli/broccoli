@@ -18,15 +18,14 @@ import { DiscardChangesDialog } from "@/features/employees";
 import { RecordHistory } from "@/features/records";
 import { t } from "@/i18n";
 
-import type { PermissionProfile } from "../cache";
-import { useUnsavedChanges } from "../useUnsavedChanges";
-import { objectLabel } from "./objectLabel";
-import { PermissionGrid } from "./PermissionGrid";
-import { PROFILE_DESCRIPTION } from "./permissionProfileDescription";
-import { changedCount, ticksOfProfile, toggleTick } from "./profileDraft";
-import { toggleEditField, toggleSensitiveField, type Ticks } from "./profileGrid";
-import { useProfileSave } from "./useProfileSave";
-import { WhoHasIt } from "./WhoHasIt";
+import type { PermissionProfile } from "../../cache";
+import { useUnsavedChanges } from "../../useUnsavedChanges";
+import { PROFILE_DESCRIPTION } from "../permissionProfileDescription";
+import { changedCount, ticksOfProfile } from "../profileDraft";
+import type { Ticks } from "../profileGrid";
+import { useProfileSave } from "../useProfileSave";
+import { WhoHasIt } from "../WhoHasIt";
+import { ObjectGrids, type ChangeTicks } from "./ObjectGrids";
 
 /** Full screen on a phone, as the locations stack is. */
 export const PROFILE_SHEET = "max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0";
@@ -64,7 +63,7 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
   const { blocker, finish } = useUnsavedChanges(changes, onClose);
   // A save in flight keeps the stack open, so its refusal still shows.
   const close = () => !busy && onClose();
-  const changeTicks = (object: string, change: (ticks: Ticks) => Ticks) => {
+  const changeTicks: ChangeTicks = (object, change) => {
     onEdit();
     setTicks((current) => ({ ...current, [object]: change(current[object] ?? {}) }));
   };
@@ -205,44 +204,4 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
       </SheetContent>
     </Sheet>
   );
-}
-
-type GridsProps = {
-  objects: Props["objects"];
-  ticks: Record<string, Ticks>;
-  disabled: boolean;
-  onChange: (object: string, change: (ticks: Ticks) => Ticks) => void;
-};
-
-/** One grid per object, each passing its ticks' changes back by object. */
-function ObjectGrids({ objects, ticks, disabled, onChange }: GridsProps) {
-  return objects.map((entry) => (
-    <section key={entry.object} className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{objectLabel(entry.object)}</h3>
-      <PermissionGrid
-        object={entry}
-        ticks={ticks[entry.object] ?? {}}
-        disabled={disabled}
-        onToggle={(scope, action, checked) =>
-          onChange(entry.object, (current) => toggleTick(current, scope, action, checked))
-        }
-        onToggleEdit={(scope, field, checked) =>
-          onChange(entry.object, (current) =>
-            toggleEditField(
-              current,
-              scope,
-              field,
-              checked,
-              entry.fields.filter((one) => !one.sensitive).map(({ name }) => name),
-            ),
-          )
-        }
-        onToggleSensitive={(scope, column, field, checked) =>
-          onChange(entry.object, (current) =>
-            toggleSensitiveField(current, scope, column, field, checked),
-          )
-        }
-      />
-    </section>
-  ));
 }

@@ -150,7 +150,7 @@ export const settingsEn = {
   "settings.permissions.object.employee": "Profiles",
   "settings.permissions.cell": "{object}: {row}, {column}",
   "settings.permissions.fieldCheckbox": "{object}: {row}, {field}, {column}",
-  "settings.permissions.field.avatar": "Photo",
+  "settings.permissions.fields.avatar": "Photo",
   "settings.permissions.fields.open": "{object}: {row}, Fields: {summary}",
   "settings.permissions.fields.title": "{object}: {row} fields",
   "settings.permissions.fields.all": "All fields",

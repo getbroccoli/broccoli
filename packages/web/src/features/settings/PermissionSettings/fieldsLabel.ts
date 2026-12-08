@@ -18,7 +18,7 @@ const BUILT_IN_LABELS: Record<string, MessageKey> = {
   departmentId: "people.panel.field.department",
   startDate: "people.panel.field.startDate",
   managerId: "people.panel.field.manager",
-  avatar: "settings.permissions.field.avatar",
+  avatar: "settings.permissions.fields.avatar",
 };
 
 /** What the field list calls one field: the server's label for a custom field, else the built-in field's words. */

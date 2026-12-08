@@ -51,7 +51,7 @@ export interface EditableProfile {
 export interface PermissionProfileService {
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Built-in profiles first, then module profiles, then custom ones by label, each with its people count. */
   readProfiles(ctx: SecurityContext): Promise<EditableProfile[]>;
-  /** What the grid offers: every permission object with the actions and fields it supports. Needs MANAGE_PERMISSIONS and the caller's own identity. */
+  /** What the grid offers: every permission object with the actions it supports and the fields it lists. Needs MANAGE_PERMISSIONS and the caller's own identity. */
   readObjects(ctx: SecurityContext): Promise<PermissionObjectCatalogEntry[]>;
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Creates an active custom profile with its grants. */
   createProfile(

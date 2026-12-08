@@ -143,7 +143,7 @@ export function toggleEditField(
   });
 }
 
-/** One sensitive field's View or Edit ticked or unticked, with §2's rules: an Edit ticks its View, an unticked View unticks its Edit, and each ticks the row's View or Edit it rides on. */
+/** One sensitive field's View or Edit ticked or unticked; an Edit also ticks its View, an unticked View also unticks its Edit, and each ticks the row's View or Edit it rides on. */
 export function toggleSensitiveField(
   ticks: Ticks,
   scope: Scope,
@@ -159,15 +159,15 @@ export function toggleSensitiveField(
     const next = checked
       ? {
           ...row,
-          sensitiveView: add(row.sensitiveView, field),
-          sensitiveEdit: add(row.sensitiveEdit, field),
+          sensitiveView: union(row.sensitiveView, [field]),
+          sensitiveEdit: union(row.sensitiveEdit, [field]),
         }
       : { ...row, sensitiveEdit: row.sensitiveEdit.filter((name) => name !== field) };
     return withRowFields({ ...ticks, [scope]: actions }, scope, next);
   }
   const actions = checked ? withAction(ticks[scope] ?? [], "read") : (ticks[scope] ?? []);
   const next = checked
-    ? { ...row, sensitiveView: add(row.sensitiveView, field) }
+    ? { ...row, sensitiveView: union(row.sensitiveView, [field]) }
     : {
         ...row,
         sensitiveView: row.sensitiveView.filter((name) => name !== field),
@@ -236,12 +236,11 @@ function withRowFields(ticks: Ticks, scope: Scope, row: RowFields): Ticks {
   return { ...ticks, fields: { ...ticks.fields, [scope]: row } };
 }
 
-function withAction(actions: readonly RecordAction[], action: RecordAction): RecordAction[] {
-  return actions.includes(action) ? [...actions] : [...actions, action];
-}
-
-function add(names: readonly string[], name: string): string[] {
-  return names.includes(name) ? [...names] : [...names, name];
+function withAction(
+  actions: readonly RecordAction[],
+  action: RecordAction,
+): readonly RecordAction[] {
+  return actions.includes(action) ? actions : [...actions, action];
 }
 
 function union(before: readonly string[], after: readonly string[]): string[] {

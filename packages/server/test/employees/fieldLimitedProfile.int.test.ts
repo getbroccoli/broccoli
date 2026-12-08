@@ -12,39 +12,6 @@ import {
   test,
 } from "#test/support";
 
-const NI = EXAMPLE_NATIONAL_INSURANCE.id;
-
-/** HR's All reports row: View and Edit, Edit on Job title and Location, NI viewed and edited. */
-const HR: Grant[] = [
-  {
-    key: "custom.hr.view",
-    object: "employee",
-    actions: ["read"],
-    scope: "all_reports",
-    sensitiveFields: [NI],
-  },
-  {
-    key: "custom.hr.edit",
-    object: "employee",
-    actions: ["read", "update"],
-    scope: "all_reports",
-    fields: ["jobTitle", "locationId"],
-    sensitiveFields: [NI],
-  },
-];
-
-const EMPLOYEE_AND_HR = [...PERMISSION_PROFILES.EMPLOYEE.grants, ...HR];
-
-const NI_WRITER: Grant = {
-  key: "test.ni.manage.all",
-  object: "employee",
-  actions: ["read", "update"],
-  scope: "all",
-  sensitiveFields: [NI],
-};
-
-const niNumber = { fieldId: NI, valueJson: "QQ123456C" };
-
 test("HR's grants alone let Ana change Carl's job title, location and NI", async ({
   orm,
   seed,
@@ -183,3 +150,36 @@ test("Ana reads Carl's NI but not the NI of someone outside her reports", async 
   expect(values.get(carl.id)!.find(({ field }) => field.id === NI)?.value).toBe(niNumber.valueJson);
   expect((values.get(dan.id) ?? []).map(({ field }) => field.id)).not.toContain(NI);
 });
+
+const NI = EXAMPLE_NATIONAL_INSURANCE.id;
+
+/** HR's All reports row: View and Edit, Edit on Job title and Location, NI viewed and edited. */
+const HR: Grant[] = [
+  {
+    key: "custom.hr.view",
+    object: "employee",
+    actions: ["read"],
+    scope: "all_reports",
+    sensitiveFields: [NI],
+  },
+  {
+    key: "custom.hr.edit",
+    object: "employee",
+    actions: ["read", "update"],
+    scope: "all_reports",
+    fields: ["jobTitle", "locationId"],
+    sensitiveFields: [NI],
+  },
+];
+
+const EMPLOYEE_AND_HR = [...PERMISSION_PROFILES.EMPLOYEE.grants, ...HR];
+
+const NI_WRITER: Grant = {
+  key: "test.ni.manage.all",
+  object: "employee",
+  actions: ["read", "update"],
+  scope: "all",
+  sensitiveFields: [NI],
+};
+
+const niNumber = { fieldId: NI, valueJson: "QQ123456C" };

@@ -71,8 +71,6 @@ it("round-trips an uncovered grid through grantsOf and ticksOf", () => {
   expect(roundTripped.all).toBeUndefined();
 });
 
-const NI = "example.nationalInsuranceNumber";
-
 it("saves HR's All reports row as a View grant and an Edit grant with their field limits", () => {
   const ticks: Ticks = {
     all_reports: ["read", "update"],
@@ -223,3 +221,5 @@ it("ticking every ordinary Edit field gives All fields, and unticking one names 
   expect(every.fields?.all_reports?.edit).toBe("*");
   expect(oneOff.fields?.all_reports?.edit).toEqual(["firstName", "locationId"]);
 });
+
+const NI = "example.nationalInsuranceNumber";
