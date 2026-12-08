@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ApplicationError } from "@broccoli/sdk";
 import { isUniqueViolation } from "@broccoli/sdk/db";
 import type { PageActionRegistration } from "@broccoli/sdk/module";
-import type { RecordAction, SecurityContext } from "@broccoli/sdk/security";
+import { isInRecordScope, type RecordAction, type SecurityContext } from "@broccoli/sdk/security";
 
 import { ASSET_NAME_INDEX, type Asset, assetRepository } from "../db";
 
@@ -31,9 +31,9 @@ export const assetActions = {
   } satisfies PageActionRegistration<{ assetId: string; name: string }>,
 };
 
-/** Assets are about nobody, so any scope of the right reaches them all. */
+/** Assets are about nobody: only a scope holding "public", such as "all", reaches them. */
 async function requireAssetRight(ctx: SecurityContext, action: RecordAction): Promise<void> {
-  if ((await ctx.recordScope(ASSET, action)) === "none") {
+  if (!isInRecordScope(await ctx.recordScope(ASSET, action), "public")) {
     throw new ApplicationError("FORBIDDEN", "You can't change assets.");
   }
 }

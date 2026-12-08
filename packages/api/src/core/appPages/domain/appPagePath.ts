@@ -42,15 +42,17 @@ export function addressShapeOf(segments: readonly PathSegment[]): string {
 }
 
 /**
- * The page the address opens, with its params' values decoded once; null when none matches. A
- * static segment beats a param at the first place two matching pages differ.
+ * The page the address opens, with its params' values decoded once; null when none matches. One
+ * trailing slash counts for nothing. A static segment beats a param at the first place two
+ * matching pages differ.
  */
 export function matchAddress<Page extends { segments: readonly PathSegment[] }>(
   pages: readonly Page[],
   address: string,
 ): { page: Page; values: Record<string, string> } | null {
   if (address.length > MAX_ADDRESS_LENGTH || !address.startsWith("/")) return null;
-  const parts = decodedParts(address.slice(1));
+  // The web server redirects an address that names one of its folders, such as /assets, to /assets/.
+  const parts = decodedParts(address.slice(1).replace(/\/$/, ""));
   if (!parts) return null;
   const matches = pages.flatMap((page) => {
     const values = valuesOf(page.segments, parts);

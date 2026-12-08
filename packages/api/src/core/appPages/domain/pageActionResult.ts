@@ -6,6 +6,7 @@ export function pageActionResultProblem(result: unknown): string | null {
   if (result === undefined) return null;
   if (typeof result !== "object" || result === null || Array.isArray(result))
     return "is not an object";
+  if (Object.getPrototypeOf(result) !== Object.prototype) return "is not a plain object";
   const entries = Object.entries(result);
   if (entries.length > MAX_RESULT_KEYS) return `has more than ${MAX_RESULT_KEYS} keys`;
   const bad = entries.find(([, value]) => !isResultValue(value));

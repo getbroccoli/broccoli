@@ -10,6 +10,7 @@ import {
   reachedRegistrations,
   UNREACHED,
 } from "../../processes";
+import { isNamespacedBy } from "../../../utils";
 import { addressShapeOf, paramNamesOf, parseAppPagePath, type PathSegment } from "./appPagePath";
 
 /** A module as the check reads it: its record types, the app pages it declares and the page actions it registers. */
@@ -47,12 +48,12 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
   const shapes = new Map<string, { moduleId: string; path: string }>();
   return modules.flatMap((module) => {
     const refuse = (reason: string) => new Error(`Module ${module.id}: ${reason}.`);
-    const actionPrefix = `${module.id}.`;
+    // One more dot would let a module whose id extends this one's register the same name.
     const misnamed = Object.keys(module.pageActions ?? {}).find(
-      (name) => !name.startsWith(actionPrefix),
+      (name) => !isNamespacedBy(module.id, name),
     );
     if (misnamed)
-      throw refuse(`registers page action ${misnamed}, which does not start with ${actionPrefix}`);
+      throw refuse(`registers page action ${misnamed}, which must be named ${module.id}.<name>`);
     const portOf: PortOf = (recordType) => reachedBy(module)(recordType)?.port;
     const pages = (module.appPages ?? []).map((page) => {
       const checked = checkedPage(module.id, page, portOf, canonicalId);

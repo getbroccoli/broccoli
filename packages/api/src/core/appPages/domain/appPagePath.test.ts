@@ -36,6 +36,11 @@ describe("matchAddress", () => {
     expect(matchAddress(pages, "/assets/new")).toEqual({ page: pages[1], values: {} });
   });
 
+  it.each(["/assets/new/", "/items/I-1/"])("ignores one trailing slash in %s", (address) => {
+    expect(matchAddress(pages, address)).toEqual(matchAddress(pages, address.slice(0, -1)));
+    expect(matchAddress(pages, address)).not.toBeNull();
+  });
+
   it("decodes a param once", () => {
     expect(matchAddress(pages, "/assets/Van%20%2541")?.values).toEqual({ asset: "Van %41" });
   });
@@ -43,7 +48,7 @@ describe("matchAddress", () => {
   it.each([
     ["/assets", "too few segments"],
     ["/assets/x/y", "too many segments"],
-    ["/assets/", "an empty param"],
+    ["/assets//", "an empty param"],
     [`/assets/${"x".repeat(201)}`, "a param over 200 characters"],
     [`/assets/${"%41".repeat(170)}`, "an address over 500 characters"],
     ["/assets/%E0%A4%A", "a broken escape"],

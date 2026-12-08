@@ -1,10 +1,12 @@
 import { ApplicationError, invalidInput, type Logger } from "@broccoli/sdk";
+import { dateInLondon } from "@broccoli/sdk/dates";
 import type { Transact } from "@broccoli/sdk/db";
 import type { PageActionRegistration, PageActionResult } from "@broccoli/sdk/module";
 import { authorOf, type RecordType } from "@broccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
 
+import { withToday } from "../../processes";
 import type { RecordPortService } from "../../records";
 import {
   type CheckedAppPage,
@@ -121,7 +123,7 @@ export function createAppPageService({
       const { page, values } = match;
       const route: Record<string, unknown> = {};
       for (const [name, value] of Object.entries(values)) {
-        const param = page.recordParams[name];
+        const param = Object.hasOwn(page.recordParams, name) ? page.recordParams[name] : undefined;
         const record = param ? await routeRecord(ctx, page, param, value) : value;
         if (record === null) {
           logger.info(
@@ -133,12 +135,17 @@ export function createAppPageService({
         route[name] = record;
       }
       const state = { me: ctx.user?.employeeId ?? null, route };
-      return { address, moduleId: page.moduleId, spec: page.spec, state };
+      return {
+        address,
+        moduleId: page.moduleId,
+        spec: withToday(page.spec, dateInLondon(new Date())),
+        state,
+      };
     },
     menu: () => menu,
     call: async (ctx, { action, values }) => {
+      const registration = Object.hasOwn(actions, action) ? actions[action]! : null;
       try {
-        const registration = Object.hasOwn(actions, action) ? actions[action]! : null;
         if (!registration) throw new ApplicationError("NOT_FOUND", "This action doesn't exist.");
         requireAgentWriteScope(ctx);
         const params = parsedValues(registration, values);
@@ -161,16 +168,22 @@ export function createAppPageService({
         );
         return result;
       } catch (error) {
-        if (error instanceof ApplicationError && REFUSAL_CODES.has(error.code)) {
-          logger.info({ action, code: error.code.toLowerCase() }, "Page action refused");
-        } else {
-          const errorKind = error instanceof Error ? error.name : typeof error;
-          logger.error({ action, errorKind }, "Page action failed");
-        }
+        // A name no module registers is the caller's text, so the logs leave it out.
+        logUnsaved(logger, registration ? action : null, error);
         throw error;
       }
     },
   };
+}
+
+/** Logs why a page action saved nothing: a refusal the caller sees, or a failure. */
+function logUnsaved(logger: Logger, action: string | null, error: unknown): void {
+  if (error instanceof ApplicationError && REFUSAL_CODES.has(error.code)) {
+    logger.info({ action, code: error.code.toLowerCase() }, "Page action refused");
+  } else {
+    const errorKind = error instanceof Error ? error.name : typeof error;
+    logger.error({ action, errorKind }, "Page action failed");
+  }
 }
 
 /** The values as the action's schema reads them; refuses as INVALID_INPUT, naming the schema's paths. */
@@ -188,12 +201,13 @@ function parsedValues(registration: PageActionRegistration<unknown>, values: unk
   );
 }
 
-/** What the read returns, or nothing when the viewer may not read the record type at all. */
+/** What the read returns, or nothing when the viewer may not read the record type or it refuses the key. */
 async function readableOrNone<Row>(read: () => Promise<Row[]>): Promise<Row[]> {
   try {
     return await read();
   } catch (error) {
-    if (error instanceof ApplicationError && error.code === "FORBIDDEN") return [];
+    if (error instanceof ApplicationError && ["FORBIDDEN", "INVALID_INPUT"].includes(error.code))
+      return [];
     throw error;
   }
 }

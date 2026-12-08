@@ -229,7 +229,8 @@
       "src/core/graphql",
       "src/core/moduleManifest",
       "src/core/processes",
-      "src/core/records"
+      "src/core/records",
+      "src/utils"
     ],
     "src/core/approvals": ["src/core/moduleManifest", "src/core/processes"],
     "src/core/notifications": [

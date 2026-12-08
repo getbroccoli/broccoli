@@ -73,6 +73,30 @@ test("a coordinator, who reads assets, may not rename one", async ({ orm, seed }
   expect(await names(orm, assetId)).toEqual(["Van 1"]);
 });
 
+test.for([{ action: "acme.example.addAsset" }, { action: RENAME, renames: true }])(
+  "$action refuses a grant on the person's own record, which reaches no asset",
+  async ({ action, renames }, { orm, seed }) => {
+    const { service } = assetPages(orm, seed);
+    const assetId = await seedAsset(orm, { name: "Van 1" });
+    const own = signedIn(orm, {
+      employeeId: (await seed.employee()).id,
+      grants: [
+        {
+          key: "acme.example.asset.manage.self",
+          object: "acme.example.asset",
+          actions: ["read", "update", "create"],
+          scope: "self",
+        },
+      ],
+    });
+
+    await expect(
+      service.call(own, { action, values: { ...(renames && { assetId }), name: "Van 2" } }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await names(orm, assetId)).toEqual(["Van 1"]);
+  },
+);
+
 test.for([
   { reason: "an empty name", values: { name: "" } },
   { reason: "a name of 10,000 characters", values: { name: "x".repeat(10_000) } },
@@ -219,6 +243,7 @@ test("opens nothing for a missing asset or an unknown address", async ({ orm, se
 
   expect(await service.open(viewer, "/assets/Van%201")).toBeNull();
   expect(await service.open(viewer, "/nowhere")).toBeNull();
+  expect(await service.open(viewer, "/assets/Van%00")).toBeNull();
 });
 
 test("opens nothing when two items share the reference", async ({ orm, seed }) => {

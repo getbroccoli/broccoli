@@ -17,12 +17,16 @@ describe("addressOf", () => {
     expect(addressOf("/assets/:asset", { asset })).toBe(address);
   });
 
-  it.each([{}, { asset: "" }, { asset: null }, { asset: { id: "1" } }])(
-    "moves nowhere without a usable param: %o",
-    (params) => {
-      expect(addressOf("/assets/:asset", params)).toBeNull();
-    },
-  );
+  it.each([
+    {},
+    { asset: "" },
+    { asset: null },
+    { asset: { id: "1" } },
+    { asset: "." },
+    { asset: ".." },
+  ])("moves nowhere without a usable param: %o", (params) => {
+    expect(addressOf("/assets/:asset", params)).toBeNull();
+  });
 });
 
 describe("withResult", () => {

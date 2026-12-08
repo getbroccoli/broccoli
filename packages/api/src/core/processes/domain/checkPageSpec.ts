@@ -48,8 +48,8 @@ export function reachedRegistrations(
 
 /**
  * The page's spec as parsed for its kind, or why it was refused: a catalog range this build does
- * not satisfy, a spec the catalog refuses, or records it cannot read through a port its module
- * reaches.
+ * not satisfy, a spec the catalog refuses, a process page's list picking a field, or records it
+ * cannot read through a port its module reaches.
  */
 export function checkPageSpec(
   { catalog, spec }: { catalog: string; spec: unknown },
@@ -64,6 +64,10 @@ export function checkPageSpec(
   // The parser's problems end with a full stop, which the module's diagnostic adds again.
   if (!parsed.spec) return parsed.problem.replace(/\.$/, "");
   for (const [key, element] of Object.entries(parsed.spec.elements)) {
+    // A process step reads a picked record by its id.
+    if (kind === "process" && element.type === "RecordList" && element.props.selectionField) {
+      return `element ${key} picks field ${element.props.selectionField}, which only an app page's list may pick`;
+    }
     const reason = recordReadProblem(element, portOf, canonicalId);
     if (reason) return `element ${key} ${reason}`;
   }

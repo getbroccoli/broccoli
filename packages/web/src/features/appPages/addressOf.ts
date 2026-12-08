@@ -1,6 +1,7 @@
 /**
  * The address of an app page of the same module: each `:name` segment of the path takes its
- * param's value, encoded; null when a param is missing or empty, so nothing moves.
+ * param's value, encoded; null when a param is missing, empty, "." or "..", which the browser
+ * would read as a step in the path, so nothing moves.
  */
 export function addressOf(
   page: string,
@@ -10,7 +11,7 @@ export function addressOf(
     if (!segment.startsWith(":")) return segment;
     const value = params[segment.slice(1)];
     const text = typeof value === "string" || typeof value === "number" ? String(value) : "";
-    return text === "" ? null : encodeURIComponent(text);
+    return ["", ".", ".."].includes(text) ? null : encodeURIComponent(text);
   });
   return segments.includes(null) ? null : segments.join("/");
 }

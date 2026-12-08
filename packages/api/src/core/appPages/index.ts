@@ -29,7 +29,7 @@ export function appPagesModule(
   const appPages = createAppPageService({
     ...core,
     pages: checkAppPages(modules),
-    // Each name starts with its module's id, which the check holds, so no two modules share one.
+    // The check holds each name to <module id>.<name>, so no two modules share one.
     actions: Object.fromEntries(
       modules.flatMap((module) => Object.entries(module.pageActions ?? {})),
     ),

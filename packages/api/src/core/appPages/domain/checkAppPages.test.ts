@@ -219,7 +219,15 @@ it("refuses a page action named outside its module", () => {
   const pageActions = { "acme.fleet.renameJob": renameJob, "acme.garage.move": renameJob };
 
   expect(refusal(fleetPages([jobs, job], { pageActions }))).toBe(
-    "Module acme.fleet: registers page action acme.garage.move, which does not start with acme.fleet..",
+    "Module acme.fleet: registers page action acme.garage.move, which must be named acme.fleet.<name>.",
+  );
+});
+
+it("refuses a page action named deeper than its module, which another module's id could claim", () => {
+  const pageActions = { "acme.fleet.renameJob": renameJob, "acme.fleet.garage.move": renameJob };
+
+  expect(refusal(fleetPages([jobs, job], { pageActions }))).toBe(
+    "Module acme.fleet: registers page action acme.fleet.garage.move, which must be named acme.fleet.<name>.",
   );
 });
 
