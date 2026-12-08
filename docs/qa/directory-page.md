@@ -45,7 +45,7 @@ As an admin with at least three people (outside the demo):
 
 As an admin holding `MANAGE_PERMISSIONS`, with Ana joined, Ben invited and Carl without an invite:
 
-- [ ] Ticking Ana and Ben shows "Give permissions" beside "Set manager"; it opens "Permissions" with Employee ticked and fixed, then Admin and HR with its description, and "Apply" is disabled until a profile is ticked.
+- [ ] Ticking Ana and Ben shows "Give permissions" beside "Set manager"; it opens "Permissions" with Admin, then HR, each with its description, and "Apply" is disabled until a profile is ticked.
 - [ ] Ticking HR and Apply toasts "Permissions given to 2 people.", clears the selection, lists HR on Ana's Permissions with "changed permissions Employee → Employee, HR" in her History, and writes the same change to Ben's open invite.
 - [ ] Ben opens the invite link he already had and joins: his Permissions reads Employee, HR, and HR's Who has it lists him with "Given by you on <today>".
 - [ ] Giving HR to Ana and Ben again toasts "Permissions given to nobody. 2 people already had them." and changes nothing.
