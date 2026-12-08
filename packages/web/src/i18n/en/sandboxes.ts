@@ -137,6 +137,8 @@ export const sandboxesEn = {
     "The release failed: {module}’s migrations {migrations} could not be applied.",
   "sandboxes.releaseRequest.failure.unnamedMigrations":
     "The release failed: {module}’s migrations could not be applied.",
+  "sandboxes.releaseRequest.failure.unknownMigration":
+    "The release failed: a migration could not be applied.",
   "sandboxes.releaseRequest.failure.start": "The release failed while live was starting.",
   "sandboxes.releaseRequest.failure.putBack":
     "Live was put back to its previous build, with its data as it was just before the release.",

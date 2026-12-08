@@ -5,6 +5,7 @@ import { sql } from "@broccoli/sdk/db";
 import {
   addFailedStartResidue,
   expect,
+  holdTableLock,
   liveWithRequestedRelease,
   snapshot,
   test,
@@ -50,8 +51,11 @@ test("refuses to restore while an event trigger exists and changes nothing", asy
   const live = await liveWithRequestedRelease(orm, databaseUrl);
   await live.activateAndFail();
   await addFailedStartResidue(orm);
+  // A sequence advance survives the rollback, so it shows whether the trigger ever ran.
   await orm.execute(sql`
-    create function public.note_ddl() returns event_trigger language plpgsql as 'begin end';
+    create sequence public.ddl_seen;
+    create function public.note_ddl() returns event_trigger language plpgsql
+      as $$ begin perform pg_catalog.nextval('public.ddl_seen'); end $$;
     create event trigger note_ddl on ddl_command_start execute function public.note_ddl();
   `);
   const failed = await snapshot(orm);
@@ -77,7 +81,7 @@ test("refuses to commit a restore from a session that does not hold the writer l
 
   await expect(restore.restore(live.identity, live.reconciliation)).resolves.toMatchObject({
     outcome: "RESTORE_FAILED",
-    diagnosis: { sqlState: "55P03" },
+    diagnosis: { sqlState: "BR001" },
   });
 
   expect(await snapshot(orm)).toEqual(failed);
@@ -101,3 +105,23 @@ test("a stale restore after recovery committed refuses and changes nothing", asy
 
   expect(await snapshot(orm)).toEqual(recovered);
 });
+
+test("refuses a restore that waits too long for a lock and changes nothing", async ({
+  orm,
+  databaseUrl,
+}) => {
+  const live = await liveWithRequestedRelease(orm, databaseUrl);
+  await live.activateAndFail();
+  await addFailedStartResidue(orm);
+  const failed = await snapshot(orm);
+  const blocker = await holdTableLock(databaseUrl, "residue_items");
+  const backup = stockReleaseBackup({ databaseUrl, dataDir: live.dataDir, owner: live.writer() });
+
+  await expect(backup.restore(live.identity, live.reconciliation)).resolves.toMatchObject({
+    outcome: "RESTORE_FAILED",
+    diagnosis: { sqlState: "55P03" },
+  });
+
+  await blocker.release();
+  expect(await snapshot(orm)).toEqual(failed);
+}, 120_000);

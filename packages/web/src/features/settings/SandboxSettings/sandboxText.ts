@@ -142,9 +142,8 @@ export function releaseFailureText({
   failedMigration,
 }: Pick<SandboxBuildReleaseAttemptFragment, "failure" | "failedMigration">): string | null {
   if (!failure) return null;
-  if (failure !== "MIGRATION_FAILED" || !failedMigration) {
-    return t("sandboxes.releaseRequest.failure.start");
-  }
+  if (failure !== "MIGRATION_FAILED") return t("sandboxes.releaseRequest.failure.start");
+  if (!failedMigration) return t("sandboxes.releaseRequest.failure.unknownMigration");
   const module = failedMigration.moduleId ?? t("sandboxes.releaseRequest.failure.broccoli");
   const [first, ...others] = failedMigration.migrations;
   if (!first) return t("sandboxes.releaseRequest.failure.unnamedMigrations", { module });

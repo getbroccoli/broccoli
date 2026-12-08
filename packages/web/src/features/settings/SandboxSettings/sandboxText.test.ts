@@ -128,6 +128,12 @@ it("lists every pending migration without guessing which one failed", () => {
   );
 });
 
+it("reports a failed migration whose details were not recorded", () => {
+  expect(releaseFailureText({ failure: "MIGRATION_FAILED", failedMigration: null })).toBe(
+    "The release failed: a migration could not be applied.",
+  );
+});
+
 it("reports a failure while live was starting without migration detail", () => {
   for (const failure of ["START_FAILED", "START_INTERRUPTED"] as const) {
     expect(releaseFailureText({ failure, failedMigration: null })).toBe(

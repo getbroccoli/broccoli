@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { FailedReleaseReconciliation, RestoreDiagnosis, RestoreResult } from "../app";
 import { backupIdentity, type BackupIdentity, failedMigration, RELEASE_FAILURES } from "../domain";
 import { PG_RESTORE, PSQL } from "./postgresTools";
+import { recoveryBlockers } from "./recoveryBlockers";
 import { withVerifiedReleaseBackup } from "./releaseBackups";
 
 type RestoreInstallation = {
@@ -29,6 +30,10 @@ export async function restoreReleaseBackup(
   if (!env) return { outcome: "RESTORE_FAILED", diagnosis: { cause: "NO_DIRECT_CONNECTION" } };
   const { rows } = await owner.db.executeSql("select pg_catalog.pg_backend_pid() as pid");
   const { pid } = z.strictObject({ pid: z.number().int().positive() }).parse(rows[0]);
+  // Checked before psql starts too, as the prefix's own statements would already fire one.
+  if ((await recoveryBlockers(owner.db)).eventTriggers) {
+    return { outcome: "RESTORE_FAILED", diagnosis: { cause: "EVENT_TRIGGER" } };
+  }
   const run = await withVerifiedReleaseBackup(
     dataDir,
     identity,
@@ -78,9 +83,8 @@ async function runRestore(
   variables: Record<string, string>,
   lost: AbortSignal,
 ): Promise<{ restored: boolean; diagnosis: RestoreDiagnosis }> {
-  const deadline = AbortSignal.any([lost, AbortSignal.timeout(RESTORE_TIMEOUT_MS)]);
-  if (deadline.aborted) return { restored: false, diagnosis: { writerLost: lost.aborted } };
-  const { script, psql } = spawnRestore(env, variables, deadline);
+  if (lost.aborted) return { restored: false, diagnosis: { writerLost: true } };
+  const { script, psql } = spawnRestore(env, variables, lost);
   const sqlState = lastSqlState(psql.stderr);
   let failed = false;
   const fail = () => {
@@ -98,19 +102,18 @@ async function runRestore(
   script.stdout.pipe(psql.stdin, { end: false });
   const scripted = exitOf(script).then((status) => {
     // Without the suffix the guard row stays, so psql's commit at end of input fails.
-    if (status === 0 && !failed && !deadline.aborted) psql.stdin.end(RECONCILE_FAILED_RELEASE);
+    if (status === 0 && !failed && !lost.aborted) psql.stdin.end(RECONCILE_FAILED_RELEASE);
     else fail();
     return status;
   });
   const [psqlExit, pgRestoreExit] = await Promise.all([exitOf(psql), scripted]);
   source.destroy();
   return {
-    restored: psqlExit === 0 && !failed && !deadline.aborted,
+    restored: psqlExit === 0 && !failed && !lost.aborted,
     diagnosis: {
       pgRestoreExit,
       psqlExit,
       writerLost: lost.aborted,
-      timedOut: deadline.aborted && !lost.aborted,
       sqlState: sqlState(),
     },
   };
@@ -119,9 +122,9 @@ async function runRestore(
 function spawnRestore(
   env: NodeJS.ProcessEnv,
   variables: Record<string, string>,
-  deadline: AbortSignal,
+  lost: AbortSignal,
 ) {
-  const killed = { signal: deadline, killSignal: "SIGKILL" as const };
+  const killed = { signal: lost, killSignal: "SIGKILL" as const };
   const script = spawn(PG_RESTORE, ["--file=-"], {
     ...killed,
     env: { LC_ALL: "C" },
@@ -169,13 +172,12 @@ function psqlArguments(variables: Record<string, string>) {
   ];
 }
 
-/** Restoring a real-size database can take minutes; a hung restore must not keep live down forever. */
-const RESTORE_TIMEOUT_MS = 15 * 60_000;
-
 // Commit only after the suffix removes the guard row; checks the release row and writer, then
 // drops every schema the failed start may have changed and recreates `public` as PostgreSQL 18 has it.
 const RESTORE_PREFIX = String.raw`
 set client_connection_check_interval = '1s';
+-- Only the prefix drops objects others could hold; the archive's own SET does not reach it.
+set lock_timeout = '30s';
 create temporary table restore_guard_key (id int primary key);
 create temporary table restore_guard (
   id int references pg_temp.restore_guard_key deferrable initially deferred
@@ -207,7 +209,7 @@ begin
       and classid = 4346447 and objid = 4999510 and objsubid = 2
       and mode = 'ExclusiveLock' and granted
   ) then
-    raise exception 'The writer session does not hold the writer lock' using errcode = '55P03';
+    raise exception 'The writer session does not hold the writer lock' using errcode = 'BR001';
   end if;
   if not exists (
     select 1 from public.module_builds
@@ -258,7 +260,7 @@ begin
       and classid = 4346447 and objid = 4999510 and objsubid = 2
       and mode = 'ExclusiveLock' and granted
   ) then
-    raise exception 'The writer session lost the writer lock' using errcode = '55P03';
+    raise exception 'The writer session lost the writer lock' using errcode = 'BR001';
   end if;
 end $$;
 `;

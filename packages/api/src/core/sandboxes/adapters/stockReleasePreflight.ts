@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { FailedReleaseReconciliation } from "../app";
 import type { BackupIdentity } from "../domain";
 import { PG_DUMP, PG_RESTORE, PSQL } from "./postgresTools";
+import { recoveryBlockers } from "./recoveryBlockers";
 import { createReleaseBackups } from "./releaseBackups";
 import { restoreReleaseBackup } from "./releaseRestore";
 
@@ -65,6 +66,8 @@ export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockRelease
     const { rows } = await owner.db.executeSql(stockReleaseDatabase);
     const state = stockDatabase.safeParse(rows[0]);
     if (!state.success || !state.data.supported) return releaseUnavailable;
+    const { largeObjects, eventTriggers } = await recoveryBlockers(owner.db);
+    if (largeObjects || eventTriggers) return releaseUnavailable;
     const space = checkSpace ? await statfs(dataDir, { bigint: true }).catch(() => null) : null;
     owner.lost.throwIfAborted();
     if (!checkSpace) return null;
@@ -238,9 +241,6 @@ const stockReleaseDatabase = `
         or (s.setdatabase operator(pg_catalog.=) 0 and s.setrole operator(pg_catalog.=) d.datdba)
     )
     and not exists (select 1 from pg_catalog.pg_default_acl)
-    -- Recovery cannot restore large objects inside its transaction, nor run under an event trigger.
-    and not exists (select 1 from pg_catalog.pg_largeobject_metadata)
-    and not exists (select 1 from pg_catalog.pg_event_trigger)
     as supported
   from pg_catalog.pg_database d
   where d.datname operator(pg_catalog.=) pg_catalog.current_database()

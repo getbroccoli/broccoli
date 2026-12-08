@@ -12,6 +12,8 @@ import {
 } from "../domain";
 import { LiveBuildStartupError } from "./liveBuildStartup";
 
+const RECOVERY_PROGRESS_MS = 60_000;
+
 type RecoveryRefusal = "BACKUP_UNVERIFIED" | "RESTORE_FAILED" | "RESTORE_UNCONFIRMED";
 
 /** Live stays down with its contents untouched; the next start tries again. */
@@ -33,11 +35,10 @@ export type RestoreOutcome = "RESTORED" | Exclude<RecoveryRefusal, "RESTORE_UNCO
 
 /** Exit codes and causes only, never tool output, so a refused recovery can be diagnosed. */
 export interface RestoreDiagnosis {
-  cause?: "NO_DIRECT_CONNECTION";
+  cause?: "NO_DIRECT_CONNECTION" | "EVENT_TRIGGER";
   pgRestoreExit?: number | null;
   psqlExit?: number | null;
   writerLost?: boolean;
-  timedOut?: boolean;
   sqlState?: string | null;
 }
 
@@ -72,32 +73,42 @@ export async function recoverFailedRelease({
     logger.error({ ...diagnosis, ...identifiers, reason }, "Release recovery refused");
     return new ReleaseRecoveryRefused(reason);
   };
-  const identity = backupIdentity.safeParse({
-    releaseId: failed.releaseId,
-    approvedBuildId: failed.id,
-    buildDigest: failed.buildDigest,
-    baseReleasedBuildId: failed.baseReleasedBuildId,
-    baseBuildDigest: failed.baseBuildDigest,
-  });
+  const identity = backupIdentityOf(failed);
   if (!identity.success) throw refuse("BACKUP_UNVERIFIED");
 
   logger.info(identifiers, "Release recovery started");
   const started = performance.now();
-  const { outcome, diagnosis } = await restore(identity.data, {
-    phase: failed.phase,
-    activationOrder: failed.activationOrder,
-    ...reconciliationOf(failed),
-  });
+  const elapsedMs = () => Math.round(performance.now() - started);
+  const { outcome, diagnosis } = await whileLogging(
+    restore(identity.data, {
+      phase: failed.phase,
+      activationOrder: failed.activationOrder,
+      ...reconciliationOf(failed),
+    }),
+    () => logger.info({ ...identifiers, elapsedMs: elapsedMs() }, "Release recovery still running"),
+  );
   const after = await transact((tx) => moduleBuildsRepository(tx).findApproval(failed.id));
   if (after?.phase !== "RELEASE_FAILED" || after.activationOrder !== null) {
     throw refuse(outcome === "RESTORED" ? "RESTORE_UNCONFIRMED" : outcome, diagnosis);
   }
   if (outcome === "RESTORED") {
-    const durationMs = Math.round(performance.now() - started);
-    logger.info({ ...identifiers, durationMs }, "Release recovered; live runs its previous build");
+    logger.info(
+      { ...identifiers, durationMs: elapsedMs() },
+      "Release recovered; live runs its previous build",
+    );
   } else {
     logger.info(identifiers, "Release already recovered");
   }
+}
+
+function backupIdentityOf(build: ModuleBuild) {
+  return backupIdentity.safeParse({
+    releaseId: build.releaseId,
+    approvedBuildId: build.id,
+    buildDigest: build.buildDigest,
+    baseReleasedBuildId: build.baseReleasedBuildId,
+    baseBuildDigest: build.baseBuildDigest,
+  });
 }
 
 function isUnrecovered(
@@ -114,4 +125,10 @@ function reconciliationOf(build: ModuleBuild & { phase: "RELEASE_ACTIVATED" | "R
   const failure = RELEASE_FAILURES.find((known) => known === build.failure) ?? "START_FAILED";
   const migration = failedMigration.safeParse(build.failedMigration);
   return { failure, failedMigration: migration.success ? migration.data : null };
+}
+
+/** A large database takes long to restore; the operator sees it is still working. */
+function whileLogging<T>(work: Promise<T>, log: () => void): Promise<T> {
+  const progress = setInterval(log, RECOVERY_PROGRESS_MS);
+  return work.finally(() => clearInterval(progress));
 }
