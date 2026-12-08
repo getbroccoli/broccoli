@@ -1,8 +1,8 @@
 {
   "id": "acme.example",
   "version": "0.1.0",
-  "sdk": "^0.1.2",
-  "webSdk": "^0.1.8",
+  "sdk": "^0.1.1",
+  "webSdk": "^0.1.7",
   "dependsOn": [],
   "server": "server/index.mjs",
   "web": "web/index.js",

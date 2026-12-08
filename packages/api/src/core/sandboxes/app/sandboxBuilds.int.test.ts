@@ -310,7 +310,7 @@ async function storeExample(
     id: packageId,
     submittedBy: userId,
     fileId,
-    manifest: { sdk: "^0.1.2", webSdk: "^0.1.8", dependsOn: [] },
+    manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
   });
   return { ...fields, packageId, submittedBy: { userId, displayName: "User" } };
 }
