@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@broccoli/web-sdk/ui";
 
+import { ModuleOptionsSettingsDocument } from "@/__generated__/graphql";
 import { ExitDemoDialog, useDemoPresent } from "@/features/demo";
 import { t } from "@/i18n";
 
@@ -30,7 +31,11 @@ export function WorkspaceMenu() {
   const [exitingDemo, setExitingDemo] = useState(false);
   const name = company?.name ?? t("workspace.name");
   const logo = <CompanyLogo url={company?.logoUrl} />;
-  const canManage = me.operations.includes("MANAGE_WORKSPACE");
+  const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
+  // Without workspace settings, Settings opens on the modules whose settings the person changes.
+  const changesModuleOptions = !!useQuery(ModuleOptionsSettingsDocument, { skip: managesWorkspace })
+    .data?.moduleOptions.length;
+  const canManage = managesWorkspace || changesModuleOptions;
   const canReset = me.operations.includes("RESET_WORKSPACE");
 
   return (
