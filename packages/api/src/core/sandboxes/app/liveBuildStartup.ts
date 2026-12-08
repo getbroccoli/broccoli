@@ -30,13 +30,7 @@ export async function readStartupLiveBuild({
       if (pending) throw new LiveBuildRefused("RECOVERY_REQUIRED", pending.id);
       return build;
     } catch (error) {
-      if (error instanceof LiveBuildRefused) {
-        logger.error(
-          { reason: error.reason, buildId: error.buildId },
-          "Live build startup refused",
-        );
-        throw new LiveBuildStartupError(error.message, { cause: error });
-      }
+      stopOnRefusedBuild(error, logger);
       const code = errorCode(error);
       if (!code || !TEMPORARY_DATABASE_FAILURE.test(code)) {
         logger.error({ code }, "Live build manifest could not be read");
@@ -46,6 +40,13 @@ export async function readStartupLiveBuild({
     }
     await delay(1_000);
   }
+}
+
+/** Ends startup with a logged, safe reason when the stored selection refuses this start. */
+export function stopOnRefusedBuild(error: unknown, logger: Logger) {
+  if (!(error instanceof LiveBuildRefused)) return;
+  logger.error({ reason: error.reason, buildId: error.buildId }, "Live build startup refused");
+  throw new LiveBuildStartupError(error.message, { cause: error });
 }
 
 function errorCode(error: unknown): string | undefined {

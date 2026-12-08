@@ -17,6 +17,7 @@ import {
 } from "../domain";
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
 import { releaseTargetRefusal } from "./buildReleaseReadback";
+import { stopOnRefusedBuild } from "./liveBuildStartup";
 
 type SupervisedBuild = { build: SandboxBuild; release?: JobAdmissionRelease };
 
@@ -46,7 +47,10 @@ export async function prepareSupervisedBuild({
   logger,
   activate,
 }: SupervisedBuildDependencies): Promise<SupervisedBuild> {
-  const { live, pending, previous } = await readPendingRelease(transact, image);
+  const { live, pending, previous } = await readPendingRelease(transact, image).catch((error) => {
+    stopOnRefusedBuild(error, logger);
+    throw error;
+  });
   if (!pending) return { build: live.build };
   if (pending.phase !== "RELEASE_REQUESTED") {
     throw new Error("The pending release needs recovery before startup");
