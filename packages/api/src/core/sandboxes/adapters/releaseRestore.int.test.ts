@@ -70,10 +70,8 @@ test("puts back archive SQL that spells a restore variable unchanged", async ({
   orm,
   databaseUrl,
 }) => {
-  await orm.execute(sql`
-    create table public.ranges (
-      bounds int[], writer_pid int, head int[] generated always as (bounds[1:writer_pid]) stored
-    )`);
+  await orm.execute(sql`create table public.ranges (
+    bounds int[], writer_pid int, head int[] generated always as (bounds[1:writer_pid]) stored)`);
   const live = await releaseTo(orm, databaseUrl);
   const before = await columnDefaults(orm, "public.ranges");
   await live.activateAndFail();
@@ -202,6 +200,7 @@ test("refuses to commit a restore from a session that does not hold the writer l
 
   await expect(restore.restore(live.identity, live.reconciliation)).resolves.toMatchObject({
     outcome: "RESTORE_FAILED",
+    diagnosis: { sqlState: "55P03" },
   });
 
   expect(await snapshot(orm)).toEqual(failed);
@@ -243,6 +242,7 @@ test("a stale restore after recovery committed refuses and changes nothing", asy
 
   await expect(backup.restore(live.identity, live.reconciliation)).resolves.toMatchObject({
     outcome: "RESTORE_FAILED",
+    diagnosis: { sqlState: "40001" },
   });
 
   expect(await snapshot(orm)).toEqual(recovered);

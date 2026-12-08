@@ -32,7 +32,14 @@ export interface FailedReleaseReconciliation {
 export type RestoreOutcome = "RESTORED" | Exclude<RecoveryRefusal, "RESTORE_UNCONFIRMED">;
 
 /** Exit codes and causes only, never tool output, so a refused recovery can be diagnosed. */
-export type RestoreDiagnosis = Readonly<Record<string, string | number | boolean | null>>;
+export interface RestoreDiagnosis {
+  cause?: "NO_DIRECT_CONNECTION";
+  pgRestoreExit?: number | null;
+  psqlExit?: number | null;
+  writerLost?: boolean;
+  timedOut?: boolean;
+  sqlState?: string | null;
+}
 
 export interface RestoreResult {
   outcome: RestoreOutcome;
@@ -62,7 +69,7 @@ export async function recoverFailedRelease({
   if (!failed?.activationOrder || !isUnrecovered(failed)) return;
   const identifiers = { releaseId: failed.releaseId, buildId: failed.id };
   const refuse = (reason: RecoveryRefusal, diagnosis?: RestoreDiagnosis) => {
-    logger.error({ ...identifiers, reason, ...diagnosis }, "Release recovery refused");
+    logger.error({ ...diagnosis, ...identifiers, reason }, "Release recovery refused");
     return new ReleaseRecoveryRefused(reason);
   };
   const identity = backupIdentity.safeParse({
