@@ -52,8 +52,8 @@ export function itemActions(
       params: z.object({ itemId: z.string(), notes: z.string().nullable() }),
       authorize: mayUpdate,
       run: async (_, tx, { params, author }) => {
-        // First, so a person who may not write learns nothing of the item.
-        mayUpdate(author);
+        // First, so a person who may not write the notes learns nothing of the item.
+        await author.requireWrite(ITEM, [params.itemId], ["notes"]);
         const item = await lockItem(tx, params.itemId);
         if (params.notes !== null && params.notes.length > MAX_NOTES_LENGTH) {
           throw invalidInput([{ field: "notes", code: "too_long" }]);
