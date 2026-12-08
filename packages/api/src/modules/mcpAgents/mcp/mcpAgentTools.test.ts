@@ -17,10 +17,15 @@ it("refuses a module's tool that it gave no scope, which no scope check would gu
   expect(() =>
     registerMcpAgentTools(
       new McpServer({ name: "test", version: "1" }),
-      { ctx: PrincipalSecurityContext.system(), clientId: "client", origin: "https://example.com" },
+      {
+        ctx: PrincipalSecurityContext.system(),
+        clientId: "client",
+        origin: "https://example.com",
+        reach: null,
+      },
       {
         tools: {} as McpAgentToolService,
-        toolParts: [unscoped],
+        toolParts: [{ module: "acme.example", part: unscoped }],
         activity: {} as AgentActivityService,
         logger: createLogger("silent"),
       },

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { AgentScope } from "@broccoli/sdk/agents";
 
 import {
   DEFAULT_LOG_ENTRIES_PER_READ,
@@ -14,25 +13,29 @@ import {
   sandboxMailCursor,
   sandboxPersonName,
 } from "../../../core/sandboxes";
+import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
+
+/** The area a token reaches to call any sandbox tool. */
+export const SANDBOX_TOOL_AREA = "sandboxes";
 
 /** The sandbox tools, offered only where live has an agent slot; every one needs write scope. */
-export const SANDBOX_TOOLS: Record<string, { scope: AgentScope }> = {
-  sandbox_submit_candidate: { scope: "broccoli:write" },
-  sandbox_start: { scope: "broccoli:write" },
-  sandbox_update: { scope: "broccoli:write" },
-  sandbox_reset: { scope: "broccoli:write" },
-  sandbox_stop: { scope: "broccoli:write" },
-  sandbox_status: { scope: "broccoli:write" },
-  sandbox_request_review: { scope: "broccoli:write" },
-};
+export const SANDBOX_TOOLS = {
+  sandbox_submit_candidate: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_start: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_update: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_reset: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_stop: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_status: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_request_review: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+} satisfies Record<string, AgentToolDefinition>;
 
 /** Run tools also need the agent slot's readout transport. */
-export const SANDBOX_RUN_TOOLS: Record<string, { scope: AgentScope }> = {
-  sandbox_sign_in_as: { scope: "broccoli:write" },
-  sandbox_call: { scope: "broccoli:write" },
-  sandbox_logs: { scope: "broccoli:write" },
-  sandbox_mail: { scope: "broccoli:write" },
-};
+export const SANDBOX_RUN_TOOLS = {
+  sandbox_sign_in_as: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_call: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_logs: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+  sandbox_mail: { scope: "broccoli:write", area: SANDBOX_TOOL_AREA },
+} satisfies Record<string, AgentToolDefinition>;
 
 /** The line the agent reads when it connects to a Broccoli with an agent slot. */
 export const SANDBOX_INSTRUCTION =

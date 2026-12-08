@@ -130,7 +130,7 @@ export function refreshAgent(
 }
 
 export function callMcpTool(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   accessToken: string,
   name: string,
   args: Record<string, unknown> = {},
@@ -139,7 +139,7 @@ export function callMcpTool(
 }
 
 export function callMcpMethod(
-  env: TestEnv,
+  env: Pick<TestEnv, "url">,
   accessToken: string,
   method: string,
   params?: Record<string, unknown>,

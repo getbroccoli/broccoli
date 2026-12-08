@@ -150,12 +150,23 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
   const [resets, demoParts] = [partsOf("reset"), partsOf("demo")];
-  // The areas a token reaches follow the modules that contribute agent tools.
+  // Agent tools arrive with the optional module that offers them, so a token reaches that module.
+  const toolParts = ordered.flatMap(({ definition: { id } }) => {
+    const part = created.get(id)?.parts?.agentTools;
+    return part ? [{ module: id, part }] : [];
+  });
+  // The areas a token reaches follow the modules that contribute agent tools, beside Broccoli's own.
   const agentTokens = createAgentTokenService({
     orm: core.orm,
     transact: core.transact,
     logger: core.logger,
-    areas: [],
+    areas: [
+      ...toolParts.map(({ module }) => ({ id: module, name: created.get(module)?.name ?? module })),
+      { id: "employees", name: "People" },
+      { id: "tasks", name: "Tasks" },
+      { id: "moduleOptions", name: "Module options" },
+      { id: "sandboxes", name: "Sandboxes" },
+    ],
   });
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
@@ -287,7 +298,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       ...core,
       tasks,
       moduleOptions,
-      toolParts: partsOf("agentTools"),
+      toolParts,
+      agentTokens,
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
       sandboxReadouts,
     }),

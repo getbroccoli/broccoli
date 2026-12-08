@@ -8,17 +8,32 @@ const MAX_SEARCH_LENGTH = 100;
 /** As long as a task result's comment. */
 const MAX_COMMENT_LENGTH = 2_000;
 
-/** Each built-in tool an agent may call, with the scope its token must hold; modules add theirs. */
-export const MCP_AGENT_TOOLS: Record<string, { scope: AgentScope }> = {
-  who_am_i: { scope: "broccoli:read" },
-  sandbox_module_guide: { scope: "broccoli:read" },
-  find_people: { scope: "broccoli:read" },
-  list_module_options: { scope: "broccoli:read" },
-  update_module_options: { scope: "broccoli:write" },
-  list_my_tasks: { scope: "broccoli:read" },
-  show_approval: { scope: "broccoli:write" },
-  decide_approval: { scope: "broccoli:write" },
-};
+/** The area a token must reach to call a tool; a module's tools have its module id. */
+export type AgentToolArea = string;
+
+/** A tool's scope and the area a token must reach to call it; a tool without an area fails type-checking. */
+export interface AgentToolDefinition {
+  scope: AgentScope;
+  area: AgentToolArea;
+}
+
+/** The area of a tool that needs none, so any token reaches it. */
+export const ALWAYS_REACHABLE = "always";
+
+/** The area of a tool no token reaches, such as deciding an approval. */
+export const NEVER_WITH_TOKEN = "never_with_token";
+
+/** Each built-in tool an agent may call, with the scope its token must hold and the area it reaches. */
+export const MCP_AGENT_TOOLS = {
+  who_am_i: { scope: "broccoli:read", area: ALWAYS_REACHABLE },
+  sandbox_module_guide: { scope: "broccoli:read", area: ALWAYS_REACHABLE },
+  find_people: { scope: "broccoli:read", area: "employees" },
+  list_module_options: { scope: "broccoli:read", area: "moduleOptions" },
+  update_module_options: { scope: "broccoli:write", area: "moduleOptions" },
+  list_my_tasks: { scope: "broccoli:read", area: "tasks" },
+  show_approval: { scope: "broccoli:write", area: NEVER_WITH_TOKEN },
+  decide_approval: { scope: "broccoli:write", area: NEVER_WITH_TOKEN },
+} satisfies Record<string, AgentToolDefinition>;
 
 /** Where the approval card lives among the MCP server's resources. */
 export const APPROVAL_CARD_URI = "ui://broccoli/approval-card";

@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { AgentToolPart } from "@broccoli/sdk/agents";
 
 import {
+  type AgentTokenService,
   createAgentActivityService,
   createAgentConnectionService,
   deleteOldAgentActivityJob,
@@ -17,7 +17,7 @@ import { employeeDirectory } from "../employees";
 import { createModulePackageService } from "../modulePackages";
 import { createMcpAgentToolService, createSandboxReviewService } from "./app";
 import { createResolvers } from "./graphql";
-import { mcpAgentRouter } from "./mcp";
+import { mcpAgentRouter, type ModuleToolPart } from "./mcp";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
@@ -29,8 +29,10 @@ export { createMcpAgentToolService } from "./app";
  */
 export function mcpAgentsModule(
   dependencies: Pick<ModuleDependencies, "orm" | "transact" | "logger" | "dataDir"> & {
-    /** The tools of the modules the build runs. */
-    toolParts: readonly AgentToolPart[];
+    /** The tools of the modules the build runs, each with its module id. */
+    toolParts: readonly ModuleToolPart[];
+    /** The caller's tokens, for their list, options, creation and revocation. */
+    agentTokens: AgentTokenService;
     tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask">;
     moduleOptions: Pick<ModuleOptionsService, "list" | "update">;
     /** Live's sandboxes, where it has an agent slot; without them no sandbox tool is offered. */
@@ -60,7 +62,7 @@ export function mcpAgentsModule(
   return {
     name: "mcpAgents",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
-    resolvers: createResolvers(connections, activity),
+    resolvers: createResolvers(connections, activity, dependencies.agentTokens),
     router: (_resolveSecurity, publicOrigin, resolveAgentSecurity) =>
       mcpAgentRouter(publicOrigin, resolveAgentSecurity, {
         tools,

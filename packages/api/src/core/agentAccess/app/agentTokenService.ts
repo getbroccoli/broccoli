@@ -22,6 +22,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * and check a secret on every call.
  */
 export interface AgentTokenService {
+  /** The areas a token may name, as this server offers them. */
+  readonly areas: readonly AgentTokenArea[];
   /** Creates a token for the caller and returns its plain secret, the only time it exists. */
   createToken: (
     ctx: SecurityContext,
@@ -58,6 +60,7 @@ export function createAgentTokenService({
   areas: readonly AgentTokenArea[];
 }): AgentTokenService {
   return {
+    areas,
     async createToken(ctx, input) {
       const userId = ownUserIdOf(ctx);
       const parsed = parseNewAgentToken(
