@@ -37,6 +37,7 @@ export {
   parseChangeReason,
   parseRecordListArgs,
   permissionObjectOf,
+  readableAmong,
   registrationOf,
   withPortReferences,
   withReasonGuard,

@@ -16,7 +16,12 @@ import type {
   RecordTypeRegistry,
 } from "@broccoli/sdk/records";
 import { findUserEmails } from "../db";
-import { type GuardedFieldChange, registrationOf, withoutReasonGuard } from "../domain";
+import {
+  type GuardedFieldChange,
+  readableAmong,
+  registrationOf,
+  withoutReasonGuard,
+} from "../domain";
 import { createRecordHistoryService, type HistoryPageArgs } from "./recordHistoryService";
 import { readPortRows } from "./recordPortService";
 
@@ -273,32 +278,6 @@ async function requireStillReadable(
   if (!(await readableAmong(ctx, registration, [recordId]))(recordId)) {
     throw new ApplicationError("FORBIDDEN", "You cannot read this history.");
   }
-}
-
-/**
- * Which of these ids of one record type the caller may read: by the type's own rule, else by their
- * subjects, or, for a record that is gone, only with a read reaching every record. An unregistered
- * type reads as none.
- */
-async function readableAmong(
-  ctx: SecurityContext,
-  registration: RecordTypeRegistration | undefined,
-  ids: readonly string[],
-): Promise<(id: string) => boolean> {
-  if (!registration) return () => false;
-  const canonical = ids.filter((id) => registration.canonicalId(id) === id);
-  if ("readableIds" in registration) {
-    const readable = await registration.readableIds(ctx, canonical);
-    return (id) => readable.has(id);
-  }
-  const scope = await ctx.recordScope(registration.permissions.object, "read");
-  // Every record, gone ones too: no subject to read.
-  if (scope === "all") return () => true;
-  const subjects = await registration.subjectsOf(canonical);
-  return (id) => {
-    const subject = subjects.get(id);
-    return subject !== undefined && isInRecordScope(scope, subject);
-  };
 }
 
 /** The page arguments with a filter ignoring the fields the caller may not read on the record; no filter, none. */
