@@ -195,6 +195,7 @@ it.for([
   { type: "RecordDetail", props: { ...selectedJob, fields: ["driver"] } },
   { type: "Field", props: { ...selectedJob, field: "reference" } },
   { type: "Status", props: { ...selectedJob, field: "status" } },
+  { type: "Markdown", props: { ...selectedJob, field: "description" } },
   {
     type: "RecordForm",
     props: { ...selectedJob, fields: ["driver"], state: { $bindState: "/form" } },

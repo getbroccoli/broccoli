@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one fleet of fixtures for every page catalog check. */
 import { expect, it } from "vitest";
 import { PAGE_CATALOG_VERSION } from "@broccoli/web-sdk/pages";
 
@@ -280,6 +281,7 @@ it.for([
   { type: "RecordDetail", fields: { fields: ["reference"] } },
   { type: "Field", fields: { field: "reference" } },
   { type: "Status", fields: { field: "status" } },
+  { type: "Markdown", fields: { field: "description" } },
 ])("refuses a $type showing a record from an undeclared dependency", ({ type, fields }) => {
   const details = { type, props: { ...selectedJob, recordType: "acme.other.Thing", ...fields } };
   expect(() => checkManualProcesses([fleet({ processes: [], pages: [job({ details })] })])).toThrow(
@@ -303,6 +305,32 @@ it("refuses a status field that is not a choice", () => {
   expect(() => checkManualProcesses([fleet({ processes: [], pages: [job({ status })] })])).toThrow(
     new Error(
       "Module acme.fleet: page job element status shows field date as a status, which is not a choice.",
+    ),
+  );
+});
+
+it("accepts Markdown of a Markdown field", () => {
+  const details = { type: "Markdown", props: { ...selectedJob, field: "description" } };
+
+  expect(() =>
+    checkManualProcesses([fleet({ processes: [], pages: [job({ details })] })]),
+  ).not.toThrow();
+});
+
+it("refuses Markdown of a field that is not a Markdown field", () => {
+  const details = { type: "Markdown", props: { ...selectedJob, field: "notes" } };
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [job({ details })] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page job element details shows field notes as Markdown, which is not a Markdown field.",
+    ),
+  );
+});
+
+it("refuses Markdown of a field absent from the record port", () => {
+  const details = { type: "Markdown", props: { ...selectedJob, field: "colour" } };
+  expect(() => checkManualProcesses([fleet({ processes: [], pages: [job({ details })] })])).toThrow(
+    new Error(
+      "Module acme.fleet: page job element details shows field colour, which acme.fleet.Job does not describe.",
     ),
   );
 });
