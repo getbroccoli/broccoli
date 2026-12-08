@@ -83,35 +83,6 @@ test("lists every connection's uploads to the owner's session", async ({ orm, li
   expect(await live.service.listPackages(live.owner)).toEqual([second, first]);
 });
 
-test("a managed overview offers no packages even when an upload is stored", async ({
-  orm,
-  live,
-}) => {
-  await storeExample(orm, live);
-  const service = managedSandboxes(live);
-
-  expect((await service.overview(live.owner, assignedOrigin)).packages).toEqual([]);
-});
-
-test.for(["AGENT", "PEOPLE"] as const)(
-  "permits a managed %s demo after refusing both stored and unknown package IDs",
-  async (slot, { orm, live }) => {
-    const { packageId } = await storeExample(orm, live);
-    const service = managedSandboxes(live);
-    const caller = slot === "AGENT" ? live.agent : live.owner;
-
-    for (const id of [packageId, randomUUID()]) {
-      await expect(
-        service.start(caller, { ...demoSandbox, slot, packageIds: [id] }),
-      ).rejects.toMatchObject({
-        code: "UNAVAILABLE",
-        message: "Candidate packages aren't available on managed instances yet.",
-      });
-    }
-    expect((await service.start(caller, { ...demoSandbox, slot })).state).toBe("PREPARING");
-  },
-);
-
 test("the owner sees only the newest 100 uploads", async ({ live, orm }) => {
   await storeExample(orm, live);
   const [first] = await orm.select().from(modulePackages);
@@ -316,27 +287,6 @@ async function snapshot(orm: Orm) {
     runs: await orm.select().from(sandboxRuns).orderBy(sandboxRuns.id),
     jobs: (await orm.execute(sql`select id, name, data from pgboss.job order by id`)).rows,
   };
-}
-
-function assignedOrigin() {
-  return Promise.resolve("https://live.example.com");
-}
-
-function managedSandboxes(live: SandboxLive) {
-  return createSandboxService({
-    ...live.dependencies,
-    managedOrigin: assignedOrigin,
-    slotSites: {
-      AGENT: { fixedOrigin: "https://agent.example.com" },
-      PEOPLE: { fixedOrigin: "https://people.example.com" },
-    },
-    admission: configuredCandidateAdmission({
-      mode: "managed",
-      instanceId: "test",
-      accountsOrigin: "https://accounts.example.com",
-      mailRelayUrl: "https://mail.example.com",
-    }),
-  });
 }
 
 async function storeExample(

@@ -1,4 +1,13 @@
-import { demoSandbox, expect, sandboxTest as test, SYSTEM, type SandboxLive } from "#test/support";
+import { randomUUID } from "node:crypto";
+import {
+  configuredCandidateAdmission,
+  demoSandbox,
+  expect,
+  sandboxTest as test,
+  storedCandidate,
+  SYSTEM,
+  type SandboxLive,
+} from "#test/support";
 
 import { createSandboxService, createSlotControlService } from "../app";
 import { sandboxRuns } from "../db";
@@ -98,12 +107,46 @@ test("a fixed-origin conflict closes ingress eligibility without changing the re
   expect(await live.control.readRunState(SYSTEM, claim!.credential)).toEqual({ state: "READY" });
 });
 
+test("a managed overview offers no packages even when an upload is stored", async ({ live }) => {
+  await storedCandidate(live);
+  const assigned = () => Promise.resolve(liveOrigin);
+
+  expect((await managedService(live, assigned).overview(live.owner, assigned)).packages).toEqual(
+    [],
+  );
+});
+
+test.for(["AGENT", "PEOPLE"] as const)(
+  "permits a managed %s demo after refusing both stored and unknown package IDs",
+  async (slot, { live }) => {
+    const { id } = await storedCandidate(live);
+    const service = managedService(live, () => Promise.resolve(liveOrigin));
+    const caller = slot === "AGENT" ? live.agent : live.owner;
+
+    for (const packageId of [id, randomUUID()]) {
+      await expect(
+        service.start(caller, { ...demoSandbox, slot, packageIds: [packageId] }),
+      ).rejects.toMatchObject({
+        code: "UNAVAILABLE",
+        message: "Candidate packages aren't available on managed instances yet.",
+      });
+    }
+    expect((await service.start(caller, { ...demoSandbox, slot })).state).toBe("PREPARING");
+  },
+);
+
 function managedService(live: SandboxLive, managedOrigin: () => Promise<string | null>) {
   const now = new Date("2026-01-15T10:00:00Z");
   return createSandboxService({
     ...live.dependencies,
     managedOrigin,
     slotSites: sites,
+    admission: configuredCandidateAdmission({
+      mode: "managed",
+      instanceId: "test",
+      accountsOrigin: "https://accounts.example.com",
+      mailRelayUrl: "https://mail.example.com",
+    }),
     clock: () => now,
     runners: { composed: ["AGENT", "PEOPLE"], lastContactAt: () => now },
   });

@@ -4,17 +4,14 @@ import { ApplicationError, fieldErrorsOf, invalidInput } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
-import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
   buildDigest,
-  configuredSlotUrl,
-  isPeopleSlot,
   PACKAGE_BUDGET_GUIDANCE,
   requireSandboxAction,
   SANDBOX_NOT_FOUND,
-  slotLabel,
   type SandboxRunState,
   type SandboxSlot,
   type SlotSites,
@@ -27,6 +24,7 @@ import { requireReusableSandbox } from "./sandboxMigrationWitness";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, sealSandboxSecrets } from "./sandboxSecrets";
 import type { SlotOccupation } from "./slotOccupation";
+import { requireStart, requireUsableSlot } from "./startChecks";
 
 /** A run a lifecycle call inserted. */
 export interface StartedRun {
@@ -229,51 +227,6 @@ function notFound(): ApplicationError {
 
 function notRunning(): ApplicationError {
   return new ApplicationError("CONFLICT", "This sandbox isn't running; use sandbox_start.");
-}
-
-/** Refuses an unusable slot before the operation can reserve, replace or prepare a run. */
-async function requireUsableSlot(
-  { composedSlots, slotSites, managedOrigin }: StartsDependencies,
-  slot: SandboxSlot,
-): Promise<void> {
-  if (!composedSlots.includes(slot)) {
-    throw new ApplicationError("UNAVAILABLE", `This installation has no ${slotLabel(slot)} slot.`);
-  }
-  const site = slotSites[slot];
-  if (!site || !("fixedOrigin" in site)) return;
-  const origin = await managedOrigin?.();
-  if (!origin)
-    throw new ApplicationError(
-      "UNAVAILABLE",
-      "The live instance hasn't been assigned an origin yet.",
-    );
-  configuredSlotUrl(slot, origin, slotSites);
-}
-
-/** People start in people slots. Agents with write scope start in the agent slot. */
-function requireStart(
-  ctx: SecurityContext,
-  { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
-): { userId: string; agentConnectionId: string | null } {
-  ctx.requireOwnIdentity();
-  ctx.require("DEVELOP_MODULES");
-  if (!ctx.user) {
-    throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
-  }
-  if (isPeopleSlot(slot) && ctx.agentConnection) {
-    throw new ApplicationError(
-      "FORBIDDEN",
-      `Only people can start a sandbox in the ${slotLabel(slot)} slot.`,
-    );
-  }
-  if (slot === "AGENT" && !ctx.agentConnection) {
-    throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
-  }
-  requireAgentWriteScope(ctx);
-  if (startingData !== "DEMO_DATA") {
-    throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
-  }
-  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection?.id ?? null };
 }
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare. */

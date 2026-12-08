@@ -166,7 +166,7 @@ interface SandboxServiceDependencies {
 }
 
 export function createSandboxService(dependencies: SandboxServiceDependencies): SandboxService {
-  const { orm, transact, secretBox, jobs, logger, packages, admission } = dependencies;
+  const { orm, transact, jobs, logger, packages, admission } = dependencies;
   const slotSites = dependencies.slotSites ?? {};
   const runners = dependencies.runners ?? DEFAULT_RUNNERS;
   const clock = dependencies.clock ?? (() => new Date());
