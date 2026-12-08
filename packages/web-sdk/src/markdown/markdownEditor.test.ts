@@ -133,6 +133,15 @@ it("keeps sending the text after a task item is left empty", async () => {
   await vi.waitFor(() => expect(texts.at(-1)).toBe("- [ ] temp\n\nY\n"));
 });
 
+it("keeps the check of a task holding only an image after another paragraph changes", async () => {
+  const task = "- [x] ![Proof](attachment:00000000-0000-4000-8000-000000000001)\n";
+  const { editor, view } = await editorOf(`${task}\nNotes\n`);
+
+  view.dispatch(view.state.tr.insertText("!", view.state.doc.content.size - 1));
+
+  expect(editor.action(getMarkdown())).toBe(`${task}\nNotes!\n`);
+});
+
 it.for(["-\n", "1.\n", "#\n"])("writes the empty block %j back byte-identical", async (text) => {
   expect(await writtenBy(text)).toBe(text);
 });
