@@ -5,6 +5,7 @@ import {
   useReactFlow,
   type Edge,
   type FitBounds,
+  type FitBoundsOptions,
   type NodeTypes,
 } from "@xyflow/react";
 import { useEffect, useMemo, useRef, type FocusEvent } from "react";
@@ -46,8 +47,11 @@ const NODE_TYPES = { orgChartCard: OrgChartCard } satisfies NodeTypes;
 /** Fit shows a team of 16 direct reports at 390 px, where React Flow's 0.5 default minimum is too high. */
 const MIN_ZOOM = 0.05;
 
-/** The opening fit, the return to All and the fit control: room around the whole layout, at the same minimum zoom. */
+/** The opening fit and the return to All: room around the whole layout, at the same minimum zoom. */
 const FIT_VIEW_OPTIONS = { padding: 0.2, minZoom: MIN_ZOOM };
+
+/** The fit control keeps the 5% margin React Flow's own fit leaves around the whole layout. */
+const FIT_CONTROL_OPTIONS: FitBoundsOptions = { padding: "5%" };
 
 /** Keeps React Flow's own fit off the mounted cards, so only onFitView's whole-layout fit runs. */
 const SKIP_PARTIAL_FIT = { nodes: [] };
@@ -206,15 +210,19 @@ function ChartViewport({ focusId, positions }: ViewportProps) {
       position="bottom-left"
       showInteractive={false}
       fitViewOptions={SKIP_PARTIAL_FIT}
-      onFitView={() => fitToLayout(fitBounds, positions)}
+      onFitView={() => fitToLayout(fitBounds, positions, FIT_CONTROL_OPTIONS)}
     />
   );
 }
 
 /** Fits the viewport to the whole layout, since a batch shows only part of the cards. */
-function fitToLayout(fitBounds: FitBounds, positions: ReadonlyMap<string, OrgChartPosition>): void {
+function fitToLayout(
+  fitBounds: FitBounds,
+  positions: ReadonlyMap<string, OrgChartPosition>,
+  options: FitBoundsOptions = FIT_VIEW_OPTIONS,
+): void {
   if (positions.size === 0) return;
-  void fitBounds(layoutBounds(positions), FIT_VIEW_OPTIONS);
+  void fitBounds(layoutBounds(positions), options);
 }
 
 /** The graph trimmed to the cards mounted now: their nodes, and the edges with both ends mounted. */

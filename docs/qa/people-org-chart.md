@@ -113,7 +113,7 @@ A fresh company of 1,000 employees in four shapes, checked at 1440 × 900 and on
 
 Start a database without an owner (`pnpm dev --drop-db`) and follow [QA setup](setup.md): name the company, choose "Fresh company", and create the owner with `owner@example.com`, password `correct-horse-battery`, first name Avery and last name Abbott. Open `/people` at 1440 × 900 with the devtools console on that tab.
 
-The development build is several times slower, so measure a production build: with the dev stack running, run `pnpm build`, then `API_PROXY_TARGET=<dev stack URL> pnpm --filter @broccoli/web preview`, and open the address it prints.
+The development build is several times slower, so measure a production build: with the dev stack running, run `pnpm build`, then `API_PROXY_TARGET=<dev stack URL> pnpm --filter @broccoli/web preview --host 127.0.0.1`, and open the address it prints. The flag keeps the QA owner account off the network.
 
 ### Generator
 
@@ -274,16 +274,19 @@ Reload, then paste this in the console:
 
 `worst()` returns the worst event duration and long frame since the last read, in ms, and clears them. Call it after each step below. Run this in Chrome, which records `long-animation-frame`.
 
-A click or key answers when its event duration and every long frame until the chart settles stay under about 200 ms. A large change adds cards over a few frames: the press must answer within about 200 ms and no long frame over 200 ms may land while it fills. A full fill takes about 1-2 s on a desktop and about 5 s on the slowed phone; check "1,000 cards" once it has filled. A drag pan or wheel zoom answers when no long frame over 200 ms lands during the gesture. Loading is recorded, not gated: the `OrgChartPeople` request and the first cards. On the slowed phone, Collapse and Close of 1,000 cards take up to about 0.5 s, depending on the machine’s load, a known exception.
+A click or key answers when its event duration and every long frame until the chart settles stay under about 200 ms. A large change adds cards over a few frames: the press must answer within about 200 ms and no long frame over 200 ms may land while it fills. A full fill takes about 1-2 s on a desktop and about 5 s on the slowed phone; check "1,000 cards" once it has filled. A drag pan or wheel zoom answers when no long frame over 200 ms lands during the gesture. Loading is recorded, not gated: the `OrgChartPeople` request and the first cards. Collapse and Close removing 1,000 cards on the slowed phone are recorded, not gated: they take up to about 0.5 s, depending on the machine’s load.
 
 ### Checks
 
 For each shape: paste the generator, run `await shape("<name>")`, reload, paste the recorder, press Diagram, and do the checks below. The first shape call logs 999 creates; the others log 0. `managers` reads 100 for balanced, 1 for flat, 148 for mixed and 0 for manager-free.
 
+Before each measured step, press Expand all and wait for 1,000 cards; manager-free already shows them. Read `worst()` after that setup, so only the action counts.
+
 - [ ] Every payload's error is null, and the counts match the line above.
 - [ ] Record the `OrgChartPeople` time and the time to the first cards (loading, not gated).
 - [ ] With no one focused, Expand all shows 1,000 cards. Flat shows one team of 999 under the owner. Manager-free opens with 1,000 cards and the hint, and Expand all changes nothing.
-- [ ] Expand all, then Collapse, then open and close a report chip: `worst()` is under 200 ms for the event and the frame.
+- [ ] Collapse, then open and close a report chip: `worst()` is under 200 ms for the event and the frame. Only for balanced, flat and mixed; manager-free has no chips.
+- [ ] Collapse, then press Expand all and Collapse again while it is still filling: only the collapsed cards remain. Press Expand all again: after the fill there are 1,000 cards, and Tab goes from card to card and on to the zoom controls, Shift+Tab back.
 - [ ] Drag to pan across the widest row; wheel to zoom in and out; the zoom buttons and fit: `worst()` has no frame over 200 ms.
 - [ ] Focus: type a generated name; `worst()` is under 200 ms, the `EmployeeOptions` request is under 200 ms in the network panel, and picking the employee shows the focused chart with its event under 200 ms. Then All.
 - [ ] Close with ×: `worst()` is under 200 ms.
