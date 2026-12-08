@@ -4,7 +4,7 @@ import { PageRecordDocument, RecordListRowsDocument } from "@/__generated__/grap
 
 /**
  * Shows what a page action changed: loads the page again, for its title and route records, and
- * its record lists, which skip the cache and so stay as they were on a reload alone.
+ * reads its record lists and records again, which a reload alone leaves as they were.
  */
 export async function refreshPage(
   router: { invalidate: () => Promise<void> },

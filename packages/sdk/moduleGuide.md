@@ -125,7 +125,7 @@ Buttons and rows run two actions, besides the state actions:
 
 A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageActionRegistration`: a zod `params` schema the values must match, and `run(ctx, tx, params)`.
 
-- `ctx` is the signed-in person who pressed the button, or the employee they act as: check their rights in `run`, as any use case does. `ctx.recordScope(object, action)` only reads a scope; refuse yourself when it does not reach the record, such as with `isInRecordScope(scope, subject)`, or call `ctx.requireWrite(object, subjects, fields)`. A record about nobody has the subject `"public"`, which only a scope holding it, such as `"all"`, reaches. Any signed-in person may call an action by name, not only from its page; agent connections cannot call page actions today.
+- `ctx` is the signed-in person who pressed the button, or the employee they act as: check their rights in `run`, as any use case does. `ctx.recordScope(object, action)` only reads a scope; refuse yourself when it does not reach the record, such as with `isInRecordScope(scope, subject)`, or call `ctx.requireWrite(object, subjects, fields)`. A record about nobody has the subject `"public"`, which only a scope holding it, such as `"all"`, reaches. Any signed-in person may call an action by name, not only from its page; a connected agent also needs write scope.
 - `run` writes in `tx` only, one transaction, with no outside calls. Throwing rolls it back. An `ApplicationError` with code `NOT_FOUND`, `CONFLICT` or `INVALID_INPUT` shows its message on the page; `FORBIDDEN` shows too.
 - It returns nothing or a flat object of at most 20 keys, each a text of at most 200 characters, a number, a boolean or null; anything else rolls the call back.
 
