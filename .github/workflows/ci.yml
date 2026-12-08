@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Pull requests reuse turbo results; main reruns every task, so a file turbo does
+# not hash cannot keep a stale pass past the merge.
+env:
+  TURBO_FORCE: ${{ github.event_name == 'push' }}
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
