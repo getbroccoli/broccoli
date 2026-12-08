@@ -1,9 +1,13 @@
 // What this module adds to core's shared registries.
 import type { NotifyOutcome } from "@broccoli/sdk/notifications";
 
-/** Who to tell: an employee field of the run's record, such as a task's "assignee". */
+/**
+ * Who to tell: an employee field of the run's record, such as a task's "assignee", or one of its
+ * person-list fields, such as "members".
+ */
 export interface NotifyParams {
-  recipient: { kind: "record_employee"; field: string };
+  recipient:
+    { kind: "record_employee"; field: string } | { kind: "record_employees"; field: string };
   /** A template a module registered, such as "tasks.task_assigned". */
   emailTemplateKey: string;
 }

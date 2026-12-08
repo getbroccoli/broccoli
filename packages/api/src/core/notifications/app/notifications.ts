@@ -93,14 +93,31 @@ function notifyAction(
     Object.values(recordTypes).flatMap(
       (registration) => registration?.processes?.employeeFields ?? [],
     );
+  // Read on each check: custom person-list fields join once they are loaded.
+  const employeeListFields = () =>
+    Object.values(recordTypes).flatMap(
+      (registration) => registration?.processes?.employeeListFields ?? [],
+    );
   return {
     params: z.object({
-      recipient: z.object({
-        kind: z.literal("record_employee"),
-        field: z.string().refine((field) => employeeFields().includes(field), {
-          message: "Not registered",
-        }),
-      }),
+      recipient: z.discriminatedUnion("kind", [
+        z
+          .object({
+            kind: z.literal("record_employee"),
+            field: z.string().refine((field) => employeeFields().includes(field), {
+              message: "Not registered",
+            }),
+          })
+          .strict(),
+        z
+          .object({
+            kind: z.literal("record_employees"),
+            field: z.string().refine((field) => employeeListFields().includes(field), {
+              message: "Not registered",
+            }),
+          })
+          .strict(),
+      ]),
       emailTemplateKey: oneOf(Object.keys(emailTemplates)),
     }),
     employeeFieldsOf: (params) => {
