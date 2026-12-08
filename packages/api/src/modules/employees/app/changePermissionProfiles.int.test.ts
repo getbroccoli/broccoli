@@ -89,6 +89,32 @@ test("removes only the profile asked for", async ({ orm, seed }) => {
   );
 });
 
+test("removing a deactivated profile writes a history line", async ({ orm, seed }) => {
+  const { key } = await seed.permissionProfile({ label: "Old HR" });
+  const anaUser = await seed.user({ email: "ana@example.com", permissionProfiles: [key] });
+  const ana = await seed.employee({ userId: anaUser.id });
+  await orm.execute(sql`update permission_profiles set active = false where key = ${key}`);
+  const employees = employeeServices(orm);
+
+  const { historyLines } = await employees.changePermissionProfiles(ADMIN, {
+    employeeIds: [ana.id],
+    give: [],
+    remove: [key],
+  });
+
+  expect(historyLines).toMatchObject([
+    {
+      recordId: ana.id,
+      changes: [
+        { field: "permissionProfiles", oldValue: `EMPLOYEE, ${key}`, newValue: "EMPLOYEE" },
+      ],
+    },
+  ]);
+  expect(
+    (await orm.execute(sql`select 1 from user_permission_profiles where profile = ${key}`)).rows,
+  ).toEqual([]);
+});
+
 test("skips the owner and leaves their profiles unchanged", async ({ orm, seed }) => {
   const owner = await seed.owner();
   const ownerEmployee = await seed.employee({ userId: owner.user!.userId });

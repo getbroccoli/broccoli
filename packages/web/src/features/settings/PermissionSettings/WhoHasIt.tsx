@@ -57,8 +57,8 @@ export function WhoHasIt({ profile }: Props) {
     {
       update: (cache, { data }) => {
         const changed = data?.employees.changePermissionProfiles;
-        if (!changed?.historyLines?.length || changed.error) return;
-        addEmployeeHistoryLines(cache, changed.historyLines);
+        if (!changed || changed.error) return;
+        if (changed.historyLines?.length) addEmployeeHistoryLines(cache, changed.historyLines);
         forgetProfileHolders(cache, profile.id);
       },
     },

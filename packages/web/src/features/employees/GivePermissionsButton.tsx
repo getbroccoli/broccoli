@@ -23,8 +23,8 @@ export function GivePermissionsButton({ employeeIds, onGiven }: Props) {
   const [give, { loading }] = usePayloadMutation(ChangePermissionProfilesDocument, {
     update: (cache, { data }, { variables }) => {
       const changed = data?.employees.changePermissionProfiles;
-      if (!changed?.historyLines?.length || changed.error) return;
-      addEmployeeHistoryLines(cache, changed.historyLines);
+      if (!changed || changed.error) return;
+      if (changed.historyLines?.length) addEmployeeHistoryLines(cache, changed.historyLines);
       forgetProfileAssignments(cache, variables.input.give?.map(String) ?? []);
     },
   });
