@@ -195,6 +195,19 @@ test("refuses members naming no employee", async ({ orm, seed }) => {
   expect(await page.history()).toEqual([]);
 });
 
+test("adding a member keeps a stored member that names no employee", async ({ orm, seed }) => {
+  const page = await itemPage(orm, seed);
+  const gone = "00000000-0000-4000-8000-000000000001";
+  const itemId = await seedItem(orm, { reference: "C-5", memberIds: [gone] });
+  await page.update({ members: [gone, page.ben.id] }, page.coordinator, itemId);
+  expect(await page.row(itemId)).toMatchObject({ memberIds: [gone, page.ben.id] });
+  expect(await page.history(itemId)).toMatchObject([
+    {
+      changes: [{ field: "members", oldValue: null, newValue: page.ben.id, newLabel: "Ben Cole" }],
+    },
+  ]);
+});
+
 test("refuses members sent with another field", async ({ orm, seed }) => {
   const page = await itemPage(orm, seed);
   await expect(page.update({ members: [page.ben.id], points: 3 })).rejects.toMatchObject({

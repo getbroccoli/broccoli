@@ -96,15 +96,19 @@ export function membersChanges(
   ];
 }
 
-/** The item's new member ids and their history lines; an id that names no employee is refused. */
+/**
+ * The item's new member ids and their history lines; an added id that names no employee is refused,
+ * while a stored id that no longer does stays until someone removes it.
+ */
 export async function membersChange(
   employees: Employees,
   tx: Tx,
   oldIds: readonly string[],
   given: readonly string[],
 ): Promise<{ memberIds: string[]; changes: FieldChange[] }> {
+  const stored = new Set(oldIds);
   const found = await employees.trusted(tx).read([...oldIds, ...given]);
-  if (given.some((id) => !found.has(id))) {
+  if (given.some((id) => !stored.has(id) && !found.has(id))) {
     throw new ApplicationError("INVALID_INPUT", "A member is not a person in Broccoli.", [
       { field: "members", code: "not_found" },
     ]);
