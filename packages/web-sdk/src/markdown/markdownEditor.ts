@@ -1,4 +1,4 @@
-import { defaultValueCtx, Editor, rootCtx } from "@milkdown/core";
+import { defaultValueCtx, Editor, remarkStringifyOptionsCtx, rootCtx } from "@milkdown/core";
 import { clipboard } from "@milkdown/plugin-clipboard";
 import { history } from "@milkdown/plugin-history";
 import { listener, listenerConfigCtx, listenerCtx } from "@milkdown/plugin-listener";
@@ -7,9 +7,10 @@ import {
   htmlSchema,
   imageSchema,
   linkSchema,
+  paragraphSchema,
   remarkPreserveEmptyLinePlugin,
 } from "@milkdown/preset-commonmark";
-import { gfm, taskCheckboxPlugin } from "@milkdown/preset-gfm";
+import { extendListItemSchemaForTask, gfm, taskCheckboxPlugin } from "@milkdown/preset-gfm";
 
 import { t } from "../copy";
 import { markdownUrl } from "./markdownUrl";
@@ -31,6 +32,11 @@ export async function createMarkdownEditor({
       ctx.set(rootCtx, root);
       ctx.set(defaultValueCtx, text);
       ctx.set(listenerConfigCtx, { debounce: 0 });
+      // A list a command makes has no marker of its own; write it as the fixture lists are written.
+      ctx.update(remarkStringifyOptionsCtx, (options) => ({
+        ...options,
+        bullet: "-" as const,
+      }));
       ctx.get(listenerCtx).markdownUpdated((_ctx, markdown) => onText(markdown));
     })
     .use(commonmark)
@@ -41,7 +47,9 @@ export async function createMarkdownEditor({
     .use(clipboard)
     .use(imageChip)
     .use(htmlAsText)
-    .use(safeLink);
+    .use(safeLink)
+    .use(emptyParagraphChildren)
+    .use(emptyTaskItemAsPlain);
 
   await editor.remove(remarkPreserveEmptyLinePlugin);
   return editor.create();
@@ -89,6 +97,54 @@ const safeLink = linkSchema.extendSchema((previous) => (ctx) => {
     toDOM: (mark) => {
       const href = typeof mark.attrs.href === "string" ? mark.attrs.href : "";
       return markdownUrl(href, "href") ? ["a", { href }] : ["a", {}];
+    },
+  };
+});
+
+/**
+ * An empty paragraph writes with no children of its own, which the task-list writer cannot read:
+ * it asks for their length. Give such a paragraph an empty child list, so the writer reads it.
+ */
+const emptyParagraphChildren = paragraphSchema.extendSchema((previous) => (ctx) => {
+  const paragraph = previous(ctx);
+  const { toMarkdown } = paragraph;
+
+  return {
+    ...paragraph,
+    toMarkdown: toMarkdown && {
+      ...toMarkdown,
+      runner: (state, node) => {
+        if (node.content.size === 0) state.addNode("paragraph", []);
+        else toMarkdown.runner(state, node);
+      },
+    },
+  };
+});
+
+/**
+ * A task item with no text writes as an empty bullet item: Markdown reads no task check without
+ * text after it, so a check written here would load back as the literal text `[ ]`.
+ */
+const emptyTaskItemAsPlain = extendListItemSchemaForTask.extendSchema((previous) => (ctx) => {
+  const item = previous(ctx);
+  const { toMarkdown } = item;
+
+  return {
+    ...item,
+    toMarkdown: toMarkdown && {
+      ...toMarkdown,
+      runner: (state, node) => {
+        const attrs = node.attrs as { checked?: unknown; spread?: boolean };
+        if (attrs.checked != null && node.textContent === "") {
+          const spread = attrs.spread === true;
+          state
+            .openNode("listItem", void 0, { spread })
+            .next(node.content)
+            .closeNode();
+          return;
+        }
+        toMarkdown.runner(state, node);
+      },
     },
   };
 });
