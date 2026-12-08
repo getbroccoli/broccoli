@@ -5,7 +5,6 @@ import type { SecretBox } from "@broccoli/sdk/module";
 import {
   type PermissionProfile,
   type ProfileDefinitions,
-  profilesOf,
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import { employeeNotFound } from "@broccoli/sdk/employees";
@@ -18,7 +17,9 @@ import {
   type InviteDelivery,
   inviteExpiry,
   inviteLink,
+  inviteReaches,
   noteHasLink,
+  permissionProfilesText,
 } from "../../domain";
 import type { SentInvite } from "./employeeInviteService";
 
@@ -201,8 +202,7 @@ function profilesForSend({
       ...(replaced?.profiles ?? []).filter((kept) => !Object.hasOwn(definitions, kept)),
     ];
   }
-  const keepsReplaced = replaced?.email === currentEmail.toLowerCase();
-  return keepsReplaced ? (replaced?.profiles ?? []) : [];
+  return inviteReaches(replaced, currentEmail) ? (replaced?.profiles ?? []) : [];
 }
 
 /** How the profiles an invite gives differ from the open invite's, or null when they do not. */
@@ -211,8 +211,8 @@ function profilesChangeOf(
   after: readonly PermissionProfile[],
   definitions: ProfileDefinitions,
 ) {
-  const oldValue = profilesOf(before, false, definitions).join(", ");
-  const newValue = profilesOf(after, false, definitions).join(", ");
+  const oldValue = permissionProfilesText(before, definitions);
+  const newValue = permissionProfilesText(after, definitions);
   return oldValue === newValue ? null : { oldValue, newValue };
 }
 

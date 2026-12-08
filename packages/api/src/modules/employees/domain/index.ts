@@ -23,6 +23,7 @@ export {
 } from "./department";
 export { type Location, locationChanges, LocationNameTakenError } from "./location";
 export { managerChanges } from "./managerChanges";
+export { permissionProfilesText } from "./permissionProfiles";
 export {
   cancelTermsMove,
   planTermsMove,
@@ -40,6 +41,7 @@ export {
   INVITE_DAYS,
   inviteExpiry,
   inviteLink,
+  inviteReaches,
   NOTE_MAX_LENGTH,
   noteHasLink,
   parseInviteInput,

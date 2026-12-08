@@ -5,11 +5,7 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 
 import { createOwnerService } from "../../../core/instance";
-import {
-  createRecordHistoryService,
-  parseChangeReason,
-  recordHistoryRepository,
-} from "../../../core/records";
+import { createRecordHistoryService, parseChangeReason } from "../../../core/records";
 import {
   isInRecordScope,
   parseGivenProfiles,
@@ -21,7 +17,7 @@ import {
 import type { HistoryLine } from "@broccoli/sdk/records";
 import { permissionProfileRepository, readProfileDefinitions } from "../../../core/security";
 import { employeeRepository } from "../db";
-import { parseEmployeeIds } from "../domain";
+import { parseEmployeeIds, permissionProfilesText } from "../domain";
 import {
   changePermissionProfiles as changeProfilesForPeople,
   type ChangedPermissionProfiles,
@@ -129,8 +125,8 @@ export function createEmployeePermissionService({
         if (missing.length > 0) {
           throw invalidInput([{ field: "profiles", code: "not_assignable" }]);
         }
-        const before = profilesOf(replaced, false, merged).join(", ");
-        const after = profilesOf(given, false, merged).join(", ");
+        const before = permissionProfilesText(replaced, merged);
+        const after = permissionProfilesText(given, merged);
         if (before === after) {
           return { employee, historyLine: null };
         }
@@ -212,7 +208,7 @@ export function createEmployeePermissionService({
         return employeeId && isInRecordScope(scope, employeeId) ? [employeeId] : [];
       });
       if (ids.length === 0) return new Map();
-      return recordHistoryRepository(orm).findNewestListAdditions({
+      return recordHistory.readNewestListAdditions(orm, {
         recordType: "employee",
         recordIds: ids,
         field: "permissionProfiles",

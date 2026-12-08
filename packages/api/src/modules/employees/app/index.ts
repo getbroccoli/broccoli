@@ -6,7 +6,6 @@ export {
   createEmployeePermissionService,
   type EmployeePermissionService,
 } from "./employeePermissionService";
-export type { ChangedPermissionProfiles, ProfileSkip } from "./changePermissionProfiles";
 export {
   createEmployeeReadService,
   type EmployeeListArgs,

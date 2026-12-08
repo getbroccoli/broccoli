@@ -127,7 +127,6 @@ export const settingsEn = {
   "settings.permissions.who.removed": "{profile} removed from {name}.",
   "settings.permissions.who.giveFailed": "The profile could not be given. Try again.",
   "settings.permissions.who.removeFailed": "The profile could not be removed. Try again.",
-  "settings.permissions.who.notAssignable": "This profile no longer exists. Reload the page.",
   "settings.permissions.who.loadFailed": "The people with this profile could not be loaded.",
   "settings.permissions.who.retry": "Try again",
   "settings.permissions.who.more": "Show more",

@@ -5,7 +5,6 @@ import type { HistoryLine } from "@broccoli/sdk/records";
 import {
   type PermissionProfile,
   type ProfileDefinitions,
-  profilesOf,
   type SecurityContext,
 } from "@broccoli/sdk/security";
 
@@ -13,7 +12,7 @@ import { createOwnerService } from "../../../core/instance";
 import { createRecordHistoryService } from "../../../core/records";
 import { type ChangedProfiles, permissionProfileRepository } from "../../../core/security";
 import { employeeRepository, inviteRepository } from "../db";
-import type { Invite } from "../domain";
+import { type Invite, inviteReaches, permissionProfilesText } from "../domain";
 
 const owners = createOwnerService();
 const recordHistory = createRecordHistoryService();
@@ -112,8 +111,8 @@ async function readTargets(tx: Tx, employeeIds: string[]): Promise<BulkTargets> 
     joined,
     owner,
     openOf,
-    invited: unjoined.filter(({ id, email }) => inviteMatches(openOf.get(id), email)),
-    notInvited: unjoined.filter(({ id, email }) => !inviteMatches(openOf.get(id), email)),
+    invited: unjoined.filter(({ id, email }) => inviteReaches(openOf.get(id), email)),
+    notInvited: unjoined.filter(({ id, email }) => !inviteReaches(openOf.get(id), email)),
   };
 }
 
@@ -166,14 +165,9 @@ function profileLine(
   after: readonly PermissionProfile[],
   merged: ProfileDefinitions,
 ): ProfileLineChange | null {
-  const oldValue = profilesOf(before, false, merged).join(", ");
-  const newValue = profilesOf(after, false, merged).join(", ");
+  const oldValue = permissionProfilesText(before, merged);
+  const newValue = permissionProfilesText(after, merged);
   return oldValue === newValue ? null : { recordId, oldValue, newValue };
-}
-
-/** Whether this open invite would reach the person at the email they have now. */
-function inviteMatches(invite: Invite | undefined, email: string): boolean {
-  return invite !== undefined && invite.email.toLowerCase() === email.toLowerCase();
 }
 
 /** Whether two stored profile sets hold the same keys, whatever their order. */

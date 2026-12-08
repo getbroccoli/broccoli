@@ -1,17 +1,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
 
-import {
-  ChangePermissionProfilesDocument,
-  type ChangePermissionProfilesMutation,
-} from "@/__generated__/graphql";
+import { ChangePermissionProfilesDocument } from "@/__generated__/graphql";
 import { AssignableProfileChoices } from "@/features/invites";
 import { t } from "@/i18n";
 
 import { addEmployeeHistoryLines, forgetProfileAssignments } from "./cache";
-import { givePermissionsText } from "./givePermissionsText";
+import { givePermissionsText, profileChangeFailure } from "./givePermissionsText";
 
 type Props = {
   employeeIds: string[];
@@ -46,7 +43,7 @@ export function GivePermissionsButton({ employeeIds, onGiven }: Props) {
           }),
         );
       },
-      (failure: unknown) => toast.error(giveFailure(failure)),
+      (failure: unknown) => toast.error(profileChangeFailure(failure, t("people.bulk.giveFailed"))),
     );
   };
 
@@ -77,14 +74,4 @@ export function GivePermissionsButton({ employeeIds, onGiven }: Props) {
       </PopoverContent>
     </Popover>
   );
-}
-
-type ChangePayload = ChangePermissionProfilesMutation["employees"]["changePermissionProfiles"];
-
-/** The message for a refused give: the one code the person can act on, else the fallback. */
-function giveFailure(failure: unknown): string {
-  const refused =
-    failure instanceof PayloadFailure ? (failure.payloadError as ChangePayload["error"]) : null;
-  const code = refused?.__typename === "InvalidInputError" ? refused.fields[0]?.code : undefined;
-  return code === "not_assignable" ? t("people.bulk.notAssignable") : t("people.bulk.giveFailed");
 }

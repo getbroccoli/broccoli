@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, inArray } from "drizzle-orm";
 import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
 import type { PermissionProfile } from "@broccoli/sdk/security";
 
@@ -74,36 +74,10 @@ export function permissionProfileRepository(db: Orm | Tx): PermissionProfileRepo
 
     replaceProfiles: async (userId, profiles, loaded) => {
       // Two saves at once take turns, so each sees what the other saved.
-      await orm().select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update");
-      const custom = profiles.filter(isCustomProfileKey).toSorted();
-      const existing =
-        custom.length === 0
-          ? []
-          : await orm()
-              .select({ profile: permissionProfiles.key })
-              .from(permissionProfiles)
-              .where(inArray(permissionProfiles.key, custom))
-              .orderBy(asc(permissionProfiles.key))
-              .for("update");
-      const found = new Set(existing.map(({ profile }) => profile));
-      const missing = custom.filter((profile) => !found.has(profile));
-      const missingSet = new Set(missing);
-      const assigned = profiles.filter((profile) => !missingSet.has(profile));
-      const before = await orm()
-        .delete(userPermissionProfiles)
-        .where(
-          and(
-            eq(userPermissionProfiles.userId, userId),
-            inArray(userPermissionProfiles.profile, [...loaded]),
-          ),
-        )
-        .returning({ profile: userPermissionProfiles.profile });
-      if (assigned.length > 0) {
-        await orm()
-          .insert(userPermissionProfiles)
-          .values(assigned.map((profile) => ({ userId, profile })));
-      }
-      return { replaced: before.map(({ profile }) => profile), missing };
+      await lockUsers(db, [userId]);
+      const { assigned, missing } = await lockGivenProfiles(db, profiles);
+      const replaced = await writeProfiles(db, [userId], assigned, loaded);
+      return { replaced, missing };
     },
 
     changeProfiles: async (userIds, give, remove) => {
@@ -160,32 +134,38 @@ async function lockGivenProfiles(
   return { assigned: give.filter((profile) => !missingSet.has(profile)), missing };
 }
 
-/** Adds the assigned profiles to each user and removes the asked ones, both in one statement each. */
+/**
+ * Adds the assigned profiles to each user and removes the asked ones, both in one statement each;
+ * returns the removed ones. A row one user already holds stays, so a write never takes away a
+ * profile it did not ask to remove.
+ */
 async function writeProfiles(
   db: Orm | Tx,
   users: readonly string[],
   assigned: readonly PermissionProfile[],
   remove: readonly PermissionProfile[],
-): Promise<void> {
-  if (users.length === 0) return;
+): Promise<PermissionProfile[]> {
+  if (users.length === 0) return [];
   const orm = ormOf(db);
-  if (remove.length > 0) {
-    await orm
-      .delete(userPermissionProfiles)
-      .where(
-        and(
-          inArray(userPermissionProfiles.userId, [...users]),
-          inArray(userPermissionProfiles.profile, [...remove]),
-        ),
-      );
-  }
+  const removed =
+    remove.length === 0
+      ? []
+      : await orm
+          .delete(userPermissionProfiles)
+          .where(
+            and(
+              inArray(userPermissionProfiles.userId, [...users]),
+              inArray(userPermissionProfiles.profile, [...remove]),
+            ),
+          )
+          .returning({ profile: userPermissionProfiles.profile });
   if (assigned.length > 0) {
-    // A row one user already holds stays, so a give never takes a profile away.
     await orm
       .insert(userPermissionProfiles)
       .values(users.flatMap((userId) => assigned.map((profile) => ({ userId, profile }))))
       .onConflictDoNothing();
   }
+  return removed.map(({ profile }) => profile);
 }
 
 /** Each user's stored profiles, by user id; users without any are left out. */

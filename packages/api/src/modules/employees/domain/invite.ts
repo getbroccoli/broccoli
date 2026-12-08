@@ -99,6 +99,11 @@ export function isOpen(invite: Invite): boolean {
   return !invite.acceptedAt && !invite.cancelledAt && !invite.replacedAt;
 }
 
+/** Whether the invite went to this address, which is the one the person would sign in with. */
+export function inviteReaches(invite: { email: string } | undefined, email: string): boolean {
+  return invite !== undefined && email.toLowerCase() === invite.email;
+}
+
 /**
  * Whether the person can join with this open invite: it has not expired, they can still be
  * invited, and their email is still the one it was sent to, which their account gets.
@@ -112,9 +117,7 @@ export function canAccept(
   },
 ): boolean {
   return (
-    !isExpired(invite) &&
-    canBeInvited(invitee) &&
-    invitee.employee.email.toLowerCase() === invite.email
+    !isExpired(invite) && canBeInvited(invitee) && inviteReaches(invite, invitee.employee.email)
   );
 }
 

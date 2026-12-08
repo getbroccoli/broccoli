@@ -1,4 +1,9 @@
-import type { EmployeeProfileSkipReason } from "@/__generated__/graphql";
+import { PayloadFailure } from "@broccoli/web-sdk/data";
+
+import {
+  type ChangePermissionProfilesMutation,
+  type EmployeeProfileSkipReason,
+} from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 type Person = { firstName: string; lastName: string };
@@ -7,6 +12,8 @@ type Skip = {
   employee: Person;
   reason: EmployeeProfileSkipReason;
 };
+
+type ChangePayload = ChangePermissionProfilesMutation["employees"]["changePermissionProfiles"];
 
 /**
  * The toast after giving permission profiles to the selected people: who got them, who already
@@ -38,6 +45,14 @@ export function givePermissionsText({
   ]
     .filter((part): part is string => part !== undefined)
     .join(" ");
+}
+
+/** The message for a refused profile change: the one code the person can act on, else the fallback. */
+export function profileChangeFailure(failure: unknown, fallback: string): string {
+  const refused =
+    failure instanceof PayloadFailure ? (failure.payloadError as ChangePayload["error"]) : null;
+  const code = refused?.__typename === "InvalidInputError" ? refused.fields[0]?.code : undefined;
+  return code === "not_assignable" ? t("people.bulk.notAssignable") : fallback;
 }
 
 function namesOf(skipped: readonly Skip[], reason: EmployeeProfileSkipReason): string[] {

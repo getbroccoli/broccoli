@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import { calendarDayOf } from "@broccoli/web-sdk/format";
 import { Avatar } from "@broccoli/web-sdk/people";
 import { shortDate } from "@broccoli/web-sdk/terms";
@@ -26,6 +26,7 @@ import {
   EmployeeSearch,
   type PersonOption,
   personName,
+  profileChangeFailure,
 } from "@/features/employees";
 import { authorName } from "@/features/records";
 import { t } from "@/i18n";
@@ -82,7 +83,7 @@ export function WhoHasIt({ profile }: Props) {
     }).then(
       (payload) => toast(givenMessage(payload, person, profile.label)),
       (failure: unknown) =>
-        toast.error(permissionFailure(failure, t("settings.permissions.who.giveFailed"))),
+        toast.error(profileChangeFailure(failure, t("settings.permissions.who.giveFailed"))),
     );
   };
 
@@ -98,7 +99,7 @@ export function WhoHasIt({ profile }: Props) {
           }),
         ),
       (failure: unknown) =>
-        toast.error(permissionFailure(failure, t("settings.permissions.who.removeFailed"))),
+        toast.error(profileChangeFailure(failure, t("settings.permissions.who.removeFailed"))),
     );
   };
 
@@ -240,14 +241,6 @@ function givenMessage(payload: ChangePayload, person: PersonOption, profile: str
   return changed
     ? t("settings.permissions.who.gave", { profile, name: personName(person) })
     : t("settings.permissions.who.alreadyHas", { name: personName(person), profile });
-}
-
-/** The message for a refused give or remove: the one code the person can act on, else the fallback. */
-function permissionFailure(failure: unknown, fallback: string): string {
-  const refused =
-    failure instanceof PayloadFailure ? (failure.payloadError as ChangePayload["error"]) : null;
-  const code = refused?.__typename === "InvalidInputError" ? refused.fields[0]?.code : undefined;
-  return code === "not_assignable" ? t("settings.permissions.who.notAssignable") : fallback;
 }
 
 /** How many holders one page of the list asks for. */
