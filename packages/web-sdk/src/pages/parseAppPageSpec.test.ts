@@ -153,19 +153,16 @@ it.for(["open", "form"])("refuses a dialog binding %s to the route the server fi
   );
 });
 
-it.for(["/newJob", "/newJob/open"])(
-  "refuses a dialog whose form %s holds its open state",
-  (form) => {
-    const props = {
-      ...dialog.props,
-      open: { $bindState: "/newJob/open" },
-      form: { $bindState: form },
-    };
-    expect(parseAppPage({ root: "d", elements: { d: { ...dialog, props } } }).problem).toBe(
-      "element d keeps its open state in its form, so closing it would open it again.",
-    );
-  },
-);
+it.for([
+  ["/newJob/open", "/newJob"],
+  ["/newJob", "/newJob"],
+  ["/newJob", "/newJob/form"],
+])("refuses a dialog whose open %s and form %s overlap", ([open, form]) => {
+  const props = { ...dialog.props, open: { $bindState: open }, form: { $bindState: form } };
+  expect(parseAppPage({ root: "d", elements: { d: { ...dialog, props } } }).problem).toBe(
+    "element d keeps its open and form states in one place, which neither can share.",
+  );
+});
 
 it("refuses a dialog footer holding anything but buttons", () => {
   const elements = { d: { ...dialog, slots: { actions: ["s"] } }, s: section };

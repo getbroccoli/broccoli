@@ -34,10 +34,12 @@ export function AppPage({ page }: Props) {
   const [dialogs, setDialogs] = useState(0);
   const { reset } = called;
   const takeRefusal = useCallback(() => {
-    reset();
+    // A call still on its way keeps its outcome, wherever it shows.
+    const clear = () => !calling.current && reset();
+    clear();
     setDialogs((count) => count + 1);
     return () => {
-      reset();
+      clear();
       setDialogs((count) => count - 1);
     };
   }, [reset]);

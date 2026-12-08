@@ -125,8 +125,8 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
     const path = parsedProps.error.issues[0]?.path.join(".");
     return path ? `has invalid props at ${path}.` : "has invalid props.";
   }
-  if (type === "Dialog" && keepsOpenInForm(parsedProps.data as PagePropsOf<"Dialog">)) {
-    return "keeps its open state in its form, so closing it would open it again.";
+  if (type === "Dialog" && sharesState(parsedProps.data as PagePropsOf<"Dialog">)) {
+    return "keeps its open and form states in one place, which neither can share.";
   }
   if (!component.takesChildren && children.length > 0) {
     return `is a ${type}, which takes no children.`;
@@ -154,9 +154,11 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
   return written ? `writes ${written}, which the server fills.` : parsed;
 }
 
-/** Whether a dialog's `form` state holds its `open` state, which putting the form back sets again. */
-function keepsOpenInForm({ open, form }: PagePropsOf<"Dialog">): boolean {
-  return form !== undefined && `${open.$bindState}/`.startsWith(`${form.$bindState}/`);
+/** Whether a dialog's `open` and `form` states hold one another: putting the form back would set open again, or opening would overwrite the form. */
+function sharesState({ open, form }: PagePropsOf<"Dialog">): boolean {
+  if (!form) return false;
+  const [openPath, formPath] = [`${open.$bindState}/`, `${form.$bindState}/`];
+  return openPath.startsWith(formPath) || formPath.startsWith(openPath);
 }
 
 /** Each event's action, or why one was refused: an event the component does not give, an action this kind of page does not offer, or invalid params. */
