@@ -1,19 +1,30 @@
-import { Background, Controls, ReactFlow, type Edge, type NodeTypes } from "@xyflow/react";
-import { useMemo } from "react";
+import {
+  Background,
+  Controls,
+  ReactFlow,
+  useNodesInitialized,
+  useReactFlow,
+  type Edge,
+  type NodeTypes,
+} from "@xyflow/react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { t } from "@/i18n";
 
 import { OrgChartCard, type OrgChartCardNode } from "./OrgChartCard";
-import { layoutOrgChart } from "./orgChartLayout";
-import { visibleIds, type OrgTree } from "./orgChartTree";
+import { CARD_HEIGHT, CARD_WIDTH, layoutOrgChart, type OrgChartPosition } from "./orgChartLayout";
+import { shownIds as chartShownIds, type OrgTree } from "./orgChartTree";
 import type { OrgChartPerson } from "./useOrgChartPeople";
 import "@xyflow/react/dist/style.css";
 
 type Props = {
   tree: OrgTree;
   peopleById: ReadonlyMap<string, OrgChartPerson>;
+  /** The focused person's id, or null when the whole chart is shown. */
+  focusId: string | null;
   openIds: ReadonlySet<string>;
   onToggle: (id: string) => void;
+  onFocus: (id: string) => void;
   onFollow: (id: string) => void;
 };
 
@@ -22,12 +33,41 @@ const NODE_TYPES = { orgChartCard: OrgChartCard } satisfies NodeTypes;
 /** Fit shows a team of 16 direct reports at 390 px, where React Flow's 0.5 default minimum is too high. */
 const MIN_ZOOM = 0.05;
 
+/** The opening fit, and the return to All: room around the shown cards, at the same minimum zoom. */
+const FIT_VIEW_OPTIONS = { padding: 0.2, minZoom: MIN_ZOOM };
+
+/** A focus centres its card at 100%, so the person stays readable on a 390 px screen. */
+const FOCUS_ZOOM = 1;
+
 /** The chart's canvas: the visible branches, laid out once per shown set, with pan and zoom only. */
-export function OrgChartCanvas({ tree, peopleById, openIds, onToggle, onFollow }: Props) {
-  const shownIds = visibleIds(tree, openIds);
+export function OrgChartCanvas({
+  tree,
+  peopleById,
+  focusId,
+  openIds,
+  onToggle,
+  onFocus,
+  onFollow,
+}: Props) {
+  const shownIds = useMemo(() => chartShownIds(tree, focusId, openIds), [tree, focusId, openIds]);
+  const positions = useMemo(
+    () => layoutOrgChart(shownIds, tree.childIds).positions,
+    [shownIds, tree.childIds],
+  );
   const graph = useMemo(
-    () => buildGraph(tree, peopleById, shownIds, openIds, onToggle, onFollow),
-    [tree, peopleById, shownIds, openIds, onToggle, onFollow],
+    () =>
+      buildGraph(
+        tree,
+        peopleById,
+        shownIds,
+        positions,
+        focusId,
+        openIds,
+        onToggle,
+        onFocus,
+        onFollow,
+      ),
+    [tree, peopleById, shownIds, positions, focusId, openIds, onToggle, onFocus, onFollow],
   );
   const ariaLabels = useMemo(
     () => ({
@@ -44,7 +84,7 @@ export function OrgChartCanvas({ tree, peopleById, openIds, onToggle, onFollow }
       edges={graph.edges}
       nodeTypes={NODE_TYPES}
       fitView
-      fitViewOptions={{ padding: 0.2, minZoom: MIN_ZOOM }}
+      fitViewOptions={FIT_VIEW_OPTIONS}
       minZoom={MIN_ZOOM}
       nodesDraggable={false}
       nodesConnectable={false}
@@ -52,10 +92,44 @@ export function OrgChartCanvas({ tree, peopleById, openIds, onToggle, onFollow }
       deleteKeyCode={null}
       ariaLabelConfig={ariaLabels}
     >
+      <ChartViewport focusId={focusId} shownIds={shownIds} positions={positions} />
       <Background />
       <Controls position="bottom-left" showInteractive={false} />
     </ReactFlow>
   );
+}
+
+type ViewportProps = {
+  focusId: string | null;
+  shownIds: readonly string[];
+  positions: ReadonlyMap<string, OrgChartPosition>;
+};
+
+/**
+ * Keeps the viewport in step with the focus: the focused card centred, and the opening fit back
+ * on All. Without a focus, an Expand all, Collapse or chip press leaves the viewport alone.
+ */
+function ChartViewport({ focusId, shownIds, positions }: ViewportProps) {
+  const { setCenter, fitView } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
+  const hadFocus = useRef(false);
+  useEffect(() => {
+    if (focusId !== null) {
+      hadFocus.current = true;
+      const position = positions.get(focusId);
+      if (position) {
+        void setCenter(position.x + CARD_WIDTH / 2, position.y + CARD_HEIGHT / 2, {
+          zoom: FOCUS_ZOOM,
+        });
+      }
+      return;
+    }
+    // fitView needs the shown cards measured, which happens after the render that shows them.
+    if (!hadFocus.current || !nodesInitialized) return;
+    hadFocus.current = false;
+    void fitView(FIT_VIEW_OPTIONS);
+  }, [focusId, shownIds, positions, nodesInitialized, setCenter, fitView]);
+  return null;
 }
 
 /** The shown cards and the reporting lines between them, laid out top down from the current set. */
@@ -63,11 +137,13 @@ function buildGraph(
   tree: OrgTree,
   peopleById: ReadonlyMap<string, OrgChartPerson>,
   shownIds: readonly string[],
+  positions: ReadonlyMap<string, OrgChartPosition>,
+  focusId: string | null,
   openIds: ReadonlySet<string>,
   onToggle: (id: string) => void,
+  onFocus: (id: string) => void,
   onFollow: (id: string) => void,
 ): { nodes: OrgChartCardNode[]; edges: Edge[] } {
-  const { positions } = layoutOrgChart(shownIds, tree.childIds);
   const shown = new Set(shownIds);
   const nodes = shownIds.flatMap((id): OrgChartCardNode[] => {
     const person = peopleById.get(id);
@@ -83,7 +159,9 @@ function buildGraph(
           person,
           reportCount: tree.childIds.get(id)?.length ?? 0,
           open: openIds.has(id),
+          focused: id === focusId,
           onToggle: () => onToggle(id),
+          onFocus: () => onFocus(id),
           onFollow: () => onFollow(id),
         },
       },

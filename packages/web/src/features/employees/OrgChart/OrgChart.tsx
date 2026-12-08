@@ -13,7 +13,8 @@ import {
 import { t } from "@/i18n";
 
 import { OrgChartCanvas } from "./OrgChartCanvas";
-import { buildOrgTree, initialOpenIds, toggleOpen } from "./orgChartTree";
+import { OrgChartToolbar } from "./OrgChartToolbar";
+import { branchManagerIds, buildOrgTree, focusOn, initialOpenIds, pressChip } from "./orgChartTree";
 import { useOrgChartPeople } from "./useOrgChartPeople";
 
 type Props = {
@@ -24,19 +25,47 @@ type Props = {
   onOpenChange: (open: boolean) => void;
 };
 
+/** The chart's chosen view: the focused person and the branches the user opened; null branches mean the opening set. */
+type ChosenView = {
+  focusId: string | null;
+  chosenOpenIds: Set<string> | null;
+};
+
 /** People · Org chart: everyone the caller may read, top down and read only, in the People modal. */
 export function OrgChart({ canManage, tableSearch, onOpenChange }: Props) {
   const { people, status, retry } = useOrgChartPeople();
   const tree = useMemo(() => buildOrgTree(people), [people]);
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);
-  // Nobody has chosen a branch yet, so the opening set stays the roots and their direct reports.
-  const [chosenOpenIds, setChosenOpenIds] = useState<ReadonlySet<string> | null>(null);
-  const openIds = chosenOpenIds ?? initialOpenIds(tree);
+  const [chosenView, setChosenView] = useState<ChosenView>({
+    focusId: null,
+    chosenOpenIds: null,
+  });
+  const focusId =
+    chosenView.focusId !== null && tree.people.has(chosenView.focusId) ? chosenView.focusId : null;
+  const focusedPerson = focusId === null ? undefined : peopleById.get(focusId);
+  // A person the chart no longer has clears the focus, so the opening view shows again.
+  const focusGone = chosenView.focusId !== null && focusId === null;
+  const openIds = useMemo(
+    () => (focusGone ? initialOpenIds(tree) : (chosenView.chosenOpenIds ?? initialOpenIds(tree))),
+    [chosenView.chosenOpenIds, focusGone, tree],
+  );
   const managerFree = people.filter(
     ({ id, managerId }) => managerId === null || managerId === id,
   ).length;
   const noReportingLines = people.length > 1 && managerFree > 1 && tree.childIds.size === 0;
-  const toggle = (id: string) => setChosenOpenIds(toggleOpen(openIds, id));
+
+  const focusPerson = (id: string) => {
+    const view = focusOn(id);
+    setChosenView({ focusId: view.focusId, chosenOpenIds: view.openIds });
+  };
+  const showAll = () => setChosenView({ focusId: null, chosenOpenIds: null });
+  const expandAll = () =>
+    setChosenView({ focusId, chosenOpenIds: branchManagerIds(tree, focusId) });
+  const collapse = () => setChosenView({ focusId, chosenOpenIds: new Set() });
+  const pressCardChip = (id: string) => {
+    const next = pressChip(tree, { focusId, openIds }, id);
+    setChosenView({ focusId: next.focusId, chosenOpenIds: next.openIds });
+  };
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -89,6 +118,16 @@ export function OrgChart({ canManage, tableSearch, onOpenChange }: Props) {
         )}
         {status === "ready" && (
           <>
+            <OrgChartToolbar
+              focusId={focusId}
+              focusName={
+                focusedPerson ? `${focusedPerson.firstName} ${focusedPerson.lastName}` : null
+              }
+              onFocus={focusPerson}
+              onAll={showAll}
+              onCollapse={collapse}
+              onExpandAll={expandAll}
+            />
             {noReportingLines && (
               <p className="text-sm text-muted-foreground">
                 {t(canManage ? "people.orgChart.hint.manage" : "people.orgChart.hint.member")}
@@ -98,8 +137,10 @@ export function OrgChart({ canManage, tableSearch, onOpenChange }: Props) {
               <OrgChartCanvas
                 tree={tree}
                 peopleById={peopleById}
+                focusId={focusId}
                 openIds={openIds}
-                onToggle={toggle}
+                onToggle={pressCardChip}
+                onFocus={focusPerson}
                 onFollow={() => onOpenChange(false)}
               />
             </div>
