@@ -28,6 +28,17 @@ Do not write tests for log messages, fields or emission. Logs help diagnose prob
 - External systems such as email, Slack and third-party HTTP get fakes. The security contexts in `#test/support` are the real ones; `OWNER`, `ADMIN` and `EMPLOYEE` know no employees, so only grants on `all` reach anyone, and `signedIn(orm, { profile, employeeId })` resolves the reporting line from the database.
 - Add property-based tests only when the module design agrees on them. They run the use cases against Postgres, never a copy of the logic inside the test, and live next to them as `<use-case>.pbt.test.ts`.
 
+## Checking a change
+
+While working, check only the packages your branch changed and the packages that depend on them, then run the full suite once before opening the pull request:
+
+```sh
+pnpm turbo run lint typecheck test --filter=...[origin/main]
+pnpm check
+```
+
+Turbo reuses the results of unchanged tasks from every worktree of this repository.
+
 ## Running integration and end-to-end tests
 
 Both need Postgres. Start this checkout's throwaway instance, run the tests, and stop it when you are done:
