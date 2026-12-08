@@ -12,45 +12,6 @@ import {
 } from "#test/support";
 import { itemRepository } from "../db";
 
-async function itemPage(orm: Orm, seed: TestSeed) {
-  const { service, grantsOf, bus, recordTypes } = assetPages(orm, seed);
-  const ben = await seed.employee({ firstName: "Ben", lastName: "Cole" });
-  const sam = await seed.employee({ firstName: "Samuel", lastName: "Hart" });
-  const coordinator = signedIn(orm, {
-    employeeId: ben.id,
-    grants: grantsOf("acme.example.COORDINATOR"),
-  });
-  const employee = signedIn(orm, { employeeId: sam.id, grants: grantsOf("EMPLOYEE") });
-  const itemId = await seedItem(orm, { reference: "C-4", points: 8, assigneeId: sam.id });
-  const records = recordsHandle(orm, { ...recordTypes, employee: employeeRecordType(orm) });
-  const events: unknown[] = [];
-  bus.subscribe({
-    // The bus expects a promise from every handler, though this one only records the payload.
-    // eslint-disable-next-line @typescript-eslint/require-await
-    "acme.example.item_updated": async (payload) => {
-      events.push(payload);
-    },
-  });
-  return {
-    ben,
-    sam,
-    itemId,
-    coordinator,
-    employee,
-    events,
-    update: (fields: object, viewer = coordinator, id = itemId) =>
-      service.call(viewer, {
-        action: "acme.example.updateItem",
-        values: { itemId: id, ...fields },
-      }),
-    row: async () => (await itemRepository(orm).findByIds([itemId]))[0],
-    history: async () =>
-      (await records.readHistory(SYSTEM, "acme.example.Item", itemId, {})).edges.map(
-        (edge) => edge.node,
-      ),
-  };
-}
-
 test("ticking an item records the coordinator's change to done", async ({ orm, seed }) => {
   const page = await itemPage(orm, seed);
   await page.update({ done: true });
@@ -157,3 +118,42 @@ test("missing and unreadable items give the same refusal", async ({ orm, seed })
   await expect(page.update({ points: 3 }, ownReader, unknown)).rejects.toMatchObject(refusal);
   await expect(page.update({ points: 3 }, ownReader, other)).rejects.toMatchObject(refusal);
 });
+
+async function itemPage(orm: Orm, seed: TestSeed) {
+  const { service, grantsOf, bus, recordTypes } = assetPages(orm, seed);
+  const ben = await seed.employee({ firstName: "Ben", lastName: "Cole" });
+  const sam = await seed.employee({ firstName: "Samuel", lastName: "Hart" });
+  const coordinator = signedIn(orm, {
+    employeeId: ben.id,
+    grants: grantsOf("acme.example.COORDINATOR"),
+  });
+  const employee = signedIn(orm, { employeeId: sam.id, grants: grantsOf("EMPLOYEE") });
+  const itemId = await seedItem(orm, { reference: "C-4", points: 8, assigneeId: sam.id });
+  const records = recordsHandle(orm, { ...recordTypes, employee: employeeRecordType(orm) });
+  const events: unknown[] = [];
+  bus.subscribe({
+    // The bus expects a promise from every handler, though this one only records the payload.
+    // eslint-disable-next-line @typescript-eslint/require-await
+    "acme.example.item_updated": async (payload) => {
+      events.push(payload);
+    },
+  });
+  return {
+    ben,
+    sam,
+    itemId,
+    coordinator,
+    employee,
+    events,
+    update: (fields: object, viewer = coordinator, id = itemId) =>
+      service.call(viewer, {
+        action: "acme.example.updateItem",
+        values: { itemId: id, ...fields },
+      }),
+    row: async () => (await itemRepository(orm).findByIds([itemId]))[0],
+    history: async () =>
+      (await records.readHistory(SYSTEM, "acme.example.Item", itemId, {})).edges.map(
+        (edge) => edge.node,
+      ),
+  };
+}

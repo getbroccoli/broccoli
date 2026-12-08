@@ -253,7 +253,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["change"];
-        readonly description: "Inputs for a record type's person and Markdown `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field.";
+        readonly description: "Inputs for a record type's `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; a process page's form shows a person or Markdown field, an app page's form a boolean, choice or number field too; it saves nothing, a step's action does. With `change` bound to `call`, each change saves at once; such a form holds exactly one field.";
     };
     readonly InputForm: {
         readonly props: z.ZodObject<{

@@ -7,10 +7,13 @@ import type { Records } from "@broccoli/sdk/records";
 import { ITEM_STATUSES, type Item, itemRepository } from "../db";
 import { type ItemChange, assigneeChange, ITEM, lockItem, saveItemField } from "./itemChanges";
 
+/** Most points one item holds: a page save refuses a larger number as input, so a typo never stores one. */
+const MAX_POINTS = 1000;
+
 /** A page save changes exactly one field of one item. */
 const UPDATE_ITEM_PARAMS = z.union([
   z.strictObject({ itemId: z.uuid(), done: z.boolean() }),
-  z.strictObject({ itemId: z.uuid(), points: z.number().int().min(0).max(1000).nullable() }),
+  z.strictObject({ itemId: z.uuid(), points: z.number().int().min(0).max(MAX_POINTS).nullable() }),
   z.strictObject({ itemId: z.uuid(), assignee: z.uuid().nullable() }),
   z.strictObject({ itemId: z.uuid(), status: z.enum(ITEM_STATUSES) }),
 ]);
@@ -29,7 +32,7 @@ export function updateItem(employees: Employees, records: Records) {
         if ("assignee" in params) await employees.trusted(tx).holdWrites();
         const scope = await ctx.recordScope(ITEM, "read");
         const item = await lockItem(tx, params.itemId, scope);
-        const change = await changeOf(employees, tx, item, params);
+        const change = await itemChangeOf(employees, tx, item, params);
         if (!change) return;
         await saveItemField(tx, records, ctx, {
           itemId: item.id,
@@ -43,7 +46,7 @@ export function updateItem(employees: Employees, records: Records) {
 }
 
 /** The item's change, or nothing when the sent value is already stored. */
-async function changeOf(
+async function itemChangeOf(
   employees: Employees,
   tx: Tx,
   item: Item,

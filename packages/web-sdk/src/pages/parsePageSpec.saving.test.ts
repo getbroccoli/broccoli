@@ -4,19 +4,8 @@ import { parsePageSpec } from "./index";
 
 const record = { recordType: "acme.fleet.Job", recordId: { $state: "/steps/board/values/jobId" } };
 const listProps = { recordType: "acme.fleet.Job", columns: ["truck", "driver", "status"] };
-
-const form = (props: object) => ({ type: "RecordForm", props: { ...record, ...props } });
-
-function appElement(element: object) {
-  return parsePageSpec({ root: "part", elements: { part: element } }, { kind: "app" });
-}
-
 const save = { action: "call", params: { name: "acme.fleet.save", values: {} } };
 const checkState = { $bindState: "/checked" };
-
-function savingForm(fields: string[]) {
-  return { ...form({ fields, state: { $bindState: "/edit" } }), on: { change: save } };
-}
 
 it("accepts saving one form field on change", () => {
   expect(appElement(savingForm(["stops"])).problem).toBeNull();
@@ -57,3 +46,15 @@ it("refuses a checked row binding that writes server-filled state", () => {
   };
   expect(appElement({ type: "RecordList", props }).problem).toContain("writes /route/checked");
 });
+
+function appElement(element: object) {
+  return parsePageSpec({ root: "part", elements: { part: element } }, { kind: "app" });
+}
+
+function form(props: object) {
+  return { type: "RecordForm", props: { ...record, ...props } };
+}
+
+function savingForm(fields: string[]) {
+  return { ...form({ fields, state: { $bindState: "/edit" } }), on: { change: save } };
+}
