@@ -24,6 +24,7 @@ import { customFieldCondition } from "./employeeCustomFieldQuery";
 import {
   employeeDepartmentCondition,
   type EmployeePageQuery,
+  employeePermissionProfileCondition,
   employeeSearchCondition,
 } from "./employeePageQuery";
 import { openEmployments } from "./openEmployments";
@@ -289,6 +290,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
       limit,
       search,
       departmentId,
+      permissionProfile,
       scope,
       conditions = [],
       sortField = null,
@@ -308,6 +310,7 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
               inRecordScope(scope, employees.id),
               ...(search ? [employeeSearchCondition(search)] : []),
               ...employeeDepartmentCondition(departmentId),
+              ...employeePermissionProfileCondition(orm(), permissionProfile),
               ...conditions.map(customFieldCondition),
               ...(after ? [afterKeyset(columns, after.slice(prefix.length))] : []),
             ],

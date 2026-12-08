@@ -5,7 +5,11 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
 
 import { createOwnerService } from "../../../core/instance";
-import { createRecordHistoryService, parseChangeReason } from "../../../core/records";
+import {
+  createRecordHistoryService,
+  parseChangeReason,
+  recordHistoryRepository,
+} from "../../../core/records";
 import {
   isInRecordScope,
   parseGivenProfiles,
@@ -63,6 +67,16 @@ export interface EmployeePermissionService {
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, PermissionProfile[]>>;
+  /**
+   * The newest history line that gave this profile to each of these people, by employee id: the
+   * change whose new value lists the profile and whose old value did not. People with no such
+   * line are left out; empty for a caller without `MANAGE_PERMISSIONS` or while acting as someone.
+   */
+  readProfileGivings: (
+    ctx: SecurityContext,
+    profile: PermissionProfile,
+    employeeIds: readonly string[],
+  ) => Promise<Map<string, HistoryLine>>;
   /**
    * The module and stored custom profiles, which admins give beside `ADMIN`, in load order;
    * none for a caller who reads no employee, as they read nobody's profiles.
@@ -189,6 +203,21 @@ export function createEmployeePermissionService({
           profilesOf(stored.get(userId) ?? [], userId === ownerUserId, merged),
         ]),
       );
+    },
+    async readProfileGivings(ctx, profile, employeeIds) {
+      if (ctx.actor !== null || !ctx.can("MANAGE_PERMISSIONS")) return new Map();
+      const scope = await ctx.recordScope("employee", "read");
+      const ids = employeeIds.flatMap((id) => {
+        const employeeId = parseUuid(id);
+        return employeeId && isInRecordScope(scope, employeeId) ? [employeeId] : [];
+      });
+      if (ids.length === 0) return new Map();
+      return recordHistoryRepository(orm).findNewestListAdditions({
+        recordType: "employee",
+        recordIds: ids,
+        field: "permissionProfiles",
+        value: profile,
+      });
     },
   };
 }

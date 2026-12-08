@@ -31,6 +31,7 @@ export {
   withPortReferences,
   withReasonGuard,
 } from "./domain";
+export { recordHistoryRepository } from "./db";
 
 // Public types.
 export type { LoadedRecord, RecordChanged, RecordRow, RecordTypeDescription } from "./app";
