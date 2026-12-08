@@ -79,61 +79,6 @@ test("setting the same status leaves history and events empty", async ({ orm, se
   expect(example.events).toEqual([]);
 });
 
-const cause = { kind: "PROCESS_RUN_STEP", ref: "00000000-0000-4000-8000-000000000002/2" } as const;
-async function itemStatusAction(orm: Orm, seed: TestSeed) {
-  const module = exampleModule.create({
-    orm,
-    employees: employeesHandle(orm),
-    records: recordsHandle(orm),
-  });
-  const assigneeId = (await seed.employee()).id;
-  const author = signedIn(orm, {
-    employeeId: assigneeId,
-    grants: module.permissions.grants!.EMPLOYEE!,
-  });
-  const events: unknown[] = [];
-  const bus = createEventBus(createLogger("silent"));
-  bus.subscribe({
-    "acme.example.item_updated": async (payload) => {
-      const [item] = await itemRepository(orm).findByIds([payload.itemId]);
-      events.push({ payload, status: item?.status });
-    },
-  });
-  const transact = transactor(orm, bus);
-  const records = recordsHandle(orm, module.recordTypes);
-  return {
-    assigneeId,
-    grants: module.permissions.grants!.EMPLOYEE!,
-    author,
-    coordinatorGrants: module.permissions.profiles!.find(
-      ({ key }) => key === "acme.example.COORDINATOR",
-    )!.grants,
-    events,
-    history: async (itemId: string) =>
-      (await records.readHistory(SYSTEM, "acme.example.Item", itemId, {})).edges,
-    setStatus: async (itemId: string, status: "planned" | "active" | "done", caller = author) => {
-      const action = module.processActions?.["acme.example.setItemStatus"];
-      assert.isDefined(action, "Example must register acme.example.setItemStatus");
-      const run = {
-        id: cause.ref.split("/")[0]!,
-        recordType: "acme.example.Item",
-        recordId: itemId,
-        subjectEmployeeId: assigneeId,
-        triggerEvent: null,
-      };
-      return transact((tx) =>
-        action.run(SYSTEM, tx, {
-          run,
-          step: { key: "finish" },
-          author: caller,
-          cause,
-          params: action.params.parse({ itemId, status }),
-        }),
-      );
-    },
-  };
-}
-
 test("a connected agent sets the status, attributed to its person, above the person's own change", async ({
   orm,
   seed,
@@ -163,3 +108,56 @@ test("a connected agent sets the status, attributed to its person, above the per
     },
   ]);
 });
+
+const cause = { kind: "PROCESS_RUN_STEP", ref: "00000000-0000-4000-8000-000000000002/2" } as const;
+async function itemStatusAction(orm: Orm, seed: TestSeed) {
+  const module = exampleModule.create({
+    orm,
+    employees: employeesHandle(orm),
+    records: recordsHandle(orm),
+  });
+  const assigneeId = (await seed.employee()).id;
+  const grants = module.permissions.grants!.EMPLOYEE!;
+  const author = signedIn(orm, { employeeId: assigneeId, grants });
+  const events: unknown[] = [];
+  const bus = createEventBus(createLogger("silent"));
+  bus.subscribe({
+    "acme.example.item_updated": async (payload) => {
+      const [item] = await itemRepository(orm).findByIds([payload.itemId]);
+      events.push({ payload, status: item?.status });
+    },
+  });
+  const transact = transactor(orm, bus);
+  const records = recordsHandle(orm, module.recordTypes);
+  return {
+    assigneeId,
+    grants,
+    author,
+    coordinatorGrants: module.permissions.profiles!.find(
+      ({ key }) => key === "acme.example.COORDINATOR",
+    )!.grants,
+    events,
+    history: async (itemId: string) =>
+      (await records.readHistory(SYSTEM, "acme.example.Item", itemId, {})).edges,
+    setStatus: async (itemId: string, status: "planned" | "active" | "done", caller = author) => {
+      const action = module.processActions?.["acme.example.setItemStatus"];
+      assert.isDefined(action, "Example must register acme.example.setItemStatus");
+      const run = {
+        id: cause.ref.split("/")[0]!,
+        recordType: "acme.example.Item",
+        recordId: itemId,
+        subjectEmployeeId: assigneeId,
+        triggerEvent: null,
+      };
+      return transact((tx) =>
+        action.run(SYSTEM, tx, {
+          run,
+          step: { key: "finish" },
+          author: caller,
+          cause,
+          params: action.params.parse({ itemId, status }),
+        }),
+      );
+    },
+  };
+}

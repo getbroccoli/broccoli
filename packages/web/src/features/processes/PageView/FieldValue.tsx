@@ -4,8 +4,6 @@ import { LinkedTitle } from "./LinkedTitle";
 import { type ListField, textValueOf } from "./listField";
 import type { LinkedLabels } from "./useLinkedLabels";
 
-export type { ListField } from "./listField";
-
 type Props = { field: ListField; value: unknown; labels: LinkedLabels };
 
 /** One value in a list cell, by its field's kind: a person's name and photo, a linked record's title, a choice's label. */

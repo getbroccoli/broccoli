@@ -6,17 +6,20 @@ import { t } from "@/i18n";
 /** A field of a record type as a list shows it. */
 export type ListField = RecordListTypeQuery["recordTypes"][number]["fields"][number];
 
+/** A record type as the record port describes it to a page. */
+export type ListRecordType = RecordListTypeQuery["recordTypes"][number];
+
 /**
- * A field's value as text by its kind: a choice's label, a date as DD/MM/YYYY, yes or no. A list
- * and history both format values with it, so a value reads the same in both. Stored text that is
- * not a real day, or a boolean that is not true or false, shows as it is.
+ * A list and history both format a value through it, so a value reads the same in both: a choice's
+ * label, a date as DD/MM/YYYY, yes or no. Stored text that is not a day, or a boolean that is not
+ * true or false, shows as it is.
  */
-export function textValueOf(field: ListField, value: string): string | null {
+export function textValueOf(field: ListField, value: string): string {
   switch (field.kind) {
     case "CHOICE":
       return field.options.find((option) => option.id === value)?.label ?? value;
     case "DATE":
-      return isCalendarDay(value) ? formatCalendarDate(value) : value;
+      return isCalendarDay(value) ? (formatCalendarDate(value) ?? value) : value;
     case "BOOLEAN": {
       if (value === "true") return t("processes.list.yes");
       if (value === "false") return t("processes.list.no");

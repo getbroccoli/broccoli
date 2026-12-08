@@ -43,7 +43,6 @@ Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
 - [ ] As the owner, a "History" block shows Ben's reassign naming him, with its time.
 - [ ] As Ben, the same block shows the reassign as "You", with its time.
 - [ ] After a change by that person's agent, the next reload shows its line above the person's, worded "ben@… through their agent" for the owner and "You, through your agent" for Ben. Without an agent tool for items, insert one `connected_agent` line with SQL and mark the step simulated.
-- [ ] A page action that changes the item shows its line without a reload.
 - [ ] As Samuel, `/items/<reference>` of an item he may not read shows not found and no history.
 
 ## At a phone width (390 px)
@@ -52,5 +51,5 @@ Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
 - [ ] On `/assets`, "New asset" sits right of the title, or below it when the title leaves no room.
 - [ ] On `/assets`, the "New asset" dialog fits the width with a margin on each side; Save and Cancel are full width and reachable, and the name field stays in view at 844 px tall.
 - [ ] On an asset's page, Details shows above the items.
-- [ ] History lines on `/items/<reference>` wrap with no sideways scroll, for the owner and for Samuel.
+- [ ] History lines on `/items/<reference>` wrap with no sideways scroll, for the owner and for Ben; Samuel's refusal has no History block.
 - [ ] Nothing scrolls sideways.

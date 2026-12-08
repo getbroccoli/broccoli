@@ -2,16 +2,14 @@ import { useQuery } from "@apollo/client/react";
 
 import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 
-import type { RecordListTypeQuery } from "@/__generated__/graphql";
-
-import type { ListField } from "./FieldValue";
+import type { ListField, ListRecordType } from "./listField";
 import { type LinkedLabels, useLinkedLabels } from "./useLinkedLabels";
 
 /** One record's fields as the viewer may read them, or why they cannot show. */
 export type PageRecord =
   | {
       status: "ready";
-      type: RecordListTypeQuery["recordTypes"][number];
+      type: ListRecordType;
       fields: ListField[];
       values: Record<string, unknown>;
       labels: LinkedLabels;

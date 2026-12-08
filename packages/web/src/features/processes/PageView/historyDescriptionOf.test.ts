@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
+
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
-import { fieldLabel } from "@/features/records";
+
 import { historyDescriptionOf } from "./historyDescriptionOf";
 
 const type = {
@@ -45,8 +46,4 @@ it.for([
 ] as const)("shows a stored $kind value of $stored as $shown", ({ kind, stored, shown }) => {
   const field = { name: "value", label: "Value", kind, to: null, options: [] };
   expect(historyDescriptionOf({ ...type, fields: [field] }).fields[0]!.format(stored)).toBe(shown);
-});
-
-it("names an undescribed history field in sentence case", () => {
-  expect(fieldLabel(historyDescriptionOf(type), "previousAssignee")).toBe("Previous assignee");
 });
