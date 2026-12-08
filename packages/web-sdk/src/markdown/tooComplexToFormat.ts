@@ -12,13 +12,25 @@ const MAX_NESTING = 100;
 const MAX_DELIMITERS = 3_000;
 
 /**
- * Whether a text is too complex to format: nested block markers or delimiter runs that make the
- * Markdown parsers overflow the stack or block for seconds well within the field's length limit.
- * A linear scan before any parsing, so `<Markdown>` can show such text as plain escaped text.
+ * The most characters a table's rows may pad to, counting each row at the widest row's width: the
+ * parsers pad every row to that width, so one huge cell in a long table costs far more than its
+ * length. The widest ordinary table stays far below it.
+ */
+const MAX_TABLE_PADDING = 200_000;
+
+/**
+ * Whether a text is too complex to format: nested block markers, delimiter runs that make the
+ * Markdown parsers overflow the stack or block for seconds well within the field's length limit, or
+ * tables whose padding grows past a sane budget. A linear scan before any parsing, so `<Markdown>`
+ * can show such text as plain escaped text.
  */
 export function tooComplexToFormat(text: string): boolean {
   let fence: { marker: string; size: number } | null = null;
   let delimiters = 0;
+  // Four spaces start indented code only after a blank line; after a line of a paragraph, the line
+  // continues it, and its delimiters still cost the parsers.
+  let paragraph = false;
+  let table: { rows: number; widest: number } | null = null;
 
   for (const line of text.split("\n")) {
     if (fence) {
@@ -30,21 +42,37 @@ export function tooComplexToFormat(text: string): boolean {
     const opening = fenceStart(line);
     if (opening) {
       fence = opening;
+      paragraph = false;
+      table = null;
       continue;
     }
 
     if (line.trim() === "") {
       delimiters = 0;
+      paragraph = false;
+      table = null;
       continue;
     }
 
-    // An indented line is code, which no Markdown construct is read from.
-    if (/^ {4}/.test(line)) continue;
+    if (/^ {4}/.test(line) && !paragraph) {
+      table = null;
+      continue;
+    }
+
+    if (line.includes("|")) {
+      const rows: number = (table?.rows ?? 0) + 1;
+      const widest: number = Math.max(table?.widest ?? 0, line.length);
+      if (rows * widest > MAX_TABLE_PADDING) return true;
+      table = { rows, widest };
+    } else {
+      table = null;
+    }
 
     if (nestingOf(line) > MAX_NESTING) return true;
 
     delimiters += delimitersOf(line);
     if (delimiters > MAX_DELIMITERS) return true;
+    paragraph = true;
   }
 
   return false;

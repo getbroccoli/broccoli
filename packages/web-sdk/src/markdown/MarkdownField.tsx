@@ -107,6 +107,25 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
     }
   }, [editor, shownError, labelId, errorId]);
 
+  useEffect(() => {
+    const view = editor?.ctx.get(editorViewCtx);
+    if (!view) return;
+    const fieldset = view.dom.closest("fieldset");
+    if (!fieldset) return;
+
+    // The page disables its fieldset while a save is pending, which a contenteditable surface does
+    // not honour: it goes inert and uneditable, and comes back if the save fails.
+    const sync = () => {
+      const disabled = fieldset.disabled;
+      view.dom.toggleAttribute("inert", disabled);
+      view.setProps({ editable: () => !fieldset.disabled });
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(fieldset, { attributes: true, attributeFilter: ["disabled"] });
+    return () => observer.disconnect();
+  }, [editor]);
+
   if (complex) {
     return (
       <div className="flex flex-col gap-2">

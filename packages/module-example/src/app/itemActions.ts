@@ -52,9 +52,10 @@ export function itemActions(
       params: z.object({ itemId: z.string(), notes: z.string().nullable() }),
       authorize: mayUpdate,
       run: async (_, tx, { params, author }) => {
-        // First, so a person who may not write the notes learns nothing of the item.
-        await author.requireWrite(ITEM, [params.itemId], ["notes"]);
+        // The coarse check above runs first, so a person who may not write the notes learns nothing
+        // of the item; the subject is the item's assignee, which a self grant reaches.
         const item = await lockItem(tx, params.itemId);
+        await author.requireWrite(ITEM, [item.assigneeId ?? "public"], ["notes"]);
         if (params.notes !== null && params.notes.length > MAX_NOTES_LENGTH) {
           throw invalidInput([{ field: "notes", code: "too_long" }]);
         }

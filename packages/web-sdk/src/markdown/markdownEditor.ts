@@ -123,7 +123,8 @@ const emptyParagraphChildren = paragraphSchema.extendSchema((previous) => (ctx) 
 
 /**
  * A task item with no text writes as an empty bullet item: Markdown reads no task check without
- * text after it, so a check written here would load back as the literal text `[ ]`.
+ * text after it, so a check written here would load back as the literal text `[ ]`. Only an item
+ * that is exactly one empty paragraph counts, so an item holding an image keeps its check.
  */
 const emptyTaskItemAsPlain = extendListItemSchemaForTask.extendSchema((previous) => (ctx) => {
   const item = previous(ctx);
@@ -135,7 +136,9 @@ const emptyTaskItemAsPlain = extendListItemSchemaForTask.extendSchema((previous)
       ...toMarkdown,
       runner: (state, node) => {
         const attrs = node.attrs as { checked?: unknown; spread?: boolean };
-        if (attrs.checked != null && node.textContent === "") {
+        const only = node.childCount === 1 ? node.firstChild : null;
+        const empty = only?.type.name === "paragraph" && only.content.size === 0;
+        if (attrs.checked != null && empty) {
           const spread = attrs.spread === true;
           state
             .openNode("listItem", void 0, { spread })
