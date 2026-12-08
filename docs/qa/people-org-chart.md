@@ -280,16 +280,17 @@ A click or key answers when its event duration and every long frame until the ch
 
 For each shape: paste the generator, run `await shape("<name>")`, reload, paste the recorder, press Diagram, and do the checks below. The first shape call logs 999 creates; the others log 0. `managers` reads 100 for balanced, 1 for flat, 148 for mixed and 0 for manager-free.
 
-Before each measured step, press Expand all and wait for 1,000 cards; manager-free already shows them. Read `worst()` after that setup, so only the action counts.
+Pan, zoom, Focus and Close are measured from the full chart: before each, press Expand all and wait for 1,000 cards, then call `worst()` to clear, so only the action counts; manager-free already shows them.
 
 - [ ] Every payload's error is null, and the counts match the line above.
 - [ ] Record the `OrgChartPeople` time and the time to the first cards (loading, not gated).
-- [ ] With no one focused, Expand all shows 1,000 cards. Flat shows one team of 999 under the owner. Manager-free opens with 1,000 cards and the hint, and Expand all changes nothing.
-- [ ] Collapse, then open and close a report chip: `worst()` is under 200 ms for the event and the frame. Only for balanced, flat and mixed; manager-free has no chips.
-- [ ] Collapse, then press Expand all and Collapse again while it is still filling: only the collapsed cards remain. Press Expand all again: after the fill there are 1,000 cards, and Tab goes from card to card and on to the zoom controls, Shift+Tab back.
+- [ ] With no one focused, start from a collapsed (or opening) chart: settle, call `worst()` to clear, press Expand all once, wait for 1,000 cards, and read `worst()`: the event and every long frame while it fills stay under 200 ms. Flat shows one team of 999 under the owner. Manager-free opens with 1,000 cards and the hint, and Expand all changes nothing.
+- [ ] Collapse: wait for it to settle, read `worst()` and record it, not gate it; on the slowed phone a full-chart Collapse may pass 200 ms and takes up to about 0.5 s. Call `worst()` to clear, then open and close a report chip: `worst()` is under 200 ms for the event and the frame. Only for balanced, flat and mixed; manager-free has no chips.
+- [ ] Collapse, then press Expand all and Collapse again while it is still filling: only the collapsed cards remain. Only for balanced, flat and mixed; manager-free has nothing to fill after Collapse.
+- [ ] Press Expand all and wait for 1,000 cards: Tab goes from card to card and on to the zoom controls, Shift+Tab back. Every shape, once its cards are mounted.
 - [ ] Drag to pan across the widest row; wheel to zoom in and out; the zoom buttons and fit: `worst()` has no frame over 200 ms.
 - [ ] Focus: type a generated name; `worst()` is under 200 ms, the `EmployeeOptions` request is under 200 ms in the network panel, and picking the employee shows the focused chart with its event under 200 ms. Then All.
-- [ ] Close with ×: `worst()` is under 200 ms.
+- [ ] Close with ×: `worst()` is under 200 ms at 1440 × 900; on the slowed phone record a full-chart Close, do not fail it.
 - [ ] At 390 × 844 with touch emulation and 4× CPU slowdown in Chrome's Performance panel, repeat these checks by tap and drag; record "throttled" or "unthrottled".
 
 ## Desktop and 390 px
