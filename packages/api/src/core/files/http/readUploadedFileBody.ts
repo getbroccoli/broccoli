@@ -6,7 +6,7 @@ import { MAX_UPLOADED_FILE_BYTES } from "../domain";
 /**
  * Reads an uploaded file's body exactly as sent, up to the limit, with no content encoding. The
  * caller has checked the rights and the name before this runs; a body over the limit is refused
- * without reading the rest.
+ * with 413.
  */
 export const readUploadedFileBody: express.RequestHandler = express.raw({
   type: () => true,

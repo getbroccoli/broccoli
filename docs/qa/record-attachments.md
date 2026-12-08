@@ -83,7 +83,7 @@ cp diagram.png scan.pdf
 ## The agent attaches a file, as Ana
 
 - [ ] Connect an agent with write access as Ana, as [connect your agent](connect-your-agent.md) does.
-- [ ] `example_attach_file` for I-1 and `plan.pdf` answers `uploadUrl`, `expiresAt` and a `command`; the command does not contain the ticket.
+- [ ] `example_attach_file` for I-1 and `plan.pdf` answers `uploadUrl`, `expiresAt` and a `command` that sends the ticket on standard input.
 - [ ] Run the command from the folder that holds `plan.pdf`: it answers with the attachment.
 - [ ] Back and picking I-1 again shows `plan.pdf`; `recordHistory` for I-1 names the connected agent as the change author on the add line.
 - [ ] Running the command again answers 401 "This upload link has expired or was already used.", and no second file appears.

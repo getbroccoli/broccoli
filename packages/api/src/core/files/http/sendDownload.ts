@@ -5,8 +5,8 @@ import type { StoredFile } from "../app";
 /**
  * Answers with the file as a download: its bytes, the stored MIME type, the sanitised name in both
  * `Content-Disposition` forms, private no-store caching, `nosniff`, a sandboxing CSP and same-origin
- * resource policy. Answers 404 for null. It checks no access: pass only a file the caller read after
- * its own checks.
+ * resource policy, and answers 404 for null. It checks no access: pass only a file the caller read
+ * after its own checks.
  */
 export function sendDownload(
   file: (StoredFile & { name: string }) | null,
