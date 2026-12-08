@@ -6,14 +6,15 @@ import {
   type Edge,
   type NodeTypes,
 } from "@xyflow/react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type FocusEvent } from "react";
 
 import { t } from "@/i18n";
 
 import type { DepartmentColour } from "../departmentColour";
 import { OrgChartCard, type OrgChartCardNode } from "./OrgChartCard";
 import { CARD_HEIGHT, CARD_WIDTH, layoutOrgChart, type OrgChartPosition } from "./orgChartLayout";
-import { dimmedIds, shownIds as chartShownIds, type OrgTree } from "./orgChartTree";
+import { cardSentence } from "./orgChartSentence";
+import { dimmedIds, nearestShownId, shownIds as chartShownIds, type OrgTree } from "./orgChartTree";
 import type { OrgChartPerson } from "./useOrgChartPeople";
 import "@xyflow/react/dist/style.css";
 
@@ -94,6 +95,38 @@ export function OrgChartCanvas({
       onFollow,
     ],
   );
+  const lastFocusedCardId = useRef<string | null>(null);
+  const rememberFocusedCard = (event: FocusEvent<HTMLDivElement>): void => {
+    if (!(event.target instanceof Element)) return;
+    const cardId = event.target.closest(".react-flow__node")?.getAttribute("data-id") ?? null;
+    if (cardId !== null) lastFocusedCardId.current = cardId;
+  };
+  useEffect(() => {
+    const removedId = lastFocusedCardId.current;
+    if (removedId === null || shownIds.includes(removedId)) return;
+    // Decide here: the card unmounts and Base UI parks focus either side of the first frame.
+    const active = document.activeElement;
+    const holdsRemovedCard =
+      active?.closest(".react-flow__node")?.getAttribute("data-id") === removedId;
+    // Focus is lost when it fell to the page or a dialog parked it on the pane's ancestor popup.
+    const lostFocus = active === null || active.contains(document.querySelector(".react-flow"));
+    if (!holdsRemovedCard && !lostFocus) return;
+    const nearestId = nearestShownId(tree, removedId, shownIds);
+    if (nearestId === null) return;
+    const focusNearest = (): boolean => {
+      const card = document.querySelector(`.react-flow__node[data-id="${CSS.escape(nearestId)}"]`);
+      const button = card?.querySelector("button");
+      button?.focus();
+      return button != null;
+    };
+    // Moving focus before React Flow unmounts the removed card leaves Base UI nothing to park.
+    if (holdsRemovedCard && focusNearest()) return;
+    // Base UI parks lost focus in its own frame, queued after ours, so focus a frame later still.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(focusNearest);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [tree, shownIds]);
   const ariaLabels = useMemo(
     () => ({
       "controls.ariaLabel": t("people.orgChart.controls"),
@@ -114,8 +147,12 @@ export function OrgChartCanvas({
       nodesDraggable={false}
       nodesConnectable={false}
       elementsSelectable={false}
+      nodesFocusable={false}
+      edgesFocusable={false}
+      disableKeyboardA11y
       deleteKeyCode={null}
       ariaLabelConfig={ariaLabels}
+      onFocus={rememberFocusedCard}
     >
       <ChartViewport focusId={focusId} shownIds={shownIds} positions={positions} />
       <Background />
@@ -182,6 +219,7 @@ function buildGraph(
   const nodes = shownIds.flatMap((id): OrgChartCardNode[] => {
     const person = peopleById.get(id);
     if (!person) return [];
+    const reportCount = tree.childIds.get(id)?.length ?? 0;
     return [
       {
         id,
@@ -191,7 +229,8 @@ function buildGraph(
         style: { pointerEvents: "all" },
         data: {
           person,
-          reportCount: tree.childIds.get(id)?.length ?? 0,
+          sentence: cardSentence(person, managerName(tree, peopleById, id), reportCount),
+          reportCount,
           open: openIds.has(id),
           focused: id === focusId,
           dimmed: dimmed.has(id),
@@ -215,4 +254,15 @@ function buildGraph(
       })),
   );
   return { nodes, edges };
+}
+
+/** The name of the person's manager, or null when they have no manager in the list. */
+function managerName(
+  tree: OrgTree,
+  peopleById: ReadonlyMap<string, OrgChartPerson>,
+  personId: string,
+): string | null {
+  const managerId = tree.managerIds.get(personId) ?? null;
+  const manager = managerId === null ? null : peopleById.get(managerId);
+  return manager ? `${manager.firstName} ${manager.lastName}` : null;
 }

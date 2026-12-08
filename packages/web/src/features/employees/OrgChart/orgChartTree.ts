@@ -67,6 +67,25 @@ export function managerLine(tree: OrgTree, id: string): string[] {
 }
 
 /**
+ * The card focus moves to when a change removes the focused one: the nearest shown manager, else
+ * the first shown card, and none when nothing is shown.
+ */
+export function nearestShownId(
+  tree: OrgTree,
+  removedId: string,
+  shownIds: readonly string[],
+): string | null {
+  if (shownIds.length === 0) return null;
+  const shown = new Set(shownIds);
+  const line = managerLine(tree, removedId);
+  for (let index = line.length - 1; index >= 0; index -= 1) {
+    const managerId = line[index];
+    if (managerId !== undefined && shown.has(managerId)) return managerId;
+  }
+  return shownIds[0] ?? null;
+}
+
+/**
  * The people shown for a focus: the line down to the focused person, then their own open branches.
  * A person not in the tree has no focus, so the opening view shows instead.
  */
