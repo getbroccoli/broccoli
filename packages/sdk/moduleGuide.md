@@ -61,6 +61,7 @@ What `create` may return; each key is optional except `name`:
 - `recordTypes`: its record types, from `@broccoli/sdk/records`. A record type offered to screens through the record port describes each field's kind: `text`, `number`, `date`, `boolean`, `choice`, `person`, `link` or `markdown`. A `markdown` field is text written in Markdown: the page catalog's `Markdown` shows it formatted, a `RecordForm` edits it, and it is never `sortable` or `filterable`. A page returns at most `MAX_MARKDOWN_LENGTH` (20,000) characters. A person's edit sends the whole text in the editor's normal form: padded table cells, `<url>` autolinks, `\` hard breaks, ATX headings and fenced code. The text goes to the action step that saves it, never back to a viewer on the page or in the run's visits. An agent that writes in that form sees only the person's change. Store the text exactly as given, write images as `![alt](attachment:<attachmentId>)`, and never render Markdown or HTML yourself.
 - `exports`: the handles it gives the modules that depend on it.
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
+- `emailTemplates`: the emails its process steps send, from `@broccoli/sdk/notifications`; see "Processes that email people".
 - `appPages` and `pageActions`: pages in the main layout and the actions their buttons call, from `@broccoli/sdk/module`; see "Pages in the main layout".
 - `parts`: its parts of other modules: `setup`, `demo` (its `fill(ctx, tx, people)` writes the demo company's rows; see "Demo data"), `reset`, `termsPart` (from `@broccoli/sdk/employees`) and `agentTools` (from `@broccoli/sdk/agents`).
 
@@ -202,17 +203,18 @@ A package's demo part runs once per sandbox database, after its migrations, at t
 
 ## Processes that email people
 
-A process step of kind `action` emails the people of the run's record by running `notifications.notify`. Its params name the record field to read and the template to send:
+A process step of kind `action` emails the people of the run's record by running `notifications.notify`. Its params name the record field to read and the template to send. The Example module's `email_coordinator` step is the model:
 
 ```json
 {
   "key": "email_coordinator",
   "kind": "action",
+  "after": [{ "step": "review", "when": { "result": "problem" } }],
   "action": {
     "name": "notifications.notify",
     "params": {
       "recipient": { "kind": "record_employee", "field": "coordinator" },
-      "emailTemplateKey": "<the registered template's key>"
+      "emailTemplateKey": "acme.example.item_problem"
     }
   }
 }
@@ -220,10 +222,66 @@ A process step of kind `action` emails the people of the run's record by running
 
 - `recipient`: `{ "kind": "record_employee", "field": "assignee" }` names one employee field of the run's record; `{ "kind": "record_employees", "field": "members" }` names a person-list field.
 - The record type's `processes` lists those fields as `employeeFields` and `employeeListFields`, and reads them in the run's transaction with `readEmployees(tx, id, fields?)`, which returns each named field's employee id or null, and `readEmployeeLists(tx, id, fields?)`, which returns each named list's employee ids; both return null when the record is gone. A step naming a field the type does not list is refused.
-- `emailTemplateKey` names an email template Broccoli registered; a key none registered is refused.
+- `emailTemplateKey` is one of this module's own template keys, written literally, such as `acme.example.item_problem`; a core or another module's key, a key no module registers, or a template about another record type is refused at start. Broccoli's `tasks.task_assigned` and `tasks.task_done` are about task records only: a module's step cannot name them, and one sent for a module's record reads no task and drops the email, with the drop logged by ids.
 - Nobody is emailed about their own change: each person equal to the triggering event's `byEmployeeId`, else the step's author, gets nothing. When neither names anyone, everyone else gets it.
 - A `record_employees` list queues one email job per person, each keyed by the run, the step and the person; `record_employee` queues one, keyed by the run and the step. Each job reads the record as it is when it runs, and drops the email when the recipient may no longer see it.
 - A step that would email more than 200 people other than the change author fails, and queues nothing. An empty employee field or list emails nobody and completes the step.
+
+### A module's own email template
+
+`create` returns `emailTemplates`, each key starting with the module id and one name after it, and the step names that key. The Example module registers `acme.example.item_problem` as `emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) }`; its `src/app/itemProblemEmail.ts` is the model:
+
+```ts
+import type { NotificationEmailTemplate } from "@broccoli/sdk/notifications";
+
+/** What the email says about the item; readValues fills it for one recipient. */
+interface ItemProblemValues {
+  assigneeName: string;
+  reference: string;
+}
+
+/** Emails an item's coordinator when its assignee reports a problem. */
+export function itemProblemEmail(
+  orm: Orm,
+  employees: Employees,
+): NotificationEmailTemplate<ItemProblemValues> {
+  const items = itemRepository(orm);
+  return {
+    recordType: "acme.example.Item",
+    readValues: async (recipient, recordId) => {
+      const id = parseUuid(recordId);
+      const [item] = id ? await items.findByIds([id]) : [];
+      if (!item?.assigneeId) return null;
+      const assignee = (await employees.read(recipient, [item.assigneeId])).get(item.assigneeId);
+      if (!assignee) return null;
+      const assigneeName = `${assignee.firstName} ${assignee.lastName}`;
+      return {
+        values: { assigneeName, reference: item.reference },
+        senderName: assigneeName,
+      };
+    },
+    render: ({ assigneeName, reference }) => ({
+      subject: `${assigneeName} reported a problem with ${reference}`,
+      blocks: [{ type: "paragraph", text: `A problem was reported with ${reference}.` }],
+      action: {
+        label: "Open the item",
+        path: `/items/${encodeURIComponent(reference)}`,
+        hint: "See the item.",
+      },
+      reason: "you coordinate this item",
+    }),
+  };
+}
+```
+
+- `recordType`: one of the module's own record types, and the same as the subject record type of each process whose step names the key. The start refuses a template on another record type, and a step on a process of another record type.
+- `readValues(recipient, recordId)`: runs once per email, when its job runs, with the recipient's own `SecurityContext` and the record's id. Core checks first that the recipient may read the record, so `readValues` never sees one they cannot. Read the record as it is then and return `{ values, senderName }`, where `senderName` is the person the email comes from, or null for the company; return null to send nothing, such as when the record is gone or they lost the right.
+- `render(values)`: gets the values from `readValues` and `recipientEmail`, `linkOrigin` (empty in a sandbox, so links stay root-relative) and `companyName`. It returns:
+  - `subject`: one line; core collapses its whitespace.
+  - `blocks`: `{ "type": "heading", "text" }`, `{ "type": "paragraph", "text" }` or `{ "type": "note", "text", "author" }`, in order. Values are drawn as text, never HTML or Markdown; another block type drops the email.
+  - `action`: `{ "label", "path", "hint" }`, a button and a paste link, or null for none. `path` starts with `/` and stays on this instance; a link off it, such as `//host` or an absolute URL, drops the email.
+  - `reason`: ends the footer "Sent to <email> because <reason>.".
+- Core adds the company line, the action's button and the footer. A drop is logged with the key and record id and is not retried.
 
 ## The web entry
 
