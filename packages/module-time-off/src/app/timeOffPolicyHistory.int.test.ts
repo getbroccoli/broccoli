@@ -61,13 +61,13 @@ test("changing rules writes one terms history line with both dated settings and 
     field: `timeOff.${policy!.timeOffType.id}`,
     newLabel: "Annual leave",
   });
-  expect(JSON.parse(line.changes[0]!.oldValue!)).toEqual({
+  expect(JSON.parse(String(line.changes[0]!.oldValue))).toEqual({
     startDate: "2026-01-01",
     balance: "balance_from_allowance",
     entitlementDays: 20,
     bankHolidays: "bank_holidays_on_top_of_allowance",
   });
-  expect(JSON.parse(line.changes[0]!.newValue!)).toEqual({
+  expect(JSON.parse(String(line.changes[0]!.newValue))).toEqual({
     startDate: "2026-01-01",
     balance: "balance_from_allowance",
     entitlementDays: 22,
@@ -112,7 +112,7 @@ test("offering a type writes one terms history line with no old settings", async
     newLabel: "Study leave",
     oldValue: null,
   });
-  expect(JSON.parse(line.changes[0]!.newValue!)).toEqual({
+  expect(JSON.parse(String(line.changes[0]!.newValue))).toEqual({
     startDate: "2026-07-01",
     balance: "no_balance",
     entitlementDays: null,
@@ -175,7 +175,7 @@ test("cancelling planned rules writes one terms history line with the cancelled 
     newLabel: "Annual leave",
     newValue: null,
   });
-  expect(JSON.parse(line.changes[0]!.oldValue!)).toEqual({
+  expect(JSON.parse(String(line.changes[0]!.oldValue))).toEqual({
     startDate: "2027-01-01",
     balance: "balance_from_allowance",
     entitlementDays: 22,
@@ -228,7 +228,7 @@ test("publishing to a person's own assignment writes their history", async ({
     operation: "UPDATED",
     changes: [{ field: `timeOff.${assignment!.timeOffTypeId}` }],
   });
-  expect(JSON.parse(history.edges[0]!.node.changes[0]!.newValue!)).toMatchObject({
+  expect(JSON.parse(String(history.edges[0]!.node.changes[0]!.newValue))).toMatchObject({
     startDate: "2026-01-01",
     entitlementDays: 22,
   });
@@ -282,7 +282,7 @@ test("publishing to a planned policy assignment records its own start date in te
   expect(page.edges).toHaveLength(1);
   const [change] = page.edges[0]!.node.changes;
   expect(change!.field).toBe(`timeOff.${type.id}`);
-  expect(JSON.parse(change!.newValue!)).toMatchObject({
+  expect(JSON.parse(String(change!.newValue))).toMatchObject({
     startDate: "2026-07-01",
     entitlementDays: 22,
   });

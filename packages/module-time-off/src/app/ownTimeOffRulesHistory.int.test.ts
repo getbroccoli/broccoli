@@ -36,8 +36,11 @@ test("records giving own rules as one employee history line", async ({ orm, seed
     ],
   });
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(change.oldValue!)).toEqual({ startDate: "2027-01-01", rules: null });
-  expect(JSON.parse(change.newValue!)).toEqual({ startDate: "2027-01-01", rules: twentyFiveDays });
+  expect(JSON.parse(String(change.oldValue))).toEqual({ startDate: "2027-01-01", rules: null });
+  expect(JSON.parse(String(change.newValue))).toEqual({
+    startDate: "2027-01-01",
+    rules: twentyFiveDays,
+  });
 });
 
 test("records the previous and new own rules in one employee history line", async ({
@@ -77,11 +80,14 @@ test("records the previous and new own rules in one employee history line", asyn
     ],
   });
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(change.oldValue!)).toEqual({
+  expect(JSON.parse(String(change.oldValue))).toEqual({
     startDate: "2027-01-01",
     rules: { ...twentyFiveDays, entitlementDays: 22 },
   });
-  expect(JSON.parse(change.newValue!)).toEqual({ startDate: "2027-01-01", rules: twentyFiveDays });
+  expect(JSON.parse(String(change.newValue))).toEqual({
+    startDate: "2027-01-01",
+    rules: twentyFiveDays,
+  });
 });
 
 test("records returning to the terms' rules in one employee history line", async ({
@@ -117,8 +123,11 @@ test("records returning to the terms' rules in one employee history line", async
     ],
   });
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(change.oldValue!)).toEqual({ startDate: "2027-01-01", rules: twentyFiveDays });
-  expect(JSON.parse(change.newValue!)).toEqual({ startDate: "2027-01-01", rules: null });
+  expect(JSON.parse(String(change.oldValue))).toEqual({
+    startDate: "2027-01-01",
+    rules: twentyFiveDays,
+  });
+  expect(JSON.parse(String(change.newValue))).toEqual({ startDate: "2027-01-01", rules: null });
 });
 
 test("records cancelling own rules with the cancelled rules and no new value", async ({
@@ -154,7 +163,10 @@ test("records cancelling own rules with the cancelled rules and no new value", a
     ],
   });
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(change.oldValue!)).toEqual({ startDate: "2027-01-01", rules: twentyFiveDays });
+  expect(JSON.parse(String(change.oldValue))).toEqual({
+    startDate: "2027-01-01",
+    rules: twentyFiveDays,
+  });
   expect(change.newValue).toBeNull();
 });
 
@@ -192,7 +204,7 @@ test("records cancelling a return with the cancelled date and no new value", asy
     ],
   });
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(change.oldValue!)).toEqual({ startDate: "2027-01-01", rules: null });
+  expect(JSON.parse(String(change.oldValue))).toEqual({ startDate: "2027-01-01", rules: null });
   expect(change.newValue).toBeNull();
 });
 
