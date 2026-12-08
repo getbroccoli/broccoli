@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
-import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
+import { useNavigate, useRouteContext, useRouterState, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { BulkBar, Button, DataTable, TableState } from "@broccoli/web-sdk/ui";
 
@@ -46,7 +46,11 @@ export function EmployeeDirectory() {
   const canInvite = isAdmin && !demoExpiresAt && !me.actingAs;
   const [inviting, setInviting] = useState(false);
   const [changingTerms, setChangingTerms] = useState(false);
-  const [chartOpen, setChartOpen] = useState(false);
+  // The chart belongs to the history entry it was opened on, so any navigation, including Back to
+  // a profile, closes it instead of stacking the profile over it; its open state stays local.
+  const routeKey = useRouterState({ select: (state) => state.location.state.key });
+  const [chartOpenedOn, setChartOpenedOn] = useState<string>();
+  const chartOpen = chartOpenedOn !== undefined && chartOpenedOn === routeKey;
   const search = useSearch({ from: "/_authenticated/people" });
   const navigate = useNavigate({ from: "/people" });
   // A selection belongs to the filter it was made under, so another filter starts a new one;
@@ -169,7 +173,7 @@ export function EmployeeDirectory() {
             department={search.department}
             onDepartmentChange={(department) => writeSearch({ department, after: undefined }, true)}
             canOpenChart={canOpenChart}
-            onOpenChart={() => setChartOpen(true)}
+            onOpenChart={() => setChartOpenedOn(routeKey)}
             customFieldsFailed={!listed && !customSort && !!customFields.error}
             onRetryCustomFields={() => void customFields.refetch()}
           />
@@ -206,7 +210,11 @@ export function EmployeeDirectory() {
         />
       )}
       {chartOpen && (
-        <OrgChart canManage={isAdmin} tableSearch={search.q} onOpenChange={setChartOpen} />
+        <OrgChart
+          canManage={isAdmin}
+          tableSearch={search.q}
+          onOpenChange={() => setChartOpenedOn(undefined)}
+        />
       )}
       <InviteDialog
         people={selectable}
