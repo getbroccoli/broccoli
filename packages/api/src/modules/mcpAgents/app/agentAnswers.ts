@@ -156,7 +156,11 @@ export function decidedTaskOf(task: Task): DecidedTask {
   };
 }
 
-export function agentModuleOptionsOf({ moduleId, label, options }: ModuleOptionsView): AgentModuleOptions {
+export function agentModuleOptionsOf({
+  moduleId,
+  label,
+  options,
+}: ModuleOptionsView): AgentModuleOptions {
   return {
     moduleId,
     label,

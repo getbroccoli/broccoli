@@ -10,7 +10,13 @@ const declared = parseModuleOptionDeclarations([
     options: {
       label: "Example",
       declared: {
-        keyPrefix: { kind: "text", label: "Key prefix", pattern: "[A-Z]{2,5}", maxLength: 5, default: "ISS" },
+        keyPrefix: {
+          kind: "text",
+          label: "Key prefix",
+          pattern: "[A-Z]{2,5}",
+          maxLength: 5,
+          default: "ISS",
+        },
         startNumber: { kind: "integer", label: "Start number", min: 1, max: 1000, default: 1 },
       },
     },

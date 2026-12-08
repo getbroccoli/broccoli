@@ -52,14 +52,15 @@ export interface IntegerModuleOptionDeclaration {
 }
 
 /** The options' current values: each one's default until someone changes it. */
-export type ModuleOptionValues<Declared extends ModuleOptionDeclarations = ModuleOptionDeclarations> =
-  {
-    readonly [Key in keyof Declared]: Declared[Key] extends IntegerModuleOptionDeclaration
-      ? number
-      : Declared[Key] extends TextModuleOptionDeclaration
-        ? string
-        : string | number;
-  };
+export type ModuleOptionValues<
+  Declared extends ModuleOptionDeclarations = ModuleOptionDeclarations,
+> = {
+  readonly [Key in keyof Declared]: Declared[Key] extends IntegerModuleOptionDeclaration
+    ? number
+    : Declared[Key] extends TextModuleOptionDeclaration
+      ? string
+      : string | number;
+};
 
 /** A module's own options, which its `create` takes as `options`. */
 export interface ModuleOptionsReader<

@@ -62,7 +62,10 @@ export function parseModuleOptionDeclarations(
 }
 
 /** Whether the caller may change the module's options: an admin, or a holder of a profile it names. */
-export function mayChangeModuleOptions(ctx: SecurityContext, declared: DeclaredModuleOptions): boolean {
+export function mayChangeModuleOptions(
+  ctx: SecurityContext,
+  declared: DeclaredModuleOptions,
+): boolean {
   return (
     ctx.can("MANAGE_MODULE_OPTIONS") ||
     declared.changedBy.some((profile) => ctx.user?.permissionProfiles.includes(profile) === true)
@@ -89,7 +92,9 @@ const optionSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("text"),
     label: visibleText(60),
-    description: visibleText(200).nullish().transform((value) => value ?? null),
+    description: visibleText(200)
+      .nullish()
+      .transform((value) => value ?? null),
     pattern: z
       .string()
       .min(1)
@@ -102,7 +107,9 @@ const optionSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("integer"),
     label: visibleText(60),
-    description: visibleText(200).nullish().transform((value) => value ?? null),
+    description: visibleText(200)
+      .nullish()
+      .transform((value) => value ?? null),
     min: optionInteger.nullish().transform((value) => value ?? null),
     max: optionInteger.nullish().transform((value) => value ?? null),
     default: optionInteger,
@@ -153,7 +160,12 @@ function parseOption(moduleId: string, key: string, declaration: unknown): Decla
   if (option.kind === "text" && option.pattern !== null && !compiles(option.pattern)) {
     throw optionRefusal("has a pattern that does not compile");
   }
-  if (option.kind === "integer" && option.min !== null && option.max !== null && option.min > option.max) {
+  if (
+    option.kind === "integer" &&
+    option.min !== null &&
+    option.max !== null &&
+    option.min > option.max
+  ) {
     throw optionRefusal("has a min above its max");
   }
   if (moduleOptionValueRefusal(option, option.default) !== null) {

@@ -15,7 +15,10 @@ export { parseModuleOptionDeclarations } from "./domain";
 export type { ModuleOptionsService, ModuleOptionsView, ModuleOptionView } from "./app";
 
 /** The modules' options in the API, and their history as a record type. */
-export function moduleOptionsManifest(orm: Orm, service: ModuleOptionsService): BuiltInModuleManifest {
+export function moduleOptionsManifest(
+  orm: Orm,
+  service: ModuleOptionsService,
+): BuiltInModuleManifest {
   const history = createRecordHistoryReaderService(orm, { module_options: service.recordType });
   return {
     name: "moduleOptions",

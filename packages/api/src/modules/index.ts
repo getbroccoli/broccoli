@@ -135,7 +135,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
   // Each module reads its own options; their declarations are parsed once every module is created.
-  const moduleOptions = createModuleOptionsService({ ...core, declarations: () => optionDeclarations });
+  const moduleOptions = createModuleOptionsService({
+    ...core,
+    declarations: () => optionDeclarations,
+  });
   const ordered = orderOptionalModules(modules);
   const created = new Map<string, OptionalModuleContribution>();
   for (const { definition } of ordered) {

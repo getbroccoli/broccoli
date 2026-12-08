@@ -165,7 +165,9 @@ export function createModuleOptionsService({
       readableIds: (ctx, ids) => {
         const readable = (id: string) => {
           const declared = declarations().get(id);
-          return declared ? mayChangeModuleOptions(ctx, declared) : ctx.can("MANAGE_MODULE_OPTIONS");
+          return declared
+            ? mayChangeModuleOptions(ctx, declared)
+            : ctx.can("MANAGE_MODULE_OPTIONS");
         };
         return Promise.resolve(new Set(ids.filter(readable)));
       },

@@ -5,5 +5,6 @@ export const codegenMappers = {
   ModuleOptions: "./core/moduleOptions/app#ModuleOptionsView as ModuleOptionsViewModel",
   ModuleOption: "./core/moduleOptions/app#ModuleOptionView as ModuleOptionViewModel",
   TextModuleOption: "./core/moduleOptions/app#TextModuleOptionView as TextModuleOptionModel",
-  IntegerModuleOption: "./core/moduleOptions/app#IntegerModuleOptionView as IntegerModuleOptionModel",
+  IntegerModuleOption:
+    "./core/moduleOptions/app#IntegerModuleOptionView as IntegerModuleOptionModel",
 };

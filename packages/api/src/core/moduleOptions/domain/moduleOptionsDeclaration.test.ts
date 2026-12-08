@@ -36,15 +36,16 @@ it("leaves out a module that declares no options", () => {
   expect(parsed.size).toBe(0);
 });
 
-it.each(["KeyPrefix", "key-prefix", "1prefix", "k".repeat(41)])("refuses an option keyed %s", (key) => {
-  expect(() =>
-    declare({ ...options, declared: { [key]: options.declared.keyPrefix } }),
-  ).toThrow(
-    new Error(
-      `Module example: option ${key} must be keyed with a lowercase letter, then at most 39 letters or digits.`,
-    ),
-  );
-});
+it.each(["KeyPrefix", "key-prefix", "1prefix", "k".repeat(41)])(
+  "refuses an option keyed %s",
+  (key) => {
+    expect(() => declare({ ...options, declared: { [key]: options.declared.keyPrefix } })).toThrow(
+      new Error(
+        `Module example: option ${key} must be keyed with a lowercase letter, then at most 39 letters or digits.`,
+      ),
+    );
+  },
+);
 
 it("refuses more than 20 options", () => {
   const declared = Object.fromEntries(

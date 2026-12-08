@@ -8,5 +8,8 @@ import { jsonb } from "@broccoli/sdk/db";
  */
 export const moduleOptions = pgTable("module_options", {
   moduleId: text("module_id").primaryKey(),
-  values: jsonb("values").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  values: jsonb("values")
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default(sql`'{}'::jsonb`),
 });

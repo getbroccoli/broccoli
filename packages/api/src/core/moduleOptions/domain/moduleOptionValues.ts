@@ -39,7 +39,8 @@ export function currentModuleOptionValues(
   const values = declared.options.map((option) => {
     if (!Object.hasOwn(saved, option.key)) return [option.key, option.default] as const;
     const value = saved[option.key];
-    if (moduleOptionValueRefusal(option, value) === null) return [option.key, value as string | number] as const;
+    if (moduleOptionValueRefusal(option, value) === null)
+      return [option.key, value as string | number] as const;
     ignored.push(option.key);
     return [option.key, option.default] as const;
   });
@@ -47,12 +48,17 @@ export function currentModuleOptionValues(
 }
 
 /** Why the option does not allow `value`, as a field error code, or null when it does. */
-export function moduleOptionValueRefusal(option: DeclaredModuleOption, value: unknown): string | null {
+export function moduleOptionValueRefusal(
+  option: DeclaredModuleOption,
+  value: unknown,
+): string | null {
   if (option.kind === "text") {
     if (typeof value !== "string") return "invalid";
     // Before the pattern, so it never runs on more text than the option holds.
     if (value.length > option.maxLength) return "too_long";
-    return option.pattern === null || anchoredPattern(option.pattern).test(value) ? null : "invalid";
+    return option.pattern === null || anchoredPattern(option.pattern).test(value)
+      ? null
+      : "invalid";
   }
   if (typeof value !== "number" || !Number.isFinite(value)) return "invalid";
   if (!Number.isInteger(value)) return "not_integer";
