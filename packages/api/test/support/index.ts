@@ -282,6 +282,7 @@ export {
 export { migrationPackage } from "./migrationPackage";
 export { buildApproval, buildApprovalDependencies, testedBuild } from "./buildApproval";
 export { confirmedBuild, seedBuildApproval, testLiveImage } from "./sandboxBuildApproval";
+export { holdTableLock, liveState, pgDump, snapshot, tableExists } from "./liveDatabaseState";
 export { sandboxRows } from "./sandboxRows";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";

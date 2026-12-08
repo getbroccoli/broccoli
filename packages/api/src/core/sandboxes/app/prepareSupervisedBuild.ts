@@ -59,7 +59,8 @@ export async function prepareSupervisedBuild({
   logger,
   activate,
 }: SupervisedBuildDependencies): Promise<SupervisedBuild> {
-  await recoverFailedRelease({ transact, restore: backup.restore, logger });
+  const restore = backup.restore.bind(backup);
+  await recoverFailedRelease({ transact, restore, logger });
   const { live, pending, previous } = await readPendingRelease(transact, image).catch((error) => {
     stopOnRefusedBuild(error, logger);
     throw error;

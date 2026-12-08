@@ -176,6 +176,17 @@ export async function closeServerResources(
   }
 }
 
+/** Records why a release's start failed while the writer is still held, then stops what it opened. */
+export async function stopFailedStart(
+  error: unknown,
+  releaseStartup: SupervisedReleaseStartup | undefined,
+  stop: () => Promise<void>,
+): Promise<never> {
+  await releaseStartup?.recordFailure?.(error);
+  await stop();
+  throw error;
+}
+
 export async function stopStartupResources(
   database: Database,
   jobs: ServerJobs,
