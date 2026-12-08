@@ -1,5 +1,6 @@
 import type { PermissionProfile } from "@broccoli/sdk/security";
 
+import type { ModuleOptionsView } from "../../../core/moduleOptions";
 import { resultLabel, type Task } from "../../../core/tasks";
 
 /** What the MCP tools answer: the shapes agents read, and how Broccoli's records become them. */
@@ -19,6 +20,18 @@ export interface Person {
   email: string;
   jobTitle: string | null;
 }
+
+/** A module's options as an agent reads them, each with its current value and its rules. */
+export interface AgentModuleOptions {
+  moduleId: string;
+  label: string;
+  options: AgentModuleOption[];
+}
+
+export type AgentModuleOption = { key: string; label: string; description: string | null } & (
+  | { kind: "text"; value: string; defaultValue: string; pattern: string | null; maxLength: number }
+  | { kind: "integer"; value: number; defaultValue: number; min: number | null; max: number | null }
+);
 
 export interface PeoplePage {
   people: Person[];
@@ -140,5 +153,32 @@ export function decidedTaskOf(task: Task): DecidedTask {
       label: resultLabel(task.resultForm!, task.result!.code),
       comment: task.result!.comment,
     },
+  };
+}
+
+export function agentModuleOptionsOf({ moduleId, label, options }: ModuleOptionsView): AgentModuleOptions {
+  return {
+    moduleId,
+    label,
+    options: options.map((option) => {
+      const shared = { key: option.key, label: option.label, description: option.description };
+      return option.kind === "text"
+        ? {
+            ...shared,
+            kind: option.kind,
+            value: option.value,
+            defaultValue: option.default,
+            pattern: option.pattern,
+            maxLength: option.maxLength,
+          }
+        : {
+            ...shared,
+            kind: option.kind,
+            value: option.value,
+            defaultValue: option.default,
+            min: option.min,
+            max: option.max,
+          };
+    }),
   };
 }

@@ -301,6 +301,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     mcpAgentsModule({
       ...core,
       tasks,
+      moduleOptions,
       toolParts: partsOf("agentTools"),
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
       sandboxReadouts,

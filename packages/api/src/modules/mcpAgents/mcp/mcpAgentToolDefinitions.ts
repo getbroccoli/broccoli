@@ -13,6 +13,8 @@ export const MCP_AGENT_TOOLS: Record<string, { scope: AgentScope }> = {
   who_am_i: { scope: "broccoli:read" },
   sandbox_module_guide: { scope: "broccoli:read" },
   find_people: { scope: "broccoli:read" },
+  list_module_options: { scope: "broccoli:read" },
+  update_module_options: { scope: "broccoli:write" },
   list_my_tasks: { scope: "broccoli:read" },
   show_approval: { scope: "broccoli:write" },
   decide_approval: { scope: "broccoli:write" },
@@ -44,6 +46,44 @@ const PERSON = z.object({
   lastName: z.string(),
   email: z.string(),
   jobTitle: z.string().nullable(),
+});
+
+/** Longer than any module id. */
+const MAX_MODULE_ID_LENGTH = 100;
+/** A module declares at most 20 options, each keyed in at most 40 characters and holding at most 200. */
+const MAX_OPTIONS = 20;
+const MAX_OPTION_KEY_LENGTH = 40;
+const MAX_OPTION_TEXT_LENGTH = 200;
+
+const MODULE_OPTION_SHARED = {
+  key: z.string(),
+  label: z.string(),
+  description: z.string().nullable(),
+};
+
+const MODULE_OPTIONS = z.object({
+  moduleId: z.string(),
+  label: z.string(),
+  options: z.array(
+    z.discriminatedUnion("kind", [
+      z.object({
+        ...MODULE_OPTION_SHARED,
+        kind: z.literal("text"),
+        value: z.string(),
+        defaultValue: z.string(),
+        pattern: z.string().nullable().describe("A regular expression the whole value matches."),
+        maxLength: z.number(),
+      }),
+      z.object({
+        ...MODULE_OPTION_SHARED,
+        kind: z.literal("integer"),
+        value: z.number(),
+        defaultValue: z.number(),
+        min: z.number().nullable(),
+        max: z.number().nullable(),
+      }),
+    ]),
+  ),
 });
 
 export const WHO_AM_I = {
@@ -78,6 +118,33 @@ export const FIND_PEOPLE = {
   },
   outputSchema: { people: z.array(PERSON), nextCursor: z.string().nullable() },
   annotations: { readOnlyHint: true },
+};
+
+export const LIST_MODULE_OPTIONS = {
+  title: "List module settings",
+  description:
+    "The modules whose settings the person may change in Broccoli's Settings, such as an issue tracker's key prefix, each option with its current value, default and rules.",
+  outputSchema: { modules: z.array(MODULE_OPTIONS) },
+  annotations: { readOnlyHint: true },
+};
+
+export const UPDATE_MODULE_OPTIONS = {
+  title: "Change module settings",
+  description:
+    "Changes some of a module's settings, as list_module_options lists them. Pass only the options that change, by key: text as a string, a whole number as a number. The module may refuse with a reason to tell the person.",
+  inputSchema: {
+    moduleId: z.string().max(MAX_MODULE_ID_LENGTH),
+    values: z
+      .record(
+        z.string().max(MAX_OPTION_KEY_LENGTH),
+        z.union([z.string().max(MAX_OPTION_TEXT_LENGTH), z.number()]),
+      )
+      .refine((values) => Object.keys(values).length <= MAX_OPTIONS, {
+        message: `At most ${MAX_OPTIONS} options.`,
+      }),
+  },
+  outputSchema: MODULE_OPTIONS.shape,
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
 };
 
 export const LIST_MY_TASKS = {

@@ -1,6 +1,7 @@
 import type { Orm } from "@broccoli/sdk/db";
 
 import { createLogger } from "../../src/core/logger";
+import { createModuleOptionsService } from "../../src/core/moduleOptions";
 import { createMcpAgentToolService } from "../../src/modules/mcpAgents";
 import { calendarDate } from "./calendarDate";
 import { taskService } from "./taskService";
@@ -21,5 +22,11 @@ export function mcpAgentToolService(
     logger: createLogger("silent"),
     today,
     tasks,
+    moduleOptions: createModuleOptionsService({
+      orm,
+      transact,
+      logger: createLogger("silent"),
+      declarations: () => new Map(),
+    }),
   });
 }

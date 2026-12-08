@@ -11,10 +11,12 @@ import {
   APPROVAL_CARD_URI,
   DECIDE_APPROVAL,
   FIND_PEOPLE,
+  LIST_MODULE_OPTIONS,
   LIST_MY_TASKS,
   MCP_APP_MIME_TYPE,
   SANDBOX_MODULE_GUIDE,
   SHOW_APPROVAL,
+  UPDATE_MODULE_OPTIONS,
   WHO_AM_I,
 } from "./mcpAgentToolDefinitions";
 import { MODULE_GUIDE } from "./moduleGuide";
@@ -61,6 +63,16 @@ export function registerMcpAgentTools(
       answer: () => tools.findPeople(ctx, input),
       countOf: (found) => found.people.length,
     }),
+  );
+  server.registerTool("list_module_options", LIST_MODULE_OPTIONS, () =>
+    run({
+      tool: "list_module_options",
+      answer: () => tools.listModuleOptions(ctx),
+      countOf: (found) => found.modules.length,
+    }),
+  );
+  server.registerTool("update_module_options", UPDATE_MODULE_OPTIONS, (input) =>
+    run({ tool: "update_module_options", answer: () => tools.updateModuleOptions(ctx, input) }),
   );
   for (const part of toolParts) part.register(scopedTools(server, part.scopes), ctx, run);
   server.registerTool("list_my_tasks", LIST_MY_TASKS, () =>
