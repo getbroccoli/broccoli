@@ -3,7 +3,12 @@ import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { GraphqlContext } from "@broccoli/sdk/graphql";
 import type { PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
 import type { Employee } from "@broccoli/sdk/employees";
-import { parseRecordType, type RecordTypeRegistry, type WriteMode } from "@broccoli/sdk/records";
+import {
+  parseRecordType,
+  type HistoryLine,
+  type RecordTypeRegistry,
+  type WriteMode,
+} from "@broccoli/sdk/records";
 
 import type { CustomFieldReading, CustomFields } from "../../../core/customFields";
 import { perRequest } from "../../../core/graphql";
@@ -33,6 +38,8 @@ export interface EmployeeLoaders {
   startDate: DataLoader<string, CalendarDate | null>;
   /** The profiles of the user who signs in as an employee, or null without one. */
   permissionProfiles: DataLoader<string, PermissionProfile[] | null>;
+  /** The newest history line that gave a profile to an employee, or null without one. */
+  profileGiven: DataLoader<ProfileGivenKey, HistoryLine | null, string>;
   /** Whether a person can sign in, and their invite. */
   signInStatus: DataLoader<string, SignInStatus | null>;
   /** Whether the caller may act as an employee now. */
@@ -97,10 +104,8 @@ export function employeeLoaders(
       const startDates = await services.readStartDates(context.getActor(), employeeIds);
       return employeeIds.map((id) => startDates.get(id) ?? null);
     }),
-    permissionProfiles: new DataLoader<string, PermissionProfile[] | null>(async (employeeIds) => {
-      const profiles = await services.readPermissionProfiles(context.getActor(), employeeIds);
-      return employeeIds.map((id) => profiles.get(id) ?? null);
-    }),
+    permissionProfiles: permissionProfilesLoader(services, context.getActor()),
+    profileGiven: profileGivenLoader(services, context.getActor()),
     signInStatus: new DataLoader<string, SignInStatus | null>(async (employeeIds) => {
       const statuses = await invites.readStatuses(context.getActor(), employeeIds);
       return employeeIds.map((id) => statuses.get(id) ?? null);
@@ -147,6 +152,41 @@ function actableLoader(
     const actable = await actingAs.actableEmployees(ctx, employeeIds);
     return employeeIds.map((id) => actable.has(id));
   });
+}
+
+/** `permissionProfiles`: every listed person's profiles in one read. */
+function permissionProfilesLoader(
+  services: EmployeePermissionService,
+  ctx: SecurityContext,
+): DataLoader<string, PermissionProfile[] | null> {
+  return new DataLoader(async (employeeIds) => {
+    const profiles = await services.readPermissionProfiles(ctx, employeeIds);
+    return employeeIds.map((id) => profiles.get(id) ?? null);
+  });
+}
+
+/** `profileGiven`: one givings read per profile, however many people a list holds. */
+function profileGivenLoader(
+  services: EmployeePermissionService,
+  ctx: SecurityContext,
+): DataLoader<ProfileGivenKey, HistoryLine | null, string> {
+  return new DataLoader(
+    async (keys) => {
+      const givings = new Map<string, HistoryLine>();
+      for (const [profile, group] of Map.groupBy(keys, (key) => key.profile)) {
+        const read = await services.readProfileGivings(
+          ctx,
+          profile,
+          group.map(({ employeeId }) => employeeId),
+        );
+        for (const [employeeId, line] of read) {
+          givings.set(profileGivenKey({ profile, employeeId }), line);
+        }
+      }
+      return keys.map((key) => givings.get(profileGivenKey(key)) ?? null);
+    },
+    { cacheKeyFn: profileGivenKey },
+  );
 }
 
 /** `department` and `departments`: every department in one read, and a department by id from it. */
@@ -196,3 +236,8 @@ function createModeLoader(
 type CreateKey = { recordType: string; employeeId: string };
 
 const keyOf = ({ recordType, employeeId }: CreateKey) => `${recordType}:${employeeId}`;
+
+/** A person and a permission profile whose newest giving the caller asks about. */
+type ProfileGivenKey = { profile: string; employeeId: string };
+
+const profileGivenKey = ({ profile, employeeId }: ProfileGivenKey) => `${profile}:${employeeId}`;
