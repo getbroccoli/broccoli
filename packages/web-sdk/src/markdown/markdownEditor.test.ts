@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { editorViewCtx } from "@milkdown/core";
 import { toggleTaskListCommand } from "@milkdown/preset-gfm";
 import { callCommand, getMarkdown } from "@milkdown/utils";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { createMarkdownEditor, textToSave } from "./markdownEditor";
 
@@ -161,6 +161,9 @@ function fixture(name: string) {
 async function editorOf(text: string, onText: (text: string) => void = () => {}) {
   const root = document.createElement("div");
   const editor = await createMarkdownEditor({ root, text, onText });
+  onTestFinished(async () => {
+    await editor.destroy();
+  });
   return { root, editor, view: editor.ctx.get(editorViewCtx) };
 }
 

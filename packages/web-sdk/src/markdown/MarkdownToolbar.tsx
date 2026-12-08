@@ -11,15 +11,15 @@ import {
 import { type getGfmFormat, toggleTaskListCommand } from "@milkdown/preset-gfm";
 import { callCommand } from "@milkdown/utils";
 import {
-  BoldIcon,
-  CodeIcon,
-  Heading2Icon,
-  ItalicIcon,
-  LinkIcon,
-  ListChecksIcon,
-  ListIcon,
-  ListOrderedIcon,
-} from "lucide-react";
+  Code as CodeIcon,
+  Link as LinkIcon,
+  ListBullets as BulletListIcon,
+  ListChecks as ChecklistIcon,
+  ListNumbers as NumberedListIcon,
+  TextB as BoldIcon,
+  TextHTwo as HeadingIcon,
+  TextItalic as ItalicIcon,
+} from "@phosphor-icons/react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { t } from "../copy";
@@ -38,7 +38,7 @@ type Props = {
   label: string;
 };
 
-/** The eight toolbar buttons, and the link address form that the link button opens. */
+/** The Markdown field's formatting buttons, and the link address form its link button opens. */
 export function MarkdownToolbar({ id, editor, format, label }: Props) {
   const [isLinkFormOpen, setLinkFormOpen] = useState(false);
   const [target, setTarget] = useState<LinkTarget | null>(null);
@@ -112,28 +112,28 @@ export function MarkdownToolbar({ id, editor, format, label }: Props) {
             else run(callCommand(turnIntoTextCommand.key));
           }}
         >
-          <Heading2Icon aria-hidden />
+          <HeadingIcon aria-hidden />
         </ToolButton>
         <ToolButton
           label={bulletList}
           isActive={format.list === "bullet"}
           onClick={() => run(callCommand(wrapInBulletListCommand.key))}
         >
-          <ListIcon aria-hidden />
+          <BulletListIcon aria-hidden />
         </ToolButton>
         <ToolButton
           label={numberedList}
           isActive={format.list === "ordered"}
           onClick={() => run(callCommand(wrapInOrderedListCommand.key))}
         >
-          <ListOrderedIcon aria-hidden />
+          <NumberedListIcon aria-hidden />
         </ToolButton>
         <ToolButton
           label={checklist}
           isActive={format.list === "task"}
           onClick={() => run(callCommand(toggleTaskListCommand.key))}
         >
-          <ListChecksIcon aria-hidden />
+          <ChecklistIcon aria-hidden />
         </ToolButton>
         <Button
           ref={linkButton}

@@ -1,5 +1,6 @@
 import { markdownUrl } from "./markdownUrl";
 
+/** One of a record's attachments that an image may show, whose `url` is its same-origin path. */
 export type MarkdownAttachment = { id: string; mimeType: string; url: string };
 
 export type MarkdownImage =

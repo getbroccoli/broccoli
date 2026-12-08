@@ -9,7 +9,7 @@ import { JSX } from 'react';
 // @public
 export function Markdown(input: Props): JSX.Element;
 
-// @public (undocumented)
+// @public
 export type MarkdownAttachment = {
     id: string;
     mimeType: string;

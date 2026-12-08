@@ -2,7 +2,7 @@
 import { editorViewCtx } from "@milkdown/core";
 import { selectTextNearPosCommand } from "@milkdown/preset-commonmark";
 import { callCommand, getMarkdown } from "@milkdown/utils";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 
 import { createMarkdownEditor } from "./markdownEditor";
 import { linkTargetOf, removeLinkAt, setLinkAt } from "./markdownLink";
@@ -43,7 +43,15 @@ it("keeps a link's title when its address changes", async () => {
 });
 
 async function editorOf(text: string) {
-  return createMarkdownEditor({ root: document.createElement("div"), text, onText: () => {} });
+  const editor = await createMarkdownEditor({
+    root: document.createElement("div"),
+    text,
+    onText: () => {},
+  });
+  onTestFinished(async () => {
+    await editor.destroy();
+  });
+  return editor;
 }
 
 /** Puts the caret inside `word` of the first paragraph, as a click there does. */

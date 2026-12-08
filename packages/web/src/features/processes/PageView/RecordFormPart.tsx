@@ -62,6 +62,7 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
         field.kind === "PERSON" ? (
           <PersonInput
             key={field.name}
+            id={`${formId}-${field.name}`}
             field={field}
             value={values[field.name] ?? null}
             shown={nameOf}
@@ -91,18 +92,19 @@ function textOf(value: unknown): string {
 }
 
 function PersonInput({
+  id,
   field,
   value,
   shown,
   onPick,
 }: {
+  id: string;
   field: ListField;
   value: string | null;
   shown: (id: string) => string;
   onPick: (person: PersonOption | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const id = `record-form-${field.name}`;
   return (
     <div className="grid gap-1.5">
       <label htmlFor={id} className="text-sm text-muted-foreground">
