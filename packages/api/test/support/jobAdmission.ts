@@ -82,6 +82,8 @@ export async function queueExampleJob(orm: Orm, databaseUrl: string, clock?: Tes
     schedule: false,
     supervise: false,
   });
+  // Its last connection may still be closing when the test's database is dropped with force.
+  producer.on("error", () => {});
   try {
     await producer.start();
     await producer.createQueue("example.ran");
