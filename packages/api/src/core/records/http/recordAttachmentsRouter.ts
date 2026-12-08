@@ -77,9 +77,9 @@ export function recordAttachmentsRouter(
 ): express.Router {
   return express
     .Router()
-    .use(noStore)
     .post(
       ROUTE,
+      noStore,
       asBrowserUser(resolveSecurity),
       parseUploadQuery,
       authorizeBrowserUpload(attachments),
@@ -92,6 +92,7 @@ export function recordAttachmentsRouter(
     )
     .post(
       BY_LINK_ROUTE,
+      noStore,
       asTicketAgent(attachments, resolveAgentSecurity, logger),
       uploadRateLimit(logger),
       refuseOversizedBody(logger),
@@ -100,7 +101,11 @@ export function recordAttachmentsRouter(
       uploadedFileBodyErrors(logger),
       attachmentErrorHandler(logger),
     )
-    .get(`${ROUTE}/:attachmentId`, downloadAttachment(attachments, resolveSecurity, logger));
+    .get(
+      `${ROUTE}/:attachmentId`,
+      noStore,
+      downloadAttachment(attachments, resolveSecurity, logger),
+    );
 }
 
 const noStore: express.RequestHandler = (_request, response, next) => {
