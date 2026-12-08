@@ -96,3 +96,17 @@ test("the history is readable by the profile the module names and refused to an 
     history.readHistory(EMPLOYEE, "module_options", "example", {}),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
+
+test("the module's options are editable for whoever may change them", async ({ orm }) => {
+  const { history } = await moduleOptionsService(orm);
+
+  const access = async (ctx: typeof ADMIN) =>
+    (await history.readAccess(ctx, "module_options", ["example"])).get("example");
+
+  expect(await access(ADMIN)).toEqual({
+    canUpdate: true,
+    canDelete: false,
+    editableFields: ["valuesJson"],
+  });
+  expect(await access(EMPLOYEE)).toMatchObject({ canUpdate: false });
+});

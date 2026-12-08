@@ -23,7 +23,9 @@ type Props = {
 export function ModuleOptionsForm({ moduleOptions: { id, options } }: Props) {
   // Only the fields typed in, so the others always show the saved values.
   const [edits, setEdits] = useState<Record<string, string>>({});
-  const shown = (option: Option) => edits[option.key] ?? savedText(option);
+  // Own keys only: an option may be keyed like an inherited property, such as `toString`.
+  const shown = (option: Option) =>
+    Object.hasOwn(edits, option.key) ? edits[option.key]! : savedText(option);
   const [save, { loading: saving, error, payloadError }] = usePayloadMutation(
     UpdateModuleOptionsDocument,
     // The module's history is open below the form, and the save's line is on the server.
@@ -57,7 +59,9 @@ export function ModuleOptionsForm({ moduleOptions: { id, options } }: Props) {
       <fieldset className="flex max-w-md flex-col gap-4" disabled={saving}>
         {options.map((option) => {
           const fieldId = `module-option-${option.key}`;
-          const message = failure.fields[option.key];
+          const message = Object.hasOwn(failure.fields, option.key)
+            ? failure.fields[option.key]
+            : undefined;
           return (
             <div key={option.key} className="flex flex-col gap-2">
               <Label htmlFor={fieldId}>{option.label}</Label>
@@ -67,7 +71,7 @@ export function ModuleOptionsForm({ moduleOptions: { id, options } }: Props) {
                 autoComplete="off"
                 className="h-10 rounded-lg"
                 value={shown(option)}
-                onChange={(event) => setEdits({ ...edits, [option.key]: event.target.value })}
+                onChange={(event) => setEdits(editedTo(edits, option, event.target.value))}
                 aria-invalid={message !== undefined}
                 aria-describedby={message ? `${fieldId}-error` : `${fieldId}-hint`}
               />
@@ -93,6 +97,12 @@ export function ModuleOptionsForm({ moduleOptions: { id, options } }: Props) {
       </div>
     </form>
   );
+}
+
+/** The edits with the option's field at `text`; back at its saved value, the field follows the saved one again. */
+function editedTo(edits: Record<string, string>, option: Option, text: string) {
+  const others = Object.fromEntries(Object.entries(edits).filter(([key]) => key !== option.key));
+  return text === savedText(option) ? others : { ...others, [option.key]: text };
 }
 
 /** The option's saved value as its field shows it. */

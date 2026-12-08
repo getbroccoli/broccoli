@@ -172,6 +172,10 @@ function moduleOptionsRecordType(
   declarations: () => ReadonlyMap<string, DeclaredModuleOptions>,
   viewsOf: (declared: readonly DeclaredModuleOptions[]) => Promise<ModuleOptionsView[]>,
 ): RecordTypeRegistration {
+  const mayChange = (ctx: SecurityContext, id: string) => {
+    const declared = declarations().get(id);
+    return declared ? mayChangeModuleOptions(ctx, declared) : ctx.can("MANAGE_MODULE_OPTIONS");
+  };
   return {
     graphqlType: "ModuleOptions",
     canonicalId: (recordId) => recordId || null,
@@ -180,13 +184,10 @@ function moduleOptionsRecordType(
       return new Map((await viewsOf(declared)).map((view) => [view.id, view]));
     },
     // A module no longer loaded keeps its history, which only an admin reads.
-    readableIds: (ctx, ids) => {
-      const readable = (id: string) => {
-        const declared = declarations().get(id);
-        return declared ? mayChangeModuleOptions(ctx, declared) : ctx.can("MANAGE_MODULE_OPTIONS");
-      };
-      return Promise.resolve(new Set(ids.filter(readable)));
-    },
+    readableIds: (ctx, ids) => Promise.resolve(new Set(ids.filter((id) => mayChange(ctx, id)))),
+    editableIds: (ctx, ids) =>
+      Promise.resolve(new Set(ids.filter((id) => declarations().has(id) && mayChange(ctx, id)))),
+    editableFields: ["valuesJson"],
   };
 }
 

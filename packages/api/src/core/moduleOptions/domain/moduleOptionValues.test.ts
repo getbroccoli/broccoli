@@ -44,6 +44,7 @@ it.each([
   { values: { colour: "red" }, field: "colour", code: "unknown" },
   { values: { note: "a\u0000b" }, field: "note", code: "invalid" },
   { values: { note: "two\nlines" }, field: "note", code: "invalid" },
+  { values: { note: "a\uD800b" }, field: "note", code: "invalid" },
 ])("refuses $values as $code", ({ values, field, code }) => {
   expect(() => parseModuleOptionValues(declared, values)).toThrow(refusedFor(field, code));
 });

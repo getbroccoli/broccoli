@@ -53,8 +53,10 @@ export function moduleOptionValueRefusal(
   value: unknown,
 ): string | null {
   if (option.kind === "text") {
-    // Postgres JSON refuses NUL, and no control character fits a one-line field.
-    if (typeof value !== "string" || /\p{Cc}/u.test(value)) return "invalid";
+    // Postgres JSON refuses NUL and lone surrogates, and no control character fits a one-line field.
+    if (typeof value !== "string" || !value.isWellFormed() || /\p{Cc}/u.test(value)) {
+      return "invalid";
+    }
     // Before the pattern, so it never runs on more text than the option holds.
     if (value.length > option.maxLength) return "too_long";
     return option.pattern === null || anchoredPattern(option.pattern).test(value)
