@@ -20,7 +20,12 @@ import {
   type StoredGrant,
   type StoredPermissionProfile,
 } from "../../../core/security";
-import { assertProfileLabelAvailable, mergeGridGrants, nextCopyLabel } from "../domain";
+import {
+  assertProfileLabelAvailable,
+  hiddenStoredGrants,
+  mergeGridGrants,
+  nextCopyLabel,
+} from "../domain";
 import { grantsToStore, permissionCatalog } from "./profileGrants";
 import { failureCode, logProfileChange } from "./profileLog";
 import { profileChanges, storedProfile } from "./profileMapping";
@@ -59,8 +64,9 @@ export interface PermissionProfileService {
   ): Promise<EditableProfile>;
   /**
    * Needs MANAGE_PERMISSIONS and the caller's own identity. Replaces a custom profile's label,
-   * description and the grants on objects the editor offers, and keeps its grants on objects it no
-   * longer offers, in one transaction. Without `grants`, keeps every stored grant.
+   * description and the grants the grid offers, and keeps the stored grants it cannot show (an
+   * object it no longer offers, Add outside Everyone), in one transaction. Without `grants`, keeps
+   * every stored grant.
    */
   saveProfile(
     ctx: SecurityContext,
@@ -154,7 +160,7 @@ export function createPermissionProfileService({
           input.grants === undefined
             ? stored.added
             : [
-                ...stored.added.filter(({ object }) => !Object.hasOwn(catalog, object)),
+                ...hiddenStoredGrants(stored.added, catalog),
                 ...grantsToStore(
                   mergeGridGrants(stored.added, parseCustomGrants(input.grants, catalog)),
                 ),

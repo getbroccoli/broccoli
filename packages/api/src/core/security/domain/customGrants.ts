@@ -28,6 +28,11 @@ const SCOPES: Record<Scope, true> = {
   all: true,
 };
 
+/** Whether a grant may name an action at a scope: nobody is the subject of a record being created, so only Everyone may Add. */
+export function mayGrantAtScope(action: RecordAction, scope: Scope): boolean {
+  return action !== "create" || scope === "all";
+}
+
 /** Draft grants in the editor's shape; throws `invalidInput` with one field error per problem. */
 export function parseCustomGrants(
   input: unknown,
@@ -67,8 +72,7 @@ function parseGrant(
   }
   const actions = parseActions(input.actions, index, offered?.actions, errors);
   const scope = parseScope(input.scope, index, errors);
-  // Nobody is the subject of a record being created, so only `all` may create.
-  if (scope !== null && scope !== "all" && actions?.includes("create")) {
+  if (scope !== null && actions?.some((action) => !mayGrantAtScope(action, scope))) {
     errors.push({ field: `grants.${index}.scope`, code: "not_allowed" });
   }
   const fields = parseFields(input.fields, index, errors);

@@ -10,6 +10,7 @@ export {
   assembleProfiles,
   customProfileKey,
   isCustomProfileKey,
+  mayGrantAtScope,
   parseCustomGrants,
 } from "./domain";
 

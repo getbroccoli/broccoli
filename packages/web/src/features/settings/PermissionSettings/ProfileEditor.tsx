@@ -145,15 +145,14 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
                 description={PROFILE_DESCRIPTION}
               />
             )}
-
-            {failure && (
-              <p role="alert" className="text-sm text-destructive">
-                {failure}
-              </p>
-            )}
           </div>
 
           <footer className="flex flex-wrap items-center gap-3 border-t border-border px-6 py-3 max-md:sticky max-md:bottom-0 max-md:bg-background">
+            {failure && (
+              <p role="alert" className="w-full text-sm text-destructive">
+                {failure}
+              </p>
+            )}
             <div className="ml-auto flex gap-3">
               <Button type="button" variant="outline" disabled={busy} onClick={close}>
                 {t("settings.permissions.cancel")}

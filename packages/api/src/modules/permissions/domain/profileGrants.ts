@@ -1,6 +1,6 @@
 import type { Grant, RecordAction } from "@broccoli/sdk/security";
 
-import type { StoredGrant } from "../../../core/security";
+import { mayGrantAtScope, type PermissionCatalog, type StoredGrant } from "../../../core/security";
 
 /** A profile grant as the editor submits it, before it gets its generated key. */
 export type ProfileGrant = Omit<Grant, "key" | "object"> & { object: string };
@@ -16,6 +16,18 @@ const ACTION_WORDS: Record<RecordAction, string> = {
   delete: "Delete",
   act_as: "Act as",
 };
+
+/** The stored grants a grid save cannot submit, unchanged: every grant on an object the catalog no longer offers, and Add outside Everyone. */
+export function hiddenStoredGrants(
+  stored: readonly StoredGrant[],
+  catalog: PermissionCatalog,
+): StoredGrant[] {
+  return stored.flatMap((grant) => {
+    if (!Object.hasOwn(catalog, grant.object)) return [grant];
+    const actions = grant.actions.filter((action) => !mayGrantAtScope(action, grant.scope));
+    return actions.length === 0 ? [] : [{ ...grant, actions }];
+  });
+}
 
 /**
  * The submitted grants with the restrictions the grid cannot express kept from the stored grant

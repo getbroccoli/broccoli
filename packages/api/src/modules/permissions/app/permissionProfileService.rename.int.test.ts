@@ -239,6 +239,40 @@ test("keeps a copied module profile's field limits when the grid groups its acti
   ]);
 });
 
+test("keeps a copied Employee grant to add their own time off, which the grid cannot show, on a grid save", async ({
+  orm,
+}) => {
+  const service = permissionProfileService(orm);
+  const copy = await service.duplicateProfile(ADMIN, { key: "EMPLOYEE" });
+
+  // The grid offers Add on the All row only, so it sends Employee's grants without time_off create at self.
+  await service.saveProfile(ADMIN, {
+    key: copy.key,
+    updatedAt: copy.updatedAt,
+    label: copy.label,
+    grants: [
+      { object: "employee", actions: ["read"], scope: "all" },
+      { object: "employee", actions: ["update"], scope: "self", fields: "*" },
+      { object: "employee", actions: ["act_as"], scope: "direct_reports" },
+      { object: "employee", actions: ["update"], scope: "all_reports", fields: "*" },
+      { object: "working_pattern", actions: ["read"], scope: "self" },
+      { object: "working_pattern", actions: ["read"], scope: "all_reports" },
+      { object: "time_off", actions: ["read", "delete"], scope: "self" },
+      { object: "time_off", actions: ["read"], scope: "all_reports" },
+      { object: "terms", actions: ["read"], scope: "self" },
+    ],
+  });
+
+  const stored = await permissionProfilesRepository(orm).find(copy.key);
+  const actionsAt = (object: string, scope: string) =>
+    stored?.added
+      .filter((grant) => grant.object === object && grant.scope === scope)
+      .flatMap(({ actions }) => actions)
+      .toSorted();
+  expect(actionsAt("time_off", "self")).toEqual(["create", "delete", "read"]);
+  expect(actionsAt("terms", "self")).toEqual(["read"]);
+});
+
 test("refuses renaming a profile to a taken label, ignoring case", async ({ orm, seed }) => {
   const { key } = await seed.permissionProfile();
   await seed.permissionProfile({ label: "Payroll" });
