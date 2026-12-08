@@ -8,15 +8,24 @@ import pg from "pg";
 import { inject, onTestFinished } from "vitest";
 
 import {
-  claimFreshPackageRun,
+  confirmedBuild,
+  demoSandbox,
   connectDatabase,
   createEmptyTestDatabase,
+  createLogger,
   employeeServices,
   expect,
+  holdMigrationLock,
   type SandboxLive,
   sandboxTest,
-  SYSTEM,
+  seedBuildApproval,
+  storedCandidate,
+  testLiveImage,
 } from "#test/support";
+import { sandboxRuns, sandboxes } from "../db";
+import { buildDigest, migrationLaunchGeneration } from "../domain";
+import { readStartupLiveBuild } from "./liveBuildStartup";
+import { sealSandboxSecrets } from "./sandboxSecrets";
 import { createBuildApprovals } from "./buildApprovals";
 
 const releaseIdentity = "sha256:" + "1".repeat(64);
@@ -55,7 +64,10 @@ upgradeTest(
       `);
       return rows;
     };
+    const genesis = { release: live.dependencies.release, releaseIdentity, packages: [] };
+    const startup = () => readStartupLiveBuild({ ...live.dependencies, releaseIdentity });
     const before = await storedApproval();
+    await expect(startup()).resolves.toEqual(genesis);
     expect(before.approval).not.toHaveProperty("release_id");
     const journal = migrations.map(({ hash, folderMillis }) => ({
       hash,
@@ -64,6 +76,7 @@ upgradeTest(
     expect(await history()).toEqual(journal.slice(0, 49));
 
     await migrateThrough(databaseUrl, 49);
+    await expect(startup()).resolves.toEqual(genesis);
     expect(await history()).toEqual(journal.slice(0, 50));
     expect(await storedApproval()).toEqual(before);
 
@@ -86,6 +99,7 @@ upgradeTest(
     await db.migrate([], { checkLineage: true });
 
     await expectAssignment();
+    await expect(startup()).resolves.toEqual(genesis);
     const upgraded = await storedApproval();
     expect(upgraded).toMatchObject({
       ...before,
@@ -130,7 +144,54 @@ upgradeTest(
   },
 );
 
-async function migrateThrough(databaseUrl: string, lastIndex: 48 | 49) {
+upgradeTest(
+  "a repeatable-read startup waiting on the migration lock sees the newly confirmed build",
+  async ({ databaseUrl, orm }) => {
+    await migrateThrough(databaseUrl, 49);
+    const logger = createLogger("silent");
+    const reader = connectDatabase(databaseUrl, logger, { maxConnections: 1 });
+    onTestFinished(() => reader.close());
+    await reader.orm.execute(
+      sql`set session characteristics as transaction isolation level repeatable read`,
+    );
+    const packages = ["sha256:" + "a".repeat(64)];
+    const lock = await holdMigrationLock(databaseUrl);
+    const startup = readStartupLiveBuild({ orm: reader.orm, logger, ...testLiveImage });
+    try {
+      await expect.poll(() => lock.hasWaitingSession()).toBe(true);
+      await migrateThrough(databaseUrl, 50);
+      await seedBuildApproval(orm, packages, confirmedBuild());
+    } finally {
+      await lock.release();
+    }
+
+    await expect(startup).resolves.toEqual({ ...testLiveImage, packages });
+  },
+);
+
+sandboxTest.for(["ledger missing", "release columns missing"] as const)(
+  "fails closed when the release schema contradicts its ledger (%s)",
+  async (fault, { orm }) => {
+    if (fault === "ledger missing") {
+      await orm.execute(
+        sql`delete from drizzle.__drizzle_migrations where created_at = ${migrations[50]!.folderMillis}`,
+      );
+    } else {
+      await orm.execute(sql`alter table module_builds drop column activation_order`);
+    }
+
+    await expect(
+      readStartupLiveBuild({
+        orm,
+        release: "1.0",
+        releaseIdentity,
+        logger: createLogger("silent"),
+      }),
+    ).rejects.toThrow();
+  },
+);
+
+async function migrateThrough(databaseUrl: string, lastIndex: 48 | 49 | 50) {
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   try {
@@ -148,13 +209,54 @@ async function migrateThrough(databaseUrl: string, lastIndex: 48 | 49) {
 }
 
 async function seedApprovalOn0048(live: SandboxLive) {
-  const { claim, control, receipt } = await claimFreshPackageRun(live, releaseIdentity);
-  expect(await control.acknowledgeMigration(SYSTEM, claim.credential, receipt)).toBe(true);
-  expect(
-    await control.reportRunState(SYSTEM, claim.credential, { state: "READY", releaseIdentity }),
-  ).toBe(true);
+  // Seed the fields written by 0048 before the release columns exist.
+  const { orm, release, secretBox } = live.dependencies;
+  const candidate = await storedCandidate(live);
+  const build = { release, releaseIdentity, packages: [candidate.digest] };
+  const input = { sandboxId: randomUUID(), runId: randomUUID(), buildDigest: buildDigest(build) };
+  const now = new Date("2026-01-01T10:00:00Z");
+  const userId = live.owner.user!.userId;
+  const credentialHash = "a".repeat(64);
+  await orm.insert(sandboxes).values({
+    id: input.sandboxId,
+    name: demoSandbox.name,
+    createdBy: userId,
+    slot: "AGENT",
+    build,
+    buildDigest: input.buildDigest,
+    startingData: demoSandbox.startingData,
+    lastUsedAt: now,
+    preparedAt: now,
+    secrets: sealSandboxSecrets(secretBox, {
+      databasePassword: randomUUID(),
+      sandboxKey: randomUUID(),
+    }),
+  });
+  await orm.insert(sandboxRuns).values({
+    id: input.runId,
+    sandboxId: input.sandboxId,
+    slot: "AGENT",
+    startedBy: userId,
+    viaAgentConnection: live.agent.agentConnection!.id,
+    build,
+    buildDigest: input.buildDigest,
+    startedAt: now,
+    baseBuildDigest: buildDigest({ ...build, packages: [] }),
+    state: "READY",
+    migrations: { releaseStep: "APPLIED" },
+    attestedReleaseIdentity: releaseIdentity,
+    credentialHash,
+    migrationWitness: {
+      state: "ACKNOWLEDGED",
+      formatVersion: 1,
+      preparationGeneration: randomUUID(),
+      launchGeneration: migrationLaunchGeneration(credentialHash),
+      buildDigest: input.buildDigest,
+      releaseIdentity,
+      reachedReady: true,
+    },
+  });
   const id = randomUUID();
-  const input = { sandboxId: claim.sandboxId, runId: claim.id, buildDigest: receipt.buildDigest };
   // The current repository returns release fields that did not exist on 0048.
   await live.dependencies.orm.execute(sql`
     insert into module_builds (id, build, build_digest, tested_in_run, sandbox_name, starting_data,
@@ -162,7 +264,7 @@ async function seedApprovalOn0048(live: SandboxLive) {
     select ${id}, r.build, r.build_digest, r.id, s.name, s.starting_data,
            r.via_agent_connection is not null, ${live.owner.user!.userId}, '2026-01-02T00:00:00Z',
            r.base_released_build_id, r.base_build_digest
-    from sandbox_runs r join sandboxes s on s.id = r.sandbox_id where r.id = ${claim.id}
+    from sandbox_runs r join sandboxes s on s.id = r.sandbox_id where r.id = ${input.runId}
   `);
   return { id, input };
 }

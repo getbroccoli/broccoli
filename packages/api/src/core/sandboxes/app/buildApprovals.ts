@@ -7,7 +7,6 @@ import {
   type Orm,
   type PageArgs,
   type Transact,
-  type Tx,
 } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
@@ -18,14 +17,10 @@ import {
   sandboxRepository,
   type StoredSandboxRun,
 } from "../db";
-import { buildDigest, RELEASE_IDENTITY, SANDBOX_NOT_FOUND, type SandboxBuild } from "../domain";
+import { SANDBOX_NOT_FOUND, type SandboxBuild } from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
-import {
-  effectiveLiveBuildOf,
-  type LiveImage,
-  liveBuildOf,
-  matchesBaseline,
-} from "./buildBaseline";
+import { BUILD_CHANGED, buildApprovalRefusal } from "./buildApprovalRefusal";
+import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
 import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
 import {
   type BuildReleaseReadback,
@@ -37,13 +32,6 @@ import {
   releaseTargetRefusal,
 } from "./buildReleaseReadback";
 
-import { hasCurrentMigrationWitness } from "./sandboxMigrationWitness";
-
-const CHANGED =
-  "This sandbox run changed or ended. Review the current run or start a new sandbox test.";
-const FRESH_TEST =
-  "Start a new sandbox with this build on the current live release before approving it.";
-const ALREADY_LIVE = "This build already runs on live.";
 const identifier = z.uuid();
 
 export interface BuildApprovalInput {
@@ -97,12 +85,10 @@ export function createBuildApprovals({
   transact: Transact;
   logger: Logger;
   packages: ModulePackageCatalog;
-  /** Before wiring a live caller, bind the release transaction to the held writer through commit. */
   releaseCapability?: ReleaseCapability;
   clock?: () => Date;
 }): BuildApprovals {
   const image = { release, releaseIdentity };
-  const live = liveBuildOf(image);
   return {
     async approveBuild(ctx, input) {
       const owner = requireBuildOwner(ctx, "Only the owner can approve a build.");
@@ -115,12 +101,13 @@ export function createBuildApprovals({
         if (!sandbox) throw new ApplicationError("NOT_FOUND", SANDBOX_NOT_FOUND);
         const run = await sandboxes.findLiveRun(sandbox.id);
         if (!run || run.id !== input.runId || run.buildDigest !== input.buildDigest)
-          throw conflict(CHANGED);
-        const refusal = approvalRefusal(run, live);
+          throw conflict(BUILD_CHANGED);
+        const live = await effectiveLiveBuildOf(tx, image);
+        const refusal = await buildApprovalRefusal(tx, packages, run, live);
         if (refusal) throw conflict(refusal);
         const identity = run.build.releaseIdentity;
-        if (!identity || !run.baseBuildDigest || !(await completeBuild(tx, packages, run.build))) {
-          throw conflict(CHANGED);
+        if (!identity || !run.baseBuildDigest) {
+          throw conflict(BUILD_CHANGED);
         }
         const approvals = moduleBuildsRepository(tx);
         const existing = await approvals.approvalForRun(run.id);
@@ -160,7 +147,8 @@ export function createBuildApprovals({
         hasDurableAttempt(seen) ? undefined : releaseCapability,
       );
 
-      const result = await transact(async (tx) => {
+      const releaseTransact = releaseCapability ? releaseCapability.transact : transact;
+      const result = await releaseTransact(async (tx) => {
         const releases = moduleBuildsRepository(tx);
         await releases.lockReleases();
         const approved = await releases.findApproval(buildId);
@@ -207,8 +195,11 @@ export function createBuildApprovals({
           ? (await runs.findCurrentRuns([sandboxId]))[0]
           : await runs.findRun(expectedRunId);
       if (!run?.build.releaseIdentity || run.sandboxId !== sandboxId) return null;
-      const approval = await moduleBuildsRepository(orm).approvalForRun(run.id);
-      return { run, approval, refusal: approvalRefusal(run, live) };
+      const [approval, live] = await Promise.all([
+        moduleBuildsRepository(orm).approvalForRun(run.id),
+        effectiveLiveBuildOf(orm, image),
+      ]);
+      return { run, approval, refusal: await buildApprovalRefusal(orm, packages, run, live) };
     },
 
     async liveBuild(ctx) {
@@ -248,41 +239,6 @@ function requireBuildOwner(ctx: SecurityContext, refusal: string) {
   ctx.requireOwnIdentity();
   if (!ctx.user?.isOwner || ctx.agentConnection) throw new ApplicationError("FORBIDDEN", refusal);
   return ctx.user;
-}
-
-function approvalRefusal(run: StoredSandboxRun, live: ReturnType<typeof liveBuildOf>) {
-  if (
-    run.state !== "READY" ||
-    run.endedAt !== null ||
-    run.migrations?.releaseStep !== "APPLIED" ||
-    !run.build.releaseIdentity ||
-    !RELEASE_IDENTITY.test(run.build.releaseIdentity) ||
-    run.attestedReleaseIdentity !== run.build.releaseIdentity ||
-    buildDigest(run.build) !== run.buildDigest
-  )
-    return CHANGED;
-  if (
-    run.build.releaseIdentity !== live.build.releaseIdentity ||
-    !matchesBaseline(run, live.baseline)
-  )
-    return FRESH_TEST;
-  if (run.buildDigest === live.baseline.baseBuildDigest) return ALREADY_LIVE;
-  if (run.build.packages.length > 0 && !hasCurrentMigrationWitness(run)) {
-    return "This run has no trusted package migration evidence. Start a new sandbox test with packages that declare their migrations.";
-  }
-  return null;
-}
-
-async function completeBuild(tx: Tx, catalog: ModulePackageCatalog, tested: SandboxBuild) {
-  const rows = await catalog.findByDigests(tx, tested.packages);
-  const modules = new Map(rows.map(({ digest, module }) => [digest, module]));
-  let previous: string | undefined;
-  for (const digest of tested.packages) {
-    const name = modules.get(digest);
-    if (name === undefined || (previous !== undefined && previous >= name)) return false;
-    previous = name;
-  }
-  return true;
 }
 
 function conflict(message: string) {

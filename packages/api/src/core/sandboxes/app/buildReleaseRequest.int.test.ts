@@ -131,7 +131,7 @@ test.for(["RELEASE_REQUESTED", "RELEASE_ACTIVATED", "RELEASED", "RELEASE_FAILED"
     const approvals = createBuildApprovals({
       ...buildApprovalDependencies(orm, transact),
       releaseIdentity: image,
-      releaseCapability: { refusal },
+      releaseCapability: { transact, refusal },
     });
 
     await expect(approvals.releaseBuild(OWNER, { approvedBuildId: approval.id })).resolves.toEqual({
@@ -262,6 +262,7 @@ test("preserves a refusal replaced during preflight", async ({ orm, transact }) 
     ...buildApprovalDependencies(orm, transact),
     releaseIdentity: image,
     releaseCapability: {
+      transact,
       refusal: () => {
         entered.resolve();
         return resume.promise;
@@ -292,7 +293,7 @@ function releaseService(orm: Orm, transact: Transact) {
   return createBuildApprovals({
     ...buildApprovalDependencies(orm, transact),
     releaseIdentity: image,
-    releaseCapability: available,
+    releaseCapability: { ...available, transact },
     clock: () => now,
   });
 }

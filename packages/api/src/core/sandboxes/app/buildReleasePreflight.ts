@@ -1,13 +1,18 @@
+import type { Transact } from "@broccoli/sdk/db";
+
 import { RELEASE_IDENTITY } from "../domain";
 
-/** Returns safe refusal text from preflight before the transaction takes the release lock. */
+/** A supported installation supplies both preflight and its fenced request transaction. */
 export interface ReleaseCapability {
+  /** Returns safe text before the transaction takes the release lock. */
   refusal(): Promise<string | null>;
+  /** Keeps the installation writer held through the request commit. */
+  transact: Transact;
 }
 
 export async function readReleasePreflight(
   releaseIdentity: string | undefined,
-  capability: ReleaseCapability | undefined,
+  capability: Pick<ReleaseCapability, "refusal"> | undefined,
 ): Promise<{ refusal: string | null } | { error: unknown }> {
   if (!capability || !releaseIdentity || !RELEASE_IDENTITY.test(releaseIdentity)) {
     return { refusal: RELEASE_UNAVAILABLE };

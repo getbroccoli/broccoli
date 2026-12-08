@@ -3,12 +3,103 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "@broccoli/sdk";
 import type { EventHandlers } from "@broccoli/sdk/events";
 import type { JobHandlers } from "@broccoli/sdk/jobs";
+import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import { CustomFieldDefinitionsRefused } from "./customFields";
-import type { Database } from "./db";
+import { type Database, transactor } from "./db";
 import type { GraphqlApi } from "./graphql";
 import type { JobOwner } from "./jobs";
 import type { Readiness } from "./readiness";
+import {
+  activateRequestedRelease,
+  buildManifestInstalled,
+  type JobAdmissionRelease,
+  prepareSupervisedBuild,
+  readReleaseBackupRows,
+  type ReleaseCapability,
+  retainReleaseBackups,
+  type SandboxBuild,
+  stockReleaseBackup,
+} from "./sandboxes";
+
+type SupervisedLiveRelease = {
+  owner: JobOwner;
+  image: { release: string; releaseIdentity: string };
+};
+
+/** What a composition adds beside the modules; tests and live's slots use it. */
+export interface StartOptions {
+  clock?: () => Date;
+  slots?: (dependencies: ModuleDependencies) => SlotServers;
+  afterStop?: () => Promise<void>;
+  supervisedJobs?:
+    | { release?: JobAdmissionRelease; liveRelease?: never }
+    | { liveRelease: () => Promise<SupervisedLiveRelease | undefined>; release?: never };
+}
+
+export type SupervisedReleaseStartup = {
+  capability: ReleaseCapability;
+  build?: SandboxBuild;
+  release?: JobAdmissionRelease;
+  retainBackups?(stopped: AbortSignal): Promise<void>;
+};
+
+/** Prepares a release on the writer session before handing it to the job runner. */
+export async function prepareSupervisedRelease(
+  live: SupervisedLiveRelease,
+  options: {
+    databaseUrl: string;
+    dataDir: string;
+    logger: Logger;
+    eventBus: Parameters<typeof transactor>[1];
+    beforeCommit: Parameters<typeof transactor>[2];
+  },
+): Promise<SupervisedReleaseStartup> {
+  const { owner, image } = live;
+  const backup = stockReleaseBackup({ ...options, owner });
+  const database = { transaction: owner.ormTransaction.bind(owner) };
+  const transact = transactor(database, options.eventBus, options.beforeCommit);
+  const capability = { refusal: async () => (await backup.refusal())?.message ?? null, transact };
+  if (!(await buildManifestInstalled(database))) return { capability };
+  const startup = await prepareSupervisedBuild({
+    transact,
+    backup,
+    image,
+    logger: options.logger,
+    lost: owner.lost,
+    activate: (selection, completed) => activateRequestedRelease(owner, selection, completed),
+  });
+  return {
+    capability,
+    ...startup,
+    async retainBackups(stopped) {
+      const signal = AbortSignal.any([owner.lost, stopped]);
+      const { logger } = options;
+      try {
+        signal.throwIfAborted();
+        const files = await backup.backupsForRetention();
+        if (!files) return;
+        const rows = await transact(readReleaseBackupRows);
+        await retainReleaseBackups({
+          rows,
+          backup: files,
+          signal,
+          requireWriter: async () => {
+            await owner.db.executeSql("select 1");
+          },
+          logger,
+        });
+      } catch {
+        if (!signal.aborted) {
+          logger.warn(
+            { releaseId: startup.release?.releaseId },
+            "Release backup retention could not finish",
+          );
+        }
+      }
+    },
+  };
+}
 
 export interface SlotServers {
   jobs: JobHandlers;

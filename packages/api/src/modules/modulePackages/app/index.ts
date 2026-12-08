@@ -2,6 +2,7 @@
 export { modulePackageCatalog } from "./modulePackageCatalog";
 export { createModulePackageLoader, prepareClaimedPackageMigrations } from "./modulePackageLoader";
 export { loadSandboxPackages } from "./sandboxPackages";
+export { loadLiveBuildPackages, loadStoredBuildPackages } from "./liveBuildPackages";
 export {
   createModulePackageService,
   MODULE_PACKAGES_PATH,

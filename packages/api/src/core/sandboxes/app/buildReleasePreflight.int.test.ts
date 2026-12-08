@@ -31,7 +31,7 @@ test.for([
     const approvals = createBuildApprovals({
       ...buildApprovalDependencies(orm, transact),
       releaseIdentity,
-      releaseCapability,
+      releaseCapability: releaseCapability && { ...releaseCapability, transact },
     });
 
     await expect(
@@ -55,7 +55,7 @@ test("refuses a matching build with a malformed live image before checking capab
   const approvals = createBuildApprovals({
     ...buildApprovalDependencies(orm, transact),
     releaseIdentity,
-    releaseCapability: { refusal },
+    releaseCapability: { transact, refusal },
   });
 
   await expect(
@@ -83,11 +83,11 @@ test("returns the committed attempt when the first request’s preflight rejects
     throw new Error("Preflight failed");
   };
   const deps = { ...buildApprovalDependencies(orm, transact), releaseIdentity: image };
-  const first = createBuildApprovals({ ...deps, releaseCapability: { refusal } }).releaseBuild(
-    OWNER,
-    input,
-  );
-  const second = createBuildApprovals({ ...deps, releaseCapability: available });
+  const first = createBuildApprovals({
+    ...deps,
+    releaseCapability: { transact, refusal },
+  }).releaseBuild(OWNER, input);
+  const second = createBuildApprovals({ ...deps, releaseCapability: { ...available, transact } });
   try {
     await Promise.race([
       entered.promise,
@@ -117,7 +117,7 @@ test("propagates an unexpected preflight error and preserves the approval", asyn
   const approvals = createBuildApprovals({
     ...buildApprovalDependencies(orm, transact),
     releaseIdentity: image,
-    releaseCapability: { refusal: () => Promise.reject(failure) },
+    releaseCapability: { transact, refusal: () => Promise.reject(failure) },
   });
 
   await expect(approvals.releaseBuild(OWNER, { approvedBuildId: approval.id })).rejects.toBe(

@@ -1,17 +1,29 @@
+import { NodePgSession, NodePgTransaction } from "drizzle-orm/node-postgres";
+import { PgDialect } from "drizzle-orm/pg-core";
 import pg from "pg";
 import type { Db } from "pg-boss";
 import { z } from "zod";
+import type { OrmTransaction } from "@broccoli/sdk/db";
 
 export interface JobOwner {
   readonly lost: AbortSignal;
   readonly db: Db;
   requireHealthy(): void;
   transaction<T>(work: (db: Db) => Promise<T>): Promise<T>;
+  ormTransaction<T>(work: (tx: OrmTransaction) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
 /** Holds the installation's writer lock on the same client that runs the queue. */
-export async function acquireJobOwner(databaseUrl: string): Promise<JobOwner> {
+export function acquireJobOwner(databaseUrl: string): Promise<JobOwner>;
+export function acquireJobOwner(
+  databaseUrl: string,
+  options: { unsupportedVersion: "ordinary" },
+): Promise<JobOwner | undefined>;
+export async function acquireJobOwner(
+  databaseUrl: string,
+  options?: { unsupportedVersion: "ordinary" },
+): Promise<JobOwner | undefined> {
   const client = new pg.Client({
     connectionString: databaseUrl,
     connectionTimeoutMillis: 5_000,
@@ -31,7 +43,13 @@ export async function acquireJobOwner(databaseUrl: string): Promise<JobOwner> {
       [0x42524f, 0x4c4956],
     );
     const reply = z.strictObject({ acquired: z.boolean() }).optional().parse(result.rows[0]);
-    if (!reply) throw new Error("Job owner requires PostgreSQL 18.");
+    if (!reply) {
+      if (options?.unsupportedVersion !== "ordinary") {
+        throw new Error("Job owner requires PostgreSQL 18.");
+      }
+      await owner.close();
+      return;
+    }
     if (!reply.acquired) {
       throw new Error("This installation already has a live writer.");
     }
@@ -46,6 +64,11 @@ export async function acquireJobOwner(databaseUrl: string): Promise<JobOwner> {
 const MAX_QUEUED = 128;
 const TRANSACTION_TIMEOUT_MS = 30_000;
 const OWNER_MAX_SILENCE_MS = 15_000;
+
+type OwnerQuery = (
+  statement: string | pg.QueryConfig,
+  values?: unknown[],
+) => Promise<{ rows: pg.QueryResultRow[]; command?: string }>;
 
 class NativeJobOwner implements JobOwner {
   readonly #loss = new AbortController();
@@ -69,6 +92,19 @@ class NativeJobOwner implements JobOwner {
   }
 
   transaction<T>(work: (db: Db) => Promise<T>): Promise<T> {
+    return this.#runTransaction((query) => work({ executeSql: query }));
+  }
+
+  ormTransaction<T>(work: (tx: OrmTransaction) => Promise<T>): Promise<T> {
+    return this.#runTransaction((query) => {
+      const dialect = new PgDialect();
+      // Drizzle's transaction queries use only query(). Keep them inside the owner's guard.
+      const session = new NodePgSession({ query } as pg.Client, dialect, undefined);
+      return work(new NodePgTransaction(dialect, session, undefined));
+    });
+  }
+
+  #runTransaction<T>(work: (query: OwnerQuery) => Promise<T>): Promise<T> {
     return this.#reserve(async () => {
       const deadline = setTimeout(() => this.#lose(), TRANSACTION_TIMEOUT_MS);
       try {
@@ -144,22 +180,20 @@ class NativeJobOwner implements JobOwner {
     }
   }
 
-  async #inTransaction<T>(work: (db: Db) => Promise<T>) {
+  async #inTransaction<T>(work: (query: OwnerQuery) => Promise<T>) {
     const begin = await this.#query("BEGIN");
     if (begin.command !== "BEGIN") this.#lose();
     this.#requireState("T");
     let open = true;
-    const db: Db = {
-      executeSql: async (sql, values) => {
-        if (!open) throw new Error("Job owner transaction ended.");
-        const result = await this.#query(sql, values);
-        this.#requireState("T");
-        return result;
-      },
+    const query: OwnerQuery = async (statement, values) => {
+      if (!open) throw new Error("Job owner transaction ended.");
+      const result = await this.#query(statement, values);
+      this.#requireState("T");
+      return result;
     };
     let value: T;
     try {
-      value = await work(db);
+      value = await work(query);
     } catch (error) {
       open = false;
       if (!this.lost.aborted) await this.#rollback();
@@ -193,10 +227,10 @@ class NativeJobOwner implements JobOwner {
     this.#requireAlive();
   }
 
-  async #query(sql: string, values?: unknown[]) {
+  async #query(statement: string | pg.QueryConfig, values?: unknown[]) {
     this.#requireAlive();
     try {
-      const result = await this.client.query<Record<string, unknown>>(sql, values);
+      const result = await this.client.query<Record<string, unknown>>(statement, values);
       this.#requireAlive();
       this.#lastReply = performance.now();
       if (!Array.isArray(result)) return result;

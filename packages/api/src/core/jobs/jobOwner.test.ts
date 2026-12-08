@@ -47,6 +47,41 @@ beforeEach(() => {
   });
 });
 
+it("disconnects and returns no owner when ordinary startup allows an unsupported version", async () => {
+  query.mockResolvedValueOnce({ command: "SELECT", rows: [], rowCount: 0 });
+
+  await expect(
+    acquireJobOwner(databaseUrl, { unsupportedVersion: "ordinary" }),
+  ).resolves.toBeUndefined();
+  expect(end).toHaveBeenCalledOnce();
+});
+
+it("requires PostgreSQL 18 by default", async () => {
+  query.mockResolvedValueOnce({ command: "SELECT", rows: [], rowCount: 0 });
+
+  await expect(acquireJobOwner(databaseUrl)).rejects.toThrow("Job owner requires PostgreSQL 18.");
+  expect(end).toHaveBeenCalledOnce();
+});
+
+it("refuses another live writer even when ordinary startup is allowed", async () => {
+  query.mockResolvedValueOnce({ command: "SELECT", rows: [{ acquired: false }], rowCount: 1 });
+
+  await expect(acquireJobOwner(databaseUrl, { unsupportedVersion: "ordinary" })).rejects.toThrow(
+    "This installation already has a live writer.",
+  );
+  expect(end).toHaveBeenCalledOnce();
+});
+
+it("propagates a failed lock query even when ordinary startup is allowed", async () => {
+  const failure = new Error("Permission denied");
+  query.mockRejectedValueOnce(failure);
+
+  await expect(acquireJobOwner(databaseUrl, { unsupportedVersion: "ordinary" })).rejects.toBe(
+    failure,
+  );
+  expect(end).toHaveBeenCalledOnce();
+});
+
 it("takes the live writer lock and preserves native query results", async () => {
   const owner = await acquireJobOwner(databaseUrl);
   try {

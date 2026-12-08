@@ -1,0 +1,35 @@
+import { randomUUID } from "node:crypto";
+import type { Orm, Tx } from "@broccoli/sdk/db";
+
+import { type ModuleBuild, moduleBuildsRepository } from "../../src/core/sandboxes/db";
+import { buildApproval, testedBuild } from "./buildApproval";
+import { OWNER } from "./testSecurityContext";
+
+export const testLiveImage = {
+  release: testedBuild.release,
+  releaseIdentity: testedBuild.releaseIdentity,
+};
+
+export function seedBuildApproval(
+  db: Orm | Tx,
+  packages: readonly string[],
+  fields: Partial<ModuleBuild> = {},
+) {
+  const build = fields.build ?? { ...testLiveImage, packages };
+  return moduleBuildsRepository(db).approve({
+    ...buildApproval(build),
+    approvedAt: new Date("2026-01-01T10:00:00Z"),
+    ...fields,
+  });
+}
+
+export function confirmedBuild(activationOrder = 1n) {
+  return {
+    phase: "RELEASED" as const,
+    releaseId: randomUUID(),
+    activationOrder,
+    releaseRequestedAt: new Date("2026-01-02T10:00:00Z"),
+    releaseRequestedBy: OWNER.user!.userId,
+    releasedAt: new Date("2026-01-02T10:01:00Z"),
+  };
+}

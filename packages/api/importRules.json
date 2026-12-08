@@ -135,7 +135,8 @@
       "src/core/db",
       "src/core/graphql",
       "src/core/jobs",
-      "src/core/readiness"
+      "src/core/readiness",
+      "src/core/sandboxes"
     ],
     "src/core/moduleManifest": [
       "src/core/agentAccess",
@@ -204,6 +205,7 @@
       "src/modules/imports/domain",
       "src/core/processes/db",
       "src/core/processes/domain",
+      "src/core/sandboxes/db",
       "src/modules/slack/db",
       "src/core/tasks/db",
       "src/core/tasks/domain",

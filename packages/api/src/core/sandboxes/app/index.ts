@@ -7,6 +7,7 @@ export {
 } from "./sandboxReadoutService";
 export { createSandboxService } from "./sandboxService";
 export { createSlotControlService } from "./slotControlService";
+export { LiveBuildStartupError, readStartupLiveBuild } from "./liveBuildStartup";
 
 // Public types.
 export type { BuildPackageEntry } from "./sandboxBuilds";
@@ -21,4 +22,7 @@ export type { SandboxReadoutRefusal, SandboxReadoutService } from "./sandboxRead
 export type { StartedRun } from "./sandboxStarts";
 export type { ClaimedRun, RunHosts, SlotControlService } from "./slotControlService";
 export { createBuildApprovals, type BuildApprovals } from "./buildApprovals";
+export type { ReleaseCapability } from "./buildReleasePreflight";
+export { retainReleaseBackups } from "./retainReleaseBackups";
+export { prepareSupervisedBuild } from "./prepareSupervisedBuild";
 export { canStartReleaseAttempt } from "./buildReleaseReadback";

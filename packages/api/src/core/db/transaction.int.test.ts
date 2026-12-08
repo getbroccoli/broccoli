@@ -66,6 +66,42 @@ test("rolls back the write and drops queued events when work fails", async ({ or
   expect(received).toEqual([]);
 });
 
+test("drops queued events when the outer transaction rolls back after the work returns", async ({
+  orm,
+  seed,
+}) => {
+  await seed.owner();
+  const failure = new Error("Outer transaction rolled back");
+  const events = createEventBus(createLogger("silent"));
+  const received: unknown[] = [];
+  events.subscribe({
+    "example.happened": (payload) => {
+      received.push(payload);
+      return Promise.resolve();
+    },
+  });
+  const transact = transactor(
+    {
+      transaction: (work) =>
+        orm.transaction(async (tx) => {
+          await work(tx);
+          throw failure;
+        }),
+    },
+    events,
+  );
+
+  await expect(
+    transact(async (tx) => {
+      await setupSteps.completeCompanyStep(SYSTEM, tx);
+      tx.publish("example.happened", EXAMPLE_PAYLOAD);
+    }),
+  ).rejects.toBe(failure);
+
+  expect((await instances.readInstance(orm)).step).toBe("company");
+  expect(received).toEqual([]);
+});
+
 test("refuses to use a transaction after it has ended", async ({ orm, seed, transact }) => {
   await seed.owner();
   const tx = await transact((tx) => Promise.resolve(tx));

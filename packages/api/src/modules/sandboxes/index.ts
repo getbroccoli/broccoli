@@ -7,6 +7,7 @@ import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 import {
   createBuildApprovals,
   type ModulePackageCatalog,
+  type ReleaseCapability,
   type SandboxService,
 } from "../../core/sandboxes";
 import { createResolvers, type SandboxesOfLive } from "./graphql";
@@ -19,11 +20,13 @@ export function sandboxesModule(
     sandboxes,
     release,
     releaseIdentity,
+    releaseCapability,
   }: {
     deployment: Deployment;
     sandboxes?: SandboxService;
     release: string;
     releaseIdentity?: string;
+    releaseCapability?: ReleaseCapability;
   },
   packages: ModulePackageCatalog,
 ): BuiltInModuleManifest {
@@ -37,6 +40,7 @@ export function sandboxesModule(
             ...core,
             release,
             releaseIdentity,
+            releaseCapability: deployment.mode === "self_hosted" ? releaseCapability : undefined,
             packages,
           }),
         };
