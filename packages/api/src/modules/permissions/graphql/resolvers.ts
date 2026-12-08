@@ -64,7 +64,7 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
   };
 }
 
-/** The editor's grants as the service takes them: its `["*"]` is the service's `"*"`. */
+/** The editor's grants as the service takes them: its single `["*"]` is the service's `"*"`; any other list goes to validation as is. */
 function grantsToSave(
   grants: readonly {
     readonly object: string;
@@ -78,7 +78,7 @@ function grantsToSave(
     object,
     actions,
     scope,
-    ...(fields == null ? {} : { fields: fields.includes("*") ? "*" : fields }),
+    ...(fields == null ? {} : { fields: fields.length === 1 && fields[0] === "*" ? "*" : fields }),
     ...(sensitiveFields == null ? {} : { sensitiveFields }),
   }));
 }

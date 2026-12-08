@@ -123,6 +123,43 @@ test("refuses saving email on Self as a field error and stores nothing", async (
   expect(listedBody.data.permissionProfiles.profiles.map(({ label }) => label)).not.toContain("HR");
 });
 
+test("refuses a mixed wildcard field list as a field error and stores nothing", async ({ env }) => {
+  const { browser: owner } = await env.signInAsOwner();
+
+  const response = await owner.graphql(CREATE_PROFILE, {
+    input: {
+      label: "HR",
+      grants: [
+        {
+          object: "employee",
+          actions: ["update"],
+          scope: "all_reports",
+          fields: ["jobTitle", "*"],
+        },
+      ],
+    },
+  });
+
+  expect.soft(await response.json()).toMatchObject({
+    data: {
+      permissions: {
+        createProfile: {
+          profile: null,
+          error: {
+            __typename: "InvalidInputError",
+            fields: [{ field: "grants.0.fields", code: "invalid" }],
+          },
+        },
+      },
+    },
+  });
+  const listed = await owner.graphql(PROFILE_LABELS);
+  const listedBody = (await listed.json()) as {
+    data: { permissionProfiles: { profiles: { label: string }[] } };
+  };
+  expect(listedBody.data.permissionProfiles.profiles.map(({ label }) => label)).not.toContain("HR");
+});
+
 test("an employee saving a profile with sensitive fields is refused FORBIDDEN", async ({ env }) => {
   await env.seed.owner();
   const { key } = await env.seed.permissionProfile();

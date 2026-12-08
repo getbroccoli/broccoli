@@ -12,9 +12,15 @@ import {
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";
 
-import { type CatalogField, fieldLabel, fieldsLabel } from "../fieldsLabel";
+import { type CatalogField, fieldLabel, fieldsLabel, selectableFields } from "../fieldsLabel";
 import { objectLabel } from "../objectLabel";
-import { rowFieldsOf, type Scope, type SensitiveColumn, type Ticks } from "../profileGrid";
+import {
+  rowFieldsOf,
+  shownFieldsOf,
+  type Scope,
+  type SensitiveColumn,
+  type Ticks,
+} from "../profileGrid";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 
@@ -43,17 +49,18 @@ export function FieldsButton({
   onToggleEdit,
   onToggleSensitive,
 }: Props) {
-  const row = rowFieldsOf(ticks, scope);
-  const ordinary = object.fields.filter((field) => !field.sensitive);
-  const sensitive = object.fields.filter((field) => field.sensitive);
+  const shown = shownFieldsOf(ticks, scope);
+  const offered = selectableFields(scope, object.fields);
+  const ordinary = offered.filter((field) => !field.sensitive);
+  const sensitive = offered.filter((field) => field.sensitive);
   const listed = new Set(object.fields.map(({ name }) => name));
   const gone = [
-    ...(row.edit === "*" ? [] : row.edit),
-    ...row.sensitiveView,
-    ...row.sensitiveEdit,
+    ...(shown.edit === "*" ? [] : shown.edit),
+    ...shown.sensitiveView,
+    ...shown.sensitiveEdit,
   ].filter((name, index, all) => !listed.has(name) && all.indexOf(name) === index);
   const objectName = objectLabel(object.object);
-  const summary = fieldsLabel(row, object.fields);
+  const summary = fieldsLabel(rowFieldsOf(ticks, scope), offered);
   const checkboxLabel = (field: CatalogField, column: MessageKey) =>
     t("settings.permissions.fieldCheckbox", {
       object: objectName,
@@ -108,7 +115,7 @@ export function FieldsButton({
               </span>
               <span className="grid place-items-center">
                 <Checkbox
-                  checked={row.edit === "*" || row.edit.includes(field.name)}
+                  checked={shown.edit === "*" || shown.edit.includes(field.name)}
                   disabled={disabled}
                   aria-label={checkboxLabel(field, "settings.permissions.column.edit")}
                   onCheckedChange={(checked: boolean) => onToggleEdit(scope, field.name, checked)}
@@ -126,7 +133,7 @@ export function FieldsButton({
                   <span className="truncate">{fieldLabel(field)}</span>
                   <span className="grid place-items-center">
                     <Checkbox
-                      checked={row.sensitiveView.includes(field.name)}
+                      checked={shown.sensitiveView.includes(field.name)}
                       disabled={disabled}
                       aria-label={checkboxLabel(field, "settings.permissions.column.view")}
                       onCheckedChange={(checked: boolean) =>
@@ -136,7 +143,7 @@ export function FieldsButton({
                   </span>
                   <span className="grid place-items-center">
                     <Checkbox
-                      checked={row.sensitiveEdit.includes(field.name)}
+                      checked={shown.sensitiveEdit.includes(field.name)}
                       disabled={disabled}
                       aria-label={checkboxLabel(field, "settings.permissions.column.edit")}
                       onCheckedChange={(checked: boolean) =>

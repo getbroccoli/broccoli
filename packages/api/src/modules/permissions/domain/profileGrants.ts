@@ -37,16 +37,27 @@ export function describeGrants(grants: readonly ProfileGrant[]): string {
   return described.length === 0 ? "No permissions" : described.toSorted().join("; ");
 }
 
+/** The actions that write ordinary fields; a grant that only reads one is not limited by `fields`. */
+const WRITE_ACTIONS: readonly RecordAction[] = ["create", "update"];
+
 /** A grant in words: its actions, object and scope, then the ordinary and sensitive fields it names. */
 function describeGrant({ object, actions, scope, fields, sensitiveFields }: ProfileGrant): string {
-  const named = namedFields(fields) ?? [];
+  const ordinary = actions.some((action) => WRITE_ACTIONS.includes(action))
+    ? describeOrdinaryFields(fields)
+    : null;
   const sensitive = sensitiveFields ?? [];
   const limits = [
-    named.length === 0 ? null : named.join(", "),
+    ordinary,
     sensitive.length === 0 ? null : `sensitive: ${sensitive.join(", ")}`,
   ].filter((limit): limit is string => limit !== null);
   const grant = `${actions.map((action) => ACTION_WORDS[action]).join(", ")} ${object} (${scope.replaceAll("_", " ")})`;
   return limits.length === 0 ? grant : `${grant}: ${limits.join("; ")}`;
+}
+
+/** The ordinary fields a writing grant names: nothing for every field, "no ordinary fields" for a name-free list. */
+function describeOrdinaryFields(fields: ProfileGrant["fields"]): string | null {
+  if (fields === undefined || fields === "*") return null;
+  return fields.length === 0 ? "no ordinary fields" : fields.join(", ");
 }
 
 /** The grants as one comparable string: grant grouping, action order and key never matter. */

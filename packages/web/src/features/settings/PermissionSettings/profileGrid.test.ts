@@ -161,8 +161,7 @@ it("ticking a sensitive Edit ticks its View and the row's View and Edit", () => 
   const ticks = profileGrid.toggleSensitiveField({}, "all_reports", "sensitiveEdit", NI, true);
 
   expect(ticks.all_reports).toEqual(expect.arrayContaining(["read", "update"]));
-  expect(ticks.fields?.all_reports).toEqual({
-    edit: "*",
+  expect(ticks.fields?.all_reports).toMatchObject({
     sensitiveView: [NI],
     sensitiveEdit: [NI],
   });
@@ -220,6 +219,39 @@ it("ticking every ordinary Edit field gives All fields, and unticking one names 
   expect(every.all_reports).toContain("update");
   expect(every.fields?.all_reports?.edit).toBe("*");
   expect(oneOff.fields?.all_reports?.edit).toEqual(["firstName", "locationId"]);
+});
+
+it("saves only the first ordinary field ticked on a row without Edit", () => {
+  const ticks = profileGrid.toggleEditField(
+    { all_reports: ["read"] },
+    "all_reports",
+    "jobTitle",
+    true,
+    ["jobTitle", "locationId"],
+  );
+
+  expect(grantsOf("employee", ticks)).toContainEqual({
+    object: "employee",
+    scope: "all_reports",
+    actions: ["update"],
+    fields: ["jobTitle"],
+  });
+});
+
+it("saves no ordinary fields for the first sensitive Edit on a row without Edit", () => {
+  const ticks = profileGrid.toggleSensitiveField({}, "all_reports", "sensitiveEdit", NI, true);
+
+  expect(grantsOf("employee", ticks)).toContainEqual({
+    object: "employee",
+    scope: "all_reports",
+    actions: ["read", "update"],
+    fields: [],
+    sensitiveFields: [NI],
+  });
+});
+
+it("offers Fields on an unticked row covered by Everyone View", () => {
+  expect(profileGrid.rowOffersFields({ all: ["read"] }, "all_reports")).toBe(true);
 });
 
 const NI = "example.nationalInsuranceNumber";

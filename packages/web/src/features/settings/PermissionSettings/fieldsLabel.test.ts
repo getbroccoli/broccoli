@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
-import { fieldsLabel } from "./fieldsLabel";
+import { fieldsLabel, selectableFields } from "./fieldsLabel";
+import { grantsOf, rowFieldsOf, toggleEditField, type Ticks } from "./profileGrid";
 
 it("says All fields for a row without field limits", () => {
   expect(fieldsLabel(undefined, FIELDS)).toBe("All fields");
@@ -37,6 +38,50 @@ it("leaves out a field the catalog no longer lists", () => {
 
   expect(fieldsLabel(row, FIELDS)).toBe("1 of 8 fields");
 });
+
+it.each(["self", "managers"] as const)(
+  "saves only selectable ordinary fields when narrowing All fields on %s",
+  (scope) => {
+    const ordinary = selectableFields(scope, FIELDS)
+      .filter((field) => !field.sensitive)
+      .map((field) => field.name);
+    const ticks = toggleEditField({ [scope]: ["update"] }, scope, "jobTitle", false, ordinary);
+
+    expect(grantsOf("employee", ticks)).toEqual([
+      {
+        object: "employee",
+        scope,
+        actions: ["update"],
+        fields: ["firstName", "lastName", "locationId", "departmentId", "startDate"],
+      },
+    ]);
+  },
+);
+
+it.each(["self", "managers"] as const)(
+  "restores All fields when the last selectable field is reticked on %s",
+  (scope) => {
+    const fields = FIELDS.filter((field) =>
+      ["email", "managerId", "jobTitle", "locationId"].includes(field.name),
+    );
+    const ordinary = selectableFields(scope, fields).map((field) => field.name);
+    const ticks: Ticks = {
+      [scope]: ["update"],
+      fields: { [scope]: { edit: ["locationId"], sensitiveEdit: [], sensitiveView: [] } },
+    };
+    const restored = toggleEditField(ticks, scope, "jobTitle", true, ordinary);
+
+    expect(rowFieldsOf(restored, scope).edit).toBe("*");
+  },
+);
+
+it.each(["self", "managers"] as const)(
+  "counts only selectable ordinary fields in the Fields label on %s",
+  (scope) => {
+    const row = { edit: ["jobTitle"], sensitiveView: [NI], sensitiveEdit: [] };
+    expect(fieldsLabel(row, selectableFields(scope, FIELDS))).toBe("1 of 6 fields + 1 sensitive");
+  },
+);
 
 const NI = "example.nationalInsuranceNumber";
 

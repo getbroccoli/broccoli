@@ -1,5 +1,6 @@
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 
+import { selectableFields } from "../fieldsLabel";
 import { objectLabel } from "../objectLabel";
 import { PermissionGrid } from "../PermissionGrid";
 import { toggleTick } from "../profileDraft";
@@ -36,7 +37,9 @@ export function ObjectGrids({ objects, ticks, disabled, onChange }: Props) {
               scope,
               field,
               checked,
-              entry.fields.filter((one) => !one.sensitive).map(({ name }) => name),
+              selectableFields(scope, entry.fields)
+                .filter((one) => !one.sensitive)
+                .map(({ name }) => name),
             ),
           )
         }

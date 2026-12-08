@@ -57,6 +57,20 @@ export function rowFieldsOf(ticks: Ticks, scope: Scope): RowFields {
   return ticks.fields?.[scope] ?? { edit: "*", sensitiveView: [], sensitiveEdit: [] };
 }
 
+/** The row's field limits as its field list shows them: without the row's Edit tick no ordinary field is ticked, and none is saved. */
+export function shownFieldsOf(ticks: Ticks, scope: Scope): RowFields {
+  const row = rowFieldsOf(ticks, scope);
+  return { ...row, edit: (ticks[scope] ?? []).includes("update") ? row.edit : [] };
+}
+
+/** Whether the grid offers the row a field list: it has a tick of its own, or a wider row covers one of its columns, so a sensitive field can be added there. */
+export function rowOffersFields(ticks: Ticks, scope: Scope): boolean {
+  return (
+    (ticks[scope] ?? []).length > 0 ||
+    ACTIONS.some((action) => isAvailable(scope, action) && isCovered(ticks, scope, action))
+  );
+}
+
 /** Whether another row already covers this cell in the same column: `all` covers every other row, `all_reports` covers `direct_reports`; a row never covers itself, and a covering cell must itself be ticked and reach every field this one does. */
 export function isCovered(ticks: Ticks, row: Scope, column: RecordAction): boolean {
   const covering: readonly Scope[] =
@@ -127,7 +141,7 @@ export function toggleEditField(
   checked: boolean,
   ordinaryFields: readonly string[],
 ): Ticks {
-  const row = rowFieldsOf(ticks, scope);
+  const row = shownFieldsOf(ticks, scope);
   const current = row.edit === "*" ? [...ordinaryFields] : [...row.edit];
   const edit = checked
     ? current.includes(field)
@@ -151,7 +165,7 @@ export function toggleSensitiveField(
   field: string,
   checked: boolean,
 ): Ticks {
-  const row = rowFieldsOf(ticks, scope);
+  const row = shownFieldsOf(ticks, scope);
   if (column === "sensitiveEdit") {
     const actions = checked
       ? withAction(withAction(ticks[scope] ?? [], "read"), "update")

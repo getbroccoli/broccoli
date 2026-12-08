@@ -128,6 +128,47 @@ test("names the field limits in the words of a fields-only change", async ({ orm
   ]);
 });
 
+test.for([
+  { sensitiveFields: [], words: "no ordinary fields" },
+  { sensitiveFields: ["example.salary"], words: "no ordinary fields; sensitive: example.salary" },
+])(
+  "describes empty ordinary fields in history as $words",
+  async ({ sensitiveFields, words }, { orm, seed, transact }) => {
+    const edit = {
+      object: "employee",
+      actions: ["read", "update"] as const,
+      scope: "all_reports" as const,
+    };
+    const { key } = await seed.permissionProfile({
+      grants: [{ ...edit, fields: [], sensitiveFields }],
+    });
+    const service = permissionProfileService(orm);
+    const { updatedAt } = (await service.readProfiles(ADMIN)).find(
+      (profile) => profile.key === key,
+    )!;
+    await service.saveProfile(ADMIN, {
+      key,
+      updatedAt,
+      label: "HR",
+      grants: [{ ...edit, fields: "*" }],
+    });
+
+    const { edges } = await profileHistory(orm, transact).readHistory(
+      ADMIN,
+      "permission_profile",
+      key,
+      {},
+    );
+    expect(edges[0]?.node.changes).toEqual([
+      {
+        field: "grants",
+        oldValue: `View, Edit employee (all reports): ${words}`,
+        newValue: "View, Edit employee (all reports)",
+      },
+    ]);
+  },
+);
+
 test("records no edit when a save only regenerates grant keys", async ({ orm, transact }) => {
   const service = permissionProfileService(orm);
   const history = profileHistory(orm, transact);

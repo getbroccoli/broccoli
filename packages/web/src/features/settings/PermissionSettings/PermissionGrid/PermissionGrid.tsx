@@ -7,6 +7,7 @@ import { objectLabel } from "../objectLabel";
 import {
   isAvailable,
   isCovered,
+  rowOffersFields,
   type RecordAction,
   type Scope,
   type SensitiveColumn,
@@ -79,7 +80,7 @@ export function PermissionGrid({
               <th scope="row" className="px-4 py-3 text-left font-semibold">
                 <div className="flex flex-col items-start gap-1.5">
                   <span>{t(label)}</span>
-                  {object.fields.length > 0 && (ticks[scope] ?? []).length > 0 && (
+                  {object.fields.length > 0 && rowOffersFields(ticks, scope) && (
                     <FieldsButton
                       object={object}
                       scope={scope}
