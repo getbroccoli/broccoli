@@ -1,0 +1,126 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+
+import { editorViewCtx } from "@milkdown/core";
+import { getMarkdown } from "@milkdown/utils";
+import { expect, it } from "vitest";
+
+import { createMarkdownEditor, textToSave } from "./markdownEditor";
+
+it("writes agent-written Markdown in normal form back byte-identical", async () => {
+  const agentText = fixture("markdownEditor.fixture.md");
+
+  expect(await writtenBy(agentText)).toBe(agentText);
+});
+
+it("writes Markdown in other styles in the normal form", async () => {
+  expect(await writtenBy(fixture("markdownEditorStyles.fixture.md"))).toBe(
+    fixture("markdownEditorStyles.expected.md"),
+  );
+});
+
+it("writes the normal form of other styles back byte-identical", async () => {
+  const normal = fixture("markdownEditorStyles.expected.md");
+
+  expect(await writtenBy(normal)).toBe(normal);
+});
+
+it("writes empty text as empty text", async () => {
+  expect(await writtenBy("")).toBe("");
+});
+
+it("saves the original text when the editor holds the form it loaded", () => {
+  const original = fixture("markdownEditorStyles.fixture.md");
+  const loaded = fixture("markdownEditorStyles.expected.md");
+
+  expect(textToSave(original, loaded, loaded)).toBe(original);
+});
+
+it("saves the editor's text after a change", () => {
+  const original = fixture("markdownEditorStyles.fixture.md");
+  const loaded = fixture("markdownEditorStyles.expected.md");
+  const current = `${loaded}\nOne more line.\n`;
+
+  expect(textToSave(original, loaded, current)).toBe(current);
+});
+
+it("keeps only what the schema knows from pasted HTML", async () => {
+  const { editor, view } = await editorOf("");
+
+  paste(view.dom, "text/html", HOSTILE_HTML);
+
+  expect(editor.action(getMarkdown())).toBe(
+    "Hi **bold** click [ok](https://ok.test)\n\nx\n\n| A  | B  |\n| :- | :- |\n| 1  | 2  |\n",
+  );
+});
+
+it("turns a pasted Markdown link with an unsafe address into its text", async () => {
+  const { editor, view } = await editorOf("");
+
+  paste(view.dom, "text/plain", "**b** [x](javascript:alert(1))");
+
+  expect(editor.action(getMarkdown())).toBe("**b** x\n");
+});
+
+it("turns raw HTML in pasted Markdown text into plain text", async () => {
+  const { editor, view } = await editorOf("");
+
+  paste(view.dom, "text/plain", "line <br> end");
+
+  expect(editor.action(getMarkdown())).toBe("line \\<br> end\n");
+});
+
+it("draws an image as a chip with its alt text and loads nothing", async () => {
+  const { root } = await editorOf("![a](https://evil.test/p.png)");
+
+  expect(root.querySelector("img[src]")).toBeNull();
+  expect(root.querySelector('span[data-type="image"]')?.textContent).toBe("a");
+});
+
+it("draws a link with an unsafe address without href", async () => {
+  const { root } = await editorOf("[x](javascript:alert(1)) and [ok](https://ok.test)");
+
+  const hrefs = [...root.querySelectorAll("a")].map((link) => link.getAttribute("href"));
+
+  expect(hrefs).toEqual([null, "https://ok.test"]);
+});
+
+it("writes no line break tag for empty paragraphs a person leaves", async () => {
+  const { editor, view } = await editorOf("a\n\nb\n");
+  const { paragraph } = view.state.schema.nodes;
+  const afterFirst = view.state.doc.child(0).nodeSize;
+
+  view.dispatch(view.state.tr.insert(afterFirst, [paragraph!.create(), paragraph!.create()]));
+
+  expect(editor.action(getMarkdown())).toBe("a\n\n\n\n\n\nb\n");
+});
+
+const HOSTILE_HTML =
+  '<p>Hi <b>bold</b> <a href="javascript:alert(1)">click</a> <a href="https://ok.test">ok</a></p>' +
+  "<script>alert(1)</script>" +
+  '<img src="https://evil.test/p.png">' +
+  '<iframe src="https://evil.test"></iframe>' +
+  '<span data-type="html" data-value="&lt;img src=x onerror=alert(1)&gt;">x</span>' +
+  "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>";
+
+function fixture(name: string) {
+  return readFileSync(new URL(name, import.meta.url), "utf8");
+}
+
+async function editorOf(text: string) {
+  const root = document.createElement("div");
+  const editor = await createMarkdownEditor({ root, text, onText: () => {} });
+  return { root, editor, view: editor.ctx.get(editorViewCtx) };
+}
+
+async function writtenBy(text: string) {
+  const { editor } = await editorOf(text);
+  return editor.action(getMarkdown());
+}
+
+/** Pastes as a browser does: a paste event whose clipboard holds the data. */
+function paste(target: HTMLElement, type: "text/html" | "text/plain", data: string) {
+  const clipboardData = new DataTransfer();
+  clipboardData.setData(type, data);
+  target.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true }));
+}

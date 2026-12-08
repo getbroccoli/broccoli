@@ -9,6 +9,7 @@
     "src/format": ["src/copy"],
     "src/graphql": ["src/__generated__"],
     "src/i18n": ["src/copy"],
+    "src/markdown": ["src/copy", "src/ui"],
     "src/module": [
       "src/agents",
       "src/people",
