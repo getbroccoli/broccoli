@@ -136,6 +136,7 @@ query RecordPickerOptions($recordType: ID!, $titleContains: String) {
     edges {
       node {
         id
+        recordType
         title
       }
     }
