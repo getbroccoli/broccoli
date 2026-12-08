@@ -16,6 +16,8 @@ export interface MigrationFailure {
   sqlState?: string;
   /** The first known entry an incomplete journal has not recorded. */
   missingTag?: string;
+  /** Every entry the journal has not recorded; a failed apply records none of them. */
+  pendingTags?: readonly string[];
   /** The journals completed before this one, with their counts. */
   journals?: readonly JournalCount[];
 }
@@ -33,6 +35,7 @@ export class MigrationFailed extends Error implements MigrationFailure {
   readonly reason: MigrationFailureReason;
   readonly sqlState: string | undefined;
   readonly missingTag: string | undefined;
+  readonly pendingTags: readonly string[];
   readonly journals: readonly JournalCount[];
 
   constructor(failure: MigrationFailure, cause?: unknown) {
@@ -43,6 +46,7 @@ export class MigrationFailed extends Error implements MigrationFailure {
     this.reason = failure.reason;
     this.sqlState = failure.sqlState;
     this.missingTag = failure.missingTag;
+    this.pendingTags = failure.pendingTags ?? [];
     this.journals = failure.journals ?? [];
   }
 }

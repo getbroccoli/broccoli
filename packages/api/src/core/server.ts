@@ -220,6 +220,7 @@ export async function startServer(
       stop,
     );
   } catch (error) {
+    await releaseStartup?.recordFailure?.(error);
     await stopStartupResources(database, jobRunner, owner);
     throw error;
   }
@@ -294,6 +295,7 @@ export async function startServer(
       });
     }
   } catch (error) {
+    await releaseStartup?.recordFailure?.(error);
     await stopServing();
     throw error;
   }

@@ -25,8 +25,8 @@ it("checks the PostgreSQL tools again after a failed version check", async () =>
   answerVersion(null, "pg_dump (PostgreSQL) 18.7\n");
 
   await backup.refusal();
-  // pg_dump and pg_restore are each asked again.
-  expect(execFile).toHaveBeenCalledTimes(4);
+  // pg_dump, pg_restore and psql are each asked again.
+  expect(execFile).toHaveBeenCalledTimes(6);
 });
 
 /** Answers each `--version` call the way `execFile`'s callback does. */

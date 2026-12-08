@@ -20,6 +20,7 @@ export {
   refusePendingRelease,
   type StartupReleaseRefusal,
 } from "./pendingReleaseStartup";
+export { recordReleaseFailure } from "./recordReleaseFailure";
 export {
   activateRequestedRelease,
   type ReleaseActivationSelection,

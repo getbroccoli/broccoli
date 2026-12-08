@@ -2809,6 +2809,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "failed_migration": {
+          "name": "failed_migration",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "activation_order": {
           "name": "activation_order",
           "type": "bigint",

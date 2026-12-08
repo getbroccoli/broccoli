@@ -24,7 +24,7 @@ export {
   sandboxJobs,
 } from "./app";
 export { captureMailFor, ONE_LIVE_RUN_PER_SLOT, sandboxRuns, sandboxes } from "./db";
-export { buildManifestInstalled, readReleaseBackupRows } from "./db";
+export { buildManifestInstalled, readReleaseBackupRows, recordReleaseFailure } from "./db";
 export { startSlotControl, startSlotIngress, unixSocketControlTransport } from "./http";
 export {
   readRunnerHealth,
@@ -38,6 +38,7 @@ export { selfHostedSlots } from "./selfHostedSlots";
 export {
   buildDigest,
   DEFAULT_LOG_ENTRIES_PER_READ,
+  releaseFailureOf,
   graphqlOperation,
   graphqlRelayReply,
   importMapHash,

@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { type FileHandle, lstat, open } from "node:fs/promises";
 
-/** Bounds both v1 backup records and recovery intents. */
+/** Bounds v1 backup records. */
 export const MAX_BACKUP_RECORD_BYTES = 4096;
 
 export async function readBackupRecord(file: FileHandle): Promise<Buffer> {

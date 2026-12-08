@@ -8,53 +8,47 @@ import { retainReleaseBackups } from "../app";
 import type { ModuleBuild } from "../db";
 import { createReleaseBackups } from "./releaseBackups";
 
-it("removes only the older confirmed pair and keeps the failed release's predecessor", async () => {
-  const pinned = { ...released(1), activationOrder: 2n };
-  const old = released(2);
-  const failed = {
-    ...released(6),
-    phase: "RELEASE_FAILED" as const,
-    failure: "START_FAILED",
-    activationOrder: 3n,
-    releasedAt: null,
-    baseReleasedBuildId: pinned.id,
-    baseBuildDigest: pinned.buildDigest,
-  };
-  const refused = {
-    ...released(7),
-    phase: "RELEASE_REFUSED" as const,
-    failure: "BACKUP_SPACE",
-    activationOrder: null,
-    releasedAt: null,
-  };
-  const unreferenced = released(8);
-  const rows = [old, released(5), failed, pinned, released(3), refused, released(4)];
-  const { backup, folder, run } = await archives([...rows, unreferenced]);
-  await writeFile(join(folder, "revert-safety.dump"), "safety copy");
-  await writeFile(join(folder, "malformed.json"), "{");
-  const expected = await files(folder);
-  delete expected[old.releaseId + ".json"];
-  delete expected[old.releaseId + ".dump"];
+it.each([3n, null])(
+  "removes only the older confirmed pair and keeps the failed release's predecessor (failed order %s)",
+  async (failedOrder) => {
+    const pinned = { ...released(1), activationOrder: 2n };
+    const old = released(2);
+    const failed = {
+      ...released(6),
+      phase: "RELEASE_FAILED" as const,
+      failure: "START_FAILED",
+      activationOrder: failedOrder,
+      releasedAt: null,
+      baseReleasedBuildId: pinned.id,
+      baseBuildDigest: pinned.buildDigest,
+    };
+    const refused = {
+      ...released(7),
+      phase: "RELEASE_REFUSED" as const,
+      failure: "BACKUP_SPACE",
+      activationOrder: null,
+      releasedAt: null,
+    };
+    const unreferenced = released(8);
+    const rows = [old, released(5), failed, pinned, released(3), refused, released(4)];
+    const { backup, folder, run } = await archives([...rows, unreferenced]);
+    await writeFile(join(folder, "revert-safety.dump"), "safety copy");
+    await writeFile(join(folder, "malformed.json"), "{");
+    const expected = await files(folder);
+    delete expected[old.releaseId + ".json"];
+    delete expected[old.releaseId + ".dump"];
 
-  await run([
-    ...rows,
-    { ...released(9), phase: null, releaseId: null, activationOrder: null, releasedAt: null },
-  ]);
+    await run([
+      ...rows,
+      { ...released(9), phase: null, releaseId: null, activationOrder: null, releasedAt: null },
+    ]);
 
-  expect(await files(folder)).toEqual(expected);
-  expect(await backup.read(old.releaseId)).toBeNull();
-  expect(await backup.read(identity(pinned))).toMatchObject({ approvedBuildId: pinned.id });
-});
-
-it("preserves every file when recovery.json has unknown contents", async () => {
-  const { folder, run } = await archives(confirmed);
-  await writeFile(join(folder, "recovery.json"), '{"unknown":"recovery state"}', { mode: 0o600 });
-  const before = await files(folder);
-
-  await expect.soft(run(confirmed)).rejects.toThrow();
-
-  expect(await files(folder)).toEqual(before);
-});
+    expect(await files(folder)).toEqual(expected);
+    expect(await backup.read(old.releaseId)).toBeNull();
+    expect(await backup.read(identity(pinned))).toMatchObject({ approvedBuildId: pinned.id });
+    expect(await backup.read(identity(failed))).toMatchObject({ approvedBuildId: failed.id });
+  },
+);
 
 it.each(["RELEASE_REQUESTED", "RELEASE_ACTIVATED"] as const)(
   "preserves every file while a release is %s",

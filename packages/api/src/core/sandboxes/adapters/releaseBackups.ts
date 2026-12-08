@@ -112,10 +112,6 @@ export function createReleaseBackups(dataDir: string, tools: BackupTools): Relea
     async remove(releaseId, signal) {
       const id = z.uuid().parse(releaseId);
       if (!(await privateBackupFolder(folder))) throw new Error("Backup storage is not private");
-      // Recovery can reference archives outside the restored database's ledger.
-      if (await exists(join(folder, "recovery.json"))) {
-        throw new Error("Release backup has unresolved recovery references");
-      }
       signal?.throwIfAborted();
       if (!(await removeFile(path(id, "json"))) && !(await exists(path(id, "dump")))) return;
       await syncBackupFolder(folder);

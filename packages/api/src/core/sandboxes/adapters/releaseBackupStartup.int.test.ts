@@ -25,39 +25,12 @@ import {
   testLiveImage,
   transactor,
 } from "#test/support";
-import { LiveBuildStartupError, prepareSupervisedBuild } from "../app";
+import { prepareSupervisedBuild } from "../app";
 import { activateRequestedRelease, moduleBuildsRepository } from "../db";
 import { syncBackupFolder } from "./releaseBackupFiles";
 import { createReleaseBackups } from "./releaseBackups";
 
 const orphanDump = "orphan dump before its completion record";
-
-test("stops a supervised start while a committed activation awaits confirmation", async ({
-  orm,
-  databaseUrl,
-}) => {
-  const activated = await seedBuildApproval(orm, ["sha256:" + "a".repeat(64)], {
-    ...confirmedBuild(1n),
-    phase: "RELEASE_ACTIVATED",
-    releasedAt: null,
-  });
-  const owner = await acquireJobOwner(databaseUrl);
-  onTestFinished(() => owner.close());
-  const logger = createLogger("silent");
-  const unused = () => Promise.reject(new Error("No backup or activation expected"));
-
-  const started = prepareSupervisedBuild({
-    transact: transactor({ transaction: owner.ormTransaction.bind(owner) }, createEventBus(logger)),
-    image: testLiveImage,
-    lost: owner.lost,
-    logger,
-    backup: { refusal: unused, publish: unused },
-    activate: unused,
-  });
-
-  await expect(started).rejects.toBeInstanceOf(LiveBuildStartupError);
-  expect(await moduleBuildsRepository(orm).findApproval(activated.id)).toEqual(activated);
-});
 
 test.for([
   "full with a completed backup",
@@ -132,6 +105,7 @@ test.for([
         refusal: ({ checkSpace } = { checkSpace: true }) =>
           Promise.resolve(checkSpace && !hasSpace ? { reason: "BACKUP_SPACE" } : null),
         publish: (attempt) => backups.publish(attempt),
+        restore: () => Promise.reject(new Error("No recovery expected")),
       },
       activate: (selection, backup) => activateRequestedRelease(owner, selection, backup),
     });

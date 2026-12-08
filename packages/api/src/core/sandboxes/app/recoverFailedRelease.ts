@@ -1,0 +1,102 @@
+import type { Logger } from "@broccoli/sdk";
+import type { Transact } from "@broccoli/sdk/db";
+
+import { type ModuleBuild, moduleBuildsRepository } from "../db";
+import {
+  backupIdentity,
+  type BackupIdentity,
+  failedMigration,
+  type FailedMigration,
+  RELEASE_FAILURES,
+  type ReleaseFailure,
+} from "../domain";
+import { LiveBuildStartupError } from "./liveBuildStartup";
+
+type RecoveryRefusal = "BACKUP_UNVERIFIED" | "RESTORE_FAILED" | "RESTORE_UNCONFIRMED";
+
+/** Live stays down with its contents untouched; the next start tries again. */
+export class ReleaseRecoveryRefused extends LiveBuildStartupError {
+  constructor(readonly reason: RecoveryRefusal) {
+    super(`Release recovery refused: ${reason}`);
+  }
+}
+
+/** What the failed release row says before the restore, and what it records once put back. */
+export interface FailedReleaseReconciliation {
+  phase: "RELEASE_ACTIVATED" | "RELEASE_FAILED";
+  activationOrder: bigint;
+  failure: ReleaseFailure;
+  failedMigration: FailedMigration | null;
+}
+
+export type RestoreOutcome = "RESTORED" | Exclude<RecoveryRefusal, "RESTORE_UNCONFIRMED">;
+
+type ReleaseRestore = (
+  identity: BackupIdentity,
+  reconciliation: FailedReleaseReconciliation,
+) => Promise<RestoreOutcome>;
+
+/** Puts live back from the backup of a release that failed after activation, before anything reads its build. */
+export async function recoverFailedRelease({
+  transact,
+  restore,
+  logger,
+}: {
+  transact: Transact;
+  restore: ReleaseRestore;
+  logger: Logger;
+}): Promise<void> {
+  const failed = await transact(async (tx) => {
+    const builds = moduleBuildsRepository(tx);
+    await builds.lockReleases();
+    return builds.latestActivation();
+  });
+  if (!failed?.activationOrder || !isUnrecovered(failed)) return;
+  const identifiers = { releaseId: failed.releaseId, buildId: failed.id };
+  const refuse = (reason: RecoveryRefusal) => {
+    logger.error({ ...identifiers, reason }, "Release recovery refused");
+    return new ReleaseRecoveryRefused(reason);
+  };
+  const identity = backupIdentity.safeParse({
+    releaseId: failed.releaseId,
+    approvedBuildId: failed.id,
+    buildDigest: failed.buildDigest,
+    baseReleasedBuildId: failed.baseReleasedBuildId,
+    baseBuildDigest: failed.baseBuildDigest,
+  });
+  if (!identity.success) throw refuse("BACKUP_UNVERIFIED");
+
+  logger.info(identifiers, "Release recovery started");
+  const started = performance.now();
+  const outcome = await restore(identity.data, {
+    phase: failed.phase,
+    activationOrder: failed.activationOrder,
+    ...reconciliationOf(failed),
+  });
+  const after = await transact((tx) => moduleBuildsRepository(tx).findApproval(failed.id));
+  if (after?.phase !== "RELEASE_FAILED" || after.activationOrder !== null) {
+    throw refuse(outcome === "RESTORED" ? "RESTORE_UNCONFIRMED" : outcome);
+  }
+  if (outcome === "RESTORED") {
+    const durationMs = Math.round(performance.now() - started);
+    logger.info({ ...identifiers, durationMs }, "Release recovered; live runs its previous build");
+  } else {
+    logger.info(identifiers, "Release already recovered");
+  }
+}
+
+function isUnrecovered(
+  build: ModuleBuild,
+): build is ModuleBuild & { phase: "RELEASE_ACTIVATED" | "RELEASE_FAILED" } {
+  return build.phase === "RELEASE_ACTIVATED" || build.phase === "RELEASE_FAILED";
+}
+
+/** An activation that never recorded its failure was interrupted, by a crash or a lost writer. */
+function reconciliationOf(build: ModuleBuild & { phase: "RELEASE_ACTIVATED" | "RELEASE_FAILED" }) {
+  if (build.phase === "RELEASE_ACTIVATED") {
+    return { failure: "START_INTERRUPTED" as const, failedMigration: null };
+  }
+  const failure = RELEASE_FAILURES.find((known) => known === build.failure) ?? "START_FAILED";
+  const migration = failedMigration.safeParse(build.failedMigration);
+  return { failure, failedMigration: migration.success ? migration.data : null };
+}

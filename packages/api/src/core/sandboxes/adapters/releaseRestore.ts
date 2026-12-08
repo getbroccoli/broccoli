@@ -1,0 +1,219 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import type { FileHandle } from "node:fs/promises";
+
+import type { Db } from "pg-boss";
+import { z } from "zod";
+
+import type { FailedReleaseReconciliation, RestoreOutcome } from "../app";
+import { backupIdentity, type BackupIdentity, failedMigration, RELEASE_FAILURES } from "../domain";
+import { PG_RESTORE, PSQL } from "./postgresTools";
+import { withVerifiedReleaseBackup } from "./releaseBackups";
+
+type RestoreInstallation = {
+  env: NodeJS.ProcessEnv | undefined;
+  dataDir: string;
+  owner: { readonly db: Pick<Db, "executeSql">; readonly lost: AbortSignal };
+};
+
+/**
+ * Replaces live's database with the verified backup and records the failed release, in one
+ * transaction that commits only while the writer session still holds the writer lock.
+ */
+export async function restoreReleaseBackup(
+  { env, dataDir, owner }: RestoreInstallation,
+  identity: BackupIdentity,
+  reconciliation: FailedReleaseReconciliation,
+): Promise<RestoreOutcome> {
+  const variables = restoreVariables(backupIdentity.parse(identity), reconciliation);
+  if (!env) return "RESTORE_FAILED";
+  const { rows } = await owner.db.executeSql("select pg_catalog.pg_backend_pid() as pid");
+  const { pid } = z.strictObject({ pid: z.number().int().positive() }).parse(rows[0]);
+  const restored = await withVerifiedReleaseBackup(
+    dataDir,
+    identity,
+    (_backup, archive) =>
+      runRestore(archive, env, { ...variables, writer_pid: String(pid) }, owner.lost),
+    owner.lost,
+  );
+  if (restored === null) return "BACKUP_UNVERIFIED";
+  return restored ? "RESTORED" : "RESTORE_FAILED";
+}
+
+function restoreVariables(identity: BackupIdentity, expected: FailedReleaseReconciliation) {
+  const reconciliation = z
+    .strictObject({
+      phase: z.enum(["RELEASE_ACTIVATED", "RELEASE_FAILED"]),
+      activationOrder: z.bigint().positive(),
+      failure: z.enum(RELEASE_FAILURES),
+      failedMigration: failedMigration.nullable(),
+    })
+    .parse(expected);
+  return {
+    release_id: identity.releaseId,
+    approved_build_id: identity.approvedBuildId,
+    build_digest: identity.buildDigest,
+    base_released_build_id: identity.baseReleasedBuildId ?? "",
+    base_build_digest: identity.baseBuildDigest,
+    phase: reconciliation.phase,
+    activation_order: reconciliation.activationOrder.toString(),
+    failure: reconciliation.failure,
+    failed_migration: reconciliation.failedMigration
+      ? JSON.stringify(reconciliation.failedMigration)
+      : "",
+  };
+}
+
+/** Pipes the archive's script between the fixed prefix and suffix into one psql transaction. */
+async function runRestore(
+  archive: FileHandle,
+  env: NodeJS.ProcessEnv,
+  variables: Record<string, string>,
+  lost: AbortSignal,
+): Promise<boolean> {
+  const deadline = AbortSignal.any([lost, AbortSignal.timeout(RESTORE_TIMEOUT_MS)]);
+  if (deadline.aborted) return false;
+  const killed = { signal: deadline, killSignal: "SIGKILL" as const };
+  const script = spawn(PG_RESTORE, ["--file=-"], {
+    ...killed,
+    env: { LC_ALL: "C" },
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  const psql = spawn(PSQL, psqlArguments(variables), {
+    ...killed,
+    env,
+    stdio: ["pipe", "ignore", "ignore"],
+  });
+  let failed = false;
+  const fail = () => {
+    failed = true;
+    script.kill("SIGKILL");
+    psql.kill("SIGKILL");
+  };
+  const source = archive.createReadStream({ start: 0, autoClose: false });
+  const streams: NodeJS.EventEmitter[] = [source, script, script.stdout, psql, psql.stdin];
+  for (const stream of streams) stream.on("error", fail);
+  // pg_restore may stop reading before the archive ends; its exit status decides.
+  script.stdin.on("error", () => {});
+  source.pipe(script.stdin);
+  psql.stdin.write(RESTORE_PREFIX);
+  script.stdout.pipe(psql.stdin, { end: false });
+  const scripted = exitOf(script).then((status) => {
+    // Without the suffix the guard row stays, so psql's commit at end of input fails.
+    if (status === 0 && !failed && !deadline.aborted) psql.stdin.end(RECONCILE_FAILED_RELEASE);
+    else fail();
+  });
+  const [status] = await Promise.all([exitOf(psql), scripted]);
+  source.destroy();
+  return status === 0 && !failed && !deadline.aborted;
+}
+
+/** Settles once the child and its pipes close, also after a spawn error or a kill. */
+function exitOf(child: ChildProcess): Promise<number | null> {
+  return new Promise((resolve) => child.once("close", resolve));
+}
+
+function psqlArguments(variables: Record<string, string>) {
+  return [
+    "--no-psqlrc",
+    "--quiet",
+    "--no-password",
+    "--single-transaction",
+    "--set=ON_ERROR_STOP=1",
+    ...Object.entries(variables).map(([name, value]) => `--set=${name}=${value}`),
+    "--file=-",
+  ];
+}
+
+/** Restoring a real-size database can take minutes; a hung restore must not keep live down forever. */
+const RESTORE_TIMEOUT_MS = 15 * 60_000;
+
+// Commit only after the suffix removes the guard row; checks the release row and writer, then
+// drops every schema the failed start may have changed and recreates `public` as PostgreSQL 18 has it.
+const RESTORE_PREFIX = String.raw`
+set client_connection_check_interval = '1s';
+create temporary table restore_guard_key (id int primary key);
+create temporary table restore_guard (
+  id int references pg_temp.restore_guard_key deferrable initially deferred
+);
+insert into pg_temp.restore_guard values (1);
+create temporary table release_restore as select
+  :'release_id'::uuid as release_id,
+  :'approved_build_id'::uuid as approved_build_id,
+  :'build_digest'::text as build_digest,
+  nullif(:'base_released_build_id', '')::uuid as base_released_build_id,
+  :'base_build_digest'::text as base_build_digest,
+  :'phase'::text as phase,
+  :'activation_order'::bigint as activation_order,
+  :'failure'::text as failure,
+  nullif(:'failed_migration', '')::jsonb as failed_migration,
+  :'writer_pid'::int as writer_pid;
+select pg_catalog.pg_advisory_xact_lock(4346447, 5391692);
+do $$
+declare expected record;
+begin
+  select * into strict expected from pg_temp.release_restore;
+  if exists (select 1 from pg_catalog.pg_event_trigger) then
+    raise exception 'An event trigger would run during the restore';
+  end if;
+  if not exists (
+    select 1 from pg_catalog.pg_locks
+    where pid = expected.writer_pid and locktype = 'advisory'
+      and database = (select oid from pg_catalog.pg_database where datname = pg_catalog.current_database())
+      and classid = 4346447 and objid = 4999510 and objsubid = 2
+      and mode = 'ExclusiveLock' and granted
+  ) then
+    raise exception 'The writer session does not hold the writer lock';
+  end if;
+  if not exists (
+    select 1 from public.module_builds
+    where id = expected.approved_build_id and release_id = expected.release_id
+      and phase = expected.phase and activation_order = expected.activation_order
+      and released_at is null
+  ) then
+    raise exception 'The failed release changed before the restore';
+  end if;
+end $$;
+do $$
+declare schema_name name;
+begin
+  for schema_name in
+    select nspname from pg_catalog.pg_namespace
+    where nspname <> 'information_schema' and nspname !~ '^pg_'
+  loop
+    execute pg_catalog.format('drop schema %I cascade', schema_name);
+  end loop;
+end $$;
+create schema public authorization pg_database_owner;
+grant usage on schema public to public;
+comment on schema public is 'standard public schema';
+`;
+
+// The archive's script empties search_path, so everything here is schema-qualified.
+const RECONCILE_FAILED_RELEASE = String.raw`
+do $$
+declare expected record;
+begin
+  select * into strict expected from pg_temp.release_restore;
+  update public.module_builds
+  set phase = 'RELEASE_FAILED', failure = expected.failure,
+    failed_migration = expected.failed_migration
+  where id = expected.approved_build_id and release_id = expected.release_id
+    and build_digest = expected.build_digest
+    and base_released_build_id is not distinct from expected.base_released_build_id
+    and base_build_digest = expected.base_build_digest
+    and phase = 'RELEASE_REQUESTED' and activation_order is null and released_at is null;
+  if not found then
+    raise exception 'The backup does not hold the requested release';
+  end if;
+  delete from pg_temp.restore_guard;
+  if not exists (
+    select 1 from pg_catalog.pg_locks
+    where pid = expected.writer_pid and locktype = 'advisory'
+      and database = (select oid from pg_catalog.pg_database where datname = pg_catalog.current_database())
+      and classid = 4346447 and objid = 4999510 and objsubid = 2
+      and mode = 'ExclusiveLock' and granted
+  ) then
+    raise exception 'The writer session lost the writer lock';
+  end if;
+end $$;
+`;

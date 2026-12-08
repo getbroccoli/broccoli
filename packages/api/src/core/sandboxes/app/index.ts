@@ -25,4 +25,5 @@ export { createBuildApprovals, type BuildApprovals } from "./buildApprovals";
 export type { ReleaseCapability } from "./buildReleasePreflight";
 export { retainReleaseBackups } from "./retainReleaseBackups";
 export { prepareSupervisedBuild } from "./prepareSupervisedBuild";
+export type { FailedReleaseReconciliation, RestoreOutcome } from "./recoverFailedRelease";
 export { canStartReleaseAttempt } from "./buildReleaseReadback";

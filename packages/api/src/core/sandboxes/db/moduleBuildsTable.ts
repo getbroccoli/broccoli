@@ -11,7 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { jsonb } from "@broccoli/sdk/db";
 
-import { STARTING_DATA, type SandboxBuild } from "../domain";
+import { type FailedMigration, STARTING_DATA, type SandboxBuild } from "../domain";
 
 export const ONE_RELEASE_IN_PROGRESS = "module_builds_one_release_in_progress";
 
@@ -43,6 +43,7 @@ export const moduleBuilds = pgTable(
     releaseRequestedAt: timestamp("release_requested_at", { withTimezone: true }),
     phase: text("phase", { enum: RELEASE_PHASES }),
     failure: text("failure"),
+    failedMigration: jsonb("failed_migration").$type<FailedMigration>(),
     activationOrder: bigint("activation_order", { mode: "bigint" }).unique(),
     releasedAt: timestamp("released_at", { withTimezone: true }),
   },
