@@ -8,7 +8,7 @@ const MAX_BROWSER_CONNECTIONS = 64;
 
 export interface SlotIngress {
   /** Opens or closes to match `isReady()`; a `close()` while it reads wins, so a stale read never reopens. */
-  refresh(): Promise<void>;
+  refresh(signal?: AbortSignal): Promise<void>;
   /** Destroys every browser connection now and refuses new ones until a later refresh finds the run ready. */
   close(): void;
   /** Stops listening. */
@@ -32,7 +32,7 @@ export async function startSlotIngress({
   host?: string;
   socketPath: string;
   /** Whether live has the slot's run as ready, read from its database. */
-  isReady: () => Promise<boolean>;
+  isReady: (signal?: AbortSignal) => Promise<boolean>;
   /** Called on a new browser connection and on its data, at most once a minute; must not reject. */
   onActivity?: () => Promise<void>;
   /** Connections beyond it close before reaching the runner; tests pass a small one. */
@@ -70,9 +70,9 @@ export async function startSlotIngress({
   const address = server.address();
   return {
     port: typeof address === "object" && address ? address.port : port,
-    refresh: async () => {
+    refresh: async (signal) => {
       const read = ++generation;
-      const ready = await isReady();
+      const ready = await isReady(signal);
       if (read !== generation) return;
       if (ready) isOpen = true;
       else close();

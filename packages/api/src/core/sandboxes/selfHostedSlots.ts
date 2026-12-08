@@ -36,7 +36,7 @@ export interface SandboxSlots {
   slots: (core: ModuleDependencies) => {
     jobs: JobHandlers;
     events: EventHandlers;
-    listen(): Promise<{ close(): Promise<void> }>;
+    listen(signal?: AbortSignal): Promise<{ close(): Promise<void> }>;
     readouts: SandboxReadoutService;
   };
 }
@@ -117,23 +117,25 @@ export function selfHostedSlots({
     slots: (core) => {
       const sandboxes = sandboxesOf(core);
       const ingresses = new Map<SandboxSlot, SlotIngress>();
+      let startup: AbortSignal | undefined;
       return {
         readouts: readoutsOf(core),
         jobs: slots.length === 0 ? {} : sandboxJobs({ sandboxes, logger: core.logger }),
         events: {
           // Events may arrive late or out of order: ready rereads live's state, and an end wins.
           "sandboxes.run_ready": async ({ slot }) => {
-            await ingresses.get(slot)?.refresh();
+            await ingresses.get(slot)?.refresh(startup);
           },
           "sandboxes.run_claimed": async ({ slot }) => {
-            await ingresses.get(slot)?.refresh();
+            await ingresses.get(slot)?.refresh(startup);
           },
           "sandboxes.run_ended": ({ slot }) => {
             ingresses.get(slot)?.close();
             return Promise.resolve();
           },
         },
-        async listen() {
+        async listen(signal) {
+          startup = signal;
           const live = {
             publicUrl,
             releaseIdentity,
@@ -144,20 +146,30 @@ export function selfHostedSlots({
           };
           const servers: { close(): Promise<void> }[] = [];
           const close = async () => {
-            for (const server of servers) await server.close();
+            ingresses.clear();
+            await Promise.all(servers.map((server) => server.close()));
           };
+          const abort = () => {
+            void close().catch(() => core.logger.error("Sandbox slots failed to close"));
+          };
+          signal?.addEventListener("abort", abort, { once: true });
           try {
             for (const setup of slots) {
-              const server = await listenSlot(core, setup, live);
+              signal?.throwIfAborted();
+              const server = await listenSlot(core, setup, live, signal);
               servers.push(server);
+              signal?.throwIfAborted();
               // Registered before its first read, so a ready event meanwhile still opens it.
               ingresses.set(setup.slot, server.ingress);
-              await server.ingress.refresh();
+              await server.ingress.refresh(signal);
+              signal?.throwIfAborted();
             }
           } catch (error) {
-            // A slot that can't listen stops startup; the slots already listening close with it.
             await close();
             throw error;
+          } finally {
+            startup = undefined;
+            signal?.removeEventListener("abort", abort);
           }
           return { close };
         },
@@ -178,6 +190,7 @@ async function listenSlot(
     sandboxes: SandboxService;
     contacts: Map<SandboxSlot, Date>;
   },
+  signal?: AbortSignal,
 ): Promise<{ ingress: SlotIngress; close(): Promise<void> }> {
   const control = createSlotControlService({
     ...core,
@@ -191,7 +204,7 @@ async function listenSlot(
         : { runUrl, liveUrl: live.publicUrl!, sites: PUBLIC_SUFFIX_SITES },
   });
   const controlServer = await startSlotControl({
-    transport: unixSocketControlTransport(join(slotFolder, "control.sock")),
+    transport: unixSocketControlTransport(join(slotFolder, "control.sock"), signal),
     control,
     slot,
     readSlotCredential: () => readSlotCredential(slotFolder),
@@ -199,25 +212,27 @@ async function listenSlot(
     logger: core.logger,
   });
   const system = PrincipalSecurityContext.system();
-  const ingress = await startSlotIngress({
-    port,
-    socketPath: join(slotFolder, "ingress.sock"),
-    isReady: () => control.isSlotReady(system, slot),
-    onActivity: () =>
-      live.sandboxes.touchSlot(system, slot).catch((error: unknown) => {
-        core.logger.warn({ slot, err: (error as Error).name }, "Sandbox slot activity not noted");
-      }),
-  }).catch(async (error: unknown) => {
-    // The port is taken: the control server already listening closes with it.
-    await controlServer.close();
+  let ingress: SlotIngress | undefined;
+  try {
+    signal?.throwIfAborted();
+    ingress = await startSlotIngress({
+      port,
+      socketPath: join(slotFolder, "ingress.sock"),
+      isReady: (signal) => control.isSlotReady(system, slot, signal),
+      onActivity: () =>
+        live.sandboxes.touchSlot(system, slot).catch((error: unknown) => {
+          core.logger.warn({ slot, err: (error as Error).name }, "Sandbox slot activity not noted");
+        }),
+    });
+    signal?.throwIfAborted();
+  } catch (error) {
+    await Promise.all([ingress?.stop(), controlServer.close()]);
     throw error;
-  });
+  }
+  let closing: Promise<void> | undefined;
   return {
     ingress,
-    close: async () => {
-      await ingress.stop();
-      await controlServer.close();
-    },
+    close: () => (closing ??= ingress.stop().finally(() => controlServer.close())),
   };
 }
 

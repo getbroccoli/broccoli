@@ -13,8 +13,8 @@ import {
 const MIGRATION_RETRY_MS = 1_000;
 
 /**
- * Waits for the database and the migration lock; only a failing or incomplete journal stops start.
- * Returns each journal's count, core's first.
+ * Retries while the database or migration lock is unavailable. Stops on cancellation or a failed
+ * or incomplete journal. Returns each journal's count, core's first.
  */
 export async function migrateBeforeServing(
   database: Database,
@@ -25,11 +25,14 @@ export async function migrateBeforeServing(
   const moduleIds = journals.map(({ moduleId }) => moduleId);
   logger.info({ moduleIds }, "Migrating the database before serving");
   for (;;) {
+    options.signal?.throwIfAborted();
     try {
       const counts = await database.migrate(journals, options);
+      options.signal?.throwIfAborted();
       logger.info("Database migrations applied");
       return counts;
     } catch (error) {
+      options.signal?.throwIfAborted();
       if (error instanceof MigrationFailed) {
         throw error;
       }
@@ -38,7 +41,7 @@ export async function migrateBeforeServing(
         "Migrations could not connect or take their lock; retrying",
       );
     }
-    await delay(MIGRATION_RETRY_MS);
+    await delay(MIGRATION_RETRY_MS, undefined, { signal: options.signal });
   }
 }
 

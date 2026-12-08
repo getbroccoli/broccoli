@@ -3,7 +3,6 @@ import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { PgBoss } from "pg-boss";
 import { expect, inject, onTestFinished } from "vitest";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import { ApplicationError } from "@broccoli/sdk";
@@ -16,6 +15,7 @@ import { createLogger } from "../../src/core/logger";
 import {
   buildDigest,
   configuredCandidateAdmission,
+  sandboxJobs,
   sandboxRuns,
   selfHostedSlots,
   createSandboxService,
@@ -146,7 +146,8 @@ async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext
   });
   const logger = createLogger("silent");
   const databases = testSandboxDatabases(databaseUrl);
-  const jobs = await sandboxJobQueue(databaseUrl);
+  const runner = createJobRunner(databaseUrl, logger);
+  onTestFinished(() => runner.stop());
   let admissionCalls = 0;
   const dependencies = {
     packages: modulePackageCatalog,
@@ -160,7 +161,7 @@ async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext
     },
     orm,
     transact,
-    jobs,
+    jobs: runner.queue,
     databases,
     secretBox: TEST_SECRET_BOX,
     logger,
@@ -170,6 +171,7 @@ async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext
     }),
   };
   const service = createSandboxService(dependencies);
+  await runner.start([sandboxJobs({ sandboxes: service, logger })], { work: false });
   const control = createSlotControlService(dependencies);
   return {
     owner,
@@ -187,22 +189,6 @@ async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext
   };
 }
 
-async function sandboxJobQueue(databaseUrl: string) {
-  // Declare the real queues without workers so the test controls exactly when jobs run.
-  const setup = new PgBoss(databaseUrl);
-  await setup.start();
-  try {
-    await setup.createQueue("sandboxes.prepareRun");
-    await setup.createQueue("sandboxes.endLogin");
-    await setup.createQueue("sandboxes.checkSizes");
-  } finally {
-    await setup.stop();
-  }
-  const runner = createJobRunner(databaseUrl, createLogger("silent"));
-  onTestFinished(() => runner.stop());
-  await runner.start([]);
-  return runner.queue;
-}
 export type SandboxLive = Awaited<ReturnType<typeof sandboxLive>>;
 
 export async function nextSandboxRun(orm: Orm, runId: string) {

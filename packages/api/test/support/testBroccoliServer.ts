@@ -8,7 +8,7 @@ import type { Deployment } from "../../src/core/env";
 import { createFileStorageService } from "../../src/core/files";
 import { createLogger } from "../../src/core/logger";
 import type { SandboxSlots } from "../../src/core/sandboxes";
-import { startServer, type RunningServer } from "../../src/core/server";
+import { startServer, type RunningServer, type StartOptions } from "../../src/core/server";
 import { createModules, type OptionalModule } from "../../src/modules";
 import { createModulePackageLoader, type BuildPackage } from "../../src/modules/modulePackages";
 
@@ -30,6 +30,8 @@ const POLL_INTERVAL_MS = 25;
 export interface TestBroccoliServerOptions {
   port?: number;
   sandboxSlots?: SandboxSlots;
+  supervisedJobs?: StartOptions["supervisedJobs"];
+  slots?: StartOptions["slots"];
   releaseIdentity?: string;
   /** The optional modules this build runs; those of `startServersWith` by default. */
   modules?: readonly OptionalModule[];
@@ -71,6 +73,8 @@ export async function startTestBroccoliServer(
   {
     port = 0,
     sandboxSlots,
+    supervisedJobs,
+    slots,
     releaseIdentity,
     modules = runModules,
     modulePackages = [],
@@ -143,7 +147,11 @@ export async function startTestBroccoliServer(
         },
       });
     },
-    { clock: sandbox?.clock, slots: sandboxSlots && ((core) => sandboxSlots.slots(core)) },
+    {
+      clock: sandbox?.clock,
+      slots: slots ?? (sandboxSlots && ((core) => sandboxSlots.slots(core))),
+      supervisedJobs,
+    },
   );
   // A refused start returns no `stop`, so the folder it made and any staging go now.
   const server = await startup.catch(async (error: unknown) => {

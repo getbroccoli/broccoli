@@ -130,6 +130,13 @@
     "src/integrations/slack": ["src/utils"],
     "src/utils": [],
     "src/core/server": ["src/core/*"],
+    "src/core/serverLifecycle": [
+      "src/core/customFields",
+      "src/core/db",
+      "src/core/graphql",
+      "src/core/jobs",
+      "src/core/readiness"
+    ],
     "src/core/moduleManifest": [
       "src/core/agentAccess",
       "src/core/db",
@@ -173,7 +180,7 @@
     "src/core/sandboxSites": [],
     "src/core/files": [],
     "src/core/records": ["src/core/auth", "src/core/graphql", "src/core/pagination", "src/utils"],
-    "src/core/jobs": ["src/core/logger"],
+    "src/core/jobs": ["src/core/logger", "src/core/sandboxes"],
     "src/core/db": ["src/core/events", "src/core/logger"],
     "src/core/events": ["src/core/logger"],
     "src/core/pagination": [],

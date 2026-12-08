@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { sql } from "drizzle-orm";
 import pg from "pg";
-import { expect, inject, it, onTestFinished } from "vitest";
+import { expect, inject, it, onTestFinished, vi } from "vitest";
 import { createModules, MigrationFailed } from "@broccoli/api";
 import { exampleMigrations, exampleModule } from "@broccoli/module-example";
 import type { Orm } from "@broccoli/sdk/db";
@@ -93,6 +93,57 @@ test("waits for the migration lock before listening and serving the owner", asyn
   const response = await browser.graphql("{ me { email } }");
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ data: { me: { email: TEST_OWNER.email } } });
+});
+
+test("opens HTTP only after supervised jobs gain admission", async ({ databaseUrl, orm }) => {
+  const port = await findFreePort();
+  const holder = new pg.Client({ connectionString: databaseUrl });
+  await holder.connect();
+  using connections = vi.spyOn(pg.Client.prototype, "connect");
+  let startup: Promise<RunningServer>;
+  try {
+    const {
+      rows: [holderSession],
+    } = await holder.query<{ pid: number }>(
+      "select pg_backend_pid() as pid, pg_advisory_lock(0x42524F, 0x52454C)",
+    );
+    startup = startTestBroccoliServer(databaseUrl, { port, supervisedJobs: {} });
+    stopAfterTest(startup);
+    await expect
+      .poll(
+        async () => {
+          const result = await orm.execute<{ waiting: boolean }>(sql`
+        select exists (select from pg_locks
+          where database=(select oid from pg_database where datname=current_database())
+            and locktype='advisory' and classid=0x42524F and objid=0x4C4956
+            and objsubid=2 and granted and ${holderSession!.pid} = any(pg_blocking_pids(pid))) as waiting`);
+          return result.rows[0]!.waiting;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+    await expect(connectToPort(port)).rejects.toMatchObject({ code: "ECONNREFUSED" });
+  } finally {
+    await holder.end();
+  }
+  const server = await startup;
+  const { rows } = await orm.execute<{ pid: number }>(sql`
+    select pid from pg_locks where database=(select oid from pg_database where datname=current_database())
+      and locktype='advisory' and classid=0x42524F and objid=0x4C4956 and objsubid=2 and granted`);
+  expect(rows).toHaveLength(1);
+  const owner = connections.mock.contexts.find(
+    (client) =>
+      client instanceof pg.Client && "processID" in client && client.processID === rows[0]!.pid,
+  );
+  if (!(owner instanceof pg.Client)) throw new Error("Missing lock holder's client");
+  owner.connection.stream.pause();
+  try {
+    expect(
+      await Promise.all([fetchReadiness(server, 2_000), fetchReadiness(server, 2_000)]),
+    ).toEqual([READY, READY]);
+  } finally {
+    owner.connection.stream.resume();
+  }
 });
 
 it("starts listening once the database comes up", async () => {

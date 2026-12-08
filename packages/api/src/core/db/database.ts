@@ -56,6 +56,7 @@ export function connectDatabase(
   return {
     orm: drizzle({ client: pool }),
     migrate: async (journals, options) => {
+      options?.signal?.throwIfAborted();
       migration = new MigrationRun(connection);
       try {
         return await migration.apply(journals, options);
@@ -67,8 +68,11 @@ export function connectDatabase(
       await pool.query(CONNECTION_CHECK_QUERY);
     },
     close: async () => {
-      await migration?.abort();
-      await pool.end();
+      try {
+        await migration?.abort();
+      } finally {
+        await pool.end();
+      }
     },
   };
 }

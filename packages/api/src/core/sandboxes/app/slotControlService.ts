@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import { type Orm, sql, type Transact } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
@@ -68,7 +68,7 @@ export interface SlotControlService {
     credential: string,
   ): Promise<{ state: SandboxRunState } | null>;
   /** True when the slot's live run is ready, so its browser port may open. */
-  isSlotReady(ctx: SecurityContext, slot: SandboxSlot): Promise<boolean>;
+  isSlotReady(ctx: SecurityContext, slot: SandboxSlot, signal?: AbortSignal): Promise<boolean>;
 }
 
 /** A run handed to a runner, with the credential it uses for every later call. */
@@ -280,9 +280,21 @@ export function createSlotControlService({
       return found && { state: found.run.state };
     },
 
-    async isSlotReady(ctx, slot) {
+    async isSlotReady(ctx, slot, signal) {
       ctx.requireSystem();
-      const current = await runs.findSlotRun(slot);
+      signal?.throwIfAborted();
+      const current = signal
+        ? await orm.transaction(
+            async (reader) => {
+              // A locked table must not keep the application pool open after startup cancels.
+              await reader.execute(sql`set local statement_timeout = '2s'`);
+              signal.throwIfAborted();
+              return sandboxRepository(reader).findSlotRun(slot);
+            },
+            { accessMode: "read only" },
+          )
+        : await runs.findSlotRun(slot);
+      signal?.throwIfAborted();
       return (
         current?.state === "READY" &&
         runBuildMatchesImage(current.build, releaseIdentity) &&

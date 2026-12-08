@@ -9,3 +9,4 @@ export type { CapturedMailRepository, MailToCapture } from "./capturedMail";
 export type { SandboxRepository, StoredSandbox, StoredSandboxRun } from "./sandboxRepository";
 export { type ModuleBuild, ONE_RELEASE_IN_PROGRESS } from "./moduleBuildsTable";
 export { moduleBuildsRepository, readReleaseOverview } from "./moduleBuildsRepository";
+export { reconcileReleaseForJobAdmission, type JobAdmissionRelease } from "./jobAdmissionRelease";

@@ -106,3 +106,4 @@ export type {
 } from "./ports";
 export type { ChildExit, ChildLauncher, SlotRunnerOptions } from "./runner";
 export type { ModuleBuild } from "./db";
+export { reconcileReleaseForJobAdmission, type JobAdmissionRelease } from "./db";

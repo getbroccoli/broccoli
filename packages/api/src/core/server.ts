@@ -1,11 +1,8 @@
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { setTimeout as delay } from "node:timers/promises";
 
 import express from "express";
 import type { Logger } from "@broccoli/sdk";
-import type { EventHandlers } from "@broccoli/sdk/events";
-import type { JobHandlers } from "@broccoli/sdk/jobs";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 
 import {
@@ -19,19 +16,18 @@ import {
   MCP_PATH,
 } from "./agentAccess";
 import { authHandler, type DeploymentServer } from "./auth";
-import { CustomFieldDefinitionsRefused } from "./customFields";
-import {
-  connectDatabase,
-  createBeforeCommitBus,
-  type Database,
-  migrateBeforeServing,
-  transactor,
-} from "./db";
+import { connectDatabase, createBeforeCommitBus, migrateBeforeServing, transactor } from "./db";
 import type { Env } from "./env";
 import { createEventBus } from "./events";
 import { type GraphqlApi, startGraphqlApi } from "./graphql";
 import { healthRouter, refuseUntilStarted } from "./health";
-import { createJobRunner, JOB_RUNNER_CONNECTIONS, type ModuleJobs } from "./jobs";
+import {
+  acquireJobOwner,
+  createJobRunner,
+  createSupervisedJobRunner,
+  JOB_RUNNER_CONNECTIONS,
+  type ModuleJobs,
+} from "./jobs";
 import {
   actingAsPlugin,
   createActingAsService,
@@ -43,13 +39,27 @@ import { managedServer } from "./managedSignIn";
 import type { BuiltInModuleManifest, ModulePackageWeb, Modules } from "./moduleManifest";
 import { packageWebRouter } from "./modulePackageWeb";
 import { Readiness } from "./readiness";
-import { recordReleaseStep, SANDBOX_ROLE_CONNECTION_LIMIT, sandboxServer } from "./sandboxes";
+import {
+  type JobAdmissionRelease,
+  recordReleaseStep,
+  SANDBOX_ROLE_CONNECTION_LIMIT,
+  sandboxServer,
+} from "./sandboxes";
 import { readWebShell, webAppRouter } from "./webApp";
 import { createSecretBox, ensureSecret } from "./secrets";
 import type { SecurityResolver } from "./security";
+import {
+  closeServerResources,
+  finishStart,
+  listen,
+  listenOwnedSlots,
+  type RunningServer,
+  type SlotServers,
+  stopOnWriterLoss,
+  stopStartupResources,
+} from "./serverLifecycle";
 
-/** How long to wait before retrying a start step that failed. */
-const RETRY_MS = 1_000;
+export type { RunningServer, SlotServers } from "./serverLifecycle";
 
 export type ServerEnv = Pick<Env, "databaseUrl" | "port" | "webDir" | "deployment" | "dataDir">;
 
@@ -57,27 +67,17 @@ export type ServerEnv = Pick<Env, "databaseUrl" | "port" | "webDir" | "deploymen
 export interface StartOptions {
   /** Now, for checks such as a sandbox ticket's expiry; tests pass their own. */
   clock?: () => Date;
-  /** Live's sandbox slots: their jobs, and the servers that start after listening and stop with it. */
+  /** Live's sandbox slots and their jobs. */
   slots?: (dependencies: ModuleDependencies) => SlotServers;
-}
-
-export interface SlotServers {
-  jobs: JobHandlers;
-  /** Delivered after commit, like the modules' events. */
-  events: EventHandlers;
-  listen(): Promise<{ close(): Promise<void> }>;
-}
-
-export interface RunningServer {
-  url: string;
-  /** Stops accepting requests, the jobs and the database; safe to call more than once. */
-  stop(): Promise<void>;
+  /** A private live composition can select the held writer and its release before serving. */
+  supervisedJobs?: { release?: JobAdmissionRelease };
 }
 
 /**
  * Applies and checks the migrations, then listens; it waits while the database is unreachable or
  * another instance migrates, and rejects with `MigrationFailed` for a failing or incomplete journal.
- * Once listening it loads custom fields and starts the jobs; `/readyz` reports ready after them.
+ * Ordinary startup listens before custom fields and jobs start, and stays unready until they finish.
+ * Supervised startup waits for job admission and the slots before opening HTTP.
  * `createModules` may load module packages first; if it throws, nothing listens.
  */
 // eslint-disable-next-line broccoli/max-lines-per-function -- the composition root: one line per part it starts, in order.
@@ -85,14 +85,19 @@ export async function startServer(
   env: ServerEnv,
   logger: Logger,
   createModules: (dependencies: ModuleDependencies) => Modules | Promise<Modules>,
-  { clock = () => new Date(), slots }: StartOptions = {},
+  { clock = () => new Date(), slots, supervisedJobs }: StartOptions = {},
 ): Promise<RunningServer> {
+  if (supervisedJobs && env.deployment.mode !== "self_hosted") {
+    throw new Error("Supervised jobs require self-hosted live.");
+  }
   // Read first: a web app folder without `index.html` fails startup before anything opens.
   const webShell = env.webDir ? readWebShell(env.webDir) : undefined;
   const authSecret = await ensureSecret(env.dataDir, "auth-secret");
   // A sandbox's encryption key is its sandbox key, which also signs its sign-in tickets.
   const encryptionKey = await ensureSecret(env.dataDir, "encryption-key");
   const secretBox = createSecretBox(encryptionKey);
+  const owner = supervisedJobs && (await acquireJobOwner(env.databaseUrl));
+  const supervised = owner && (await createSupervisedJobRunner(owner, logger));
   // A sandbox's role allows few connections: its job runner's and a migration's come first.
   const database = connectDatabase(
     env.databaseUrl,
@@ -104,13 +109,17 @@ export async function startServer(
   const eventBus = createEventBus(logger);
   const beforeCommit = createBeforeCommitBus();
   const transact = transactor(database.orm, eventBus, beforeCommit);
-  const jobRunner = createJobRunner(env.databaseUrl, logger);
-  const readiness = new Readiness(() => database.checkConnection());
+  const jobRunner = supervised ?? createJobRunner(env.databaseUrl, logger);
+  const readiness = new Readiness(async () => {
+    supervised?.requireHealthy();
+    await database.checkConnection();
+    supervised?.requireHealthy();
+  });
   const app = express();
   app.disable("x-powered-by");
   const httpServer = createServer(app);
   let modules: readonly BuiltInModuleManifest[];
-  let loadCustomFields: () => Promise<void>;
+  let loadCustomFields: Modules["loadCustomFields"];
   let publicProcesses: express.RequestHandler;
   let packageWeb: readonly ModulePackageWeb[];
   let deployment: DeploymentServer;
@@ -146,6 +155,7 @@ export async function startServer(
     if (slotServers) eventBus.subscribe(slotServers.events);
     const releaseStep = migrateBeforeServing(database, migrations, logger, {
       checkLineage: env.deployment.mode === "sandbox",
+      signal: supervised?.lost,
     });
     // A sandbox tells its runner what the step applied; live and self-hosted write nothing.
     await (env.deployment.mode === "sandbox"
@@ -210,9 +220,24 @@ export async function startServer(
       stop,
     );
   } catch (error) {
-    await database.close();
+    await stopStartupResources(database, jobRunner, owner);
     throw error;
   }
+  const jobHandlers = () => [
+    ...modules.flatMap(({ name, jobs }) => (jobs ? [[name, jobs] satisfies ModuleJobs] : [])),
+    ...(slotServers ? [slotServers.jobs] : []),
+  ];
+  let slotListeners: { close(): Promise<void> } | undefined;
+  const stopServing = async () => {
+    try {
+      await slotListeners?.close();
+    } finally {
+      live.close();
+      await closeServerResources(graphql, database, jobRunner, owner);
+    }
+  };
+  const stopped = new AbortController();
+  let finishing = Promise.resolve();
   try {
     app.use(healthRouter(readiness, deployment.initStatus));
     app.use([MCP_PATH, "/api/graphql", "/api/public-processes"], refuseUntilStarted(readiness));
@@ -247,95 +272,51 @@ export async function startServer(
     if (webShell) {
       app.use(webAppRouter(webShell, packageWeb, env.deployment.mode === "sandbox"));
     }
+    if (supervised) {
+      await loadCustomFields(supervised.lost);
+      await supervised.start(jobHandlers(), supervisedJobs?.release);
+      if (slotServers) {
+        const slots = slotServers;
+        slotListeners = await listenOwnedSlots(
+          (signal) => slots.listen(signal),
+          supervised.lost,
+          logger,
+        );
+      }
+      supervised.lost.throwIfAborted();
+    }
     // A sandbox is reached only through its runner, which connects on loopback.
     await listen(httpServer, env.port, env.deployment.mode === "sandbox" ? "127.0.0.1" : undefined);
+    supervised?.lost.throwIfAborted();
+    if (!supervised) {
+      slotListeners = await slotServers?.listen();
+      const handlers = jobHandlers();
+      finishing = finishStart(readiness, logger, stopped.signal, async () => {
+        await loadCustomFields(stopped.signal);
+        stopped.signal.throwIfAborted();
+        await jobRunner.start(handlers);
+      });
+    }
   } catch (error) {
-    await closeAfterFailedStart(graphql, database);
-    throw error;
-  }
-  let slotListeners: { close(): Promise<void> } | undefined;
-  try {
-    slotListeners = await slotServers?.listen();
-  } catch (error) {
-    await closeAfterFailedStart(graphql, database);
+    await stopServing();
     throw error;
   }
 
-  const stopped = new AbortController();
-  const jobHandlers = [
-    ...modules.flatMap(({ name, jobs }) => (jobs ? [[name, jobs] satisfies ModuleJobs] : [])),
-    ...(slotServers ? [slotServers.jobs] : []),
-  ];
-  const finishing = finishStart(readiness, logger, stopped.signal, async () => {
-    await loadCustomFields();
-    await jobRunner.start(jobHandlers);
-  });
   let stopping: Promise<void> | undefined;
-
   function stop() {
     stopping ??= (async () => {
       stopped.abort();
-      await slotListeners?.close();
-      live.close();
-      // Drains in-flight requests, then closes the HTTP server.
-      await graphql.stop();
-      await jobRunner.stop();
-      await database.close();
+      await stopServing();
       await finishing;
     })();
     return stopping;
   }
-
-  return { url: `http://localhost:${(httpServer.address() as AddressInfo).port}`, stop };
-}
-
-/** Stops what startup opened; the pool closes even when Apollo fails to stop. */
-async function closeAfterFailedStart(graphql: GraphqlApi, database: Database): Promise<void> {
-  try {
-    await graphql.stop();
-  } finally {
-    await database.close();
+  if (supervised) {
+    readiness.markStarted();
+    stopOnWriterLoss(supervised.lost, stopped.signal, stop, readiness, logger);
   }
-}
-
-/**
- * Loads custom fields and starts the jobs, which need the migrated database, retrying until they
- * succeed; ready after both. Custom fields that would lose data stop the start for good: retrying cannot help.
- */
-async function finishStart(
-  readiness: Readiness,
-  logger: Logger,
-  stopped: AbortSignal,
-  steps: () => Promise<void>,
-): Promise<void> {
-  while (!stopped.aborted) {
-    try {
-      await steps();
-      readiness.markStarted();
-      return;
-    } catch (error) {
-      if (stopped.aborted) return;
-      readiness.markFailed();
-      if (error instanceof CustomFieldDefinitionsRefused) {
-        const { moduleId, fieldId } = error;
-        logger.error(
-          { err: error, moduleId, fieldId },
-          "Custom fields refused; not ready, not retrying",
-        );
-        return;
-      }
-      logger.error({ err: error }, "Start failed; not ready, retrying");
-    }
-    await delay(RETRY_MS, undefined, { signal: stopped }).catch(() => {});
-  }
-}
-
-function listen(server: Server, port: number, host?: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, host, () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
+  return {
+    url: `http://localhost:${(httpServer.address() as AddressInfo).port}`,
+    stop,
+  };
 }

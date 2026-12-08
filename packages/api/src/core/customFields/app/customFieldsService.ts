@@ -39,7 +39,7 @@ export interface CustomFields {
    * serves the active ones; refuses a change that would lose data with
    * `CustomFieldDefinitionsRefused`, storing nothing and serving none.
    */
-  load: () => Promise<void>;
+  load: (signal?: AbortSignal) => Promise<void>;
   /** The ids of the record type's active sensitive fields, which "*" in a grant never reaches. */
   sensitiveFieldIds: (recordType: RecordType) => string[];
   /** Every declared field as module grants may name it, for assembling the permission profiles. */
@@ -146,10 +146,12 @@ export function createCustomFields({
       : new Map<string, CustomFieldValues>();
   };
   return {
-    load: async () => {
+    load: async (signal) => {
+      signal?.throwIfAborted();
       const stored = await transact(async (tx) => {
         const definitions = customFieldDefinitionRepository(tx);
         await definitions.lock();
+        signal?.throwIfAborted();
         const before = await definitions.findAll();
         // First, so a field a process uses is not refused with advice to make it inactive.
         checkFieldsInUse({
@@ -164,7 +166,9 @@ export function createCustomFields({
           moduleIds: modules.map(({ id }) => id),
           fieldsWithValues: await sensitiveFieldsWithValues(tx, recordTypes, before, declared),
         });
+        signal?.throwIfAborted();
         await definitions.save(declared);
+        signal?.throwIfAborted();
         return before;
       });
       known = [
