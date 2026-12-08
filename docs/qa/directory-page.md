@@ -6,8 +6,9 @@ A manual check of the People page against a development stack.
 
 1. Start the stack and create the owner as in [QA setup](setup.md).
 2. Setup always leaves people behind. For the empty state "No people yet", delete them with `docker compose exec postgres psql -U broccoli -c 'DELETE FROM employees'`.
-3. Add about 60 employees, leaving some without a job title or start date.
+3. Add about 60 employees, including Ana, Ben and Carl, leaving some without a job title or start date.
 4. Add two departments in Settings › Departments, give a few people one on their panels, and give one of them a manager.
+5. Add a custom profile HR in Settings › Permissions with Everyone › View on People. Invite Ana and Ben and copy their links, join as Ana in a private window, leave Ben pending and Carl without an invite.
 
 ## List and paging
 
@@ -39,6 +40,18 @@ As an admin with at least three people (outside the demo):
 - [ ] Ticking two people shows "Set manager" beside "Invite"; picking a person sets both, toasts "Set … as manager of 2 people", clears the selection, and each panel shows the manager and a "You set manager to …" history line.
 - [ ] Choosing "None" removes their manager.
 - [ ] Ticking someone and picking a person who reports to them toasts "That person reports to someone you selected, so they can’t be their manager." and changes nothing.
+
+## Give permissions
+
+As an admin holding `MANAGE_PERMISSIONS`, with Ana joined, Ben invited and Carl without an invite:
+
+- [ ] Ticking Ana and Ben shows "Give permissions" beside "Set manager"; it opens "Permissions" with Employee ticked and fixed, then Admin and HR with its description, and "Apply" is disabled until a profile is ticked.
+- [ ] Ticking HR and Apply toasts "Permissions given to 2 people.", clears the selection, lists HR on Ana's Permissions with "changed permissions Employee → Employee, HR" in her History, and writes the same change to Ben's open invite.
+- [ ] Ben opens the invite link he already had and joins: his Permissions reads Employee, HR, and HR's Who has it lists him with "Given by you on <today>".
+- [ ] Giving HR to Ana and Ben again toasts "Permissions given to nobody. 2 people already had them." and changes nothing.
+- [ ] Ticking the workspace owner and Carl and giving HR toasts "Permissions given to nobody. The owner keeps their own: <owner>. Not invited yet: Carl." and changes neither.
+- [ ] Signed in as Ana, People has no checkboxes and so no Give permissions; the same holds while the admin acts as Ana.
+- [ ] At phone width the bulk bar wraps with Give permissions reachable, and its popover fits the screen.
 
 ## Change terms
 
