@@ -44,7 +44,7 @@ export function OrgChartCard({ data }: Props) {
         <button
           type="button"
           aria-label={t("people.orgChart.card.focus", { name })}
-          className="nodrag nopan absolute inset-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 focus-visible:ring-2 focus-visible:ring-ring"
+          className="nodrag absolute inset-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 focus-visible:ring-2 focus-visible:ring-ring"
           onClick={onFocus}
         />
         <div className="flex min-w-0 items-center gap-1.5">
