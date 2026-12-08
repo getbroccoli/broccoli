@@ -11,6 +11,13 @@ export type OrgTree = {
   people: Map<string, OrgPerson>;
   rootIds: string[];
   childIds: Map<string, string[]>;
+  managerIds: Map<string, string | null>;
+};
+
+/** The chart's chosen view: the focused person, or none, and the branches the user opened. */
+export type ChartView = {
+  focusId: string | null;
+  openIds: Set<string>;
 };
 
 /**
@@ -44,6 +51,61 @@ export function visibleIds(tree: OrgTree, openIds: ReadonlySet<string>): string[
   const shown: string[] = [];
   appendVisible(tree, openIds, tree.rootIds, shown);
   return shown;
+}
+
+/** The focused person's managers, from the root down; empty for a root or someone not in the tree. */
+export function managerLine(tree: OrgTree, id: string): string[] {
+  const line: string[] = [];
+  const seen = new Set<string>();
+  let current = tree.managerIds.get(id) ?? null;
+  while (current !== null && tree.people.has(current) && !seen.has(current)) {
+    seen.add(current);
+    line.push(current);
+    current = tree.managerIds.get(current) ?? null;
+  }
+  return line.reverse();
+}
+
+/**
+ * The people shown for a focus: the line down to the focused person, then their own open branches.
+ * A person not in the tree has no focus, so the opening view shows instead.
+ */
+export function shownIds(
+  tree: OrgTree,
+  focusId: string | null,
+  openIds: ReadonlySet<string>,
+): string[] {
+  if (focusId === null || !tree.people.has(focusId)) {
+    return visibleIds(tree, openIds);
+  }
+  const shown = managerLine(tree, focusId);
+  appendVisible(tree, openIds, [focusId], shown);
+  return shown;
+}
+
+/**
+ * The managers of a branch: everyone at or below the person who has direct reports. Without a
+ * focus the branch is the whole chart.
+ */
+export function branchManagerIds(tree: OrgTree, focusId: string | null): Set<string> {
+  const branchIds = focusId === null || !tree.people.has(focusId) ? tree.rootIds : [focusId];
+  const managerIds = new Set<string>();
+  appendBranchManagers(tree, branchIds, managerIds);
+  return managerIds;
+}
+
+/** The view a person's focus opens: the person, with their own team one level open. */
+export function focusOn(id: string): ChartView {
+  return { focusId: id, openIds: new Set([id]) };
+}
+
+/** The view after a chip press: a chip on the line focuses that manager, any other chip toggles it. */
+export function pressChip(tree: OrgTree, view: ChartView, id: string): ChartView {
+  const line = view.focusId === null ? [] : managerLine(tree, view.focusId);
+  if (line.includes(id)) {
+    return focusOn(id);
+  }
+  return { focusId: view.focusId, openIds: toggleOpen(view.openIds, id) };
 }
 
 /** Keeps the first person for each id, so a repeated record never counts twice. */
@@ -116,7 +178,7 @@ function treeFrom(people: Map<string, OrgPerson>, managerIds: Map<string, string
     reports.push(id);
     childIds.set(managerId, reports);
   }
-  return { people, rootIds, childIds };
+  return { people, rootIds, childIds, managerIds };
 }
 
 function comparePeople(a: OrgPerson, b: OrgPerson): number {
@@ -138,5 +200,19 @@ function appendVisible(
     if (openIds.has(id)) {
       appendVisible(tree, openIds, tree.childIds.get(id) ?? [], shown);
     }
+  }
+}
+
+function appendBranchManagers(
+  tree: OrgTree,
+  ids: readonly string[],
+  managerIds: Set<string>,
+): void {
+  for (const id of ids) {
+    const reports = tree.childIds.get(id) ?? [];
+    if (reports.length > 0) {
+      managerIds.add(id);
+    }
+    appendBranchManagers(tree, reports, managerIds);
   }
 }
