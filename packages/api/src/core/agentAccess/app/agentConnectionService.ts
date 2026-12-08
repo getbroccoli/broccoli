@@ -5,10 +5,11 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import {
   agentConnectionRepository,
+  agentTokenRepository,
   type StoredAgentConnection,
   type StoredEndedAgentConnection,
 } from "../db";
-import type { AgentConnectionEnding } from "../domain";
+import { AGENT_TOKEN_CLIENT_ID, type AgentConnectionEnding, scopesOfAccess } from "../domain";
 import { agentUserOf } from "./agentUserOf";
 
 /** A connection unused this long ends. */
@@ -25,7 +26,7 @@ export interface AgentConnectionService {
   /**
    * The person an agent's call acts for, their connection of this client and the scopes they allow
    * it now, noting the use; null when the connection has ended or is not `connectionId`, or ending
-   * it now when it went unused for 30 days.
+   * it now when it went unused for 30 days. A token client's `connectionId` names a token.
    */
   useAgentConnection: (
     ctx: SecurityContext,
@@ -33,7 +34,7 @@ export interface AgentConnectionService {
   ) => Promise<{ id: string; email: string; connectionId: string; scopes: string[] } | null>;
   /**
    * In the caller's transaction, locks the person so no connection of theirs ends before it
-   * commits; the connection's scopes when it is still their connection of this client, else null.
+   * commits; the scopes the connection or token still allows, else null.
    */
   holdConnection: (
     ctx: SecurityContext,
@@ -54,6 +55,11 @@ export interface AgentConnectionService {
   detachExpiredSessions: (ctx: SecurityContext) => Promise<void>;
   /** The caller's own connection; null without one, or for a caller who is no user. */
   readMyAgentConnection: (ctx: SecurityContext) => Promise<StoredAgentConnection | null>;
+  /**
+   * The connection the caller's call acts through, of either kind, and its client; null without a
+   * user or a connection, or when that connection has ended.
+   */
+  readConnectionOfCall: (ctx: SecurityContext) => Promise<{ id: string; clientId: string } | null>;
   /** Ends the caller's own connection, so its next call is refused; null when none was connected. */
   disconnectMyAgent: (ctx: SecurityContext) => Promise<StoredEndedAgentConnection | null>;
   /** The caller's most recently ended connection; null without one, or for a caller who is no user. */
@@ -97,6 +103,9 @@ export function createAgentConnectionService({
     },
     async useAgentConnection(ctx, { userId, clientId, connectionId }) {
       ctx.requireSystem();
+      if (clientId === AGENT_TOKEN_CLIENT_ID) {
+        return connectionOfToken(orm, userId, connectionId);
+      }
       const connections = agentConnectionRepository(orm);
       const connection = await connections.findConnectionOf(userId, clientId);
       if (!connection || (connectionId !== undefined && connection.id !== connectionId)) {
@@ -119,6 +128,10 @@ export function createAgentConnectionService({
       ctx.requireSystem();
       const connections = agentConnectionRepository(tx);
       await connections.lockPerson(userId);
+      if (clientId === AGENT_TOKEN_CLIENT_ID) {
+        const token = await agentTokenRepository(tx).findLiveById(userId, connectionId, new Date());
+        return token ? { scopes: scopesOfAccess(token.access) } : null;
+      }
       const connection = await connections.findConnectionOf(userId, clientId);
       return connection?.id === connectionId ? { scopes: connection.scopes } : null;
     },
@@ -137,6 +150,25 @@ export function createAgentConnectionService({
     async readMyAgentConnection(ctx) {
       const userId = agentUserOf(ctx);
       return userId ? agentConnectionRepository(orm).findConnection(userId) : null;
+    },
+    async readConnectionOfCall(ctx) {
+      const userId = agentUserOf(ctx);
+      const callConnection = ctx.agentConnection;
+      if (!userId || !callConnection) {
+        return null;
+      }
+      const token = await agentTokenRepository(orm).findLiveById(
+        userId,
+        callConnection.id,
+        new Date(),
+      );
+      if (token) {
+        return { id: token.id, clientId: AGENT_TOKEN_CLIENT_ID };
+      }
+      const connection = await agentConnectionRepository(orm).findConnection(userId);
+      return connection?.id === callConnection.id
+        ? { id: connection.id, clientId: connection.clientId }
+        : null;
     },
     async disconnectMyAgent(ctx) {
       if (!ctx.user) {
@@ -161,23 +193,53 @@ export function createAgentConnectionService({
   };
 }
 
+/** The live token `connectionId` of the person, as the connection a token's call makes. */
+async function connectionOfToken(
+  orm: Orm,
+  userId: string,
+  connectionId: string | undefined,
+): Promise<{ id: string; email: string; connectionId: string; scopes: string[] } | null> {
+  if (!connectionId) {
+    return null;
+  }
+  const now = new Date();
+  const tokens = agentTokenRepository(orm);
+  const token = await tokens.findLiveById(userId, connectionId, now);
+  if (!token) {
+    return null;
+  }
+  await tokens.touchLastUse(token.id, now);
+  return {
+    id: userId,
+    email: token.email,
+    connectionId: token.id,
+    scopes: scopesOfAccess(token.access),
+  };
+}
+
 /** Ends every connection of the person, for `reason`, and returns them. */
 async function endAllConnections(
   { transact, logger }: { transact: Transact; logger: Logger },
   { userId, reason }: { userId: string; reason: AgentConnectionEnding },
 ): Promise<StoredEndedAgentConnection[]> {
-  const ended = await transact(async (tx) => {
+  const { ended, revokedTokenIds } = await transact(async (tx) => {
     const connections = agentConnectionRepository(tx);
     await connections.lockPerson(userId);
     const ended = await connections.endConnections(userId, null, { reason, endedAt: new Date() });
-    if (ended.length > 0) tx.publish("agentAccess.connection_changed", { userId });
-    return ended;
+    const revokedTokenIds = await agentTokenRepository(tx).revokeAllLive(userId, new Date());
+    if (ended.length > 0 || revokedTokenIds.length > 0) {
+      tx.publish("agentAccess.connection_changed", { userId });
+    }
+    return { ended, revokedTokenIds };
   });
   if (ended.length > 0) {
     logger.info(
       { userId, endedConnectionIds: ended.map(({ id }) => id), reason },
       "Agent connections ended",
     );
+  }
+  if (revokedTokenIds.length > 0) {
+    logger.info({ userId, agentTokenIds: revokedTokenIds, reason }, "Agent tokens revoked");
   }
   return ended;
 }

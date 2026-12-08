@@ -143,6 +143,7 @@ export async function startServer(
       manifests,
       setupDemo,
       addApprovedPeople,
+      agentTokens,
       employeeDirectory,
       findSandboxSampleUserId,
       profiles,
@@ -211,7 +212,13 @@ export async function startServer(
     resolveSecurity = (headers) => resolveSecurityContext(auth, database.orm, people, headers);
     live = createLiveNudges(resolveSecurity);
     eventBus.subscribe(live.events);
-    resolveAgentSecurity = agentSecurityResolver(auth, database.orm, permissions, agentConnections);
+    resolveAgentSecurity = agentSecurityResolver(
+      auth,
+      database.orm,
+      permissions,
+      agentConnections,
+      agentTokens,
+    );
     graphql = await startGraphqlApi(
       modules,
       httpServer,

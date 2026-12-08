@@ -23,4 +23,18 @@ export default defineConfig(
       "max-lines": ["error", { max: 350, skipBlankLines: true, skipComments: true }],
     },
   },
+  // The composition roots: one line per service they start and module they wire.
+  {
+    files: ["src/core/server.ts", "src/modules/index.ts"],
+    rules: {
+      "max-lines": ["error", { max: 350, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  // A service's contract tests grow one behaviour per test, in the service's own file.
+  {
+    files: ["src/core/agentAccess/app/*.int.test.ts"],
+    rules: {
+      "max-lines": ["error", { max: 350, skipBlankLines: true, skipComments: true }],
+    },
+  },
 );

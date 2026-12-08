@@ -146,6 +146,7 @@ function answerWithTools({
           tool: tool.name,
           outcome: "refused_by_broccoli",
           resultCount: null,
+          agentTokenId: null,
         });
       }
       return send(message, options);
@@ -232,6 +233,7 @@ function asAgent(
         tool: tool.name,
         outcome: "refused_by_broccoli",
         resultCount: null,
+        agentTokenId: null,
       });
       // Asking for write alone would drop read from the tokens the agent gets next.
       const scope = tool.scope === "broccoli:write" ? "broccoli:read broccoli:write" : tool.scope;

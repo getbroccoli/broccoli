@@ -6,12 +6,23 @@ import type { Orm } from "@broccoli/sdk/db";
 import { type Auth, type AuthSource } from "../../auth";
 import { type Permissions, resolveUserSecurity } from "../../instance";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
-import type { AgentConnectionService } from "../app";
-import { agentResourceOf } from "../domain";
+import type { AgentConnectionService, AgentTokenService } from "../app";
+import {
+  AGENT_TOKEN_CLIENT_ID,
+  agentResourceOf,
+  isAgentTokenSecret,
+  scopesOfAccess,
+} from "../domain";
 
-/** Who an agent's call acts as, which agent it is and what it was allowed; or why it was refused. */
+/** Who an agent's call acts as, which agent it is, what it was allowed and the areas it reaches. */
 export type AgentSecurity =
-  | { security: SecurityContext; clientId: string; scopes: ReadonlySet<string> }
+  | {
+      security: SecurityContext;
+      clientId: string;
+      scopes: ReadonlySet<string>;
+      /** The token's areas; null for an OAuth connection, which reaches every area. */
+      reach: ReadonlySet<string> | null;
+    }
   | { refusal: AgentRefusal };
 
 /** Why an agent's call was refused before it ran. */
@@ -47,13 +58,21 @@ export function agentSecurityResolver(
   orm: Orm,
   permissions: Permissions,
   connections: Pick<AgentConnectionService, "useAgentConnection">,
+  tokens: Pick<AgentTokenService, "useToken">,
 ): AgentSecurityResolver {
-  const resolver = { orm, permissions, connections };
+  const resolver = { orm, permissions, connections, tokens };
   return {
     async ofToken(headers, origin) {
       const token = bearerTokenOf(headers);
+      if (!token) {
+        return { refusal: "NO_TOKEN" };
+      }
+      // A token is checked here, before any OAuth lookup, so it works with no provider at all.
+      if (isAgentTokenSecret(token)) {
+        return asToken(resolver, token);
+      }
       const auth = await authSource.current();
-      if (!token || !auth) {
+      if (!auth) {
         return { refusal: "NO_TOKEN" };
       }
       const claims = await activeClaimsOf(await auth.$context, token);
@@ -115,7 +134,41 @@ async function asPerson(
   if (!security) {
     return { refusal: "DEMO_ENDED" };
   }
-  return { security, clientId: connection.clientId, scopes };
+  return { security, clientId: connection.clientId, scopes, reach: null };
+}
+
+/** The person a live token acts for, checked afresh: its scopes and the areas it reaches. */
+async function asToken(
+  {
+    orm,
+    permissions,
+    tokens,
+  }: {
+    orm: Orm;
+    permissions: Permissions;
+    tokens: Pick<AgentTokenService, "useToken">;
+  },
+  secret: string,
+): Promise<AgentSecurity> {
+  const used = await tokens.useToken(PrincipalSecurityContext.system(), { secret });
+  if (!used) {
+    return { refusal: "INVALID_TOKEN" };
+  }
+  const scopes = new Set(scopesOfAccess(used.access));
+  const security = await resolveUserSecurity(orm, permissions, {
+    id: used.userId,
+    email: used.email,
+    agentConnection: { id: used.tokenId, scopes },
+  });
+  if (!security) {
+    return { refusal: "DEMO_ENDED" };
+  }
+  return {
+    security,
+    clientId: AGENT_TOKEN_CLIENT_ID,
+    scopes,
+    reach: new Set(used.modules),
+  };
 }
 
 function bearerTokenOf(headers: IncomingHttpHeaders): string | null {

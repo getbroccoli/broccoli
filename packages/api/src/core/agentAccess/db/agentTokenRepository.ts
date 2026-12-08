@@ -33,6 +33,8 @@ export interface AgentTokenRepository {
   ): Promise<KeysetRow<StoredAgentToken, AgentTokenSortValues>[]>;
   /** The token a secret's hash names, its person's email and whether it still lives. */
   findBySecretHash(secretHash: string): Promise<AgentTokenOfSecret | null>;
+  /** The person's token `id` with the email and access of a call it makes, when live at `now`. */
+  findLiveById(userId: string, id: string, now: Date): Promise<AgentTokenInUse | null>;
   /** Notes that the token was used at `now`. */
   touchLastUse(tokenId: string, now: Date): Promise<void>;
 }
@@ -66,6 +68,13 @@ export interface AgentTokenOfSecret {
   access: AgentTokenAccess;
   expiresAt: Date;
   revokedAt: Date | null;
+}
+
+/** A live token as a call it makes reads it: its id, its person's email and what it may do. */
+export interface AgentTokenInUse {
+  id: string;
+  email: string;
+  access: AgentTokenAccess;
 }
 
 /** A token's sort values in a cursor: its creation time, then its id. */
@@ -138,6 +147,27 @@ export function agentTokenRepository(db: Orm | Tx): AgentTokenRepository {
         .innerJoin(user, eq(user.id, agentTokens.userId))
         .where(eq(agentTokens.secretHash, secretHash));
       return row ?? null;
+    },
+    async findLiveById(userId, id, now) {
+      const [row] = await orm()
+        .select({
+          id: agentTokens.id,
+          email: user.email,
+          access: agentTokens.access,
+          expiresAt: agentTokens.expiresAt,
+        })
+        .from(agentTokens)
+        .innerJoin(user, eq(user.id, agentTokens.userId))
+        .where(
+          and(
+            eq(agentTokens.id, id),
+            eq(agentTokens.userId, userId),
+            isNull(agentTokens.revokedAt),
+          ),
+        );
+      return row && row.expiresAt > now
+        ? { id: row.id, email: row.email, access: row.access }
+        : null;
     },
     async touchLastUse(tokenId, now) {
       await orm().update(agentTokens).set({ lastUsedAt: now }).where(eq(agentTokens.id, tokenId));

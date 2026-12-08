@@ -5,6 +5,7 @@ import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
 import { createAiSettingsService } from "../core/instance";
+import { createAgentTokenService } from "../core/agentAccess";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
@@ -149,6 +150,13 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
   const [resets, demoParts] = [partsOf("reset"), partsOf("demo")];
+  // The areas a token reaches follow the modules that contribute agent tools.
+  const agentTokens = createAgentTokenService({
+    orm: core.orm,
+    transact: core.transact,
+    logger: core.logger,
+    areas: [],
+  });
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
@@ -306,6 +314,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
+    agentTokens,
     employeeDirectory: employeeDirectory(core.orm),
     findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
     profiles,

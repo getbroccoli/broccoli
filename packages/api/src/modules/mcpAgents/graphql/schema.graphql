@@ -39,6 +39,8 @@ type AgentActivity {
   id: ID!
   "The name the agent gave itself; null when it gave none."
   clientName: String
+  "The token the call used, named so it stays after a revoke; null for a connected agent."
+  tokenName: String
   "The tool's name, such as who_am_i."
   tool: String!
   outcome: AgentActivityOutcome!

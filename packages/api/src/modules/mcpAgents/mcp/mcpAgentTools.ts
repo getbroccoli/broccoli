@@ -149,7 +149,7 @@ async function resultOf<T extends object>(
 ) {
   const userId = ctx.user?.userId;
   const record = (outcome: AgentActivityOutcome, resultCount: number | null = null) =>
-    activity.recordCall(ctx, { clientId, tool, outcome, resultCount });
+    activity.recordCall(ctx, { clientId, tool, outcome, resultCount, agentTokenId: null });
   try {
     const value = await answer();
     await record("answered_by_broccoli", countOf ? countOf(value) : null);
