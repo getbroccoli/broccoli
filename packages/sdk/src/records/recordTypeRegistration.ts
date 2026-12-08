@@ -88,6 +88,17 @@ export interface RecordProcessCapabilities {
     id: string,
     fields?: readonly string[],
   ): Promise<Record<string, string | null> | null>;
+  /** The person-list fields a notify step may name, such as a project's "members"; none when absent. */
+  employeeListFields?: readonly string[];
+  /**
+   * The record's person-list fields as they are now, by field, each an array of employee ids, empty
+   * when nobody; null when the record is gone. Given `fields`, it may leave out the others.
+   */
+  readEmployeeLists?(
+    tx: Tx,
+    id: string,
+    fields?: readonly string[],
+  ): Promise<Record<string, readonly string[]> | null>;
 }
 
 interface ScopedReading {
