@@ -19,7 +19,7 @@ interface ChildSupervision {
   run: ClaimedRun;
   releaseIdentity?: string;
   serving: { ready: boolean };
-  /** Lets browsers in, once live has the run as ready. */
+  /** Lets browsers in; live's slot port keeps them out until it has the run as ready. */
   openIngress: () => void;
   /** What the child wrote of its release step, sent with the ready report. */
   releaseStep: () => Promise<ReportedMigrations>;

@@ -139,6 +139,29 @@ test("forwards the shell asset bytes and the unselected package's 404 through in
   });
 });
 
+test("serves through ingress as soon as live has the run ready, before the runner hears back", async ({
+  prepared,
+  live,
+}) => {
+  const slot = await runnerSlot(live);
+  const answered = Promise.withResolvers<void>();
+  const control: ControlTransport = {
+    ...slot.control,
+    send: async (request) => {
+      const response = await slot.control.send(request);
+      if (request.path === "/v1/run/state") await answered.promise;
+      return response;
+    },
+  };
+  await slot.start({ control });
+  onTestFinished(() => answered.resolve());
+  await waitForRun(live, prepared.runId, "READY");
+
+  const response = await ingressResponse(slot.ingress, "/readyz");
+
+  expect(response.status).toBe(200);
+});
+
 test("ending a run closes open ingress and retires the runner without signalling its child or touching its folder", async ({
   prepared,
   live,
