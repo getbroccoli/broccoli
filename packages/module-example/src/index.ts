@@ -15,6 +15,7 @@ import {
   ITEM_RECORD_TYPE,
   itemsProcess,
   exampleReset,
+  exampleDemo,
   itemActions,
   itemPage,
   itemUpdated,
@@ -63,6 +64,7 @@ export const exampleModule = defineModule({
     permissions: EXAMPLE_PERMISSIONS,
     options: EXAMPLE_OPTIONS,
     parts: {
+      demo: exampleDemo,
       reset: exampleReset(records),
       agentTools: attachFileAgentTools(records),
     },
