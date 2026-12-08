@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Orm, Tx } from "@broccoli/sdk/db";
 
 import { type ModuleBuild, moduleBuildsRepository } from "../../src/core/sandboxes/db";
+import { buildDigest } from "../../src/core/sandboxes/domain";
 import { buildApproval, testedBuild } from "./buildApproval";
 import { OWNER } from "./testSecurityContext";
 
@@ -23,15 +24,19 @@ export function seedBuildApproval(
   });
 }
 
-/** A release of a new approval on top of `previous`, adding `packages` to its build. */
-export function seedRequestedRelease(orm: Orm, previous: ModuleBuild, packages: readonly string[]) {
-  return seedBuildApproval(orm, [...previous.build.packages, ...packages], {
+/** A release of a new approval on top of `previous`, or of the image's built-in build, adding `packages`. */
+export function seedRequestedRelease(
+  orm: Orm,
+  previous: ModuleBuild | null,
+  packages: readonly string[],
+) {
+  return seedBuildApproval(orm, [...(previous?.build.packages ?? []), ...packages], {
     releaseId: randomUUID(),
     phase: "RELEASE_REQUESTED",
     releaseRequestedBy: OWNER.user!.userId,
     releaseRequestedAt: new Date("2026-01-03T00:00:00Z"),
-    baseReleasedBuildId: previous.id,
-    baseBuildDigest: previous.buildDigest,
+    baseReleasedBuildId: previous?.id ?? null,
+    baseBuildDigest: previous?.buildDigest ?? buildDigest({ ...testLiveImage, packages: [] }),
   });
 }
 

@@ -287,15 +287,12 @@ export {
   seedRequestedRelease,
   testLiveImage,
 } from "./sandboxBuildApproval";
+export { holdTableLock, liveState, pgDump, snapshot, tableExists } from "./liveDatabaseState";
 export {
-  columnDefaults,
-  holdTableLock,
-  liveState,
-  pgDump,
-  restoreSessions,
-  snapshot,
-  tableExists,
-} from "./liveDatabaseState";
+  addFailedStartResidue,
+  liveWithRequestedRelease,
+  RESTORE_FAILED_MIGRATION,
+} from "./releaseRestoreFixture";
 export { sandboxRows } from "./sandboxRows";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";

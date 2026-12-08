@@ -83,20 +83,3 @@ export function pgDump(databaseUrl: string, fd: number) {
     );
   });
 }
-
-/** Column defaults and generated expressions of a table, as PostgreSQL prints them. */
-export async function columnDefaults(orm: Orm, table: string) {
-  const { rows } = await orm.execute(sql`
-    select pg_catalog.pg_get_expr(adbin, adrelid) as expression from pg_catalog.pg_attrdef
-    where adrelid = pg_catalog.to_regclass(${table}) order by adnum`);
-  return rows;
-}
-
-/** The psql restore sessions on this database, or only those waiting for a lock. */
-export async function restoreSessions(orm: Orm, waitingOnLock = false) {
-  const { rows } = await orm.execute(sql`
-    select 1 from pg_catalog.pg_stat_activity
-    where datname = pg_catalog.current_database() and application_name = 'psql'
-      and (not ${waitingOnLock} or wait_event_type = 'Lock')`);
-  return rows.length;
-}

@@ -8,3 +8,4 @@ export { createProcessPrepareLauncher } from "./processPrepareLauncher";
 export { unixSocketReadoutTransport } from "./unixSocketReadoutTransport";
 export { loadPackagedReleaseIdentity } from "./packagedRelease";
 export { stockReleaseBackup } from "./stockReleasePreflight";
+export { createReleaseBackups } from "./releaseBackups";
