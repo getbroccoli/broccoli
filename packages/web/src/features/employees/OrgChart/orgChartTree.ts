@@ -130,6 +130,18 @@ export function branchManagerIds(tree: OrgTree, focusId: string | null): Set<str
   return managerIds;
 }
 
+/** Whether every person with direct reports is open in both sets or in neither. */
+export function sameTeamsOpen(
+  tree: OrgTree,
+  openIds: ReadonlySet<string>,
+  nextOpenIds: ReadonlySet<string>,
+): boolean {
+  for (const id of tree.childIds.keys()) {
+    if (openIds.has(id) !== nextOpenIds.has(id)) return false;
+  }
+  return true;
+}
+
 /** The view a person's focus opens: the person, with their own team one level open. */
 export function focusOn(id: string): ChartView {
   return { focusId: id, openIds: new Set([id]) };

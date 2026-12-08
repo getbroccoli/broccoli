@@ -4,6 +4,7 @@ import {
   ReactFlow,
   useReactFlow,
   type Edge,
+  type FitBounds,
   type NodeTypes,
 } from "@xyflow/react";
 import { useEffect, useMemo, useRef, type FocusEvent } from "react";
@@ -12,10 +13,17 @@ import { t } from "@/i18n";
 
 import type { DepartmentColour } from "../departmentColour";
 import { OrgChartCard, type OrgChartCardNode } from "./OrgChartCard";
-import { CARD_HEIGHT, CARD_WIDTH, layoutOrgChart, type OrgChartPosition } from "./orgChartLayout";
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  layoutBounds,
+  layoutOrgChart,
+  type OrgChartPosition,
+} from "./orgChartLayout";
 import { cardSentence } from "./orgChartSentence";
 import { dimmedIds, nearestShownId, shownIds as chartShownIds, type OrgTree } from "./orgChartTree";
 import type { OrgChartPerson } from "./useOrgChartPeople";
+import { useBatchedIds } from "./useBatchedIds";
 import "@xyflow/react/dist/style.css";
 
 type Props = {
@@ -38,7 +46,7 @@ const NODE_TYPES = { orgChartCard: OrgChartCard } satisfies NodeTypes;
 /** Fit shows a team of 16 direct reports at 390 px, where React Flow's 0.5 default minimum is too high. */
 const MIN_ZOOM = 0.05;
 
-/** The opening fit, and the return to All: room around the shown cards, at the same minimum zoom. */
+/** The opening fit, the return to All and the fit control: room around the cards, at the same minimum zoom. */
 const FIT_VIEW_OPTIONS = { padding: 0.2, minZoom: MIN_ZOOM };
 
 /** A focus centres its card at 100%, so the person stays readable on a 390 px screen. */
@@ -95,6 +103,9 @@ export function OrgChartCanvas({
       onFollow,
     ],
   );
+  // The graph above keeps every shown card, so its node objects stay identical between batches.
+  const mountedIds = useBatchedIds(shownIds);
+  const mountedGraph = useMemo(() => mountedCards(graph, mountedIds), [graph, mountedIds]);
   const lastFocusedCardId = useRef<string | null>(null);
   const rememberFocusedCard = (event: FocusEvent<HTMLDivElement>): void => {
     if (!(event.target instanceof Element)) return;
@@ -138,10 +149,10 @@ export function OrgChartCanvas({
   );
   return (
     <ReactFlow
-      nodes={graph.nodes}
-      edges={graph.edges}
+      nodes={mountedGraph.nodes}
+      edges={mountedGraph.edges}
       nodeTypes={NODE_TYPES}
-      fitView
+      onInit={(instance) => fitToLayout(instance.fitBounds, positions)}
       fitViewOptions={FIT_VIEW_OPTIONS}
       minZoom={MIN_ZOOM}
       nodesDraggable={false}
@@ -154,7 +165,7 @@ export function OrgChartCanvas({
       ariaLabelConfig={ariaLabels}
       onFocus={rememberFocusedCard}
     >
-      <ChartViewport focusId={focusId} shownIds={shownIds} positions={positions} />
+      <ChartViewport focusId={focusId} positions={positions} />
       <Background />
       <Controls position="bottom-left" showInteractive={false} />
     </ReactFlow>
@@ -163,7 +174,6 @@ export function OrgChartCanvas({
 
 type ViewportProps = {
   focusId: string | null;
-  shownIds: readonly string[];
   positions: ReadonlyMap<string, OrgChartPosition>;
 };
 
@@ -171,17 +181,12 @@ type ViewportProps = {
  * Keeps the viewport in step with the focus: the focused card centred, and the opening fit back
  * on All. Without a focus, an Expand all, Collapse or chip press leaves the viewport alone.
  */
-function ChartViewport({ focusId, shownIds, positions }: ViewportProps) {
-  const { setCenter, fitView } = useReactFlow();
+function ChartViewport({ focusId, positions }: ViewportProps) {
+  const { setCenter, fitBounds } = useReactFlow();
   const hadFocus = useRef(false);
-  const fitFrame = useRef<number | null>(null);
   useEffect(() => {
     if (focusId !== null) {
       hadFocus.current = true;
-      if (fitFrame.current !== null) {
-        cancelAnimationFrame(fitFrame.current);
-        fitFrame.current = null;
-      }
       const position = positions.get(focusId);
       if (position) {
         void setCenter(position.x + CARD_WIDTH / 2, position.y + CARD_HEIGHT / 2, {
@@ -190,15 +195,28 @@ function ChartViewport({ focusId, shownIds, positions }: ViewportProps) {
       }
       return;
     }
-    // fitView needs the shown cards measured, which happens after the render that shows them.
     if (!hadFocus.current) return;
     hadFocus.current = false;
-    fitFrame.current = requestAnimationFrame(() => {
-      fitFrame.current = null;
-      void fitView(FIT_VIEW_OPTIONS);
-    });
-  }, [focusId, shownIds, positions, setCenter, fitView]);
+    fitToLayout(fitBounds, positions);
+  }, [focusId, positions, setCenter, fitBounds]);
   return null;
+}
+
+/** Fits the viewport to the whole layout, since a batch shows only part of the cards. */
+function fitToLayout(fitBounds: FitBounds, positions: ReadonlyMap<string, OrgChartPosition>): void {
+  if (positions.size === 0) return;
+  void fitBounds(layoutBounds(positions), FIT_VIEW_OPTIONS);
+}
+
+/** The graph trimmed to the cards mounted now: their nodes, and the edges with both ends mounted. */
+function mountedCards(
+  graph: { nodes: OrgChartCardNode[]; edges: Edge[] },
+  mountedIds: ReadonlySet<string>,
+): { nodes: OrgChartCardNode[]; edges: Edge[] } {
+  return {
+    nodes: graph.nodes.filter((node) => mountedIds.has(node.id)),
+    edges: graph.edges.filter((edge) => mountedIds.has(edge.source) && mountedIds.has(edge.target)),
+  };
 }
 
 /** The shown cards and the reporting lines between them, laid out top down from the current set. */

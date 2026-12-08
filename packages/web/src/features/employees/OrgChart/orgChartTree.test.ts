@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import {
   buildOrgTree,
   initialOpenIds,
+  sameTeamsOpen,
   toggleOpen,
   visibleIds,
   type OrgPerson,
@@ -148,6 +149,33 @@ it("builds an empty tree from an empty list", () => {
     childIds: new Map(),
     managerIds: new Map(),
   });
+});
+
+it("treats open teams as the same when only people without reports differ", () => {
+  const tree = buildOrgTree([
+    person("root", "Morgan", "Reed", null),
+    person("manager", "Avery", "Stone", "root"),
+    person("report", "Taylor", "Stone", "manager"),
+    person("loner", "Robin", "Reed", null),
+  ]);
+
+  const same = sameTeamsOpen(
+    tree,
+    new Set(["root", "manager"]),
+    new Set(["root", "manager", "report", "loner"]),
+  );
+
+  expect(same).toBe(true);
+});
+
+it("treats open teams as different when a manager is open in one set only", () => {
+  const tree = buildOrgTree([
+    person("root", "Morgan", "Reed", null),
+    person("manager", "Avery", "Stone", "root"),
+    person("report", "Taylor", "Stone", "manager"),
+  ]);
+
+  expect(sameTeamsOpen(tree, new Set(["root"]), new Set(["root", "manager"]))).toBe(false);
 });
 
 function person(
