@@ -36,6 +36,7 @@ it("shows the stored id for an unknown choice", () => {
 
 it.for([
   { kind: "DATE", stored: "2026-12-08", shown: "08/12/2026" },
+  { kind: "DATE", stored: "TBD", shown: "TBD" },
   { kind: "BOOLEAN", stored: "true", shown: "Yes" },
   { kind: "BOOLEAN", stored: "false", shown: "No" },
   { kind: "TEXT", stored: "JOB-14", shown: "JOB-14" },

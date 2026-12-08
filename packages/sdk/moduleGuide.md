@@ -149,7 +149,7 @@ A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageA
 Broccoli keeps each change to a record as a history line, and a page shows it with the catalog's `History`.
 
 - A module declares the record types whose history it keeps by merging into `RecordTypes` (`packages/sdk/src/records/recordHistory.ts`), one key per type it registers, such as `acme.example.Item`.
-- Write each change's line in the change's own transaction with `records.trusted(tx).appendHistory(ctx, append)`, passing the acting `ctx`. The line's author comes from `ctx`: a connected agent's change is attributed to its person, worded "… through their agent".
+- Write each change's line in the change's own transaction with `records.trusted(tx).appendHistory(ctx, append)`, passing the acting `ctx` from a page action. A process action runs with Broccoli's own `ctx`: there pass the `author` and `cause` from `run`'s third argument instead (see `packages/module-example/src/app/setItemStatus.ts`), or the line is credited to Broccoli. The line's author comes from what you pass: a connected agent's change is attributed to its person, worded "… through their agent".
 - An `append` names `recordType`, `operation`, `cause` and `records`; each record lists its `changes`. A change's `field` is the record port's field name, so the page labels it, and `oldLabel` and `newLabel` show a value that is an id by name, such as a person's.
 - History's readers are the record's readers: reading follows the record's read rule, and `History` shows nothing to a viewer who may not read the record.
 - Add a `History` element with `recordType` and `recordId` to a page to show one record's history, newest first: who changed what and when.
