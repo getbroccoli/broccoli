@@ -28,6 +28,7 @@ import {
   requestPage,
   requestProcess,
   setItemStatus,
+  updateItem,
   assetRecordType,
   assetActions,
   assetPages,
@@ -75,7 +76,7 @@ export const exampleModule = defineModule({
     triggeringEvents: { "acme.example.item_updated": itemUpdated },
     pages: [boardPage, itemPage, reassignPage, notesPage, reviewPage, requestPage, checklistPage],
     appPages: assetPages,
-    pageActions: assetActions,
+    pageActions: { ...assetActions, ...updateItem(employees, records) },
     emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) },
   }),
 });
@@ -136,6 +137,7 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
           object: "acme.example.item",
           actions: ["update"],
           scope: "all",
+          fields: ["assignee", "notes", "points", "done", "status"],
         },
         {
           key: "acme.example.asset.read.all",

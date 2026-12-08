@@ -21,6 +21,7 @@ export interface ItemRepository {
   pointsByAsset(assetIds: readonly string[], scope: RecordScope): Promise<Map<string, Points>>;
   setAssignee(id: string, assigneeId: string | null): Promise<void>;
   setNotes(id: string, notes: string | null): Promise<void>;
+  setPoints(id: string, points: number | null): Promise<void>;
   setStatus(id: string, status: Item["status"]): Promise<void>;
   deleteAll(): Promise<void>;
 }
@@ -72,6 +73,9 @@ export function itemRepository(db: Orm | Tx): ItemRepository {
     },
     setNotes: async (id, notes) => {
       await ormOf(db).update(exampleItems).set({ notes }).where(eq(exampleItems.id, id));
+    },
+    setPoints: async (id, points) => {
+      await ormOf(db).update(exampleItems).set({ points }).where(eq(exampleItems.id, id));
     },
     setStatus: async (id, status) => {
       await ormOf(db).update(exampleItems).set({ status }).where(eq(exampleItems.id, id));

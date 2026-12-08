@@ -29,10 +29,10 @@ export interface FieldChange {
     field: string;
     newLabel?: string | null;
     // (undocumented)
-    newValue: string | null;
+    newValue: string | number | boolean | null;
     oldLabel?: string | null;
     // (undocumented)
-    oldValue: string | null;
+    oldValue: string | number | boolean | null;
 }
 
 // @public

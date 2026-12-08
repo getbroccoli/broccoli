@@ -81,8 +81,8 @@ export interface Grant {
 }
 
 /**
- * A grant a module adds to a built-in profile, keyed `<module id>.<name>`. Its `fields` and
- * `sensitiveFields` name the module's own custom fields, never "*".
+ * A grant a module adds to a built-in profile, keyed `<module id>.<name>`. Its `fields` name the
+ * module's own ordinary editable fields and `sensitiveFields` its sensitive ones, never "*".
  */
 export interface ModuleGrant extends Grant {
   profile: BuiltInProfile;

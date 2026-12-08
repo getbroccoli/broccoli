@@ -1,16 +1,12 @@
 import { z } from "zod";
-import { ApplicationError, invalidInput, parseUuid, type Logger } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
+import { invalidInput, type Logger } from "@broccoli/sdk";
 import type { Employees } from "@broccoli/sdk/employees";
 import type { ProcessActionRegistrations } from "@broccoli/sdk/processes";
-import type { FieldChange, Records } from "@broccoli/sdk/records";
+import type { Records } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { itemRepository } from "../db";
-
-/** Items' permission object and record type. */
-const ITEM = "acme.example.item";
-const ITEM_RECORD = "acme.example.Item";
+import { assigneeChange, ITEM, lockItem, saveItemField } from "./itemChanges";
 
 /** Most characters notes hold, as the page catalog's `MAX_MARKDOWN_LENGTH` caps a Markdown field. */
 const MAX_NOTES_LENGTH = 20_000;
@@ -36,16 +32,15 @@ export function itemActions(
           tx,
           item.assigneeId,
           params.assigneeId,
+          "assigneeId",
         );
         if (item.assigneeId === assigneeId) return;
-        await itemRepository(tx).setAssignee(item.id, assigneeId);
-        await records.trusted(tx).appendHistory(author, {
-          recordType: ITEM_RECORD,
-          operation: "UPDATED",
+        await saveItemField(tx, records, author, {
+          itemId: item.id,
           cause,
-          records: [{ recordId: item.id, changes: [change] }],
+          change,
+          write: () => itemRepository(tx).setAssignee(item.id, assigneeId),
         });
-        tx.publish("acme.example.item_updated", { itemId: item.id, fields: ["assignee"] });
       },
     },
     "acme.example.setItemNotes": {
@@ -63,48 +58,6 @@ export function itemActions(
         await itemRepository(tx).setNotes(item.id, notes);
         logger?.info({ itemId: item.id, notesLength: notes?.length ?? 0 }, "Saved an item's notes");
       },
-    },
-  };
-}
-
-/**
- * The item `itemId`, locked for update; not found when the id is malformed or names no item.
- */
-async function lockItem(tx: Tx, itemId: string) {
-  const id = parseUuid(itemId);
-  const [item] = id ? await itemRepository(tx).lockByIds([id]) : [];
-  if (!item) throw new ApplicationError("NOT_FOUND", "There is no such item.");
-  return item;
-}
-
-/**
- * Resolves the new assignee and the before and after labels for history.
- */
-async function assigneeChange(
-  employees: Employees,
-  tx: Tx,
-  oldValue: string | null,
-  given: string | null,
-): Promise<{ assigneeId: string | null; change: FieldChange }> {
-  const newValue = given == null ? null : parseUuid(given);
-  const found = await employees.trusted(tx).read([oldValue, newValue].filter((id) => id !== null));
-  if (given != null && !(newValue && found.has(newValue))) {
-    throw new ApplicationError("INVALID_INPUT", "The assignee is not a person in Broccoli.", [
-      { field: "assigneeId", code: "not_found" },
-    ]);
-  }
-  const label = (id: string | null) => {
-    const employee = id && found.get(id);
-    return employee ? `${employee.firstName} ${employee.lastName}` : null;
-  };
-  return {
-    assigneeId: newValue,
-    change: {
-      field: "assignee",
-      oldValue,
-      oldLabel: label(oldValue),
-      newValue,
-      newLabel: label(newValue),
     },
   };
 }

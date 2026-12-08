@@ -28,8 +28,8 @@ test("records giving a person their own week as one employee history line", asyn
     },
   ]);
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(change.oldValue!)).toEqual({ week: null, startDate: "2026-12-01" });
-  expect(JSON.parse(change.newValue!)).toEqual({ week: fourDays, startDate: "2026-12-01" });
+  expect(JSON.parse(String(change.oldValue))).toEqual({ week: null, startDate: "2026-12-01" });
+  expect(JSON.parse(String(change.newValue))).toEqual({ week: fourDays, startDate: "2026-12-01" });
 });
 
 test("records the previous and new own weeks in one history line", async ({ orm, seed }) => {
@@ -56,8 +56,11 @@ test("records the previous and new own weeks in one history line", async ({ orm,
     changes: [{ field: "workingWeek" }],
   });
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(change.oldValue!)).toEqual({ week: sevenHours, startDate: "2026-12-01" });
-  expect(JSON.parse(change.newValue!)).toEqual({ week: fourDays, startDate: "2026-12-01" });
+  expect(JSON.parse(String(change.oldValue))).toEqual({
+    week: sevenHours,
+    startDate: "2026-12-01",
+  });
+  expect(JSON.parse(String(change.newValue))).toEqual({ week: fourDays, startDate: "2026-12-01" });
 });
 
 test("records returning to the terms' week in one history line", async ({ orm, seed }) => {
@@ -80,8 +83,8 @@ test("records returning to the terms' week in one history line", async ({ orm, s
     changes: [{ field: "workingWeek" }],
   });
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(change.oldValue!)).toEqual({ week: fourDays, startDate: "2027-01-01" });
-  expect(JSON.parse(change.newValue!)).toEqual({ week: null, startDate: "2027-01-01" });
+  expect(JSON.parse(String(change.oldValue))).toEqual({ week: fourDays, startDate: "2027-01-01" });
+  expect(JSON.parse(String(change.newValue))).toEqual({ week: null, startDate: "2027-01-01" });
 });
 
 test("records cancelling a return with its cancelled value and no new value", async ({
@@ -111,7 +114,7 @@ test("records cancelling a return with its cancelled value and no new value", as
     changes: [{ field: "workingWeek" }],
   });
   const change = page.edges[0]!.node.changes[0]!;
-  expect(JSON.parse(change.oldValue!)).toEqual({ week: null, startDate: "2027-01-01" });
+  expect(JSON.parse(String(change.oldValue))).toEqual({ week: null, startDate: "2027-01-01" });
   expect(change.newValue).toBeNull();
 });
 

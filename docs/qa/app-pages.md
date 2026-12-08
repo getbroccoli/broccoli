@@ -53,3 +53,15 @@ Run Reassign on one of Ben's items as Ben, then open `/items/<reference>`.
 - [ ] On an asset's page, Details shows above the items.
 - [ ] History lines on `/items/<reference>` wrap with no sideways scroll, for the owner and for Ben; Samuel's refusal has no History block.
 - [ ] Nothing scrolls sideways.
+
+## Saving on change
+
+On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](manual-processes.md#a-checklist-as-ben) seeds it. Check at 1440 and 390 px.
+
+- [ ] As Ben at `/assets/<asset>`: each row starts with a checkbox, then Reference, Points and Assignee. Ticking C-4 disables the page briefly, says "Saved.", and the box stays ticked after the page reads again; the click does not open the item.
+- [ ] At `/items/C-5`: changing Points to 3 and pressing Enter says "Saved."; Escape on an edit puts the value back. Picking Samuel as Assignee says "Saved.". Setting Status to Active says "Saved.".
+- [ ] Reloading keeps every value. `recordHistory` for C-4 and C-5 from the [browser's GraphQL console request](module-records.md#setup) shows the lines with Ben as their author.
+- [ ] Tab reaches the row's checkbox and Space ticks it. Each control has its field's label for a screen reader.
+- [ ] As Samuel at `/items/<his item>`: the values show, every control is disabled, and the network panel shows no mutation.
+- [ ] As a person with a profile that may update only Assignee (Settings › Permissions): the checkbox, Points and Status are disabled; Assignee saves.
+- [ ] At 390 px: list rows read as the checklist's rows, with a 44 px checkbox; the item page's side column shows first with the three fields; nothing scrolls sideways.

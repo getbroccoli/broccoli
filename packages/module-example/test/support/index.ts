@@ -36,5 +36,5 @@ export { buildExamplePackage } from "./buildExamplePackage";
 export { exampleProcessActions } from "./exampleProcessActions";
 export { seedItem, seedAsset } from "./seedExample";
 export { exampleModule, itemRecordType, assetRecordType } from "../../src";
-
 export { attachmentItems, ITEM_TYPE, PDF } from "./attachmentItems";
+export { assetPages } from "./assetPages";

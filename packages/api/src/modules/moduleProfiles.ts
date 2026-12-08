@@ -22,6 +22,22 @@ export function moduleProfiles(
         registration ? [permissionObjectOf(recordType as RecordType, registration)] : [],
       ),
     })),
-    fields,
+    [...fields, ...recordTypeFields(modules)],
+  );
+}
+
+/** Each module object's editable and sensitive fields, which its profiles may name in a grant. */
+function recordTypeFields(
+  modules: ReadonlyMap<string, ModuleManifest & { recordTypes?: RecordTypeRegistry }>,
+): GrantableField[] {
+  return [...modules].flatMap(([module, { recordTypes = {} }]) =>
+    Object.values(recordTypes).flatMap((registration) => {
+      if (!registration || !("permissions" in registration)) return [];
+      const { object, editableFields, sensitiveFields = [] } = registration.permissions;
+      return [
+        ...editableFields.map((id) => ({ id, module, object, sensitive: false })),
+        ...sensitiveFields.map((id) => ({ id, module, object, sensitive: true })),
+      ];
+    }),
   );
 }

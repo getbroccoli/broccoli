@@ -30,8 +30,8 @@ export type AuthorKind =
 /** One field's value before and after a change, in its API form; null when empty. */
 export interface FieldChange {
   field: string;
-  oldValue: string | null;
-  newValue: string | null;
+  oldValue: string | number | boolean | null;
+  newValue: string | number | boolean | null;
   /** What `oldValue` showed then, for a value that is an id; absent for other fields. */
   oldLabel?: string | null;
   /** What `newValue` showed then, for a value that is an id; absent for other fields. */

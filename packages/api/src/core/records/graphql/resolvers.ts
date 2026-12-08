@@ -134,7 +134,13 @@ export function createResolvers(
     },
     RecordChange: {
       record: (line, _args, context) => records(context).load(line),
-      changes: async (line, _args, context) => (await visibleLines(context).load(line)).changes,
+      // GraphQL serves a change's values as text, also when the record type stores a number or a boolean.
+      changes: async (line, _args, context) =>
+        (await visibleLines(context).load(line)).changes.map((change) => ({
+          ...change,
+          oldValue: change.oldValue === null ? null : String(change.oldValue),
+          newValue: change.newValue === null ? null : String(change.newValue),
+        })),
       reason: async (line, _args, context) => (await visibleLines(context).load(line)).reason,
     },
     RecordTypeDescription: {

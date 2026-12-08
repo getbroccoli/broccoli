@@ -40,12 +40,12 @@ test("publishing a terms' week writes one history line with the old and new sett
   });
   expect(line.changes).toHaveLength(1);
   expect(line.changes[0]!.field).toBe("workingWeek");
-  expect(JSON.parse(line.changes[0]!.oldValue!)).toEqual({
+  expect(JSON.parse(String(line.changes[0]!.oldValue))).toEqual({
     startDate: "2000-01-01",
     minutes: [450, 450, 450, 450, 450, 0, 0],
     bankHolidayCalendar: "england_and_wales",
   });
-  expect(JSON.parse(line.changes[0]!.newValue!)).toEqual({
+  expect(JSON.parse(String(line.changes[0]!.newValue))).toEqual({
     startDate: "2026-12-01",
     minutes: [480, 480, 480, 480, 0, 0, 0],
     bankHolidayCalendar: "scotland",
@@ -133,7 +133,7 @@ test("publishing to a planned working week records its own start date in terms h
   expect(page.edges).toHaveLength(1);
   const [change] = page.edges[0]!.node.changes;
   expect(change!.field).toBe("workingWeek");
-  expect(JSON.parse(change!.newValue!)).toEqual({
+  expect(JSON.parse(String(change!.newValue))).toEqual({
     startDate: "2026-07-01",
     minutes: [480, 480, 480, 480, 0, 0, 0],
     bankHolidayCalendar: "scotland",

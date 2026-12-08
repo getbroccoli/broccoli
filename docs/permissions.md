@@ -24,7 +24,7 @@ A module adds grants to the built-in profiles in its manifest, as `permissions.g
 
 - a profile that does not exist;
 - a key outside the module's `<module id>.` prefix, or one the profile, Admin or the owner already has;
-- `fields` or `sensitiveFields` naming anything but the module's own custom fields, `"*"` included;
+- `fields` or `sensitiveFields` naming anything but the module's own ordinary editable fields and sensitive ones, `"*"` included;
 - `sensitiveFields` with `update` but not `read`, so whoever writes a sensitive field reads it too;
 - an action and scope the profile's built-in grants on that object do not already reach (`all` reaches every scope, `all_reports` also `direct_reports`), so a module never gives employees writes on everyone. A module's own objects, named `<module id>.<name>` (`acme.example.item`), are exempt: it owns them, and no built-in grant holds anything on them.
 
