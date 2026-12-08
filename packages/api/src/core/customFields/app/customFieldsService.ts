@@ -42,6 +42,8 @@ export interface CustomFields {
   load: (signal?: AbortSignal) => Promise<void>;
   /** The ids of the record type's active sensitive fields, which "*" in a grant never reaches. */
   sensitiveFieldIds: (recordType: RecordType) => string[];
+  /** The record type's active fields in position order, labels included, for the permission catalog. */
+  activeFields: (recordType: RecordType) => readonly CustomField[];
   /** Every declared field as module grants may name it, for assembling the permission profiles. */
   grantableFields: () => GrantableField[];
   /**
@@ -196,6 +198,7 @@ export function createCustomFields({
       ),
     sensitiveFieldIds: (recordType) =>
       idsOf(activeOn(recordType).filter((field) => field.sensitive)),
+    activeFields: (recordType) => activeOn(recordType),
     grantableFields: () =>
       declared.map(({ id, module, recordType, sensitive }) => {
         const registration = recordTypes[recordType];

@@ -105,13 +105,15 @@ No screen builds a process, so this adds one in the development database (`docke
 
 ## Sensitive fields
 
-Add the sensitive Salary field and the example module's grants: in `packages/server/src/modules.ts`, import `EXAMPLE_FIELDS`, `EXAMPLE_SALARY` and `EXAMPLE_GRANTS` too and return `exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY], EXAMPLE_GRANTS)`, then restart with `pnpm dev`, keeping the database. The grants let admins read and change Salary, and managers read their reports' Salary.
+Add the sensitive Salary and National Insurance number fields and the example module's grants: in `packages/server/src/modules.ts`, import `EXAMPLE_FIELDS`, `EXAMPLE_SALARY`, `EXAMPLE_NATIONAL_INSURANCE` and `EXAMPLE_GRANTS` too and return `exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY, EXAMPLE_NATIONAL_INSURANCE], EXAMPLE_GRANTS)`, then restart with `pnpm dev`, keeping the database. The grants let admins read and change Salary, and managers read their reports' Salary. No grant names the National Insurance number, so only a custom profile naming it reaches it.
 
 - [ ] As the owner, open a person who reports to a manager able to sign in, not the owner's own person: Custom fields show Salary after Badge name. Set it to 60000 with a change reason and Save: the panel and History show the value and the reason. The checks below mean this person's Salary.
 - [ ] Signed in as an employee who is not an admin and has no reports, not acting, their own Salary shows read-only; a colleague's panel has no Salary.
 - [ ] Signed in as a manager who is not an admin, a report's Salary shows read-only; a peer's panel has no Salary.
 - [ ] As a manager acting as a report, the report's panel has no Salary, and the report's History shows the Salary line with its values and reason hidden.
-- [ ] Without the grants (`exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY])`), the owner's view of that person has no Salary, and History shows the earlier Salary line with its values and reason hidden, while the other custom fields stay editable.
+- [ ] The National Insurance number is hidden the same way unless a profile names it: the owner's view of the person has no such field, nor has a manager's view of their report.
+- [ ] After [Permissions](permissions.md) "Fields" builds HR with the number's View and Edit and gives it to Ana, Ana's view of Carl shows it in Custom fields and lets her change it; the owner's view still has none.
+- [ ] Without the grants (`exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY, EXAMPLE_NATIONAL_INSURANCE])`), the owner's view of that person has no Salary or National Insurance number, and History shows the earlier Salary line with its values and reason hidden, while the other custom fields stay editable.
 - [ ] A grant naming another module's field stops the start with a message naming the module, the grant and the field.
 
 ## Example off
@@ -120,5 +122,5 @@ Restore `modules.ts` and restart the stack with `pnpm dev`, keeping the database
 
 - [ ] A person's panel has no Custom fields section, and neither has a task's; People has no Territory column.
 - [ ] History still shows the earlier lines, a Salary line with its values and reason hidden. Without the module the web app no longer knows the fields, so each change reads by its field id, such as `example.territory`, and its value as stored, such as `true` or `2026-12-15`; a choice and a person keep the name the change stored, such as North or the person's name.
-- [ ] Add the example back as you had it, Salary and its grants included if you ran Sensitive fields, and restart: the earlier values show again in Custom fields.
+- [ ] Add the example back as you had it, Salary, National Insurance number and the grants included if you ran Sensitive fields, and restart: the earlier values show again in Custom fields.
 - [ ] Finally, restore the file with `git checkout packages/server/src/modules.ts` and restart the stack.

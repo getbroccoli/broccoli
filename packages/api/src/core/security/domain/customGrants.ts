@@ -2,8 +2,18 @@ import { invalidInput } from "@broccoli/sdk";
 import type { FieldError } from "@broccoli/sdk";
 import type { Grant, RecordAction, Scope } from "@broccoli/sdk/security";
 
-/** What the editor may grant on one object: the actions it supports. */
-export type PermissionCatalog = Record<string, { actions: readonly RecordAction[] }>;
+/**
+ * What the editor may grant on one object: the actions it supports, its ordinary editable
+ * fields and the fields it currently treats as sensitive.
+ */
+export type PermissionCatalog = Record<
+  string,
+  {
+    actions: readonly RecordAction[];
+    fields: readonly string[];
+    sensitiveFields: readonly string[];
+  }
+>;
 
 /** A grant stored in a profile; its object may be one the catalog no longer offers, such as a switched-off module's. */
 export interface StoredGrant extends Omit<Grant, "object"> {
@@ -27,6 +37,9 @@ const SCOPES: Record<Scope, true> = {
   managers: true,
   all: true,
 };
+
+/** The ordinary fields `"*"` withholds on `self` and `managers`; mirrors the SDK's wildcard rule. */
+const WITHHELD_FIELDS: readonly string[] = ["managerId", "email"];
 
 /** Whether a grant may name an action at a scope: nobody is the subject of a record being created, so only Everyone may Add. */
 export function mayGrantAtScope(action: RecordAction, scope: Scope): boolean {
@@ -75,22 +88,10 @@ function parseGrant(
   if (scope !== null && actions?.some((action) => !mayGrantAtScope(action, scope))) {
     errors.push({ field: `grants.${index}.scope`, code: "not_allowed" });
   }
-  const fields = parseFields(input.fields, index, errors);
-  // A grant that writes must say which fields, so an absent list is refused.
-  if (
-    input.fields === undefined &&
-    actions?.some((action) => action === "create" || action === "update")
-  ) {
-    errors.push({ field: `grants.${index}.fields`, code: "invalid" });
-  }
-  const sensitiveFields = input.sensitiveFields;
-  if (
-    sensitiveFields !== undefined &&
-    (!Array.isArray(sensitiveFields) || sensitiveFields.length > 0)
-  ) {
-    errors.push({ field: `grants.${index}.sensitiveFields`, code: "not_allowed" });
-  }
-  if (!offered || !actions || !scope) {
+  const draft: DraftGrant = { index, offered, actions, scope };
+  const fields = parseFields(input.fields, draft, errors);
+  const sensitiveFields = parseSensitiveFields(input.sensitiveFields, draft, errors);
+  if (!offered || !actions || !scope || fields === null || sensitiveFields === null) {
     return null;
   }
   return {
@@ -98,7 +99,7 @@ function parseGrant(
     actions,
     scope,
     ...(fields === undefined ? {} : { fields }),
-    ...(Array.isArray(sensitiveFields) ? { sensitiveFields: [] } : {}),
+    ...(sensitiveFields === undefined ? {} : { sensitiveFields }),
   };
 }
 
@@ -139,14 +140,96 @@ function parseScope(raw: unknown, index: number, errors: FieldError[]): Scope | 
   return raw as Scope;
 }
 
-/** `"*"` or absent; absent is invalid on a grant that creates or updates, and a named field list comes with the per-field editor later. */
+/** The parts of a draft grant the field rules depend on: its place in the list and what it parsed to. */
+type DraftGrant = {
+  index: number;
+  offered: PermissionCatalog[string] | undefined;
+  actions: readonly RecordAction[] | null;
+  scope: Scope | null;
+};
+
+/**
+ * The fields the grant writes: `"*"` or the named ordinary editable ones, absent only when the
+ * grant writes nothing. A named list never rides on `create`, and on `self` or `managers` never
+ * names a withheld field.
+ */
 function parseFields(
   raw: unknown,
-  index: number,
+  draft: DraftGrant,
   errors: FieldError[],
-): readonly string[] | "*" | undefined {
-  if (raw === undefined) return undefined;
+): readonly string[] | "*" | undefined | null {
+  const { index, offered, actions, scope } = draft;
+  // An unknown object already refused the grant, and its fields cannot be checked.
+  if (!offered) return null;
+  if (raw === undefined) {
+    if (actions?.some((action) => action === "create" || action === "update")) {
+      errors.push({ field: `grants.${index}.fields`, code: "invalid" });
+    }
+    return undefined;
+  }
   if (raw === "*") return "*";
-  errors.push({ field: `grants.${index}.fields`, code: "not_allowed" });
-  return undefined;
+  const names = parseOfferedNames(raw, offered.fields, `grants.${index}.fields`, errors);
+  if (names === null) return null;
+  const creates = actions?.includes("create") ?? false;
+  const withheld =
+    scope !== null &&
+    (scope === "self" || scope === "managers") &&
+    names.some((name) => WITHHELD_FIELDS.includes(name));
+  if (creates || withheld) {
+    errors.push({ field: `grants.${index}.fields`, code: "not_allowed" });
+    return null;
+  }
+  return names;
+}
+
+/**
+ * The sensitive fields the grant reaches: names among the object's current sensitive ones, on a
+ * grant that reads them; a writer must read them too, so a write cannot reveal a value.
+ */
+function parseSensitiveFields(
+  raw: unknown,
+  draft: DraftGrant,
+  errors: FieldError[],
+): readonly string[] | undefined | null {
+  const { index, offered, actions } = draft;
+  // An unknown object already refused the grant, and its fields cannot be checked.
+  if (!offered) return null;
+  if (raw === undefined) return undefined;
+  const names = parseOfferedNames(
+    raw,
+    offered.sensitiveFields,
+    `grants.${index}.sensitiveFields`,
+    errors,
+  );
+  if (names === null) return null;
+  if (names.length > 0 && actions !== null && !actions.includes("read")) {
+    errors.push({ field: `grants.${index}.sensitiveFields`, code: "not_allowed" });
+    return null;
+  }
+  return names;
+}
+
+/**
+ * The distinct names in a field list, each one the object offers; null with a field error when the
+ * list holds anything else, names one it does not offer, or repeats one.
+ */
+function parseOfferedNames(
+  raw: unknown,
+  offered: readonly string[],
+  field: string,
+  errors: FieldError[],
+): string[] | null {
+  if (!Array.isArray(raw)) {
+    errors.push({ field, code: "invalid" });
+    return null;
+  }
+  const names: string[] = [];
+  for (const name of raw) {
+    if (typeof name !== "string" || names.includes(name) || !offered.includes(name)) {
+      errors.push({ field, code: "invalid" });
+      return null;
+    }
+    names.push(name);
+  }
+  return names;
 }

@@ -3,14 +3,10 @@ import { randomUUID } from "node:crypto";
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { Connection } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { HistoryLine } from "@broccoli/sdk/records";
-import type {
-  Operation,
-  ProfileDefinitions,
-  RecordAction,
-  SecurityContext,
-} from "@broccoli/sdk/security";
+import type { HistoryLine, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { Operation, ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security";
 
+import type { CustomFields } from "../../../core/customFields";
 import { createRecordHistoryReaderService } from "../../../core/records";
 import {
   customProfileKey,
@@ -20,13 +16,13 @@ import {
   type StoredGrant,
   type StoredPermissionProfile,
 } from "../../../core/security";
+import { assertProfileLabelAvailable, hiddenStoredGrants, nextCopyLabel } from "../domain";
 import {
-  assertProfileLabelAvailable,
-  hiddenStoredGrants,
-  mergeGridGrants,
-  nextCopyLabel,
-} from "../domain";
-import { grantsToStore, permissionCatalog } from "./profileGrants";
+  grantsToStore,
+  permissionCatalog,
+  permissionObjects,
+  type PermissionObjectCatalogEntry,
+} from "./profileGrants";
 import { failureCode, logProfileChange } from "./profileLog";
 import { profileChanges, storedProfile } from "./profileMapping";
 import { appendProfileChange } from "./permissionProfileHistory";
@@ -55,8 +51,8 @@ export interface EditableProfile {
 export interface PermissionProfileService {
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Built-in profiles first, then module profiles, then custom ones by label, each with its people count. */
   readProfiles(ctx: SecurityContext): Promise<EditableProfile[]>;
-  /** What the grid offers: every permission object with the actions it supports. Needs MANAGE_PERMISSIONS and the caller's own identity. */
-  readObjects(ctx: SecurityContext): Promise<{ object: string; actions: RecordAction[] }[]>;
+  /** What the grid offers: every permission object with the actions it supports and the fields it lists. Needs MANAGE_PERMISSIONS and the caller's own identity. */
+  readObjects(ctx: SecurityContext): Promise<PermissionObjectCatalogEntry[]>;
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Creates an active custom profile with its grants. */
   createProfile(
     ctx: SecurityContext,
@@ -94,11 +90,16 @@ export function createPermissionProfileService({
   transact,
   logger,
   profiles: definitions,
+  customFields,
+  recordTypes,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   /** The built-in and module profiles, which stored custom profiles join at read time. */
   profiles: ProfileDefinitions;
+  /** The active custom fields, for the labels of the editor's catalog. */
+  customFields: CustomFields;
+  /** Every record type the build registers, so the catalog reads fields made sensitive later. */
+  recordTypes: () => RecordTypeRegistry;
 }): PermissionProfileService {
-  const catalog = permissionCatalog(definitions);
   const repository = permissionProfilesRepository(orm);
   const history = createRecordHistoryReaderService(orm, {
     permission_profile: permissionProfileRecordType(orm),
@@ -114,10 +115,8 @@ export function createPermissionProfileService({
     async readObjects(ctx) {
       ctx.require("MANAGE_PERMISSIONS");
       ctx.requireOwnIdentity();
-      return Object.entries(catalog).map(([object, { actions }]) => ({
-        object,
-        actions: [...actions],
-      }));
+      const types = recordTypes();
+      return permissionObjects(permissionCatalog(definitions, types), types, customFields);
     },
 
     async createProfile(ctx, input) {
@@ -127,6 +126,7 @@ export function createPermissionProfileService({
       const profile = await logProfileChange(logger, "create", key, async () => {
         const label = input.label.trim();
         assertProfileLabelAvailable(definitions, label);
+        const catalog = permissionCatalog(definitions, recordTypes());
         const added =
           input.grants === undefined ? [] : grantsToStore(parseCustomGrants(input.grants, catalog));
         return transact(async (tx) => {
@@ -156,14 +156,13 @@ export function createPermissionProfileService({
         const label = input.label.trim();
         assertProfileLabelAvailable(definitions, label);
         const description = input.description ?? null;
+        const catalog = permissionCatalog(definitions, recordTypes());
         const added =
           input.grants === undefined
             ? stored.added
             : [
                 ...hiddenStoredGrants(stored.added, catalog),
-                ...grantsToStore(
-                  mergeGridGrants(stored.added, parseCustomGrants(input.grants, catalog)),
-                ),
+                ...grantsToStore(parseCustomGrants(input.grants, catalog)),
               ];
         const changes = profileChanges(stored, { label, description, added });
         const updatedAt = parseUpdatedAt(input.updatedAt);

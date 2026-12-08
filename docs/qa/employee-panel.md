@@ -59,6 +59,8 @@ Create a custom profile "HR" in Settings first, as [Permissions](permissions.md)
 - [ ] As the owner on Ana's panel, opening it shows Employee checked and disabled with its tooltip "Everyone who works here has this", then Admin, then each custom profile with its description.
 - [ ] Ticking HR and saving shows "Employee, HR" in the field and adds "changed permissions Employee → Employee, HR" to History; unticking it and saving removes it.
 - [ ] Signed in as an employee without `MANAGE_PERMISSIONS`, the field is text with no menu, not even on their reports' panels.
+- [ ] As Ana, who holds the field-limited HR from [Permissions](permissions.md) "Fields", Carl's Job title, Location and the National Insurance number in Custom fields are editable, while Department, Start date and Work email are read-only.
+- [ ] Ana still edits Carl's first and last name through Employee's built-in grant on everyone below her, even though HR names no name field: expected until built-in profiles can be narrowed.
 - [ ] The owner's own Permissions cannot be edited.
 - [ ] At phone width the menu fits on screen and the edit bar wraps.
 

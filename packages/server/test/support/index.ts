@@ -174,6 +174,7 @@ export { optionalModules } from "../../src/modules";
 export {
   EXAMPLE_FIELDS,
   EXAMPLE_GRANTS,
+  EXAMPLE_NATIONAL_INSURANCE,
   EXAMPLE_SALARY,
   SALARY_READ_SELF,
   exampleFieldsModule,

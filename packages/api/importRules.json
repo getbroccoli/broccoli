@@ -116,6 +116,7 @@
       "src/modules/modulePackages"
     ],
     "src/modules/permissions": [
+      "src/core/customFields",
       "src/core/graphql",
       "src/core/instance",
       "src/core/moduleManifest",

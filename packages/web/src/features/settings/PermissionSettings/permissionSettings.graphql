@@ -26,6 +26,11 @@ query PermissionSettings {
     objects {
       object
       actions
+      fields {
+        name
+        label
+        sensitive
+      }
     }
   }
 }

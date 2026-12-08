@@ -64,19 +64,21 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
   };
 }
 
-/** The editor's grants as the service takes them: its `["*"]` is the service's `"*"`. */
+/** The editor's grants as the service takes them: its single `["*"]` is the service's `"*"`; any other list goes to validation as is. */
 function grantsToSave(
   grants: readonly {
     readonly object: string;
     readonly actions: readonly string[];
     readonly scope: string;
     readonly fields?: readonly string[] | null;
+    readonly sensitiveFields?: readonly string[] | null;
   }[],
 ): unknown {
-  return grants.map(({ object, actions, scope, fields }) => ({
+  return grants.map(({ object, actions, scope, fields, sensitiveFields }) => ({
     object,
     actions,
     scope,
-    ...(fields == null ? {} : { fields: fields.includes("*") ? "*" : fields }),
+    ...(fields == null ? {} : { fields: fields.length === 1 && fields[0] === "*" ? "*" : fields }),
+    ...(sensitiveFields == null ? {} : { sensitiveFields }),
   }));
 }

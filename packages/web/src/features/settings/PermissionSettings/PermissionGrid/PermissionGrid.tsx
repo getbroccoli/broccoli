@@ -3,8 +3,17 @@ import { Checkbox } from "@broccoli/web-sdk/ui";
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";
 
-import { objectLabel } from "./objectLabel";
-import { isAvailable, isCovered, type RecordAction, type Scope, type Ticks } from "./profileGrid";
+import { objectLabel } from "../objectLabel";
+import {
+  isAvailable,
+  isCovered,
+  rowOffersFields,
+  type RecordAction,
+  type Scope,
+  type SensitiveColumn,
+  type Ticks,
+} from "../profileGrid";
+import { FieldsButton } from "./FieldsButton";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 
@@ -29,10 +38,24 @@ type Props = {
   ticks: Ticks;
   disabled: boolean;
   onToggle: (scope: Scope, action: RecordAction, checked: boolean) => void;
+  onToggleEdit: (scope: Scope, field: string, checked: boolean) => void;
+  onToggleSensitive: (
+    scope: Scope,
+    column: SensitiveColumn,
+    field: string,
+    checked: boolean,
+  ) => void;
 };
 
-/** One object's grid: a row per who, a column per action it supports; a covered tick is grey and cannot change. */
-export function PermissionGrid({ object, ticks, disabled, onToggle }: Props) {
+/** One object's grid: a row per who, a column per action it supports; a covered tick is grey and cannot change, and a ticked row opens its field list. */
+export function PermissionGrid({
+  object,
+  ticks,
+  disabled,
+  onToggle,
+  onToggleEdit,
+  onToggleSensitive,
+}: Props) {
   const columns = COLUMNS.filter(({ action }) => object.actions.includes(action));
   const title = objectLabel(object.object);
 
@@ -55,7 +78,20 @@ export function PermissionGrid({ object, ticks, disabled, onToggle }: Props) {
           {ROWS.map(({ scope, label }) => (
             <tr key={scope} className="border-b border-border last:border-0">
               <th scope="row" className="px-4 py-3 text-left font-semibold">
-                {t(label)}
+                <div className="flex flex-col items-start gap-1.5">
+                  <span>{t(label)}</span>
+                  {object.fields.length > 0 && rowOffersFields(ticks, scope) && (
+                    <FieldsButton
+                      object={object}
+                      scope={scope}
+                      rowLabel={t(label)}
+                      ticks={ticks}
+                      disabled={disabled}
+                      onToggleEdit={onToggleEdit}
+                      onToggleSensitive={onToggleSensitive}
+                    />
+                  )}
+                </div>
               </th>
               {columns.map(({ action, label: columnLabel }) => {
                 const available = isAvailable(scope, action);

@@ -42,6 +42,7 @@ type PermissionGrant {
   scope: String!
   "The fields the listed write actions may change; `*` means every ordinary editable field."
   fields: [String!]
+  "The sensitive fields the listed read or write actions reach; only a grant naming one reaches it."
   sensitiveFields: [String!]
 }
 
@@ -51,6 +52,18 @@ type PermissionObjectCatalogEntry {
   object: String!
   "The actions it supports."
   actions: [String!]!
+  "The fields a grant may name: its ordinary editable fields, then its sensitive ones."
+  fields: [PermissionCatalogField!]!
+}
+
+"One field the advanced editor's field list offers."
+type PermissionCatalogField {
+  "The field as grants store it, such as `jobTitle` or `example.nationalInsuranceNumber`."
+  name: String!
+  "A custom field's label; null for a built-in field, which the web labels."
+  label: String
+  "Whether only a grant naming it reaches it."
+  sensitive: Boolean!
 }
 
 "One grant to save."
@@ -61,8 +74,10 @@ input PermissionGrantInput {
   actions: [String!]!
   "Such as `self`, `direct_reports`, `all_reports`, `managers` and `all`."
   scope: String!
-  "The fields the listed write actions may change; only `*`, every ordinary editable field, today."
+  "The fields the listed write actions may change; `*` means every ordinary editable field, else a list of its editable fields."
   fields: [String!]
+  "The sensitive fields the listed read or write actions reach; a grant listing `update` with any also lists `read`."
+  sensitiveFields: [String!]
 }
 
 input PermissionProfileCreateInput {
