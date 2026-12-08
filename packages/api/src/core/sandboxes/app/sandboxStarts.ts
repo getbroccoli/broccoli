@@ -4,7 +4,7 @@ import { ApplicationError, fieldErrorsOf, invalidInput } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
-import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
@@ -12,17 +12,21 @@ import {
   PACKAGE_BUDGET_GUIDANCE,
   requireSandboxAction,
   SANDBOX_NOT_FOUND,
-  SLOT_NAMES,
   type SandboxRunState,
   type SandboxSlot,
   type StartingData,
-  supportsStartingData,
-  supportsSandboxPackages,
 } from "../domain";
 import type { LiveSettingsSeed, ModulePackageCatalog } from "../ports";
 import type { SandboxAccess } from "./sandboxAccess";
 import type { SandboxBuilds, SelectedBuild } from "./sandboxBuilds";
 import { requireReusableSandbox } from "./sandboxMigrationWitness";
+import {
+  requireComposed,
+  requireResetStart,
+  requireSettingsExporter,
+  requireStart,
+  requireStartingDataBuild,
+} from "./sandboxStartRules";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, sealSandboxSecrets } from "./sandboxSecrets";
 import type { SlotOccupation } from "./slotOccupation";
@@ -155,8 +159,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async reset(ctx, { sandboxId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESET");
-      const { slot } = sandbox;
-      requireComposed(live.composedSlots, slot);
+      requireComposed(live.composedSlots, sandbox.slot);
       const [tested] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
       let snapshot = {
         runFacts: resetRunFacts(sandbox, tested),
@@ -169,13 +172,12 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         const inspection = await live.packages.inspectFreshBuild(orm, snapshot.selected.build, {
           migrationPlanSizeLimit: live.migrationPlanSizeLimit,
         });
-        const result = await occupation.inserting(slot, () =>
+        const result = await occupation.inserting(sandbox.slot, () =>
           transact(async (tx) => {
             const runs = sandboxRepository(tx);
             const sandbox = await runs.lock(sandboxId);
             if (!sandbox) throw notFound();
-            requireStartingDataBuild(sandbox.startingData, sandbox.build.packages);
-            requireSettingsExporter(live, sandbox.startingData);
+            requireResetStart(live, sandbox);
             const [tested] = await runs.findCurrentRuns([sandboxId]);
             const current = tested?.endedAt === null ? tested : null;
             requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "RESET");
@@ -207,7 +209,8 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         ending.logEnded([result.ended]);
         return startedOf(result.run);
       }
-      throw changed();    },
+      throw changed();
+    },
   };
 }
 
@@ -236,57 +239,6 @@ function notFound(): ApplicationError {
 
 function notRunning(): ApplicationError {
   return new ApplicationError("CONFLICT", "This sandbox isn't running; use sandbox_start.");
-}
-
-/** Refuses a run in a slot this installation doesn't serve, which no runner would claim. */
-function requireComposed(composedSlots: readonly SandboxSlot[], slot: SandboxSlot): void {
-  if (!composedSlots.includes(slot)) {
-    throw new ApplicationError("UNAVAILABLE", `This installation has no ${SLOT_NAMES[slot]} slot.`);
-  }
-}
-
-/**
- * Who may start in the slot: people in the people slot from their own session, agents with write
- * scope in the agent slot; both on demo data only.
- */
-function requireStart(
-  ctx: SecurityContext,
-  { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
-): { userId: string; agentConnectionId: string | null } {
-  ctx.requireOwnIdentity();
-  ctx.require("DEVELOP_MODULES");
-  if (!ctx.user) {
-    throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
-  }
-  if (slot === "PEOPLE" && ctx.agentConnection) {
-    throw new ApplicationError("FORBIDDEN", "Only people can start a sandbox in the people slot.");
-  }
-  if (slot === "AGENT" && !ctx.agentConnection) {
-    throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
-  }
-  requireAgentWriteScope(ctx);
-  if (!supportsStartingData(startingData)) {
-    throw new ApplicationError(
-      "UNAVAILABLE",
-      "Only demo data or live settings with demo people are available as starting data.",
-    );
-  }
-  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection?.id ?? null };
-}
-
-function requireStartingDataBuild(startingData: StartingData, packages: readonly string[]) {
-  if (!supportsSandboxPackages(startingData, packages)) {
-    throw new ApplicationError(
-      "UNAVAILABLE",
-      "Live settings with demo people require the built-in build.",
-    );
-  }
-}
-
-function requireSettingsExporter(live: StartsDependencies, startingData: StartingData) {
-  if (startingData === "LIVE_SETTINGS_WITH_DEMO_PEOPLE" && !live.exportLiveSettings) {
-    throw new ApplicationError("UNAVAILABLE", "Live settings are unavailable as starting data.");
-  }
 }
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare. */
