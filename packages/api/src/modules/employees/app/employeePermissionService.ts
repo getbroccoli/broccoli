@@ -17,6 +17,11 @@ import {
 import type { HistoryLine } from "@broccoli/sdk/records";
 import { permissionProfileRepository, readProfileDefinitions } from "../../../core/security";
 import { employeeRepository } from "../db";
+import { parseEmployeeIds, permissionProfilesText } from "../domain";
+import {
+  changePermissionProfiles as changeProfilesForPeople,
+  type ChangedPermissionProfiles,
+} from "./changePermissionProfiles";
 import { readableResult } from "./readableResult";
 
 const owners = createOwnerService();
@@ -36,6 +41,21 @@ export interface EmployeePermissionService {
     input: { id: string; profiles: readonly PermissionProfile[]; changeReason?: string | null },
   ) => Promise<{ employee: Employee | null; historyLine: HistoryLine | null }>;
   /**
+   * Adds `give` and removes `remove` for many people in one transaction: joined people in storage,
+   * unjoined people with an open invite to their current email on that invite, and one history line
+   * per person whose set changed. Skips the owner and people not invited yet. Refuses a profile that
+   * is not loaded or is `OWNER`, and an unknown id with NOT_FOUND. Returns the people it changed and
+   * invited, and the caller may read.
+   */
+  changePermissionProfiles: (
+    ctx: SecurityContext,
+    input: {
+      employeeIds: readonly string[];
+      give: readonly PermissionProfile[];
+      remove: readonly PermissionProfile[];
+    },
+  ) => Promise<ChangedPermissionProfiles>;
+  /**
    * The loaded profiles of the user each employee signs in as, by employee id, `EMPLOYEE` first and
    * `OWNER` for the owner's. Employees without a user, or whom the caller may not read, are left out.
    */
@@ -43,6 +63,16 @@ export interface EmployeePermissionService {
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, PermissionProfile[]>>;
+  /**
+   * The newest history line that gave this profile to each of these people, by employee id: the
+   * change whose new value lists the profile and whose old value did not. People with no such
+   * line are left out; empty for a caller without `MANAGE_PERMISSIONS` or while acting as someone.
+   */
+  readProfileGivings: (
+    ctx: SecurityContext,
+    profile: PermissionProfile,
+    employeeIds: readonly string[],
+  ) => Promise<Map<string, HistoryLine>>;
   /**
    * The module and stored custom profiles, which admins give beside `ADMIN`, in load order;
    * none for a caller who reads no employee, as they read nobody's profiles.
@@ -95,8 +125,8 @@ export function createEmployeePermissionService({
         if (missing.length > 0) {
           throw invalidInput([{ field: "profiles", code: "not_assignable" }]);
         }
-        const before = profilesOf(replaced, false, merged).join(", ");
-        const after = profilesOf(given, false, merged).join(", ");
+        const before = permissionProfilesText(replaced, merged);
+        const after = permissionProfilesText(given, merged);
         if (before === after) {
           return { employee, historyLine: null };
         }
@@ -122,6 +152,32 @@ export function createEmployeePermissionService({
       }
       return readableResult(ctx, employee, historyLine);
     },
+    async changePermissionProfiles(
+      ctx,
+      { employeeIds: askedIds, give: askedGive, remove: askedRemove },
+    ) {
+      ctx.requireOwnIdentity();
+      ctx.require("MANAGE_PERMISSIONS");
+      const merged = await readProfileDefinitions(orm, definitions);
+      const give = parseGivenProfiles(askedGive, merged);
+      const remove = parseRemovedProfiles(askedRemove);
+      const employeeIds = parseEmployeeIds(askedIds);
+      const changed = await transact((tx) =>
+        changeProfilesForPeople(tx, ctx, { employeeIds, give, remove, merged }),
+      );
+      logger.info(
+        {
+          operation: "changePermissionProfiles",
+          employeeIds,
+          given: give,
+          removed: remove,
+          changed: changed.historyLines.length,
+          skipped: changed.skipped.length,
+        },
+        "Changed permission profiles for many people",
+      );
+      return readableChange(ctx, changed);
+    },
     async readPermissionProfiles(ctx, employeeIds) {
       const scope = await ctx.recordScope("employee", "read");
       const ids = employeeIds.flatMap((id) => {
@@ -144,6 +200,21 @@ export function createEmployeePermissionService({
         ]),
       );
     },
+    async readProfileGivings(ctx, profile, employeeIds) {
+      if (ctx.actor !== null || !ctx.can("MANAGE_PERMISSIONS")) return new Map();
+      const scope = await ctx.recordScope("employee", "read");
+      const ids = employeeIds.flatMap((id) => {
+        const employeeId = parseUuid(id);
+        return employeeId && isInRecordScope(scope, employeeId) ? [employeeId] : [];
+      });
+      if (ids.length === 0) return new Map();
+      return recordHistory.readNewestListAdditions(orm, {
+        recordType: "employee",
+        recordIds: ids,
+        field: "permissionProfiles",
+        value: profile,
+      });
+    },
   };
 }
 
@@ -160,4 +231,26 @@ async function readChangeableEmployee(tx: Tx, employeeId: string) {
     throw new ApplicationError("FORBIDDEN", "The owner's permissions cannot change.");
   }
   return { employee, userId: employee.userId };
+}
+
+/** The profiles a bulk remove accepts: any stored one except `OWNER` and `EMPLOYEE`. */
+function parseRemovedProfiles(profiles: readonly PermissionProfile[]): PermissionProfile[] {
+  if (profiles.some((profile) => profile === "OWNER" || profile === "EMPLOYEE")) {
+    throw invalidInput([{ field: "profiles", code: "not_assignable" }]);
+  }
+  return [...new Set(profiles)];
+}
+
+/** The change as its caller may see it: only the people and lines they may read. */
+async function readableChange(
+  ctx: SecurityContext,
+  changed: ChangedPermissionProfiles,
+): Promise<ChangedPermissionProfiles> {
+  const scope = await ctx.recordScope("employee", "read");
+  const isReadable = (employeeId: string) => isInRecordScope(scope, employeeId);
+  return {
+    employees: changed.employees.filter(({ id }) => isReadable(id)),
+    historyLines: changed.historyLines.filter(({ recordId }) => isReadable(recordId)),
+    skipped: changed.skipped.filter(({ employeeId }) => isReadable(employeeId)),
+  };
 }

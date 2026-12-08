@@ -24,6 +24,11 @@ export interface RecordHistoryRepository {
   findPages(
     query: HistoryPagesQuery,
   ): Promise<Map<string, KeysetRow<HistoryLine, HistorySortValues>[]>>;
+  /**
+   * Each record's newest line that adds `value` to the ", "-joined list in `field`, whose old
+   * value did not list it, by record id; records without one are left out, in one query.
+   */
+  findNewestListAdditions(query: NewestListAdditionQuery): Promise<Map<string, HistoryLine>>;
   /** Whether a line of the record type gives the field a value, old or new. */
   holdsValue(recordType: RecordType, field: string): Promise<boolean>;
   /** Deletes every line of one record type; returns how many. */
@@ -48,6 +53,14 @@ export interface HistoryPagesQuery {
   recordIds: readonly string[];
   after: HistorySortValues | null;
   limit: number;
+}
+
+/** Which records' newest line adds one value to a list field, and the value. */
+export interface NewestListAdditionQuery {
+  recordType: RecordType;
+  recordIds: readonly string[];
+  field: string;
+  value: string;
 }
 
 export interface HistoryPageQuery extends HistoryFieldFilter {
@@ -137,6 +150,40 @@ export function recordHistoryRepository(db: Orm | Tx): RecordHistoryRepository {
         pages.set(line.recordId, lines);
       }
       return pages;
+    },
+
+    findNewestListAdditions: async ({ recordType, recordIds, field, value }) => {
+      const asked = orm()
+        .select({ recordId: sql<string>`asked.record_id`.as("asked_record_id") })
+        .from(sql`unnest(${sql.param([...recordIds])}::text[]) as asked(record_id)`)
+        .as("asked");
+      // The newest line from the index that lists the value, in one statement for every record.
+      const newest = orm()
+        .select()
+        .from(recordHistory)
+        .where(
+          and(
+            eq(recordHistory.recordType, recordType),
+            eq(recordHistory.recordId, asked.recordId),
+            // The query builder cannot split a jsonb string list (RULE67); parameters only.
+            sql`exists (
+              select 1 from jsonb_array_elements(${recordHistory.changes}) as change
+              where change ->> 'field' = ${field}
+                and ${value} = any(string_to_array(change ->> 'newValue', ', '))
+                and (change ->> 'oldValue' is null
+                  or not (${value} = any(string_to_array(change ->> 'oldValue', ', '))))
+            )`,
+          ),
+        )
+        .orderBy(desc(recordHistory.id))
+        .limit(1)
+        .as("newest");
+      const rows = await orm()
+        .select()
+        .from(asked)
+        .crossJoinLateral(newest)
+        .orderBy(desc(newest.id));
+      return new Map(rows.map(({ newest: line }) => [line.recordId, toHistoryLine(line)]));
     },
 
     holdsValue: async (recordType, field) => {

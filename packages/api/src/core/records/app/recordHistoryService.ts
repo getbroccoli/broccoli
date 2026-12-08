@@ -14,6 +14,7 @@ import { paginate } from "@broccoli/sdk/db";
 import {
   HISTORY_SORT_VALUES,
   type HistoryFieldFilter,
+  type NewestListAdditionQuery,
   type RecordHistoryRepository,
   recordHistoryRepository,
 } from "../db";
@@ -39,6 +40,14 @@ export interface RecordHistoryService {
     recordIds: readonly string[],
     args: PageArgs,
   ) => Promise<Map<string, Connection<HistoryLine>>>;
+  /**
+   * Each of these records' newest line that added `value` to the ", "-joined list in `field`, whose
+   * old value did not list it, by record id, in one query; records without one are left out.
+   */
+  readNewestListAdditions: (
+    db: Orm | Tx,
+    query: NewestListAdditionQuery,
+  ) => Promise<Map<string, HistoryLine>>;
   /** Whether a line of the record type gives the field a value, old or new, or has a reason it guards, in `db` or `tx`. */
   holdsValue: (db: Orm | Tx, recordType: RecordType, field: string) => Promise<boolean>;
   /**
@@ -137,6 +146,8 @@ export function createRecordHistoryService(): RecordHistoryService {
       );
       return new Map(pages);
     },
+    readNewestListAdditions: (db, query) =>
+      recordHistoryRepository(db).findNewestListAdditions(query),
     holdsValue: (db, recordType, field) =>
       recordHistoryRepository(db).holdsValue(recordType, field),
     purge: (tx, recordType) => recordHistoryRepository(tx).deleteRecordType(recordType),

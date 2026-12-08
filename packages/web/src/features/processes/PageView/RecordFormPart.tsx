@@ -38,7 +38,7 @@ export function RecordFormPart({ element, bindings }: ComponentRenderProps<Props
     form ?? Object.fromEntries(fields.map((name) => [name, idOf(record.values[name])]));
   const nameOf = (id: string) => {
     const person = picked.get(id) ?? record.labels.people.get(id);
-    if (person) return personName({ ...person, avatarUrl: null, detail: null });
+    if (person) return personName(person);
     return t(
       record.labels.peopleLoading ? "processes.form.nameLoading" : "processes.form.nameUnknown",
     );

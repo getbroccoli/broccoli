@@ -4,8 +4,8 @@ A manual check of custom permission profiles in Settings and of giving them from
 
 ## Setup
 
-1. Start the stack and create the owner `owner@example.com`, then add Ana, Ben and Carl as [QA setup](setup.md) shows under Add employees. On Ben's panel, set his manager to Ana.
-2. Invite Ana (see [Invites](invites.md)) and join as her in a second browser, so the owner stays signed in.
+1. Start the stack and create the owner `owner@example.com`, then add Ana, Priya, Ben and Carl as [QA setup](setup.md) shows under Add employees. On Ben's panel, set his manager to Ana.
+2. Invite Ana and Priya and join as each in its own browser, so the owner stays signed in.
 3. In the owner's browser, open `/settings/permissions`.
 4. For the Deactivated check, open the development database as [Departments](departments.md) shows. The check switches a custom profile off and back on there.
 
@@ -44,6 +44,19 @@ A manual check of custom permission profiles in Settings and of giving them from
 - [ ] Reopening the panel keeps "Employee, HR".
 - [ ] In Ana's browser, Ben's panel has "Remove Ben" in its ⋯ menu; Carl's panel has no Remove.
 - [ ] At phone width the picker opens within the screen, its menu is reachable and the Save bar fits; Ben's Remove still shows and Carl's does not.
+
+## Who has it
+
+Create a second custom profile "Reviewers" with Everyone › View on People, open it at `/settings/permissions/custom.<id>` and choose "Who has it":
+
+- [ ] The "New profile" stack has no "Who has it" tab; a saved one shows "Permissions" and "Who has it", and the Save bar belongs to Permissions only.
+- [ ] "Who has it" reads "Nobody has this profile yet." with the search and "Give to people" above it.
+- [ ] "Give to people" opens a person search; picking Ana toasts "Reviewers given to Ana.", lists her with "Given by you on <today>" and, after closing the stack, the People column shows 1.
+- [ ] Giving it the same way to Priya lists both and the People column shows 2; searching "pri" leaves Priya, a search without matches reads "No one matches “…”.", and clearing it brings both back.
+- [ ] Picking Carl, who has no invite, toasts "Carl hasn’t been invited yet, so nothing changed." and lists nobody new.
+- [ ] Remove on Priya toasts "Reviewers removed from Priya.", drops her row, the People column shows 1 and Priya's History reads "changed permissions Employee, Reviewers → Employee".
+- [ ] Employee's Who has it reads "Everyone has Employee." and Owner's reads "Only the owner has Owner; it can't be given."; neither offers "Give to people" or Remove.
+- [ ] At phone width the tabs switch, each row shows its name, giver and date without overflow, the "Give to people" search fits the screen, and Remove is reachable by touch.
 
 ## Duplicating and deleting
 

@@ -17,7 +17,7 @@ export function BulkBar({ count, actions, onClear }: Props) {
       <span className="text-[12.5px] font-semibold text-foreground" aria-live="polite">
         {t("table.selected", { count: String(count) })}
       </span>
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
         {actions}
         <Button
           size="sm"

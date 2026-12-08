@@ -145,6 +145,24 @@ export function createResolvers(
             }),
           ["INVALID_INPUT", "NOT_FOUND"],
         ),
+      changePermissionProfiles: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["EmployeeChangePermissionProfilesPayload"]>(async () => {
+          const changed = await services.changePermissionProfiles(context.getActor(), {
+            employeeIds: input.employeeIds,
+            give: input.give ?? [],
+            remove: input.remove ?? [],
+          });
+          const { employee } = loaders(context);
+          return {
+            ...changed,
+            skipped: await Promise.all(
+              changed.skipped.map(async ({ employeeId, reason }) => ({
+                employee: (await employee.load(employeeId))!,
+                reason: toEnum(reason),
+              })),
+            ),
+          };
+        }, ["INVALID_INPUT", "NOT_FOUND"]),
       setPermissionProfiles: (_parent, { input }, context) =>
         mutationPayload<ResolversTypes["EmployeeUpdatePayload"]>(
           () => services.setPermissionProfiles(context.getActor(), input),

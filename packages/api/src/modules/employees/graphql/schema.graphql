@@ -31,6 +31,8 @@ type Employee implements AnyRecord {
   canActAs: Boolean!
   "The permission profiles of the user who signs in as this person, EMPLOYEE first; an off module's are left out. Null when nobody signs in as them."
   permissionProfiles: [String!]
+  "The newest history line that gave this profile to the person, naming who gave it and when; null without `MANAGE_PERMISSIONS`, while acting as someone, or when no line gave it."
+  permissionProfileGiven(profile: ID!): RecordChange
   "Whether this person can sign in, and their invite; null for callers who may not manage invites."
   signInStatus: SignInStatus
   "The person's terms, earlier, today and planned, and their working week from today on; null for callers who may not read their working week. Admins, the person and their managers may."
@@ -123,6 +125,8 @@ input EmployeeFilter {
   search: String
   "Only people in this department; an id that is no uuid lists nobody."
   departmentId: ID
+  "Only people whose user holds this permission profile. Needs `MANAGE_PERMISSIONS` and own identity."
+  permissionProfile: ID
   "Only employees matching every one, each on a custom field `customFields` lists; at most 20."
   fields: [CustomFieldFilter!]
 }
@@ -182,6 +186,10 @@ type EmployeesMutations {
   setPermissionProfiles(input: EmployeeSetPermissionProfilesInput!): EmployeeUpdatePayload!
   "Makes one employee the manager of these employees from today, or no one with a null managerId, with a history line each; skips the manager among them. Refused as a whole when it would make a loop, and for a person whose manager the caller may not change."
   setManagers(input: EmployeeSetManagersInput!): EmployeeSetManagersPayload!
+  "Adds and removes permission profiles for many people at once, with one history line per changed person: joined people change now, unjoined people with an open invite to their current email get it with their invite, and the owner and people not invited yet are skipped. Admins only."
+  changePermissionProfiles(
+    input: EmployeeChangePermissionProfilesInput!
+  ): EmployeeChangePermissionProfilesPayload!
   "Invites people to sign in: one new invite each, replacing any open one; skips people who joined, whose email has an account, or who are demo data. Admins only."
   invite(input: InviteSendInput!): InviteSendPayload!
   "Cancels a person's open invite; its link stops working. Admins only."
@@ -457,6 +465,40 @@ type EmployeeSetManagersPayload {
 }
 
 union EmployeeSetManagersError = InvalidInputError | NotFoundError
+
+input EmployeeChangePermissionProfilesInput {
+  "1 to 1,000 employees."
+  employeeIds: [ID!]!
+  "The profiles to give beside EMPLOYEE, which everyone has: ADMIN and module profiles' keys; never OWNER."
+  give: [ID!]
+  "The profiles to remove; EMPLOYEE and OWNER are never removed."
+  remove: [ID!]
+}
+
+"The people it changed, those the caller may read, and who it skipped, or why it was refused."
+type EmployeeChangePermissionProfilesPayload {
+  employees: [Employee!]
+  "The lines it added to their history."
+  historyLines: [RecordChange!]
+  "The people it left as they were, and why."
+  skipped: [EmployeeProfileSkip!]
+  error: EmployeeChangePermissionProfilesError
+}
+
+union EmployeeChangePermissionProfilesError = InvalidInputError | NotFoundError
+
+"A person a permission profile change leaves as they are, and why."
+type EmployeeProfileSkip {
+  employee: Employee!
+  reason: EmployeeProfileSkipReason!
+}
+
+enum EmployeeProfileSkipReason {
+  "They are the workspace owner, who always keeps everything."
+  IS_OWNER
+  "They have not joined and have no open invite to their current email."
+  NOT_INVITED_YET
+}
 
 "The removed employee's id, or why the removal was refused."
 type EmployeeDeletePayload {
