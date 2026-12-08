@@ -3,8 +3,10 @@ import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
 
 import { exampleItems } from "./exampleItemsTable";
 
-/** Reads and updates items, and deletes them all when the workspace resets. */
+/** Reads, adds and updates items, and deletes them all when the workspace resets. */
 export interface ItemRepository {
+  /** Adds the items in one insert, such as the example's demo data. */
+  insertMany(items: readonly NewItem[]): Promise<void>;
   /** The items among these ids, only those `scope` reaches when given. */
   findByIds(ids: readonly string[], scope?: RecordScope): Promise<Item[]>;
   /**
@@ -27,10 +29,17 @@ export interface ItemRepository {
 
 export type Item = typeof exampleItems.$inferSelect;
 
+export type NewItem = typeof exampleItems.$inferInsert;
+
 export type Points = { done: number; total: number };
 
 export function itemRepository(db: Orm | Tx): ItemRepository {
   return {
+    insertMany: async (items) => {
+      await ormOf(db)
+        .insert(exampleItems)
+        .values([...items]);
+    },
     findByIds: (ids, scope) =>
       ormOf(db)
         .select()

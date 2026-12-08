@@ -2,6 +2,7 @@ export { ITEM_RECORD_TYPE, itemRecordType } from "./itemRecordType";
 export { itemProblemEmail } from "./itemProblemEmail";
 export { assetRecordType } from "./assetRecordType";
 export { exampleReset } from "./exampleReset";
+export { exampleDemo } from "./exampleDemo";
 export { boardPage, itemsProcess, itemPage, notesPage, reassignPage } from "./items";
 export { itemActions } from "./itemActions";
 export { reviewPage, reviewProcess, itemUpdated } from "./review";

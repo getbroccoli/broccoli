@@ -18,7 +18,10 @@ export function timeOffTestParts(orm: Orm) {
   });
 }
 
-/** The demo fill on `orm`, turning time off on for "England and Wales" terms. */
-export function demoFillService(orm: Orm) {
-  return demoFillWithParts(orm, { demoParts: [timeOffTestParts(orm).demo] });
+/** The demo fill on `orm`, turning time off on for "England and Wales" terms, then `demoParts`. */
+export function demoFillService(
+  orm: Orm,
+  { demoParts = [] }: NonNullable<Parameters<typeof demoFillWithParts>[1]> = {},
+) {
+  return demoFillWithParts(orm, { demoParts: [timeOffTestParts(orm).demo, ...demoParts] });
 }

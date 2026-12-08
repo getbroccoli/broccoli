@@ -1,4 +1,5 @@
 import { parseCalendarDate } from "@broccoli/sdk/dates";
+import type { Employee } from "@broccoli/sdk/employees";
 
 import {
   ADMIN,
@@ -172,6 +173,21 @@ test("demo tasks queue no notification run even when notifications are on", asyn
 
   expect(queuedJobs).toEqual([]);
   expect(await notifications.processes.listRuns(ADMIN, "notifications.task_created")).toEqual([]);
+});
+
+test("gives each demo part the demo company's people", async ({ orm, transact }) => {
+  let received: readonly Employee[] = [];
+  const part = {
+    fill: (_ctx: unknown, _tx: unknown, people: readonly Employee[]) => {
+      received = people;
+      return Promise.resolve();
+    },
+  };
+
+  await transact(await demoFillService(orm, { demoParts: [part] }).prepareDemoFill(today));
+
+  expect(received).toHaveLength(40);
+  expect(received.map(({ email }) => email)).toContain("oliver.bennett@example.com");
 });
 
 const today = parseCalendarDate("2026-10-13")!;
