@@ -13,7 +13,7 @@ A manual check of opening the org chart from People, its opening level, report c
 
 - [ ] "Diagram" sits beside the search field, before the Department filter.
 - [ ] With the network panel open, opening People sends no `OrgChartPeople` request; pressing Diagram sends one with `first: 10000`.
-- [ ] The modal is titled "People · Org chart", 90vw wide and 96vh tall on a desktop screen, and closes with × or Escape.
+- [ ] The modal is titled "People · Org chart", 90vw wide and 96vh tall on a desktop screen, and closes with × or Escape, which return focus to Diagram.
 - [ ] While the read runs, three skeleton cards fill the chart; no card shows before the last page succeeds.
 - [ ] It opens with Oliver Bennett and his direct reports in name order: James Whitfield, Lucy Fraser, Priya Shah and Rachel Doyle. Daniel Okafor and the teams below them stay hidden.
 - [ ] Opening a branch lays out the shown cards again; the chart does not refit, and panning and zooming leave the cards where they are.
@@ -68,6 +68,19 @@ A manual check of opening the org chart from People, its opening level, report c
 - [ ] The network panel shows only queries while the chart is open: opening, expanding, panning, zooming and following make no mutation.
 - [ ] No one's History gains a line after all of this.
 
+## Keyboard and screen readers
+
+Run this with a screen reader if the machine has one (VoiceOver, NVDA or Orca); otherwise read the browser's accessibility tree and record the run as such.
+
+- [ ] Keyboard only: Tab to Diagram and press Enter. The modal titled "People · Org chart" opens with focus inside it.
+- [ ] Tab through the toolbar and into the chart: Oliver Bennett's card reads "Oliver Bennett, CEO, London, 4 direct reports" with no "reports to", then his name link, then his chip. Each card gives those stops only, and the chart adds nothing else except the zoom controls.
+- [ ] Tab to Priya Shah's card: it reads "Priya Shah, CTO, Engineering, Manchester, reports to Oliver Bennett, 3 direct reports". Press Enter: the chart focuses her and centres her card.
+- [ ] Tab to Priya Shah's chip and press Enter: it announces expanded and Daniel Okafor shows. Tab into Daniel Okafor's chip, press Enter, then Tab across his eight reports, including Emily Clarke: each card comes into view as it takes focus, and the pane does not drift (its scroll stays 0).
+- [ ] Shift+Tab back to Daniel Okafor's chip and press Enter to close his team: the chip announces collapsed and keeps focus. Press Collapse: focus stays on Collapse and the chart shows Priya Shah's closed branch.
+- [ ] When a change removes the card that holds keyboard focus, focus moves to the nearest shown card above it and never falls to the page.
+- [ ] Press Escape: the chart closes and focus returns to Diagram. Repeat with ×. With the Focus popover open, the first Escape closes only the popover.
+- [ ] Open the chart again, Tab to a name link and press Enter: the person's panel opens with focus inside it.
+
 ## Empty cases
 
 - [ ] One person: finish a fresh company from [QA setup](setup.md) with nobody added, so the owner is alone. Diagram shows one card, with no chip and no reporting-line hint.
@@ -94,6 +107,8 @@ To fail a page, put a local intercepting proxy in front of `/api/graphql`: answe
 
 ## Desktop and 390 px
 
+- [ ] At 1440 × 900, the chart is still a centred modal 90vw wide and 96vh tall.
+- [ ] At 390 × 844, opening Diagram shows the chart as a full-height bottom sheet: no sideways page scroll, the title and × are visible, the toolbar wraps and the zoom controls are reachable.
 - [ ] At 1440 px, the opening set fits, each manager sits above their reports with a line between them, and the title and controls are reachable without the page scrolling.
 - [ ] At 390 px, the toolbar wraps and Diagram stays reachable next to the search field and Department filter.
 - [ ] At 390 px, the modal fits the screen without the page scrolling sideways, and a card's name, job title and location are readable.
