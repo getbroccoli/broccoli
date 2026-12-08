@@ -6,7 +6,7 @@ import type {
   ProcessActionRegistration,
   ProcessDeclaration,
 } from "@broccoli/sdk/processes";
-import type { RecordTypeRegistration, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 import type { PageSpec } from "@broccoli/web-sdk/pages";
 
 import {

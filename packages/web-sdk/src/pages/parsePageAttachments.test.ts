@@ -8,7 +8,7 @@ it.for(["A", { $state: "/steps/board/values/itemId" }])(
   "accepts attachments for record %j",
   (recordId) => {
     const files = { type: "Attachments", props: { recordType: "acme.fleet.Job", recordId } };
-    expect(parsePageSpec({ root: "files", elements: { files } })).toEqual({
+    expect(parsePageSpec({ root: "files", elements: { files } }, { kind: "process" })).toEqual({
       spec: { root: "files", elements: { files: { ...files, children: [] } } },
       problem: null,
     });
@@ -30,7 +30,7 @@ it.for([
   },
 ])("refuses attachments with a $name", ({ props, problem }) => {
   const files = { type: "Attachments", props };
-  expect(parsePageSpec({ root: "files", elements: { files } }).problem).toBe(
+  expect(parsePageSpec({ root: "files", elements: { files } }, { kind: "process" }).problem).toBe(
     `element files ${problem}`,
   );
 });
@@ -38,9 +38,9 @@ it.for([
 it("refuses children on Attachments", () => {
   const files = { type: "Attachments", props: record, children: ["text"] };
   const text = { type: "Text", props: { text: "Files" } };
-  expect(parsePageSpec({ root: "files", elements: { files, text } }).problem).toBe(
-    "element files is a Attachments, which takes no children.",
-  );
+  expect(
+    parsePageSpec({ root: "files", elements: { files, text } }, { kind: "process" }).problem,
+  ).toBe("element files is a Attachments, which takes no children.");
 });
 
 it("refuses a press binding on Attachments", () => {
@@ -49,7 +49,7 @@ it("refuses a press binding on Attachments", () => {
     props: record,
     on: { press: { action: "result", params: { code: "open" } } },
   };
-  expect(parsePageSpec({ root: "files", elements: { files } }).problem).toBe(
+  expect(parsePageSpec({ root: "files", elements: { files } }, { kind: "process" }).problem).toBe(
     "element files handles event press, which a Attachments does not give.",
   );
 });

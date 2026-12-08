@@ -55,7 +55,8 @@ export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage
     if (misnamed)
       throw refuse(`registers page action ${misnamed}, which must be named ${module.id}.<name>`);
     const portOf: PortOf = (recordType) => reachedBy(module)(recordType)?.port;
-    const attachmentsOn = (recordType: string) => reachedBy(module)(recordType)?.attachments === true;
+    const attachmentsOn = (recordType: string) =>
+      reachedBy(module)(recordType)?.attachments === true;
     const pages = (module.appPages ?? []).map((page) => {
       const checked = checkedPage(module.id, page, portOf, canonicalId, attachmentsOn);
       if (typeof checked === "string") throw refuse(`page ${page.path} ${checked}`);
