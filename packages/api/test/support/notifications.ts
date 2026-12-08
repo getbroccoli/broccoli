@@ -20,6 +20,7 @@ export function notificationFlow(
     mail = fakeMail(),
     mailSettings: settings = {},
     jobs: suppliedJobs,
+    emailTemplates,
     recordTypes = { employee: employeeRecordType(orm), task: taskRecordType(orm) },
   }: {
     today: () => CalendarDate;
@@ -27,6 +28,7 @@ export function notificationFlow(
     mailSettings?: Omit<NonNullable<Parameters<typeof mailSettings>[1]>, "mail">;
     jobs?: JobQueue;
     recordTypes?: RecordTypeRegistry;
+    emailTemplates?: Parameters<typeof createNotifications>[0]["emailTemplates"];
   },
 ) {
   const queued: QueuedNotificationJob[] = [];
@@ -46,7 +48,8 @@ export function notificationFlow(
     jobs,
     logger,
     recordTypes,
-    emailTemplates: taskEmailTemplates({ orm, readEmployeeNames: people.readEmployeeNames }),
+    emailTemplates:
+      emailTemplates ?? taskEmailTemplates({ orm, readEmployeeNames: people.readEmployeeNames }),
     people,
     readMailer: () => mailChoice.readMailer(SYSTEM),
     readCompanyName: async () => (await companyService(orm).readStoredCompany(SYSTEM)).name ?? "",
