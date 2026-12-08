@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createUploadTicketSigner } from "../../../core/files";
+import { createUploadTicketSigner } from "../../../core/files/tickets";
 
 /** A one-time permission for one agent connection to upload one module package. */
 export interface UploadTicket {

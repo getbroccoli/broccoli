@@ -75,6 +75,7 @@
       "src/core/auth",
       "src/core/db",
       "src/core/files",
+      "src/core/files/tickets",
       "src/core/modulePackageWeb",
       "src/core/sandboxes",
       "src/modules/optionalModule"
@@ -185,7 +186,8 @@
     "src/core/auth": [],
     "src/core/sandboxes": ["src/core/auth", "src/core/db", "src/core/env", "src/core/sandboxSites"],
     "src/core/sandboxSites": [],
-    "src/core/files": [],
+    "src/core/files": ["src/core/files/tickets"],
+    "src/core/files/tickets": [],
     "src/core/records": [
       "src/core/agentAccess",
       "src/core/auth",

@@ -82,8 +82,8 @@ export function recordAttachmentsRouter(
       noStore,
       asBrowserUser(resolveSecurity),
       parseUploadQuery,
-      authorizeBrowserUpload(attachments),
       uploadRateLimit(logger),
+      authorizeBrowserUpload(attachments),
       refuseOversizedBody(logger),
       readUploadedFileBody,
       storeBrowserUpload(attachments),
@@ -135,7 +135,7 @@ const parseUploadQuery: express.RequestHandler = (request, response, next) => {
   next();
 };
 
-/** The record and the caller's update right, before a rate-limit token or the first body byte. */
+/** The record and the caller's update right, after the rate-limit token and before the first body byte. */
 function authorizeBrowserUpload(attachments: RecordAttachmentService): express.RequestHandler {
   return async (_request, response, next) => {
     const { ctx, upload } = response.locals as BrowserUploadLocals;
@@ -144,7 +144,7 @@ function authorizeBrowserUpload(attachments: RecordAttachmentService): express.R
   };
 }
 
-/** A rate-limit token per person, once the request is otherwise allowed. */
+/** A rate-limit token per person, after the session and query, before the right is checked. */
 function uploadRateLimit(logger: Logger): express.RequestHandler {
   return rateLimit({
     windowMs: 60_000,
