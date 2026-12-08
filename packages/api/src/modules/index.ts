@@ -107,7 +107,6 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const slackConnection = createSlack({ ...core, slack });
   const aiSettings = createAiSettingsService({ ...core, deployment, openRouter, broccoliAiUrl });
   const mail = createInstanceMail(core, { deployment, resendApiUrl });
-  const { mailSettings, passwordResetEmail } = mail;
   const company = createCompany({ ...core, brandLookupUrl });
   const bankHolidays = createBankHolidayService({
     bankHolidaySource: createStaticBankHolidaySource(),
@@ -149,7 +148,6 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
-  const [resets, demoParts] = [partsOf("reset"), partsOf("demo")];
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
@@ -175,7 +173,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     modules: moduleDeclarations,
     recordTypes: recordTypesWithFields,
     allRecordTypes: () => allRecordTypes,
-    readMailer: () => mailSettings.readMailer(system),
+    readMailer: () => mail.mailSettings.readMailer(system),
     readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
   });
   // The actions process steps may run, registered by the modules that own them.
@@ -220,21 +218,21 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // Every path that clears the people resets modules, processes and tasks too, back to a fresh workspace.
   const deleteAllEmployees: typeof employeeSetup.deleteAllEmployees = async (ctx, tx) => {
     // Modules' locks first: turning time off on holds its policies while its allowances wait on employee rows.
-    for (const reset of resets) await reset.lock?.(ctx, tx);
+    for (const reset of partsOf("reset")) await reset.lock?.(ctx, tx);
     // Then the processes: a run's start locks its process before it creates tasks.
     await processes.lockProcesses(ctx, tx);
     // Then the tasks: a task change can create tasks for employees before it commits.
     await tasks.lockTasks(ctx, tx);
     // Employees next: their assignments, allowances and ledger lines point at the policies.
     await employeeSetup.deleteAllEmployees(ctx, tx);
-    for (const reset of resets) await reset.reset(ctx, tx);
+    for (const reset of partsOf("reset")) await reset.reset(ctx, tx);
     await processes.resetProcesses(ctx, tx);
     await tasks.resetTasks(ctx, tx);
   };
   // Built once: the employees module serves it and setup's last step invites through it.
   const invites = createEmployeeInviteService({
     ...core,
-    mailSettings,
+    mailSettings: mail.mailSettings,
     readCompany: company.readStoredCompany,
     profiles,
   });
@@ -244,7 +242,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     slack: slackConnection,
     decisions: aiSettings.decisions,
     originalFileReader: aiSettings.originalFileReader,
-    prepareDemoFill: createDemoFillService({ demoParts, tasks, employees }).prepareDemoFill,
+    prepareDemoFill: createDemoFillService({ demoParts: partsOf("demo"), tasks, employees })
+      .prepareDemoFill,
     invites,
     setupParts: partsOf("setup"),
     deleteAllEmployees,
@@ -255,8 +254,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       mode: deployment.mode,
       sandbox: deployment.mode === "sandbox" ? deployment : null,
       aiSettings,
-      mailSettings,
-      passwordResetEmail,
+      mailSettings: mail.mailSettings,
+      passwordResetEmail: mail.passwordResetEmail,
       addApprovedPeople: importServices.addApprovedPeople,
       deleteAllEmployees,
       deleteFinishedImport: importServices.deleteFinishedImport,
@@ -310,7 +309,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     employeeDirectory: employeeDirectory(core.orm),
     findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
     profiles,
-    passwordResetEmail,
+    passwordResetEmail: mail.passwordResetEmail,
     // Only a sandbox database holds the sandbox's own tables, right after core's.
     ...moduleFiles(ordered, deployment.mode === "sandbox" ? [SANDBOX_JOURNAL] : []),
     loadDeclarations: async (signal) => {
