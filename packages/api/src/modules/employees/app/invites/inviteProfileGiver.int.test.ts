@@ -6,6 +6,7 @@ import {
   employeeDirectory,
   employeeInviteService,
   employeeServices,
+  EXAMPLE_PROFILES,
   expect,
   test,
   user,
@@ -70,6 +71,29 @@ test("a resend without profiles after the email changed carries none and records
     oldValue: `EMPLOYEE, ${key}`,
     newValue: "EMPLOYEE",
   });
+});
+
+test("a resend with profiles after the email changed drops an off module's profile", async ({
+  orm,
+  seed,
+}) => {
+  const owner = await seed.owner();
+  const priya = await seed.employee({ firstName: "Priya" });
+  const employeeIds = [priya.id];
+  await employeeInviteService(orm, { profiles: EXAMPLE_PROFILES }).send(
+    owner,
+    { employeeIds, profiles: ["example.DISPATCHER"] },
+    ORIGIN,
+  );
+  await employeeServices(orm).updateEmployee(owner, { id: priya.id, email: "priya@new.example" });
+
+  await employeeInviteService(orm).send(owner, { employeeIds, profiles: ["ADMIN"] }, ORIGIN);
+
+  const open = await orm.execute(sql`
+    select profiles from employee_invites
+    where accepted_at is null and cancelled_at is null and replaced_at is null
+  `);
+  expect(open.rows).toEqual([{ profiles: ["ADMIN"] }]);
 });
 
 test("records a custom profile given on an invite in its sent line", async ({ orm, seed }) => {

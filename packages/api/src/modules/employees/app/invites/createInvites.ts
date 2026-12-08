@@ -182,8 +182,8 @@ async function replaceInvite(
 }
 
 /**
- * The profiles a new invite carries: the ones asked for beside those an open invite gave from an
- * off module, or the open invite's own while its email still matches the person's.
+ * The profiles a new invite carries: the ones asked for beside those an open invite to the same
+ * email gave from an off module, or the open invite's own while its email still matches the person's.
  */
 function profilesForSend({
   asked,
@@ -196,13 +196,14 @@ function profilesForSend({
   currentEmail: string;
   definitions: ProfileDefinitions;
 }): PermissionProfile[] {
+  const replacedProfiles = inviteReaches(replaced, currentEmail) ? (replaced?.profiles ?? []) : [];
   if (asked) {
     return [
       ...asked,
-      ...(replaced?.profiles ?? []).filter((kept) => !Object.hasOwn(definitions, kept)),
+      ...replacedProfiles.filter((profile) => !Object.hasOwn(definitions, profile)),
     ];
   }
-  return inviteReaches(replaced, currentEmail) ? (replaced?.profiles ?? []) : [];
+  return replacedProfiles;
 }
 
 /** How the profiles an invite gives differ from the open invite's, or null when they do not. */
