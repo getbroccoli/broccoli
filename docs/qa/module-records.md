@@ -61,8 +61,8 @@ Act as Samuel from the People page ([Acting as](act-as.md)), then:
 
 As the owner, create Ana as a new employee, then invite her and accept the invitation in a private browser profile. Use her joined account for the Coordinator checks.
 
-- [ ] `{ moduleProfiles { id label description } }` returns `acme.example.COORDINATOR`, Coordinator, "Coordinates all items."
-- [ ] Ana's Permissions in her panel offers Admin, then Coordinator with its description; ticking Coordinator and saving shows "Employee, Coordinator" and adds a history line from "Employee" to "Employee, Coordinator".
+- [ ] `{ moduleProfiles { id label description } }` returns `acme.example.COORDINATOR`, Coordinator, "Coordinates all items.", then `acme.example.ASSET_MANAGER`, Asset manager, "Adds and renames assets."
+- [ ] Ana's Permissions in her panel offers Admin, then Coordinator and Asset manager with their descriptions; ticking Coordinator and saving shows "Employee, Coordinator" and adds a history line from "Employee" to "Employee, Coordinator".
 - [ ] Signed in as Ana in a private window, `records(recordType: "acme.example.Item")` returns I-1 to I-5, and `records(recordType: "acme.example.Asset")` returns Asset 1; her own profile still changes her name and photo.
 - [ ] Inviting a person who hasn't joined with Coordinator ticked in the invite dialog's Permissions, copying the link and joining through it in a private window gives them `EMPLOYEE` and `acme.example.COORDINATOR` in `me { permissionProfiles }`.
 - [ ] A manager without Coordinator is not offered Act as on a direct report holding it; the owner is.

@@ -24,6 +24,8 @@ import {
   requestProcess,
   setItemStatus,
   assetRecordType,
+  assetActions,
+  assetPages,
 } from "./app";
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own manifest, outside its source folders.
 import manifest from "../broccoli-module.json" with { type: "json" };
@@ -59,6 +61,8 @@ export const exampleModule = defineModule({
     },
     triggeringEvents: { "acme.example.item_updated": itemUpdated },
     pages: [boardPage, itemPage, reassignPage, reviewPage, requestPage],
+    appPages: assetPages,
+    pageActions: assetActions,
   }),
 });
 
@@ -123,6 +127,19 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
           key: "acme.example.asset.read.all",
           object: "acme.example.asset",
           actions: ["read"],
+          scope: "all",
+        },
+      ],
+    },
+    {
+      key: "acme.example.ASSET_MANAGER",
+      label: "Asset manager",
+      description: "Adds and renames assets.",
+      grants: [
+        {
+          key: "acme.example.asset.manage.all",
+          object: "acme.example.asset",
+          actions: ["read", "update", "create"],
           scope: "all",
         },
       ],

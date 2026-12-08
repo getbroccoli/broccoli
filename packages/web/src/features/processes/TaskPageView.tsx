@@ -57,7 +57,7 @@ export function TaskPageView({ taskPage: { taskId, process, page } }: Props) {
         spec={page.specJson}
         state={page.stateJson}
         focusHeading={false}
-        onResult={giveResult}
+        actions={{ kind: "process", onResult: giveResult }}
         ids={{ moduleId: process.moduleId, processKey: process.key, stepKey: page.stepKey }}
       />
     </fieldset>

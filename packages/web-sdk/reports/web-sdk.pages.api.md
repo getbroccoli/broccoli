@@ -34,6 +34,20 @@ export const PAGE_ACTIONS: {
     readonly result: z.ZodObject<{
         code: z.ZodString;
     }, z.core.$strict>;
+    readonly call: z.ZodObject<{
+        name: z.ZodString;
+        values: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+        then: z.ZodOptional<z.ZodObject<{
+            navigate: z.ZodObject<{
+                page: z.ZodString;
+                params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>>;
+            }, z.core.$strict>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
+    readonly navigate: z.ZodObject<{
+        page: z.ZodString;
+        params: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>>;
+    }, z.core.$strict>;
     readonly setState: z.ZodObject<{
         statePath: z.ZodString;
         value: z.ZodUnknown;
@@ -56,11 +70,28 @@ export const PAGE_ACTIONS: {
 export const PAGE_CATALOG: {
     readonly Page: {
         readonly props: z.ZodObject<{
-            title: z.ZodString;
+            title: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+            subtitle: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>>;
         }, z.core.$strict>;
         readonly takesChildren: true;
+        readonly slots: {
+            readonly actions: readonly ["Button"];
+            readonly side: null;
+        };
         readonly events: readonly [];
-        readonly description: "The page's frame: its title as the heading, then its children.";
+        readonly description: "The page's frame: its title as the heading, an optional subtitle under it, then its children. Slot `actions` holds Buttons right of the title, wrapping below it on a phone. Slot `side` holds a side column beside the children from wide screens up, and above them on narrow ones.";
     };
     readonly Section: {
         readonly props: z.ZodObject<{
@@ -101,10 +132,11 @@ export const PAGE_CATALOG: {
             selection: z.ZodOptional<z.ZodObject<{
                 $bindState: z.ZodString;
             }, z.core.$strict>>;
+            selectionField: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["select"];
-        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id to `selection` when it has one, then runs `on.select`'s action when bound.";
+        readonly description: "A table of a record type's records the viewer may read, with the fields in `columns`, filtered on the server as the record port allows; a filter's `equals` may read the page's state. Its rows can be picked when it has a `selection` state path, an `on.select` binding or both: a pick writes the row's id, or the value of its field `selectionField` when named, to `selection` when it has one, then runs `on.select`'s action when bound.";
     };
     readonly RecordDetail: {
         readonly props: z.ZodObject<{
@@ -206,7 +238,7 @@ export const PAGE_CATALOG: {
                 primary: "primary";
                 secondary: "secondary";
             }>>;
-            requires: z.ZodOptional<z.ZodObject<{
+            requires: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
                 access: z.ZodLiteral<"update">;
                 recordType: z.ZodString;
                 recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
@@ -216,11 +248,14 @@ export const PAGE_CATALOG: {
                 }, z.core.$strict>, z.ZodObject<{
                     $index: z.ZodLiteral<true>;
                 }, z.core.$strict>]>;
-            }, z.core.$strict>>;
+            }, z.core.$strict>, z.ZodObject<{
+                recordType: z.ZodString;
+                access: z.ZodLiteral<"create">;
+            }, z.core.$strict>], "access">>;
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly ["press"];
-        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result; without one it does nothing. With `requires`, it shows only to a viewer who may update that record.";
+        readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`).";
     };
 };
 
@@ -248,6 +283,7 @@ export type PageComponent = keyof typeof PAGE_CATALOG;
 // @public
 export type PageElement = {
     children: string[];
+    slots?: Record<string, string[]>;
     on?: Record<string, PageActionBinding>;
     visible?: VisibilityCondition;
     repeat?: {
@@ -274,6 +310,9 @@ export interface PageInput {
 export function pageInputsOf(input: PageSpec): PageInput[];
 
 // @public
+export type PageKind = "process" | "app";
+
+// @public
 export type PagePropsOf<Component extends PageComponent> = z.infer<(typeof PAGE_CATALOG)[Component]["props"]>;
 
 // @public
@@ -294,7 +333,9 @@ export type PageSpecParse = {
 };
 
 // @public
-export function parsePageSpec(input: unknown): PageSpecParse;
+export function parsePageSpec(input: unknown, input2: {
+    kind: PageKind;
+}): PageSpecParse;
 
 // @public
 export interface PortFilter {

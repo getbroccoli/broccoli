@@ -7,6 +7,23 @@
 import { IResolvers } from '@graphql-tools/utils';
 import { Logger } from 'pino';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { z } from 'zod';
+
+// @public
+export interface AppPageDeclaration {
+    catalog: string;
+    frame: "app";
+    menu?: {
+        label: string;
+        position: number;
+    };
+    params?: Readonly<Record<string, {
+        recordType: string;
+        field?: string;
+    }>>;
+    path: string;
+    spec: unknown;
+}
 
 // @public
 export function defineModule<Dependencies, Contribution>(definition: ModuleDefinition<Dependencies, Contribution>): ModuleDefinition<Dependencies, Contribution>;
@@ -90,6 +107,16 @@ export interface ModuleOptionsReader<Declared extends ModuleOptionDeclarations =
 
 // @public
 export type ModuleOptionValues<Declared extends ModuleOptionDeclarations = ModuleOptionDeclarations> = { readonly [Key in keyof Declared]: Declared[Key] extends IntegerModuleOptionDeclaration ? number : Declared[Key] extends TextModuleOptionDeclaration ? string : string | number; };
+
+// @public
+export interface PageActionRegistration<Params> {
+    // (undocumented)
+    params: z.ZodType<Params>;
+    run(ctx: SecurityContext, tx: Tx, params: Params): Promise<void | PageActionResult>;
+}
+
+// @public
+export type PageActionResult = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 export const SDK_VERSION: string;

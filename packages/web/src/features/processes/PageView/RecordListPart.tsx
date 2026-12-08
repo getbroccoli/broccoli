@@ -20,16 +20,17 @@ const NO_SORT = { key: "title", direction: "asc" } as const;
 /**
  * A table of a record type's records as the viewer may read them, filtered on the server; a viewer
  * without any read grant on the type sees that the list is not theirs to see. With a `selection`
- * or a `select` event, a row pick writes the row's id to the selection, then gives `select`.
+ * or a `select` event, a row pick writes the row's id, or its `selectionField` value, to the
+ * selection, then gives `select`.
  */
 export function RecordListPart({ element, bindings, on }: ComponentRenderProps<RecordListProps>) {
-  const { recordType, columns, filter = [] } = element.props;
+  const { recordType, columns, filter = [], selectionField } = element.props;
   const [, select] = useBoundProp<string>(undefined, bindings?.selection);
   const selectEvent = on("select");
   const pick =
     bindings?.selection || selectEvent.bound
-      ? ({ id }: Row) => {
-          select(id);
+      ? ({ id, values }: Row) => {
+          select(selectionField ? textOf(values[selectionField]) : id);
           selectEvent.emit();
         }
       : undefined;
@@ -37,7 +38,12 @@ export function RecordListPart({ element, bindings, on }: ComponentRenderProps<R
   const types = useQuery(RecordListTypeDocument, { fetchPolicy: "cache-first" });
   const type = types.data?.recordTypes.find((each) => each.recordType === recordType);
   const records = useQuery(RecordListRowsDocument, {
-    variables: { recordType, filter: filter.map(portFilterOf), fields: columns, after },
+    variables: {
+      recordType,
+      filter: filter.map(portFilterOf),
+      fields: selectionField ? [...new Set([...columns, selectionField])] : columns,
+      after,
+    },
     skip: !type,
     // Rows hold only the fields asked for: kept out of the cache, two lists of one record type
     // showing different fields never overwrite each other's values.
@@ -128,4 +134,9 @@ function listNotice({
       }
     />
   );
+}
+
+/** A field's value as a selection's text; empty when it is no text or number, so nothing opens. */
+function textOf(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }

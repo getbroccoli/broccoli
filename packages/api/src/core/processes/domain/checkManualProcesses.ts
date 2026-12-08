@@ -1,5 +1,3 @@
-import { satisfies } from "semver";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
 import type {
   EventProcessTrigger,
   ManualLayout,
@@ -8,18 +6,9 @@ import type {
   ProcessActionRegistration,
   ProcessDeclaration,
 } from "@broccoli/sdk/processes";
-import type { RecordPort, RecordTypeRegistration, RecordTypeRegistry } from "@broccoli/sdk/records";
-import {
-  PAGE_CATALOG_VERSION,
-  type PageElement,
-  type PageSpec,
-  parsePageSpec,
-  portFilterOf,
-  type RecordListFilter,
-  type RecordListProps,
-} from "@broccoli/web-sdk/pages";
+import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { PageSpec } from "@broccoli/web-sdk/pages";
 
-import { parseRecordListArgs } from "../../records";
 import {
   type CheckedPageStep,
   type CheckedStep,
@@ -29,7 +18,14 @@ import {
 import { actionProblem } from "./actionParams";
 import type { TriggeringEvents } from "./eventTrigger";
 import { assigneeProblem, triggerProblem } from "./processTriggerChecks";
-import { conditionWithToday, usesToday } from "./withToday";
+import {
+  type CanonicalId,
+  canonicalIdOf,
+  checkPageSpec,
+  type PortOf,
+  reachedRegistrations,
+  UNREACHED,
+} from "./checkPageSpec";
 import { type PublicLink, publicLinkOf, publicPagesProblem } from "./publicProcesses";
 
 export type { CheckedActionStep, CheckedPageStep, CheckedStep } from "./pageSteps";
@@ -76,16 +72,11 @@ export function checkManualProcesses(
   actions: RegisteredActions = {},
   triggeringEvents: TriggeringEvents = {},
 ): CheckedManualProcess[] {
-  const registrations = registrationsByType(modules);
+  const reachedBy = reachedRegistrations(modules);
   const canonicalId = canonicalIdOf(modules);
   return modules.flatMap((module) => {
     const refuse = (reason: string) => new Error(`Module ${module.id}: ${reason}.`);
-    const reachedOf = (recordType: string) => {
-      const owned = registrations.get(recordType);
-      const reached =
-        owned && (owned.moduleId === module.id || module.dependsOn.includes(owned.moduleId));
-      return reached ? owned.registration : undefined;
-    };
+    const reachedOf = reachedBy(module);
     const portOf = (recordType: string) => reachedOf(recordType)?.port;
     const employeeFieldsOf = (recordType: string) =>
       reachedOf(recordType)?.processes?.employeeFields ?? [];
@@ -142,33 +133,8 @@ function checkedProcessOf(
   };
 }
 
-/** Reads a record type's port, if the declaring module reaches it. */
-type PortOf = (recordType: string) => RecordPort | undefined;
-
-/** A record id in its type's stored form, as a link filter's value; null when the type refuses it. */
-type CanonicalId = (recordType: string, id: string) => string | null;
-
-const UNREACHED = "which has no record port in the module or a module it depends on";
-
 /** What a process key may hold: it is a segment of the process's address. */
 const PROCESS_KEY = /^[a-z][a-z0-9-]*$/;
-
-/** Any day stands in for `$today`, which each run fills; startup checks only that a date fits. */
-const SAMPLE_TODAY = parseCalendarDate("2000-01-01")!;
-
-/** The record types modules register, by type, with the module registering each. */
-function registrationsByType(modules: readonly ManualProcessModule[]) {
-  const registrations = new Map<
-    string,
-    { moduleId: string; registration: RecordTypeRegistration }
-  >();
-  for (const { id, recordTypes = {} } of modules) {
-    for (const [recordType, registration] of Object.entries(recordTypes)) {
-      if (registration) registrations.set(recordType, { moduleId: id, registration });
-    }
-  }
-  return registrations;
-}
 
 function uniqueKeys<Item>(
   items: readonly Item[],
@@ -218,139 +184,20 @@ function processProblem(process: ProcessDeclaration, reach: ProcessReach): strin
   return null;
 }
 
-/** The page's spec as parsed, or why it was refused. */
+/** The page's spec as parsed, or why it was refused: as any page's, and its heading its declared title. */
 function parsePage(
-  { title, catalog, spec }: PageDeclaration,
+  page: PageDeclaration,
   portOf: PortOf,
   canonicalId: CanonicalId,
 ): PageSpec | string {
-  if (!satisfies(PAGE_CATALOG_VERSION, catalog)) {
-    return `needs page catalog ${catalog}, but this build has ${PAGE_CATALOG_VERSION}`;
-  }
-  const parsed = parsePageSpec(spec);
-  // The parser's problems end with a full stop, which the module's diagnostic adds again.
-  if (!parsed.spec) return parsed.problem.replace(/\.$/, "");
+  const spec = checkPageSpec(page, "process", portOf, canonicalId);
+  if (typeof spec === "string") return spec;
   // The declaration's title names the page in the app; its heading may not say otherwise.
-  for (const [key, element] of Object.entries(parsed.spec.elements)) {
-    if (element.type === "Page" && element.props.title !== title) {
-      return `element ${key} has title ${element.props.title}, which differs from the page's title ${title}`;
-    }
+  for (const [key, element] of Object.entries(spec.elements)) {
+    if (element.type !== "Page" || element.props.title === page.title) continue;
+    const { title } = element.props;
+    const shown = typeof title === "string" ? title : JSON.stringify(title);
+    return `element ${key} has title ${shown}, which differs from the page's title ${page.title}`;
   }
-  for (const [key, element] of Object.entries(parsed.spec.elements)) {
-    const reason = recordReadProblem(element, portOf, canonicalId);
-    if (reason) return `element ${key} ${reason}`;
-  }
-  return parsed.spec;
-}
-
-/** Why an element reading records cannot read them through a port the module reaches; null when none. */
-function recordReadProblem(
-  element: PageElement,
-  portOf: PortOf,
-  canonicalId: CanonicalId,
-): string | null {
-  switch (element.type) {
-    case "RecordList":
-      return recordListProblem(element.props, portOf, canonicalId);
-    case "RecordDetail":
-      return recordFieldsProblem(element.props.recordType, element.props.fields, portOf);
-    case "Field":
-      return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
-    case "RecordForm": {
-      const { recordType, fields } = element.props;
-      const problem = recordFieldsProblem(recordType, fields, portOf);
-      if (problem) return problem;
-      const described = portOf(recordType)!.fields;
-      const other = fields.find(
-        (name) => described.find((f) => f.name === name)!.kind !== "person",
-      );
-      return other ? `shows field ${other} in a form, which is not a person field` : null;
-    }
-    case "Button": {
-      const recordType = element.props.requires?.recordType;
-      return recordType && !portOf(recordType)
-        ? `requires update of record type ${recordType}, ${UNREACHED}`
-        : null;
-    }
-    case "Status": {
-      const { recordType, field } = element.props;
-      const problem = recordFieldsProblem(recordType, [field], portOf);
-      const kind = portOf(recordType)?.fields.find(({ name }) => name === field)?.kind;
-      return (
-        problem ??
-        (kind === "choice" ? null : `shows field ${field} as a status, which is not a choice`)
-      );
-    }
-    default:
-      return null;
-  }
-}
-
-/** Why the fields cannot be read from the record type: no port the module reaches, or a field it does not describe. */
-function recordFieldsProblem(
-  recordType: string,
-  fieldNames: readonly string[],
-  portOf: PortOf,
-): string | null {
-  const port = portOf(recordType);
-  if (!port) return `names record type ${recordType}, ${UNREACHED}`;
-  const unknown = fieldNames.find((name) => !port.fields.some((field) => field.name === name));
-  return unknown ? `shows field ${unknown}, which ${recordType} does not describe` : null;
-}
-
-function recordListProblem(
-  { recordType, columns, filter = [] }: RecordListProps,
-  portOf: PortOf,
-  canonicalId: CanonicalId,
-): string | null {
-  const columnsProblem = recordFieldsProblem(recordType, columns, portOf);
-  if (columnsProblem) return columnsProblem;
-  const port = portOf(recordType)!;
-  const fields = new Map(port.fields.map((field) => [field.name, field]));
-  const unfiltered = filter.find(({ field }) => !fields.get(field)?.filterable);
-  if (unfiltered) {
-    return `filters on field ${unfiltered.field}, which ${recordType} does not mark filterable`;
-  }
-  const undated = filter.find(
-    (condition) => usesToday(condition) && fields.get(condition.field)!.kind !== "date",
-  );
-  if (undated) return `uses $today on field ${undated.field}, which is not a date`;
-  const refused = filter.find((condition) => !portTakes(port, condition, canonicalId));
-  if (refused) {
-    return `filters on field ${refused.field} with an operator or value its kind does not take`;
-  }
-  return null;
-}
-
-/** Whether the port's own list parsing takes the condition, as it will on each run. */
-function portTakes(
-  port: RecordPort,
-  condition: RecordListFilter,
-  canonicalId: CanonicalId,
-): boolean {
-  try {
-    // `isMe` needs no one in particular.
-    parseRecordListArgs(
-      port.fields,
-      { filter: [portFilterOf(conditionWithToday(condition, SAMPLE_TODAY))] },
-      { employeeId: null, canonicalId },
-    );
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Reads ids as the modules' record types do. shortcut: a link to a core record type, which no
- * module declares, passes any id; check it when a page may filter on one.
- */
-function canonicalIdOf(modules: readonly ManualProcessModule[]): CanonicalId {
-  const registrations = new Map(
-    modules.flatMap(({ recordTypes = {} }) => Object.entries(recordTypes)),
-  );
-  return (recordType, id) => {
-    const registration = registrations.get(recordType);
-    return registration ? registration.canonicalId(id) : id;
-  };
+  return spec;
 }

@@ -184,6 +184,8 @@ type RecordTypeDescription {
   "The text field that names a record."
   titleField: String!
   fields: [FieldDescriptionInfo!]!
+  "Whether the caller's grants let them create its records."
+  canCreate: Boolean!
 }
 
 "A field of a record type as screens see it."

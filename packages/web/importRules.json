@@ -29,6 +29,7 @@
     "src/routes": [
       "src/__generated__",
       "src/features/ai",
+      "src/features/appPages",
       "src/features/auth",
       "src/features/employees",
       "src/features/imports",
@@ -187,6 +188,12 @@
     "src/lib/tenure": ["src/i18n"],
     "src/lib/useFragmentToken": [],
     "src/lib/modules": [],
+    "src/features/appPages": [
+      "src/__generated__",
+      "src/apollo",
+      "src/features/processes",
+      "src/i18n"
+    ],
     "src/features/processes": [
       "src/__generated__",
       "src/features/employees",

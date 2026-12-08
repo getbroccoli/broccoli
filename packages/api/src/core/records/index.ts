@@ -37,6 +37,7 @@ export type {
   LoadedRecord,
   RecordChanged,
   RecordHistoryReaderService,
+  RecordPortService,
   RecordRow,
   RecordTypeDescription,
 } from "./app";

@@ -16,6 +16,7 @@ import {
   createApprovalService,
 } from "../core/approvals";
 import { createNotifications, notificationsModule } from "../core/notifications";
+import { appPagesModule } from "../core/appPages";
 import { perRequest } from "../core/graphql";
 import {
   checkRecordPorts,
@@ -301,8 +302,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       ),
     ),
   );
+  const appPages = appPagesModule(core, moduleDeclarations, allRecordTypes);
   return {
-    manifests: [...manifests, recordsManifest(core, allRecordTypes)],
+    manifests: [...manifests, recordsManifest(core, allRecordTypes), appPages],
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     employeeDirectory: employeeDirectory(core.orm),

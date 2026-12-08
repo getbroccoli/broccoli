@@ -292,7 +292,7 @@ function inputProblem(spec: PageSpec): string | null {
 /** The record type a form's person field holds the id of. */
 export const PERSON_RECORD_TYPE = "employee";
 
-/** The keys of the elements a page shows: its root and, through their children, those under it. */
+/** The keys of the elements a page shows: its root and, through their children and slots, those under it. */
 function shownKeys({ root, elements }: PageSpec): Set<string> {
   const shown = new Set<string>();
   const pending = [root];
@@ -300,7 +300,8 @@ function shownKeys({ root, elements }: PageSpec): Set<string> {
     const key = pending.pop()!;
     if (shown.has(key)) continue;
     shown.add(key);
-    pending.push(...(elements[key]?.children ?? []));
+    const { children = [], slots = {} } = elements[key] ?? {};
+    pending.push(...children, ...Object.values(slots).flat());
   }
   return shown;
 }

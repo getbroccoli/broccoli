@@ -1,5 +1,6 @@
 export { expect } from "vitest";
 export { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
+export { checkAppPages, createAppPageService } from "../../src/core/appPages";
 export {
   createEmployeeSetupService,
   createPeopleAdapter,
@@ -45,7 +46,7 @@ export {
   seedReleaseAttempt,
 } from "./jobAdmission";
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
-export { createRecordHistoryReaderService } from "../../src/core/records";
+export { createRecordHistoryReaderService, createRecordPortService } from "../../src/core/records";
 export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
 export { user } from "../../src/core/auth";
 export {

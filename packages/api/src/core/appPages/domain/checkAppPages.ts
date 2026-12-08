@@ -1,0 +1,154 @@
+import type { AppPageDeclaration, PageActionRegistration } from "@broccoli/sdk/module";
+import type { PageActionBinding, PageSpec } from "@broccoli/web-sdk/pages";
+
+import {
+  canonicalIdOf,
+  checkPageSpec,
+  menuProblem,
+  type PageModule,
+  type PortOf,
+  reachedRegistrations,
+  UNREACHED,
+} from "../../processes";
+import { isNamespacedBy } from "../../../utils";
+import { addressShapeOf, paramNamesOf, parseAppPagePath, type PathSegment } from "./appPagePath";
+
+/** A module as the check reads it: its record types, the app pages it declares and the page actions it registers. */
+export interface AppPageModule extends PageModule {
+  appPages?: readonly AppPageDeclaration[];
+  pageActions?: Readonly<Record<string, PageActionRegistration<unknown>>>;
+}
+
+/** A param that addresses a record: by its id, or by the value of `field`. */
+export interface RecordParam {
+  recordType: string;
+  field: string | null;
+}
+
+/** A module's app page as checked at startup, with its path and spec parsed. */
+export interface CheckedAppPage {
+  moduleId: string;
+  path: string;
+  segments: readonly PathSegment[];
+  menu: { label: string; position: number } | null;
+  /** The params that address a record, by name; the other params are plain text. */
+  recordParams: Readonly<Record<string, RecordParam>>;
+  spec: PageSpec;
+}
+
+/**
+ * Refuses, naming the module and its page or element, an app page that could not open: a path
+ * Broccoli cannot route or another page already answers, a menu entry on a page with params, a
+ * param that cannot find its record, a spec the catalog refuses, or a button opening a page or
+ * calling an action its module lacks. Returns the pages checked.
+ */
+export function checkAppPages(modules: readonly AppPageModule[]): CheckedAppPage[] {
+  const reachedBy = reachedRegistrations(modules);
+  const canonicalId = canonicalIdOf(modules);
+  const shapes = new Map<string, { moduleId: string; path: string }>();
+  return modules.flatMap((module) => {
+    const refuse = (reason: string) => new Error(`Module ${module.id}: ${reason}.`);
+    // One more dot would let a module whose id extends this one's register the same name.
+    const misnamed = Object.keys(module.pageActions ?? {}).find(
+      (name) => !isNamespacedBy(module.id, name),
+    );
+    if (misnamed)
+      throw refuse(`registers page action ${misnamed}, which must be named ${module.id}.<name>`);
+    const portOf: PortOf = (recordType) => reachedBy(module)(recordType)?.port;
+    const pages = (module.appPages ?? []).map((page) => {
+      const checked = checkedPage(module.id, page, portOf, canonicalId);
+      if (typeof checked === "string") throw refuse(`page ${page.path} ${checked}`);
+      const shape = addressShapeOf(checked.segments);
+      const taken = shapes.get(shape);
+      if (taken) {
+        throw refuse(
+          `page ${page.path} has the address of page ${taken.path} of module ${taken.moduleId}`,
+        );
+      }
+      shapes.set(shape, { moduleId: module.id, path: page.path });
+      return checked;
+    });
+    const paramsByPath = new Map(pages.map((page) => [page.path, paramNamesOf(page.segments)]));
+    const actions = module.pageActions ?? {};
+    for (const page of pages) {
+      const reason = bindingsProblem(page.spec, paramsByPath, (name) =>
+        Object.hasOwn(actions, name),
+      );
+      if (reason) throw refuse(`page ${page.path} ${reason}`);
+    }
+    return pages;
+  });
+}
+
+function checkedPage(
+  moduleId: string,
+  page: AppPageDeclaration,
+  portOf: PortOf,
+  canonicalId: ReturnType<typeof canonicalIdOf>,
+): CheckedAppPage | string {
+  const segments = parseAppPagePath(page.path);
+  if (typeof segments === "string") return segments;
+  if (page.frame !== "app") return `has frame ${String(page.frame)}, which is not app`;
+  const names = paramNamesOf(segments);
+  if (page.menu && names.length > 0) return "has a menu entry, but its path has params";
+  if (page.menu && page.menu.position === undefined) return "has a menu entry without a position";
+  const menuReason = menuProblem(page.menu);
+  if (menuReason) return menuReason;
+  const recordParams: Record<string, RecordParam> = {};
+  for (const [name, { recordType, field }] of Object.entries(page.params ?? {})) {
+    if (!names.includes(name)) return `has param ${name}, which its path does not name`;
+    const port = portOf(recordType);
+    if (!port) return `has param ${name} of record type ${recordType}, ${UNREACHED}`;
+    const found =
+      field === undefined ||
+      port.fields.some(
+        (described) =>
+          described.name === field && described.kind === "text" && described.filterable,
+      );
+    if (!found)
+      return `finds param ${name} by field ${field}, which is no filterable text field of ${recordType}`;
+    recordParams[name] = { recordType, field: field ?? null };
+  }
+  const spec = checkPageSpec(page, "app", portOf, canonicalId);
+  if (typeof spec === "string") return spec;
+  return { moduleId, path: page.path, segments, menu: page.menu ?? null, recordParams, spec };
+}
+
+/** Why a button cannot do what it asks: open a page its module lacks or with other params, or call an action its module lacks. */
+function bindingsProblem(
+  spec: PageSpec,
+  paramsByPath: ReadonlyMap<string, readonly string[]>,
+  registered: (action: string) => boolean,
+): string | null {
+  for (const [key, element] of Object.entries(spec.elements)) {
+    for (const binding of Object.values(element.on ?? {})) {
+      const reason = bindingProblem(binding, paramsByPath, registered);
+      if (reason) return `element ${key} ${reason}`;
+    }
+  }
+  return null;
+}
+
+function bindingProblem(
+  binding: PageActionBinding,
+  paramsByPath: ReadonlyMap<string, readonly string[]>,
+  registered: (action: string) => boolean,
+): string | null {
+  if (binding.action === "call") {
+    const { name, then } = binding.params;
+    if (!registered(name)) return `calls action ${name}, which its module does not register`;
+    return then ? navigateProblem(then.navigate, paramsByPath) : null;
+  }
+  return binding.action === "navigate" ? navigateProblem(binding.params, paramsByPath) : null;
+}
+
+function navigateProblem(
+  { page, params = {} }: { page: string; params?: Record<string, unknown> },
+  paramsByPath: ReadonlyMap<string, readonly string[]>,
+): string | null {
+  const takes = paramsByPath.get(page);
+  if (!takes) return `opens page ${page}, which its module does not declare`;
+  const gives = Object.keys(params).sort();
+  if (gives.join() === [...takes].sort().join()) return null;
+  return `opens page ${page} with params ${gives.join(", ") || "none"}, but it takes ${takes.join(", ") || "none"}`;
+}

@@ -124,6 +124,31 @@ it("refuses a step value selected only by a list unreachable from the page root"
   );
 });
 
+it("checks a step value selected by a list in the page's side slot", () => {
+  const elements = {
+    page: { type: "Page", props: { title: "Jobs today" }, children: [], slots: { side: ["jobs"] } },
+    jobs: { ...jobList, props: { ...jobList.props, selection: { $bindState: "/selected/jobId" } } },
+  };
+  const page = { ...board(), spec: { root: "page", elements } };
+
+  expect(checkManualProcesses([fleet({ pages: [page, job()] })])[0]!.steps[0]).toMatchObject({
+    values: { jobId: { path: "/selected/jobId", recordType: "acme.fleet.Job" } },
+  });
+});
+
+it("refuses a list on a process page that picks a field instead of the record's id", () => {
+  const selection = { $bindState: "/selected/jobId" };
+  const elements = {
+    page: { type: "Page", props: { title: "Jobs today" }, children: ["jobs"] },
+    jobs: { ...jobList, props: { ...jobList.props, selection, selectionField: "reference" } },
+  };
+  const page = { ...board(), spec: { root: "page", elements } };
+
+  expect(() => checkManualProcesses([fleet({ pages: [page, job()] })])).toThrow(
+    "element jobs picks field reference, which only an app page's list may pick",
+  );
+});
+
 it("refuses a step value selected by lists of different record types", () => {
   const selection = { $bindState: "/selected/jobId" };
   const elements = {

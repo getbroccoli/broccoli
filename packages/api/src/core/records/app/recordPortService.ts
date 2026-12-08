@@ -50,6 +50,8 @@ export interface RecordTypeDescription {
   labelPlural: string;
   titleField: string;
   fields: readonly FieldDescription[];
+  /** Whether the caller's grants let them create its records. */
+  canCreate: boolean;
 }
 
 /** A record of a ported type, with the values of the fields asked for, null when empty. */
@@ -66,14 +68,17 @@ export function createRecordPortService(registry: RecordTypeRegistry): RecordPor
   );
   return {
     listRecordTypes: async (ctx) => {
-      const readable = await Promise.all(
-        ported.map(async ({ recordType, registration }) =>
-          hasReadGrant(ctx, permissionObjectOf(recordType, registration)),
-        ),
+      const described = await Promise.all(
+        ported.map(async ({ recordType, registration }) => {
+          const object = permissionObjectOf(recordType, registration);
+          if (!(await hasReadGrant(ctx, object))) return [];
+          // A type read by its own rule has no grants that let anyone create its records.
+          const canCreate =
+            "permissions" in registration && (await ctx.recordScope(object, "create")) !== "none";
+          return [{ ...descriptionOf(recordType, registration.port!), canCreate }];
+        }),
       );
-      return ported
-        .filter((_, index) => readable[index])
-        .map(({ recordType, registration }) => descriptionOf(recordType, registration.port!));
+      return described.flat();
     },
     listRecords: async (ctx, recordType, { fields, filter, titleContains, order, ...page }) => {
       const port = await readablePort(ctx, recordType, registrationOf(registry, recordType));
@@ -176,7 +181,10 @@ function rowOf(recordType: RecordType, record: PortRecord, fields: readonly stri
   return { id: record.id, recordType, title: record.title, values };
 }
 
-function descriptionOf(recordType: RecordType, port: RecordPort): RecordTypeDescription {
+function descriptionOf(
+  recordType: RecordType,
+  port: RecordPort,
+): Omit<RecordTypeDescription, "canCreate"> {
   return {
     recordType,
     module: recordType.slice(0, recordType.lastIndexOf(".")),

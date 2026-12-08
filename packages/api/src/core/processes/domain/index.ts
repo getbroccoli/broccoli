@@ -61,6 +61,7 @@ export {
   type StepStatus,
 } from "./processRun";
 export { outcomeOf } from "./runOutcome";
+export { menuProblem } from "./processTriggerChecks";
 export {
   checkManualProcesses,
   type CheckedActionStep,
@@ -70,6 +71,15 @@ export {
   type RegisteredActions,
   type ManualProcessModule,
 } from "./checkManualProcesses";
+export {
+  type CanonicalId,
+  canonicalIdOf,
+  checkPageSpec,
+  type PageModule,
+  type PortOf,
+  reachedRegistrations,
+  UNREACHED,
+} from "./checkPageSpec";
 export { bindingsOf, type ValueBindings } from "./pageSteps";
 export { handOffAtStart, openVisitOf, planResult } from "./plannedChange";
 export {

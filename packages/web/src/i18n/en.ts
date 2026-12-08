@@ -2,6 +2,7 @@ import { sharedEn } from "@broccoli/web-sdk/i18n";
 
 import { actingAsEn } from "./en/actingAs";
 import { appEn } from "./en/app";
+import { appPagesEn } from "./en/appPages";
 import { authEn } from "./en/auth";
 import { demoEn } from "./en/demo";
 import { externalAgentsEn } from "./en/externalAgents";
@@ -46,6 +47,7 @@ export const en = {
   ...tasksEn,
   ...notFoundEn,
   ...processesEn,
+  ...appPagesEn,
   ...publicProcessesEn,
   ...settingsEn,
   ...termsEn,
