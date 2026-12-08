@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 
 import { nextMounted } from "./orgChartBatch";
 
-/** Cards mounted per animation frame: 40 keeps one batch well under the 200 ms a press may take. */
-const BATCH_SIZE = 40;
+/** Cards mounted per animation frame: 20, because on a phone 40 cards per frame ran past 200 ms. */
+const BATCH_SIZE = 20;
 
 /** The ids mounted so far, and the shown set they were mounted for. */
 type MountedBatch = {
