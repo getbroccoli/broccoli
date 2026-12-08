@@ -79,6 +79,9 @@ export function runnerSessionControlTransport(): Pick<ControlTransport, "send" |
         if (sessions.has(port)) continue;
         sessions.set(port, { socket, available: true });
         socket.once("close", () => sessions.delete(port));
+        // Read the session while it waits, so live's end frees it and nothing it sent then is
+        // taken for the answer to a later request.
+        socket.resume();
         availability.emit("available");
         return true;
       }
@@ -102,14 +105,16 @@ async function keepControlSession(
   let backoff = INITIAL_BACKOFF_MS;
   while (!stop.aborted) {
     let socket: TLSSocket | undefined;
+    let opened = 0;
     try {
       socket = await dial(SLOT_CONTROL_ALPN, stop);
       stop.throwIfAborted();
-      backoff = INITIAL_BACKOFF_MS;
+      opened = Date.now();
       accept(socket);
       await once(socket, "close", { signal: stop });
     } catch (error) {
-      if (!stop.aborted && backoff === INITIAL_BACKOFF_MS) {
+      // Live ending an idle session itself is no disconnect; only a failed dial is.
+      if (!stop.aborted && socket === undefined && backoff === INITIAL_BACKOFF_MS) {
         const { code, name } = error as NodeJS.ErrnoException;
         logger.warn(
           { slot, outcome: "CONTROL_DISCONNECTED", code: code ?? name },
@@ -119,7 +124,9 @@ async function keepControlSession(
     } finally {
       socket?.destroy();
     }
+    // A session that closes at once, such as one the runner refuses, counts as a failed dial.
+    const lasted = socket !== undefined && Date.now() - opened >= MAX_BACKOFF_MS;
+    backoff = lasted ? INITIAL_BACKOFF_MS : Math.min(backoff * 2, MAX_BACKOFF_MS);
     await delay(backoff, undefined, { signal: stop, ref: false }).catch(() => {});
-    if (socket === undefined) backoff = Math.min(backoff * 2, MAX_BACKOFF_MS);
   }
 }
