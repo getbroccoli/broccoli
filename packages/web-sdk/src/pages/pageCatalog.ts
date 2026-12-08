@@ -211,6 +211,13 @@ export const PAGE_CATALOG = {
     description:
       "A record's attachments as the viewer may see them: each opens as a download, and Add file and Delete show only to a viewer who may update the record. Its record type turns attachments on.",
   },
+  History: {
+    props: z.object({ ...recordSchema }).strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "One record's history, newest first: who changed what and when. Shows nothing to a viewer who may not read the record.",
+  },
 } as const;
 
 /** A page with an address: its path pattern, such as `/assets/:asset`, and a value per `:name`. */

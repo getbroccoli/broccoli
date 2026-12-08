@@ -192,6 +192,7 @@ it.for([["public"], ["in_app", "public"]] as const)(
 
 it.for([
   jobList,
+  { type: "History", props: selectedJob },
   { type: "RecordDetail", props: { ...selectedJob, fields: ["driver"] } },
   { type: "Field", props: { ...selectedJob, field: "reference" } },
   { type: "Status", props: { ...selectedJob, field: "status" } },

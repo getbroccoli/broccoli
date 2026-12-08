@@ -255,3 +255,15 @@ it("accepts a list filtered by a value read from the page's state", () => {
 
   expect(refusal(fleetPages([{ ...jobs, spec }, job]))).toBeNull();
 });
+
+it("accepts History for a record type its module reaches", () => {
+  const history = { type: "History", props: { recordType: "acme.fleet.Job", recordId: "J-1" } };
+  expect(refusal(fleetPages([withElement(jobs, "list", history), job]))).toBeNull();
+});
+
+it("refuses History for a record type its module does not reach", () => {
+  const history = { type: "History", props: { recordType: "acme.garage.Car", recordId: "J-1" } };
+  expect(refusal(fleetPages([withElement(jobs, "list", history), job]))).toBe(
+    "Module acme.fleet: page /jobs element list names record type acme.garage.Car, which has no record port in the module or a module it depends on.",
+  );
+});

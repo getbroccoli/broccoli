@@ -136,6 +136,10 @@ function recordReadProblem(
         ? null
         : `shows attachments of record type ${recordType}, which does not turn attachments on`;
     }
+    case "History": {
+      const { recordType } = element.props;
+      return portOf(recordType) ? null : `names record type ${recordType}, ${UNREACHED}`;
+    }
     default:
       return null;
   }

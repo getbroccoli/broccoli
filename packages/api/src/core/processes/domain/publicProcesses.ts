@@ -146,6 +146,7 @@ const READS_NOTHING: { [Component in PageComponent]: (props: PagePropsOf<Compone
     Field: () => false,
     Status: () => false,
     Markdown: () => false,
+    History: () => false,
     TaskList: () => false,
     Dialog: () => true,
     Attachments: () => false,

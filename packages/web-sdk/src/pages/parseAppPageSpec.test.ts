@@ -206,3 +206,11 @@ const dialog = {
     form: { $bindState: "/newJob" },
   },
 };
+
+it.for([
+  { source: "literal", recordId: "J-1" },
+  { source: "state", recordId: { $state: "/route/job/id" } },
+])("accepts History with a $source record id on an app page", ({ recordId }) => {
+  const history = { type: "History", props: { recordType: "acme.fleet.Job", recordId } };
+  expect(parseAppPage({ root: "history", elements: { history } }).problem).toBeNull();
+});
