@@ -104,13 +104,13 @@ export function OrgChartCanvas({
   useEffect(() => {
     const removedId = lastFocusedCardId.current;
     if (removedId === null || shownIds.includes(removedId)) return;
-    // A dialog's focus manager parks focus on its popup, an ancestor of the chart's pane, when the focused card goes.
-    const active = document.activeElement;
-    if (active !== null && !active.contains(document.querySelector(".react-flow"))) return;
     const nearestId = nearestShownId(tree, removedId, shownIds);
     if (nearestId === null) return;
-    // React Flow mounts the next shown cards a commit after the shown set changes.
+    // React Flow unmounts the removed card a commit after this effect, so wait for the next frame.
     const frame = requestAnimationFrame(() => {
+      // Recover focus only when it fell to the page, or a dialog parked it on the popup, an ancestor of the pane.
+      const active = document.activeElement;
+      if (active !== null && !active.contains(document.querySelector(".react-flow"))) return;
       const card = document.querySelector(`.react-flow__node[data-id="${CSS.escape(nearestId)}"]`);
       card?.querySelector("button")?.focus();
     });
