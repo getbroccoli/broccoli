@@ -5,7 +5,6 @@ import type { JobHandlers } from "@broccoli/sdk/jobs";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 
-import { createInstanceService } from "../instance";
 import {
   createProcessPrepareLauncher,
   selfHostedSandboxDatabases,
@@ -19,14 +18,7 @@ import {
   sandboxJobs,
   type SandboxService,
 } from "./app";
-import {
-  configuredSlotUrl,
-  PUBLIC_SUFFIX_SITES,
-  type SandboxSlot,
-  SLOT_PORTS,
-  type SlotSite,
-  type SlotSites,
-} from "./domain";
+import { type SandboxSlot, SLOT_PORTS, type SlotSite, type SlotSites } from "./domain";
 import {
   type ControlTransport,
   type SlotIngress,
@@ -40,8 +32,7 @@ import type {
   ReadoutTransport,
   SandboxDatabases,
 } from "./ports";
-
-const instances = createInstanceService();
+import { controlSiteOf, createManagedOriginReader } from "./slotOrigins";
 
 /** Live's sandbox slots: the one sandbox service of a composition, and the slots' jobs and servers. */
 export interface SandboxSlots {
@@ -198,21 +189,6 @@ export function selfHostedSlots({
   };
 }
 
-function createManagedOriginReader(
-  sites: SlotSites,
-): ((core: ModuleDependencies) => Promise<string | null>) | undefined {
-  if (!Object.values(sites).some((site) => site && "fixedOrigin" in site)) return undefined;
-  const origins = new WeakMap<ModuleDependencies, string>();
-  return async (core) => {
-    const saved = origins.get(core);
-    if (saved) return saved;
-    const assigned = (await instances.readInstance(core.orm)).assignment?.publicOrigin;
-    // Managed init can repeat but cannot change a committed assignment.
-    if (assigned) origins.set(core, assigned);
-    return assigned ?? null;
-  };
-}
-
 function readoutsFor(slots: readonly SlotSetup[]): SandboxSlots["readouts"] {
   const readouts = new WeakMap<ModuleDependencies, SandboxReadoutService>();
   return (core) => {
@@ -262,15 +238,7 @@ async function listenSlot(
       port,
       ...(reach ? { target: reach.ingress } : { socketPath: join(slotFolder, "ingress.sock") }),
       isReady: (signal) => control.isSlotReady(system, slot, signal),
-      onActivity: live.managedOrigin
-        ? undefined
-        : () =>
-            live.sandboxes.touchSlot(system, slot).catch((error: unknown) => {
-              core.logger.warn(
-                { slot, err: (error as Error).name },
-                "Sandbox slot activity not noted",
-              );
-            }),
+      onActivity: slotActivity(core, live, slot),
     });
     signal?.throwIfAborted();
   } catch (error) {
@@ -284,22 +252,17 @@ async function listenSlot(
   };
 }
 
-function controlSiteOf(
+/** Self-hosted browser traffic marks the sandbox used; a managed run's clock refreshes only from live. */
+function slotActivity(
+  core: ModuleDependencies,
+  live: { sandboxes: SandboxService; managedOrigin?: unknown },
   slot: SandboxSlot,
-  site: SlotSite | undefined,
-  live: { publicUrl?: string; managedOrigin?: () => Promise<string | null>; slotSites: SlotSites },
 ) {
-  if (!site) return {};
-  if ("runUrl" in site)
-    return {
-      runHosts: { runUrl: site.runUrl, liveUrl: live.publicUrl!, sites: PUBLIC_SUFFIX_SITES },
-    };
-  return {
-    fixedOrigin: async () => {
-      const origin = await live.managedOrigin?.();
-      return origin ? configuredSlotUrl(slot, origin, live.slotSites) : null;
-    },
-  };
+  if (live.managedOrigin) return undefined;
+  return () =>
+    live.sandboxes.touchSlot(PrincipalSecurityContext.system(), slot).catch((error: unknown) => {
+      core.logger.warn({ slot, err: (error as Error).name }, "Sandbox slot activity not noted");
+    });
 }
 
 /** Reads of each slot's logs, mail and sandbox API. */
