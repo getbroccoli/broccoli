@@ -1,6 +1,16 @@
 export { checkRecordPorts } from "./checkRecordPorts";
 export { permissionObjectOf, registrationOf } from "./registrationOf";
-export { RECORD_ATTACHMENTS_PATH, recordAttachmentUrl } from "./recordAttachment";
+export {
+  RECORD_ATTACHMENT_LINK_PATH,
+  RECORD_ATTACHMENTS_PATH,
+  recordAttachmentUrl,
+} from "./recordAttachment";
+export {
+  readAttachmentTicket,
+  signAttachmentTicket,
+  type AttachmentTicket,
+  type AttachmentTicketSubject,
+} from "./attachmentUploadTicket";
 export { parseRecordListArgs, type RecordListInput } from "./recordListArgs";
 export { withPortReferences } from "./withPortReferences";
 export {

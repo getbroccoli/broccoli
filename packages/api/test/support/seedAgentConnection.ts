@@ -13,7 +13,8 @@ export async function seedAgentConnection(
     userId,
     clientName = "Claude Code",
     connectedAt = new Date(),
-  }: { userId: string; clientName?: string | null; connectedAt?: Date },
+    scopes = ["broccoli:read", "offline_access"],
+  }: { userId: string; clientName?: string | null; connectedAt?: Date; scopes?: string[] },
 ): Promise<{ clientId: string; connectionId: string }> {
   const clientId = randomUUID();
   const connectionId = randomUUID();
@@ -31,7 +32,7 @@ export async function seedAgentConnection(
     id: connectionId,
     clientId,
     userId,
-    scopes: ["broccoli:read", "offline_access"],
+    scopes,
     createdAt: connectedAt,
     updatedAt: connectedAt,
   });

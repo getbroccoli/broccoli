@@ -48,6 +48,7 @@ export function createRecordsHandle(
     requireCreate,
     listAttachments: (ctx, recordType, recordIds) =>
       attachmentService().listMany(ctx, recordType, recordIds),
+    attachmentUploadLink: (ctx, input) => attachmentService().attachmentUploadLink(ctx, input),
     trusted: (tx) => ({
       appendHistory: (ctx, append) => history.append(ctx, tx, append),
       purgeHistory: (recordType) => history.purge(tx, recordType),

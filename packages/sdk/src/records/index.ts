@@ -18,7 +18,12 @@ export type {
   RecordTypes,
 } from "./recordHistory";
 export type { Records, TrustedRecords, WriteMode } from "./recordsHandle";
-export type { RecordAttachment, RecordAttachmentInput } from "./recordAttachment";
+export type {
+  RecordAttachment,
+  RecordAttachmentInput,
+  RecordAttachmentUploadLink,
+  RecordAttachmentUploadLinkInput,
+} from "./recordAttachment";
 export type { RecordListSource } from "./listRecords";
 export type {
   FieldDescription,

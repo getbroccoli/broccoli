@@ -1,3 +1,4 @@
+import type { Logger } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import {
   authorOf,
@@ -23,6 +24,27 @@ export function checkedUpload(name: string, bytes: Buffer): UploadedFile {
   const uploaded = parseUploadedFileName(name);
   checkUploadedFileContent(uploaded.mimeType, bytes);
   return uploaded;
+}
+
+/** The checked upload, or its refusal; an invalid file logs no name (RULE31). */
+export function checkedOrRefused(name: string, bytes: Buffer, logger: Logger): UploadedFile {
+  try {
+    return checkedUpload(name, bytes);
+  } catch (error) {
+    logger.warn({ reason: "INVALID_INPUT", field: "file" }, "Record attachment refused");
+    throw error;
+  }
+}
+
+/** The identifiers of a stored attachment for the log; never its name or content (RULE31). */
+export function attachmentForLog(attachment: RecordAttachment) {
+  return {
+    attachmentId: attachment.id,
+    recordType: attachment.recordType,
+    recordId: attachment.recordId,
+    sizeBytes: attachment.sizeBytes,
+    mimeType: attachment.mimeType,
+  };
 }
 
 /** What storing a checked attachment needs: the caller, the transaction and the file store. */

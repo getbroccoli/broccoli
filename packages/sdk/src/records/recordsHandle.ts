@@ -1,7 +1,12 @@
 import type { Connection, PageArgs, Tx } from "../db";
 import type { PermissionObject, RecordAction, SecurityContext, Subject } from "../security";
 import type { HistoryAppend, HistoryLine, RecordType } from "./recordHistory";
-import type { RecordAttachment, RecordAttachmentInput } from "./recordAttachment";
+import type {
+  RecordAttachment,
+  RecordAttachmentInput,
+  RecordAttachmentUploadLink,
+  RecordAttachmentUploadLinkInput,
+} from "./recordAttachment";
 
 /** How the caller may write a record: straight away, only by asking for approval, or not at all. */
 export type WriteMode = "direct" | "request" | "refused";
@@ -47,6 +52,14 @@ export interface Records {
     recordType: RecordType,
     recordIds: readonly string[],
   ): Promise<Map<string, RecordAttachment[]>>;
+  /**
+   * A one-time link the calling agent's shell uploads one file to one record with, for ten minutes,
+   * when its person may change the record. Refuses a caller that is no connected agent.
+   */
+  attachmentUploadLink(
+    ctx: SecurityContext,
+    input: RecordAttachmentUploadLinkInput,
+  ): Promise<RecordAttachmentUploadLink>;
   /** Runs as the system in `tx`: never from GraphQL resolvers, MCP tools or agent tools. */
   trusted(tx: Tx): TrustedRecords;
 }

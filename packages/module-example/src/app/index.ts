@@ -1,4 +1,4 @@
-export { itemRecordType } from "./itemRecordType";
+export { ITEM_RECORD_TYPE, itemRecordType } from "./itemRecordType";
 export { assetRecordType } from "./assetRecordType";
 export { exampleReset } from "./exampleReset";
 export { boardPage, itemsProcess, itemPage, notesPage, reassignPage } from "./items";

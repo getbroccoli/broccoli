@@ -23,3 +23,18 @@ export interface RecordAttachmentInput {
   name: string;
   bytes: Buffer;
 }
+
+/** Where an agent uploads one file to one record; the origin makes the link absolute for its shell. */
+export interface RecordAttachmentUploadLinkInput {
+  recordType: RecordType;
+  recordId: string;
+  fileName: string;
+  origin: string;
+}
+
+/** A one-time link for an agent's shell: the URL, when it stops working, and the command that uploads. */
+export interface RecordAttachmentUploadLink {
+  uploadUrl: string;
+  expiresAt: string;
+  command: string;
+}

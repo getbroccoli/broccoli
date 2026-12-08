@@ -1,24 +1,20 @@
-import { parseUuid, type Logger } from "@broccoli/sdk";
-import {
-  paginate,
-  type Connection,
-  type Orm,
-  type PageArgs,
-  type Transact,
-  type Tx,
-} from "@broccoli/sdk/db";
+import { parseUuid } from "@broccoli/sdk";
+import { paginate, type Connection, type PageArgs, type Tx } from "@broccoli/sdk/db";
 import type {
   HistoryLine,
   RecordAttachment,
   RecordAttachmentInput,
   RecordType,
-  RecordTypeRegistry,
 } from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
-import type { AgentConnectionService } from "../../agentAccess";
-import type { FileStorageService, UploadedFile } from "../../files";
+import type { FileStorageService } from "../../files";
 import { ATTACHMENT_SORT_VALUES, recordAttachmentRepository } from "../db";
+import {
+  createRecordAttachmentLinkService,
+  type RecordAttachmentLinkDependencies,
+  type RecordAttachmentLinkService,
+} from "./recordAttachmentLinkService";
 import {
   canChange,
   canRead,
@@ -33,7 +29,12 @@ import {
   writableType,
   type AttachmentLookup,
 } from "./recordAttachmentRights";
-import { checkedUpload, deletion, storeAttachment } from "./recordAttachmentStore";
+import {
+  attachmentForLog,
+  checkedOrRefused,
+  deletion,
+  storeAttachment,
+} from "./recordAttachmentStore";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
 
@@ -54,7 +55,7 @@ export interface AttachmentDownload {
 }
 
 /** The record attachment use cases: list, add, delete and download, each checked against the record. */
-export interface RecordAttachmentService {
+export interface RecordAttachmentService extends RecordAttachmentLinkService {
   /** One record's attachments, oldest first, one page at a time; refuses a caller who may not read it. */
   list(
     ctx: SecurityContext,
@@ -81,19 +82,9 @@ export interface RecordAttachmentService {
 }
 
 /** The service's dependencies; the link dependencies are taken for the upload link's methods. */
-export interface RecordAttachmentServiceDependencies {
-  orm: Orm;
-  registry: RecordTypeRegistry;
-  transact: Transact;
-  logger: Logger;
+export type RecordAttachmentServiceDependencies = RecordAttachmentLinkDependencies & {
   files: Pick<FileStorageService, "storeFile" | "deleteFiles" | "readFile">;
-  /** The connections an upload link is bound to. */
-  connections: Pick<AgentConnectionService, "holdConnection">;
-  /** Live's encryption key, from which the upload ticket key is derived. */
-  uploadKey: () => Promise<string>;
-  /** Now; tests pass their own. */
-  clock?: () => Date;
-}
+};
 
 export function createRecordAttachmentService(
   dependencies: RecordAttachmentServiceDependencies,
@@ -102,7 +93,9 @@ export function createRecordAttachmentService(
   const reader = createRecordHistoryReaderService(orm, registry);
   const history = createRecordHistoryService();
   const lookup: AttachmentLookup = { orm, registry, reader, logger };
+  const link = createRecordAttachmentLinkService({ ...dependencies, logger, clock });
   return {
+    ...link,
     list: async (ctx, recordType, recordId, args) => {
       const registration = readableType(registry, recordType, logger);
       const canonicalId = registration.canonicalId(recordId);
@@ -160,7 +153,7 @@ export function createRecordAttachmentService(
           clock,
         }),
       );
-      logger.info(addedForLog(added), "Record attachment added");
+      logger.info(attachmentForLog(added), "Record attachment added");
       return added;
     },
 
@@ -273,25 +266,4 @@ async function listMany(
   const byRecord = new Map(visible.map((id) => [id, [] as RecordAttachment[]]));
   for (const attachment of stored) byRecord.get(attachment.recordId)?.push(attachment);
   return byRecord;
-}
-
-/** The upload's owned name and type, or its refusal; an invalid file logs no name (RULE31). */
-function checkedOrRefused(name: string, bytes: Buffer, logger: Logger): UploadedFile {
-  try {
-    return checkedUpload(name, bytes);
-  } catch (error) {
-    logger.warn({ reason: "INVALID_INPUT", field: "file" }, "Record attachment refused");
-    throw error;
-  }
-}
-
-/** The identifiers of an added attachment for the log; never its name or content (RULE31). */
-function addedForLog(attachment: RecordAttachment) {
-  return {
-    attachmentId: attachment.id,
-    recordType: attachment.recordType,
-    recordId: attachment.recordId,
-    sizeBytes: attachment.sizeBytes,
-    mimeType: attachment.mimeType,
-  };
 }

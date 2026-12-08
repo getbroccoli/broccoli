@@ -12,6 +12,9 @@ import { exampleItems, type Item, ITEM_STATUSES, itemRepository } from "../db";
 /** Items' permission object; an item's subject is its assignee. */
 const ITEM = "acme.example.item";
 
+/** The record type the example module registers its items under. */
+export const ITEM_RECORD_TYPE = "acme.example.Item";
+
 export function itemRecordType(orm: Orm): RecordTypeRegistration {
   const items = itemRepository(orm);
   return {
