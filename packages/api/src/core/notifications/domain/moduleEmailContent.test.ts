@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import type {
+  NotificationEmailBlock,
   NotificationEmailContent,
   NotificationEmailContext,
 } from "@broccoli/sdk/notifications";
@@ -57,8 +58,35 @@ it.for([
   const action = { ...content.action!, path };
 
   expect(() => moduleEmailContent({ ...content, action }, context)).toThrow(
-    ModuleEmailRefusedError,
+    refused("link_off_instance"),
   );
+});
+
+it.for([
+  { type: "button", label: "Pay now", link: "https://evil.example", hint: "" },
+  { type: "pasteLink", link: "https://evil.example" },
+  { type: "company", name: "Evil Corp" },
+])("refuses a module block of type $type", (block) => {
+  const blocks = [block as unknown as NotificationEmailBlock];
+
+  expect(() => moduleEmailContent({ ...content, blocks }, context)).toThrow(
+    refused("block_not_allowed"),
+  );
+});
+
+it("shows only the declared fields of a module's block", () => {
+  const blocks = [
+    { type: "heading", text: "A problem", link: "https://evil.example" },
+    { type: "note", text: "Cracked.", author: "Sam Lee", name: "Evil Corp" },
+  ] as unknown as NotificationEmailBlock[];
+
+  const email = moduleEmailContent({ ...content, blocks, action: null }, context);
+
+  expect(email.blocks).toEqual([
+    { type: "company", name: "Acme Corp" },
+    { type: "heading", text: "A problem" },
+    { type: "note", text: "Cracked.", author: "Sam Lee" },
+  ]);
 });
 
 it.for([
@@ -78,3 +106,7 @@ it("shows no button or paste link without an action", () => {
 
   expect(blocks.map(({ type }) => type)).toEqual(["company", "heading", "paragraph", "note"]);
 });
+
+function refused(why: string) {
+  return expect.objectContaining({ name: ModuleEmailRefusedError.name, why }) as unknown;
+}
