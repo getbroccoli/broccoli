@@ -1,6 +1,6 @@
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
-import type { Connection, Orm, PageArgs, Transact, Tx } from "@broccoli/sdk/db";
+import type { Connection, Orm, PageArgs, Transact } from "@broccoli/sdk/db";
 import { paginate } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
@@ -40,8 +40,6 @@ export interface AgentTokenService {
   listMyTokens: (ctx: SecurityContext, page: PageArgs) => Promise<Connection<StoredAgentToken>>;
   /** Who and what a live token's secret names, noting the use; null when it is unknown, revoked or expired. */
   useToken: (ctx: SecurityContext, input: { secret: string }) => Promise<AgentTokenUse | null>;
-  /** Revokes every live token of the person inside the caller's transaction, for a password reset. */
-  revokeAllTokens: (ctx: SecurityContext, tx: Tx, input: { userId: string }) => Promise<void>;
 }
 
 /** Who and what a live token's secret names, for the call it authenticates. */
@@ -146,13 +144,6 @@ export function createAgentTokenService({
         modules: token.modules,
         access: token.access,
       };
-    },
-    async revokeAllTokens(ctx, tx, { userId }) {
-      ctx.requireSystem();
-      const revoked = await agentTokenRepository(tx).revokeAllLive(userId, new Date());
-      if (revoked.length > 0) {
-        logger.info({ userId, agentTokenIds: revoked }, "Agent tokens revoked");
-      }
     },
   };
 }

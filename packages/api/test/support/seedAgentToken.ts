@@ -19,7 +19,7 @@ export async function seedAgentToken(
   {
     userId,
     name = "Factory",
-    modules = ["timeOff"],
+    modules = ["acme.example"],
     access = "READ_AND_WRITE",
     expiresAt = new Date(Date.now() + 90 * DAY_MS),
     revokedAt = null,

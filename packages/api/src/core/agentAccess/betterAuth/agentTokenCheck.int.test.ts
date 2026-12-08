@@ -23,7 +23,7 @@ test("a read-only token acts as its creator with read scope and its areas", asyn
   const sam = await seed.user({ email: "sam@example.com" });
   const { id, secret } = await seed.agentToken({
     userId: sam.id,
-    modules: ["timeOff"],
+    modules: ["acme.example"],
     access: "READ_ONLY",
   });
 
@@ -32,7 +32,7 @@ test("a read-only token acts as its creator with read scope and its areas", asyn
   expect(checked).toMatchObject({
     clientId: AGENT_TOKEN_CLIENT_ID,
     scopes: new Set(["broccoli:read"]),
-    reach: new Set(["timeOff"]),
+    reach: new Set(["acme.example"]),
     security: { user: { userId: sam.id }, agentConnection: { id } },
   });
 });
@@ -118,8 +118,7 @@ function resolverOf(orm: Orm) {
     { current: () => Promise.resolve(null) },
     orm,
     { directory: employeeDirectory(orm), profiles: PERMISSION_PROFILES },
-    agentConnectionService(orm),
-    agentTokenService(orm),
+    { connections: agentConnectionService(orm), tokens: agentTokenService(orm) },
   );
 }
 

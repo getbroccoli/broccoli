@@ -2,8 +2,8 @@ import { expect, it } from "vitest";
 
 import { isAgentTokenSecret, newAgentTokenSecret, parseNewAgentToken } from "./agentToken";
 
-const AREAS = ["timeOff", "employees"];
-const input = { name: "Factory", modules: ["timeOff"], access: "READ_AND_WRITE" as const };
+const AREAS = ["acme.example", "employees"];
+const input = { name: "Factory", modules: ["acme.example"], access: "READ_AND_WRITE" as const };
 
 it("trims the name", () => {
   expect(parseNewAgentToken({ ...input, name: "  Factory  " }, AREAS).name).toBe("Factory");
@@ -47,14 +47,15 @@ it("refuses a token without areas as required", () => {
 
 it("refuses an area the server does not offer", () => {
   expect(() =>
-    parseNewAgentToken({ ...input, modules: ["timeOff", "payroll"] }, AREAS),
+    parseNewAgentToken({ ...input, modules: ["acme.example", "payroll"] }, AREAS),
   ).toThrowError(expect.objectContaining({ fieldErrors: [{ field: "modules", code: "invalid" }] }));
 });
 
 it("collapses an area named twice", () => {
   expect(
-    parseNewAgentToken({ ...input, modules: ["timeOff", "employees", "timeOff"] }, AREAS).modules,
-  ).toEqual(["timeOff", "employees"]);
+    parseNewAgentToken({ ...input, modules: ["acme.example", "employees", "acme.example"] }, AREAS)
+      .modules,
+  ).toEqual(["acme.example", "employees"]);
 });
 
 it("knows a new secret as a token by its prefix", () => {

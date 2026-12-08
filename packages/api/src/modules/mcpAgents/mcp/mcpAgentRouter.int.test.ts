@@ -5,6 +5,7 @@ import type { AgentToolPart } from "@broccoli/sdk/agents";
 import type { Orm } from "@broccoli/sdk/db";
 
 import {
+  agentActivityOf,
   agentActivityService,
   agentConnectionService,
   agentTokenService,
@@ -18,7 +19,6 @@ import {
   test,
 } from "#test/support";
 import { agentSecurityResolver } from "../../../core/agentAccess";
-import { agentActivity } from "../../../core/agentAccess/db";
 import { mcpAgentRouter } from "./mcpAgentRouter";
 
 const EVERY_AREA = [
@@ -45,8 +45,8 @@ test("a token refused a tool outside its areas gets 403 and the call is recorded
     error: "insufficient_scope",
     error_description: "This token does not reach employees.",
   });
-  expect(await orm.select().from(agentActivity)).toMatchObject([
-    { userId: sam.id, tool: "find_people", outcome: "refused_by_broccoli", agentTokenId: id },
+  expect(await agentActivityOf(orm, sam.id)).toMatchObject([
+    { tool: "find_people", outcome: "refused_by_broccoli", agentTokenId: id },
   ]);
 });
 
@@ -125,8 +125,7 @@ async function serve(orm: Orm) {
     { current: () => Promise.resolve(null) },
     orm,
     { directory: employeeDirectory(orm), profiles: PERMISSION_PROFILES },
-    agentConnectionService(orm),
-    agentTokenService(orm),
+    { connections: agentConnectionService(orm), tokens: agentTokenService(orm) },
   );
   const router = mcpAgentRouter(() => Promise.resolve("https://broccoli.example"), resolver, {
     tools: mcpAgentToolService(orm),

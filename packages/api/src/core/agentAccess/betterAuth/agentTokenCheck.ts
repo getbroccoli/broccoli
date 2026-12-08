@@ -57,10 +57,12 @@ export function agentSecurityResolver(
   authSource: AuthSource,
   orm: Orm,
   permissions: Permissions,
-  connections: Pick<AgentConnectionService, "useAgentConnection">,
-  tokens: Pick<AgentTokenService, "useToken">,
+  agents: {
+    connections: Pick<AgentConnectionService, "useAgentConnection">;
+    tokens: Pick<AgentTokenService, "useToken">;
+  },
 ): AgentSecurityResolver {
-  const resolver = { orm, permissions, connections, tokens };
+  const resolver = { orm, permissions, ...agents };
   return {
     async ofToken(headers, origin) {
       const token = bearerTokenOf(headers);

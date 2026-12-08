@@ -117,7 +117,6 @@
     "src/modules/mcpAgents": [
       "src/core/*",
       "!src/core/server",
-      "src/core/agentAccess/db",
       "src/modules/employees",
       "src/modules/modulePackages"
     ],

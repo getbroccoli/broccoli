@@ -6,7 +6,11 @@ import type { EmployeeDirectory, ProfileDefinitions } from "@broccoli/sdk/securi
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { Tx } from "@broccoli/sdk/db";
 
-import type { AgentSecurityResolver, AgentTokenService } from "./agentAccess";
+import type {
+  AgentConnectionService,
+  AgentSecurityResolver,
+  AgentTokenService,
+} from "./agentAccess";
 import { CORE_JOURNAL_TABLE, type ModuleJournal, postgresName, SANDBOX_JOURNAL_TABLE } from "./db";
 import type { Resolvers } from "./graphql";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "./instance";
@@ -40,8 +44,11 @@ export interface Modules {
   manifests: readonly BuiltInModuleManifest[];
   setupDemo: SetupDemo;
   addApprovedPeople: AddApprovedPeople;
-  /** People's scoped agent tokens, whose areas are the module composition's. */
-  agentTokens: AgentTokenService;
+  /** The services that resolve a person's agent call, whose areas are the module composition's. */
+  agentAccess: {
+    connections: AgentConnectionService;
+    tokens: AgentTokenService;
+  };
   /** What permission checks read about people. */
   employeeDirectory: EmployeeDirectory;
   /** The unique credentialless sample account with this display name in the sandbox database. */

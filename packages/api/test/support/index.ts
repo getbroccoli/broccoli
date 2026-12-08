@@ -73,7 +73,7 @@ export {
   registerAgentClient,
 } from "./agentClient";
 export { agentConnectionService } from "./agentConnectionService";
-export { agentActivityService } from "./agentActivityService";
+export { agentActivityOf, agentActivityService } from "./agentActivityService";
 export { agentTokenService } from "./agentTokenService";
 export { mcpAgentToolService } from "./mcpAgentToolService";
 export { startDisconnectingProxy, type DisconnectingProxy } from "./disconnectingProxy";

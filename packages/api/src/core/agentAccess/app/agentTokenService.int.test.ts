@@ -19,7 +19,7 @@ import { user } from "../../auth";
 import { agentTokens } from "../db";
 import { AGENT_TOKEN_CLIENT_ID, hashAgentTokenSecret } from "../domain";
 
-const FACTORY = { name: "Factory", modules: ["timeOff"], access: "READ_AND_WRITE" as const };
+const FACTORY = { name: "Factory", modules: ["acme.example"], access: "READ_AND_WRITE" as const };
 
 test("create returns the secret once and stores only its hash", async ({ orm, seed }) => {
   await seed.user({ id: OWNER.user!.userId, email: "owner@example.com" });
@@ -39,7 +39,7 @@ test("a new token lives 90 days unless another lifetime is picked", async ({ orm
   expect(token).toEqual({
     id: expect.any(String) as unknown,
     name: "Factory",
-    modules: ["timeOff"],
+    modules: ["acme.example"],
     access: "READ_AND_WRITE",
     createdAt: new Date("2026-12-08T10:00:00Z"),
     expiresAt: new Date("2027-03-08T10:00:00Z"),
@@ -214,7 +214,7 @@ test("using a token returns its creator, areas and access and notes the use", as
   const owner = await seed.user({ email: "sam@example.com" });
   const { id, secret } = await seed.agentToken({
     userId: owner.id,
-    modules: ["timeOff", "employees"],
+    modules: ["acme.example", "employees"],
     access: "READ_ONLY",
   });
   const service = agentTokenService(orm);
@@ -225,7 +225,7 @@ test("using a token returns its creator, areas and access and notes the use", as
     userId: owner.id,
     email: "sam@example.com",
     tokenId: id,
-    modules: ["timeOff", "employees"],
+    modules: ["acme.example", "employees"],
     access: "READ_ONLY",
   });
   const [row] = await orm.select().from(agentTokens).where(eq(agentTokens.id, id));

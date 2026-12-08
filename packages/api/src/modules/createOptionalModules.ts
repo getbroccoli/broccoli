@@ -59,3 +59,18 @@ export function createOptionalModules(
   });
   return { created, moduleOptions, packageDemo };
 }
+
+/**
+ * Each module's declaration: the definition's id and dependencies, which startup ordered by,
+ * whatever the module's contribution holds.
+ */
+export function moduleDeclarationsOf(
+  ordered: readonly OptionalModule[],
+  created: ReadonlyMap<string, OptionalModuleContribution>,
+): (OptionalModuleContribution & { id: string; dependsOn: readonly string[] })[] {
+  return ordered.map(({ definition: { id, dependsOn } }) => ({
+    ...created.get(id)!,
+    id,
+    dependsOn,
+  }));
+}

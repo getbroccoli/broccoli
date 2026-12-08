@@ -5,7 +5,6 @@ import { PrincipalSecurityContext } from "@broccoli/sdk/security";
 import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
 import { createAiSettingsService } from "../core/instance";
-import { createAgentTokenService } from "../core/agentAccess";
 import { createCustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
@@ -34,9 +33,9 @@ import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { createModuleNotifications } from "./moduleNotifications";
 import { moduleProfiles } from "./moduleProfiles";
-import { moduleAreaName } from "./moduleAreaName";
 import { attachmentDeps } from "./recordAttachments";
-import { createOptionalModules } from "./createOptionalModules";
+import { createAgentAccess } from "./agentAccess";
+import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalModules";
 import { createDemoFillService, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
@@ -138,43 +137,15 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   };
   const ordered = orderOptionalModules(modules);
   const { created, moduleOptions, packageDemo } = createOptionalModules(core, ordered, shared);
+  const agentAccess = createAgentAccess(core, ordered, created);
   const optionalModules = [...created.values()];
-  // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
-  const moduleDeclarations = ordered.map(({ definition: { id, dependsOn } }) => ({
-    ...created.get(id)!,
-    id,
-    dependsOn,
-  }));
+  const moduleDeclarations = moduleDeclarationsOf(ordered, created);
   checkRecordPorts(moduleDeclarations);
   checkModuleEmailTemplates(moduleDeclarations);
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
   const [resets, demoParts] = [partsOf("reset"), partsOf("demo")];
-  // Agent tools arrive with the optional module that offers them, so a token reaches that module.
-  const toolParts = ordered.flatMap(({ definition: { id } }) => {
-    const part = created.get(id)?.parts?.agentTools;
-    return part ? [{ module: id, part }] : [];
-  });
-  // The areas a token reaches follow the modules that contribute agent tools, beside Broccoli's own.
-  const agentTokens = createAgentTokenService({
-    orm: core.orm,
-    transact: core.transact,
-    logger: core.logger,
-    areas: [
-      ...toolParts.map(({ module }) => ({
-        id: module,
-        name: moduleAreaName(
-          module,
-          created.get(module)?.options?.label ?? created.get(module)?.name,
-        ),
-      })),
-      { id: "employees", name: "People" },
-      { id: "tasks", name: "Tasks" },
-      { id: "moduleOptions", name: "Module options" },
-      { id: "sandboxes", name: "Sandboxes" },
-    ],
-  });
   // The record types a process may run on, registered by the modules that own them.
   const recordTypes = collectRegistrations<RecordTypeRegistration>("record type", [
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
@@ -305,8 +276,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       ...core,
       tasks,
       moduleOptions,
-      toolParts,
-      agentTokens,
+      toolParts: agentAccess.toolParts,
+      agentTokens: agentAccess.tokens,
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
       sandboxReadouts,
     }),
@@ -333,7 +304,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
-    agentTokens,
+    agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },
     employeeDirectory: employeeDirectory(core.orm),
     findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
     profiles,
