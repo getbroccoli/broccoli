@@ -38,6 +38,8 @@ export { selfHostedSlots } from "./selfHostedSlots";
 export {
   buildDigest,
   DEFAULT_LOG_ENTRIES_PER_READ,
+  failedMigration,
+  RELEASE_FAILURES,
   releaseFailureOf,
   graphqlOperation,
   graphqlRelayReply,

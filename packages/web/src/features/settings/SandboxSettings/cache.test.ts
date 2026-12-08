@@ -193,6 +193,8 @@ function approvalPages() {
     requestedAt: approval.approvedAt,
     releasedAt: null,
     refusal: null,
+    failure: null,
+    failedMigration: null,
     approval: older,
   };
   const page = {

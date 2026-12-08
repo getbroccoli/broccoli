@@ -105,6 +105,21 @@ enum SandboxBuildReleaseRefusal {
   LIVE_BUILD_CHANGED
 }
 
+"Why a release failed after live switched to it; live was then put back to its previous build."
+enum SandboxBuildReleaseFailure {
+  MIGRATION_FAILED
+  START_FAILED
+  START_INTERRUPTED
+}
+
+"The module journal whose migrations a failed release could not apply."
+type SandboxFailedMigration {
+  "The module's ID; null for Broccoli's own migrations."
+  moduleId: String
+  "The journal's migrations that were not applied; with one, it is the one that failed."
+  migrations: [String!]!
+}
+
 "A persisted attempt to release an approved build."
 type SandboxBuildReleaseAttempt {
   id: ID!
@@ -112,6 +127,10 @@ type SandboxBuildReleaseAttempt {
   phase: SandboxBuildReleasePhase!
   "An owner-facing reason when the release was refused before activation."
   refusal: SandboxBuildReleaseRefusal
+  "Why the release failed after activation."
+  failure: SandboxBuildReleaseFailure
+  "The migrations that could not be applied, when a migration failed."
+  failedMigration: SandboxFailedMigration
   requestedBy: String!
   requestedAt: DateTime!
   releasedAt: DateTime

@@ -13,6 +13,7 @@ import { t } from "@/i18n";
 
 import {
   buildText,
+  isPendingRelease,
   releaseReadinessAction,
   selectReleaseAttempt,
   shouldPollReleaseStatus,
@@ -41,14 +42,14 @@ export function useSandboxRelease(
     attempt: null as SandboxBuildReleaseAttemptFragment | null,
   });
   const observer = observation.attempt;
-  if (!submitted && !observer && isPending(latest) && latest.id !== observation.id) {
+  if (!submitted && !observer && isPendingRelease(latest) && latest.id !== observation.id) {
     setObservation({ id: latest.id, attempt: latest });
   }
   const { matched, ...status } = useReleaseReadback(latest, submitted, observer);
   if (submitted?.attemptId === null && matched) pinSubmission(matched.id);
   const refresh = async () => {
     await refreshApprovals();
-    if (matched && !isPending(matched)) {
+    if (matched && !isPendingRelease(matched)) {
       clearSubmission();
       setObservation((current) =>
         current.attempt === observer ? { ...current, attempt: null } : current,
@@ -76,7 +77,7 @@ function useReleaseRequest() {
         approvedBuildId,
         attemptId: attempt?.id ?? null,
         previousAttemptId: attempt ? null : previousAttemptId,
-        awaitingRestart: !attempt || isPending(attempt),
+        awaitingRestart: !attempt || isPendingRelease(attempt),
         build,
         sandbox,
       });
@@ -150,7 +151,7 @@ function useReleaseReadback(
     : Boolean(observer);
   const checking = approvedBuildId !== null && !exact;
   const statusMissing = approvedBuildId !== null && Boolean(exact) && !matched && !superseded;
-  const pending = isPending(matched) || (known && !matched && !superseded);
+  const pending = isPendingRelease(matched) || (known && !matched && !superseded);
   const discovering = useReleaseDiscovery(submitted?.attemptId === null ? submitted : null);
   const polling =
     approvedBuildId !== null &&
@@ -164,7 +165,7 @@ function useReleaseReadback(
   return {
     attempt:
       approvedBuildId === null ? latest : (matched ?? (!submitted && !exact ? observer : null)),
-    busy: pending || checking || (isPending(latest) && latest.id !== matched?.id),
+    busy: pending || checking || (isPendingRelease(latest) && latest.id !== matched?.id),
     checking,
     statusUnavailable: approvedBuildId !== null && Boolean(status.error),
     statusMissing,
@@ -180,7 +181,7 @@ function watchedBuild(
   latest: SandboxBuildReleaseAttemptFragment | null | undefined,
 ) {
   if (submitted) return { build: submitted.build, sandbox: submitted.sandbox };
-  if (!isPending(latest)) return undefined;
+  if (!isPendingRelease(latest)) return undefined;
   return {
     build: buildText(latest.approval.build.release, latest.approval.build.packages),
     sandbox: latest.approval.sandboxName,
@@ -216,7 +217,7 @@ function useReleaseCompletion(
   useEffect(() => {
     if (
       !attempt ||
-      isPending(attempt) ||
+      isPendingRelease(attempt) ||
       completed.current === attempt.id ||
       action === "wait" ||
       action === "retry-readiness"
@@ -241,12 +242,4 @@ function useStatusPolling(
     startPolling(POLL_MS);
     return stopPolling;
   }, [enabled, startPolling, stopPolling]);
-}
-
-function isPending<T extends Pick<SandboxBuildReleaseAttemptFragment, "phase">>(
-  attempt: T | null | undefined,
-): attempt is T & {
-  phase: "RELEASE_REQUESTED" | "RELEASE_ACTIVATED";
-} {
-  return attempt?.phase === "RELEASE_REQUESTED" || attempt?.phase === "RELEASE_ACTIVATED";
 }
