@@ -4,12 +4,15 @@ import type { FieldDescription } from "@broccoli/sdk/records";
 
 import { parseRecordListArgs, type RecordListInput } from "./recordListArgs";
 
-it.for(["notes", "unknown"])("refuses a filter on %s, which is not filterable", (field) => {
-  expectRefusal(
-    { filter: [{ field, equalsJson: "fuel" }] },
-    { field: `filter.${field}`, code: "not_filterable" },
-  );
-});
+it.for(["notes", "members", "unknown"])(
+  "refuses a filter on %s, which is not filterable",
+  (field) => {
+    expectRefusal(
+      { filter: [{ field, equalsJson: "fuel" }] },
+      { field: `filter.${field}`, code: "not_filterable" },
+    );
+  },
+);
 
 it("names the field when the requested order is not sortable", () => {
   expectRefusal(
@@ -141,6 +144,7 @@ it("reports two invalid filters on the same field once", () => {
 
 const fields: FieldDescription[] = [
   { name: "notes", label: "Notes", kind: "text" },
+  { name: "members", label: "Members", kind: "people" },
   { name: "reference", label: "Reference", kind: "text", filterable: true },
   { name: "ready", label: "Ready", kind: "boolean", filterable: true },
   { name: "distance", label: "Distance", kind: "number", filterable: true },

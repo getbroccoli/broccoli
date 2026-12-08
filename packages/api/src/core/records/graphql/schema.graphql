@@ -261,7 +261,7 @@ type FieldDescriptionInfo {
   sortable: Boolean!
 }
 
-"How a field's value is stored: a person holds an employee id, a link a record id, and Markdown is text screens show formatted."
+"How a field's value is stored: a person holds an employee id, people hold several, a link a record id, and Markdown is text screens show formatted."
 enum FieldKind {
   TEXT
   NUMBER
@@ -269,6 +269,7 @@ enum FieldKind {
   BOOLEAN
   CHOICE
   PERSON
+  PEOPLE
   LINK
   MARKDOWN
 }

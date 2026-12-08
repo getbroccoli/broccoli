@@ -181,8 +181,8 @@ function recordFormProblem(
 function formFieldKinds(kind: PageKind): { kinds: readonly FieldKind[]; refusal: string } {
   return kind === "app"
     ? {
-        kinds: ["person", "boolean", "choice", "number", "markdown"],
-        refusal: "not a person, boolean, choice, number or Markdown field",
+        kinds: ["person", "boolean", "choice", "number", "markdown", "people", "link"],
+        refusal: "not a person, boolean, choice, number, Markdown, people or link field",
       }
     : { kinds: ["person", "markdown"], refusal: "neither a person nor a Markdown field" };
 }

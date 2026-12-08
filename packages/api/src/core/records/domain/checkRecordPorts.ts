@@ -105,9 +105,12 @@ function invalidField(
   if (field.sortable && (field.kind === "person" || field.kind === "link")) {
     return "is sortable, which a person or link field cannot be";
   }
-  if (field.kind === "markdown" && (field.sortable || field.filterable)) {
+  if (
+    (field.kind === "markdown" || field.kind === "people") &&
+    (field.sortable || field.filterable)
+  ) {
     const flag = field.sortable ? "sortable" : "filterable";
-    return `is ${flag}, which a Markdown field cannot be`;
+    return `is ${flag}, which a Markdown or people field cannot be`;
   }
   if (field.kind === "link" && !reaches(field.to)) {
     return "must link to a record type with a port of this module or one it depends on";
