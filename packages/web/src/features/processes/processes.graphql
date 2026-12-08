@@ -66,6 +66,7 @@ query RecordListType {
     recordType
     labelPlural
     canCreate
+    titleField
     fields {
       name
       label

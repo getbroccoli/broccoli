@@ -4,6 +4,7 @@ import { AttachmentsPart } from "./AttachmentsPart";
 import { ButtonPart } from "./ButtonPart";
 import { DialogPart } from "./DialogPart";
 import { FieldPart } from "./FieldPart";
+import { HistoryPart } from "./HistoryPart";
 import { InputFormPart } from "./InputFormPart";
 import { MarkdownPart } from "./MarkdownPart";
 import { PagePart } from "./PagePart";
@@ -33,4 +34,5 @@ export const PAGE_REGISTRY: ComponentRegistry = {
   Button: ButtonPart,
   Dialog: DialogPart,
   Attachments: AttachmentsPart,
+  History: HistoryPart,
 };

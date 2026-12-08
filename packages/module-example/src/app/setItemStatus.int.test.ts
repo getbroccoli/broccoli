@@ -103,6 +103,7 @@ async function itemStatusAction(orm: Orm, seed: TestSeed) {
   const records = recordsHandle(orm, module.recordTypes);
   return {
     assigneeId,
+    grants: module.permissions.grants!.EMPLOYEE!,
     author,
     coordinatorGrants: module.permissions.profiles!.find(
       ({ key }) => key === "acme.example.COORDINATOR",
@@ -132,3 +133,33 @@ async function itemStatusAction(orm: Orm, seed: TestSeed) {
     },
   };
 }
+
+test("a connected agent sets the status, attributed to its person, above the person's own change", async ({
+  orm,
+  seed,
+}) => {
+  const example = await itemStatusAction(orm, seed);
+  const itemId = await seedItem(orm, { reference: "I-1", assigneeId: example.assigneeId });
+  const agent = signedIn(orm, {
+    employeeId: example.assigneeId,
+    grants: example.grants,
+    agentConnection: { id: "connection", scopes: ["broccoli:write"] },
+  });
+  await example.setStatus(itemId, "active");
+  await example.setStatus(itemId, "done", agent);
+  const id = example.author.user!.userId;
+  expect(await example.history(itemId)).toMatchObject([
+    {
+      node: {
+        author: { kind: "CONNECTED_AGENT", id },
+        changes: [{ field: "status", newValue: "done" }],
+      },
+    },
+    {
+      node: {
+        author: { kind: "SIGNED_IN_USER", id },
+        changes: [{ field: "status", newValue: "active" }],
+      },
+    },
+  ]);
+});
