@@ -11,6 +11,7 @@ import {
   sandboxTest,
   expect,
   freePort,
+  holdStartupTable,
   preparedSandboxTest as test,
   startTestBroccoliServer,
   SYSTEM,
@@ -58,6 +59,50 @@ test("ending a run in live closes the slot port's open and new connections witho
 
   await closed;
   expect(await buffer(connect(port, "127.0.0.1"))).toHaveLength(0);
+});
+
+test("a claim closes the slot port's open connections before live rereads the run", async ({
+  databaseUrl,
+  live,
+  prepared,
+}) => {
+  const run = await live.control.claim(SYSTEM, "AGENT");
+  expect(await live.control.reportRunState(SYSTEM, run!.credential, { state: "READY" })).toBe(true);
+  const slotFolder = await tempSandboxFolder();
+  await listenForEcho(join(slotFolder, "ingress.sock"));
+  const port = await freePort();
+  const slot = selfHostedSlots({
+    admission: live.dependencies.admission,
+    slots: [{ slot: "AGENT", slotFolder, port }],
+    release: live.dependencies.release,
+    packages: live.dependencies.packages,
+    prepareCommand: [process.execPath, "-e", "process.exit(0)"],
+  });
+  let events!: ReturnType<typeof slot.slots>["events"];
+  const server = await startTestBroccoliServer(databaseUrl, {
+    sandboxSlots: {
+      ...slot,
+      slots: (core) => {
+        const configured = slot.slots(core);
+        events = configured.events;
+        return configured;
+      },
+    },
+  });
+  onTestFinished(() => server.stop());
+  await waitForStartup(server);
+  const browser = connect(port, "127.0.0.1");
+  browser.write(Buffer.from([0xa5]));
+  await once(browser, "data");
+  const closed = once(browser, "close");
+  const lock = await holdStartupTable(databaseUrl, "sandbox_runs");
+  onTestFinished(() => lock.release());
+
+  const claimed = events["sandboxes.run_claimed"]!({ slot: "AGENT", runId: prepared.runId });
+
+  await closed;
+  await lock.release();
+  await claimed;
 });
 
 test("live serves while the slot has no runner and reports mail unavailable", async ({
