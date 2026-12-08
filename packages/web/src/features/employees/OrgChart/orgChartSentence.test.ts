@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { cardSentence } from "./OrgChartCard";
+import { cardSentence } from "./orgChartSentence";
 
 it("reads a full card as one sentence", () => {
   const sentence = cardSentence(person(), "Romain Bouchard", 32);
