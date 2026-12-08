@@ -5,7 +5,9 @@ import { parsePageSpec } from "./index";
 it("accepts a Markdown element on a record field read from the state", () => {
   const notes = { type: "Markdown", props: { ...record, field: "notes" } };
 
-  expect(parsePageSpec({ root: "notes", elements: { notes } }).problem).toBeNull();
+  expect(
+    parsePageSpec({ root: "notes", elements: { notes } }, { kind: "process" }).problem,
+  ).toBeNull();
 });
 
 it.for([
@@ -21,7 +23,7 @@ it.for([
 const record = { recordType: "acme.fleet.Job", recordId: { $state: "/steps/board/values/jobId" } };
 
 function problemWith(element: unknown) {
-  const result = parsePageSpec({ root: "a", elements: { a: element } });
+  const result = parsePageSpec({ root: "a", elements: { a: element } }, { kind: "process" });
   expect(result.spec).toBeNull();
   return result.problem;
 }
