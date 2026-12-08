@@ -195,11 +195,11 @@ export const parkingDemo = {
 
 - `ctx`: the `SecurityContext`; the fill runs as Broccoli, so it checks no rights.
 - `tx`: its transaction; a throw rolls back every row the module wrote in it.
-- `people`: every employee of the demo company, read before the transaction. Their `id` goes into an employee column, and their names, email and job title into a screen.
+- `people`: every employee of the demo company, read before the part runs. Their `id` goes into an employee column, and their names, email and job title into a screen.
 
-Write the module's own tables through `ormOf(tx)`, as above, or call the module's own repositories with `tx`. A demo part writes rows, not events: no process starts and no mail is captured, so a new sandbox's captured mail starts empty. It never runs on live.
+Write the module's own tables through `ormOf(tx)`, as above, or call the module's own repositories with `tx`. A demo part writes rows, not events: no process starts and no mail is captured, so a new sandbox's captured mail starts empty. It also runs on live whenever someone starts the demo company (setup's demo, or the import step's demo when the package runs there), in that single transaction, so a throw fails the whole demo start.
 
-A package's demo part runs once per sandbox database, after its migrations, at the first server start. It runs again only after `sandbox_reset`, which prepares a fresh database. It does not run on `sandbox_update`, on a restart of the same sandbox, or for a package added to a sandbox later; rows already written stay. If it throws, its rows are rolled back, the start continues, and `sandbox_logs` shows "Module demo data not written" with the module's id and the error. It is not retried: fix the part, build the package again and call `sandbox_reset`.
+A package's demo part runs after its migrations, at the first server start in a sandbox database, and not again on a later start. It runs again after `sandbox_reset`, which prepares a fresh database, and on a demo start in that sandbox. It does not run on `sandbox_update`, on a restart of the same sandbox, or for a package added to a sandbox later; rows already written stay. If it throws, its rows are rolled back, the start continues, and `sandbox_logs` shows "Module demo data not written" with the module's id and the error. It is not retried: fix the part, build the package again and call `sandbox_reset`.
 
 ## Processes that email people
 
@@ -451,7 +451,7 @@ The built server entry imports `@broccoli/sdk` and `zod`, and the web entry the 
 
 ## Example: a parking module
 
-A module with one table of parking spaces, its record type and port, one page that its menu entry opens, one migration and demo rows. Write these files in `packages/module-parking/`.
+A module with one table of parking spaces, its record type and port, two pages, one migration and demo rows. Write these files in `packages/module-parking/`.
 
 `package.json`; replace each `<version>` with the version `packages/module-time-off/package.json` pins for that package:
 
@@ -470,6 +470,8 @@ A module with one table of parking spaces, its record type and port, one page th
   },
   "devDependencies": {
     "@broccoli/web-sdk": "workspace:*",
+    "@tailwindcss/cli": "4.3.3",
+    "@types/react": "<version>",
     "tsdown": "<version>",
     "typescript": "<version>"
   }
@@ -589,7 +591,7 @@ async function spacesByIds(orm: Orm, ids: readonly string[]): Promise<Space[]> {
 }
 ```
 
-`src/parkingPage.ts`, the page in the main layout; its `RecordList` reads the record type's port, so the demo rows show:
+`src/parkingPage.ts`, the other page, a record list at `/spaces`; its `RecordList` reads the record type's port, so the demo rows show:
 
 ```ts
 import type { AppPageDeclaration } from "@broccoli/sdk/module";
@@ -598,9 +600,9 @@ import { PARKING_SPACE_TYPE } from "./parkingRecordType";
 
 /** The parking spaces, opened from the app menu. */
 export const parkingPage = {
-  path: "/parking",
+  path: "/spaces",
   frame: "app",
-  menu: { label: "Parking", position: 30 },
+  menu: { label: "Spaces", position: 31 },
   catalog: "^0.1.7",
   spec: {
     root: "page",
@@ -688,15 +690,52 @@ CREATE TABLE "parking_spaces" (
 }
 ```
 
-`web/index.ts`, the web entry the package needs; the app draws its page from the server spec, so the entry adds nothing:
+`web/index.ts`:
 
 ```ts
 import { defineWebModule } from "@broccoli/web-sdk/module";
+import { lazyRouteComponent } from "@broccoli/web-sdk/router";
 
 import manifest from "../broccoli-module.json" with { type: "json" };
 
-/** The package's web entry; every screen is an app page. */
-export default defineWebModule({ id: manifest.id, webSdkRange: manifest.webSdk, parts: {} });
+/** Parking's web entry: its React page, opened from the app menu. */
+export default defineWebModule({
+  id: manifest.id,
+  webSdkRange: manifest.webSdk,
+  parts: { appMenu: [{ to: "/parking", label: "Parking" }] },
+  pages: [
+    {
+      frame: "app",
+      path: "/parking",
+      component: lazyRouteComponent(() => import("./ParkingPage"), "ParkingPage"),
+    },
+  ],
+});
+```
+
+`web/ParkingPage.tsx`:
+
+```tsx
+/** The parking page. */
+export function ParkingPage() {
+  return (
+    <h1
+      tabIndex={-1}
+      className="acmeparking:text-[26px] acmeparking:font-semibold acmeparking:decoration-dotted acmeparking:outline-none"
+    >
+      Parking
+    </h1>
+  );
+}
+```
+
+`web/styles.css`, the module stylesheet's source:
+
+```css
+@import "tailwindcss/theme.css" theme(reference inline) prefix(acmeparking);
+@import "@broccoli/web-sdk/styles.css" reference;
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./";
 ```
 
 `web/tsconfig.json`:
@@ -757,6 +796,7 @@ stage=dist/package
 archive="$PWD/dist/broccoli-module.tgz"
 rm -rf "$stage" "$archive" "$archive.part"
 pnpm exec tsdown >&2
+pnpm exec tailwindcss -i web/styles.css -o "$stage/web/styles.css" --minify >&2
 mkdir -p "$stage/drizzle/meta"
 cp broccoli-module.json "$stage/"
 cp drizzle/meta/_journal.json "$stage/drizzle/meta/"
@@ -784,9 +824,10 @@ Then, from the checkout's root:
 
 ## Check the package
 
-- `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
+- `tar -tzf packages/module-parking/dist/broccoli-module.tgz` lists only `broccoli-module.json`, `server/`, `web/` and `drizzle/` at the root, with `server/index.mjs`, `web/index.js`, `web/styles.css`, the page's chunk `web/ParkingPage-<hash>.js`, `drizzle/meta/_journal.json` and every SQL file the journal lists.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz broccoli-module.json` shows the manifest.
 - `tar -xzOf packages/module-parking/dist/broccoli-module.tgz server/index.mjs web/index.js` shows code that imports `@broccoli/sdk/…`, `@broccoli/web-sdk/…` and any `zod` by name instead of containing them; the web files import nothing else by name but the libraries the app shares.
+- `tar -xzOf packages/module-parking/dist/broccoli-module.tgz web/styles.css` shows `.acmeparking\:decoration-dotted`, every other class selector also starts with `.acmeparking\:`, and there is no `:root`, `html` or `body` rule; a rule for every element (`*`) appears only inside `@layer properties` and sets only `--tw-…` properties.
 - `sha256sum packages/module-parking/dist/broccoli-module.tgz` (or `shasum -a 256`) prints the digest the build printed; building again prints the same line.
 
 Broccoli given this package at start first checks its bytes against its digest, then its archive, manifest and server entry, and refuses one that breaks the rules of this guide: "Module package `<id>` `<version>` (`<digest>`) was refused: <reason>." Among them, a manifest whose `web` is not a `.js` file under `web/` is invalid, and a `webSdk` range without this Broccoli's web SDK is refused with "its web SDK range doesn't include this server's web SDK `{{webSdkVersion}}`".
