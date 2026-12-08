@@ -12,7 +12,10 @@ it("checks the PostgreSQL tools again after a failed version check", async () =>
   const backup = stockReleaseBackup({
     databaseUrl: "postgres://broccoli@postgres:5432/broccoli",
     dataDir: "/data",
-    owner: { db: { executeSql: vi.fn() }, lost: new AbortController().signal },
+    owner: {
+      db: { executeSql: () => Promise.resolve({ rows: [] }) },
+      lost: new AbortController().signal,
+    },
   });
   answerVersion(new Error("Command timed out"));
   expect(await backup.refusal()).toMatchObject({
@@ -21,9 +24,9 @@ it("checks the PostgreSQL tools again after a failed version check", async () =>
 
   answerVersion(null, "pg_dump (PostgreSQL) 18.7\n");
 
-  expect(await backup.refusal()).not.toMatchObject({
-    message: "This installation cannot release builds.",
-  });
+  await backup.refusal();
+  // pg_dump and pg_restore are each asked again.
+  expect(execFile).toHaveBeenCalledTimes(4);
 });
 
 /** Answers each `--version` call the way `execFile`'s callback does. */
