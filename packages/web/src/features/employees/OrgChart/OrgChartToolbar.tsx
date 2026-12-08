@@ -5,6 +5,8 @@ import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-s
 import { t } from "@/i18n";
 
 import { EmployeeSearch } from "../EmployeePicker";
+import type { DepartmentColour } from "../departmentColour";
+import { DepartmentFilter } from "../DepartmentFilter";
 import type { PersonOption } from "../PersonSearch";
 
 type Props = {
@@ -14,16 +16,30 @@ type Props = {
   focusName: string | null;
   onFocus: (id: string) => void;
   onAll: () => void;
+  /** Every department, so the chart's filter offers the same departments as People's. */
+  departments: readonly { id: string; name: string }[];
+  /** Whether the departments still load, so the filter doesn't name a picked one unavailable yet. */
+  departmentsLoading: boolean;
+  /** Each department's colour, so the picked one colours the control as its chip does. */
+  colourById: ReadonlyMap<string, DepartmentColour>;
+  /** The department the chart dims everyone outside of; undefined for all of them. */
+  departmentId: string | undefined;
+  onDepartmentChange: (department: string | undefined) => void;
   onCollapse: () => void;
   onExpandAll: () => void;
 };
 
-/** The chart's toolbar: pick a focus, return to All, and open or close the focused branch. */
+/** The chart's toolbar: pick a focus and a department, and open or close the focused branch. */
 export function OrgChartToolbar({
   focusId,
   focusName,
   onFocus,
   onAll,
+  departments,
+  departmentsLoading,
+  colourById,
+  departmentId,
+  onDepartmentChange,
   onCollapse,
   onExpandAll,
 }: Props) {
@@ -57,6 +73,13 @@ export function OrgChartToolbar({
           />
         </PopoverContent>
       </Popover>
+      <DepartmentFilter
+        departments={departments}
+        departmentsLoading={departmentsLoading}
+        colourById={colourById}
+        value={departmentId}
+        onChange={onDepartmentChange}
+      />
       <Button size="sm" variant="outline" onClick={onCollapse}>
         <ArrowsInSimple size={14} aria-hidden />
         {t("people.orgChart.collapse")}
