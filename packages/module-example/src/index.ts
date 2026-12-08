@@ -127,7 +127,6 @@ const EXAMPLE_PERMISSIONS: ModulePermissions = {
           object: "acme.example.item",
           actions: ["update"],
           scope: "all",
-          fields: "*",
         },
         {
           key: "acme.example.asset.read.all",
