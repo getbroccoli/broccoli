@@ -50,14 +50,13 @@ export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockRelease
       ),
     verify: (archive) => runTool(pgRestore, ["--list", archive], {}, owner.lost),
   });
-  let tools: Promise<boolean> | undefined;
+  // Only a passing check is kept, so a slow or failed version call is retried.
+  let toolsAre18 = false;
   async function refusal({ checkSpace = true } = {}) {
     owner.lost.throwIfAborted();
     if (!env) return releaseUnavailable;
-    tools ??= Promise.all([toolIs18(pgDump), toolIs18(pgRestore)]).then(
-      ([dump, restore]) => dump && restore,
-    );
-    if (!(await tools)) return releaseUnavailable;
+    toolsAre18 ||= (await Promise.all([toolIs18(pgDump), toolIs18(pgRestore)])).every(Boolean);
+    if (!toolsAre18) return releaseUnavailable;
     if (!(await backupVolumeIsPersistent(dataDir))) return backupStorageUnavailable;
 
     const { rows } = await owner.db.executeSql(stockReleaseDatabase);
