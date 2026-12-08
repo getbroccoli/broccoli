@@ -40,7 +40,11 @@ function registrationOf(
   return {
     template: {
       name: key,
-      render: (values) => moduleEmailContent(template.render(values), values),
+      render: (values) => {
+        // The module's render gets its own copy, so it cannot overwrite the context core writes.
+        const context = { ...values };
+        return moduleEmailContent(template.render({ ...values }), context);
+      },
     },
     async readValues(recordId, recipientEmployeeId, recordType) {
       if (recordType !== template.recordType) return null;

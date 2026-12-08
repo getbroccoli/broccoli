@@ -312,7 +312,7 @@ async function sendEmail({
     logger.info({ ...log, messageId }, "Notification sent");
   } catch (error) {
     if (error instanceof ModuleEmailRefusedError) {
-      logger.warn({ ...log, why: "link_off_instance" }, "Notification email dropped");
+      logger.warn({ ...log, why: error.why }, "Notification email dropped");
       return;
     }
     if (!(error instanceof MailRefusedError) || error.retryable) throw error;
