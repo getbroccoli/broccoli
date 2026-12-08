@@ -43,6 +43,7 @@ export const sharedEn: {
     readonly "markdown.link.remove": "Remove link";
     readonly "markdown.link.unsafe": "Use a web or mail address";
     readonly "markdown.tooLong": "Too long: {count} of {max} characters";
+    readonly "markdown.tooComplex": "This text is too complex to edit here.";
     readonly "ownWeek.edit": "Edit";
     readonly "settings.email.retry": "Try again";
     readonly "setup.back": "Back";

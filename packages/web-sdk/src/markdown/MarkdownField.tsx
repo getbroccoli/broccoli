@@ -9,6 +9,7 @@ import { FieldError, Label } from "../ui";
 import { MARKDOWN_STYLES } from "./Markdown";
 import { createMarkdownEditor, textToSave } from "./markdownEditor";
 import { MarkdownToolbar } from "./MarkdownToolbar";
+import { tooComplexToFormat } from "./tooComplexToFormat";
 
 type Props = {
   id: string;
@@ -24,6 +25,7 @@ type Props = {
 /** A WYSIWYG editor for a record's Markdown, which writes Markdown and never trims what it saves. */
 export function MarkdownField({ id, label, defaultValue, onChange, error, maxLength }: Props) {
   const [initialText] = useState(defaultValue);
+  const complex = tooComplexToFormat(initialText);
   const root = useRef<HTMLDivElement>(null);
   const loaded = useRef<string | null>(null);
   const lastSent = useRef(initialText);
@@ -37,6 +39,8 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
   }, [onChange]);
 
   useEffect(() => {
+    // Too complex to edit: no editor, so a save can never write over the text.
+    if (complex) return;
     const element = root.current;
     if (!element) return;
 
@@ -76,7 +80,7 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
       void created?.destroy();
     };
     // Mounted once per record: the record form keys the field, so a new record mounts a new editor.
-  }, [initialText]);
+  }, [initialText, complex]);
 
   const lengthError =
     maxLength !== undefined && length > maxLength
@@ -102,6 +106,19 @@ export function MarkdownField({ id, label, defaultValue, onChange, error, maxLen
       view.dom.removeAttribute("aria-invalid");
     }
   }, [editor, shownError, labelId, errorId]);
+
+  if (complex) {
+    return (
+      <div className="flex flex-col gap-2">
+        <Label id={labelId}>{label}</Label>
+        <p className="text-sm text-muted-foreground">{t("markdown.tooComplex")}</p>
+        <div className={`${EDITOR_CLASSES} ${MARKDOWN_STYLES} whitespace-pre-wrap break-words`}>
+          {initialText}
+        </div>
+        <FieldError id={errorId} message={shownError} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2">

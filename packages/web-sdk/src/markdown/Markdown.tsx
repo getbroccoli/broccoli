@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { t } from "../copy";
 import { imageOf, type MarkdownAttachment } from "./markdownImage";
 import { markdownUrl } from "./markdownUrl";
+import { tooComplexToFormat } from "./tooComplexToFormat";
 
 type Props = {
   text: string;
@@ -15,6 +16,11 @@ type Props = {
  * from the record's own attachments.
  */
 export function Markdown({ text, attachments }: Props) {
+  // Too complex to format: show it as it is, escaped, instead of letting the parsers block.
+  if (tooComplexToFormat(text)) {
+    return <div className={`${MARKDOWN_STYLES} whitespace-pre-wrap break-words`}>{text}</div>;
+  }
+
   return (
     <div className={MARKDOWN_STYLES}>
       <ReactMarkdown

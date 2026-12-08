@@ -28,6 +28,7 @@ export const sharedEn = {
   "markdown.link.remove": "Remove link",
   "markdown.link.unsafe": "Use a web or mail address",
   "markdown.tooLong": "Too long: {count} of {max} characters",
+  "markdown.tooComplex": "This text is too complex to edit here.",
   "ownWeek.edit": "Edit",
   "settings.email.retry": "Try again",
   "setup.back": "Back",
