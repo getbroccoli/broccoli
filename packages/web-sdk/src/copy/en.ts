@@ -83,6 +83,8 @@ export const sharedEn = {
   "today.retry": "Try again",
   "attachments.title": "Attachments",
   "attachments.empty": "No attachments yet",
+  "attachments.more": "Show more",
+  "attachments.loadMoreFailed": "More attachments could not be loaded. Try again.",
   "attachments.add": "Add file",
   "attachments.delete": "Delete",
   "attachments.deleteFile": "Delete {name}",

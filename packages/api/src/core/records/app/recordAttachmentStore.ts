@@ -1,4 +1,4 @@
-import type { Logger } from "@broccoli/sdk";
+import { ApplicationError, type Logger } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import {
   authorOf,
@@ -10,6 +10,7 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 
 import {
   checkUploadedFileContent,
+  MAX_UPLOADED_FILE_BYTES,
   parseUploadedFileName,
   type FileStorageService,
   type UploadedFile,
@@ -21,6 +22,12 @@ const ATTACHMENTS_FIELD = "attachments";
 
 /** An upload's sanitised name and the type its extension gives it, or the `file` field's refusal. */
 export function checkedUpload(name: string, bytes: Buffer): UploadedFile {
+  // A trusted add takes bytes from a module, which the route's body limit never sees.
+  if (bytes.length > MAX_UPLOADED_FILE_BYTES) {
+    throw new ApplicationError("INVALID_INPUT", "This file is larger than 10 MB.", [
+      { field: "file", code: "too_large" },
+    ]);
+  }
   const uploaded = parseUploadedFileName(name);
   checkUploadedFileContent(uploaded.mimeType, bytes);
   return uploaded;

@@ -27,6 +27,7 @@ import {
 } from "../domain";
 import {
   canChange,
+  canRead,
   CHANGE_REFUSAL,
   existingRecord,
   RECORD_NOT_FOUND,
@@ -112,6 +113,7 @@ export function createRecordAttachmentLinkService({
       }
       const registration = writableType(registry, input.recordType, logger);
       const recordId = await existingRecord(registration, input.recordType, input.recordId, logger);
+      await requireReadable(ctx, reader, input.recordType, recordId, logger);
       if (!(await canChange(ctx, reader, input.recordType, recordId))) {
         throw refuse(logger, "FORBIDDEN", CHANGE_REFUSAL, {
           recordType: input.recordType,
@@ -172,9 +174,6 @@ export function createRecordAttachmentLinkService({
         ) {
           throw refuseLink(logger, ticket);
         }
-        if (!(await canChange(ctx, reader, recordType, recordId))) {
-          throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
-        }
         return storeAttachment({
           ctx,
           tx,
@@ -210,10 +209,27 @@ async function linkTarget(
 ): Promise<{ recordType: RecordType; recordId: string }> {
   const registration = writableType(registry, ticket.recordType, logger);
   const recordId = await existingRecord(registration, ticket.recordType, ticket.recordId, logger);
+  await requireReadable(ctx, reader, ticket.recordType, recordId, logger);
   if (!(await canChange(ctx, reader, ticket.recordType, recordId))) {
     throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType: ticket.recordType });
   }
   return { recordType: ticket.recordType, recordId };
+}
+
+/**
+ * Refuses a caller who may not read the record with NOT_FOUND, before any change check, so a lost
+ * read hides the record as the browser add does.
+ */
+async function requireReadable(
+  ctx: SecurityContext,
+  reader: AttachmentLookup["reader"],
+  recordType: RecordType,
+  recordId: string,
+  logger: Logger,
+): Promise<void> {
+  if (!(await canRead(ctx, reader, recordType, recordId))) {
+    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
+  }
 }
 
 /** The uniform refusal of a used, expired or ended link, logged without the ticket or file name. */

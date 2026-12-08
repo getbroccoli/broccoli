@@ -21,6 +21,7 @@ import { attachmentRefusalOf, attachmentUploadErrorText } from "./attachmentRefu
 import { forgetRecordAttachment } from "./cache";
 import {
   attachmentsOf,
+  loadMoreAttachments,
   RECORD_ATTACHMENTS_QUERY,
   useAttachmentsQuery,
 } from "./useAttachmentsQuery";
@@ -38,8 +39,9 @@ const ACCEPT = ".pdf,.png,.jpg,.jpeg,.heic,.docx,.xlsx,.txt,.md,.csv,.json";
  * Delete show only to a viewer who may update the record.
  */
 export function RecordAttachments({ recordType, recordId }: Props) {
-  const { data, refetch, client } = useAttachmentsQuery(recordType, recordId);
+  const { data, refetch, fetchMore, client } = useAttachmentsQuery(recordType, recordId);
   const [uploading, setUploading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const [remove, { loading: deleting }] = usePayloadMutation(RecordAttachmentDeleteDocument, {
@@ -48,7 +50,7 @@ export function RecordAttachments({ recordType, recordId }: Props) {
     },
     refetch: [RECORD_ATTACHMENTS_QUERY, RECORD_HISTORY_QUERY],
   });
-  const { attachments, canChange } = attachmentsOf(data);
+  const { attachments, canChange, hasNextPage } = attachmentsOf(data);
   const chosen = attachments.find(({ id }) => id === deletingId) ?? null;
 
   const upload = (file: File) => {
@@ -60,7 +62,7 @@ export function RecordAttachments({ recordType, recordId }: Props) {
     setUploading(true);
     void uploadFile(file, recordType, recordId)
       .then(async (failure) => {
-        if (failure) {
+        if (failure !== null) {
           toast.error(attachmentUploadErrorText(failure));
           return;
         }
@@ -69,6 +71,13 @@ export function RecordAttachments({ recordType, recordId }: Props) {
       })
       .catch(() => toast.error(t("attachments.uploadFailed")))
       .finally(() => setUploading(false));
+  };
+
+  const loadMore = () => {
+    setLoadingMore(true);
+    void loadMoreAttachments({ data, fetchMore })
+      .catch(() => toast.error(t("attachments.loadMoreFailed")))
+      .finally(() => setLoadingMore(false));
   };
 
   const confirmDelete = () => {
@@ -131,6 +140,18 @@ export function RecordAttachments({ recordType, recordId }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {hasNextPage && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="self-start"
+          disabled={loadingMore}
+          onClick={loadMore}
+        >
+          {t("attachments.more")}
+        </Button>
       )}
       <input
         ref={input}

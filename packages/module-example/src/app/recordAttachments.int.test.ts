@@ -132,6 +132,44 @@ test("deleting an attachment removes its bytes and keeps the name in history", a
   await expect(service.delete(coordinator, added.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
 });
 
+test("a trusted add refuses a file over 10 MB without storing it", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { registry, coordinator, item, input } = await attachmentItems(orm, seed);
+  const records = recordsHandle(orm, registry);
+  const bytes = Buffer.alloc(10 * 1024 * 1024 + 1);
+  PDF.copy(bytes);
+
+  await expect(
+    transact((tx) => records.trusted(tx).addAttachment(SYSTEM, { ...input, bytes })),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "file", code: "too_large" }],
+  });
+  expect(await storedFileIds(orm)).toEqual([]);
+  expect((await records.listAttachments(coordinator, ITEM_TYPE, [item])).get(item) ?? []).toEqual(
+    [],
+  );
+});
+
+test("a trusted reset accepts an upper-case record id and deletes its attachments and bytes", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { registry, coordinator, item, input } = await attachmentItems(orm, seed);
+  const records = recordsHandle(orm, registry);
+  const service = recordAttachmentService(orm, registry);
+  await service.add(coordinator, input);
+
+  await transact((tx) => records.trusted(tx).deleteAttachments(ITEM_TYPE, [item.toUpperCase()]));
+
+  expect((await service.list(coordinator, ITEM_TYPE, item, {})).edges).toEqual([]);
+  expect(await storedFileIds(orm)).toEqual([]);
+});
+
 test("the trusted reset deletes just the selected records' attachments without writing history", async ({
   orm,
   seed,

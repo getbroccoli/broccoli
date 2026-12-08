@@ -1,7 +1,7 @@
-query RecordAttachments($recordType: String!, $recordId: ID!) {
+query RecordAttachments($recordType: String!, $recordId: ID!, $after: String) {
   recordAttachments(recordType: $recordType, recordId: $recordId) {
     canChange
-    attachments {
+    attachments(first: 50, after: $after) {
       edges {
         node {
           id
@@ -15,6 +15,10 @@ query RecordAttachments($recordType: String!, $recordId: ID!) {
           }
           addedAt
         }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
       }
     }
   }

@@ -366,6 +366,8 @@ const sharedEn: {
     readonly "today.retry": "Try again";
     readonly "attachments.title": "Attachments";
     readonly "attachments.empty": "No attachments yet";
+    readonly "attachments.more": "Show more";
+    readonly "attachments.loadMoreFailed": "More attachments could not be loaded. Try again.";
     readonly "attachments.add": "Add file";
     readonly "attachments.delete": "Delete";
     readonly "attachments.deleteFile": "Delete {name}";

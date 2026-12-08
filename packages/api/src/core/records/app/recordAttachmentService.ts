@@ -243,7 +243,14 @@ export function createRecordAttachmentService(
     },
 
     deleteForRecords: async (tx, recordType, recordIds) => {
-      const deleted = await recordAttachmentRepository(tx).deleteByRecords(recordType, recordIds);
+      const registration = enabledRegistration(registry, recordType);
+      const canonicalIds = registration
+        ? [...new Set(recordIds.flatMap((id) => registration.canonicalId(id) ?? []))]
+        : [];
+      const deleted =
+        canonicalIds.length > 0
+          ? await recordAttachmentRepository(tx).deleteByRecords(recordType, canonicalIds)
+          : [];
       if (deleted.length > 0)
         await files.deleteFiles(
           tx,

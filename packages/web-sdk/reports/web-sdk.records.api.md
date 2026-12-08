@@ -32,6 +32,8 @@ export function useRecordAttachments(recordType: string, recordId: string): {
     }[];
     canChange: boolean;
     loading: boolean;
+    hasMore: boolean;
+    loadMore: () => Promise<void>;
 };
 
 // (No @packageDocumentation comment for this package)

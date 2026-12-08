@@ -69,6 +69,21 @@ test("a write connection cannot get a link when its person may only read the ite
 
   await expect(service.attachmentUploadLink(agent, input)).rejects.toMatchObject({
     code: "FORBIDDEN",
+    message: "You cannot change attachments on this record.",
+  });
+});
+
+test("a write connection gets the missing record refusal for an unreadable item", async ({
+  orm,
+  seed,
+}) => {
+  const { agent, service, input, otherItem } = await attachmentAgent(orm, seed, { assignee: true });
+
+  await expect(
+    service.attachmentUploadLink(agent, { ...input, recordId: otherItem }),
+  ).rejects.toMatchObject({
+    code: "NOT_FOUND",
+    message: "Record not found.",
   });
 });
 
