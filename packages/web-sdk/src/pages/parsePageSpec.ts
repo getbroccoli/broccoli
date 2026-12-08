@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 
 import {
+  APP_COMPONENTS,
   KIND_ACTIONS,
   PAGE_ACTIONS,
   PAGE_CATALOG,
@@ -115,6 +116,9 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
   if (!shape.success) return "is not an element with a type and props.";
   const { type, props, children, slots, on, visible, repeat } = shape.data;
   if (!isComponent(type)) return `is a ${type}, which the page catalog does not offer.`;
+  if (kind !== "app" && APP_COMPONENTS.includes(type)) {
+    return `is a ${type}, which is only for pages in the main layout.`;
+  }
   const component = PAGE_CATALOG[type];
   const parsedProps = component.props.safeParse(props);
   if (!parsedProps.success) {
@@ -179,20 +183,22 @@ function parseBindings(
   return bindings;
 }
 
-/** The state paths an element writes: its list selection, its form's state and its state actions' paths. */
+/** The state paths an element writes: its list selection, its form's state, its dialog's state and its state actions' paths. */
 function writtenPaths(element: PageElement): string[] {
-  const selection =
+  const bound =
     element.type === "RecordList"
-      ? element.props.selection?.$bindState
+      ? [element.props.selection?.$bindState]
       : element.type === "RecordForm" || element.type === "InputForm"
-        ? element.props.state.$bindState
-        : undefined;
+        ? [element.props.state.$bindState]
+        : element.type === "Dialog"
+          ? [element.props.open.$bindState, element.props.form?.$bindState]
+          : [];
   const actionPaths = Object.values(element.on ?? {}).flatMap(({ params }) =>
     !params || !("statePath" in params)
       ? []
       : [params.statePath, "clearStatePath" in params ? params.clearStatePath : undefined],
   );
-  return [selection, ...actionPaths].filter((path) => path !== undefined);
+  return [...bound, ...actionPaths].filter((path) => path !== undefined);
 }
 
 /** Whether this kind of page offers the action: its own actions and the state actions every page offers. */

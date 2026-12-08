@@ -5,6 +5,8 @@ export const processesEn = {
   "processes.page.resultFailed": "That did not go through. Try again.",
   "processes.page.busy": "Other saves are still going. Wait a moment, then try again.",
   "processes.page.saving": "This page is still being saved. Wait a moment, then refresh this page.",
+  "processes.page.dialogClose": "Close",
+  "processes.page.dialogCancel": "Cancel",
   "processes.page.resultRefused": "That can't be saved as it is. Change your choice and try again.",
   "processes.run.waiting":
     "This process is with someone else now. Come back to this page once it returns to you.",

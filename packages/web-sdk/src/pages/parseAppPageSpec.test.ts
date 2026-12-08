@@ -111,6 +111,73 @@ it.for([
   expect(parseAppPage({ root: "a", elements: { a: element } }).problem).toBe(problem);
 });
 
+it("accepts a dialog a header button opens, with a form and a save button", () => {
+  const elements = {
+    page: { ...page, slots: { actions: ["new"] }, children: ["newJob"] },
+    new: {
+      ...button,
+      on: { press: { action: "setState", params: { statePath: "/dialog/newJob", value: true } } },
+    },
+    newJob: { ...dialog, slots: { actions: ["save"] }, children: ["form"] },
+    form: {
+      type: "InputForm",
+      props: {
+        state: { $bindState: "/newJob" },
+        inputs: [{ name: "name", label: "Name", kind: "text" }],
+      },
+    },
+    save: {
+      ...button,
+      on: {
+        press: {
+          action: "call",
+          params: { name: "acme.fleet.addJob", values: { name: { $state: "/newJob/name" } } },
+        },
+      },
+    },
+  };
+  expect(parseAppPage({ root: "page", elements }).spec?.elements.newJob).toEqual(elements.newJob);
+});
+
+it("refuses a dialog whose open is not bound to page state", () => {
+  const element = { ...dialog, props: { ...dialog.props, open: true } };
+  expect(parseAppPage({ root: "d", elements: { d: element } }).problem).toBe(
+    "element d has invalid props at open.",
+  );
+});
+
+it.for(["open", "form"])("refuses a dialog binding %s to the route the server fills", (prop) => {
+  const element = { ...dialog, props: { ...dialog.props, [prop]: { $bindState: "/route/job" } } };
+  expect(parseAppPage({ root: "d", elements: { d: element } }).problem).toBe(
+    "element d writes /route/job, which the server fills.",
+  );
+});
+
+it("refuses a dialog footer holding anything but buttons", () => {
+  const elements = { d: { ...dialog, slots: { actions: ["s"] } }, s: section };
+  expect(parseAppPage({ root: "d", elements }).problem).toBe(
+    "element d puts s in slot actions, which takes only Button.",
+  );
+});
+
+it("refuses a dialog on a process page", () => {
+  expect(parsePageSpec({ root: "d", elements: { d: dialog } }, { kind: "process" }).problem).toBe(
+    "element d is a Dialog, which is only for pages in the main layout.",
+  );
+});
+
+it("counts a dialog's children in the element limit", () => {
+  const sections = Array.from({ length: 10 }, (_, i) => `s${i}`);
+  const texts = Array.from({ length: 10 }, (_, i) => `t${i}`);
+  const elements = {
+    a: { ...page, children: ["d"] },
+    d: { ...dialog, children: sections },
+    ...Object.fromEntries(sections.map((key) => [key, { ...section, children: texts }])),
+    ...Object.fromEntries(texts.map((key) => [key, { type: "Text", props: { text: key } }])),
+  };
+  expect(parseAppPage({ root: "a", elements }).problem).toBe("shows more than 100 elements.");
+});
+
 const page = { type: "Page", props: { title: "Jobs" } };
 
 function parseAppPage(input: unknown) {
@@ -120,3 +187,11 @@ function parseAppPage(input: unknown) {
 const listProps = { recordType: "acme.fleet.Job", columns: ["truck", "driver", "status"] };
 const button = { type: "Button", props: { label: "Back", variant: "secondary" } };
 const section = { type: "Section", props: {} };
+const dialog = {
+  type: "Dialog",
+  props: {
+    title: "New job",
+    open: { $bindState: "/dialog/newJob" },
+    form: { $bindState: "/newJob" },
+  },
+};

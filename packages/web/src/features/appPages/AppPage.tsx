@@ -2,11 +2,11 @@
 import { useApolloClient } from "@apollo/client/react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { type AppPageQuery, CallPageActionDocument } from "@/__generated__/graphql";
-import { type AppPageHandlers, PageNotice, PageView } from "@/features/processes";
+import { type AppPageHandlers, PageCall, PageNotice, PageView } from "@/features/processes";
 import { t } from "@/i18n";
 
 import { addressOf, withResult } from "./addressOf";
@@ -28,6 +28,8 @@ export function AppPage({ page }: Props) {
   const calling = useRef(false);
   // A call answered after the viewer left the page neither moves them nor reloads.
   const left = useRef(false);
+  // Counts the calls that saved and kept the viewer here, so a dialog over the page closes on each.
+  const [saves, setSaves] = useState(0);
   useEffect(() => {
     left.current = false;
     return () => {
@@ -55,6 +57,7 @@ export function AppPage({ page }: Props) {
           const params = next && withResult(next.params as Record<string, unknown>, resultJson);
           // A result that addresses no page still saved, so the page says so where it is.
           if (next && moveTo({ ...next, params })) return;
+          setSaves((count) => count + 1);
           await refreshPage(router, apolloClient);
           toast(t("appPages.saved"));
         })
@@ -79,13 +82,17 @@ export function AppPage({ page }: Props) {
     <fieldset disabled={called.loading} className="min-w-0">
       {!framed && alert}
       <PageNotice value={framed && alert}>
-        <PageView
-          spec={page.specJson}
-          state={page.stateJson}
-          focusHeading={false}
-          actions={{ kind: "app", handlers }}
-          ids={{ moduleId: page.moduleId }}
-        />
+        <PageCall
+          value={{ busy: called.loading, refusal: failure, saves, clearRefusal: called.reset }}
+        >
+          <PageView
+            spec={page.specJson}
+            state={page.stateJson}
+            focusHeading={false}
+            actions={{ kind: "app", handlers }}
+            ids={{ moduleId: page.moduleId }}
+          />
+        </PageCall>
       </PageNotice>
     </fieldset>
   );

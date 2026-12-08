@@ -30,6 +30,9 @@ const recordListFilterSchema = z
 /** A page state path to read. */
 const stateReadSchema = z.object({ $state: z.string() }).strict();
 
+/** A page state path to read and write. */
+const stateBindingSchema = z.object({ $bindState: z.string() }).strict();
+
 /** A text the page holds, written as `text`, or one it reads from its state or from the item a repeat shows. */
 function dynamicText(text: z.ZodString) {
   return z.union([
@@ -89,7 +92,7 @@ export const PAGE_CATALOG = {
         recordType: z.string().min(1),
         columns: fieldNamesSchema,
         filter: z.array(recordListFilterSchema).max(MAX_LIST_FILTERS).optional(),
-        selection: z.object({ $bindState: z.string() }).strict().optional(),
+        selection: stateBindingSchema.optional(),
         selectionField: z.string().min(1).optional(),
       })
       .strict(),
@@ -129,7 +132,7 @@ export const PAGE_CATALOG = {
         recordType: z.string().min(1),
         recordId: dynamicTextSchema.optional(),
         fields: fieldNamesSchema,
-        state: z.object({ $bindState: z.string() }).strict(),
+        state: stateBindingSchema,
       })
       .strict(),
     takesChildren: false,
@@ -168,6 +171,20 @@ export const PAGE_CATALOG = {
     events: ["press"],
     description:
       'A button that runs its `on.press` binding\'s action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: "update"` with `recordId`) or add a record of that type (`access: "create"`).',
+  },
+  Dialog: {
+    props: z
+      .object({
+        title: dynamicText(z.string().min(1)),
+        open: stateBindingSchema,
+        form: stateBindingSchema.optional(),
+      })
+      .strict(),
+    takesChildren: true,
+    slots: { actions: ["Button"] },
+    events: [],
+    description:
+      "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it.",
   },
 } as const;
 
@@ -233,6 +250,9 @@ export type PageActionName = keyof typeof PAGE_ACTIONS;
 
 /** Which page a spec is: a process's page step, or a page with its own address in the main layout. */
 export type PageKind = "process" | "app";
+
+/** The components only a page with an address offers. */
+export const APP_COMPONENTS: readonly PageComponent[] = ["Dialog"];
 
 /** The actions only one kind of page offers; the state actions every page offers. */
 export const KIND_ACTIONS: Record<PageKind, readonly PageActionName[]> = {
