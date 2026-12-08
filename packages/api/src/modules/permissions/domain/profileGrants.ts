@@ -54,10 +54,11 @@ function describeGrant({ object, actions, scope, fields, sensitiveFields }: Prof
   return limits.length === 0 ? grant : `${grant}: ${limits.join("; ")}`;
 }
 
-/** The ordinary fields a writing grant names: nothing for every field, "no ordinary fields" for a name-free list. */
+/** The ordinary fields a writing grant names: nothing for every field, "no ordinary fields" for none, named or omitted. */
 function describeOrdinaryFields(fields: ProfileGrant["fields"]): string | null {
-  if (fields === undefined || fields === "*") return null;
-  return fields.length === 0 ? "no ordinary fields" : fields.join(", ");
+  if (fields === "*") return null;
+  const names = fields ?? [];
+  return names.length === 0 ? "no ordinary fields" : names.join(", ");
 }
 
 /** The grants as one comparable string: grant grouping, action order and key never matter. */

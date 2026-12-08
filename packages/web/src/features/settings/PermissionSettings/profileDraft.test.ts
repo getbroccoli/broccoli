@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import { changedCount, grantInputsOf, ticksOfProfile, toggleTick } from "./profileDraft";
+import { toggleEditField, toggleSensitiveField } from "./profileGrid";
 
 it("omits grants from a draft that changes only the label", () => {
   const profile = {
@@ -120,6 +121,54 @@ it("counts a change of fields alone as a change", () => {
     fields: ["jobTitle"],
     sensitiveFields: [NI],
   });
+});
+
+it("saves all ordinary fields when Edit is ticked after a sensitive View", () => {
+  const objects = [EMPLOYEE_OBJECT];
+  const profile = { ...HR, grants: [{ ...HR.grants[0]!, sensitiveFields: [] }] };
+  const ticks = ticksOfProfile(profile, objects);
+
+  ticks.employee = toggleSensitiveField(ticks.employee!, "all_reports", "sensitiveView", NI, true);
+  ticks.employee = toggleTick(ticks.employee, "all_reports", "update", true);
+
+  expect(grantInputsOf(objects, ticks, profile)).toContainEqual({
+    object: "employee",
+    scope: "all_reports",
+    actions: ["update"],
+    fields: ["*"],
+  });
+});
+
+it("keeps the draft unchanged after reticking a named ordinary field", () => {
+  const objects = [EMPLOYEE_OBJECT];
+  const ordinary = EMPLOYEE_OBJECT.fields
+    .filter((field) => !field.sensitive)
+    .map((field) => field.name);
+  const ticks = ticksOfProfile(HR, objects);
+
+  ticks.employee = toggleEditField(ticks.employee!, "all_reports", "jobTitle", false, ordinary);
+  ticks.employee = toggleEditField(ticks.employee, "all_reports", "jobTitle", true, ordinary);
+
+  expect(grantInputsOf(objects, ticks, HR)).toBeUndefined();
+  expect(changedCount({ profile: HR, objects, label: HR.label, description: "", ticks })).toBe(0);
+});
+
+it("keeps the draft unchanged after reticking a named sensitive field", () => {
+  const salary = "example.salary";
+  const objects = [
+    {
+      ...EMPLOYEE_OBJECT,
+      fields: [...EMPLOYEE_OBJECT.fields, { name: salary, label: "Salary", sensitive: true }],
+    },
+  ];
+  const profile = { ...HR, grants: [{ ...HR.grants[0]!, sensitiveFields: [NI, salary] }] };
+  const ticks = ticksOfProfile(profile, objects);
+
+  ticks.employee = toggleSensitiveField(ticks.employee!, "all_reports", "sensitiveView", NI, false);
+  ticks.employee = toggleSensitiveField(ticks.employee, "all_reports", "sensitiveView", NI, true);
+
+  expect(grantInputsOf(objects, ticks, profile)).toBeUndefined();
+  expect(changedCount({ profile, objects, label: profile.label, description: "", ticks })).toBe(0);
 });
 
 const COPY = {

@@ -78,9 +78,24 @@ function changedObjects(
   const saved = ticksOfProfile(profile, objects);
   return objects.filter(
     (object) =>
-      JSON.stringify(grantsOf(object.object, offeredTicks(ticks[object.object] ?? {}, object))) !==
-      JSON.stringify(grantsOf(object.object, offeredTicks(saved[object.object] ?? {}, object))),
+      comparableGrants(
+        grantsOf(object.object, offeredTicks(ticks[object.object] ?? {}, object)),
+      ) !==
+      comparableGrants(grantsOf(object.object, offeredTicks(saved[object.object] ?? {}, object))),
   ).length;
+}
+
+/** Grants as comparable text: a named selection ignores field order, while `"*"` stays distinct from any list. */
+function comparableGrants(grants: readonly ProfileGrant[]): string {
+  return JSON.stringify(
+    grants.map(({ object, actions, scope, fields, sensitiveFields }) => ({
+      object,
+      actions,
+      scope,
+      fields: fields === undefined || fields === "*" ? fields : fields.toSorted(),
+      sensitiveFields: sensitiveFields?.toSorted(),
+    })),
+  );
 }
 
 /** The saved grants as the grid reads them, with their field limits; an unknown scope or action is left out. */

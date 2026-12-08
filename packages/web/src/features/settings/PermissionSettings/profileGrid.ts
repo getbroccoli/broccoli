@@ -165,7 +165,9 @@ export function toggleSensitiveField(
   field: string,
   checked: boolean,
 ): Ticks {
-  const row = shownFieldsOf(ticks, scope);
+  // A sensitive Edit enables the row's Edit, so its ordinary fields start from the shown list; a
+  // View does not, so it keeps the row's stored selection instead of the empty one the list shows.
+  const row = column === "sensitiveEdit" ? shownFieldsOf(ticks, scope) : rowFieldsOf(ticks, scope);
   if (column === "sensitiveEdit") {
     const actions = checked
       ? withAction(withAction(ticks[scope] ?? [], "read"), "update")

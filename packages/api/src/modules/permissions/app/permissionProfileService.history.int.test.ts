@@ -128,6 +128,39 @@ test("names the field limits in the words of a fields-only change", async ({ orm
   ]);
 });
 
+test("describes omitted ordinary fields on an Edit grant in history", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const service = permissionProfileService(orm);
+  const read = { object: "employee", actions: ["read"], scope: "all" } as const;
+  const edit = { object: "employee", actions: ["update"], scope: "all_reports" } as const;
+  const { key } = await seed.permissionProfile({ grants: [read, edit] });
+  const { updatedAt } = (await service.readProfiles(ADMIN)).find((profile) => profile.key === key)!;
+
+  await service.saveProfile(ADMIN, {
+    key,
+    updatedAt,
+    label: "HR",
+    grants: [read, { ...edit, fields: "*" }],
+  });
+
+  const { edges } = await profileHistory(orm, transact).readHistory(
+    ADMIN,
+    "permission_profile",
+    key,
+    {},
+  );
+  expect(edges[0]?.node.changes).toEqual([
+    {
+      field: "grants",
+      oldValue: "Edit employee (all reports): no ordinary fields; View employee (all)",
+      newValue: "Edit employee (all reports); View employee (all)",
+    },
+  ]);
+});
+
 test.for([
   { sensitiveFields: [], words: "no ordinary fields" },
   { sensitiveFields: ["example.salary"], words: "no ordinary fields; sensitive: example.salary" },
