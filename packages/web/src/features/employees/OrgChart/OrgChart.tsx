@@ -15,7 +15,14 @@ import { t } from "@/i18n";
 import type { DepartmentColour } from "../departmentColour";
 import { OrgChartCanvas } from "./OrgChartCanvas";
 import { OrgChartToolbar } from "./OrgChartToolbar";
-import { branchManagerIds, buildOrgTree, focusOn, initialOpenIds, pressChip } from "./orgChartTree";
+import {
+  branchManagerIds,
+  buildOrgTree,
+  focusOn,
+  initialOpenIds,
+  pressChip,
+  sameTeamsOpen,
+} from "./orgChartTree";
 import { useOrgChartPeople } from "./useOrgChartPeople";
 
 type Props = {
@@ -75,9 +82,17 @@ export function OrgChart({
     setChosenView({ focusId: view.focusId, chosenOpenIds: view.openIds });
   };
   const showAll = () => setChosenView({ focusId: null, chosenOpenIds: null });
-  const expandAll = () =>
-    setChosenView({ focusId, chosenOpenIds: branchManagerIds(tree, focusId) });
-  const collapse = () => setChosenView({ focusId, chosenOpenIds: new Set() });
+  const expandAll = () => {
+    const nextOpenIds = branchManagerIds(tree, focusId);
+    // Expanding again would only re-render the same cards.
+    if (sameTeamsOpen(tree, openIds, nextOpenIds)) return;
+    setChosenView({ focusId, chosenOpenIds: nextOpenIds });
+  };
+  const collapse = () => {
+    const closedIds = new Set<string>();
+    if (sameTeamsOpen(tree, openIds, closedIds)) return;
+    setChosenView({ focusId, chosenOpenIds: closedIds });
+  };
   const pressCardChip = (id: string) => {
     const next = pressChip(tree, { focusId, openIds }, id);
     setChosenView({ focusId: next.focusId, chosenOpenIds: next.openIds });
