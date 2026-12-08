@@ -234,8 +234,10 @@ test.for([1, 2, 3, 4, 5])(
     expect(deleted.status).toBe("fulfilled");
     if (withdrawn.status === "rejected") {
       expect(withdrawn.reason).toBeInstanceOf(ApplicationError);
-      // Deleted first, the requester is gone with their request, or refused as a caller who no longer exists.
-      expect(withdrawn.reason).toMatchObject({ code: expect.toBeOneOf(["NOT_FOUND", "FORBIDDEN"]) });
+      // The request may be gone already, or read before the deletion commits, leaving its caller gone.
+      expect(withdrawn.reason).toMatchObject({
+        code: expect.toBeOneOf(["NOT_FOUND", "FORBIDDEN"]),
+      });
     }
   },
 );
