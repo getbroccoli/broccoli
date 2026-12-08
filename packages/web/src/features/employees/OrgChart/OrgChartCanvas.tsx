@@ -104,13 +104,17 @@ export function OrgChartCanvas({
   useEffect(() => {
     const removedId = lastFocusedCardId.current;
     if (removedId === null || shownIds.includes(removedId)) return;
+    // Decide here: the card unmounts and Base UI parks focus either side of the first frame.
+    const active = document.activeElement;
+    const holdsRemovedCard =
+      active?.closest(".react-flow__node")?.getAttribute("data-id") === removedId;
+    // Focus is lost when it fell to the page or a dialog parked it on the pane's ancestor popup.
+    const lostFocus = active === null || active.contains(document.querySelector(".react-flow"));
+    if (!holdsRemovedCard && !lostFocus) return;
     const nearestId = nearestShownId(tree, removedId, shownIds);
     if (nearestId === null) return;
-    // React Flow unmounts the removed card a commit after this effect, so wait for the next frame.
     const frame = requestAnimationFrame(() => {
-      // Recover focus only when it fell to the page, or a dialog parked it on the popup, an ancestor of the pane.
-      const active = document.activeElement;
-      if (active !== null && !active.contains(document.querySelector(".react-flow"))) return;
+      // No recheck: moving focus off the removed card first leaves Base UI nothing to park on.
       const card = document.querySelector(`.react-flow__node[data-id="${CSS.escape(nearestId)}"]`);
       card?.querySelector("button")?.focus();
     });
