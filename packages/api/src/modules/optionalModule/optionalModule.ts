@@ -5,7 +5,12 @@ import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
 import type { Tx } from "@broccoli/sdk/db";
 import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
 import type { PerRequest } from "@broccoli/sdk/graphql";
-import type { ModuleDefinition, ModuleDependencies, ModuleManifest } from "@broccoli/sdk/module";
+import type {
+  ModuleDefinition,
+  ModuleDependencies,
+  ModuleManifest,
+  ModuleOptionsReader,
+} from "@broccoli/sdk/module";
 import type {
   ProcessDeclaration,
   TriggeringEventRegistration,
@@ -39,6 +44,8 @@ export type OptionalModuleDependencies = ModuleDependencies & {
   records: Records;
   decisions: Decisions;
   perRequest: PerRequest;
+  /** Its own options, which admins change in Settings. */
+  options: ModuleOptionsReader;
   /** Reads an SDL file next to the module's code, such as its GraphQL schema. */
   readSdl: (moduleUrl: string, path: string) => string;
 };

@@ -3,6 +3,7 @@ import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import { NO_EMPLOYEE } from "@broccoli/sdk/agents";
 
+import type { ModuleOptionsService } from "../../../core/moduleOptions";
 import type { Task, TaskService } from "../../../core/tasks";
 import {
   createEmployeeManagerService,
@@ -10,6 +11,8 @@ import {
   type EmployeeReadService,
 } from "../../employees";
 import {
+  type AgentModuleOptions,
+  agentModuleOptionsOf,
   agentTaskOf,
   type AgentTasks,
   type ApprovalCardAnswer,
@@ -31,6 +34,13 @@ export interface McpAgentToolService {
     ctx: SecurityContext,
     input: { search?: string; after?: string },
   ) => Promise<PeoplePage>;
+  /** The modules whose options the caller may change, each with its options' values and rules. */
+  listModuleOptions: (ctx: SecurityContext) => Promise<{ modules: AgentModuleOptions[] }>;
+  /** Changes some of a module's options, as Settings does. */
+  updateModuleOptions: (
+    ctx: SecurityContext,
+    input: { moduleId: string; values: unknown },
+  ) => Promise<AgentModuleOptions>;
   /** The caller's tasks by where the ball is, each with its address in Broccoli at `origin`. */
   listMyTasks: (ctx: SecurityContext, input: { origin: string }) => Promise<AgentTasks>;
   /** A card to decide the caller's own task with a result form, and its one-time token. */
@@ -47,10 +57,12 @@ const PEOPLE_PER_PAGE = 25;
 
 export function createMcpAgentToolService({
   tasks,
+  moduleOptions,
   today = todayInLondon,
   ...dependencies
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone">;
+  moduleOptions: Pick<ModuleOptionsService, "list" | "update">;
   today?: () => CalendarDate;
 }): McpAgentToolService {
   const employees = createEmployeeReadService(dependencies);
@@ -81,6 +93,11 @@ export function createMcpAgentToolService({
         nextCursor: page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null,
       };
     },
+    listModuleOptions: async (ctx) => ({
+      modules: (await moduleOptions.list(ctx)).map(agentModuleOptionsOf),
+    }),
+    updateModuleOptions: async (ctx, input) =>
+      agentModuleOptionsOf(await moduleOptions.update(ctx, input)),
     async listMyTasks(ctx, { origin }) {
       const employeeId = ctx.user?.employeeId;
       if (!employeeId) {

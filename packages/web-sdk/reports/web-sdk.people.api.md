@@ -33,6 +33,8 @@ export interface HistoryChange {
 type Operation =
 /** Start and open sandboxes to build modules. */
 'DEVELOP_MODULES' |
+/** A module's settings in Settings. */
+'MANAGE_MODULE_OPTIONS' |
 /** Permission profiles: editing them and giving them. */
 'MANAGE_PERMISSIONS' |
 /** Company, Slack, AI, imports, demo data and invites. */

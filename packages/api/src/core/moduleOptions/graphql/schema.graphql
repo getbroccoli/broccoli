@@ -1,0 +1,74 @@
+"The options admins choose for one module in Settings › the module, such as an issue tracker's key prefix."
+type ModuleOptions implements AnyRecord {
+  "The module id, also its record id."
+  id: ID!
+  moduleId: String!
+  "The module's Settings page title, such as `Issues`."
+  label: String!
+  "In the order the module declares them."
+  options: [ModuleOption!]!
+  "Changes to these options, newest first."
+  history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
+  "What the signed-in user may do to these options."
+  access: RecordAccess!
+}
+
+"One option a module declares; each kind is its own type."
+interface ModuleOption {
+  "Stable: a lowercase letter, then letters or digits."
+  key: String!
+  label: String!
+  description: String
+}
+
+"A line of text, such as a key prefix."
+type TextModuleOption implements ModuleOption {
+  key: String!
+  label: String!
+  description: String
+  "Its default until someone changes it."
+  value: String!
+  defaultValue: String!
+  "A JavaScript regular expression the whole value matches, with the `u` flag."
+  pattern: String
+  maxLength: Int!
+}
+
+"A whole number, such as a start number."
+type IntegerModuleOption implements ModuleOption {
+  key: String!
+  label: String!
+  description: String
+  "Its default until someone changes it."
+  value: Int!
+  defaultValue: Int!
+  min: Int
+  max: Int
+}
+
+type Query {
+  "The loaded modules' options the caller may change, by label: every module's for an admin, a module's own for holders of a profile it names, none for anyone else."
+  moduleOptions: [ModuleOptions!]!
+}
+
+type Mutation {
+  moduleOptions: ModuleOptionsMutations!
+}
+
+type ModuleOptionsMutations {
+  "Changes some of a module's options; refused with the module's reason when it refuses the change."
+  update(input: ModuleOptionsUpdateInput!): ModuleOptionsUpdatePayload!
+}
+
+input ModuleOptionsUpdateInput {
+  moduleId: String!
+  "Only the options that change, by key: a string for text, a whole number for an integer."
+  valuesJson: JSON!
+}
+
+type ModuleOptionsUpdatePayload {
+  moduleOptions: ModuleOptions
+  error: ModuleOptionsUpdateError
+}
+
+union ModuleOptionsUpdateError = InvalidInputError | ConflictError

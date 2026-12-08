@@ -57,6 +57,7 @@ export const OPERATIONS = [
   "MANAGE_PERMISSIONS",
   "RESET_WORKSPACE",
   "DEVELOP_MODULES",
+  "MANAGE_MODULE_OPTIONS",
 ] as const;
 export type Operation = (typeof OPERATIONS)[number];
 
@@ -162,7 +163,7 @@ const ADMIN: ProfileDefinition = {
       fields: "*",
     },
   ],
-  operations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"],
+  operations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "MANAGE_MODULE_OPTIONS"],
 };
 
 /**

@@ -1,5 +1,10 @@
 import type { Employees } from "@broccoli/sdk/employees";
-import { defineModule, type ModuleDependencies } from "@broccoli/sdk/module";
+import {
+  defineModule,
+  type ModuleDependencies,
+  type ModuleOptionDeclarations,
+  type ModuleOptionsContribution,
+} from "@broccoli/sdk/module";
 import type { Records } from "@broccoli/sdk/records";
 import type { ModulePermissions } from "@broccoli/sdk/security";
 
@@ -44,6 +49,7 @@ export const exampleModule = defineModule({
       "acme.example.Item": itemRecordType(orm),
     },
     permissions: EXAMPLE_PERMISSIONS,
+    options: EXAMPLE_OPTIONS,
     parts: { reset: exampleReset(records) },
     processes: [itemsProcess, reviewProcess, requestProcess],
     processActions: {
@@ -58,6 +64,31 @@ export const exampleModule = defineModule({
 
 /** The package's server entry: the module and its migrations, as a server composes them. */
 export default { definition: exampleModule, migrations: exampleMigrations };
+
+const EXAMPLE_OPTION_DECLARATIONS = {
+  keyPrefix: {
+    kind: "text",
+    label: "Key prefix",
+    description: "2 to 5 capital letters.",
+    pattern: "[A-Z]{2,5}",
+    maxLength: 5,
+    default: "ISS",
+  },
+  startNumber: { kind: "integer", label: "Start number", min: 1, default: 1 },
+} as const satisfies ModuleOptionDeclarations;
+
+/** Settings › Example; the start number never goes lower, so a refusal needs no data. */
+const EXAMPLE_OPTIONS: ModuleOptionsContribution<typeof EXAMPLE_OPTION_DECLARATIONS> = {
+  label: "Example",
+  declared: EXAMPLE_OPTION_DECLARATIONS,
+  changedBy: ["acme.example.COORDINATOR"],
+  refuseChange: (_tx, { previous, next }) =>
+    Promise.resolve(
+      next.startNumber < previous.startNumber
+        ? `The start number can't go lower than ${previous.startNumber}.`
+        : null,
+    ),
+};
 
 const EXAMPLE_PERMISSIONS: ModulePermissions = {
   grants: {

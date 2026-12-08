@@ -33,7 +33,13 @@ export {
 } from "./domain";
 
 // Public types.
-export type { LoadedRecord, RecordChanged, RecordRow, RecordTypeDescription } from "./app";
+export type {
+  LoadedRecord,
+  RecordChanged,
+  RecordHistoryReaderService,
+  RecordRow,
+  RecordTypeDescription,
+} from "./app";
 
 /**
  * The shared record capabilities in the API: the history types, the `recordHistory` query and

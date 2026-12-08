@@ -6,6 +6,7 @@ import type { EventHandlers } from "../events";
 import type { Resolvers } from "../graphql";
 import type { JobHandlers, JobQueue } from "../jobs";
 import type { ModuleGrant, ModulePermissions } from "../security";
+import type { ModuleOptionsContribution } from "./moduleOptions";
 
 /**
  * The core's services for the modules. Each module factory takes only the ones it
@@ -51,4 +52,6 @@ export interface ModuleManifest {
   grants?: readonly ModuleGrant[];
   /** The grants it adds to built-in profiles, as `grants` does, and the profiles it declares, whose grants reach only its own objects. */
   permissions?: ModulePermissions;
+  /** The options admins choose for it in Settings; only a module a build may leave out has any. */
+  options?: ModuleOptionsContribution;
 }

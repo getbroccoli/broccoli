@@ -115,7 +115,7 @@ export async function startServer(
   app.disable("x-powered-by");
   const httpServer = createServer(app);
   let modules: readonly BuiltInModuleManifest[];
-  let loadCustomFields: Modules["loadCustomFields"];
+  let loadDeclarations: Modules["loadDeclarations"];
   let publicProcesses: express.RequestHandler;
   let packageWeb: readonly ModulePackageWeb[];
   let deployment: DeploymentServer;
@@ -148,7 +148,7 @@ export async function startServer(
       profiles,
       passwordResetEmail,
       migrations,
-      loadCustomFields: loadFields,
+      loadDeclarations: loadModuleDeclarations,
       publicProcesses: publicRoutes,
       packageWeb: loadedPackageWeb,
     } = await createModules(moduleDependencies, releaseStartup);
@@ -163,7 +163,7 @@ export async function startServer(
     // A sandbox tells its runner what the step applied; live and self-hosted write nothing.
     await (mode === "sandbox" ? recordReleaseStep(env.dataDir, releaseStep, logger) : releaseStep);
     modules = manifests;
-    loadCustomFields = loadFields;
+    loadDeclarations = loadModuleDeclarations;
     publicProcesses = publicRoutes;
     packageWeb = loadedPackageWeb;
     const permissions = { directory: employeeDirectory, profiles };
@@ -270,7 +270,7 @@ export async function startServer(
       app.use(webAppRouter(webShell, packageWeb, env.deployment.mode === "sandbox"));
     }
     if (supervised) {
-      await loadCustomFields(supervised.lost);
+      await loadDeclarations(supervised.lost);
       await supervised.start(jobHandlers(), releaseStartup?.release ?? supervisedJobs?.release);
       if (slotServers) {
         const slots = slotServers;
@@ -289,7 +289,7 @@ export async function startServer(
       slotListeners = await slotServers?.listen();
       const handlers = jobHandlers();
       finishing = finishStart(readiness, logger, stopped.signal, async () => {
-        await loadCustomFields(stopped.signal);
+        await loadDeclarations(stopped.signal);
         stopped.signal.throwIfAborted();
         await jobRunner.start(handlers);
       });

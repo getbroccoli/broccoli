@@ -9,6 +9,7 @@ import { createCustomFields, customFieldsManifest } from "../core/customFields";
 import { SANDBOX_JOURNAL } from "../core/db";
 import { findPendingJobValues } from "../core/jobs";
 import type { BuiltInModuleManifest, Modules } from "../core/moduleManifest";
+import { moduleOptionsManifest } from "../core/moduleOptions";
 import {
   APPROVAL_TRIGGERING_EVENTS,
   approvalsModule,
@@ -26,6 +27,7 @@ import { createBankHolidayService, createStaticBankHolidaySource } from "./bankH
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { moduleProfiles } from "./moduleProfiles";
+import { createOptionalModules } from "./createOptionalModules";
 import { createDemoFillService, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
@@ -78,6 +80,7 @@ import type { ModuleSettings } from "./moduleSettings";
 export type { ModuleSettings } from "./moduleSettings";
 
 export type { OptionalModule, OptionalModuleContribution, OptionalModuleDependencies };
+export { createOptionalModules };
 export type { ResetPart } from "./optionalModule";
 
 const employeeSetup = createEmployeeSetupService();
@@ -122,7 +125,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     records,
   } satisfies BuiltInOptionalDependencies;
   // What every optional module gets, beside the exports of the modules it depends on.
-  const shared: OptionalModuleDependencies = {
+  const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
     ...builtIns,
     decisions: aiSettings.decisions,
@@ -130,14 +133,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     readSdl: (moduleUrl, path) => readSdl(moduleUrl, path, readFileSync),
   };
   const ordered = orderOptionalModules(modules);
-  const created = new Map<string, OptionalModuleContribution>();
-  for (const { definition } of ordered) {
-    const providers = definition.dependsOn.flatMap((id) => {
-      const provider = created.get(id);
-      return provider ? [[id, provider.exports] as const] : [];
-    });
-    created.set(definition.id, definition.create({ ...shared, ...Object.fromEntries(providers) }));
-  }
+  const { created, moduleOptions } = createOptionalModules(core, ordered, shared);
   const optionalModules = [...created.values()];
   // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
   const moduleDeclarations = ordered.map(({ definition: { id, dependsOn } }) => ({
@@ -155,7 +151,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     { employee: employeeRecordType(core.orm), task: taskRecordType(core.orm) },
     ...optionalModules.flatMap((module) => (module.recordTypes ? [module.recordTypes] : [])),
   ]);
-  // Fails the start on a malformed declaration; `loadCustomFields` checks them against stored ones.
+  // Fails the start on a malformed declaration; `loadDeclarations` checks them against stored ones.
   const customFields = createCustomFields({
     ...core,
     employees,
@@ -282,6 +278,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     mcpAgentsModule({
       ...core,
       tasks,
+      moduleOptions,
       toolParts: partsOf("agentTools"),
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
       sandboxReadouts,
@@ -293,6 +290,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     notificationsModule({ logger: core.logger, notifications }),
     approvalsModule({ logger: core.logger, approvals }),
     customFieldsManifest(customFields),
+    moduleOptionsManifest(core.orm, moduleOptions),
   ];
   // Every record type the modules register, for history, cloning and the records handle.
   const allRecordTypes = customFields.addTo(
@@ -313,7 +311,10 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     passwordResetEmail,
     // Only a sandbox database holds the sandbox's own tables, right after core's.
     ...moduleFiles(ordered, deployment.mode === "sandbox" ? [SANDBOX_JOURNAL] : []),
-    loadCustomFields: customFields.load,
+    loadDeclarations: async (signal) => {
+      await customFields.load(signal);
+      await moduleOptions.createMissingRows();
+    },
     publicProcesses: publicProcessRouter({
       manualProcesses,
       processes: checkedProcesses,

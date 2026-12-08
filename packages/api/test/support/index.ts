@@ -173,6 +173,7 @@ export { assignedPageProcess } from "./assignedPageProcess";
 export { createStep, saveStep, screenRunPerson, screenRunProcess } from "./screenRunActions";
 export { publicProcessFixture, requestValues } from "./publicProcessFixture";
 export { EXAMPLE_PROFILES } from "./exampleProfiles";
+export { EXAMPLE_OPTIONS, moduleOptionsService } from "./moduleOptionsService";
 export { EXAMPLE_PAYLOAD } from "./exampleEvent";
 export {
   fetchReadiness,

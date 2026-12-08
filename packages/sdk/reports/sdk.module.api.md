@@ -12,6 +12,22 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 export function defineModule<Dependencies, Contribution>(definition: ModuleDefinition<Dependencies, Contribution>): ModuleDefinition<Dependencies, Contribution>;
 
 // @public
+export interface IntegerModuleOptionDeclaration {
+    // (undocumented)
+    default: number;
+    // (undocumented)
+    description?: string;
+    // (undocumented)
+    kind: "integer";
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    max?: number;
+    // (undocumented)
+    min?: number;
+}
+
+// @public
 export interface ModuleDefinition<Dependencies, Contribution> {
     create(dependencies: Dependencies): Contribution;
     dependsOn: readonly string[];
@@ -43,11 +59,37 @@ export interface ModuleManifest {
     jobs?: JobHandlers;
     // (undocumented)
     name: string;
+    options?: ModuleOptionsContribution;
     permissions?: ModulePermissions;
     // (undocumented)
     resolvers?: Resolvers;
     typeDefs?: string;
 }
+
+// @public
+export type ModuleOptionDeclaration = TextModuleOptionDeclaration | IntegerModuleOptionDeclaration;
+
+// @public
+export type ModuleOptionDeclarations = Readonly<Record<string, ModuleOptionDeclaration>>;
+
+// @public
+export interface ModuleOptionsContribution<Declared extends ModuleOptionDeclarations = ModuleOptionDeclarations> {
+    changedBy?: readonly string[];
+    declared: Declared;
+    label: string;
+    refuseChange?(tx: Tx, change: {
+        previous: ModuleOptionValues<Declared>;
+        next: ModuleOptionValues<Declared>;
+    }): Promise<string | null>;
+}
+
+// @public
+export interface ModuleOptionsReader<Declared extends ModuleOptionDeclarations = ModuleOptionDeclarations> {
+    read(db: Orm | Tx): Promise<ModuleOptionValues<Declared>>;
+}
+
+// @public
+export type ModuleOptionValues<Declared extends ModuleOptionDeclarations = ModuleOptionDeclarations> = { readonly [Key in keyof Declared]: Declared[Key] extends IntegerModuleOptionDeclaration ? number : Declared[Key] extends TextModuleOptionDeclaration ? string : string | number; };
 
 // @public
 export const SDK_VERSION: string;
@@ -56,6 +98,20 @@ export const SDK_VERSION: string;
 export interface SecretBox {
     decrypt(encrypted: string): string;
     encrypt(plaintext: string): string;
+}
+
+// @public
+export interface TextModuleOptionDeclaration {
+    // (undocumented)
+    default: string;
+    // (undocumented)
+    description?: string;
+    // (undocumented)
+    kind: "text";
+    // (undocumented)
+    label: string;
+    maxLength?: number;
+    pattern?: string;
 }
 
 // (No @packageDocumentation comment for this package)

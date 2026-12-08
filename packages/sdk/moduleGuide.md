@@ -57,12 +57,23 @@ What `create` may return; each key is optional except `name`:
 - `jobs`: background jobs, from `@broccoli/sdk/jobs`.
 - `fields`: custom fields on other modules' records, from `@broccoli/sdk/customFields`.
 - `grants` and `permissions`: grants and permission profiles, from `@broccoli/sdk/security`.
+- `options`: settings admins change in Settings, from `@broccoli/sdk/module`; see "Settings admins change".
 - `recordTypes`: its record types, from `@broccoli/sdk/records`.
 - `exports`: the handles it gives the modules that depend on it.
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
 - `parts`: its parts of other modules: `setup`, `demo`, `reset`, `termsPart` (from `@broccoli/sdk/employees`) and `agentTools` (from `@broccoli/sdk/agents`).
 
 The exact types of what `create` returns, unrelated to `broccoli-module.json`, are `ModuleManifest` in `packages/sdk/src/module/moduleManifest.ts`, and `OptionalModuleContribution` and `ModuleParts` in `packages/api/src/modules/optionalModule/optionalModule.ts`. `packages/sdk/package.json` lists every subpath.
+
+## Settings admins change
+
+A module declares its options in `create`'s `options`, `ModuleOptionsContribution` in `packages/sdk/src/module/moduleOptions.ts`: `label`, the Settings page's title, and `declared`, each option by key in the order Settings shows them.
+
+- Kinds: `text` (`pattern`, matched against the whole value with the `u` flag, and `maxLength` up to 200; never repeat a group that repeats, such as `(?:[A-Z]+)+`, since its matching can stall the server) and `integer` (`min`, `max`). Each has a `label`, an optional `description` and a `default` that passes its own rules.
+- Keys are a lowercase letter, then letters or digits; at most 20 options. Options are only added: never rename, retype or remove a key. A new key reads its default until someone changes it; a stored value the declaration no longer allows reads its default.
+- Admins change every module's options. `changedBy` names the module's own profiles whose holders may change them too, such as `acme.issues.MANAGER`.
+- `refuseChange(tx, { previous, next })` returns a short reason to refuse, shown to the person as written, or null. It runs in the change's transaction after Broccoli locks the options, so a check of the module's own rows holds.
+- `create` receives `options`, the module's own reader; type it from the declaration, `ModuleOptionsReader<typeof DECLARED>`, with `DECLARED` written `as const satisfies ModuleOptionDeclarations`. Call `options.read(tx)` when the value is used, never in `create`, and before locking the module's own rows: the read holds the options until the transaction ends, so a change waits for it and then sees what it wrote.
 
 ## The web entry
 

@@ -11,6 +11,7 @@ import {
 import { createFileStorageService } from "../../core/files";
 import type { SandboxReadoutService, SandboxService } from "../../core/sandboxes";
 import { ensureSecret } from "../../core/secrets";
+import type { ModuleOptionsService } from "../../core/moduleOptions";
 import type { TaskService } from "../../core/tasks";
 import { employeeDirectory } from "../employees";
 import { createModulePackageService } from "../modulePackages";
@@ -31,6 +32,7 @@ export function mcpAgentsModule(
     /** The tools of the modules the build runs. */
     toolParts: readonly AgentToolPart[];
     tasks: Pick<TaskService, "listMyTasks" | "issueDecisionToken" | "markDone" | "createTask">;
+    moduleOptions: Pick<ModuleOptionsService, "list" | "update">;
     /** Live's sandboxes, where it has an agent slot; without them no sandbox tool is offered. */
     sandboxes?: SandboxService;
     sandboxReadouts?: SandboxReadoutService;
