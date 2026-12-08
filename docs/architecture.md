@@ -48,6 +48,8 @@ Express and Apollo serve the app and API on one origin. HTTP handles bounded fil
 
 A person’s connected agent calls the same use cases as the web app over stateless MCP HTTP. OAuth with PKCE binds opaque tokens to the instance. Each call checks the connection, its read or write scope and the person’s current permissions. Connecting a new agent replaces the previous connection.
 
+A person may also create agent tokens on Your agent, for agents that run unattended. A token names the areas it reaches and whether it reads or also writes; it acts as its creator, with their live rights intersected with those areas, and is stored only as a hash. It never signs in or reaches GraphQL, setup or the external agent routes. Revoking it, resetting the password or deleting the person stops it at once.
+
 An agent can change its user’s own records within those permissions. For time off, saving checks that the cost still matches the preview. Approval requires the person’s decision in the web app or on an approval card. The chat client is trusted to keep the card’s one-time token out of the model’s view.
 
 The guide to building a module ships with the SDK and carries the SDK versions the build runs; agents read it through an MCP tool, and anyone at `/api/module-guide`.
@@ -88,7 +90,7 @@ Better Auth owns authentication and database-backed sessions. HttpOnly cookies c
 
 - **Self-hosted.** The first browser holds setup. The instance stays locked to it even after the setup session expires. Creating the owner and completing setup are atomic. A demo’s provisional owner has no credentials and a fixed expiry.
 - **Managed.** A trusted accounts service assigns the instance once. Signed, short-lived tickets bind sign-in to that instance and browser request. The accounts subject identifies the owner.
-- **Invites and recovery.** An invite links a new user to an employee and grants their profiles in one transaction. Invite and password-reset tokens are single-use secrets stored as hashes and encrypted when queued for email. A password reset revokes sessions and agent connections.
+- **Invites and recovery.** An invite links a new user to an employee and grants their profiles in one transaction. Invite and password-reset tokens are single-use secrets stored as hashes and encrypted when queued for email. A password reset revokes sessions, agent connections and agent tokens.
 - **Sandbox.** A sandbox's server has no setup and no passwords. Live signs a two-minute, one-time ticket with a key derived from the sandbox key; the sandbox's `/sign-in` page posts it and gets a session under cookie names bound to its slot and run, `broccoli-sandbox-<slot>-<run id>.*`, so it never shares live's or another run's session on the same host. On a run's own HTTPS host they are `__Host-` cookies, `Secure`, `HttpOnly` and `SameSite=Strict`. Its users have no accounts: the owner keeps live's user id, and each demo person has a user of their own.
 - **External agent during setup.** A one-time code grants a limited bearer session for dedicated setup operations. The owner retains authority to approve the import. [Setup guide](guides/setup-guide.md)
 

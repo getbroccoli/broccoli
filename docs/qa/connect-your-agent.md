@@ -1,6 +1,6 @@
 # QA: Connect your own agent
 
-A manual check of connecting a person's own agent over MCP against a development stack. Claude and ChatGPT reach only a public HTTPS address; Claude Code and Codex work against `pnpm dev` on the same machine.
+A manual check of connecting a person's own agent over MCP against a development stack. Claude and ChatGPT reach only a public HTTPS address; Claude Code and Codex work against `pnpm dev` on the same machine. For an agent that runs unattended, use [agent tokens](agent-tokens.md).
 
 ## Setup
 
