@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ModuleOptionsContribution } from "@broccoli/sdk/module";
 
+import type { Tx } from "@broccoli/sdk/db";
 import type { SecurityContext } from "@broccoli/sdk/security";
 
 import {
@@ -8,6 +9,7 @@ import {
   MAX_OPTION_INTEGER,
   MIN_OPTION_INTEGER,
   moduleOptionValueRefusal,
+  type ModuleOptionValueMap,
 } from "./moduleOptionValues";
 
 /** A module's options as core checked them at start, in the order the module declares them. */
@@ -17,7 +19,10 @@ export interface DeclaredModuleOptions {
   options: readonly DeclaredModuleOption[];
   /** The module's own profiles whose holders may change its options, besides admins. */
   changedBy: readonly string[];
-  refuseChange?: ModuleOptionsContribution["refuseChange"];
+  refuseChange?: (
+    tx: Tx,
+    change: { previous: ModuleOptionValueMap; next: ModuleOptionValueMap },
+  ) => Promise<string | null>;
 }
 
 export type DeclaredModuleOption = DeclaredTextModuleOption | DeclaredIntegerModuleOption;
@@ -141,7 +146,7 @@ function parseModule(
     label: contribution.label,
     options: entries.map(([key, declaration]) => parseOption(moduleId, key, declaration)),
     changedBy,
-    refuseChange: contribution.refuseChange,
+    refuseChange: contribution.refuseChange?.bind(contribution),
   };
 }
 

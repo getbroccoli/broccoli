@@ -1,4 +1,4 @@
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError, type Logger } from "@broccoli/sdk";
 import type { Orm, Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies, ModuleOptionsReader } from "@broccoli/sdk/module";
 import { authorOf, type FieldChange, type RecordTypeRegistration } from "@broccoli/sdk/records";
@@ -83,42 +83,6 @@ export function createModuleOptionsService({
     );
     return declared.map((one) => viewOf(one, currentOf(one, stored.get(one.moduleId))));
   };
-  const saveChange = async (
-    ctx: SecurityContext,
-    tx: Tx,
-    declared: DeclaredModuleOptions,
-    asked: ModuleOptionValueMap,
-  ) => {
-    const repository = moduleOptionsRepository(tx);
-    const stored = await repository.readForUpdate(declared.moduleId);
-    const previous = currentOf(declared, stored);
-    const next = { ...previous, ...asked };
-    const changes = changesBetween(declared, previous, next);
-    if (changes.length === 0) return { next, changes };
-    await requireAccepted(declared, tx, { previous, next }, changes);
-    await repository.save(declared.moduleId, { ...stored, ...pick(next, changes) });
-    await recordHistory.append(ctx, tx, {
-      recordType: "module_options",
-      operation: "UPDATED",
-      cause: { kind: "EDITED_DIRECTLY" },
-      records: [{ recordId: declared.moduleId, changes }],
-    });
-    return { next, changes };
-  };
-  const requireAccepted = async (
-    declared: DeclaredModuleOptions,
-    tx: Tx,
-    change: { previous: ModuleOptionValueMap; next: ModuleOptionValueMap },
-    changes: readonly FieldChange[],
-  ) => {
-    const reason = await declared.refuseChange?.(tx, change);
-    if (reason == null) return;
-    logger.info(
-      { moduleId: declared.moduleId, keys: keysOf(changes), outcome: "refused_by_module" },
-      "Module options change refused",
-    );
-    throw new ApplicationError("CONFLICT", moduleRefusalReason(reason));
-  };
   return {
     list: (ctx) =>
       viewsOf(
@@ -131,7 +95,9 @@ export function createModuleOptionsService({
       const declared = requireChangeable(ctx, declarations().get(moduleId));
       requireAgentWriteScope(ctx);
       const asked = parseModuleOptionValues(declared, values);
-      const { next, changes } = await transact((tx) => saveChange(ctx, tx, declared, asked));
+      const { next, changes } = await transact((tx) =>
+        saveChange(ctx, tx, { declared, asked, currentOf, logger }),
+      );
       if (changes.length > 0) {
         logger.info(
           {
@@ -154,23 +120,69 @@ export function createModuleOptionsService({
       },
     }),
     createMissingRows: () => moduleOptionsRepository(orm).insertMissing([...declarations().keys()]),
-    recordType: {
-      graphqlType: "ModuleOptions",
-      canonicalId: (recordId) => recordId || null,
-      loadRecords: async (ids) => {
-        const declared = ids.flatMap((id) => declarations().get(id) ?? []);
-        return new Map((await viewsOf(orm, declared)).map((view) => [view.id, view]));
-      },
-      // A module no longer loaded keeps its history, which only an admin reads.
-      readableIds: (ctx, ids) => {
-        const readable = (id: string) => {
-          const declared = declarations().get(id);
-          return declared
-            ? mayChangeModuleOptions(ctx, declared)
-            : ctx.can("MANAGE_MODULE_OPTIONS");
-        };
-        return Promise.resolve(new Set(ids.filter(readable)));
-      },
+    recordType: moduleOptionsRecordType(declarations, (declared) => viewsOf(orm, declared)),
+  };
+}
+
+/** Saves the asked values once the module accepts them, with one history line; a change of nothing writes nothing. */
+async function saveChange(
+  ctx: SecurityContext,
+  tx: Tx,
+  {
+    declared,
+    asked,
+    currentOf,
+    logger,
+  }: {
+    declared: DeclaredModuleOptions;
+    asked: ModuleOptionValueMap;
+    currentOf: (declared: DeclaredModuleOptions, stored: unknown) => ModuleOptionValueMap;
+    logger: Logger;
+  },
+): Promise<{ next: ModuleOptionValueMap; changes: FieldChange[] }> {
+  const repository = moduleOptionsRepository(tx);
+  const stored = await repository.readForUpdate(declared.moduleId);
+  const previous = currentOf(declared, stored);
+  const next = { ...previous, ...asked };
+  const changes = changesBetween(declared, previous, next);
+  if (changes.length === 0) return { next, changes };
+  const reason = await declared.refuseChange?.(tx, { previous, next });
+  if (reason != null) {
+    logger.info(
+      { moduleId: declared.moduleId, keys: keysOf(changes), outcome: "refused_by_module" },
+      "Module options change refused",
+    );
+    throw new ApplicationError("CONFLICT", moduleRefusalReason(reason));
+  }
+  await repository.save(declared.moduleId, { ...stored, ...pick(next, changes) });
+  await recordHistory.append(ctx, tx, {
+    recordType: "module_options",
+    operation: "UPDATED",
+    cause: { kind: "EDITED_DIRECTLY" },
+    records: [{ recordId: declared.moduleId, changes }],
+  });
+  return { next, changes };
+}
+
+/** Module options as a record type keyed by module id, readable by whoever may change them. */
+function moduleOptionsRecordType(
+  declarations: () => ReadonlyMap<string, DeclaredModuleOptions>,
+  viewsOf: (declared: readonly DeclaredModuleOptions[]) => Promise<ModuleOptionsView[]>,
+): RecordTypeRegistration {
+  return {
+    graphqlType: "ModuleOptions",
+    canonicalId: (recordId) => recordId || null,
+    loadRecords: async (ids) => {
+      const declared = ids.flatMap((id) => declarations().get(id) ?? []);
+      return new Map((await viewsOf(declared)).map((view) => [view.id, view]));
+    },
+    // A module no longer loaded keeps its history, which only an admin reads.
+    readableIds: (ctx, ids) => {
+      const readable = (id: string) => {
+        const declared = declarations().get(id);
+        return declared ? mayChangeModuleOptions(ctx, declared) : ctx.can("MANAGE_MODULE_OPTIONS");
+      };
+      return Promise.resolve(new Set(ids.filter(readable)));
     },
   };
 }

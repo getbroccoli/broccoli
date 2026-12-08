@@ -1,0 +1,45 @@
+import type { ModuleDependencies } from "@broccoli/sdk/module";
+
+import {
+  createModuleOptionsService,
+  type ModuleOptionsService,
+  parseModuleOptionDeclarations,
+} from "../core/moduleOptions";
+import type {
+  OptionalModule,
+  OptionalModuleContribution,
+  OptionalModuleDependencies,
+} from "./optionalModule";
+
+/**
+ * Creates the optional modules in start order, each with the exports of the modules it depends on
+ * and a reader of its own options; fails the start on a malformed options declaration.
+ */
+export function createOptionalModules(
+  core: ModuleDependencies,
+  ordered: readonly OptionalModule[],
+  shared: Omit<OptionalModuleDependencies, "options">,
+): { created: Map<string, OptionalModuleContribution>; moduleOptions: ModuleOptionsService } {
+  // Read only once every module is created and its declaration parsed below.
+  const moduleOptions = createModuleOptionsService({ ...core, declarations: () => declarations });
+  const created = new Map<string, OptionalModuleContribution>();
+  for (const { definition } of ordered) {
+    const providers = definition.dependsOn.flatMap((id) => {
+      const provider = created.get(id);
+      return provider ? [[id, provider.exports] as const] : [];
+    });
+    const options = moduleOptions.readerOf(definition.id);
+    created.set(
+      definition.id,
+      definition.create({ ...shared, options, ...Object.fromEntries(providers) }),
+    );
+  }
+  const declarations = parseModuleOptionDeclarations(
+    [...created].map(([id, { options, permissions }]) => ({
+      id,
+      options,
+      profiles: permissions?.profiles?.map(({ key }) => key) ?? [],
+    })),
+  );
+  return { created, moduleOptions };
+}

@@ -63,5 +63,8 @@ it("reads a stored value the declaration no longer allows as its default and nam
 });
 
 function refusedFor(field: string, code: string) {
-  return expect.objectContaining({ code: "INVALID_INPUT", fieldErrors: [{ field, code }] });
+  return expect.objectContaining({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field, code }],
+  }) as unknown;
 }
