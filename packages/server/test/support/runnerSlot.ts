@@ -110,7 +110,7 @@ export async function waitForRun(live: SandboxLive, runId: string, state: "READY
 
 /**
  * A port nothing listens on, from below the kernel's ephemeral ports, so no outbound connection or
- * `listen(0)` can take it before the caller's server binds it.
+ * `listen(0)` takes it before the caller's server binds it; another worker rarely picks the same one.
  */
 export async function freePort() {
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -163,9 +163,7 @@ const handedOutPorts = new Set<number>();
 async function canListen(port: number) {
   const server = createServer();
   const listening = await new Promise<boolean>((resolve) =>
-    server
-      .once("error", () => resolve(false))
-      .listen(port, () => resolve(true)),
+    server.once("error", () => resolve(false)).listen(port, () => resolve(true)),
   );
   if (listening) await new Promise((resolve) => server.close(resolve));
   return listening;

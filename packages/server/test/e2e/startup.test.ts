@@ -19,6 +19,7 @@ import {
   createLogger,
   employeeDirectory,
   fetchReadiness,
+  freePort,
   holdMigrationLock,
   optionalModules,
   type RunningServer,
@@ -75,7 +76,7 @@ test("waits for the migration lock before listening and serving the owner", asyn
   seed,
 }) => {
   await seed.owner(TEST_OWNER);
-  const port = await findFreePort();
+  const port = await freePort();
   const lock = await holdMigrationLock(databaseUrl);
   const startup = startTestBroccoliServer(databaseUrl, { port });
   stopAfterTest(startup);
@@ -97,7 +98,7 @@ test("waits for the migration lock before listening and serving the owner", asyn
 });
 
 test("opens HTTP only after supervised jobs gain admission", async ({ databaseUrl, orm }) => {
-  const port = await findFreePort();
+  const port = await freePort();
   const holder = new pg.Client({ connectionString: databaseUrl });
   await holder.connect();
   using connections = vi.spyOn(pg.Client.prototype, "connect");
@@ -158,7 +159,7 @@ it("starts listening once the database comes up", async () => {
   const databasePort = (standIn.address() as AddressInfo).port;
   const databaseUrl = new URL(database.url);
   databaseUrl.host = `127.0.0.1:${databasePort}`;
-  const port = await findFreePort();
+  const port = await freePort();
   let disconnectProxy: (() => Promise<void>) | undefined;
   onTestFinished(() => disconnectProxy?.());
   const startup = startTestBroccoliServer(databaseUrl.href, { port });
@@ -183,7 +184,7 @@ it("rejects startup and releases the pool and lock when Example migrations fail"
   await client.connect();
   onTestFinished(() => client.end());
   await client.query("create table example_items (id uuid)");
-  const port = await findFreePort();
+  const port = await freePort();
   const dataDir = await mkdtemp(join(tmpdir(), "broccoli-data-"));
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
   let orm!: Orm;
@@ -288,14 +289,6 @@ async function emptyDatabase(): Promise<TestDatabase> {
   const database = await createEmptyTestDatabase(run);
   onTestFinished(() => database.drop());
   return database;
-}
-
-async function findFreePort(): Promise<number> {
-  const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
-  const { port } = probe.address() as AddressInfo;
-  await new Promise((resolve) => probe.close(resolve));
-  return port;
 }
 
 async function connectToPort(port: number): Promise<void> {
