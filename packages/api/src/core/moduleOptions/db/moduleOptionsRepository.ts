@@ -7,7 +7,7 @@ import { moduleOptions } from "./moduleOptionsTable";
 export interface ModuleOptionsRepository {
   /** The module's stored values, held until the transaction ends so a change waits for it. */
   readForShare(moduleId: string): Promise<Record<string, unknown>>;
-  /** The module's stored values, locked for a change. */
+  /** The module's stored values, locked for a change; the module's row must exist. */
   readForUpdate(moduleId: string): Promise<Record<string, unknown>>;
   /** The stored values of these modules; a module without a row is left out. */
   findByModules(moduleIds: readonly string[]): Promise<Map<string, Record<string, unknown>>>;
@@ -25,13 +25,17 @@ export function moduleOptionsRepository(db: Orm | Tx): ModuleOptionsRepository {
       .from(moduleOptions)
       .where(eq(moduleOptions.moduleId, moduleId))
       .for(strength);
-    // Startup gives every declaring module its row; none means it has not started yet.
-    if (!row) throw new Error(`Module ${moduleId} has no options row`);
-    return row.values;
+    return row?.values ?? null;
   };
   return {
-    readForShare: (moduleId) => readLocked(moduleId, "share"),
-    readForUpdate: (moduleId) => readLocked(moduleId, "update"),
+    // Before startup gives the module its row, nothing can change its values, so none need locking.
+    readForShare: async (moduleId) => (await readLocked(moduleId, "share")) ?? {},
+    async readForUpdate(moduleId) {
+      const values = await readLocked(moduleId, "update");
+      // Startup gives every declaring module its row; none means it has not started yet.
+      if (values === null) throw new Error(`Module ${moduleId} has no options row`);
+      return values;
+    },
     findByModules: async (moduleIds) => {
       if (moduleIds.length === 0) return new Map();
       const rows = await orm

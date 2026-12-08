@@ -122,6 +122,14 @@ it.each(["ADMIN", "custom.1", "other.COORDINATOR"])(
   },
 );
 
+it("refuses an entry in changedBy that is not a profile key, even before a valid-looking one", () => {
+  const changedBy = [undefined, "other.COORDINATOR"] as unknown as string[];
+
+  expect(() => declare({ ...options, changedBy })).toThrow(
+    new Error("Module example: options have an invalid changedBy."),
+  );
+});
+
 function declare(contribution: ModuleOptionsContribution) {
   const parsed = parseModuleOptionDeclarations([
     { id: "example", options: contribution, profiles: ["example.COORDINATOR"] },

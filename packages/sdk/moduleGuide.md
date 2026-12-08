@@ -69,7 +69,7 @@ The exact types of what `create` returns, unrelated to `broccoli-module.json`, a
 
 A module declares its options in `create`'s `options`, `ModuleOptionsContribution` in `packages/sdk/src/module/moduleOptions.ts`: `label`, the Settings page's title, and `declared`, each option by key in the order Settings shows them.
 
-- Kinds: `text` (`pattern`, matched against the whole value with the `u` flag, and `maxLength` up to 200) and `integer` (`min`, `max`). Each has a `label`, an optional `description` and a `default` that passes its own rules.
+- Kinds: `text` (`pattern`, matched against the whole value with the `u` flag, and `maxLength` up to 200; never repeat a group that repeats, such as `(?:[A-Z]+)+`, since its matching can stall the server) and `integer` (`min`, `max`). Each has a `label`, an optional `description` and a `default` that passes its own rules.
 - Keys are a lowercase letter, then letters or digits; at most 20 options. Options are only added: never rename, retype or remove a key. A new key reads its default until someone changes it; a stored value the declaration no longer allows reads its default.
 - Admins change every module's options. `changedBy` names the module's own profiles whose holders may change them too, such as `acme.issues.MANAGER`.
 - `refuseChange(tx, { previous, next })` returns a short reason to refuse, shown to the person as written, or null. It runs in the change's transaction after Broccoli locks the options, so a check of the module's own rows holds.

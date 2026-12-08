@@ -145,7 +145,11 @@ async function saveChange(
   const next = { ...previous, ...asked };
   const changes = changesBetween(declared, previous, next);
   if (changes.length === 0) return { next, changes };
-  const reason = await declared.refuseChange?.(tx, { previous, next });
+  // Frozen copies, so the module cannot change what is saved.
+  const reason = await declared.refuseChange?.(tx, {
+    previous: Object.freeze({ ...previous }),
+    next: Object.freeze({ ...next }),
+  });
   if (reason != null) {
     logger.info(
       { moduleId: declared.moduleId, keys: keysOf(changes), outcome: "refused_by_module" },

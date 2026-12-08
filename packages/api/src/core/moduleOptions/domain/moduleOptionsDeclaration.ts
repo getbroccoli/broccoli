@@ -133,7 +133,11 @@ function parseModule(
   if (entries.length > MAX_OPTIONS) {
     throw refusal(moduleId, `declares more than ${MAX_OPTIONS} options`);
   }
-  const changedBy = contribution.changedBy ?? [];
+  // Spread, so a hole reads as undefined instead of being skipped.
+  const changedBy = [...(contribution.changedBy ?? [])];
+  if (changedBy.some((profile) => typeof profile !== "string")) {
+    throw refusal(moduleId, "options have an invalid changedBy");
+  }
   const stranger = changedBy.find((profile) => !profiles.includes(profile));
   if (stranger !== undefined) {
     throw refusal(

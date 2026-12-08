@@ -18,6 +18,7 @@ const declared = parseModuleOptionDeclarations([
           default: "ISS",
         },
         startNumber: { kind: "integer", label: "Start number", min: 1, max: 1000, default: 1 },
+        note: { kind: "text", label: "Note", default: "" },
       },
     },
   },
@@ -41,6 +42,8 @@ it.each([
   { values: { startNumber: 0 }, field: "startNumber", code: "too_small" },
   { values: { startNumber: 1001 }, field: "startNumber", code: "too_large" },
   { values: { colour: "red" }, field: "colour", code: "unknown" },
+  { values: { note: "a\u0000b" }, field: "note", code: "invalid" },
+  { values: { note: "two\nlines" }, field: "note", code: "invalid" },
 ])("refuses $values as $code", ({ values, field, code }) => {
   expect(() => parseModuleOptionValues(declared, values)).toThrow(refusedFor(field, code));
 });
@@ -53,13 +56,17 @@ it("reads a never changed option as its default", () => {
   expect(currentModuleOptionValues(declared, { startNumber: 400 }).values).toEqual({
     keyPrefix: "ISS",
     startNumber: 400,
+    note: "",
   });
 });
 
 it("reads a stored value the declaration no longer allows as its default and names it", () => {
   const current = currentModuleOptionValues(declared, { keyPrefix: "bro", dropped: "x" });
 
-  expect(current).toEqual({ values: { keyPrefix: "ISS", startNumber: 1 }, ignored: ["keyPrefix"] });
+  expect(current).toEqual({
+    values: { keyPrefix: "ISS", startNumber: 1, note: "" },
+    ignored: ["keyPrefix"],
+  });
 });
 
 function refusedFor(field: string, code: string) {

@@ -13,7 +13,8 @@ export const Route = createFileRoute("/_authenticated/settings")({
     if (me.operations.includes("MANAGE_WORKSPACE")) return;
     const [first] = await readModuleOptionsPages(apolloClient);
     if (!first) throw redirect({ to: "/", replace: true });
-    if (!location.pathname.startsWith("/settings/modules/")) {
+    // Only a module's options page: a module may mount its own Settings pages under `modules/`.
+    if (!/^\/settings\/modules\/[^/]+\/?$/.test(location.pathname)) {
       throw redirect({
         to: "/settings/modules/$moduleId",
         params: { moduleId: first },

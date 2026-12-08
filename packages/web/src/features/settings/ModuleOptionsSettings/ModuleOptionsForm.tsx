@@ -13,6 +13,7 @@ import { t } from "@/i18n";
 import { failureOf } from "./failureOf";
 
 type ModuleOptions = ModuleOptionsSettingsQuery["moduleOptions"][number];
+type Option = ModuleOptions["options"][number];
 
 type Props = {
   moduleOptions: ModuleOptions;
@@ -20,21 +21,24 @@ type Props = {
 
 /** One field per option in the module's order; saving sends only the options that changed. */
 export function ModuleOptionsForm({ moduleOptions: { id, options } }: Props) {
-  const [draft, setDraft] = useState(() => Object.fromEntries(options.map(savedEntry)));
+  // Only the fields typed in, so the others always show the saved values.
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const shown = (option: Option) => edits[option.key] ?? savedText(option);
   const [save, { loading: saving, error, payloadError }] = usePayloadMutation(
     UpdateModuleOptionsDocument,
     // The module's history is open below the form, and the save's line is on the server.
     { refetch: [RecordHistoryDocument] },
   );
-  const changed = options.filter((option) => draft[option.key] !== savedEntry(option)[1]);
+  const changed = options.filter((option) => shown(option) !== savedText(option));
   const failure = failureOf(payloadError ?? null, !!error, options);
 
   const submit = async () => {
     const valuesJson = Object.fromEntries(
-      changed.map((option) => [option.key, typed(option, draft[option.key] ?? "")]),
+      changed.map((option) => [option.key, typed(option, shown(option))]),
     );
     try {
       await save({ variables: { input: { moduleId: id, valuesJson } } });
+      setEdits({});
       toast.success(t("settings.moduleOptions.saved"));
     } catch {
       // `usePayloadMutation` keeps the failure for display.
@@ -62,8 +66,8 @@ export function ModuleOptionsForm({ moduleOptions: { id, options } }: Props) {
                 inputMode={option.__typename === "IntegerModuleOption" ? "numeric" : undefined}
                 autoComplete="off"
                 className="h-10 rounded-lg"
-                value={draft[option.key] ?? ""}
-                onChange={(event) => setDraft({ ...draft, [option.key]: event.target.value })}
+                value={shown(option)}
+                onChange={(event) => setEdits({ ...edits, [option.key]: event.target.value })}
                 aria-invalid={message !== undefined}
                 aria-describedby={message ? `${fieldId}-error` : `${fieldId}-hint`}
               />
@@ -92,15 +96,12 @@ export function ModuleOptionsForm({ moduleOptions: { id, options } }: Props) {
 }
 
 /** The option's saved value as its field shows it. */
-function savedEntry(option: ModuleOptions["options"][number]): [string, string] {
-  return [
-    option.key,
-    String(option.__typename === "TextModuleOption" ? option.textValue : option.integerValue),
-  ];
+function savedText(option: Option): string {
+  return String(option.__typename === "TextModuleOption" ? option.textValue : option.integerValue);
 }
 
 /** A whole number field's text as a number when it reads as one; the server refuses the rest. */
-function typed(option: ModuleOptions["options"][number], text: string): string | number {
+function typed(option: Option, text: string): string | number {
   if (option.__typename !== "IntegerModuleOption") return text;
   const number = Number(text);
   return text.trim() !== "" && Number.isFinite(number) ? number : text;

@@ -155,6 +155,33 @@ test("a change waits for a module write that read the options, then sees what it
   });
 });
 
+test("a module that changes the values it is shown changes nothing that is saved", async ({
+  orm,
+}) => {
+  const refuseChange = (_tx: Tx, { next }: { next: Record<string, unknown> }) => {
+    try {
+      next.keyPrefix = "HACK";
+    } catch {
+      // A frozen value refuses the write.
+    }
+    return Promise.resolve(null);
+  };
+  const { service } = await moduleOptionsService(orm, {
+    modules: [{ id: "example", options: { ...EXAMPLE_OPTIONS, refuseChange } }],
+  });
+
+  await service.update(ADMIN, { moduleId: "example", values: { keyPrefix: "BRO" } });
+
+  expect(await service.readerOf("example").read(orm)).toMatchObject({ keyPrefix: "BRO" });
+});
+
+test("a module reads its defaults before the start gives it a row", async ({ orm }) => {
+  const { service } = await moduleOptionsService(orm);
+  await orm.execute(sql`delete from module_options`);
+
+  expect(await service.readerOf("example").read(orm)).toEqual({ keyPrefix: "ISS", startNumber: 1 });
+});
+
 test("lists the modules' options by label", async ({ orm }) => {
   const { service } = await moduleOptionsService(orm, {
     modules: [
