@@ -35,9 +35,11 @@ export function AppPage({ page }: Props) {
     };
   }, []);
 
+  /** Opens the page the params address; false when they address none. */
   const moveTo = (params: Record<string, unknown>) => {
     const address = addressOf(String(params.page), params.params as Record<string, unknown>);
     if (address) void navigate({ href: address });
+    return address !== null;
   };
   const handlers: AppPageHandlers = {
     navigate: (params) => {
@@ -50,13 +52,9 @@ export function AppPage({ page }: Props) {
         .then(async ({ resultJson }) => {
           if (left.current) return;
           const next = (then as { navigate?: Record<string, unknown> } | undefined)?.navigate;
-          if (next) {
-            moveTo({
-              ...next,
-              params: withResult(next.params as Record<string, unknown>, resultJson),
-            });
-            return;
-          }
+          const params = next && withResult(next.params as Record<string, unknown>, resultJson);
+          // A result that addresses no page still saved, so the page says so where it is.
+          if (next && moveTo({ ...next, params })) return;
           await refreshPage(router, apolloClient);
           toast(t("appPages.saved"));
         })

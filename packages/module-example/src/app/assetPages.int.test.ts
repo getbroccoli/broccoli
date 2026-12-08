@@ -1,5 +1,10 @@
+import { z } from "zod";
 import type { Orm } from "@broccoli/sdk/db";
-import { PERMISSION_PROFILES, type SecurityContext } from "@broccoli/sdk/security";
+import {
+  PERMISSION_PROFILES,
+  PrincipalSecurityContext,
+  type SecurityContext,
+} from "@broccoli/sdk/security";
 
 import {
   actingAs,
@@ -139,6 +144,18 @@ test.for(["acme.example.deleteAsset", "acme.other.renameAsset", "toString"])(
   },
 );
 
+test("refuses the setup holder, who is no signed-in person", async ({ orm, seed }) => {
+  const { service } = assetPages(orm, seed);
+
+  await expect(
+    service.call(PrincipalSecurityContext.setupHolder(), {
+      action: "acme.example.addAsset",
+      values: { name: "Van 2" },
+    }),
+  ).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  expect(await orm.select().from(exampleAssets)).toEqual([]);
+});
+
 test("refuses an agent without write scope", async ({ orm, seed }) => {
   const { service, grantsOf } = assetPages(orm, seed);
   const agent = signedIn(orm, {
@@ -179,7 +196,7 @@ test("rolls back what an action wrote before it threw or returned a bad result",
   seed,
 }) => {
   const writeThen = (finish: () => Promise<unknown>) => ({
-    params: exampleActions(orm).addAsset.params,
+    params: z.strictObject({ name: z.string() }),
     run: async (
       _ctx: SecurityContext,
       tx: Parameters<typeof assetRepository>[0],
@@ -285,15 +302,6 @@ test("an employee, who reads only their own items, may create none", async ({ or
 
 async function names(orm: Orm, id: string) {
   return (await assetRepository(orm).findByIds([id])).map(({ name }) => name);
-}
-
-function exampleActions(orm: Orm) {
-  const module = exampleModule.create({
-    orm,
-    employees: employeesHandle(orm),
-    records: recordsHandle(orm),
-  });
-  return { addAsset: module.pageActions["acme.example.addAsset"] };
 }
 
 function assetPages(

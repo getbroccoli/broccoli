@@ -146,6 +146,8 @@ export function createAppPageService({
     call: async (ctx, { action, values }) => {
       const registration = Object.hasOwn(actions, action) ? actions[action]! : null;
       try {
+        // The setup holder is no person, so may call none.
+        if (!ctx.user) throw new ApplicationError("UNAUTHENTICATED", "Sign in to do this.");
         if (!registration) throw new ApplicationError("NOT_FOUND", "This action doesn't exist.");
         requireAgentWriteScope(ctx);
         const params = parsedValues(registration, values);

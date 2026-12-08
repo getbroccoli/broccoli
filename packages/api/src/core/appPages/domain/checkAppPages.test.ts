@@ -135,6 +135,13 @@ it("refuses a page whose address another module's page already answers", () => {
   );
 });
 
+it("refuses a menu entry without a position, which a module written in JavaScript may leave out", () => {
+  const unplaced = { ...jobs, menu: { label: "Jobs" } } as AppPageDeclaration;
+  expect(refusal(fleetPages([unplaced, job]))).toBe(
+    "Module acme.fleet: page /jobs has a menu entry without a position.",
+  );
+});
+
 it("refuses a menu entry on a page with params", () => {
   expect(refusal(fleetPages([jobs, { ...job, menu: { label: "Job", position: 1 } }]))).toBe(
     "Module acme.fleet: page /jobs/:job has a menu entry, but its path has params.",

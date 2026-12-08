@@ -1,6 +1,6 @@
 import type { ApolloClient } from "@apollo/client";
 
-import { RecordListRowsDocument } from "@/__generated__/graphql";
+import { PageRecordDocument, RecordListRowsDocument } from "@/__generated__/graphql";
 
 /**
  * Shows what a page action changed: loads the page again, for its title and route records, and
@@ -12,6 +12,6 @@ export async function refreshPage(
 ): Promise<void> {
   await Promise.all([
     router.invalidate(),
-    apolloClient.refetchQueries({ include: [RecordListRowsDocument] }),
+    apolloClient.refetchQueries({ include: [RecordListRowsDocument, PageRecordDocument] }),
   ]);
 }

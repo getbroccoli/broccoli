@@ -91,6 +91,7 @@ function checkedPage(
   if (page.frame !== "app") return `has frame ${String(page.frame)}, which is not app`;
   const names = paramNamesOf(segments);
   if (page.menu && names.length > 0) return "has a menu entry, but its path has params";
+  if (page.menu && page.menu.position === undefined) return "has a menu entry without a position";
   const menuReason = menuProblem(page.menu);
   if (menuReason) return menuReason;
   const recordParams: Record<string, RecordParam> = {};
