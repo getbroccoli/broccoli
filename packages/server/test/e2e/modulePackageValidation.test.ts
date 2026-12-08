@@ -92,7 +92,7 @@ test("stores the exact archive, its manifest requirements and its uploader", asy
       module: "acme.example",
       version: "0.1.0",
       digest,
-      manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+      manifest: { sdk: "^0.1.1", webSdk: "^0.1.6", dependsOn: [] },
       fileId: ids[0],
       submittedBy: slotAgent.user.id,
       viaAgentConnection: data.myAgentConnection.id,

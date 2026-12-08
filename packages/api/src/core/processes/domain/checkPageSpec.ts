@@ -8,6 +8,7 @@ import {
   type PageSpec,
   parsePageSpec,
   portFilterOf,
+  type RecordFormProps,
   type RecordListFilter,
   type RecordListProps,
 } from "@broccoli/web-sdk/pages";
@@ -101,34 +102,51 @@ function recordReadProblem(
       return recordFieldsProblem(element.props.recordType, element.props.fields, portOf);
     case "Field":
       return recordFieldsProblem(element.props.recordType, [element.props.field], portOf);
-    case "RecordForm": {
-      const { recordType, fields } = element.props;
-      const problem = recordFieldsProblem(recordType, fields, portOf);
-      if (problem) return problem;
-      const described = portOf(recordType)!.fields;
-      const other = fields.find(
-        (name) => described.find((f) => f.name === name)!.kind !== "person",
-      );
-      return other ? `shows field ${other} in a form, which is not a person field` : null;
-    }
+    case "RecordForm":
+      return recordFormProblem(element.props, portOf);
     case "Button": {
       const { requires } = element.props;
       return requires && !portOf(requires.recordType)
         ? `requires ${requires.access} of record type ${requires.recordType}, ${UNREACHED}`
         : null;
     }
-    case "Status": {
-      const { recordType, field } = element.props;
-      const problem = recordFieldsProblem(recordType, [field], portOf);
-      const kind = portOf(recordType)?.fields.find(({ name }) => name === field)?.kind;
-      return (
-        problem ??
-        (kind === "choice" ? null : `shows field ${field} as a status, which is not a choice`)
-      );
-    }
+    case "Status":
+    case "Markdown":
+      return kindedFieldProblem(element.props, SHOWN_FIELD_KINDS[element.type], portOf);
     default:
       return null;
   }
+}
+
+/** The kind of field each element shows, and how it refuses a field of another kind. */
+const SHOWN_FIELD_KINDS = {
+  Status: { kind: "choice", refusal: "a status, which is not a choice" },
+  Markdown: { kind: "markdown", refusal: "Markdown, which is not a Markdown field" },
+} as const;
+
+/** Why a form cannot edit its fields: one absent, or of a kind a form does not take. */
+function recordFormProblem({ recordType, fields }: RecordFormProps, portOf: PortOf): string | null {
+  const problem = recordFieldsProblem(recordType, fields, portOf);
+  if (problem) return problem;
+  const described = portOf(recordType)!.fields;
+  const other = fields.find((name) => {
+    const kind = described.find((field) => field.name === name)!.kind;
+    return kind !== "person" && kind !== "markdown";
+  });
+  return other
+    ? `shows field ${other} in a form, which is neither a person nor a Markdown field`
+    : null;
+}
+
+/** Why a field is not of the one kind the element shows; null when it is. */
+function kindedFieldProblem(
+  { recordType, field }: { recordType: string; field: string },
+  shown: { kind: "choice" | "markdown"; refusal: string },
+  portOf: PortOf,
+): string | null {
+  const problem = recordFieldsProblem(recordType, [field], portOf);
+  const actual = portOf(recordType)?.fields.find(({ name }) => name === field)?.kind;
+  return problem ?? (actual === shown.kind ? null : `shows field ${field} as ${shown.refusal}`);
 }
 
 /** Why the fields cannot be read from the record type: no port the module reaches, or a field it does not describe. */

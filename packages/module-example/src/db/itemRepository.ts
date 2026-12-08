@@ -13,6 +13,7 @@ export interface ItemRepository {
    */
   lockByIds(ids: readonly string[], scope?: RecordScope): Promise<Item[]>;
   setAssignee(id: string, assigneeId: string | null): Promise<void>;
+  setNotes(id: string, notes: string | null): Promise<void>;
   setStatus(id: string, status: Item["status"]): Promise<void>;
   deleteAll(): Promise<void>;
 }
@@ -38,6 +39,9 @@ export function itemRepository(db: Orm | Tx): ItemRepository {
         .for("update"),
     setAssignee: async (id, assigneeId) => {
       await ormOf(db).update(exampleItems).set({ assigneeId }).where(eq(exampleItems.id, id));
+    },
+    setNotes: async (id, notes) => {
+      await ormOf(db).update(exampleItems).set({ notes }).where(eq(exampleItems.id, id));
     },
     setStatus: async (id, status) => {
       await ormOf(db).update(exampleItems).set({ status }).where(eq(exampleItems.id, id));

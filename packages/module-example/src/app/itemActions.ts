@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApplicationError, parseUuid } from "@broccoli/sdk";
+import { ApplicationError, invalidInput, parseUuid, type Logger } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { Employees } from "@broccoli/sdk/employees";
 import type { ProcessActionRegistrations } from "@broccoli/sdk/processes";
@@ -12,7 +12,14 @@ import { itemRepository } from "../db";
 const ITEM = "acme.example.item";
 const ITEM_RECORD = "acme.example.Item";
 
-export function itemActions(employees: Employees, records: Records): ProcessActionRegistrations {
+/** Most characters notes hold, as the page catalog's `MAX_MARKDOWN_LENGTH` caps a Markdown field. */
+const MAX_NOTES_LENGTH = 20_000;
+
+export function itemActions(
+  employees: Employees,
+  records: Records,
+  logger?: Logger,
+): ProcessActionRegistrations {
   const mayUpdate = (author: SecurityContext) => author.requireEveryRecord(ITEM, "update");
   return {
     "acme.example.reassignItem": {
@@ -23,9 +30,7 @@ export function itemActions(employees: Employees, records: Records): ProcessActi
         mayUpdate(author);
         // Before the item, as deleting an employee takes employee writes before it clears their items' assignee.
         await employees.trusted(tx).holdWrites();
-        const itemId = parseUuid(params.itemId);
-        const [item] = itemId ? await itemRepository(tx).lockByIds([itemId]) : [];
-        if (!item) throw new ApplicationError("NOT_FOUND", "There is no such item.");
+        const item = await lockItem(tx, params.itemId);
         const { assigneeId, change } = await assigneeChange(
           employees,
           tx,
@@ -43,7 +48,33 @@ export function itemActions(employees: Employees, records: Records): ProcessActi
         tx.publish("acme.example.item_updated", { itemId: item.id, fields: ["assignee"] });
       },
     },
+    "acme.example.setItemNotes": {
+      params: z.object({ itemId: z.string(), notes: z.string().nullable() }),
+      authorize: mayUpdate,
+      run: async (_, tx, { params, author }) => {
+        // First, so a person who may not update items learns nothing of the item.
+        mayUpdate(author);
+        const item = await lockItem(tx, params.itemId);
+        if (params.notes !== null && params.notes.length > MAX_NOTES_LENGTH) {
+          throw invalidInput([{ field: "notes", code: "too_long" }]);
+        }
+        // Empty or blank notes keep no text; anything else is stored exactly as sent.
+        const notes = params.notes?.trim() ? params.notes : null;
+        await itemRepository(tx).setNotes(item.id, notes);
+        logger?.info({ itemId: item.id, notesLength: notes?.length ?? 0 }, "Saved an item's notes");
+      },
+    },
   };
+}
+
+/**
+ * The item `itemId`, locked for update; not found when the id is malformed or names no item.
+ */
+async function lockItem(tx: Tx, itemId: string) {
+  const id = parseUuid(itemId);
+  const [item] = id ? await itemRepository(tx).lockByIds([id]) : [];
+  if (!item) throw new ApplicationError("NOT_FOUND", "There is no such item.");
+  return item;
 }
 
 /**

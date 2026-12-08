@@ -5,3 +5,6 @@ pnpm-lock.yaml
 __generated__/
 # API Extractor writes these; the SDK's api:check compares them byte for byte.
 *.api.md
+# The Markdown round trip keeps these bytes; Prettier would rewrite them.
+*.fixture.md
+*.expected.md

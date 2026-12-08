@@ -94,7 +94,7 @@ export function checkManualProcesses(
       pages.set(page.id, { title: page.title, spec });
     }
     return (module.processes ?? []).map((declaration) => {
-      const checked = checkedSteps(declaration.steps, pages);
+      const checked = checkedSteps(declaration.steps, pages, portOf);
       if (typeof checked === "string") throw refuse(`process ${declaration.key} ${checked}`);
       const publicProblem = publicPagesProblem(declaration, pages);
       if (publicProblem) throw refuse(`process ${declaration.key} ${publicProblem}`);

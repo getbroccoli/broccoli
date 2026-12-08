@@ -18,6 +18,7 @@ export const exampleItems = pgTable(
     coordinatorId: uuid("coordinator_id"),
     date: date("date"),
     status: text("status", { enum: ITEM_STATUSES }).notNull(),
+    notes: text("notes"),
   },
   (table) => [
     // The port's default order, title then id, pages through this index.

@@ -11,6 +11,8 @@ declare module "@broccoli/sdk/processes" {
     "acme.example.reassignItem": { itemId: string; assigneeId: string | null };
     /** Sets an item's status, for an author who can read the item. */
     "acme.example.setItemStatus": { itemId: string; status: "planned" | "active" | "done" };
+    /** Stores an item's notes as Markdown, or none. */
+    "acme.example.setItemNotes": { itemId: string; notes: string | null };
     /** Stores a service request sent through the public form; its record id goes to later steps. */
     "acme.example.createRequest": { name: string; email: string; details: string };
   }

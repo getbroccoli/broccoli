@@ -54,7 +54,7 @@ export interface FieldDescription {
 }
 
 // @public
-export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "link";
+export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "link" | "markdown";
 
 // @public
 export interface HistoryAppend {

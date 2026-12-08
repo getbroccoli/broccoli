@@ -116,6 +116,13 @@ export const PAGE_CATALOG = {
     events: [],
     description: "A record's choice field as a status badge.",
   },
+  Markdown: {
+    props: recordFieldSchema,
+    takesChildren: false,
+    events: [],
+    description:
+      "One record's Markdown `field` as formatted text, as the viewer may read it; nothing while it loads, when it is empty or when the viewer cannot read it.",
+  },
   RecordForm: {
     props: z
       .object({
@@ -128,7 +135,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: [],
     description:
-      "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.",
+      "Inputs for a record type's person and Markdown `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.",
   },
   InputForm: {
     props: inputFormPropsSchema,

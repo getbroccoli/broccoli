@@ -6,6 +6,7 @@ import type {
 } from "@broccoli/sdk/processes";
 import { type InputKind, pageInputsOf, type PageSpec } from "@broccoli/web-sdk/pages";
 
+import type { PortOf } from "./checkPageSpec";
 import { stepsOnCycle } from "./processDefinition";
 
 /** A step of a manual process as startup checked it: a page step or an action step. */
@@ -44,6 +45,8 @@ export interface CheckedValue {
   selected?: boolean;
   /** Filled by a form's field, which holds nothing until the form loads. */
   form?: boolean;
+  /** A form's Markdown field, whose value is text rather than a record id. */
+  markdown?: true;
   /** Filled by a form's input, of this kind, which a person must fill when it is required. */
   input?: { kind: InputKind; required: boolean };
 }
@@ -93,6 +96,7 @@ export function stepGraphProblem(steps: readonly DeclaredStep[]): string | null 
 export function checkedSteps(
   steps: readonly DeclaredStep[],
   pages: ReadonlyMap<string, CheckedPageStep["page"]>,
+  portOf: PortOf,
 ): CheckedStep[] | string {
   const tasked = taskedKeys(steps);
   const checked: CheckedStep[] = [];
@@ -112,7 +116,7 @@ export function checkedSteps(
     }
     const inputs = inputProblem(page.spec);
     if (inputs) return `step ${step.key} shows page ${step.page}, ${inputs}`;
-    const filled = pathsFilled(page.spec);
+    const filled = pathsFilled(page.spec, portOf);
     // Entries, not assignments, so a value named `__proto__` stays an own property.
     const values: [string, CheckedValue][] = [];
     for (const [name, path] of Object.entries(step.values ?? {})) {
@@ -234,9 +238,9 @@ function resultsGiven(spec: PageSpec): { element: string; code: string }[] {
 
 /**
  * What a page's shown list selections, form fields and inputs write, by state path: the record
- * type whose id they hold, a person's for a form's field, none for an input.
+ * type whose id they hold, a person's or nothing for a form's field, none for an input.
  */
-function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> {
+function pathsFilled(spec: PageSpec, portOf: PortOf): Map<string, Omit<CheckedValue, "path">[]> {
   const shown = shownKeys(spec);
   const filled = new Map<string, Omit<CheckedValue, "path">[]>();
   const add = (path: string, value: Omit<CheckedValue, "path">) => {
@@ -259,9 +263,15 @@ function pathsFilled(spec: PageSpec): Map<string, Omit<CheckedValue, "path">[]> 
       });
     }
     if (element.type === "RecordForm") {
-      const { fields, state } = element.props;
+      const { fields, state, recordType } = element.props;
       for (const field of fields) {
-        add(`${state.$bindState}/${field}`, { recordType: PERSON_RECORD_TYPE, form: true });
+        const kind = portOf(recordType)?.fields.find((each) => each.name === field)?.kind;
+        add(
+          `${state.$bindState}/${field}`,
+          kind === "markdown"
+            ? { recordType: null, form: true, markdown: true }
+            : { recordType: PERSON_RECORD_TYPE, form: true },
+        );
       }
     }
   }

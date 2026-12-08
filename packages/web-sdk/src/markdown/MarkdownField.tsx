@@ -1,0 +1,160 @@
+import { editorViewCtx, type Editor } from "@milkdown/core";
+import { listenerCtx } from "@milkdown/plugin-listener";
+import { getGfmFormat } from "@milkdown/preset-gfm";
+import { getMarkdown } from "@milkdown/utils";
+import { useEffect, useRef, useState } from "react";
+
+import { t } from "../copy";
+import { FieldError, Label } from "../ui";
+import { MARKDOWN_STYLES } from "./Markdown";
+import { createMarkdownEditor, textToSave } from "./markdownEditor";
+import { MarkdownToolbar } from "./MarkdownToolbar";
+import { tooComplexToFormat } from "./tooComplexToFormat";
+
+type Props = {
+  id: string;
+  label: string;
+  /** The text the editor starts from; read once, as a WYSIWYG editor owns its document. */
+  defaultValue: string;
+  /** Called with the Markdown only after a deliberate change, and with the original text on undo. */
+  onChange: (text: string) => void;
+  error?: string;
+  maxLength?: number;
+};
+
+/** A WYSIWYG editor for a record's Markdown, which writes Markdown and never trims what it saves. */
+export function MarkdownField({ id, label, defaultValue, onChange, error, maxLength }: Props) {
+  const [initialText] = useState(defaultValue);
+  const complex = tooComplexToFormat(initialText);
+  const root = useRef<HTMLDivElement>(null);
+  const loaded = useRef<string | null>(null);
+  const lastSent = useRef(initialText);
+  const onChangeRef = useRef(onChange);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [length, setLength] = useState(initialText.length);
+  const [, setRevision] = useState(0);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    // Too complex to edit: no editor, so a save can never write over the text.
+    if (complex) return;
+    const element = root.current;
+    if (!element) return;
+
+    let cancelled = false;
+    let created: Editor | null = null;
+
+    void createMarkdownEditor({
+      root: element,
+      text: initialText,
+      onText: (text) => {
+        setLength(text.length);
+        const normal = loaded.current;
+        if (normal === null) return;
+
+        const next = textToSave(initialText, normal, text);
+        if (next === lastSent.current) return;
+
+        lastSent.current = next;
+        onChangeRef.current(next);
+      },
+    }).then((made) => {
+      if (cancelled) {
+        void made.destroy();
+        return;
+      }
+
+      created = made;
+      loaded.current = made.action(getMarkdown());
+      setLength(loaded.current.length);
+      made.action((ctx) => ctx.get(listenerCtx).stateUpdated(() => setRevision((it) => it + 1)));
+      setEditor(made);
+    });
+
+    return () => {
+      cancelled = true;
+      loaded.current = null;
+      void created?.destroy();
+    };
+    // Mounted once per record: the record form keys the field, so a new record mounts a new editor.
+  }, [initialText, complex]);
+
+  const lengthError =
+    maxLength !== undefined && length > maxLength
+      ? t("markdown.tooLong", { count: String(length), max: String(maxLength) })
+      : undefined;
+  const shownError = error ?? lengthError;
+  const labelId = `${id}-label`;
+  const errorId = `${id}-error`;
+  const format = editor?.action((ctx) => getGfmFormat(ctx)) ?? null;
+
+  useEffect(() => {
+    const view = editor?.ctx.get(editorViewCtx);
+    if (!view) return;
+
+    view.dom.setAttribute("role", "textbox");
+    view.dom.setAttribute("aria-multiline", "true");
+    view.dom.setAttribute("aria-labelledby", labelId);
+    if (shownError) {
+      view.dom.setAttribute("aria-describedby", errorId);
+      view.dom.setAttribute("aria-invalid", "true");
+    } else {
+      view.dom.removeAttribute("aria-describedby");
+      view.dom.removeAttribute("aria-invalid");
+    }
+  }, [editor, shownError, labelId, errorId]);
+
+  useEffect(() => {
+    const view = editor?.ctx.get(editorViewCtx);
+    if (!view) return;
+    const fieldset = view.dom.closest("fieldset");
+    if (!fieldset) return;
+
+    // The page disables its fieldset while a save is pending, which a contenteditable surface does
+    // not honour: it goes inert and uneditable, and comes back if the save fails.
+    const sync = () => {
+      const disabled = fieldset.disabled;
+      view.dom.toggleAttribute("inert", disabled);
+      view.setProps({ editable: () => !fieldset.disabled });
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(fieldset, { attributes: true, attributeFilter: ["disabled"] });
+    return () => observer.disconnect();
+  }, [editor]);
+
+  if (complex) {
+    return (
+      <div className="flex flex-col gap-2">
+        <Label id={labelId}>{label}</Label>
+        <p className="text-sm text-muted-foreground">{t("markdown.tooComplex")}</p>
+        <div className={`${EDITOR_CLASSES} ${MARKDOWN_STYLES} whitespace-pre-wrap break-words`}>
+          {initialText}
+        </div>
+        <FieldError id={errorId} message={shownError} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Label id={labelId}>{label}</Label>
+      {editor && format && (
+        <MarkdownToolbar id={id} editor={editor} format={format} label={label} />
+      )}
+      <div id={id} ref={root} className={`${EDITOR_CLASSES} ${MARKDOWN_STYLES}`} />
+      <FieldError id={errorId} message={shownError} />
+    </div>
+  );
+}
+
+/** The editor's box: the text box's border and ring, tall enough to type a description in. */
+const EDITOR_CLASSES = [
+  "min-h-40 rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none",
+  "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
+  "[&_.ProseMirror]:relative [&_.ProseMirror]:break-words [&_.ProseMirror]:whitespace-pre-wrap",
+  "[&_.ProseMirror]:outline-none",
+].join(" ");

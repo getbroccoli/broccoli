@@ -163,8 +163,12 @@ export interface FieldDescription {
   sortable?: boolean;
 }
 
-/** How a field's value is stored and shown: a person holds an employee id, a link a record id. */
-export type FieldKind = "text" | "number" | "date" | "boolean" | "choice" | "person" | "link";
+/**
+ * How a field's value is stored and shown: a person holds an employee id, a link a record id, and
+ * Markdown is text screens show formatted.
+ */
+export type FieldKind =
+  "text" | "number" | "date" | "boolean" | "choice" | "person" | "link" | "markdown";
 
 /** What `RecordPort.list` takes, checked by core against the port's fields before the call. */
 export interface RecordListArgs extends PageArgs {

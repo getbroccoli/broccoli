@@ -30,6 +30,9 @@ export const MAX_INPUT_LENGTHS: {
 };
 
 // @public
+export const MAX_MARKDOWN_LENGTH = 20000;
+
+// @public
 export const PAGE_ACTIONS: {
     readonly result: z.ZodObject<{
         code: z.ZodString;
@@ -186,6 +189,22 @@ export const PAGE_CATALOG: {
         readonly events: readonly [];
         readonly description: "A record's choice field as a status badge.";
     };
+    readonly Markdown: {
+        readonly props: z.ZodObject<{
+            field: z.ZodString;
+            recordType: z.ZodString;
+            recordId: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>;
+        readonly takesChildren: false;
+        readonly events: readonly [];
+        readonly description: "One record's Markdown `field` as formatted text, as the viewer may read it; nothing while it loads, when it is empty or when the viewer cannot read it.";
+    };
     readonly RecordForm: {
         readonly props: z.ZodObject<{
             recordType: z.ZodString;
@@ -203,7 +222,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "Inputs for a record type's person `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.";
+        readonly description: "Inputs for a record type's person and Markdown `fields`, each writing `<state>/<field>`, starting from the record's values when `recordId` names one; it saves nothing, a step's action does.";
     };
     readonly InputForm: {
         readonly props: z.ZodObject<{

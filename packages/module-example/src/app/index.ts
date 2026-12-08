@@ -1,7 +1,7 @@
 export { itemRecordType } from "./itemRecordType";
 export { assetRecordType } from "./assetRecordType";
 export { exampleReset } from "./exampleReset";
-export { boardPage, itemsProcess, itemPage, reassignPage } from "./items";
+export { boardPage, itemsProcess, itemPage, notesPage, reassignPage } from "./items";
 export { itemActions } from "./itemActions";
 export { reviewPage, reviewProcess, itemUpdated } from "./review";
 export { setItemStatus } from "./setItemStatus";

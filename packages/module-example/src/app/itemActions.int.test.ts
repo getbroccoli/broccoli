@@ -1,5 +1,6 @@
 import { assert } from "vitest";
 import type { Orm } from "@broccoli/sdk/db";
+import { MAX_MARKDOWN_LENGTH } from "@broccoli/web-sdk/pages";
 
 import {
   createEventBus,
@@ -7,6 +8,7 @@ import {
   employeeRecordType,
   employeesHandle,
   exampleModule,
+  itemRecordType,
   transactor,
   expect,
   recordsHandle,
@@ -145,9 +147,96 @@ test("keeps history and events empty when the assignee stays the same", async ({
   expect(example.events).toEqual([]);
 });
 
+test("saves notes as a coordinator and the record port reads them back unchanged", async ({
+  orm,
+  seed,
+}) => {
+  const example = await itemActions(orm, seed);
+  const itemId = await seedItem(orm, { reference: "I-1" });
+
+  await example.setNotes(itemId, NOTES);
+
+  expect(await example.notesOf(itemId)).toBe(NOTES);
+});
+
+test("saves notes without a history line or an item change event", async ({ orm, seed }) => {
+  const example = await itemActions(orm, seed);
+  const itemId = await seedItem(orm, { reference: "I-1" });
+
+  await example.setNotes(itemId, NOTES);
+
+  expect(await example.history(itemId)).toEqual([]);
+  expect(example.events).toEqual([]);
+});
+
+test.for(["", " \n\t "])("stores %j notes as none", async (notes, { orm, seed }) => {
+  const example = await itemActions(orm, seed);
+  const itemId = await seedItem(orm, { reference: "I-1", notes: "Old notes" });
+
+  await example.setNotes(itemId, notes);
+
+  expect(await example.notesOf(itemId)).toBeNull();
+});
+
+test("refuses notes longer than the Markdown limit and keeps the old notes", async ({
+  orm,
+  seed,
+}) => {
+  const example = await itemActions(orm, seed);
+  const itemId = await seedItem(orm, { reference: "I-1", notes: "Old notes" });
+
+  await expect
+    .soft(example.setNotes(itemId, "a".repeat(MAX_MARKDOWN_LENGTH + 1)))
+    .rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "notes", code: "too_long" }],
+    });
+  expect(await example.notesOf(itemId)).toBe("Old notes");
+});
+
+test("refuses an employee's notes on their own item and keeps the old notes", async ({
+  orm,
+  seed,
+}) => {
+  const example = await itemActions(orm, seed);
+  const itemId = await seedItem(orm, {
+    reference: "Own",
+    assigneeId: example.employeeId,
+    notes: "Old notes",
+  });
+
+  await expect
+    .soft(example.setNotes(itemId, NOTES, example.employee))
+    .rejects.toMatchObject(forbidden);
+  expect(await example.notesOf(itemId)).toBe("Old notes");
+});
+
+test("refuses notes from a caller with no grant and keeps the old notes", async ({ orm, seed }) => {
+  const example = await itemActions(orm, seed);
+  const itemId = await seedItem(orm, { reference: "I-1", notes: "Old notes" });
+  const stranger = signedIn(orm, { employeeId: null, grants: [] });
+
+  await expect.soft(example.setNotes(itemId, NOTES, stranger)).rejects.toMatchObject(forbidden);
+  expect(await example.notesOf(itemId)).toBe("Old notes");
+});
+
+test.for(["00000000-0000-4000-8000-000000000001", "not-a-uuid"])(
+  "refuses notes on the unknown item %s",
+  async (itemId, { orm, seed }) => {
+    const example = await itemActions(orm, seed);
+
+    await expect(example.setNotes(itemId, NOTES)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "There is no such item.",
+    });
+  },
+);
+
 const missingId = "00000000-0000-4000-8000-000000000001";
 const cause = { kind: "PROCESS_RUN_STEP", ref: "00000000-0000-4000-8000-000000000002/4" } as const;
 const forbidden = { code: "FORBIDDEN", message: "You are not allowed to do this." };
+const NOTES =
+  "## Goal\n\n| Left | Right |\n| :--- | ----: |\n| a    |     b |\n\n- [x] Done\n- [ ] Open\n";
 const invalidAssignee = {
   code: "INVALID_INPUT",
   message: "The assignee is not a person in Broccoli.",
@@ -197,6 +286,21 @@ async function itemActions(orm: Orm, seed: TestSeed) {
           employee: employeeRecordType(orm),
         }).readHistory(SYSTEM, "acme.example.Item", id, {})
       ).edges,
+    notesOf: async (id: string) =>
+      (await itemRecordType(orm).port!.read(coordinator, [id])).get(id)?.values.notes,
+    setNotes: async (itemId: string, notes: string | null, author = coordinator) => {
+      const action = module.processActions?.["acme.example.setItemNotes"];
+      assert.isDefined(action, "Example must register acme.example.setItemNotes");
+      return transact((tx) =>
+        action.run(SYSTEM, tx, {
+          run,
+          step: { key: "saveNotes" },
+          author,
+          cause,
+          params: { itemId, notes },
+        }),
+      );
+    },
     reassign: async (itemId: string, assigneeId: string | null, author = coordinator) => {
       const action = module.processActions?.["acme.example.reassignItem"];
       assert.isDefined(action, "Example must register acme.example.reassignItem");

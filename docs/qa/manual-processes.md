@@ -30,7 +30,7 @@ A manual check that a person opens a module's manual process from the app menu o
 
 ## Moving between pages, as Ben
 
-- [ ] On the board, clicking I-1's row shows the "Item" page: its Reference (I-1), a Planned status badge, then Asset 1, Assignee Samuel with his photo or initials, and today's Date, then Reassign and Back; the heading has focus.
+- [ ] On the board, clicking I-1's row shows the "Item" page: its Reference (I-1), a Planned status badge, then Asset 1, Assignee Samuel with his photo or initials, and today's Date, then an empty Notes section, Edit notes, Reassign and Back; the heading has focus.
 - [ ] Back returns to "Items today" with focus on the heading; picking I-2 now shows I-2's page, never I-1's.
 - [ ] With the keyboard only: Tab reaches the first cell of each row as a button ("Choose I-1" to a screen reader); Enter opens its page; Tab reaches Back; Enter returns to the board.
 - [ ] At 390 px, the item's fields stack label over value, Back spans the page's width, and nothing overflows.
@@ -42,7 +42,7 @@ A manual check that a person opens a module's manual process from the app menu o
 
 - [ ] Items is in his menu; the board lists only I-1, his, with an empty Asset cell (employees without the asset grant cannot read assets); never Ben's I-2 or I-4.
 - [ ] `/apps/acme.example/items/<I-1 id>` opens the board; the same with I-2's id, a made-up uuid or `x` shows Page not found.
-- [ ] Picking I-1 shows its page with an empty Asset (employees without the asset grant cannot read assets), and no Reassign.
+- [ ] Picking I-1 shows its page with an empty Asset (employees without the asset grant cannot read assets), an empty Notes section and no Edit notes, and no Reassign.
 - [ ] `/apps/acme.example/nope` and `/apps/acme.garage/items` show Page not found.
 
 ## Reassigning an item, as Ben
@@ -56,6 +56,68 @@ A manual check that a person opens a module's manual process from the app menu o
 - [ ] Leaving the board then makes the board's run CANCELLED, its visits kept; the review's run stays IN_PROGRESS.
 - [ ] Slow the record read to see the input's loading placeholder with Save hidden. Use browser request interception to fail only the next GraphQL `PageRecord` query, letting Reassign open the form. It shows "The record could not load." and Try again. Remove the interception and retry. The input loads with Save hidden, Back works and an explicit choice of a person or None reveals Save.
 - [ ] At 390 px, the Assignee input, Save and Back span the page's width, and the search list fits the screen.
+
+## Notes in Markdown, as Ben
+
+I-1's notes hold agent-written Markdown. Run the checks at 1280×800 and 390×844.
+
+Seed I-1's notes with the text of `packages/web-sdk/src/markdown/markdownEditor.fixture.md` in the Compose database, and keep a copy to diff against:
+
+````sql
+update example_items set notes = $md$## Goal
+
+Ship **bold**, *italic*, `code` and [a link](https://example.com) this week.
+
+### Steps
+
+1. Draft the plan
+   - Ask the team
+   - Write it down
+2. Review it
+
+- [x] Pick the editor
+- [ ] Ship the notes
+
+| Left | Centre | Right |
+| :--- | :----: | ----: |
+| a    |    b   |     c |
+
+```ts
+const answer = 42;
+```
+
+![Screenshot](attachment:00000000-0000-4000-8000-000000000001)
+
+~~strike~~ and <https://auto.link>
+
+Line one<br>line two
+$md$ where reference = 'I-1';
+````
+
+- [ ] As Ben, open Items and pick I-1: under **Notes**, "Goal" as a heading, bold text, a table with borders, two disabled checkboxes with one ticked, a code block, and "Screenshot" as plain text for the image; `Line one<br>line two` shows the tag as text. The link opens `https://example.com` in a new tab; the app tab stays.
+- [ ] **Edit notes** shows I-1's reference and the notes editor with its toolbar, showing the notes formatted (heading, bold, table, checkboxes, code block, "Screenshot" as a chip for the image, `<br>` as text), not raw Markdown; no Save yet, and the network list has no new image request. **Back**, then **Edit notes** again, type a letter and undo it: Save appears; **Back**: `valuesJson.notes` is byte-identical to the copy.
+- [ ] **Edit notes**: change one table cell's text (Tab moves between cells), tick the open task, and add lines at the end using each toolbar button once: bold, italic, a heading, a bullet item, a numbered item, a checklist item, a link to `https://example.org` through the link form, and inline code. **Save**: the item page shows all of it formatted; opening Items afresh keeps it; `records(recordType: "acme.example.Item") { edges { node { valuesJson } } }` returns Markdown, not HTML, and the diff against the copy shows only that table row (padded again if a column's width changed), `[x]` and the new lines. That read is what an agent reading the record gets.
+- [ ] **Edit notes**, select all and delete, **Back**: the old notes stay. Edit again, empty it, **Save**: the Notes section shows nothing and `valuesJson.notes` is null.
+- [ ] Seed I-1's notes with `update example_items set notes = repeat('>', 5000) where reference = 'I-1'`: the item page shows the text as it is, escaped, and **Edit notes** shows the same with "This text is too complex to edit here." instead of an editor, so the text cannot be saved over.
+
+Then seed this hostile sample, which only agent-written text can carry, since the editor writes no raw Markdown syntax:
+
+```sql
+update example_items set notes = $md$<img src=x onerror=alert(1)>
+
+<script>alert(1)</script>
+
+[click](javascript:alert(1)) and [data](data:text/html,<b>x</b>)
+
+![pixel](https://example.com/pixel.png)$md$ where reference = 'I-1';
+```
+
+- [ ] On the item page: no dialog; the tags show as literal text; "click" and "data" are plain text without links; "pixel" is a link to the address and the network list has no request to `example.com`.
+- [ ] **Edit notes**: no dialog; the tags show as text; the editor root holds no `img[src]`, `script` or `iframe` (the editor adds an empty separator `img` without `src`); the `javascript:` and `data:` links have no `href`; "pixel" is a chip; no request to `example.com`.
+- [ ] Paste, as a synthetic `paste` event with `text/html` (agent-browser cannot use the system clipboard; report it as simulated), `<p>Hi <b>bold</b> <a href="javascript:alert(1)">click</a></p><script>alert(1)</script><img src="https://example.com/p.png" alt="p"><iframe src="https://example.com"></iframe>`. The editor shows the hostile text, then "Hi **bold** click", with "bold" bold and the unsafe link as plain text; no link, image or iframe. **Save**: the saved text has `Hi **bold** click` and none of the pasted tags; no request to `example.com`.
+- [ ] As Samuel in a private window: I-1's page shows the notes formatted; no **Edit notes**. Giving `editNotes` and `save` through the screen run API (the network panel's request, edited) is refused and the notes are unchanged. Saving notes as Ben starts no Review item task.
+- [ ] At 390×844: the table and code block scroll inside their boxes, on the item page and in the editor, and the page does not scroll sideways; the toolbar wraps onto two rows with all eight buttons visible and tappable; the link form fits the width and its Apply works by touch; the editor fills the width; Save and Back are reachable.
+- [ ] Keyboard: Tab reaches Edit notes, then on the notes page the eight toolbar buttons, the editor, Save once a change reveals it, and Back in order; the editor's screen reader name is "Notes" (role textbox, multi-line) and each button reads its name and pressed state; Ctrl/Cmd+B bolds; Tab inside a plain paragraph leaves the editor; Escape closes the link form and returns focus to the editor.
 
 ## A review task
 
@@ -106,5 +168,5 @@ The example module's request form is public at `/f/acme.example/request`. Use a 
 
 ## Afterwards
 
-- [ ] The counts from setup changed only by the reassignments and reviews above, their runs, tasks, the new tasks' notices and history lines, and by the public service request: its run and its history line, and no task.
+- [ ] The counts from setup changed only by the reassignments and reviews above, their runs, tasks, the new tasks' notices and history lines, by the notes saves, their runs and step progress, with no history line or task, and by the public service request: its run and its history line, and no task.
 - [ ] The API's log shows "Screen run started", "Screen run result given" and "Screen run closed" lines with ids, step keys, visit numbers and result codes only, "Screen run change stored" with the action steps' keys, "Stored screen run ended" with `cancelled_because_person_left`, "Screen run refused" with `outcome` and, for a known process, its module and process ids, "Event process run checked" with the event, record and its `outcome`, and "Task page result given" and "Task page result refused" with task, run and visit ids, never the text of the link or a person's name. Public requests log only process ids and visitor ids: "Public process request rate limited" with `count`, "Public result refused as spam", never a form's values or a token.
