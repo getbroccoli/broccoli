@@ -60,7 +60,9 @@ On the same stack, seed the asset with eight items C-1 to C-8 as [a checklist](m
 
 - [ ] As Ben at `/assets/<asset>`: each row starts with a checkbox, then Reference, Points, Status and Assignee. Ticking C-4 disables the page briefly, says "Saved.", and the box stays ticked after the page reads again; the click does not open the item.
 - [ ] At `/items/C-5`: changing Points to 3 and pressing Enter says "Saved."; Escape on an edit puts the value back. Picking Samuel as Assignee says "Saved.". Setting Status to Active says "Saved.".
-- [ ] Reloading keeps every value. `recordHistory` for C-4 and C-5 from the [browser's GraphQL console request](module-records.md#setup) shows the lines with Ben as their author.
-- [ ] Tab reaches the row's checkbox and Space ticks it. Each control has its field's label for a screen reader.
-- [ ] As Samuel at `/items/<his item>`: the values show, every control is disabled, and the network panel shows no mutation.
-- [ ] At 390 px: list rows read as the checklist's rows, with a 44 px checkbox; the item page's side column shows first with the three fields; nothing scrolls sideways.
+- [ ] At `/items/C-5`, Members shows none. Adding Samuel, then the owner, says "Saved." each time and each row shows an avatar and the name; Samuel is gone from the Add search once added. Removing Samuel says "Saved.".
+- [ ] At `/items/C-5`, opening Asset and typing part of another asset's name lists it; picking it says "Saved." and the button shows its name. Picking "None" says "Saved.".
+- [ ] Reloading keeps every value, the members and the asset too. The `/assets/<asset>` list shows C-5 under the asset it now belongs to. `recordHistory` for C-4 and C-5 from the [browser's GraphQL console request](module-records.md#setup) shows the lines with Ben as their author, the member additions, the removal and the asset among them.
+- [ ] Tab reaches the row's checkbox, Add, each member's remove button and the asset picker; Space ticks the box, Enter picks, Escape closes without a change. Each control has its field's label for a screen reader.
+- [ ] As Samuel at `/items/<his item>`: the values, members and asset show, every control is disabled, with no Add and no remove button and the asset picker stays shut, and the network panel shows no mutation.
+- [ ] At 390 px: list rows read as the checklist's rows, with a 44 px checkbox; the item page's side column shows first with its fields; member rows and buttons are at least 44 px, the picker's popover stays inside the viewport, and nothing scrolls sideways.

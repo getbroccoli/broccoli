@@ -6,8 +6,8 @@ import { type PersonOption, PersonSearch, usePersonSearch } from "../PersonSearc
 
 type Props = {
   label: string;
-  /** The person whose field this is, never offered. */
-  excludedId?: string;
+  /** The people already chosen, never offered. */
+  excludedIds?: readonly string[];
   /** The picked person's id; "" is none. */
   selectedId: string;
   /** Called with the person, or null for none. */
@@ -17,7 +17,7 @@ type Props = {
 };
 
 /** Searches employees by name or email to pick one, or none. */
-export function EmployeeSearch({ label, excludedId, selectedId, onPick, noneLabel }: Props) {
+export function EmployeeSearch({ label, excludedIds, selectedId, onPick, noneLabel }: Props) {
   const { search, setSearch, typed, query } = usePersonSearch();
   const { data, previousData, loading, error } = useQuery(EmployeeOptionsDocument, {
     variables: { search: query || null },
@@ -27,7 +27,7 @@ export function EmployeeSearch({ label, excludedId, selectedId, onPick, noneLabe
   const people =
     (data ?? previousData)?.employees.edges
       .map(({ node }) => node)
-      .filter(({ id }) => id !== excludedId)
+      .filter(({ id }) => !excludedIds?.includes(id))
       .map((person) => ({ ...person, detail: person.jobTitle })) ?? [];
   return (
     <PersonSearch

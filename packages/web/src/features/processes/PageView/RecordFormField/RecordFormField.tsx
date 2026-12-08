@@ -5,10 +5,12 @@ import { BooleanInput } from "./BooleanInput";
 import { ChoiceInput } from "./ChoiceInput";
 import { MarkdownInput } from "./MarkdownInput";
 import { NumberInput } from "./NumberInput";
+import { type PersonShown, PeopleInput } from "./PeopleInput";
 import { PersonInput } from "./PersonInput";
+import { RecordPicker } from "./RecordPicker";
 
-/** What a form field holds: an id or text, a number, a boolean, or nothing. */
-export type FormValue = string | number | boolean | null;
+/** What a form field holds: an id or text, a number, a boolean, several ids, or nothing. */
+export type FormValue = string | number | boolean | readonly string[] | null;
 
 type Props = {
   /** Names the control for its label, one per form and field. */
@@ -17,6 +19,8 @@ type Props = {
   value: FormValue;
   /** A person's name by id, or how their name reads while unknown. */
   shown: (id: string) => string;
+  /** A person's photo and names by id, when the page knows them. */
+  personOf: (id: string) => PersonShown | undefined;
   /** A viewer without the record's update right keeps its value and cannot change it. */
   disabled: boolean;
   onChange: (value: FormValue) => void;
@@ -30,6 +34,7 @@ export function RecordFormField({
   field,
   value,
   shown,
+  personOf,
   disabled,
   onChange,
   onPersonPicked,
@@ -48,6 +53,32 @@ export function RecordFormField({
             onChange(person?.id ?? null);
           }}
         />
+      );
+    case "PEOPLE":
+      return (
+        <PeopleInput
+          id={id}
+          field={field}
+          value={Array.isArray(value) ? value : []}
+          shown={shown}
+          personOf={personOf}
+          disabled={disabled}
+          onChange={onChange}
+          onPersonPicked={onPersonPicked}
+        />
+      );
+    case "LINK":
+      return (
+        field.to && (
+          <RecordPicker
+            id={id}
+            label={field.label}
+            recordType={field.to}
+            value={typeof value === "string" ? value : null}
+            disabled={disabled}
+            onChange={onChange}
+          />
+        )
       );
     case "MARKDOWN":
       return (

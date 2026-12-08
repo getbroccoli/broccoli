@@ -21,7 +21,11 @@ export function useLinkedLabels(
   const idsOf = (field: ListField) => [
     ...new Set(rows?.flatMap((row) => row.values[field.name] ?? []).map(String)),
   ];
-  const personIds = [...new Set(fields.filter((field) => field.kind === "PERSON").flatMap(idsOf))];
+  const personIds = [
+    ...new Set(
+      fields.filter((field) => field.kind === "PERSON" || field.kind === "PEOPLE").flatMap(idsOf),
+    ),
+  ];
   const people = useQuery(RecordListPeopleDocument, {
     variables: { ids: personIds },
     skip: personIds.length === 0,
