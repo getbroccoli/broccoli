@@ -1,18 +1,35 @@
 import type { Orm } from "@broccoli/sdk/db";
 import type { Records, RecordTypeRegistry } from "@broccoli/sdk/records";
 
+import {
+  createRecordAttachmentService,
+  type RecordAttachmentServiceDependencies,
+} from "./recordAttachmentService";
 import { createRecordHistoryReaderService } from "./recordHistoryReaderService";
 import { createRecordHistoryService } from "./recordHistoryService";
 import { createWriteModeService } from "./writeModeService";
 
+/** What record attachments need from the composition root; the store and type registry come from the handle. */
+export type RecordAttachmentHandleDependencies = Omit<
+  RecordAttachmentServiceDependencies,
+  "orm" | "registry"
+>;
+
 /**
- * The records handle other modules receive: history, with what the caller may not read hidden, and
- * write modes. `recordTypes` is read on each
- * history read, as it holds the record types of modules built after the handle.
+ * The records handle other modules receive: history, with what the caller may not read hidden,
+ * write modes, and attachments checked against the record. `recordTypes` is read on each
+ * attachment read or write, as it holds the record types of modules built after the handle.
  */
-export function createRecordsHandle(orm: Orm, recordTypes: () => RecordTypeRegistry): Records {
+export function createRecordsHandle(
+  orm: Orm,
+  recordTypes: () => RecordTypeRegistry,
+  attachments: RecordAttachmentHandleDependencies,
+): Records {
   const history = createRecordHistoryService();
   const { writeModes, requireCreate } = createWriteModeService();
+  // A new service each call, so it reads the record types registered after the handle was built.
+  const attachmentService = () =>
+    createRecordAttachmentService({ orm, registry: recordTypes(), ...attachments });
   return {
     // Hidden as GraphQL hides them, so a module reads no value its caller may not.
     readHistory: async (ctx, recordType, recordId, args) => {
@@ -29,9 +46,14 @@ export function createRecordsHandle(orm: Orm, recordTypes: () => RecordTypeRegis
     },
     writeModes,
     requireCreate,
+    listAttachments: (ctx, recordType, recordIds) =>
+      attachmentService().listMany(ctx, recordType, recordIds),
     trusted: (tx) => ({
       appendHistory: (ctx, append) => history.append(ctx, tx, append),
       purgeHistory: (recordType) => history.purge(tx, recordType),
+      addAttachment: (ctx, input) => attachmentService().addTrusted(ctx, tx, input),
+      deleteAttachments: (recordType, recordIds) =>
+        attachmentService().deleteForRecords(tx, recordType, recordIds),
     }),
   };
 }

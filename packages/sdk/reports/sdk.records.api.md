@@ -130,6 +130,37 @@ export interface PortRecord {
 export function publicRecordType(recordType: RecordType): string;
 
 // @public
+export interface RecordAttachment {
+    // (undocumented)
+    addedAt: Date;
+    // (undocumented)
+    addedBy: HistoryAuthor;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    mimeType: string;
+    name: string;
+    recordId: string;
+    // (undocumented)
+    recordType: RecordType;
+    // (undocumented)
+    sizeBytes: number;
+    url: string;
+}
+
+// @public
+export interface RecordAttachmentInput {
+    // (undocumented)
+    bytes: Buffer;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    recordId: string;
+    // (undocumented)
+    recordType: RecordType;
+}
+
+// @public
 export type RecordCondition = {
     field: string;
     equals: unknown;
@@ -221,6 +252,7 @@ export interface RecordProcessCapabilities {
 
 // @public
 export interface Records {
+    listAttachments(ctx: SecurityContext, recordType: RecordType, recordIds: readonly string[]): Promise<Map<string, RecordAttachment[]>>;
     readHistory(ctx: SecurityContext, recordType: RecordType, recordId: string, args: PageArgs): Promise<Connection<HistoryLine>>;
     requireCreate(ctx: SecurityContext, object: PermissionObject, subject: Subject): Promise<Exclude<WriteMode, "refused">>;
     trusted(tx: Tx): TrustedRecords;
@@ -241,7 +273,9 @@ export interface RecordTypes {}
 
 // @public
 export interface TrustedRecords {
+    addAttachment(ctx: SecurityContext, input: RecordAttachmentInput): Promise<RecordAttachment>;
     appendHistory(ctx: SecurityContext, append: HistoryAppend): Promise<HistoryLine[]>;
+    deleteAttachments(recordType: RecordType, recordIds: readonly string[]): Promise<void>;
     purgeHistory(recordType: RecordType): Promise<number>;
 }
 

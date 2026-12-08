@@ -1,0 +1,182 @@
+import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import type { KeysetRow } from "@broccoli/sdk/db";
+import type {
+  AuthorKind,
+  HistoryAuthor,
+  RecordAttachment,
+  RecordType,
+} from "@broccoli/sdk/records";
+
+import { recordAttachmentUrl } from "../domain";
+import { recordAttachments } from "./recordAttachmentsTable";
+
+/** Record attachments stored in Postgres; a row leaves with its file, and never changes. */
+export interface RecordAttachmentRepository {
+  /** Inserts the attachment and returns it with its file id. */
+  insert(attachment: NewRecordAttachment): Promise<StoredRecordAttachment>;
+  /** Up to `limit` of one record's attachments, oldest first, after the attachment `after`. */
+  findPage(
+    query: RecordAttachmentPageQuery,
+  ): Promise<KeysetRow<RecordAttachment, AttachmentSortValues>[]>;
+  /** Each of these records' attachments, oldest first, in one query. */
+  findByRecords(
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<StoredRecordAttachment[]>;
+  /** The attachment with this id, or null. */
+  findById(id: string): Promise<StoredRecordAttachment | null>;
+  /** Deletes the attachment and returns it, or null when it is already gone. */
+  deleteById(id: string): Promise<StoredRecordAttachment | null>;
+  /** Deletes these records' attachments and returns them, for deleting their files too. */
+  deleteByRecords(
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<StoredRecordAttachment[]>;
+}
+
+/** An attachment to insert, with its file and its author as history stores one. */
+export interface NewRecordAttachment {
+  recordType: RecordType;
+  recordId: string;
+  fileId: string;
+  name: string;
+  sizeBytes: number;
+  mimeType: string;
+  addedBy: HistoryAuthor;
+  addedAt: Date;
+}
+
+/** An attachment as the repository reads it: it also names the file whose bytes it owns. */
+export interface StoredRecordAttachment extends RecordAttachment {
+  fileId: string;
+}
+
+/** An attachment's sort values in a cursor: its id. */
+export type AttachmentSortValues = [string];
+
+/** A cursor names an attachment id and nothing else, so one this API did not issue is refused. */
+export const ATTACHMENT_SORT_VALUES = z.tuple([z.uuid()]);
+
+export interface RecordAttachmentPageQuery {
+  recordType: RecordType;
+  recordId: string;
+  after: AttachmentSortValues | null;
+  limit: number;
+}
+
+export function recordAttachmentRepository(db: Orm | Tx): RecordAttachmentRepository {
+  const orm = () => ormOf(db);
+
+  return {
+    insert: async (attachment) => {
+      const [row] = await orm()
+        .insert(recordAttachments)
+        .values({
+          recordType: attachment.recordType,
+          recordId: attachment.recordId,
+          fileId: attachment.fileId,
+          name: attachment.name,
+          sizeBytes: attachment.sizeBytes,
+          mimeType: attachment.mimeType,
+          addedByKind: lowercase(attachment.addedBy.kind),
+          addedById: attachment.addedBy.id,
+          addedAt: attachment.addedAt,
+        })
+        .returning();
+      return toStored(row!);
+    },
+
+    findPage: async ({ recordType, recordId, after, limit }) => {
+      const rows = await orm()
+        .select()
+        .from(recordAttachments)
+        .where(
+          and(
+            eq(recordAttachments.recordType, recordType),
+            eq(recordAttachments.recordId, recordId),
+            after ? gt(recordAttachments.id, after[0]) : undefined,
+          ),
+        )
+        .orderBy(asc(recordAttachments.id))
+        .limit(limit);
+      return rows.map((row) => ({
+        node: toStored(row),
+        values: [row.id] as AttachmentSortValues,
+      }));
+    },
+
+    findByRecords: async (recordType, recordIds) => {
+      if (recordIds.length === 0) return [];
+      const rows = await orm()
+        .select()
+        .from(recordAttachments)
+        .where(
+          and(
+            eq(recordAttachments.recordType, recordType),
+            inArray(recordAttachments.recordId, [...recordIds]),
+          ),
+        )
+        .orderBy(asc(recordAttachments.id));
+      return rows.map(toStored);
+    },
+
+    findById: async (id) => {
+      const [row] = await orm()
+        .select()
+        .from(recordAttachments)
+        .where(eq(recordAttachments.id, id));
+      return row ? toStored(row) : null;
+    },
+
+    deleteById: async (id) => {
+      const [row] = await orm()
+        .delete(recordAttachments)
+        .where(eq(recordAttachments.id, id))
+        .returning();
+      return row ? toStored(row) : null;
+    },
+
+    deleteByRecords: async (recordType, recordIds) => {
+      if (recordIds.length === 0) return [];
+      const rows = await orm()
+        .delete(recordAttachments)
+        .where(
+          and(
+            eq(recordAttachments.recordType, recordType),
+            inArray(recordAttachments.recordId, [...recordIds]),
+          ),
+        )
+        .returning();
+      return rows.map(toStored);
+    },
+  };
+}
+
+type RecordAttachmentRow = typeof recordAttachments.$inferSelect;
+
+// The public shape, with the name and type Broccoli chose, never the uploader's.
+function toStored(row: RecordAttachmentRow): StoredRecordAttachment {
+  return {
+    id: row.id,
+    recordType: row.recordType as RecordType,
+    recordId: row.recordId,
+    name: row.name,
+    sizeBytes: row.sizeBytes,
+    mimeType: row.mimeType,
+    addedBy: { kind: uppercase<AuthorKind>(row.addedByKind), id: row.addedById },
+    addedAt: row.addedAt,
+    url: recordAttachmentUrl(row.id),
+    fileId: row.fileId,
+  };
+}
+
+// Stored values are the snake-case form of their names (RULE54).
+function lowercase<Value extends string>(value: Value): Lowercase<Value> {
+  return value.toLowerCase() as Lowercase<Value>;
+}
+
+function uppercase<Value extends string>(value: Lowercase<Value>): Value {
+  return value.toUpperCase() as Value;
+}

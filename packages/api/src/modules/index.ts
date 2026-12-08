@@ -28,6 +28,7 @@ import { createBankHolidayService, createStaticBankHolidaySource } from "./bankH
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { moduleProfiles } from "./moduleProfiles";
+import { attachmentDeps } from "./recordAttachments";
 import { createOptionalModules } from "./createOptionalModules";
 import { createDemoFillService, demoModule } from "./demo";
 import {
@@ -111,7 +112,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
-  const records = createRecordsHandle(core.orm, () => allRecordTypes);
+  const records = createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core));
   const tasks = createTaskService(core);
   // Approvals cancel through processes, which first need the record types the modules register.
   const approvals = createApprovalService({

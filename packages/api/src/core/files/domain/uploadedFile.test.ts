@@ -64,6 +64,7 @@ it("refuses an empty file", () => {
 });
 
 function invalidFile(code: string) {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-return -- vitest types its asymmetric matcher as any.
   return expect.objectContaining({
     code: "INVALID_INPUT",
     fieldErrors: [{ field: "file", code }],

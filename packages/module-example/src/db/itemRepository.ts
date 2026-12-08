@@ -12,6 +12,8 @@ export interface ItemRepository {
    * given, as each item is once its lock is free, so a change committed meanwhile counts.
    */
   lockByIds(ids: readonly string[], scope?: RecordScope): Promise<Item[]>;
+  /** Every item's id, for deleting what hangs off them before the items go. */
+  ids(): Promise<string[]>;
   setAssignee(id: string, assigneeId: string | null): Promise<void>;
   setNotes(id: string, notes: string | null): Promise<void>;
   setStatus(id: string, status: Item["status"]): Promise<void>;
@@ -37,6 +39,10 @@ export function itemRepository(db: Orm | Tx): ItemRepository {
           and(anyOf(exampleItems.id, ids), scope && inRecordScope(scope, exampleItems.assigneeId)),
         )
         .for("update"),
+    ids: async () => {
+      const rows = await ormOf(db).select({ id: exampleItems.id }).from(exampleItems);
+      return rows.map(({ id }) => id);
+    },
     setAssignee: async (id, assigneeId) => {
       await ormOf(db).update(exampleItems).set({ assigneeId }).where(eq(exampleItems.id, id));
     },

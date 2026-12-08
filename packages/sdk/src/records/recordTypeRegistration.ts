@@ -22,6 +22,11 @@ interface RecordTypeBasics {
   /** The change fields in its history whose values are ids of another record type, by field. */
   references?: Partial<Record<string, RecordType>>;
   /**
+   * True when people may attach files to its records, each read and changed by the record's
+   * rights; a type with them off refuses every attachment path as a type nobody registered.
+   */
+  attachments?: boolean;
+  /**
    * The change fields in each record's history whose values the caller may not read, such as a
    * sensitive custom field's, by record id; `subjects` holds the ones the caller already read.
    */

@@ -47,11 +47,13 @@
       "src/modules/optionalModule"
     ],
     "src/modules": [
+      "src/core/agentAccess",
       "src/core/appPages",
       "src/core/approvals",
       "src/core/customFields",
       "src/core/db",
       "src/core/env",
+      "src/core/files",
       "src/core/graphql",
       "src/core/instance",
       "src/core/jobs",
@@ -61,6 +63,7 @@
       "src/core/records",
       "src/core/processes",
       "src/core/sandboxes",
+      "src/core/secrets",
       "src/core/security",
       "src/core/tasks",
       "src/modules/*",
@@ -183,7 +186,14 @@
     "src/core/sandboxes": ["src/core/auth", "src/core/db", "src/core/env", "src/core/sandboxSites"],
     "src/core/sandboxSites": [],
     "src/core/files": [],
-    "src/core/records": ["src/core/auth", "src/core/graphql", "src/core/pagination", "src/utils"],
+    "src/core/records": [
+      "src/core/agentAccess",
+      "src/core/auth",
+      "src/core/files",
+      "src/core/graphql",
+      "src/core/pagination",
+      "src/utils"
+    ],
     "src/core/jobs": ["src/core/logger", "src/core/sandboxes"],
     "src/core/db": ["src/core/events", "src/core/logger"],
     "src/core/events": ["src/core/logger"],

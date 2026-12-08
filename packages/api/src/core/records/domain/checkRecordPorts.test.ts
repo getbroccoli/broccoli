@@ -265,3 +265,24 @@ function linkedJob(to?: string) {
 function fleet(recordTypes: Record<string, RecordTypeRegistration>, dependsOn: string[] = []) {
   return { id: "acme.fleet", dependsOn, recordTypes };
 }
+
+it.for([
+  {
+    location: "port",
+    registration: jobWith({ name: "attachments", kind: "text", label: "Attachments" }),
+  },
+  {
+    location: "editable fields",
+    registration: {
+      ...scoped,
+      permissions: { ...scoped.permissions, editableFields: ["attachments"] },
+    },
+  },
+])("refuses a reserved attachments field in the $location", ({ registration }) => {
+  const enabled = { ...registration, attachments: true };
+  expect(() => checkRecordPorts([fleet({ [job]: enabled })])).toThrow(
+    new Error(
+      "Module acme.fleet: record type acme.fleet.Job turns attachments on and names a field attachments.",
+    ),
+  );
+});

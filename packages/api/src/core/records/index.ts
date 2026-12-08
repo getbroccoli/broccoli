@@ -14,6 +14,7 @@ import { createResolvers } from "./graphql";
 
 // Public values.
 export {
+  createRecordAttachmentService,
   createRecordCloneService,
   createRecordHistoryReaderService,
   createRecordHistoryService,
@@ -34,8 +35,11 @@ export {
 
 // Public types.
 export type {
+  AttachmentDownload,
   LoadedRecord,
+  RecordAttachmentService,
   RecordChanged,
+  RecordAttachmentHandleDependencies,
   RecordHistoryReaderService,
   RecordPortService,
   RecordRow,

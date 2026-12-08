@@ -24,6 +24,7 @@ export function itemRecordType(orm: Orm): RecordTypeRegistration {
         (await items.findByIds(ids)).map(({ id, assigneeId }) => [id, assigneeId ?? "public"]),
       ),
     permissions: { object: ITEM, editableFields: ["assignee", "notes"] },
+    attachments: true,
     port: {
       label: "Item",
       labelPlural: "Items",
