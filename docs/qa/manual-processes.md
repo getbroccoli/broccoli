@@ -135,6 +135,24 @@ Changing an item's assignee gives them a Review item task. Use the assignee's br
 - [ ] As Ben, reassign the Active item I-2 to Samuel. As Samuel, press Problem on its review page. The task is DONE, I-2 stays Active and the run is FINISHED.
 - [ ] At 390 px, the Review item page fits the screen and its buttons span the page's width.
 
+## A problem emails the coordinator
+
+The example module's review process emails the item's coordinator when its assignee reports a problem. On the `package-qa` stack from [Setup](#setup), run these checks at 1280×800.
+
+- [ ] Start Mailpit on the stack's network for this check only: `docker run -d --rm --name package-qa-mailpit --network package-qa_default -p 127.0.0.1::8025 axllent/mailpit:v1.31.4`. This is the image `pnpm dev` already uses; nothing is added to any Compose file.
+- [ ] As the owner, in Settings › Email, save `smtp://package-qa-mailpit:1025` as [Email settings](email-settings.md) shows.
+- [ ] Set I-2's coordinator to Ben Abbott, then its reference to `<img src=x onerror=alert(1)>`, in the Compose database:
+
+  ```sh
+  docker compose -p package-qa exec postgres psql -U broccoli -d broccoli -c "update example_items set coordinator_id = '<Ben id>' where reference = 'I-2'"
+  docker compose -p package-qa exec postgres psql -U broccoli -d broccoli -c "update example_items set reference = '<img src=x onerror=alert(1)>' where reference = 'I-2'"
+  ```
+
+- [ ] As Ben, reassign I-2 to Samuel (give it to Ben and back if it is already his) so a new Review item task starts. As Samuel, press Problem on it, at desktop.
+- [ ] Mailpit (`docker port package-qa-mailpit 8025`) has one email to Ben in Broccoli's layout: the company line, the paragraph, "Open the item", the written-out link and the footer.
+- [ ] The subject and body show the reference as text. Mailpit's HTML source has `&lt;img` and no `<img src=x`, and the button href starts with the stack's own address.
+- [ ] Afterwards, `docker stop package-qa-mailpit`.
+
 ## With navigation
 
 - [ ] Stop `package-qa-run` with Ctrl-C and keep its database and original file ID and digest. Remove `layout: "full_screen"` from the Items trigger in `packages/module-example/src/app/items.ts`. Rebuild, store and [run the package](module-packages.md#run-a-package-on-the-stock-image) with its new file ID and digest. Get its current address with `docker port package-qa-run 3000`. The board opens beside the app menu and the profile menu is visible. At 390 px the app menu sits above the page.

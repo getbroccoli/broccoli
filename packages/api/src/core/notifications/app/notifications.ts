@@ -2,22 +2,20 @@ import { z } from "zod";
 import { ApplicationError, type Logger } from "@broccoli/sdk";
 import type { Tx } from "@broccoli/sdk/db";
 import type { JobHandlers, JobQueue, Jobs } from "@broccoli/sdk/jobs";
-import type { Notifications, NotifyOutcome } from "@broccoli/sdk/notifications";
+import type {
+  NotificationEmailContext,
+  Notifications,
+  NotifyOutcome,
+} from "@broccoli/sdk/notifications";
 import type { ProcessActionRun } from "@broccoli/sdk/processes";
 import type { RecordProcessCapabilities, RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { InstanceMailer } from "../../instance";
 import type { ProcessActionRegistration, ProcessActionRegistrations } from "../../processes";
 import { type EmailTemplate, MailRefusedError, senderName } from "../../../integrations/mail";
+import { ModuleEmailRefusedError } from "../domain";
 import type { NotificationPeoplePort } from "../ports";
 import type { NotifyParams } from "./registrations";
-
-/** What every notification email gets besides its own values. */
-export interface NotificationEmailContext {
-  recipientEmail: string;
-  linkOrigin: string;
-  companyName: string;
-}
 
 /** An email a module registers for its records, by key, such as "tasks.task_assigned". */
 export interface NotificationEmailTemplateRegistration<Values> {
@@ -29,6 +27,7 @@ export interface NotificationEmailTemplateRegistration<Values> {
   readValues(
     recordId: string,
     recipientEmployeeId: string,
+    recordType: string,
   ): Promise<{ values: Values; senderName: string | null } | null>;
 }
 
@@ -235,7 +234,11 @@ function sendJob({
         );
         return;
       }
-      const read = await registration.readValues(record.recordId, recipient.employeeId);
+      const read = await registration.readValues(
+        record.recordId,
+        recipient.employeeId,
+        record.recordType,
+      );
       if (!read) {
         logger.info({ ...log, why: "record_gone_or_hidden" }, "Notification dropped");
         return;
@@ -246,24 +249,22 @@ function sendJob({
         return;
       }
       const companyName = await readCompanyName();
-      try {
-        const { messageId } = await saved.mailer.send({
-          template: registration.template,
-          values: {
-            ...read.values,
-            recipientEmail: person.email,
-            linkOrigin: saved.linkOrigin,
-            companyName,
-          },
-          to: person.email,
-          fromName: senderName(read.senderName, companyName, saved.sendsThroughBroccoli),
-          idempotencyKey: key,
-        });
-        logger.info({ ...log, messageId }, "Notification sent");
-      } catch (error) {
-        if (!(error instanceof MailRefusedError) || error.retryable) throw error;
-        logger.warn({ ...log, kind: error.message }, "Notification refused");
-      }
+      const values = {
+        ...read.values,
+        recipientEmail: person.email,
+        linkOrigin: saved.linkOrigin,
+        companyName,
+      };
+      await sendEmail({
+        logger,
+        log,
+        registration,
+        saved,
+        values,
+        to: person.email,
+        fromName: senderName(read.senderName, companyName, saved.sendsThroughBroccoli),
+        key,
+      });
     },
     onFailed: ({ key, emailTemplateKey, record }: Jobs["notifications.send"]) =>
       Promise.resolve(
@@ -273,6 +274,47 @@ function sendJob({
         ),
       ),
   };
+}
+
+/** Builds the email and sends it; a link core refuses drops it, while a mailer's own refusal follows its retry. */
+async function sendEmail({
+  logger,
+  log,
+  registration,
+  saved,
+  values,
+  to,
+  fromName,
+  key,
+}: {
+  logger: Logger;
+  log: Record<string, unknown>;
+  registration: NotificationEmailTemplateRegistration<object>;
+  saved: InstanceMailer;
+  values: NotificationEmailContext;
+  to: string;
+  fromName: string;
+  key: string;
+}): Promise<void> {
+  try {
+    // Built here, not by the mailer: core refuses a module's off-instance link before any send.
+    const content = registration.template.render(values);
+    const { messageId } = await saved.mailer.send({
+      template: { name: registration.template.name, render: () => content },
+      values,
+      to,
+      fromName,
+      idempotencyKey: key,
+    });
+    logger.info({ ...log, messageId }, "Notification sent");
+  } catch (error) {
+    if (error instanceof ModuleEmailRefusedError) {
+      logger.warn({ ...log, why: error.why }, "Notification email dropped");
+      return;
+    }
+    if (!(error instanceof MailRefusedError) || error.retryable) throw error;
+    logger.warn({ ...log, kind: error.message }, "Notification refused");
+  }
 }
 
 /** Nobody is told about their own change; a record with nobody in the field tells nobody. */

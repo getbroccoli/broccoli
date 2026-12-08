@@ -6,6 +6,7 @@ import {
   createLogger,
   employeesHandle,
   exampleModule,
+  exampleProcessActions,
   recordsHandle,
 } from "#test/support";
 
@@ -21,7 +22,7 @@ it("accepts the example module's pages at start", async () => {
     expect(() =>
       checkManualProcesses(
         [{ ...example, id: exampleModule.id, dependsOn: exampleModule.dependsOn }],
-        example.processActions,
+        exampleProcessActions(orm, example),
         example.triggeringEvents,
       ),
     ).not.toThrow();

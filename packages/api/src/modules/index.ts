@@ -15,7 +15,11 @@ import {
   approvalsModule,
   createApprovalService,
 } from "../core/approvals";
-import { createNotifications, notificationsModule } from "../core/notifications";
+import {
+  checkModuleEmailTemplates,
+  checkModuleNotifySteps,
+  notificationsModule,
+} from "../core/notifications";
 import { appPagesModule } from "../core/appPages";
 import { perRequest } from "../core/graphql";
 import {
@@ -27,6 +31,7 @@ import {
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
+import { createModuleNotifications } from "./moduleNotifications";
 import { moduleProfiles } from "./moduleProfiles";
 import { attachmentDeps } from "./recordAttachments";
 import { createOptionalModules } from "./createOptionalModules";
@@ -35,7 +40,6 @@ import {
   createEmployeeInviteService,
   createEmployeeSetupService,
   createEmployeesHandle,
-  createNotificationPeopleAdapter,
   createPeopleAdapter,
   createWorkingCalendarsAdapter,
   EMPLOYEE_TRIGGERING_EVENTS,
@@ -61,7 +65,6 @@ import { createSlack, slackModule } from "./slack";
 import { sandboxesModule } from "./sandboxes";
 import { systemModule } from "./system";
 import {
-  type BuiltInOptionalDependencies,
   moduleFiles,
   orderOptionalModules,
   type ModuleParts,
@@ -72,7 +75,6 @@ import {
 import {
   createTaskService,
   TASK_TRIGGERING_EVENTS,
-  taskEmailTemplates,
   taskRecordType,
   tasksModule,
 } from "../core/tasks";
@@ -124,7 +126,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     approvals,
     tasks,
     records: createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core)),
-  } satisfies BuiltInOptionalDependencies;
+  };
   // What every optional module gets, beside the exports of the modules it depends on.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
     ...core,
@@ -143,6 +145,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     dependsOn,
   }));
   checkRecordPorts(moduleDeclarations);
+  checkModuleEmailTemplates(moduleDeclarations);
   // What the optional modules the build runs add to the modules they extend.
   const partsOf = <Key extends keyof ModuleParts>(key: Key): ModuleParts[Key][] =>
     optionalModules.flatMap(({ parts }) => parts?.[key] ?? []);
@@ -165,17 +168,13 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   const profiles = moduleProfiles(created, customFields.grantableFields());
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
-  const notificationPeople = createNotificationPeopleAdapter(core);
-  const { readEmployeeNames } = notificationPeople;
   const system = PrincipalSecurityContext.system();
-  const notifications = createNotifications({
-    ...core,
+  const { notifications, emailTemplates } = createModuleNotifications({
+    core,
+    profiles,
+    modules: moduleDeclarations,
     recordTypes: recordTypesWithFields,
-    // The emails notify steps may name, registered by the modules that own their records.
-    emailTemplates: collectRegistrations("notification email template", [
-      taskEmailTemplates({ orm: core.orm, readEmployeeNames }),
-    ]),
-    people: notificationPeople,
+    allRecordTypes: () => allRecordTypes,
     readMailer: () => mailSettings.readMailer(system),
     readCompanyName: async () => (await company.readStoredCompany(system)).name ?? "",
   });
@@ -207,6 +206,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // After the ports, so a page's record list meets only well-formed ones.
   const checkedProcesses = checkManualProcesses(moduleDeclarations, actions, triggeringEvents);
+  checkModuleNotifySteps(moduleDeclarations, emailTemplates);
   const manualProcesses = createManualProcessService({
     ...core,
     processes: checkedProcesses,

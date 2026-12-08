@@ -22,6 +22,7 @@ import {
   reviewPage,
   reviewProcess,
   itemRecordType,
+  itemProblemEmail,
   reassignPage,
   requestActions,
   requestPage,
@@ -75,6 +76,7 @@ export const exampleModule = defineModule({
     pages: [boardPage, itemPage, reassignPage, notesPage, reviewPage, requestPage, checklistPage],
     appPages: assetPages,
     pageActions: assetActions,
+    emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) },
   }),
 });
 

@@ -9,6 +9,7 @@ export {
   createEventBus,
   createLogger,
   createManualProcessService,
+  createNotificationPeopleAdapter,
   createPeopleAdapter,
   createRecordHistoryReaderService,
   createRecordPortService,
@@ -16,6 +17,8 @@ export {
   employeesHandle,
   expect,
   lockWait,
+  moduleEmailTemplates,
+  notificationFlow,
   recordAttachmentService,
   recordHistory,
   recordsHandle,
@@ -30,6 +33,7 @@ export {
 } from "@broccoli/api/testing";
 export { buildExampleVersion } from "./buildExampleVersion";
 export { buildExamplePackage } from "./buildExamplePackage";
+export { exampleProcessActions } from "./exampleProcessActions";
 export { seedItem, seedAsset } from "./seedExample";
 export { exampleModule, itemRecordType, assetRecordType } from "../../src";
 

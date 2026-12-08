@@ -3,6 +3,7 @@ export { checkManualProcesses, createManualProcessService } from "../../src/core
 export { checkAppPages, createAppPageService } from "../../src/core/appPages";
 export {
   createEmployeeSetupService,
+  createNotificationPeopleAdapter,
   createPeopleAdapter,
   employeeDirectory,
 } from "../../src/modules/employees";
@@ -37,7 +38,7 @@ export {
 } from "./manualProcessFixtures";
 export { taskRecordType } from "../../src/core/tasks";
 export { employeeRecordType, termsRecordType } from "../../src/modules/employees";
-export { acquireJobOwner } from "../../src/core/jobs";
+export { acquireJobOwner, createJobRunner } from "../../src/core/jobs";
 export {
   jobAdmissionState,
   observeJobAdmissions,
@@ -210,8 +211,8 @@ export { actingAs, signedIn } from "./signedIn";
 export { bankHolidayService } from "./bankHolidayService";
 export { workingPatternService } from "./workingPatternService";
 
-export { createJobRunner } from "../../src/core/jobs";
 export { notificationFlow } from "./notifications";
+export { moduleEmailTemplates } from "../../src/core/notifications";
 export { fakeMail } from "./fakeMail";
 export { startFakeResend } from "./fakeResend";
 export { startFakeMailRelay } from "./fakeMailRelay";
@@ -241,10 +242,9 @@ export {
 export { hostileText, storedTextSnapshot } from "./hostileText";
 export { storedTextProbe, type StoredTextProbe } from "./storedTextProbe";
 export { seedPagingBoundary } from "./pagingBoundary";
-export { createBeforeCommitBus, transactor } from "../../src/core/db";
+export { connectDatabase, createBeforeCommitBus, transactor } from "../../src/core/db";
 export { createEventBus } from "../../src/core/events";
 export { createLogger } from "../../src/core/logger";
-export { connectDatabase } from "../../src/core/db";
 export { startServer, type RunningServer } from "../../src/core/server";
 export { assembleProfiles } from "../../src/core/security";
 export {

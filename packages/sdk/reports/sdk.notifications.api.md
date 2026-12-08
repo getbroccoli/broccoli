@@ -20,6 +20,53 @@ export interface Notice {
 }
 
 // @public
+export type NotificationEmailBlock = {
+    type: "heading";
+    text: string;
+} | {
+    type: "paragraph";
+    text: string;
+} | {
+    type: "note";
+    text: string;
+    author: string;
+};
+
+// @public
+export interface NotificationEmailContent {
+    action: {
+        label: string;
+        path: string;
+        hint: string;
+    } | null;
+    // (undocumented)
+    blocks: readonly NotificationEmailBlock[];
+    reason: string;
+    subject: string;
+}
+
+// @public
+export interface NotificationEmailContext {
+    // (undocumented)
+    companyName: string;
+    linkOrigin: string;
+    // (undocumented)
+    recipientEmail: string;
+}
+
+// @public
+export interface NotificationEmailTemplate<Values> {
+    // (undocumented)
+    readValues(recipient: SecurityContext, recordId: string): Promise<{
+        values: Values;
+        senderName: string | null;
+    } | null>;
+    recordType: string;
+    // (undocumented)
+    render(values: Values & NotificationEmailContext): NotificationEmailContent;
+}
+
+// @public
 export interface Notifications {
     trusted(tx: Tx): TrustedNotifications;
 }

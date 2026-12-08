@@ -2,14 +2,20 @@ import { todayInLondon } from "@broccoli/sdk/dates";
 import { sql } from "@broccoli/sdk/db";
 import { seedItem } from "@broccoli/module-example/testing";
 import {
-  type Browser,
+  answer,
   databaseFor,
   expect,
   exampleTest,
+  notificationJobs,
   openItems,
+  readItem,
+  readRun,
+  reassign,
+  reviewForSam,
+  reviewTask,
   signInEmployee,
-  submitScreenRunResult,
-  type TestEnv,
+  taskPage,
+  taskStatus,
 } from "#test/support";
 
 exampleTest(
@@ -89,9 +95,9 @@ exampleTest(
 );
 
 exampleTest(
-  "reporting a problem finishes the review with the item still planned",
+  "reporting a problem finishes the review with the item still planned and emails the coordinator",
   async ({ env }) => {
-    const { sam, itemId, taskId, runId, owner } = await reviewForSam(env);
+    const { orm, sam, cory, itemId, taskId, runId, owner } = await reviewForSam(env);
     expect(await answer(sam.browser, taskId, "problem")).toMatchObject({
       task: { status: "DONE" },
       error: null,
@@ -100,15 +106,32 @@ exampleTest(
       data: {
         manualProcessRun: {
           status: "FINISHED",
-          visits: [{ visit: 1, stepKey: "review", result: "problem" }],
+          visits: [
+            { visit: 1, stepKey: "review", result: "problem" },
+            { visit: 2, stepKey: "email_coordinator", result: null },
+          ],
         },
       },
     });
     expect(await readItem(sam.browser, itemId)).toMatchObject({
       data: { recordsByIds: [{ valuesJson: { status: "planned" } }] },
     });
+    expect(await notificationJobs(orm, runId)).toEqual([
+      {
+        key: `${runId}:email_coordinator`,
+        emailTemplateKey: "acme.example.item_problem",
+        recipient: { employeeId: cory },
+        record: { recordType: "acme.example.Item", recordId: itemId },
+      },
+    ]);
   },
 );
+
+exampleTest("finishing the review emails nobody", async ({ env }) => {
+  const { orm, sam, taskId, runId } = await reviewForSam(env);
+  expect(await answer(sam.browser, taskId, "finished")).toMatchObject({ error: null });
+  expect(await notificationJobs(orm, runId)).toEqual([]);
+});
 
 exampleTest("another employee cannot open or answer Sam's review", async ({ env }) => {
   const { sam, taskId } = await reviewForSam(env);
@@ -220,95 +243,3 @@ exampleTest(
     });
   },
 );
-
-async function reviewForSam(env: TestEnv) {
-  const owner = await env.signInAsOwner();
-  const ana = await signInEmployee(env, "Ana", ["acme.example.COORDINATOR"]);
-  const sam = await signInEmployee(env, "Sam");
-  const orm = databaseFor(env);
-  const itemId = await seedItem(orm, {
-    reference: "I-1",
-    date: todayInLondon(),
-    assigneeId: ana.id,
-  });
-  await reassign(ana.browser, itemId, sam.id);
-  const taskId = await reviewTask(sam.browser);
-  const { rows } = await orm.execute<{ run_id: string }>(
-    sql`select run_id from process_run_visits where task_id = ${taskId}`,
-  );
-  expect(rows).toHaveLength(1);
-  return { owner, ana, sam, orm, itemId, taskId, runId: rows[0]!.run_id };
-}
-
-async function reassign(browser: Browser, itemId: string, assignee: string | null) {
-  const screenRunId = await openItems(browser);
-  expect(
-    await submitScreenRunResult(browser, {
-      screenRunId,
-      visit: 1,
-      result: "open",
-      stateJson: { selected: { itemId } },
-    }),
-  ).toMatchObject({ error: null });
-  expect(
-    await submitScreenRunResult(browser, {
-      screenRunId,
-      visit: 2,
-      result: "reassign",
-      stateJson: {},
-    }),
-  ).toMatchObject({ error: null });
-  expect(
-    await submitScreenRunResult(browser, {
-      screenRunId,
-      visit: 3,
-      result: "save",
-      stateJson: { form: { assignee } },
-    }),
-  ).toMatchObject({ screenRun: { page: { stepKey: "board" } }, error: null });
-}
-
-async function reviewTask(browser: Browser) {
-  const response = await browser.graphql(`{ myTasks { needsYou { id type title status } } }`);
-  const body = (await response.json()) as {
-    data: { myTasks: { needsYou: { id: string; type: string; title: string; status: string }[] } };
-  };
-  expect(body).not.toHaveProperty("errors");
-  const tasks = body.data.myTasks.needsYou.filter((task) => task.type === "PROCESS_PAGE_TO_DO");
-  expect(tasks).toMatchObject([{ title: "Review item", status: "TO_DO" }]);
-  return tasks[0]!.id;
-}
-
-async function answer(browser: Browser, taskId: string, result: string) {
-  const response = await browser.graphql(
-    `mutation($input:TaskPageResultInput!) {
-    processes { submitTaskPageResult(input:$input) { task {id status} nextTaskId error { __typename ... on Error {message} } } }
-  }`,
-    { input: { taskId, visit: 1, result, stateJson: {} } },
-  );
-  const body = (await response.json()) as {
-    data: { processes: { submitTaskPageResult: unknown } };
-  };
-  expect(body).not.toHaveProperty("errors");
-  return body.data.processes.submitTaskPageResult;
-}
-
-async function taskStatus(browser: Browser, id: string) {
-  return (await browser.graphql(`query($id:ID!){ task(id:$id){status} }`, { id })).json();
-}
-
-async function readItem(browser: Browser, item: string) {
-  return (
-    await browser.graphql(
-      `query($item:ID!){
-    recordsByIds(recordType:"acme.example.Item",ids:[$item],fields:["status"]){valuesJson}
-    recordHistory(recordType:"acme.example.Item",recordId:$item,first:1){
-      edges{node{author{email kind} cause{kind ref} changes{field oldValue newValue}}}
-    }
-  }`,
-      { item },
-    )
-  ).json();
-}
-const taskPage = `query($taskId:ID!){taskPage(taskId:$taskId){taskId process{id layout} page{visit stepKey title specJson stateJson}}}`;
-const readRun = `query($id:ID!){manualProcessRun(id:$id){id status visits{visit stepKey result}}}`;

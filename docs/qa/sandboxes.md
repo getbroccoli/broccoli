@@ -39,7 +39,7 @@ A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a
 
 A second test-only script, `packages/server/test/stockImage/readSandbox.mjs`, prints a run's captured mail or logs as JSON, read as the owner through the agent connection that started the run, and `ticket` prints a one-time link for one of the sandbox's users. Run it like `startSandbox.mjs`, with the same `SELF_HOSTED_PUBLIC_URL`, mounted as `/app/server/readSandbox.mjs`. Never keep a printed ticket in evidence.
 
-- [ ] Find Priya Shah's sandbox user id read-only: the run's sandbox id is `select sandbox_id from sandbox_runs where id = '<run id>'` in live's `postgres`, and its database is `sbx_` and that id without dashes, so `docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -d sbx_<id> -c "select id from \"user\" where name = 'Priya Shah'"`. `postgres` is that server's admin role: use it only on this disposable QA stack, and only to read. Then `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
+- [ ] Find Priya Shah's sandbox user id read-only: the run's sandbox id is `select sandbox_id from sandbox_runs where id = '<run id>'` in live's `postgres`, and its database is `sbx_` and that id without dashes, so `docker compose -p sandbox-qa exec postgres-sandbox psql -U postgres -d sbx_<id> -c "select id from \"user\" where name = 'Priya Shah'"`. `postgres` is that server's admin role: use it only on this disposable QA stack. Then `… node readSandbox.mjs ticket <run id> <user id>` prints a link that signs in as Priya in a second browser session.
 - [ ] As Priya, request a day off in Time off; as Oliver, approve it in Tasks.
 - [ ] `… node readSandbox.mjs mail <run id>` lists the email to Oliver and the email to Priya, newest first, as plain text with no HTML.
 - [ ] `… node readSandbox.mjs logs <run id> info` shows a "Notification sent" entry per email, its `messageId` equal to the captured mail's id, and a "Mail captured" entry per email.
@@ -101,6 +101,34 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Review the sandbox build of <name>" on the owner's Today, with the run, release and note; an owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
 - [ ] Another agent connection of the same owner sees none of these sandboxes in `sandbox_status`, and its calls with their ids answer "This sandbox doesn't exist."
+
+## A module's own email
+
+With the setup of [The agent loop](#the-agent-loop): an agent with write access, the example package uploaded, and the run hosts set.
+
+- [ ] `sandbox_start` with `packageIds: ["<example package ID>"]`; wait for `READY`.
+- [ ] The sandbox seeds no example items, Items cannot create one, and no one holds Coordinator. In the sandbox database, as in [Mail and logs](#mail-and-logs), insert an item assigned to and coordinated by Ben Foster, and give Ben Foster the Coordinator profile:
+
+  ```sql
+  insert into example_items (reference, date, status, assignee_id, coordinator_id)
+  select 'I-1', current_date, 'planned', id, id from employees where email = 'ben.foster@example.com';
+  insert into user_permission_profiles (user_id, profile)
+  select id, 'acme.example.COORDINATOR' from "user" where email = 'ben.foster@example.com'
+  returning user_id;
+  ```
+
+- [ ] Sign in as Ben with a `readSandbox.mjs ticket` link, using the user id the grant returned; open `/items/I-1`, press Reassign and give it to Samuel Adeyemi. That starts `review-item`; sign in as Samuel with a second ticket and open the review task.
+- [ ] Desktop: press Problem. The task closes as today.
+- [ ] `… node readSandbox.mjs mail <run id>` lists one new message to Ben:
+  - template `acme.example.item_problem`;
+  - subject "Samuel Adeyemi reported a problem with I-1";
+  - text with "Open the item" and the root-relative `/items/I-1`;
+  - "Sent to … because you coordinate this item."
+- [ ] `… node readSandbox.mjs logs <run id> info` shows "Notification sent" with `emailTemplateKey` `acme.example.item_problem`.
+- [ ] As Ben, open `/items/I-1` on the run's host: the item page opens.
+- [ ] 390 px: repeat with a second item (assignee and coordinator Ben, then reassigned to Samuel): one more message, and the review page and its buttons fit without horizontal scrolling.
+- [ ] Press Finished on a third such item: no new message.
+- [ ] Set an item's reference to `<img src=x onerror=alert(1)>` and press Problem on its review: the captured subject and text show it literally, and the path has it encoded.
 
 ## Agent sign-in, API, logs and mail
 

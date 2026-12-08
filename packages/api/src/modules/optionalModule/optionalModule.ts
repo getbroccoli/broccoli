@@ -13,6 +13,7 @@ import type {
   ModuleOptionsReader,
   PageActionRegistration,
 } from "@broccoli/sdk/module";
+import type { NotificationEmailTemplate } from "@broccoli/sdk/notifications";
 import type {
   ProcessDeclaration,
   TriggeringEventRegistration,
@@ -71,6 +72,9 @@ export interface OptionalModuleContribution extends ModuleManifest {
   appPages?: readonly AppPageDeclaration[];
   /** The actions its app pages' buttons call, by name, each starting with its module id. */
   pageActions?: Readonly<Record<string, PageActionRegistration<unknown>>>;
+  /** The emails its notify steps may send, by key, each starting with its module id. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each key has its own values.
+  emailTemplates?: Readonly<Record<string, NotificationEmailTemplate<any>>>;
 }
 
 export interface ModuleParts {

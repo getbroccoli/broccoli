@@ -2,6 +2,7 @@ import type { CalendarDate } from "@broccoli/sdk/dates";
 import type { Orm } from "@broccoli/sdk/db";
 import type { JobQueue, Jobs } from "@broccoli/sdk/jobs";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
 
 import { createLogger } from "../../src/core/logger";
 import { createNotifications } from "../../src/core/notifications";
@@ -43,7 +44,7 @@ export function notificationFlow(
   };
   const logger = createLogger("silent");
   const mailChoice = mailSettings(orm, { ...settings, mail });
-  const people = createNotificationPeopleAdapter({ orm });
+  const people = createNotificationPeopleAdapter({ orm, profiles: PERMISSION_PROFILES });
   const notifications = createNotifications({
     jobs,
     logger,

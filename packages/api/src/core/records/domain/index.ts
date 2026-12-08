@@ -1,4 +1,5 @@
 export { checkRecordPorts } from "./checkRecordPorts";
+export { readableAmong } from "./readableAmong";
 export { permissionObjectOf, registrationOf } from "./registrationOf";
 export {
   RECORD_ATTACHMENT_LINK_PATH,
