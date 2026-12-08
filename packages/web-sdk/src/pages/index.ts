@@ -3,6 +3,7 @@ export { PAGE_ACTIONS, PAGE_CATALOG, PAGE_CATALOG_VERSION } from "./pageCatalog"
 export { parsePageSpec } from "./parsePageSpec";
 export { inputStateOf, longestInputStateOf, pageInputsOf, stateValueAt } from "./pageState";
 export { MAX_INPUT_LENGTHS } from "./inputForm";
+export { MAX_MARKDOWN_LENGTH } from "./markdownLength";
 export { portFilterOf } from "./portFilterOf";
 
 // Public types.

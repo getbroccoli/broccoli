@@ -144,6 +144,7 @@ const READS_NOTHING: { [Component in PageComponent]: (props: PagePropsOf<Compone
     RecordDetail: () => false,
     Field: () => false,
     Status: () => false,
+    Markdown: () => false,
     TaskList: () => false,
   };
 

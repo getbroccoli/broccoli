@@ -176,6 +176,18 @@ it.for([
   );
 });
 
+it.for(["sortable", "filterable"] as const)("refuses a %s Markdown field", (flag) => {
+  const module = fleet({
+    [job]: jobWith({ name: "notes", label: "Notes", kind: "markdown", [flag]: true }),
+  });
+
+  expect(() => checkRecordPorts([module])).toThrow(
+    new Error(
+      `Module acme.fleet: record type acme.fleet.Job field notes is ${flag}, which a Markdown field cannot be.`,
+    ),
+  );
+});
+
 it("accepts an own-reading port naming its permission object", () => {
   const registration = { ...ownReading, port: { ...jobPort, object: jobObject } };
 

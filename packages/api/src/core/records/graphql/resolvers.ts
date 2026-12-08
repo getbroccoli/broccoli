@@ -297,6 +297,7 @@ const FIELD_KINDS = {
   choice: "CHOICE",
   person: "PERSON",
   link: "LINK",
+  markdown: "MARKDOWN",
 } as const;
 
 /** The GraphQL types that implement `AnyRecord`, as the generated resolver types list them. */
