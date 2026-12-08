@@ -17,7 +17,7 @@ export function migrationPackage(
     id: moduleId,
     version,
     sdk: definition.sdkRange,
-    webSdk: "^0.1.4",
+    webSdk: "^0.1.5",
     dependsOn: [],
     server: "server/index.mjs",
     web: "web/index.js",
