@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { nextMounted } from "./orgChartBatch";
+import { nextMounted } from "./nextMounted";
 
 it("mounts the first batch of shown cards in shown order", () => {
   const shown = ["ada", "ben", "cal", "dan"];

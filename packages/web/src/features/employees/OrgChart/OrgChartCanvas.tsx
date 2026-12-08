@@ -46,8 +46,11 @@ const NODE_TYPES = { orgChartCard: OrgChartCard } satisfies NodeTypes;
 /** Fit shows a team of 16 direct reports at 390 px, where React Flow's 0.5 default minimum is too high. */
 const MIN_ZOOM = 0.05;
 
-/** The opening fit, the return to All and the fit control: room around the cards, at the same minimum zoom. */
+/** The opening fit, the return to All and the fit control: room around the whole layout, at the same minimum zoom. */
 const FIT_VIEW_OPTIONS = { padding: 0.2, minZoom: MIN_ZOOM };
+
+/** Keeps React Flow's own fit off the mounted cards, so only onFitView's whole-layout fit runs. */
+const SKIP_PARTIAL_FIT = { nodes: [] };
 
 /** A focus centres its card at 100%, so the person stays readable on a 390 px screen. */
 const FOCUS_ZOOM = 1;
@@ -153,7 +156,6 @@ export function OrgChartCanvas({
       edges={mountedGraph.edges}
       nodeTypes={NODE_TYPES}
       onInit={(instance) => fitToLayout(instance.fitBounds, positions)}
-      fitViewOptions={FIT_VIEW_OPTIONS}
       minZoom={MIN_ZOOM}
       nodesDraggable={false}
       nodesConnectable={false}
@@ -165,9 +167,8 @@ export function OrgChartCanvas({
       ariaLabelConfig={ariaLabels}
       onFocus={rememberFocusedCard}
     >
-      <ChartViewport focusId={focusId} positions={positions} />
       <Background />
-      <Controls position="bottom-left" showInteractive={false} />
+      <ChartViewport focusId={focusId} positions={positions} />
     </ReactFlow>
   );
 }
@@ -178,8 +179,9 @@ type ViewportProps = {
 };
 
 /**
- * Keeps the viewport in step with the focus: the focused card centred, and the opening fit back
- * on All. Without a focus, an Expand all, Collapse or chip press leaves the viewport alone.
+ * The controls, and the viewport kept in step with the focus: the focused card centred, and the
+ * opening fit back on All. Without a focus, an Expand all, Collapse or chip press leaves the
+ * viewport alone.
  */
 function ChartViewport({ focusId, positions }: ViewportProps) {
   const { setCenter, fitBounds } = useReactFlow();
@@ -199,7 +201,14 @@ function ChartViewport({ focusId, positions }: ViewportProps) {
     hadFocus.current = false;
     fitToLayout(fitBounds, positions);
   }, [focusId, positions, setCenter, fitBounds]);
-  return null;
+  return (
+    <Controls
+      position="bottom-left"
+      showInteractive={false}
+      fitViewOptions={SKIP_PARTIAL_FIT}
+      onFitView={() => fitToLayout(fitBounds, positions)}
+    />
+  );
 }
 
 /** Fits the viewport to the whole layout, since a batch shows only part of the cards. */

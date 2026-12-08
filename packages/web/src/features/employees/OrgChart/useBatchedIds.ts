@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { nextMounted } from "./orgChartBatch";
+import { nextMounted } from "./nextMounted";
 
 /** Cards mounted per animation frame: 20, because on a phone 40 cards per frame ran past 200 ms. */
 const BATCH_SIZE = 20;
