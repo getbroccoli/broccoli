@@ -1,6 +1,6 @@
 # QA: manual processes
 
-A manual check that a person opens a module's manual process from the app menu or its link and sees its first page in the frame its layout asks for, that opening and leaving it stores nothing, and that saving a reassigned item stores the run and changes the item with the person as author, using the example module's full-screen Items process on the composed app.
+A manual check that a person opens a module's manual process from the app menu or its link and sees its first page in the frame its layout asks for, that opening and leaving it stores nothing, and that saving a reassigned item stores the run and changes the item with the person as author, using the example module's full-screen Items process on the composed app. The Item page also shows the item's [attachments](record-attachments.md).
 
 ## Setup
 

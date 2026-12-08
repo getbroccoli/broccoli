@@ -1,0 +1,104 @@
+# QA: record attachments
+
+A manual check that on a module record, someone who may change it attaches and deletes a PDF, someone who may only read it opens the PDF, someone who may not read the record gets nothing, and the record's history shows each add and delete. It runs through the example module's Item page. Check at 1440 px, repeat the Item page steps at 390 px, and save evidence for both.
+
+## Setup
+
+1. Follow steps 1 to 3 of [module records](module-records.md#setup) on a fresh stack: hold setup, explore the demo data, create the owner, load the example package, and seed the items. Use today's London date for I-1, Samuel Adeyemi's item, and I-2, Ben Foster's, as [manual processes](manual-processes.md#setup) step 2 does.
+2. Give Ana Coordinator as in [module records](module-records.md#module-profiles): add her as an employee, invite her, accept the invitation in a private window, and tick Coordinator in her Permissions. Use her session for the checks below.
+3. Invite Samuel Adeyemi and Ben Foster from People and accept each invitation in a window of its own, as [invites](invites.md) does, so the Samuel and Ben checks run as each person.
+4. Create the sample files in an empty folder, as [sample files](#sample-files) shows.
+
+## Sample files
+
+```sh
+# plan.pdf: a small one-page PDF.
+python3 - <<'PY'
+from pathlib import Path
+
+stream = b"BT /F1 18 Tf 20 100 Td (Attachment test) Tj ET"
+objects = [
+    b"<< /Type /Catalog /Pages 2 0 R >>",
+    b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+    b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+]
+out = bytearray(b"%PDF-1.4\n")
+offsets = []
+for number, body in enumerate(objects, 1):
+    offsets.append(len(out))
+    out += f"{number} 0 obj\n".encode() + body + b"\nendobj\n"
+xref = len(out)
+out += b"xref\n0 " + str(len(objects) + 1).encode() + b"\n0000000000 65535 f \n"
+for offset in offsets:
+    out += f"{offset:010d} 00000 n \n".encode()
+out += b"trailer\n<< /Size " + str(len(objects) + 1).encode() + b" /Root 1 0 R >>\nstartxref\n" + str(xref).encode() + b"\n%%EOF\n"
+Path("plan.pdf").write_bytes(out)
+PY
+
+# diagram.png: a 1x1 PNG.
+printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lZc9WQAAAABJRU5ErkJggg==' | base64 -d > diagram.png
+
+# large.pdf: 12 MB, over the 10 MB limit.
+head -c 12582912 /dev/zero > large.pdf
+
+# diagram.svg: a type the list refuses.
+printf '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>\n' > diagram.svg
+
+# scan.pdf: a PNG with a PDF name.
+cp diagram.png scan.pdf
+```
+
+## As Ana, a coordinator
+
+- [ ] Items lists I-1 and I-2. Picking I-1 opens the Item page, whose Attachments section below the item's details shows "No attachments yet" and **Add file**.
+- [ ] **Add file**, choose `plan.pdf`: it appears with its name, its size, and "Added by her email address on today".
+- [ ] `recordHistory(recordType: "acme.example.Item", recordId: "<I-1 id>")` has one new line: operation `UPDATED`, cause `EDITED_DIRECTLY`, change `attachments` from null to `plan.pdf`, author Ana.
+- [ ] **Add file**, choose `large.pdf`: the toast reads "This file is larger than 10 MB."; the list still shows only `plan.pdf`.
+- [ ] **Add file**, choose `diagram.svg`: the toast reads "This file type is not accepted."; nothing is added.
+- [ ] **Add file**, choose `scan.pdf`: the toast reads "The file content does not match its type."; nothing is added.
+
+## As Samuel, who may read I-1
+
+- [ ] Items → I-1 → its Item page lists `plan.pdf` with its size, and no **Add file** or **Delete**.
+- [ ] Clicking `plan.pdf` downloads it, and opening the downloaded file shows the PDF.
+- [ ] In devtools, the download response's headers are `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="plan.pdf"`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and `Cross-Origin-Resource-Policy: same-origin`.
+- [ ] The downloaded file is byte for byte `plan.pdf`: `shasum -a 256` prints the same digest for both.
+- [ ] Copy the download URL for step 4.
+
+## As Ben, who may not read I-1
+
+- [ ] Items lists his I-2 and never I-1.
+- [ ] Opening the copied download URL answers 404, with the same body as an unknown attachment id in the same path.
+- [ ] From the browser's GraphQL console request, `recordAttachments(recordType: "acme.example.Item", recordId: "<I-1 id>")` is refused as a top-level `FORBIDDEN` with "You cannot read these attachments."
+- [ ] Picking I-2 shows his Item page's Attachments section with "No attachments yet" and no **Add file** or **Delete**.
+
+## Deleting, as Ana
+
+- [ ] On I-1's Item page, **Delete** `plan.pdf`, confirm **Delete** in the dialog: the file leaves the list and the section says "No attachments yet".
+- [ ] Samuel's copied URL now answers 404.
+- [ ] `recordHistory` for I-1 has one more line: `attachments` from `plan.pdf` to null, author Ana.
+
+## The agent attaches a file, as Ana
+
+- [ ] Connect an agent with write access as Ana, as [connect your agent](connect-your-agent.md) does.
+- [ ] `example_attach_file` for I-1 and `plan.pdf` answers `uploadUrl`, `expiresAt` and a `command`; the command does not contain the ticket.
+- [ ] Run the command from the folder that holds `plan.pdf`: it answers with the attachment.
+- [ ] Back and picking I-1 again shows `plan.pdf`; `recordHistory` for I-1 names the connected agent as the change author on the add line.
+- [ ] Running the command again answers 401 "This upload link has expired or was already used.", and no second file appears.
+
+## Acting as Samuel
+
+- [ ] As the owner, act as Samuel from People, as [acting as](act-as.md) does. Items → I-1 shows `plan.pdf`, with no **Add file**; stop acting.
+
+## At 390 px
+
+- [ ] The Attachments list wraps without overflow, and a long name truncates with its full name readable.
+- [ ] **Add file** opens the phone's file picker; cancelling changes nothing.
+- [ ] **Delete** opens a dialog that fits the screen, its buttons are reachable by touch, and **Keep file** cancels.
+- [ ] Adding `diagram.svg` shows its refusal as a toast.
+
+## Afterwards
+
+- [ ] The API log has "Record attachment added", "Record attachment added by upload link" and "Record attachment deleted" with attachment, record type and record id, and no file name, download URL or ticket.

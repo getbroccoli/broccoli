@@ -95,6 +95,10 @@ A write checks its write grant, and its result shows the record only when the ca
 
 **Fixed rules**, applied in the same checks: the owner's profile never changes, and the owner's employee is never deleted. The second is about the `employee` object only: the owner's other records can be deleted.
 
+## Attachments
+
+A record's attachments add no grant, profile or operation. Listing them and opening a file need read on the record, by the same rule as its history; adding and deleting need update on the record. A grant that limits update to some fields still reaches attachments, because an attachment is not a field. Someone who may not read the record gets nothing, not even whether a file exists. A type with no editable field can never report update, so nobody adds or deletes its files.
+
 ## Acting as
 
 A signed-in user acts as another employee in their browser session (`POST /api/auth/act-as`, `ActingAsService`): every request then runs with that employee's live profiles, records and tasks, and `ctx.actor` holds the signed-in user. Whom they may act as is one rule, for the profile's menu, the start and every request while acting:
