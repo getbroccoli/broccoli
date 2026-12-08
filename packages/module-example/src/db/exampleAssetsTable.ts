@@ -1,5 +1,8 @@
 import { pgTable, sql, text, uniqueIndex, uuid } from "@broccoli/sdk/db";
 
+/** The unique index on asset names, which a taken name fails on. */
+export const ASSET_NAME_INDEX = "example_assets_name_idx";
+
 export const exampleAssets = pgTable(
   "example_assets",
   {
@@ -8,5 +11,5 @@ export const exampleAssets = pgTable(
       .default(sql`uuidv7()`),
     name: text("name").notNull(),
   },
-  (table) => [uniqueIndex("example_assets_name_idx").on(table.name)],
+  (table) => [uniqueIndex(ASSET_NAME_INDEX).on(table.name)],
 );

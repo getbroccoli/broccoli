@@ -1,0 +1,50 @@
+import { z } from "zod";
+import { ApplicationError } from "@broccoli/sdk";
+import { isUniqueViolation } from "@broccoli/sdk/db";
+import type { PageActionRegistration } from "@broccoli/sdk/module";
+import type { RecordAction, SecurityContext } from "@broccoli/sdk/security";
+
+import { ASSET_NAME_INDEX, type Asset, assetRepository } from "../db";
+
+const ASSET = "acme.example.asset";
+
+const assetName = z.string().trim().min(1).max(100);
+
+/** The page actions of the asset pages: add an asset and rename one, each as the person who pressed the button. */
+export const assetActions = {
+  "acme.example.addAsset": {
+    params: z.strictObject({ name: assetName }),
+    run: async (ctx, tx, { name }) => {
+      await requireAssetRight(ctx, "create");
+      const asset = await savingName(() => assetRepository(tx).insert(name));
+      return { name: asset.name };
+    },
+  } satisfies PageActionRegistration<{ name: string }>,
+  "acme.example.renameAsset": {
+    params: z.strictObject({ assetId: z.uuid(), name: assetName }),
+    run: async (ctx, tx, { assetId, name }) => {
+      await requireAssetRight(ctx, "update");
+      const asset = await savingName(() => assetRepository(tx).rename(assetId, name));
+      if (!asset) throw new ApplicationError("NOT_FOUND", "There is no such asset.");
+      return { name: asset.name };
+    },
+  } satisfies PageActionRegistration<{ assetId: string; name: string }>,
+};
+
+/** Assets are about nobody, so any scope of the right reaches them all. */
+async function requireAssetRight(ctx: SecurityContext, action: RecordAction): Promise<void> {
+  if ((await ctx.recordScope(ASSET, action)) === "none") {
+    throw new ApplicationError("FORBIDDEN", "You can't change assets.");
+  }
+}
+
+async function savingName<Saved extends Asset | null>(save: () => Promise<Saved>): Promise<Saved> {
+  try {
+    return await save();
+  } catch (error) {
+    if (isUniqueViolation(error, ASSET_NAME_INDEX)) {
+      throw new ApplicationError("CONFLICT", "An asset with this name already exists.");
+    }
+    throw error;
+  }
+}

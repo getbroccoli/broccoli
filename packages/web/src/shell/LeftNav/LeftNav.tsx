@@ -6,6 +6,7 @@ import { useViewer } from "@broccoli/web-sdk/people";
 import { cn } from "@broccoli/web-sdk/ui";
 
 import {
+  AppMenuDocument,
   LeftNavAgentConnectionDocument,
   ManualProcessesDocument,
   ModuleOptionsSettingsDocument,
@@ -69,6 +70,7 @@ export function LeftNav({ agentActivity }: Props) {
     { to: "/people", label: t("nav.people"), icon: Users },
     ...appMenuItems.useParts().flat(),
     ...useManualProcessItems(),
+    ...useAppPageItems(),
     {
       to: "/agent",
       label: t("nav.yourAgent"),
@@ -167,6 +169,18 @@ function useModuleOptionsItems(inSettings: boolean): NavItem[] {
 }
 
 /** The menu entries of the manual processes the build's modules declare, by position. */
+/** One entry per app page with a menu entry, of the modules that run, in menu order. */
+function useAppPageItems(): NavItem[] {
+  const entries = useQuery(AppMenuDocument, { fetchPolicy: "cache-first" }).data?.appMenu;
+  return (entries ?? []).map(({ id, path, label }) => ({
+    id,
+    to: "/$",
+    params: { _splat: path.slice(1) },
+    label,
+    icon: AppWindow,
+  }));
+}
+
 function useManualProcessItems(): NavItem[] {
   const processes = useQuery(ManualProcessesDocument, { fetchPolicy: "cache-first" }).data
     ?.manualProcesses;

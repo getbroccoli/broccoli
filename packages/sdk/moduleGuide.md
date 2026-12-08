@@ -61,6 +61,7 @@ What `create` may return; each key is optional except `name`:
 - `recordTypes`: its record types, from `@broccoli/sdk/records`.
 - `exports`: the handles it gives the modules that depend on it.
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
+- `appPages` and `pageActions`: pages in the main layout and the actions their buttons call, from `@broccoli/sdk/module`; see "Pages in the main layout".
 - `parts`: its parts of other modules: `setup`, `demo`, `reset`, `termsPart` (from `@broccoli/sdk/employees`) and `agentTools` (from `@broccoli/sdk/agents`).
 
 The exact types of what `create` returns, unrelated to `broccoli-module.json`, are `ModuleManifest` in `packages/sdk/src/module/moduleManifest.ts`, and `OptionalModuleContribution` and `ModuleParts` in `packages/api/src/modules/optionalModule/optionalModule.ts`. `packages/sdk/package.json` lists every subpath.
@@ -74,6 +75,50 @@ A module declares its options in `create`'s `options`, `ModuleOptionsContributio
 - Admins change every module's options. `changedBy` names the module's own profiles whose holders may change them too, such as `acme.issues.MANAGER`.
 - `refuseChange(tx, { previous, next })` returns a short reason to refuse, shown to the person as written, or null. It runs in the change's transaction after Broccoli locks the options, so a check of the module's own rows holds.
 - `create` receives `options`, the module's own reader; type it from the declaration, `ModuleOptionsReader<typeof DECLARED>`, with `DECLARED` written `as const satisfies ModuleOptionDeclarations`. Call `options.read(tx)` when the value is used, never in `create`, and before locking the module's own rows: the read holds the options until the transaction ends, so a change waits for it and then sees what it wrote.
+
+## Pages in the main layout
+
+An app page is a page spec with its own address, shown in the main layout, with an optional menu entry and no process. `create` returns them as `appPages`, `AppPageDeclaration` in `packages/sdk/src/module/appPages.ts`; Broccoli checks them at start and refuses to start on a bad one. The Example module's `packages/module-example/src/app/assetPages.ts` is a whole set.
+
+```json
+{
+  "path": "/assets/:asset",
+  "frame": "app",
+  "params": { "asset": { "recordType": "acme.example.Asset", "field": "name" } },
+  "catalog": "^0.1.5",
+  "spec": {
+    "root": "page",
+    "elements": {
+      "page": {
+        "type": "Page",
+        "props": { "title": { "$state": "/route/asset/title" }, "subtitle": "Asset" },
+        "slots": { "side": ["details"] },
+        "children": ["items"]
+      }
+    }
+  }
+}
+```
+
+- `path`: 1 to 5 segments after `/`, each static (lowercase letters, digits and dashes) or a param `:name`; the first static, no trailing slash, unique in the installation. A static segment beats a param at the same place, so `/assets/new` wins over `/assets/:asset`. Core's addresses always win over a module's.
+- `frame`: `"app"`, the main layout with its menu.
+- `menu`: `{ label, position }`, only on a page without params; entries show after the manual processes, by position, then path.
+- `params`: a `:name` that addresses a record names its `recordType`, and `field` when the address holds that field's value, a filterable text field, rather than the record's id. The page reads the record as the viewer: none, one they can't read, or two with that value, and the page is not found.
+- State: `/me`, the viewer's employee id, and `/route/<name>`: a plain param's text, or a record param's `{ "id", "title" }`. A page reads them and never writes them.
+- Slots: `Page` takes `actions`, Buttons right of the title, and `side`, a side column beside the children on wide screens and above them on narrow ones.
+- `Button.requires` with `{ "recordType", "access": "create" }` shows the button only to a viewer who may add a record of that type.
+- `RecordList.selectionField` writes the picked row's field, such as its name, rather than its id, to `selection`, to build an address.
+
+Buttons and rows run two actions, besides the state actions:
+
+- `navigate`, `{ "page": "/assets/:asset", "params": { "asset": { "$state": "/selected/asset" } } }`: opens another app page of the same module, each param encoded into the address. A missing or empty param does nothing.
+- `call`, `{ "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } }, "then": { "navigate": { "page": "/assets/:asset", "params": { "asset": { "$result": "name" } } } } }`: runs a page action with the values; `then.navigate` opens a page after it succeeds, `{ "$result": key }` reading the action's result. Without `then`, the page reads again and says "Saved.".
+
+A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageActionRegistration`: a zod `params` schema the values must match, and `run(ctx, tx, params)`.
+
+- `ctx` is the person who pressed the button, or the agent that called it: check their rights in `run`, as any use case does, such as with `ctx.recordScope(object, action)`. Any signed-in caller may call it by name, not only from its page, and an agent needs write scope.
+- `run` writes in `tx` only, one transaction, with no outside calls. Throwing rolls it back. An `ApplicationError` with code `NOT_FOUND`, `CONFLICT` or `INVALID_INPUT` shows its message on the page; `FORBIDDEN` shows too.
+- It returns nothing or a flat object of at most 20 keys, each a text of at most 200 characters, a number, a boolean or null; anything else rolls the call back.
 
 ## The web entry
 

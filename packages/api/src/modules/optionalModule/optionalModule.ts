@@ -6,10 +6,12 @@ import type { Tx } from "@broccoli/sdk/db";
 import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
 import type { PerRequest } from "@broccoli/sdk/graphql";
 import type {
+  AppPageDeclaration,
   ModuleDefinition,
   ModuleDependencies,
   ModuleManifest,
   ModuleOptionsReader,
+  PageActionRegistration,
 } from "@broccoli/sdk/module";
 import type {
   ProcessDeclaration,
@@ -65,6 +67,10 @@ export interface OptionalModuleContribution extends ModuleManifest {
   processActions?: ProcessActionRegistrations;
   /** Its events that may start a process, by type. */
   triggeringEvents?: Readonly<Record<string, TriggeringEventRegistration>>;
+  /** The pages it shows in the main layout at their own addresses. */
+  appPages?: readonly AppPageDeclaration[];
+  /** The actions its app pages' buttons call, by name, each starting with its module id. */
+  pageActions?: Readonly<Record<string, PageActionRegistration<unknown>>>;
 }
 
 export interface ModuleParts {

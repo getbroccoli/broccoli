@@ -42,8 +42,13 @@ function manualTriggerProblem(trigger: ManualTrigger): string | null {
     return `has layout ${trigger.layout}, which is not ${Object.keys(LAYOUTS).join(" or ")}`;
   }
   // Its menu label is the stored process's name, which a run's first save needs.
-  if (trigger.menu && trigger.menu.label.trim() === "") return "has a blank menu label";
-  const position = trigger.menu?.position;
+  return menuProblem(trigger.menu);
+}
+
+/** Why a menu entry cannot show: a blank label, or a position that is not a 32-bit whole number. */
+export function menuProblem(menu: { label: string; position?: number } | undefined): string | null {
+  if (menu && menu.label.trim() === "") return "has a blank menu label";
+  const position = menu?.position;
   if (position !== undefined && !isMenuPosition(position)) {
     return `has menu position ${position}, which is not a whole number from ${MIN_POSITION} to ${MAX_POSITION}`;
   }

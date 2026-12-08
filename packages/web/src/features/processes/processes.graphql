@@ -65,6 +65,7 @@ query RecordListType {
   recordTypes {
     recordType
     labelPlural
+    canCreate
     fields {
       name
       label

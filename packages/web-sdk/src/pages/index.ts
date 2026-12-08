@@ -9,6 +9,7 @@ export { portFilterOf } from "./portFilterOf";
 export type {
   PageActionName,
   PageComponent,
+  PageKind,
   PagePropsOf,
   RecordListFilter,
   InputFormProps,

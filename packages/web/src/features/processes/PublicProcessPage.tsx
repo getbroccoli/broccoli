@@ -78,7 +78,7 @@ export function PublicProcessPage({ moduleId, processKey, start }: Props) {
         spec={page.spec}
         state={page.state}
         focusHeading={page.visit > 1}
-        onResult={giveResult}
+        actions={{ kind: "process", onResult: giveResult }}
         ids={{ moduleId, processKey, stepKey: page.stepKey }}
       />
       <input

@@ -5,11 +5,11 @@ import { t } from "@/i18n";
 
 import { PageSpecRefusal } from "./pageSpecRefusal";
 
-/** Which page this is, for the log when it fails. */
+/** Which page this is, for the log when it fails: an app page names only its module. */
 export interface PageIds {
   moduleId: string;
-  processKey: string;
-  stepKey: string;
+  processKey?: string;
+  stepKey?: string;
 }
 
 type Props = { ids: PageIds; children: ReactNode };

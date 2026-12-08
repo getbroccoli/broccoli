@@ -2,12 +2,31 @@ import type { ComponentRenderProps } from "@json-render/react";
 
 import { PageHeader } from "@/shell";
 
-/** A page's frame: its title as the page heading, then its children. */
-export function PagePart({ element, children }: ComponentRenderProps<{ title: string }>) {
+type Props = { title: string; subtitle?: string };
+
+/**
+ * A page's frame: its title and subtitle as the page heading with the `actions` slot beside them,
+ * then its children. With a `side` slot, the children form the main column and the slot a side
+ * column from wide screens up; on narrow ones the side column comes first, in reading order too.
+ */
+export function PagePart({ element, children, slots }: ComponentRenderProps<Props>) {
+  const { title, subtitle } = element.props;
+  const side = slots?.side;
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader title={element.props.title} />
-      {children}
+    <div className="flex flex-col">
+      <PageHeader title={title} description={subtitle} actions={slots?.actions} />
+      {side ? (
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+          <aside className="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-1">
+            {side}
+          </aside>
+          <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-1">
+            {children}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-6">{children}</div>
+      )}
     </div>
   );
 }

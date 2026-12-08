@@ -110,21 +110,24 @@ function start(
 }
 
 function sendPublicForm(name: string) {
-  const { spec, problem } = parsePageSpec({
-    root: "form",
-    elements: {
-      form: {
-        type: "InputForm",
-        props: {
-          state: { $bindState: "/request" },
-          inputs: [
-            { name: "name", label: "Name", kind: "text", required: true },
-            { name: "note", label: "Note", kind: "text" },
-          ],
+  const { spec, problem } = parsePageSpec(
+    {
+      root: "form",
+      elements: {
+        form: {
+          type: "InputForm",
+          props: {
+            state: { $bindState: "/request" },
+            inputs: [
+              { name: "name", label: "Name", kind: "text", required: true },
+              { name: "note", label: "Note", kind: "text" },
+            ],
+          },
         },
       },
     },
-  });
+    { kind: "process" },
+  );
   assert(spec, problem ?? "Expected a valid form");
   const steps = checkedSteps(
     [

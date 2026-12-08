@@ -5,18 +5,36 @@ import { useEffect, useRef, useState } from "react";
 import { PAGE_REGISTRY } from "./pageRegistry";
 import { PageSpecRefusal } from "./pageSpecRefusal";
 
+/** What a page's actions do, by the kind of page: a step's result, or an app page's calls and moves. */
+export type PageActions =
+  | { kind: "process"; onResult: (result: string, state: unknown, spec: PageSpec) => void }
+  | { kind: "app"; handlers: AppPageHandlers };
+
+/** An app page's `call` and `navigate`, each given its params as the page resolved them. */
+export type AppPageHandlers = Record<
+  "call" | "navigate",
+  (params: Record<string, unknown>) => void
+>;
+
 type Props = {
   spec: unknown;
   state: unknown;
   focusHeading: boolean;
-  onResult: (result: string, state: unknown, spec: PageSpec) => void;
+  actions: PageActions;
 };
 
 /** The page drawn from its spec, read first; a spec the catalog refuses throws a `PageSpecRefusal`. */
-export function CheckedPage({ spec, state, focusHeading, onResult }: Props) {
+export function CheckedPage({ spec, state, focusHeading, actions }: Props) {
   const container = useRef<HTMLDivElement>(null);
   // One store per visit: the page's inputs write to it and its result sends it.
   const [store] = useState(() => createStateStore(isObject(state) ? state : {}));
+  // A refreshed page's state replaces what the server fills, keeping what the page's inputs wrote.
+  const shown = useRef(state);
+  useEffect(() => {
+    if (shown.current === state || !isObject(state)) return;
+    shown.current = state;
+    for (const [key, value] of Object.entries(state)) store.set(`/${key}`, value);
+  }, [state, store]);
   // The control that gave the last page its result is gone: the new page's heading takes focus,
   // unless the person moved focus elsewhere meanwhile.
   useEffect(() => {
@@ -25,18 +43,19 @@ export function CheckedPage({ spec, state, focusHeading, onResult }: Props) {
       container.current?.querySelector("h1")?.focus();
     }
   }, [focusHeading]);
-  const parsed = parsePageSpec(spec);
+  const parsed = parsePageSpec(spec, { kind: actions.kind });
   // The boundary shows and logs it, as it does a component that fails to render.
   if (!parsed.spec) throw new PageSpecRefusal(`The page spec ${parsed.problem}`);
+  const handlers =
+    actions.kind === "process"
+      ? {
+          result: ({ code }: Record<string, unknown>) =>
+            actions.onResult(String(code), store.getSnapshot(), parsed.spec),
+        }
+      : actions.handlers;
   return (
     <div ref={container} className="contents">
-      <JSONUIProvider
-        registry={PAGE_REGISTRY}
-        store={store}
-        handlers={{
-          result: ({ code }) => onResult(String(code), store.getSnapshot(), parsed.spec),
-        }}
-      >
+      <JSONUIProvider registry={PAGE_REGISTRY} store={store} handlers={handlers}>
         <Renderer spec={parsed.spec} registry={PAGE_REGISTRY} />
       </JSONUIProvider>
     </div>

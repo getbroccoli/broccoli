@@ -215,7 +215,7 @@ export function ManualProcessPage({ moduleId, processKey, recordId, runId }: Pro
         spec={page.specJson}
         state={page.stateJson}
         focusHeading={page.visit > 1}
-        onResult={giveResult}
+        actions={{ kind: "process", onResult: giveResult }}
         ids={{ moduleId, processKey, stepKey: page.stepKey }}
       />
     </fieldset>
