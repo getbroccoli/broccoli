@@ -2,7 +2,6 @@ import {
   Background,
   Controls,
   ReactFlow,
-  useNodesInitialized,
   useReactFlow,
   type Edge,
   type NodeTypes,
@@ -111,11 +110,15 @@ type ViewportProps = {
  */
 function ChartViewport({ focusId, shownIds, positions }: ViewportProps) {
   const { setCenter, fitView } = useReactFlow();
-  const nodesInitialized = useNodesInitialized();
   const hadFocus = useRef(false);
+  const fitFrame = useRef<number | null>(null);
   useEffect(() => {
     if (focusId !== null) {
       hadFocus.current = true;
+      if (fitFrame.current !== null) {
+        cancelAnimationFrame(fitFrame.current);
+        fitFrame.current = null;
+      }
       const position = positions.get(focusId);
       if (position) {
         void setCenter(position.x + CARD_WIDTH / 2, position.y + CARD_HEIGHT / 2, {
@@ -125,10 +128,13 @@ function ChartViewport({ focusId, shownIds, positions }: ViewportProps) {
       return;
     }
     // fitView needs the shown cards measured, which happens after the render that shows them.
-    if (!hadFocus.current || !nodesInitialized) return;
+    if (!hadFocus.current) return;
     hadFocus.current = false;
-    void fitView(FIT_VIEW_OPTIONS);
-  }, [focusId, shownIds, positions, nodesInitialized, setCenter, fitView]);
+    fitFrame.current = requestAnimationFrame(() => {
+      fitFrame.current = null;
+      void fitView(FIT_VIEW_OPTIONS);
+    });
+  }, [focusId, shownIds, positions, setCenter, fitView]);
   return null;
 }
 
