@@ -238,6 +238,9 @@ const stockReleaseDatabase = `
         or (s.setdatabase operator(pg_catalog.=) 0 and s.setrole operator(pg_catalog.=) d.datdba)
     )
     and not exists (select 1 from pg_catalog.pg_default_acl)
+    -- Recovery cannot restore large objects inside its transaction, nor run under an event trigger.
+    and not exists (select 1 from pg_catalog.pg_largeobject_metadata)
+    and not exists (select 1 from pg_catalog.pg_event_trigger)
     as supported
   from pg_catalog.pg_database d
   where d.datname operator(pg_catalog.=) pg_catalog.current_database()

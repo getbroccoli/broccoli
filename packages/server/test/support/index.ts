@@ -4,6 +4,7 @@ export {
   claimFreshPackageRun,
   confirmedBuild,
   seedBuildApproval,
+  seedRequestedRelease,
   testLiveImage,
   readyManagedPackageRun,
   createSandboxService,

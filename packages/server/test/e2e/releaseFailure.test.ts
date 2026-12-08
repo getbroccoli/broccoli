@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { acquireJobOwner, MigrationFailed } from "@broccoli/api";
 import { exampleMigrations, exampleModule } from "@broccoli/module-example";
@@ -9,9 +8,9 @@ import {
   expect,
   optionalModules,
   seedBuildApproval,
+  seedRequestedRelease,
   startTestBroccoliServer,
   test,
-  TEST_OWNER,
   testLiveImage,
 } from "#test/support";
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- Type the test's archive I/O against the private stock adapter.
@@ -45,14 +44,7 @@ test("a release whose Example migration fails records which migrations did not a
   databaseUrl,
 }) => {
   const previous = await seedBuildApproval(orm, [], confirmedBuild(1n));
-  const pending = await seedBuildApproval(orm, ["sha256:" + "e".repeat(64)], {
-    releaseId: randomUUID(),
-    phase: "RELEASE_REQUESTED",
-    releaseRequestedBy: TEST_OWNER.userId,
-    releaseRequestedAt: new Date("2026-01-03T00:00:00Z"),
-    baseReleasedBuildId: previous.id,
-    baseBuildDigest: previous.buildDigest,
-  });
+  const pending = await seedRequestedRelease(orm, previous, ["sha256:" + "e".repeat(64)]);
   // A live record the new migration cannot take: its table already exists.
   await orm.execute(sql`create table example_items (id uuid)`);
   const owner = await acquireJobOwner(databaseUrl);

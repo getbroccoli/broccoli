@@ -1,10 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import type { FileHandle } from "node:fs/promises";
+import type { Readable } from "node:stream";
 
 import type { Db } from "pg-boss";
 import { z } from "zod";
 
-import type { FailedReleaseReconciliation, RestoreOutcome } from "../app";
+import type { FailedReleaseReconciliation, RestoreDiagnosis, RestoreResult } from "../app";
 import { backupIdentity, type BackupIdentity, failedMigration, RELEASE_FAILURES } from "../domain";
 import { PG_RESTORE, PSQL } from "./postgresTools";
 import { withVerifiedReleaseBackup } from "./releaseBackups";
@@ -23,20 +24,27 @@ export async function restoreReleaseBackup(
   { env, dataDir, owner }: RestoreInstallation,
   identity: BackupIdentity,
   reconciliation: FailedReleaseReconciliation,
-): Promise<RestoreOutcome> {
+): Promise<RestoreResult> {
   const variables = restoreVariables(backupIdentity.parse(identity), reconciliation);
-  if (!env) return "RESTORE_FAILED";
+  if (!env) return { outcome: "RESTORE_FAILED", diagnosis: { cause: "NO_DIRECT_CONNECTION" } };
   const { rows } = await owner.db.executeSql("select pg_catalog.pg_backend_pid() as pid");
   const { pid } = z.strictObject({ pid: z.number().int().positive() }).parse(rows[0]);
-  const restored = await withVerifiedReleaseBackup(
+  const run = await withVerifiedReleaseBackup(
     dataDir,
     identity,
-    (_backup, archive) =>
-      runRestore(archive, env, { ...variables, writer_pid: String(pid) }, owner.lost),
+    (backup, archive) =>
+      runRestore(
+        { archive, bytes: backup.record.archiveBytes },
+        env,
+        { ...variables, writer_pid: String(pid) },
+        owner.lost,
+      ),
     owner.lost,
   );
-  if (restored === null) return "BACKUP_UNVERIFIED";
-  return restored ? "RESTORED" : "RESTORE_FAILED";
+  if (run === null) return { outcome: "BACKUP_UNVERIFIED" };
+  return run.restored
+    ? { outcome: "RESTORED" }
+    : { outcome: "RESTORE_FAILED", diagnosis: run.diagnosis };
 }
 
 function restoreVariables(identity: BackupIdentity, expected: FailedReleaseReconciliation) {
@@ -65,13 +73,54 @@ function restoreVariables(identity: BackupIdentity, expected: FailedReleaseRecon
 
 /** Pipes the archive's script between the fixed prefix and suffix into one psql transaction. */
 async function runRestore(
-  archive: FileHandle,
+  { archive, bytes }: { archive: FileHandle; bytes: number },
   env: NodeJS.ProcessEnv,
   variables: Record<string, string>,
   lost: AbortSignal,
-): Promise<boolean> {
+): Promise<{ restored: boolean; diagnosis: RestoreDiagnosis }> {
   const deadline = AbortSignal.any([lost, AbortSignal.timeout(RESTORE_TIMEOUT_MS)]);
-  if (deadline.aborted) return false;
+  if (deadline.aborted) return { restored: false, diagnosis: { writerLost: lost.aborted } };
+  const { script, psql } = spawnRestore(env, variables, deadline);
+  const sqlState = lastSqlState(psql.stderr);
+  let failed = false;
+  const fail = () => {
+    failed = true;
+    script.kill("SIGKILL");
+    psql.kill("SIGKILL");
+  };
+  const source = archive.createReadStream({ start: 0, end: bytes - 1, autoClose: false });
+  const streams: NodeJS.EventEmitter[] = [source, script, script.stdout, psql, psql.stdin];
+  for (const stream of streams) stream.on("error", fail);
+  // pg_restore may stop reading before the archive ends; its exit status decides.
+  script.stdin.on("error", () => {});
+  source.pipe(script.stdin);
+  psql.stdin.write(RESTORE_PREFIX + unsetAll(variables));
+  script.stdout.pipe(psql.stdin, { end: false });
+  const scripted = exitOf(script).then((status) => {
+    // Without the suffix the guard row stays, so psql's commit at end of input fails.
+    if (status === 0 && !failed && !deadline.aborted) psql.stdin.end(RECONCILE_FAILED_RELEASE);
+    else fail();
+    return status;
+  });
+  const [psqlExit, pgRestoreExit] = await Promise.all([exitOf(psql), scripted]);
+  source.destroy();
+  return {
+    restored: psqlExit === 0 && !failed && !deadline.aborted,
+    diagnosis: {
+      pgRestoreExit,
+      psqlExit,
+      writerLost: lost.aborted,
+      timedOut: deadline.aborted && !lost.aborted,
+      sqlState: sqlState(),
+    },
+  };
+}
+
+function spawnRestore(
+  env: NodeJS.ProcessEnv,
+  variables: Record<string, string>,
+  deadline: AbortSignal,
+) {
   const killed = { signal: deadline, killSignal: "SIGKILL" as const };
   const script = spawn(PG_RESTORE, ["--file=-"], {
     ...killed,
@@ -81,30 +130,25 @@ async function runRestore(
   const psql = spawn(PSQL, psqlArguments(variables), {
     ...killed,
     env,
-    stdio: ["pipe", "ignore", "ignore"],
+    stdio: ["pipe", "ignore", "pipe"],
   });
-  let failed = false;
-  const fail = () => {
-    failed = true;
-    script.kill("SIGKILL");
-    psql.kill("SIGKILL");
-  };
-  const source = archive.createReadStream({ start: 0, autoClose: false });
-  const streams: NodeJS.EventEmitter[] = [source, script, script.stdout, psql, psql.stdin];
-  for (const stream of streams) stream.on("error", fail);
-  // pg_restore may stop reading before the archive ends; its exit status decides.
-  script.stdin.on("error", () => {});
-  source.pipe(script.stdin);
-  psql.stdin.write(RESTORE_PREFIX);
-  script.stdout.pipe(psql.stdin, { end: false });
-  const scripted = exitOf(script).then((status) => {
-    // Without the suffix the guard row stays, so psql's commit at end of input fails.
-    if (status === 0 && !failed && !deadline.aborted) psql.stdin.end(RECONCILE_FAILED_RELEASE);
-    else fail();
+  return { script, psql };
+}
+
+/** With VERBOSITY=sqlstate psql reports only the code, never a message that could carry data. */
+function lastSqlState(stderr: Readable) {
+  let errors = "";
+  stderr.setEncoding("utf8").on("data", (chunk: string) => {
+    errors = (errors + chunk).slice(-4096);
   });
-  const [status] = await Promise.all([exitOf(psql), scripted]);
-  source.destroy();
-  return status === 0 && !failed && !deadline.aborted;
+  return () => [...errors.matchAll(/ERROR:\s+([0-9A-Z]{5})\b/g)].at(-1)?.[1] ?? null;
+}
+
+/** The archive's own SQL may spell `:name`; psql must not replace it once the prefix ran. */
+function unsetAll(variables: Record<string, string>) {
+  return Object.keys(variables)
+    .map((name) => `\\unset ${name}\n`)
+    .join("");
 }
 
 /** Settles once the child and its pipes close, also after a spawn error or a kill. */
@@ -119,6 +163,7 @@ function psqlArguments(variables: Record<string, string>) {
     "--no-password",
     "--single-transaction",
     "--set=ON_ERROR_STOP=1",
+    "--set=VERBOSITY=sqlstate",
     ...Object.entries(variables).map(([name, value]) => `--set=${name}=${value}`),
     "--file=-",
   ];
@@ -153,7 +198,7 @@ declare expected record;
 begin
   select * into strict expected from pg_temp.release_restore;
   if exists (select 1 from pg_catalog.pg_event_trigger) then
-    raise exception 'An event trigger would run during the restore';
+    raise exception 'An event trigger would run during the restore' using errcode = '55000';
   end if;
   if not exists (
     select 1 from pg_catalog.pg_locks
@@ -162,7 +207,7 @@ begin
       and classid = 4346447 and objid = 4999510 and objsubid = 2
       and mode = 'ExclusiveLock' and granted
   ) then
-    raise exception 'The writer session does not hold the writer lock';
+    raise exception 'The writer session does not hold the writer lock' using errcode = '55P03';
   end if;
   if not exists (
     select 1 from public.module_builds
@@ -170,7 +215,7 @@ begin
       and phase = expected.phase and activation_order = expected.activation_order
       and released_at is null
   ) then
-    raise exception 'The failed release changed before the restore';
+    raise exception 'The failed release changed before the restore' using errcode = '40001';
   end if;
 end $$;
 do $$
@@ -203,7 +248,7 @@ begin
     and base_build_digest = expected.base_build_digest
     and phase = 'RELEASE_REQUESTED' and activation_order is null and released_at is null;
   if not found then
-    raise exception 'The backup does not hold the requested release';
+    raise exception 'The backup does not hold the requested release' using errcode = 'P0002';
   end if;
   delete from pg_temp.restore_guard;
   if not exists (
@@ -213,7 +258,7 @@ begin
       and classid = 4346447 and objid = 4999510 and objsubid = 2
       and mode = 'ExclusiveLock' and granted
   ) then
-    raise exception 'The writer session lost the writer lock';
+    raise exception 'The writer session lost the writer lock' using errcode = '55P03';
   end if;
 end $$;
 `;

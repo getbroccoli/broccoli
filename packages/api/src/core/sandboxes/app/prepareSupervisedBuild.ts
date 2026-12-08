@@ -21,7 +21,7 @@ import { stopOnRefusedBuild } from "./liveBuildStartup";
 import {
   type FailedReleaseReconciliation,
   recoverFailedRelease,
-  type RestoreOutcome,
+  type RestoreResult,
 } from "./recoverFailedRelease";
 
 type SupervisedBuild = { build: SandboxBuild; release?: JobAdmissionRelease };
@@ -37,7 +37,7 @@ type SupervisedBuildDependencies = {
     restore(
       identity: BackupIdentity,
       reconciliation: FailedReleaseReconciliation,
-    ): Promise<RestoreOutcome>;
+    ): Promise<RestoreResult>;
   };
   lost: AbortSignal;
   logger: Logger;

@@ -23,6 +23,18 @@ export function seedBuildApproval(
   });
 }
 
+/** A release of a new approval on top of `previous`, adding `packages` to its build. */
+export function seedRequestedRelease(orm: Orm, previous: ModuleBuild, packages: readonly string[]) {
+  return seedBuildApproval(orm, [...previous.build.packages, ...packages], {
+    releaseId: randomUUID(),
+    phase: "RELEASE_REQUESTED",
+    releaseRequestedBy: OWNER.user!.userId,
+    releaseRequestedAt: new Date("2026-01-03T00:00:00Z"),
+    baseReleasedBuildId: previous.id,
+    baseBuildDigest: previous.buildDigest,
+  });
+}
+
 export function confirmedBuild(activationOrder = 1n) {
   return {
     phase: "RELEASED" as const,

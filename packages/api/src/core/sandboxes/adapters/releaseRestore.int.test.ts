@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { appendFile, mkdtemp, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,15 +7,17 @@ import { onTestFinished } from "vitest";
 
 import {
   acquireJobOwner,
+  columnDefaults,
   confirmedBuild,
   createEventBus,
   createLogger,
   expect,
   holdTableLock,
   liveState,
-  OWNER,
   pgDump,
+  restoreSessions,
   seedBuildApproval,
+  seedRequestedRelease,
   snapshot,
   tableExists,
   test,
@@ -64,6 +66,23 @@ test("a start after a failed release puts back live's data and its previous buil
   });
 });
 
+test("puts back archive SQL that spells a restore variable unchanged", async ({
+  orm,
+  databaseUrl,
+}) => {
+  await orm.execute(sql`
+    create table public.ranges (
+      bounds int[], writer_pid int, head int[] generated always as (bounds[1:writer_pid]) stored
+    )`);
+  const live = await releaseTo(orm, databaseUrl);
+  const before = await columnDefaults(orm, "public.ranges");
+  await live.activateAndFail();
+
+  await live.start();
+
+  expect(await columnDefaults(orm, "public.ranges")).toEqual(before);
+});
+
 test("recovers an activation whose start ended before recording why", async ({
   orm,
   databaseUrl,
@@ -102,7 +121,9 @@ test("a later release activates with the next order and confirms", async ({ orm,
   const live = await releaseTo(orm, databaseUrl);
   await live.activateAndFail();
   await live.start();
-  const next = await requestRelease(orm, live.previous);
+  const next = await seedRequestedRelease(orm, live.previous, [
+    "sha256:" + randomBytes(32).toString("hex"),
+  ]);
 
   const started = await live.start();
 
@@ -179,7 +200,9 @@ test("refuses to commit a restore from a session that does not hold the writer l
   };
   const restore = stockReleaseBackup({ databaseUrl, dataDir: live.dataDir, owner: notWriter });
 
-  await expect(restore.restore(live.identity, live.reconciliation)).resolves.toBe("RESTORE_FAILED");
+  await expect(restore.restore(live.identity, live.reconciliation)).resolves.toMatchObject({
+    outcome: "RESTORE_FAILED",
+  });
 
   expect(await snapshot(orm)).toEqual(failed);
 });
@@ -218,7 +241,9 @@ test("a stale restore after recovery committed refuses and changes nothing", asy
   const recovered = await snapshot(orm);
   const backup = stockReleaseBackup({ databaseUrl, dataDir: live.dataDir, owner: live.writer() });
 
-  await expect(backup.restore(live.identity, live.reconciliation)).resolves.toBe("RESTORE_FAILED");
+  await expect(backup.restore(live.identity, live.reconciliation)).resolves.toMatchObject({
+    outcome: "RESTORE_FAILED",
+  });
 
   expect(await snapshot(orm)).toEqual(recovered);
 });
@@ -226,7 +251,9 @@ test("a stale restore after recovery committed refuses and changes nothing", asy
 /** A confirmed build on live and a requested release of the next approval, with its real backup tools. */
 async function releaseTo(orm: Orm, databaseUrl: string) {
   const previous = await seedBuildApproval(orm, ["sha256:" + "b".repeat(64)], confirmedBuild(1n));
-  const pending = await requestRelease(orm, previous);
+  const pending = await seedRequestedRelease(orm, previous, [
+    "sha256:" + randomBytes(32).toString("hex"),
+  ]);
   const dataDir = await mkdtemp(join(tmpdir(), "broccoli-release-restore-"));
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
   const identity: BackupIdentity = {
@@ -297,17 +324,6 @@ async function releaseTo(orm: Orm, databaseUrl: string) {
   };
 }
 
-function requestRelease(orm: Orm, previous: Awaited<ReturnType<typeof seedBuildApproval>>) {
-  return seedBuildApproval(orm, [...previous.build.packages, "sha256:" + randomHex()], {
-    releaseId: randomUUID(),
-    phase: "RELEASE_REQUESTED",
-    releaseRequestedBy: OWNER.user!.userId,
-    releaseRequestedAt: new Date("2026-01-03T00:00:00Z"),
-    baseReleasedBuildId: previous.id,
-    baseBuildDigest: previous.buildDigest,
-  });
-}
-
 /** What a failed start leaves behind: a new schema and table, changed rows and an advanced sequence. */
 async function addResidue(orm: Orm) {
   await orm.execute(sql`
@@ -319,17 +335,4 @@ async function addResidue(orm: Orm) {
     update drizzle.__drizzle_migrations set hash = 'changed' where id = 1;
     select pg_catalog.nextval('drizzle.__drizzle_migrations_id_seq');
   `);
-}
-
-/** The psql restore sessions on this database, or only those waiting for a lock. */
-async function restoreSessions(orm: Orm, waitingOnLock = false) {
-  const { rows } = await orm.execute(sql`
-    select 1 from pg_catalog.pg_stat_activity
-    where datname = pg_catalog.current_database() and application_name = 'psql'
-      and (not ${waitingOnLock} or wait_event_type = 'Lock')`);
-  return rows.length;
-}
-
-function randomHex() {
-  return randomUUID().replaceAll("-", "").repeat(2);
 }
