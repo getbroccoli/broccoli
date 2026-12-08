@@ -105,14 +105,14 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
       requireComposed(live.composedSlots, sandbox.slot);
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
-      const run = await occupation.occupy(ctx, slot, async (tx) => {
+      const run = await occupation.occupy(ctx, slot, async (tx, previous) => {
         // The build as it is under the lock, so a concurrent update is never undone.
         const runs = sandboxRepository(tx);
         const locked = await runs.find(sandboxId);
         if (!locked) throw notFound();
         const selected = packageIds
           ? await builds.resolve(tx, ctx, locked.slot, packageIds)
-          : await builds.stored(tx, locked, (await runs.findCurrentRuns([sandboxId]))[0]);
+          : await builds.stored(tx, locked, previous);
         const next = newRun(locked, selected, starterOf(ctx, locked), clock());
         await startRunIn(live, tx, next);
         return next;
