@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { invalidInput } from "@broccoli/sdk";
 import type { Orm, Tx } from "@broccoli/sdk/db";
 import { isUniqueViolation, ormOf } from "@broccoli/sdk/db";
@@ -35,7 +35,19 @@ export interface PermissionProfileChanges {
 /** A workspace's stored permission profiles, in Postgres. */
 export interface PermissionProfilesRepository {
   find(key: string): Promise<StoredPermissionProfile | null>;
+  /** The profiles among these keys that exist, by key. */
+  findByKeys(keys: readonly string[]): Promise<StoredPermissionProfile[]>;
   list(): Promise<StoredPermissionProfile[]>;
+  /**
+   * Holds the profile's row until the caller commits, so an assignment and a delete take turns,
+   * and returns it; null when no profile has the key.
+   */
+  lock(key: string): Promise<StoredPermissionProfile | null>;
+  /**
+   * Serializes profile writes until the transaction ends, so a reset's delete cannot miss a
+   * profile created alongside it nor purge the history the delete left.
+   */
+  lockForWrites(): Promise<void>;
   insert(profile: NewPermissionProfile): Promise<StoredPermissionProfile>;
   /** Replaces the label, description and grants when the row still has `expectedUpdatedAt`; null otherwise. */
   save(
@@ -43,6 +55,7 @@ export interface PermissionProfilesRepository {
     expectedUpdatedAt: Date,
     changes: PermissionProfileChanges,
   ): Promise<StoredPermissionProfile | null>;
+  delete(key: string): Promise<void>;
   /** Deletes every stored profile, a workspace reset giving the build's profiles back. */
   deleteAll(): Promise<void>;
 }
@@ -58,8 +71,29 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       return row ?? null;
     },
 
+    async findByKeys(keys) {
+      if (keys.length === 0) return [];
+      return orm()
+        .select()
+        .from(permissionProfiles)
+        .where(inArray(permissionProfiles.key, [...keys]));
+    },
+
     async list() {
       return orm().select().from(permissionProfiles);
+    },
+
+    async lock(key) {
+      const [row] = await orm()
+        .select()
+        .from(permissionProfiles)
+        .where(eq(permissionProfiles.key, key))
+        .for("update");
+      return row ?? null;
+    },
+
+    async lockForWrites() {
+      await orm().execute(sql`lock table ${permissionProfiles} in share row exclusive mode`);
     },
 
     async insert({ key, label, description, added }) {
@@ -106,6 +140,10 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       } catch (error) {
         throw labelTakenOr(error);
       }
+    },
+
+    async delete(key) {
+      await orm().delete(permissionProfiles).where(eq(permissionProfiles.key, key));
     },
 
     async deleteAll() {

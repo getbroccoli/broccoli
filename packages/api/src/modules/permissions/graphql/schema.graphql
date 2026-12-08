@@ -7,7 +7,9 @@ type PermissionProfilesView {
 }
 
 "A named set of grants and operations admins give to people."
-type PermissionProfile {
+type PermissionProfile implements AnyRecord {
+  "The profile's record identity: the same as `key`."
+  id: ID!
   "Stable: a built-in name such as `ADMIN`, a module profile's `<module id>.<NAME>`, or `custom.<id>`."
   key: ID!
   label: String!
@@ -15,9 +17,17 @@ type PermissionProfile {
   "Whether its grants live in code; saving a built-in profile is refused."
   builtIn: Boolean!
   active: Boolean!
+  "How many people hold it: everyone for Employee, the owner for Owner, else its assignments."
+  peopleCount: Int!
+  "What it does outside any record, such as resetting the workspace; a custom profile has none."
+  operations: [String!]!
   "The version a save carries back; a save after another changes the profile is refused."
   updatedAt: String!
   grants: [PermissionGrant!]!
+  "Changes to this profile, newest first."
+  history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
+  "What the signed-in user may do to this profile."
+  access: RecordAccess!
 }
 
 "A list of actions on one object within one scope; a module profile's grants sit beside a built-in's."
@@ -69,8 +79,18 @@ input PermissionProfileSaveInput {
   updatedAt: String!
   label: String!
   description: String
-  "The grants that replace the profile's own; an empty list removes every grant."
-  grants: [PermissionGrantInput!]!
+  "The grants that replace the profile's own; omit it to change only the label and description, and an empty list removes every editable grant."
+  grants: [PermissionGrantInput!]
+}
+
+input PermissionProfileDuplicateInput {
+  "The listed profile to copy: built-in, module or custom."
+  key: ID!
+}
+
+input PermissionProfileDeleteInput {
+  "The listed custom profile to delete."
+  key: ID!
 }
 
 "The new profile, or why it was refused."
@@ -89,12 +109,24 @@ type PermissionProfileSavePayload {
 
 union PermissionProfileSaveError = InvalidInputError | NotFoundError | ConflictError
 
+"The deleted profile's id, or why it was refused."
+type PermissionProfileDeletePayload {
+  deletedProfileId: ID
+  error: PermissionProfileDeleteError
+}
+
+union PermissionProfileDeleteError = InvalidInputError | NotFoundError | ConflictError
+
 "The permission profiles' mutations; each needs MANAGE_PERMISSIONS."
 type PermissionsMutations {
   "Creates an active custom profile with its grants."
   createProfile(input: PermissionProfileCreateInput!): PermissionProfileCreatePayload!
   "Replaces a custom profile's label, description and grants in one transaction."
   saveProfile(input: PermissionProfileSaveInput!): PermissionProfileSavePayload!
+  "Copies a listed profile's record grants into a new custom profile with no holders."
+  duplicateProfile(input: PermissionProfileDuplicateInput!): PermissionProfileCreatePayload!
+  "Deletes an unused custom profile; refused with a conflict while anyone holds it."
+  deleteProfile(input: PermissionProfileDeleteInput!): PermissionProfileDeletePayload!
 }
 
 type Query {

@@ -6,7 +6,13 @@ export {
   permissionProfilesRepository,
   userPermissionProfiles,
 } from "./db";
-export { assembleProfiles, parseCustomGrants } from "./domain";
+export {
+  assembleProfiles,
+  customProfileKey,
+  isCustomProfileKey,
+  mayGrantAtScope,
+  parseCustomGrants,
+} from "./domain";
 
 // Public types.
 export type { GrantableField, PermissionCatalog, StoredGrant } from "./domain";

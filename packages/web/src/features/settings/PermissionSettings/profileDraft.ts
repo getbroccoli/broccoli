@@ -23,12 +23,16 @@ export function ticksOfProfile(
   return Object.fromEntries(objects.map(({ object }) => [object, ticksOf(object, grants)]));
 }
 
-/** The draft grants for every object, ready to save. */
+/** The draft grants for every object, ready to save; undefined when the grid matches the loaded profile. */
 export function grantInputsOf(
   objects: readonly ObjectEntry[],
   ticks: Record<string, Ticks>,
-): PermissionGrantInput[] {
-  return objects.flatMap(({ object }) => grantsOf(object, ticks[object] ?? {})).map(toInput);
+  savedProfile: PermissionProfile | null,
+): PermissionGrantInput[] | undefined {
+  if (savedProfile && changedObjects(objects, ticks, savedProfile) === 0) return undefined;
+  return objects
+    .flatMap(({ object, actions }) => grantsOf(object, offeredTicks(ticks[object] ?? {}, actions)))
+    .map(toInput);
 }
 
 /** How many fields and objects the draft changes; an unsaved profile counts as one change. */
@@ -46,16 +50,10 @@ export function changedCount({
   ticks: Record<string, Ticks>;
 }): number {
   if (!profile) return 1;
-  const saved = ticksOfProfile(profile, objects);
-  return [
-    label !== profile.label,
-    description !== (profile.description ?? ""),
-    ...objects.map(
-      ({ object }) =>
-        JSON.stringify(grantsOf(object, ticks[object] ?? {})) !==
-        JSON.stringify(grantsOf(object, saved[object] ?? {})),
-    ),
-  ].filter(Boolean).length;
+  return (
+    [label !== profile.label, description !== (profile.description ?? "")].filter(Boolean).length +
+    changedObjects(objects, ticks, profile)
+  );
 }
 
 /** The row's ticks with one action ticked or unticked. */
@@ -67,6 +65,20 @@ export function toggleTick(
 ): Ticks {
   const held = (ticks[scope] ?? []).filter((one) => one !== action);
   return { ...ticks, [scope]: checked ? [...held, action] : held };
+}
+
+/** How many objects' grids differ from the loaded profile's. */
+function changedObjects(
+  objects: readonly ObjectEntry[],
+  ticks: Record<string, Ticks>,
+  profile: PermissionProfile,
+): number {
+  const saved = ticksOfProfile(profile, objects);
+  return objects.filter(
+    ({ object }) =>
+      JSON.stringify(grantsOf(object, ticks[object] ?? {})) !==
+      JSON.stringify(grantsOf(object, saved[object] ?? {})),
+  ).length;
 }
 
 /** The saved grants as the grid reads them; the server validated them, and an unknown one is left out. */
@@ -84,6 +96,17 @@ function isAction(value: string): value is RecordAction {
 
 function isScope(value: string): value is Scope {
   return SCOPES.includes(value as Scope);
+}
+
+/** The ticks without actions the catalog hides for the object, so a save never resubmits one. */
+function offeredTicks(ticks: Ticks, actions: readonly string[]): Ticks {
+  const offered = new Set(actions);
+  const kept: Ticks = {};
+  for (const scope of SCOPES) {
+    const ticked = ticks[scope];
+    if (ticked) kept[scope] = ticked.filter((action) => offered.has(action));
+  }
+  return kept;
 }
 
 function toInput({ object, actions, scope, fields }: ProfileGrant): PermissionGrantInput {

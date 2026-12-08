@@ -15,6 +15,7 @@ export function PermissionSettings() {
     fetchPolicy: "cache-and-network",
   });
   const profiles = data?.permissionProfiles.profiles ?? [];
+  const objects = data?.permissionProfiles.objects ?? [];
   const builtIn = profiles.filter((profile) => !isCustomProfile(profile));
   const custom = profiles.filter(isCustomProfile);
 
@@ -39,14 +40,18 @@ export function PermissionSettings() {
             title={t("settings.permissions.builtIn")}
             hint={t("settings.permissions.builtInHint")}
             profiles={builtIn}
+            objects={objects}
             empty={t("settings.permissions.noProfiles")}
             openable={false}
+            onRefresh={() => void refetch()}
           />
           <ProfileGroup
             title={t("settings.permissions.custom")}
             profiles={custom}
+            objects={objects}
             empty={t("settings.permissions.empty")}
             openable
+            onRefresh={() => void refetch()}
           />
         </div>
       ) : error ? (

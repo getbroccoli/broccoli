@@ -116,6 +116,7 @@
     ],
     "src/modules/permissions": [
       "src/core/graphql",
+      "src/core/instance",
       "src/core/moduleManifest",
       "src/core/records",
       "src/core/security",

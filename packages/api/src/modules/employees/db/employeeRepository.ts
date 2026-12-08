@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 
 import {
   afterKeyset,
@@ -9,7 +9,6 @@ import {
   orderByKeyset,
   type Tx,
 } from "@broccoli/sdk/db";
-import type { CalendarDate } from "@broccoli/sdk/dates";
 import { inRecordScope } from "@broccoli/sdk/security";
 import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { Employee } from "@broccoli/sdk/employees";
@@ -27,8 +26,8 @@ import {
   type EmployeePageQuery,
   employeeSearchCondition,
 } from "./employeePageQuery";
+import { openEmployments } from "./openEmployments";
 import { keysetColumns } from "./employeeOrder";
-import { termsRepository } from "./termsRepository";
 
 const fileStorage = createFileStorageService();
 
@@ -81,6 +80,8 @@ export interface EmployeeRepository {
   /** Every employee with a stored avatar. */
   findWithAvatars(): Promise<Employee[]>;
   hasAny(): Promise<boolean>;
+  /** How many people the instance has. */
+  count(): Promise<number>;
   hasDemo(): Promise<boolean>;
   /** The employees whose avatar is this file. */
   findIdsByAvatar(fileId: string): Promise<string[]>;
@@ -265,6 +266,13 @@ export function employeeRepository(db: Orm | Tx): EmployeeRepository {
 
     hasAny: () => exists(orm(), sql`true`),
 
+    count: async () => {
+      const [{ peopleCount }] = (await orm().select({ peopleCount: count() }).from(employees)) as [
+        { peopleCount: number },
+      ];
+      return peopleCount;
+    },
+
     hasDemo: () => exists(orm(), eq(employees.isDemo, true)),
 
     findIdsByAvatar: async (fileId: string) => {
@@ -335,29 +343,6 @@ type EmployeeFields = Omit<NewEmployee, "startDate"> &
 async function exists(orm: ReturnType<typeof ormOf>, condition: SQL | undefined): Promise<boolean> {
   const rows = await orm.select({ id: employees.id }).from(employees).where(condition).limit(1);
   return rows.length > 0;
-}
-
-/**
- * Opens an open-ended employment for each inserted employee, starting on the start date of the
- * row that inserted them, puts them on their location's default terms, and returns the employees.
- */
-async function openEmployments(
-  db: Orm | Tx,
-  inserted: Employee[],
-  rows: readonly EmployeeRow[],
-): Promise<Employee[]> {
-  const startDates = new Map<string, CalendarDate | null>();
-  for (const { email, startDate } of rows) {
-    // The first row with an email is the one inserted; a later one was skipped.
-    if (!startDates.has(email)) {
-      startDates.set(email, startDate);
-    }
-  }
-  await employmentRepository(db).insertOpen(
-    inserted.map(({ id, email }) => ({ employeeId: id, startDate: startDates.get(email) ?? null })),
-  );
-  await termsRepository(db).joinDefaultTerms(inserted);
-  return inserted;
 }
 
 async function lockEmployees(orm: ReturnType<typeof ormOf>, ids: readonly string[]) {

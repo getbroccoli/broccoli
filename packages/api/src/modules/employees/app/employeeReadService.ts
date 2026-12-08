@@ -56,6 +56,8 @@ export interface EmployeeReadService {
     ctx: SecurityContext,
     employeeIds: readonly string[],
   ) => Promise<Map<string, Employee>>;
+  /** How many people the instance has, for counts shown beside assignments; needs a read of every employee. */
+  countPeople: (ctx: SecurityContext) => Promise<number>;
   /** Each employee's start date, by the id asked for; left out when the caller may not read the employee. */
   readStartDates: (
     ctx: SecurityContext,
@@ -118,6 +120,10 @@ export function createEmployeeReadService({
       });
       const found = await employees.findByIds(ids);
       return new Map(found.map((employee) => [employee.id, employee]));
+    },
+    async countPeople(ctx) {
+      ctx.requireEveryRecord("employee", "read");
+      return employees.count();
     },
     async readStartDates(ctx, employeeIds) {
       const scope = await ctx.recordScope("employee", "read");

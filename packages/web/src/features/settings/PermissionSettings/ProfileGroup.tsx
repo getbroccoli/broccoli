@@ -1,22 +1,31 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-
+import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../cache";
+import { ProfileRow } from "./ProfileRow";
 
 type Props = {
   title: string;
   hint?: string;
   profiles: readonly PermissionProfile[];
+  objects: PermissionSettingsQuery["permissionProfiles"]["objects"];
   empty: string;
   /** Whether a row opens the profile's editor. */
   openable: boolean;
+  /** Reloads the list after a refused action. */
+  onRefresh: () => void;
 };
 
-/** One group of profiles: a table of names and descriptions, whose rows open the editor when they may. */
-export function ProfileGroup({ title, hint, profiles, empty, openable }: Props) {
-  const navigate = useNavigate();
-
+/** One group of profiles: each one's kind, what it covers and how many people hold it. */
+export function ProfileGroup({
+  title,
+  hint,
+  profiles,
+  objects,
+  empty,
+  openable,
+  onRefresh,
+}: Props) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">{title}</h3>
@@ -27,53 +36,32 @@ export function ProfileGroup({ title, hint, profiles, empty, openable }: Props) 
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full min-w-[24rem] table-fixed text-sm">
+          <table className="w-full min-w-[38rem] table-fixed text-sm">
             <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
               <tr className="border-b border-border">
-                <th scope="col" className="w-[40%] px-4 py-3 font-medium">
+                <th scope="col" className="w-[28%] px-4 py-3 font-medium">
                   {t("settings.permissions.column.profile")}
                 </th>
                 <th scope="col" className="px-4 py-3 font-medium">
-                  {t("settings.permissions.column.description")}
+                  {t("settings.permissions.column.whatItCovers")}
+                </th>
+                <th scope="col" className="w-24 px-4 py-3 text-right font-medium">
+                  {t("settings.permissions.column.people")}
+                </th>
+                <th scope="col" className="w-12 px-2 py-3">
+                  <span className="sr-only">{t("settings.permissions.column.actions")}</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {profiles.map((profile) => (
-                <tr
+                <ProfileRow
                   key={profile.key}
-                  className={
-                    openable
-                      ? "cursor-pointer border-b border-border last:border-0 hover:bg-muted/50"
-                      : "border-b border-border last:border-0"
-                  }
-                  onClick={(event) => {
-                    if (!openable) return;
-                    // The name's link navigates itself, and leaves Ctrl-click to the browser.
-                    if ((event.target as Element).closest("a")) return;
-                    void navigate({
-                      to: "/settings/permissions/$profileKey",
-                      params: { profileKey: profile.key },
-                    });
-                  }}
-                >
-                  <th scope="row" className="px-4 py-3 text-left font-semibold">
-                    {openable ? (
-                      <Link
-                        to="/settings/permissions/$profileKey"
-                        params={{ profileKey: profile.key }}
-                        className="[overflow-wrap:anywhere] hover:underline"
-                      >
-                        {profile.label}
-                      </Link>
-                    ) : (
-                      <span className="[overflow-wrap:anywhere]">{profile.label}</span>
-                    )}
-                  </th>
-                  <td className="px-4 py-3 text-muted-foreground [overflow-wrap:anywhere]">
-                    {profile.description}
-                  </td>
-                </tr>
+                  profile={profile}
+                  objects={objects}
+                  openable={openable}
+                  onRefresh={onRefresh}
+                />
               ))}
             </tbody>
           </table>

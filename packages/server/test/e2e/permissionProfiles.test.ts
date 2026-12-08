@@ -23,15 +23,13 @@ const SET_PERMISSION_PROFILES = `
   }
 `;
 
-const DELETE_EMPLOYEE = `
-  mutation DeleteEmployee($input: EmployeeDeleteInput!) {
-    employees { delete(input: $input) { deletedEmployeeId error { __typename } } }
-  }
-`;
+const DELETE_EMPLOYEE = `mutation DeleteEmployee($input: EmployeeDeleteInput!) {
+  employees { delete(input: $input) { deletedEmployeeId error { __typename } } }
+}`;
 
 const PERMISSION_PROFILES_QUERY = `
   query PermissionProfiles {
-    permissionProfiles { profiles { ${PROFILE_FIELDS} } objects { object actions } }
+    permissionProfiles { profiles { ${PROFILE_FIELDS} id peopleCount operations } objects { object actions } }
   }
 `;
 
@@ -92,9 +90,18 @@ test("an owner creates a profile that permissionProfiles lists with its grants",
       };
     };
   };
+  expect(listedBody).toHaveProperty(
+    "data.permissionProfiles.profiles",
+    expect.arrayContaining([
+      expect.objectContaining({ key: "OWNER", id: "OWNER", peopleCount: 1 }),
+    ]),
+  );
   const hr = listedBody.data.permissionProfiles.profiles.find(({ key }) => key === profile.key)!;
   expect(hr).toMatchObject({
     key: profile.key,
+    id: profile.key,
+    peopleCount: 0,
+    operations: [],
     label: "HR",
     description: "People team",
     builtIn: false,
@@ -210,3 +217,130 @@ test("moduleProfiles lists a stored custom profile with its label", async ({ env
     },
   });
 });
+
+test("duplicating HR returns HR copy in the mutation payload", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const { key } = await env.seed.permissionProfile();
+
+  const response = await browser.graphql(
+    `mutation DuplicateProfile($key: ID!) {
+      permissions { duplicateProfile(input: { key: $key }) {
+        profile { id key label }
+        error { __typename }
+      } }
+    }`,
+    { key },
+  );
+
+  const body = (await response.json()) as {
+    data: { permissions: { duplicateProfile: { profile: { id: string; key: string } } } };
+  };
+  expect(body).toHaveProperty("data.permissions.duplicateProfile", {
+    profile: {
+      id: expect.stringMatching(/^custom\./) as string,
+      key: expect.any(String) as string,
+      label: "HR copy",
+    },
+    error: null,
+  });
+  const { profile } = body.data.permissions.duplicateProfile;
+  expect(profile.id).toBe(profile.key);
+  expect(profile.id).not.toBe(key);
+});
+
+test("deleting a held profile returns a typed conflict", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const { key } = await env.seed.permissionProfile();
+  const ana = await env.seed.user({ email: "ana@example.com", permissionProfiles: [key] });
+  await env.seed.employee({ userId: ana.id });
+
+  const response = await browser.graphql(DELETE_PROFILE, { key });
+
+  expect(await response.json()).toHaveProperty("data.permissions.deleteProfile", {
+    deletedProfileId: null,
+    error: { __typename: "ConflictError", message: "Remove it from 1 person first" },
+  });
+});
+
+test("deleting an unused profile returns its deleted id", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const { key } = await env.seed.permissionProfile();
+
+  const response = await browser.graphql(DELETE_PROFILE, { key });
+
+  expect(await response.json()).toMatchObject({
+    data: { permissions: { deleteProfile: { deletedProfileId: key, error: null } } },
+  });
+});
+
+test("profile history resolves the renamed profile and its change details", async ({ env }) => {
+  const { browser, user } = await env.signInAsOwner();
+  const created = await browser.graphql(CREATE_PROFILE, {
+    input: { label: "HR", grants: [{ object: "employee", actions: ["read"], scope: "all" }] },
+  });
+  const body = (await created.json()) as {
+    data: { permissions: { createProfile: { profile: { key: string; updatedAt: string } } } };
+  };
+  const { key, updatedAt } = body.data.permissions.createProfile.profile;
+
+  const saved = await browser.graphql(SAVE_PROFILE, {
+    input: { key, updatedAt, label: "People ops" },
+  });
+
+  expect(await saved.json()).toMatchObject({
+    data: { permissions: { saveProfile: { profile: { key, label: "People ops" }, error: null } } },
+  });
+
+  const response = await browser.graphql(
+    `query ProfileHistory($id: ID!) {
+      recordHistory(recordType: "PERMISSION_PROFILE", recordId: $id, first: 1) {
+        edges { node { record { __typename ... on PermissionProfile { id label grants { object } peopleCount operations } } operation occurredAt author { kind userId email } changes { field oldValue newValue } } }
+      }
+    }`,
+    { id: key },
+  );
+  const history: unknown = await response.json();
+  expect(history).not.toHaveProperty("errors");
+  expect(history).toHaveProperty("data.recordHistory.edges.0.node", {
+    record: {
+      __typename: "PermissionProfile",
+      id: key,
+      label: "People ops",
+      grants: [{ object: "employee" }],
+      peopleCount: 0,
+      operations: [],
+    },
+    operation: "UPDATED",
+    occurredAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/) as string,
+    author: { kind: "SIGNED_IN_USER", userId: user.id, email: user.email },
+    changes: [{ field: "label", oldValue: "HR", newValue: "People ops" }],
+  });
+});
+
+test("refuses the profiles query for an employee without MANAGE_PERMISSIONS", async ({ env }) => {
+  const ana = await signInEmployee(env, "Ana");
+
+  const response = await ana.browser.graphql(`{ permissionProfiles { profiles { peopleCount } } }`);
+
+  expect(await response.json()).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
+});
+
+test("refuses deleting a profile for an employee without MANAGE_PERMISSIONS", async ({ env }) => {
+  const ana = await signInEmployee(env, "Ana");
+  const { key } = await env.seed.permissionProfile();
+
+  const response = await ana.browser.graphql(DELETE_PROFILE, { key });
+
+  expect(await response.json()).toMatchObject({ errors: [{ extensions: { code: "FORBIDDEN" } }] });
+});
+
+const DELETE_PROFILE = `
+  mutation DeleteProfile($key: ID!) {
+    permissions {
+      deleteProfile(input: { key: $key }) {
+        deletedProfileId
+        error { __typename ... on ConflictError { message } }
+      }
+    }
+  }
+`;

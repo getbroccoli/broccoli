@@ -1,9 +1,12 @@
 fragment PermissionProfileFields on PermissionProfile {
+  id
   key
   label
   description
   builtIn
   active
+  peopleCount
+  operations
   updatedAt
   grants {
     key
@@ -65,6 +68,36 @@ mutation SavePermissionProfile($input: PermissionProfileSaveInput!) {
             field
             code
           }
+        }
+      }
+    }
+  }
+}
+
+mutation DuplicatePermissionProfile($input: PermissionProfileDuplicateInput!) {
+  permissions {
+    duplicateProfile(input: $input) {
+      profile {
+        ...PermissionProfileFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+mutation DeletePermissionProfile($input: PermissionProfileDeleteInput!) {
+  permissions {
+    deleteProfile(input: $input) {
+      deletedProfileId
+      error {
+        __typename
+        ... on Error {
+          message
         }
       }
     }

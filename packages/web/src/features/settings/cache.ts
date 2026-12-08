@@ -17,7 +17,7 @@ export type PermissionProfile = PermissionProfileFieldsFragment;
 
 /** Whether a profile is a stored custom one, the only kind the advanced editor changes. */
 export function isCustomProfile(profile: { key: string }): boolean {
-  return isCustomKey(profile.key);
+  return isCustomProfileKey(profile.key);
 }
 
 /** Removes a deleted location from every cached list. */
@@ -28,6 +28,24 @@ export function forgetLocation(cache: ApolloCache, id: string): void {
 /** Drops cached terms, so an open stack fetches them again, or lists leave them out once deleted. */
 export function forgetTerms(cache: ApolloCache, id: string): void {
   evictRecord(cache, "Terms", id);
+}
+
+/** Removes a deleted profile from the cached settings list, the give pickers and the cache itself. */
+export function forgetProfile(cache: ApolloCache, id: string): void {
+  cache.updateQuery({ query: PermissionSettingsDocument }, (data) =>
+    data
+      ? {
+          permissionProfiles: {
+            ...data.permissionProfiles,
+            profiles: data.permissionProfiles.profiles.filter((profile) => profile.id !== id),
+          },
+        }
+      : data,
+  );
+  cache.updateQuery({ query: ModuleProfilesDocument }, (data) =>
+    data ? { moduleProfiles: data.moduleProfiles.filter((profile) => profile.id !== id) } : data,
+  );
+  evictRecord(cache, "PermissionProfile", id);
 }
 
 /**
@@ -60,8 +78,8 @@ function rememberModuleProfile(cache: ApolloCache, profile: PermissionProfile): 
       label: profile.label,
       description: profile.description ?? "",
     };
-    const custom = [...others.filter(({ id }) => isCustomKey(id)), added].sort(byLabel);
-    return { moduleProfiles: [...others.filter(({ id }) => !isCustomKey(id)), ...custom] };
+    const custom = [...others.filter(({ id }) => isCustomProfileKey(id)), added].sort(byLabel);
+    return { moduleProfiles: [...others.filter(({ id }) => !isCustomProfileKey(id)), ...custom] };
   });
 }
 
@@ -70,6 +88,9 @@ function byLabel(left: { label: string }, right: { label: string }): number {
   return left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1;
 }
 
-function isCustomKey(key: string): boolean {
-  return key.startsWith("custom.");
+/** A workspace custom profile's key: `custom.` and a UUID, never a module's longer namespace. */
+const CUSTOM_PROFILE_KEY = /^custom\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function isCustomProfileKey(key: string): boolean {
+  return CUSTOM_PROFILE_KEY.test(key);
 }
