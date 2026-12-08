@@ -26,6 +26,9 @@ export interface PageModule {
 /** Reads a record type's port, if the declaring module reaches it. */
 export type PortOf = (recordType: string) => RecordPort | undefined;
 
+/** Whether a record type the declaring module reaches turns attachments on. */
+export type AttachmentsOn = (recordType: string) => boolean;
+
 /** A record id in its type's stored form, as a link filter's value; null when the type refuses it. */
 export type CanonicalId = (recordType: string, id: string) => string | null;
 
@@ -57,6 +60,7 @@ export function checkPageSpec(
   kind: PageKind,
   portOf: PortOf,
   canonicalId: CanonicalId,
+  attachmentsOn: AttachmentsOn,
 ): PageSpec | string {
   if (!satisfies(PAGE_CATALOG_VERSION, catalog)) {
     return `needs page catalog ${catalog}, but this build has ${PAGE_CATALOG_VERSION}`;
@@ -69,7 +73,7 @@ export function checkPageSpec(
     if (kind === "process" && element.type === "RecordList" && element.props.selectionField) {
       return `element ${key} picks field ${element.props.selectionField}, which only an app page's list may pick`;
     }
-    const reason = recordReadProblem(element, portOf, canonicalId);
+    const reason = recordReadProblem(element, portOf, canonicalId, attachmentsOn);
     if (reason) return `element ${key} ${reason}`;
   }
   return parsed.spec;
@@ -94,6 +98,7 @@ function recordReadProblem(
   element: PageElement,
   portOf: PortOf,
   canonicalId: CanonicalId,
+  attachmentsOn: AttachmentsOn,
 ): string | null {
   switch (element.type) {
     case "RecordList":
@@ -113,6 +118,13 @@ function recordReadProblem(
     case "Status":
     case "Markdown":
       return kindedFieldProblem(element.props, SHOWN_FIELD_KINDS[element.type], portOf);
+    case "Attachments": {
+      const { recordType } = element.props;
+      if (!portOf(recordType)) return `names record type ${recordType}, ${UNREACHED}`;
+      return attachmentsOn(recordType)
+        ? null
+        : `shows attachments of record type ${recordType}, which does not turn attachments on`;
+    }
     default:
       return null;
   }

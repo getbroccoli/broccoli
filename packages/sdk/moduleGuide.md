@@ -164,6 +164,130 @@ The web entry and its chunks import only these by name, which the app shares wit
 
 For React pages, `@broccoli/web-sdk/markdown` has `<Markdown text attachments />`, which shows Markdown formatted, and `<MarkdownField />`, its WYSIWYG editor. Pass the record's own attachments (`MarkdownAttachment`, `{ id, mimeType, url }`) as `attachments`; an image names one as `![alt](attachment:<attachmentId>)`, and no other image loads. Text too complex to format, such as quotes nested very deep or a long run of emphasis delimiters, shows escaped as plain text, and the field shows it without an editor so it cannot be saved over. The module stores the Markdown exactly as given and never renders Markdown or HTML itself.
 
+## Attachments on records
+
+A record type turns attachments on in its registration with `attachments: true`:
+
+```ts
+recordTypes: {
+  "acme.fleet.Job": {
+    // graphqlType, canonicalId, loadRecords and the rest of the registration.
+    attachments: true,
+  },
+}
+```
+
+Core then owns every attachment path and checks it against the record: listing and downloading need read on the record, adding and deleting need update. A type without the flag refuses every path as if nobody registered it. A type with no editable field never reports update, so nobody can add or delete its files. Because a history line changes the field `attachments`, a type that turns attachments on may not name a field `attachments`: start refuses it.
+
+The rules for one file: at most 10 MB; `.pdf`, `.png`, `.jpg`, `.jpeg`, `.heic`, `.docx`, `.xlsx`, `.txt`, `.md`, `.csv` or `.json`, in any case; the MIME type comes from the extension, and the first bytes must match it; an empty file, a name with nothing before its extension and any other extension are refused. The name is cleaned (NFC, no control characters or path separators, at most 255 characters keeping the extension) and is only a label. Each add and delete appends one history line that keeps the file's name; a delete removes the bytes.
+
+### A record's files on a screen
+
+`RecordAttachments` from `@broccoli/web-sdk/records` lists a record's files, each name a download, and shows **Add file** and **Delete** only to a viewer who may update the record:
+
+```tsx
+import { RecordAttachments } from "@broccoli/web-sdk/records";
+
+export function JobFiles({ jobId }: { jobId: string }) {
+  return <RecordAttachments recordType="acme.fleet.Job" recordId={jobId} />;
+}
+```
+
+A viewer who may not read the record sees nothing; an empty list says "No attachments yet".
+
+A page spec uses the `Attachments` component, with only `recordType` and `recordId`:
+
+```json
+{
+  "type": "Attachments",
+  "props": {
+    "recordType": "acme.fleet.Job",
+    "recordId": { "$state": "/steps/board/values/jobId" }
+  }
+}
+```
+
+It takes no children and no events. Its record type must offer the record port and turn attachments on; start otherwise refuses the page, naming it:
+
+- "Module acme.fleet: page board element list names record type acme.garage.Truck, which has no record port in the module or a module it depends on."
+- "Module acme.fleet: page board element list shows attachments of record type acme.fleet.Job, which does not turn attachments on."
+
+The page declaration's `catalog` range must include this build's page catalog, `^{{webSdkVersion}}`.
+
+### Agents attach the files
+
+In a get tool's answer, where `ctx` is the call's security context, `listAttachments` reads a record's files and leaves out records the caller may not read:
+
+```ts
+const attachments =
+  (await records.listAttachments(ctx, "acme.fleet.Job", [input.recordId])).get(input.recordId) ??
+  [];
+```
+
+An attach tool, named `<prefix>_attach_file` with the module's own prefix, asks for a one-time link and never receives bytes:
+
+```ts
+import type { AgentToolPart } from "@broccoli/sdk/agents";
+import type { Records } from "@broccoli/sdk/records";
+import { z } from "zod";
+
+/** The job's files: a link the agent's shell uploads one file with. */
+export function jobAttachFileTool(records: Records): AgentToolPart {
+  return {
+    scopes: { acme_fleet_attach_file: { scope: "broccoli:write" } },
+    register(server, ctx, run, call) {
+      server.registerTool(
+        "acme_fleet_attach_file",
+        {
+          title: "Attach a file to a job",
+          description:
+            "A one-time link to upload one file to a job you may change, for ten minutes. Run the returned command in your shell from the folder that holds the file; it answers with the attachment. Never put the file's bytes in a tool call.",
+          inputSchema: {
+            recordId: z.string().describe("The job's id."),
+            fileName: z.string().describe("The file's name, whose extension gives its type."),
+          },
+          outputSchema: { uploadUrl: z.string(), expiresAt: z.string(), command: z.string() },
+        },
+        (input) =>
+          run({
+            tool: "acme_fleet_attach_file",
+            answer: () =>
+              records.attachmentUploadLink(ctx, {
+                recordType: "acme.fleet.Job",
+                recordId: input.recordId,
+                fileName: input.fileName,
+                origin: call.origin,
+              }),
+          }),
+      );
+    },
+  };
+}
+```
+
+`call.origin` makes `uploadUrl` absolute for the agent's shell, and the command sends the ticket on standard input. The link works once, for ten minutes, while the agent's connection stays and its person may still change the record; running it again answers "This upload link has expired or was already used." The caller must be a connected agent with write scope.
+
+### Deleting records and demo files
+
+When a module deletes or resets its records, delete their files in the same transaction with `deleteAttachments`, which removes the rows and bytes without a history line:
+
+```ts
+await records.trusted(tx).deleteAttachments("acme.fleet.Job", jobIds);
+```
+
+A record deleted without that call leaves files readable only to readers who reach every record. A demo part adds a file with `addAttachment`, which applies the file rules and appends a history line, without a rights check because the module already checked the write; `ctx` names the change author:
+
+```ts
+await records.trusted(tx).addAttachment(ctx, {
+  recordType: "acme.fleet.Job",
+  recordId,
+  name: "welcome.pdf",
+  bytes,
+});
+```
+
+`trusted` runs as the system in `tx`: never call it from a resolver, an MCP tool or an agent tool.
+
 ## The module stylesheet
 
 A module styles its own screens with Tailwind classes under its own prefix, such as `acmeparking:text-sm` or `acmeparking:md:flex-row`, so they never change the app's classes of the same name; the web SDK's components keep their classes. The prefix is lowercase ASCII letters, your publisher's name and the module's together, and no other module on the installation may use it. Its own stylesheet, `web/styles.css` in the package, holds only those prefixed utilities, built against the web SDK's theme so they use the app's colours and sizes. It holds no reset, no base styles and no theme of its own; the only rule for every element is Tailwind's fallback for older browsers, in `@layer properties`, which sets `--tw-…` properties alone. A module without screens leaves it out.

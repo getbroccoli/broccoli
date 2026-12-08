@@ -9,8 +9,10 @@ import {
 import type { Records } from "@broccoli/sdk/records";
 import type { ModulePermissions } from "@broccoli/sdk/security";
 
+import { attachFileAgentTools } from "./agent/attachFileTools";
 import {
   boardPage,
+  ITEM_RECORD_TYPE,
   itemsProcess,
   exampleReset,
   itemActions,
@@ -53,11 +55,14 @@ export const exampleModule = defineModule({
     name: manifest.id,
     recordTypes: {
       "acme.example.Asset": assetRecordType(orm),
-      "acme.example.Item": itemRecordType(orm),
+      [ITEM_RECORD_TYPE]: itemRecordType(orm),
     },
     permissions: EXAMPLE_PERMISSIONS,
     options: EXAMPLE_OPTIONS,
-    parts: { reset: exampleReset(records) },
+    parts: {
+      reset: exampleReset(records),
+      agentTools: attachFileAgentTools(records),
+    },
     processes: [itemsProcess, reviewProcess, requestProcess],
     processActions: {
       ...itemActions(employees, records, logger),

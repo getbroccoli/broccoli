@@ -1,6 +1,6 @@
 # QA: a module's records through the record port
 
-A manual check that screens' generic record queries list and read a module's records as its permission rules allow, using the example module on the composed app.
+A manual check that screens' generic record queries list and read a module's records as its permission rules allow, using the example module on the composed app. The Item page's [record attachments](record-attachments.md) have their own check.
 
 ## Setup
 

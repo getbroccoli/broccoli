@@ -186,6 +186,13 @@ export const PAGE_CATALOG = {
     description:
       "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it.",
   },
+  Attachments: {
+    props: z.object({ ...recordSchema }).strict(),
+    takesChildren: false,
+    events: [],
+    description:
+      "A record's attachments as the viewer may see them: each opens as a download, and Add file and Delete show only to a viewer who may update the record. Its record type turns attachments on.",
+  },
 } as const;
 
 /** A page with an address: its path pattern, such as `/assets/:asset`, and a value per `:name`. */

@@ -56,7 +56,7 @@ export async function submitScreenRunResult(
   const response = await browser.graphql(
     `mutation($input: ScreenRunResultInput!) {
       processes { submitScreenRunResult(input: $input) {
-        screenRun { id page { visit stepKey title stateJson } }
+        screenRun { id page { visit stepKey title specJson stateJson } }
         endedScreenRunId error { __typename ... on Error { message } }
       } }
     }`,

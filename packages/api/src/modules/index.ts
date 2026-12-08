@@ -28,6 +28,7 @@ import { createBankHolidayService, createStaticBankHolidaySource } from "./bankH
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { moduleProfiles } from "./moduleProfiles";
+import { attachmentDeps } from "./recordAttachments";
 import { createOptionalModules } from "./createOptionalModules";
 import { createDemoFillService, demoModule } from "./demo";
 import {
@@ -111,7 +112,6 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   });
   // Other modules read, set up and lock employees through this handle.
   const employees = createEmployeesHandle(core);
-  const records = createRecordsHandle(core.orm, () => allRecordTypes);
   const tasks = createTaskService(core);
   // Approvals cancel through processes, which first need the record types the modules register.
   const approvals = createApprovalService({
@@ -123,7 +123,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     bankHolidays,
     approvals,
     tasks,
-    records,
+    records: createRecordsHandle(core.orm, () => allRecordTypes, attachmentDeps(core)),
   } satisfies BuiltInOptionalDependencies;
   // What every optional module gets, beside the exports of the modules it depends on.
   const shared: Omit<OptionalModuleDependencies, "options"> = {
@@ -302,9 +302,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       ),
     ),
   );
-  const appPages = appPagesModule(core, moduleDeclarations, allRecordTypes);
+  const pages = appPagesModule(core, moduleDeclarations, allRecordTypes);
   return {
-    manifests: [...manifests, recordsManifest(core, allRecordTypes), appPages],
+    manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
     employeeDirectory: employeeDirectory(core.orm),

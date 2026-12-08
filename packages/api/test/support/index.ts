@@ -307,3 +307,4 @@ export {
   prepareClaimedPackageMigrations,
   UploadLinkRefused,
 } from "../../src/modules/modulePackages";
+export { recordAttachmentService } from "./recordAttachmentService";

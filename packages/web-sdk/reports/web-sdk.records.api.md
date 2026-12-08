@@ -4,11 +4,37 @@
 
 ```ts
 
+import { JSX } from 'react';
+
 // @public
 export type HistoryCausesPart = Record<string, string>;
 
+// @public (undocumented)
+type Props = {
+    recordType: string;
+    recordId: string;
+};
+
 // @public
 export const RECORD_HISTORY_QUERY = "RecordHistory";
+
+// @public
+export function RecordAttachments(input: Props): JSX.Element | null;
+
+// @public
+export function useRecordAttachments(recordType: string, recordId: string): {
+    attachments: {
+        id: string;
+        name: string;
+        mimeType: string;
+        sizeBytes: number;
+        url: string;
+    }[];
+    canChange: boolean;
+    loading: boolean;
+    hasMore: boolean;
+    loadMore: () => Promise<void>;
+};
 
 // (No @packageDocumentation comment for this package)
 

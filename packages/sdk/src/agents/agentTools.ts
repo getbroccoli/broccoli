@@ -22,6 +22,8 @@ export interface AgentToolPart {
     server: Pick<McpServer, "registerTool">,
     ctx: SecurityContext,
     run: AgentToolRun,
+    /** Where the call reached Broccoli, so a tool can build an absolute link for the agent's shell. */
+    call: { origin: string },
   ) => void;
 }
 

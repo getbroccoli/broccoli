@@ -1,0 +1,122 @@
+import { ApplicationError, parseUuid } from "@broccoli/sdk";
+import type { ApplicationErrorCode, Logger } from "@broccoli/sdk";
+import type { Orm } from "@broccoli/sdk/db";
+import type { RecordType, RecordTypeRegistration, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { SecurityContext } from "@broccoli/sdk/security";
+
+import { recordAttachmentRepository, type StoredRecordAttachment } from "../db";
+import { registrationOf } from "../domain";
+import type { RecordHistoryReaderService } from "./recordHistoryReaderService";
+
+export const READ_REFUSAL = "You cannot read these attachments.";
+export const CHANGE_REFUSAL = "You cannot change attachments on this record.";
+export const RECORD_NOT_FOUND = "Record not found.";
+export const ATTACHMENT_NOT_FOUND = "Attachment not found.";
+
+/** What a rights check and a lookup need: the store, the registry, the reader and the log. */
+export interface AttachmentLookup {
+  orm: Orm;
+  registry: RecordTypeRegistry;
+  reader: Pick<RecordHistoryReaderService, "filterReadable" | "readAccess">;
+  logger: Logger;
+}
+
+/** The type when it turns attachments on; undefined when it is unregistered or has them off. */
+export function enabledRegistration(
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+): RecordTypeRegistration | undefined {
+  const registration = registrationOf(registry, recordType);
+  return registration?.attachments === true ? registration : undefined;
+}
+
+/** The type when it turns attachments on, or FORBIDDEN: no reader learns whether the type exists. */
+export function readableType(
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+  logger: Logger,
+): RecordTypeRegistration {
+  const registration = enabledRegistration(registry, recordType);
+  if (!registration) throw refuse(logger, "FORBIDDEN", READ_REFUSAL, { recordType });
+  return registration;
+}
+
+/** The type when it turns attachments on, or NOT_FOUND: an add treats a type with them off as missing. */
+export function writableType(
+  registry: RecordTypeRegistry,
+  recordType: RecordType,
+  logger: Logger,
+): RecordTypeRegistration {
+  const registration = enabledRegistration(registry, recordType);
+  if (!registration) throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
+  return registration;
+}
+
+/** The canonical id of a record that still exists, or NOT_FOUND: a person cannot attach to nothing. */
+export async function existingRecord(
+  registration: RecordTypeRegistration,
+  recordType: RecordType,
+  askedId: string,
+  logger: Logger,
+): Promise<string> {
+  const canonicalId = registration.canonicalId(askedId);
+  if (!canonicalId) throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
+  const records = await registration.loadRecords([canonicalId]);
+  if (!records.has(canonicalId)) {
+    throw refuse(logger, "NOT_FOUND", RECORD_NOT_FOUND, { recordType });
+  }
+  return canonicalId;
+}
+
+/** Whether the caller may read the record by its type's rule, as history reads it. */
+export async function canRead(
+  ctx: SecurityContext,
+  reader: AttachmentLookup["reader"],
+  recordType: RecordType,
+  recordId: string,
+): Promise<boolean> {
+  const readable = await reader.filterReadable(ctx, recordType, [recordId]);
+  return readable.includes(recordId);
+}
+
+/** Whether the caller may change the record, which is what adding or deleting an attachment needs. */
+export async function canChange(
+  ctx: SecurityContext,
+  reader: AttachmentLookup["reader"],
+  recordType: RecordType,
+  recordId: string,
+): Promise<boolean> {
+  const access = await reader.readAccess(ctx, recordType, [recordId]);
+  return access.get(recordId)?.canUpdate === true;
+}
+
+/** An attachment whose record the caller may read; NOT_FOUND otherwise, naming nothing. */
+export async function visibleAttachment(
+  ctx: SecurityContext,
+  id: string,
+  { orm, registry, reader, logger }: AttachmentLookup,
+): Promise<StoredRecordAttachment> {
+  const parsed = parseUuid(id);
+  const attachment = parsed ? await recordAttachmentRepository(orm).findById(parsed) : null;
+  if (!attachment || !enabledRegistration(registry, attachment.recordType)) {
+    throw refuse(logger, "NOT_FOUND", ATTACHMENT_NOT_FOUND, { attachmentId: parsed ?? undefined });
+  }
+  if (!(await canRead(ctx, reader, attachment.recordType, attachment.recordId))) {
+    throw refuse(logger, "NOT_FOUND", ATTACHMENT_NOT_FOUND, {
+      attachmentId: attachment.id,
+      recordType: attachment.recordType,
+    });
+  }
+  return attachment;
+}
+
+/** The refusal a caller sees, logged with the identifiers it named, never a file name or content. */
+export function refuse(
+  logger: Logger,
+  code: ApplicationErrorCode,
+  message: string,
+  ids: { recordType?: RecordType; recordId?: string; attachmentId?: string },
+): ApplicationError {
+  logger.warn({ reason: code, ...ids }, "Record attachment refused");
+  return new ApplicationError(code, message);
+}

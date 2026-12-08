@@ -42,7 +42,7 @@ GraphQL is the web app’s internal contract. Each module owns its schema and re
 
 The server allows one namespace and one operation per mutation because GraphQL guarantees serial execution only at the root. Payloads return changed objects and typed business failures. Authentication and authorization failures remain top-level errors. Update inputs omit unchanged fields, clear nullable fields with `null`, and set fields supplied with a value. Calendar dates stay `YYYY-MM-DD` strings. Date-times identify instants and come back in UTC. [API rules](code-quality.md#api)
 
-Express and Apollo serve the app and API on one origin. HTTP handles bounded file uploads, and a worker isolates untrusted workbook parsing from the API thread.
+Express and Apollo serve the app and API on one origin. HTTP handles bounded file uploads, and a worker isolates untrusted workbook parsing from the API thread. Core owns attachment uploads and downloads for record types that turn them on, checked against the record's read and update rights.
 
 ## 3. MCP
 
@@ -68,7 +68,7 @@ The stock Compose file opts live, and not its slot runners, into releases (`SELF
 
 Drizzle’s TypeScript schema generates reviewed Postgres migrations. Startup serializes migrations with an advisory lock, applies core first, then each enabled module’s migrations in dependency order. Each has its own journal, in a table distinct from core's and every other module's. They are applied and checked complete before the server listens; a failing or incomplete journal stops start, naming core or its module.
 
-Composed operations join the caller’s transaction explicitly. External calls run outside database locks. Immutable files live in Postgres so their bytes commit, roll back and back up with the records that reference them. The referencing module controls access and lifetime.
+Composed operations join the caller’s transaction explicitly. External calls run outside database locks. Immutable files live in Postgres so their bytes commit, roll back and back up with the records that reference them. The referencing module controls access and lifetime. Record attachments keep their bytes in `files`, and their file rules, body reader and download headers live in `core/files` for other features to reuse.
 
 Working patterns, time off policies and processes separate editable drafts from immutable published versions. Assignments and runs keep the version they used. Versioned JSON definitions require a migration that preserves their meaning when the stored shape changes.
 

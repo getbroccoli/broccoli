@@ -102,7 +102,7 @@ const PICKED_ITEM = {
   recordId: { $state: "/steps/board/values/itemId" },
 };
 
-/** The picked item: its reference, status, details and notes, Edit notes and Reassign for those who may change it, and Back. */
+/** The picked item: its reference, status, details, notes and files, Edit notes and Reassign for those who may change it, and Back. */
 export const itemPage: PageDeclaration = {
   id: "item",
   title: "Item",
@@ -118,6 +118,7 @@ export const itemPage: PageDeclaration = {
           "status",
           "details",
           "notesSection",
+          "attachments",
           "editNotes",
           "reassign",
           "back",
@@ -131,6 +132,7 @@ export const itemPage: PageDeclaration = {
       },
       notesSection: { type: "Section", props: { title: "Notes" }, children: ["notes"] },
       notes: { type: "Markdown", props: { ...PICKED_ITEM, field: "notes" } },
+      attachments: { type: "Attachments", props: PICKED_ITEM },
       editNotes: {
         type: "Button",
         props: { label: "Edit notes", requires: { ...PICKED_ITEM, access: "update" } },

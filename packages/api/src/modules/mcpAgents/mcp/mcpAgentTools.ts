@@ -74,7 +74,8 @@ export function registerMcpAgentTools(
   server.registerTool("update_module_options", UPDATE_MODULE_OPTIONS, (input) =>
     run({ tool: "update_module_options", answer: () => tools.updateModuleOptions(ctx, input) }),
   );
-  for (const part of toolParts) part.register(scopedTools(server, part.scopes), ctx, run);
+  for (const part of toolParts)
+    part.register(scopedTools(server, part.scopes), ctx, run, { origin: caller.origin });
   server.registerTool("list_my_tasks", LIST_MY_TASKS, () =>
     run({
       tool: "list_my_tasks",

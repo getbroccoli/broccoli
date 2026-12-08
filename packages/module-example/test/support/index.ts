@@ -1,7 +1,9 @@
 export {
   actingAs,
+  agentConnectionService,
   checkAppPages,
   checkManualProcesses,
+  connectDatabase,
   createAppPageService,
   createBeforeCommitBus,
   createEventBus,
@@ -14,8 +16,11 @@ export {
   employeesHandle,
   expect,
   lockWait,
+  recordAttachmentService,
+  recordHistory,
   recordsHandle,
   signedIn,
+  storedFileIds,
   SYSTEM,
   taskService,
   test,
@@ -27,3 +32,5 @@ export { buildExampleVersion } from "./buildExampleVersion";
 export { buildExamplePackage } from "./buildExamplePackage";
 export { seedItem, seedAsset } from "./seedExample";
 export { exampleModule, itemRecordType, assetRecordType } from "../../src";
+
+export { attachmentItems, ITEM_TYPE, PDF } from "./attachmentItems";

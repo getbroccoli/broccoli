@@ -1,19 +1,29 @@
 import { readFileSync } from "node:fs";
+
+import type express from "express";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm, Transact } from "@broccoli/sdk/db";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
+import type { AgentSecurityResolver } from "../agentAccess";
 import type { Resolvers } from "../graphql";
+import type { SecurityResolver } from "../security";
 import {
+  createRecordAttachmentService,
   createRecordCloneService,
   createRecordHistoryReaderService,
   createRecordPortService,
+  type RecordAttachmentHandleDependencies,
 } from "./app";
 import { createResolvers } from "./graphql";
+import { recordAttachmentsRouter } from "./http";
 
 // Public values.
 export {
+  AttachmentLinkRefused,
+  createRecordAttachmentLinkService,
+  createRecordAttachmentService,
   createRecordCloneService,
   createRecordHistoryReaderService,
   createRecordHistoryService,
@@ -34,13 +44,20 @@ export {
 
 // Public types.
 export type {
+  AttachmentDownload,
   LoadedRecord,
+  RecordAttachmentLinkDependencies,
+  RecordAttachmentLinkService,
+  RecordAttachmentService,
+  RecordAttachmentServiceDependencies,
   RecordChanged,
+  RecordAttachmentHandleDependencies,
   RecordHistoryReaderService,
   RecordPortService,
   RecordRow,
   RecordTypeDescription,
 } from "./app";
+export type { RecordAttachmentsView } from "./graphql";
 
 /**
  * The shared record capabilities in the API: the history types, the `recordHistory` query and
@@ -49,7 +66,18 @@ export type {
 export function recordsManifest(
   { orm, transact, logger }: { orm: Orm; transact: Transact; logger: Logger },
   registry: RecordTypeRegistry,
-): { name: string; typeDefs: string; resolvers: Resolvers } {
+  attachments: RecordAttachmentHandleDependencies,
+): {
+  name: string;
+  typeDefs: string;
+  resolvers: Resolvers;
+  router: (
+    resolveSecurity: SecurityResolver,
+    publicOrigin: (request: express.Request) => Promise<string>,
+    resolveAgentSecurity: AgentSecurityResolver,
+  ) => express.Router;
+} {
+  const attachmentService = createRecordAttachmentService({ orm, registry, ...attachments });
   return {
     name: "records",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
@@ -57,6 +85,9 @@ export function recordsManifest(
       reader: createRecordHistoryReaderService(orm, registry),
       cloner: createRecordCloneService({ orm, transact, logger, registry }),
       port: createRecordPortService(registry),
+      attachments: attachmentService,
     }),
+    router: (resolveSecurity, _publicOrigin, resolveAgentSecurity) =>
+      recordAttachmentsRouter(attachmentService, resolveSecurity, resolveAgentSecurity, logger),
   };
 }

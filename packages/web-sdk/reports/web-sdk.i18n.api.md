@@ -96,6 +96,32 @@ export const sharedEn: {
     readonly "terms.history.from": "{change} from {date}";
     readonly "today.loadFailed": "This couldn’t load.";
     readonly "today.retry": "Try again";
+    readonly "attachments.title": "Attachments";
+    readonly "attachments.empty": "No attachments yet";
+    readonly "attachments.more": "Show more";
+    readonly "attachments.loadMoreFailed": "More attachments could not be loaded. Try again.";
+    readonly "attachments.add": "Add file";
+    readonly "attachments.delete": "Delete";
+    readonly "attachments.deleteFile": "Delete {name}";
+    readonly "attachments.deleteTitle": "Delete this file?";
+    readonly "attachments.deleteBody": "{name} leaves the list. The record keeps its name in its history.";
+    readonly "attachments.deleteCancel": "Keep file";
+    readonly "attachments.deleted": "File deleted.";
+    readonly "attachments.deleteFailed": "The file could not be deleted. Try again.";
+    readonly "attachments.added": "File added.";
+    readonly "attachments.addedBy": "Added by {name} on {date}";
+    readonly "attachments.broccoli": "Broccoli";
+    readonly "attachments.someone": "someone";
+    readonly "attachments.tooLarge": "This file is larger than 10 MB.";
+    readonly "attachments.unsupportedFile": "This file type is not accepted.";
+    readonly "attachments.fileContentMismatch": "The file content does not match its type.";
+    readonly "attachments.emptyFile": "This file is empty.";
+    readonly "attachments.invalidName": "Choose a file with a name.";
+    readonly "attachments.forbidden": "You cannot change attachments on this record.";
+    readonly "attachments.notFound": "Record not found.";
+    readonly "attachments.encodedBody": "Upload the file without compression.";
+    readonly "attachments.rateLimited": "Too many uploads. Try again later.";
+    readonly "attachments.uploadFailed": "The file could not be uploaded.";
 };
 
 // (No @packageDocumentation comment for this package)

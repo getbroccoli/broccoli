@@ -30,7 +30,10 @@ export interface AgentToolCall<T> {
 // @public
 export interface AgentToolPart {
     instruction?: string;
-    register: (server: Pick<McpServer, "registerTool">, ctx: SecurityContext, run: AgentToolRun) => void;
+    register: (server: Pick<McpServer, "registerTool">, ctx: SecurityContext, run: AgentToolRun,
+    call: {
+        origin: string;
+    }) => void;
     scopes: Record<string, {
         scope: AgentScope;
     }>;

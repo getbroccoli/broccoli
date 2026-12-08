@@ -1,6 +1,12 @@
 import type { Connection, PageArgs, Tx } from "../db";
 import type { PermissionObject, RecordAction, SecurityContext, Subject } from "../security";
 import type { HistoryAppend, HistoryLine, RecordType } from "./recordHistory";
+import type {
+  RecordAttachment,
+  RecordAttachmentInput,
+  RecordAttachmentUploadLink,
+  RecordAttachmentUploadLinkInput,
+} from "./recordAttachment";
 
 /** How the caller may write a record: straight away, only by asking for approval, or not at all. */
 export type WriteMode = "direct" | "request" | "refused";
@@ -37,6 +43,23 @@ export interface Records {
     object: PermissionObject,
     subject: Subject,
   ): Promise<Exclude<WriteMode, "refused">>;
+  /**
+   * Each of these records' attachments the caller may read, by canonical id; inaccessible records
+   * are left out. One read for all of them.
+   */
+  listAttachments(
+    ctx: SecurityContext,
+    recordType: RecordType,
+    recordIds: readonly string[],
+  ): Promise<Map<string, RecordAttachment[]>>;
+  /**
+   * A one-time link the calling agent's shell uploads one file to one record with, for ten minutes,
+   * when its person may change the record. Refuses a caller that is no connected agent.
+   */
+  attachmentUploadLink(
+    ctx: SecurityContext,
+    input: RecordAttachmentUploadLinkInput,
+  ): Promise<RecordAttachmentUploadLink>;
   /** Runs as the system in `tx`: never from GraphQL resolvers, MCP tools or agent tools. */
   trusted(tx: Tx): TrustedRecords;
 }
@@ -54,4 +77,15 @@ export interface TrustedRecords {
    * deliberate reset calls it, such as leaving the demo, never an ordinary removal.
    */
   purgeHistory(recordType: RecordType): Promise<number>;
+  /**
+   * Adds a file to one of the module's records as `ctx`, without a rights check: the module
+   * already checked the write, such as a demo part. It applies the file rules and keeps a history
+   * line, as a person's add does.
+   */
+  addAttachment(ctx: SecurityContext, input: RecordAttachmentInput): Promise<RecordAttachment>;
+  /**
+   * Deletes these records' attachments and bytes, without adding history: a module deleting or
+   * resetting its records calls it in the same transaction, so no orphan rows stay.
+   */
+  deleteAttachments(recordType: RecordType, recordIds: readonly string[]): Promise<void>;
 }

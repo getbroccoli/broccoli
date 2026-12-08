@@ -13,11 +13,19 @@ import {
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import type {
   LoadedRecord,
+  RecordAttachmentService,
   RecordCloneService,
   RecordHistoryReaderService,
   RecordPortService,
   VisibleHistoryLine,
 } from "../app";
+
+/** What the `recordAttachments` query hands its fields: the record it names and what the caller may do. */
+export type RecordAttachmentsView = {
+  recordType: RecordType;
+  recordId: string;
+  canChange: boolean;
+};
 
 // eslint-disable-next-line broccoli/max-lines-per-function -- a table of the records resolvers.
 export function createResolvers(
@@ -26,10 +34,12 @@ export function createResolvers(
     reader,
     cloner,
     port,
+    attachments,
   }: {
     reader: RecordHistoryReaderService;
     cloner: RecordCloneService;
     port: RecordPortService;
+    attachments: RecordAttachmentService;
   },
 ): Resolvers {
   const authorEmails = perRequest(
@@ -41,7 +51,7 @@ export function createResolvers(
   );
   const records = perRequest(
     (context) =>
-      new DataLoader<HistoryLine, LoadedRecord | null, string>(
+      new DataLoader<RecordKey, LoadedRecord | null, string>(
         (lines) => loadRecords(reader, context, lines),
         { cacheKeyFn: keyOf },
       ),
@@ -83,6 +93,11 @@ export function createResolvers(
       },
       recordsByIds: (_parent, { recordType, ids, fields }, context) =>
         port.readRecordsByIds(context.getActor(), readableType(recordType), ids, fields),
+      recordAttachments: async (_parent, { recordType, recordId }, context) => {
+        const type = readableType(recordType);
+        const canChange = await attachments.canChange(context.getActor(), type, recordId);
+        return { recordType: type, recordId, canChange };
+      },
     },
     Mutation: {
       records: () => ({}),
@@ -95,6 +110,27 @@ export function createResolvers(
           if (!recordType) throw invalidInput([{ field: "recordType", code: "not_cloneable" }]);
           return { clone: await cloner.cloneRecord(context.getActor(), { ...input, recordType }) };
         }, ["INVALID_INPUT", "NOT_FOUND"]),
+      deleteAttachment: (_parent, { input }, context) =>
+        mutationPayload<ResolversTypes["RecordAttachmentDeletePayload"]>(
+          async () => ({
+            historyLine: await attachments.delete(context.getActor(), input.id),
+          }),
+          ["NOT_FOUND"],
+        ),
+    },
+    RecordAttachments: {
+      attachments: (parent, { first, after }, context) =>
+        attachments.list(context.getActor(), parent.recordType, parent.recordId, {
+          first,
+          after: after ?? undefined,
+        }),
+    },
+    RecordAttachment: {
+      record: (attachment, _args, context) => records(context).load(attachment),
+    },
+    RecordAttachmentDeletePayload: {
+      record: (payload, _args, context) =>
+        payload.historyLine ? records(context).load(payload.historyLine) : null,
     },
     RecordChange: {
       record: (line, _args, context) => records(context).load(line),
@@ -254,7 +290,7 @@ function accessResolvers(
 async function loadRecords(
   reader: RecordHistoryReaderService,
   context: GraphqlContext,
-  lines: readonly HistoryLine[],
+  lines: readonly RecordKey[],
 ): Promise<(LoadedRecord | null)[]> {
   const idsByType = Map.groupBy(lines, (line) => line.recordType);
   const loaded = new Map<string, LoadedRecord>();

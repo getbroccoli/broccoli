@@ -1,7 +1,11 @@
+import { request as httpRequest } from "node:http";
+
 /** A client that keeps cookies like a browser and sends its own address as the Origin. */
 export interface Browser {
+  /** Reads the response while the request body is still open. */
+  postWithOpenBody(path: string, length: number): Promise<Response>;
   postForm(path: string, body: URLSearchParams, formOrigin: string): Promise<Response>;
-  post(path: string, body: unknown): Promise<Response>;
+  post(path: string, body: unknown, headers?: Record<string, string>): Promise<Response>;
   put(path: string, body: Buffer): Promise<Response>;
   get(path: string): Promise<Response>;
   /** Answers a redirect with the redirect itself instead of following it. */
@@ -12,12 +16,15 @@ export interface Browser {
 export function createBrowser(baseUrl: string | (() => string), origin?: string): Browser {
   const cookies = new Map<string, string>();
 
+  const cookieHeader = () => [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+
   async function request(
     path: string,
     method: string,
     body?: unknown,
     redirect: "follow" | "manual" = "follow",
     requestOrigin = origin,
+    headers: Record<string, string> = {},
   ): Promise<Response> {
     const url = typeof baseUrl === "function" ? baseUrl() : baseUrl;
     const response = await fetch(new URL(path, url), {
@@ -31,7 +38,8 @@ export function createBrowser(baseUrl: string | (() => string), origin?: string)
               ? "application/octet-stream"
               : "application/json",
         origin: requestOrigin ?? url,
-        cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
+        cookie: cookieHeader(),
+        ...headers,
       },
       body:
         body instanceof URLSearchParams
@@ -56,9 +64,40 @@ export function createBrowser(baseUrl: string | (() => string), origin?: string)
   }
 
   return {
+    postWithOpenBody(path, length) {
+      const url = new URL(path, typeof baseUrl === "function" ? baseUrl() : baseUrl);
+      return new Promise((resolve, reject) => {
+        const req = httpRequest(
+          url,
+          {
+            method: "POST",
+            headers: {
+              cookie: cookieHeader(),
+              origin: origin ?? url.origin,
+              "content-length": length,
+              "content-type": "application/octet-stream",
+            },
+            signal: AbortSignal.timeout(5000),
+          },
+          (res) => {
+            let body = "";
+            res.setEncoding("utf8").on("data", (chunk: string) => {
+              body += chunk;
+            });
+            res.on("error", reject);
+            res.on("end", () => {
+              resolve(new Response(body, { status: res.statusCode }));
+              req.destroy();
+            });
+          },
+        );
+        req.on("error", reject);
+        req.flushHeaders();
+      });
+    },
     postForm: (path: string, body: URLSearchParams, formOrigin: string) =>
       request(path, "POST", body, "manual", formOrigin),
-    post: (path: string, body: unknown) => request(path, "POST", body),
+    post: (path, body, headers) => request(path, "POST", body, "follow", origin, headers),
     put: (path: string, body: Buffer) => request(path, "PUT", body),
     get: (path: string) => request(path, "GET"),
     getManual: (path: string) => request(path, "GET", undefined, "manual"),

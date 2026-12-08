@@ -5,12 +5,15 @@ import { sql, type Orm } from "@broccoli/sdk/db";
 
 import { moduleBuildsRepository } from "../../src/core/sandboxes/db";
 
-/** Every schema, relation, extension, sequence and table checksum, except the release ledger. */
+/** Every schema, relation, extension, sequence and table checksum, except the release ledger and temporary schemas. */
 export async function liveState(orm: Orm) {
   const { rows: relations } = await orm.execute<{ schema: string; name: string; kind: string }>(sql`
     select n.nspname as schema, c.relname as name, c.relkind::text as kind
     from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\_toast%'
+    where n.nspname not in ('pg_catalog', 'information_schema')
+      and n.nspname not like 'pg\_toast%'
+      -- Other sessions' temporary schemas come and go while parallel tests run.
+      and n.nspname not like 'pg\_temp\_%'
     order by 1, 2`);
   const { rows: extensions } = await orm.execute(sql`
     select e.extname, e.extversion, n.nspname
