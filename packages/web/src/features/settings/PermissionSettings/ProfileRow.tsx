@@ -29,6 +29,8 @@ export function ProfileRow({ profile, objects, openable, onRefresh }: Props) {
       )}
       onClick={(event) => {
         if (!openable) return;
+        // A portalled menu click still bubbles here, but not through the row's DOM.
+        if (!event.currentTarget.contains(event.target as Node)) return;
         // The name's link navigates itself, the menu handles itself, and Ctrl-click stays the browser's.
         if ((event.target as Element).closest("a, button")) return;
         void navigate({

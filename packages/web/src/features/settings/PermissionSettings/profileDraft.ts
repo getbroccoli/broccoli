@@ -30,7 +30,9 @@ export function grantInputsOf(
   savedProfile: PermissionProfile | null,
 ): PermissionGrantInput[] | undefined {
   if (savedProfile && changedObjects(objects, ticks, savedProfile) === 0) return undefined;
-  return objects.flatMap(({ object }) => grantsOf(object, ticks[object] ?? {})).map(toInput);
+  return objects
+    .flatMap(({ object, actions }) => grantsOf(object, offeredTicks(ticks[object] ?? {}, actions)))
+    .map(toInput);
 }
 
 /** How many fields and objects the draft changes; an unsaved profile counts as one change. */
@@ -94,6 +96,17 @@ function isAction(value: string): value is RecordAction {
 
 function isScope(value: string): value is Scope {
   return SCOPES.includes(value as Scope);
+}
+
+/** The ticks without actions the catalog hides for the object, so a save never resubmits one. */
+function offeredTicks(ticks: Ticks, actions: readonly string[]): Ticks {
+  const offered = new Set(actions);
+  const kept: Ticks = {};
+  for (const scope of SCOPES) {
+    const ticked = ticks[scope];
+    if (ticked) kept[scope] = ticked.filter((action) => offered.has(action));
+  }
+  return kept;
 }
 
 function toInput({ object, actions, scope, fields }: ProfileGrant): PermissionGrantInput {

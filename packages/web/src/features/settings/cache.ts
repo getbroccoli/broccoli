@@ -17,7 +17,7 @@ export type PermissionProfile = PermissionProfileFieldsFragment;
 
 /** Whether a profile is a stored custom one, the only kind the advanced editor changes. */
 export function isCustomProfile(profile: { key: string }): boolean {
-  return isCustomKey(profile.key);
+  return isCustomProfileKey(profile.key);
 }
 
 /** Removes a deleted location from every cached list. */
@@ -78,8 +78,8 @@ function rememberModuleProfile(cache: ApolloCache, profile: PermissionProfile): 
       label: profile.label,
       description: profile.description ?? "",
     };
-    const custom = [...others.filter(({ id }) => isCustomKey(id)), added].sort(byLabel);
-    return { moduleProfiles: [...others.filter(({ id }) => !isCustomKey(id)), ...custom] };
+    const custom = [...others.filter(({ id }) => isCustomProfileKey(id)), added].sort(byLabel);
+    return { moduleProfiles: [...others.filter(({ id }) => !isCustomProfileKey(id)), ...custom] };
   });
 }
 
@@ -88,6 +88,9 @@ function byLabel(left: { label: string }, right: { label: string }): number {
   return left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1;
 }
 
-function isCustomKey(key: string): boolean {
-  return key.startsWith("custom.");
+/** A workspace custom profile's key: `custom.` and a UUID, never a module's longer namespace. */
+const CUSTOM_PROFILE_KEY = /^custom\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function isCustomProfileKey(key: string): boolean {
+  return CUSTOM_PROFILE_KEY.test(key);
 }

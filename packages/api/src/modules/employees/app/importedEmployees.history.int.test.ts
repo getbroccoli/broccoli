@@ -1,7 +1,9 @@
 import {
   employeeSetup,
   expect,
+  lockWait,
   OWNER,
+  permissionProfileService,
   recordHistory,
   seedOwnWeek,
   test,
@@ -36,4 +38,27 @@ test("deleting all employees purges working pattern history", async ({ orm, seed
   await transact((tx) => employeeSetup.deleteAllEmployees(OWNER, tx));
 
   expect((await recordHistory.read(orm, "working_pattern", employee.id, {})).edges).toEqual([]);
+});
+
+test("deleting all employees purges profile history from a concurrent rename", async ({
+  orm,
+  transact,
+}) => {
+  const service = permissionProfileService(orm);
+  const profile = await service.createProfile(OWNER, { label: "HR" });
+  const wait = lockWait(orm);
+  const renaming = permissionProfileService(orm, { transact: wait.beforeCommit(transact) });
+
+  const [renamed, reset] = await wait.during(
+    renaming.saveProfile(OWNER, {
+      key: profile.key,
+      updatedAt: profile.updatedAt,
+      label: "People ops",
+    }),
+    () => transact((tx) => employeeSetup.deleteAllEmployees(OWNER, tx)),
+  );
+
+  expect(renamed).toMatchObject({ status: "fulfilled" });
+  expect(reset).toMatchObject({ status: "fulfilled" });
+  expect((await service.readProfileHistory(OWNER, { key: profile.key })).edges).toEqual([]);
 });

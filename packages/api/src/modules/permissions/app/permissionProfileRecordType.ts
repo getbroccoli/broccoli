@@ -1,7 +1,8 @@
 import type { Orm } from "@broccoli/sdk/db";
 import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 
-import { permissionProfilesRepository } from "../../../core/security";
+import { permissionProfileRepository, permissionProfilesRepository } from "../../../core/security";
+import { storedProfile } from "./profileMapping";
 
 /**
  * A permission profile as a record type that keeps history: its stable key is the record id, and
@@ -12,8 +13,11 @@ export function permissionProfileRecordType(orm: Orm): RecordTypeRegistration {
     graphqlType: "PermissionProfile",
     canonicalId: (recordId) => recordId || null,
     loadRecords: async (ids) => {
-      const found = await permissionProfilesRepository(orm).findByKeys(ids);
-      return new Map(found.map((row) => [row.key, { ...row, id: row.key }]));
+      const [found, counts] = await Promise.all([
+        permissionProfilesRepository(orm).findByKeys(ids),
+        permissionProfileRepository(orm).countProfiles(),
+      ]);
+      return new Map(found.map((row) => [row.key, storedProfile(row, counts.get(row.key) ?? 0)]));
     },
     readableIds: (ctx, ids) => {
       ctx.require("MANAGE_PERMISSIONS");

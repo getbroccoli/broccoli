@@ -190,7 +190,7 @@ export function createPermissionProfileService({
       ctx.requireOwnIdentity();
       const copyKey = customProfileKey(randomUUID());
       try {
-        for (;;) {
+        for (let attempt = 0; ; attempt += 1) {
           const profiles = await listProfiles(orm, definitions);
           const source = profiles.find((profile) => profile.key === key);
           if (!source) {
@@ -219,9 +219,9 @@ export function createPermissionProfileService({
             );
             return storedProfile(copy, 0);
           } catch (error) {
-            // Another copy took the label first: the next one gets the following number.
-            if (isLabelTaken(error)) continue;
-            throw error;
+            // Another copy took the label first: the next one gets the following number, unless
+            // the database keeps calling one taken that JavaScript called free.
+            if (!isLabelTaken(error) || attempt + 1 >= MAX_DUPLICATE_ATTEMPTS) throw error;
           }
         }
       } catch (error) {
@@ -289,6 +289,9 @@ function isLabelTaken(error: unknown): boolean {
     error.fieldErrors.some(({ field, code }) => field === "label" && code === "taken")
   );
 }
+
+/** How many copy names a duplicate tries before refusing: the database's case rule can keep one taken. */
+const MAX_DUPLICATE_ATTEMPTS = 3;
 
 /** The reason a profile cannot go until nobody holds it, with the exact people it names. */
 function heldProfileRefusal(peopleCount: number): string {

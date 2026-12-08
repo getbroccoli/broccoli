@@ -16,21 +16,27 @@ const ACTION_WORDS: Record<RecordAction, string> = {
 
 /**
  * The submitted grants with the restrictions the grid cannot express kept from the stored grant
- * they leave unchanged: its named fields and its sensitive fields. A changed grant takes the grid's
- * own limits.
+ * they leave unchanged: its named fields and its sensitive fields. Each action matches its stored
+ * grant on object and scope, so a split part keeps the restrictions; a changed grant takes the
+ * grid's own limits.
  */
 export function mergeGridGrants(
   stored: readonly StoredGrant[],
   submitted: readonly ProfileGrant[],
 ): ProfileGrant[] {
-  const claimed = new Set<number>();
+  const claimed = new Set<string>();
   return submitted.map((grant) => {
-    const index = stored.findIndex(
-      (existing, position) => !claimed.has(position) && isSameGridGrant(existing, grant),
+    const position = stored.findIndex(
+      (existing, index) =>
+        grant.actions.length > 0 &&
+        isSameGridScope(existing, grant) &&
+        grant.actions.every(
+          (action) => existing.actions.includes(action) && !claimed.has(claimOf(index, action)),
+        ),
     );
-    const existing = index === -1 ? undefined : stored[index];
-    if (existing) claimed.add(index);
-    if (!existing) return grant;
+    if (position === -1) return grant;
+    for (const action of grant.actions) claimed.add(claimOf(position, action));
+    const existing = stored[position]!;
     const fields = namedFields(existing.fields);
     return {
       ...grant,
@@ -77,11 +83,12 @@ function namedFields(fields: ProfileGrant["fields"]): readonly string[] | null {
   return typeof fields === "object" ? fields : null;
 }
 
-/** Whether a submitted grant leaves the stored grant's object, actions and scope unchanged. */
-function isSameGridGrant(left: ProfileGrant, right: ProfileGrant): boolean {
-  return (
-    left.object === right.object &&
-    left.scope === right.scope &&
-    [...left.actions].toSorted().join() === [...right.actions].toSorted().join()
-  );
+/** Whether two grants would sit on the same grid row: the same object at the same scope. */
+function isSameGridScope(left: ProfileGrant, right: ProfileGrant): boolean {
+  return left.object === right.object && left.scope === right.scope;
+}
+
+/** One stored grant's claim on one action, so a split part never takes it twice. */
+function claimOf(position: number, action: RecordAction): string {
+  return `${position}:${action}`;
 }

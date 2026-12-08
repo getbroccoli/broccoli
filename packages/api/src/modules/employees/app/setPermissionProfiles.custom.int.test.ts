@@ -1,4 +1,12 @@
-import { ADMIN, EMPLOYEE, employeeServices, expect, OWNER, test } from "#test/support";
+import {
+  ADMIN,
+  EMPLOYEE,
+  employeeServices,
+  EXAMPLE_PROFILES,
+  expect,
+  OWNER,
+  test,
+} from "#test/support";
 
 test("gives a stored custom profile and reads it back after EMPLOYEE", async ({ orm, seed }) => {
   const { key } = await seed.permissionProfile({ label: "HR" });
@@ -8,6 +16,21 @@ test("gives a stored custom profile and reads it back after EMPLOYEE", async ({ 
   await employeeServices(orm).setPermissionProfiles(ADMIN, { id: employee.id, profiles: [key] });
 
   expect(await employeeServices(orm).readPermissionProfiles(OWNER, [employee.id])).toEqual(
+    new Map([[employee.id, ["EMPLOYEE", key]]]),
+  );
+});
+
+test("gives a module profile whose namespace starts with custom", async ({ orm, seed }) => {
+  const key = "custom.fleet.DISPATCHER";
+  const user = await seed.user({ email: "ana@example.com" });
+  const employee = await seed.employee({ userId: user.id });
+  const employees = employeeServices(orm, {
+    profiles: { ...EXAMPLE_PROFILES, [key]: EXAMPLE_PROFILES["example.DISPATCHER"] },
+  });
+
+  await employees.setPermissionProfiles(ADMIN, { id: employee.id, profiles: [key] });
+
+  expect(await employees.readPermissionProfiles(OWNER, [employee.id])).toEqual(
     new Map([[employee.id, ["EMPLOYEE", key]]]),
   );
 });

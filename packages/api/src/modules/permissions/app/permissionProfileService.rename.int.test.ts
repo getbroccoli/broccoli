@@ -85,6 +85,48 @@ test("keeps ordinary and sensitive field restrictions on an unchanged grid grant
   });
 });
 
+test("keeps a copied grant's field restrictions when the grid splits its actions", async ({
+  orm,
+  seed,
+}) => {
+  const { key } = await seed.permissionProfile({
+    grants: [
+      {
+        object: "employee",
+        actions: ["read", "update"],
+        scope: "direct_reports",
+        fields: ["firstName"],
+        sensitiveFields: ["example.salary"],
+      },
+    ],
+  });
+  const service = permissionProfileService(orm);
+  const copy = await service.duplicateProfile(ADMIN, { key });
+
+  await service.saveProfile(ADMIN, {
+    key: copy.key,
+    updatedAt: copy.updatedAt,
+    label: copy.label,
+    grants: [
+      { object: "employee", actions: ["read"], scope: "direct_reports" },
+      { object: "employee", actions: ["update"], scope: "direct_reports", fields: "*" },
+      { object: "working_pattern", actions: ["read"], scope: "all" },
+    ],
+  });
+
+  const stored = await permissionProfilesRepository(orm).find(copy.key);
+  const employeeGrants = stored?.added.filter(({ object }) => object === "employee");
+  expect(employeeGrants?.find(({ actions }) => actions.includes("update"))).toMatchObject({
+    scope: "direct_reports",
+    fields: ["firstName"],
+    sensitiveFields: ["example.salary"],
+  });
+  expect(employeeGrants?.find(({ actions }) => actions.includes("read"))).toMatchObject({
+    scope: "direct_reports",
+    sensitiveFields: ["example.salary"],
+  });
+});
+
 test("refuses renaming a profile to a taken label, ignoring case", async ({ orm, seed }) => {
   const { key } = await seed.permissionProfile();
   await seed.permissionProfile({ label: "Payroll" });

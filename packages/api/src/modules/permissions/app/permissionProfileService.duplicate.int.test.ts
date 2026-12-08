@@ -1,3 +1,5 @@
+import { ApplicationError } from "@broccoli/sdk";
+
 import {
   actingAs,
   ADMIN,
@@ -107,6 +109,34 @@ test("takes the first available copy suffix ignoring case", async ({ orm, seed }
 
   expect(copy.label).toBe("HR copy 3");
 });
+
+test(
+  "finishes duplicating when Postgres treats the copy label as taken",
+  { timeout: 5000 },
+  async ({ orm, seed, transact }) => {
+    const { key } = await seed.permissionProfile({ label: "Hiring" });
+    await seed.permissionProfile({ label: "Hİring copy" });
+    let attempts = 0;
+    const service = permissionProfileService(orm, {
+      transact(work) {
+        attempts += 1;
+        expect(
+          attempts,
+          "the duplicate should finish within three insert attempts",
+        ).toBeLessThanOrEqual(3);
+        return transact(work);
+      },
+    });
+
+    const copy = await service.duplicateProfile(ADMIN, { key }).catch((error: unknown) => {
+      if (!(error instanceof ApplicationError)) throw error;
+      expect(["CONFLICT", "INVALID_INPUT"]).toContain(error.code);
+      return null;
+    });
+
+    if (copy) expect(copy.label).toBe("Hiring copy 2");
+  },
+);
 
 test("refuses duplicating an unknown profile", async ({ orm }) => {
   await expect(

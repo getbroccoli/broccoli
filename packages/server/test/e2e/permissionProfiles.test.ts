@@ -23,11 +23,9 @@ const SET_PERMISSION_PROFILES = `
   }
 `;
 
-const DELETE_EMPLOYEE = `
-  mutation DeleteEmployee($input: EmployeeDeleteInput!) {
-    employees { delete(input: $input) { deletedEmployeeId error { __typename } } }
-  }
-`;
+const DELETE_EMPLOYEE = `mutation DeleteEmployee($input: EmployeeDeleteInput!) {
+  employees { delete(input: $input) { deletedEmployeeId error { __typename } } }
+}`;
 
 const PERMISSION_PROFILES_QUERY = `
   query PermissionProfiles {
@@ -275,11 +273,11 @@ test("deleting an unused profile returns its deleted id", async ({ env }) => {
   });
 });
 
-test("a save without grants shows the rename, author and time in profile history", async ({
-  env,
-}) => {
+test("profile history resolves the renamed profile and its change details", async ({ env }) => {
   const { browser, user } = await env.signInAsOwner();
-  const created = await browser.graphql(CREATE_PROFILE, { input: { label: "HR" } });
+  const created = await browser.graphql(CREATE_PROFILE, {
+    input: { label: "HR", grants: [{ object: "employee", actions: ["read"], scope: "all" }] },
+  });
   const body = (await created.json()) as {
     data: { permissions: { createProfile: { profile: { key: string; updatedAt: string } } } };
   };
@@ -296,19 +294,22 @@ test("a save without grants shows the rename, author and time in profile history
   const response = await browser.graphql(
     `query ProfileHistory($id: ID!) {
       recordHistory(recordType: "PERMISSION_PROFILE", recordId: $id, first: 1) {
-        edges { node {
-          record { __typename id }
-          operation
-          occurredAt
-          author { kind userId email }
-          changes { field oldValue newValue }
-        } }
+        edges { node { record { __typename ... on PermissionProfile { id label grants { object } peopleCount operations } } operation occurredAt author { kind userId email } changes { field oldValue newValue } } }
       }
     }`,
     { id: key },
   );
-  expect(await response.json()).toHaveProperty("data.recordHistory.edges.0.node", {
-    record: { __typename: "PermissionProfile", id: key },
+  const history: unknown = await response.json();
+  expect(history).not.toHaveProperty("errors");
+  expect(history).toHaveProperty("data.recordHistory.edges.0.node", {
+    record: {
+      __typename: "PermissionProfile",
+      id: key,
+      label: "People ops",
+      grants: [{ object: "employee" }],
+      peopleCount: 0,
+      operations: [],
+    },
     operation: "UPDATED",
     occurredAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/) as string,
     author: { kind: "SIGNED_IN_USER", userId: user.id, email: user.email },

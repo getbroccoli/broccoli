@@ -218,10 +218,11 @@ export function createEmployeeSetupService(): EmployeeSetupService {
       await recordHistory.purge(tx, "employee");
       await recordHistory.purge(tx, "working_pattern");
       await recordHistory.purge(tx, "terms");
-      await recordHistory.purge(tx, "permission_profile");
       await departmentRepository(tx).deleteAll();
       await locationRepository(tx).deleteAll();
       await permissionProfilesRepository(tx).deleteAll();
+      // After the profiles delete, which waits for a rename holding a row, so its line goes too.
+      await recordHistory.purge(tx, "permission_profile");
       await termsRepository(tx).resetToDefault();
       await resetDefaultPattern(tx);
     },
