@@ -4,9 +4,16 @@ import type { NotificationService } from "./app";
 import type { BuiltInModuleManifest } from "../moduleManifest";
 
 // Public values.
-export { createNotifications } from "./app";
+export { createNotifications, moduleEmailTemplates } from "./app";
+export { checkModuleEmailTemplates, checkModuleNotifySteps } from "./domain";
 
 // Public types.
+export type {
+  NotificationEmailTemplateRegistration,
+  NotificationEmailTemplateRegistrations,
+  NotificationService,
+} from "./app";
+export type { EmailTemplateModule } from "./domain";
 export type { NotificationPeoplePort } from "./ports";
 
 /** Telling people about their records: the notify action process steps run, and its email. */
