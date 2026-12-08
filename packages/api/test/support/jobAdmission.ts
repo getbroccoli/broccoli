@@ -82,7 +82,8 @@ export async function queueExampleJob(orm: Orm, databaseUrl: string, clock?: Tes
     schedule: false,
     supervise: false,
   });
-  // Its last connection may still be closing when the test's database is dropped with force.
+  // Dropping the test's database with force may end its still-closing connection, which pg-boss
+  // would otherwise rethrow as an uncaught error; its own calls still reject on failure.
   producer.on("error", () => {});
   try {
     await producer.start();
