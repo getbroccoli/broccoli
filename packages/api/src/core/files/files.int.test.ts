@@ -4,7 +4,7 @@ import type { Orm } from "@broccoli/sdk/db";
 
 import { expect, startSimpleHttpServer, storedFileIds, test, fileStorage } from "#test/support";
 
-import { sendFile } from ".";
+import { sendDownload, sendFile } from ".";
 
 test("serves stored bytes with their MIME type, immutable private caching and nosniff", async ({
   orm,
@@ -71,6 +71,35 @@ test("does not keep a file when its transaction rolls back", async ({ orm, trans
   ).rejects.toThrow("Work failed");
 
   expect(await storedFileIds(orm)).toEqual([]);
+});
+
+test("downloads a text file with its Unicode name and private download headers", async ({
+  orm,
+  transact,
+}) => {
+  const content = Buffer.from("notes for the meeting");
+  const name = "会議.txt";
+  const fileId = await transact((tx) =>
+    fileStorage.storeFile(tx, { content, mimeType: "text/plain" }),
+  );
+  const app = express().get("/", async (_request, response) => {
+    const file = await fileStorage.readFile(orm, fileId);
+    sendDownload(file && { ...file, name }, response);
+  });
+  const server = await startSimpleHttpServer(app);
+  onTestFinished(server.stop);
+
+  const response = await fetch(server.url);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-disposition")).toBe(
+    `attachment; filename="??.txt"; filename*=UTF-8''%E4%BC%9A%E8%AD%B0.txt`,
+  );
+  expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(response.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+  expect(response.headers.get("cross-origin-resource-policy")).toBe("same-origin");
+  expect(Buffer.from(await response.arrayBuffer())).toEqual(content);
 });
 
 async function startFileServer(orm: Orm): Promise<string> {

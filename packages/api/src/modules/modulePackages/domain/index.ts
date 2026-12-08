@@ -8,12 +8,7 @@ export {
   ModulePackageRefused,
   refusalPhraseOf,
 } from "./modulePackage";
-export {
-  MAX_UPLOAD_TICKET_LENGTH,
-  readUploadTicket,
-  signUploadTicket,
-  UPLOAD_TICKET_LIFETIME_MS,
-} from "./uploadTicket";
+export { readUploadTicket, signUploadTicket } from "./uploadTicket";
 export { encodeMigrationPlan, migrationPlanEntry, readMigrationPlan } from "./migrationPlan";
 export { measureMigrationPackage, parseManifest, readPackageDeclaration } from "./packageManifest";
 export { checkDefinitionMatchesManifest, parseServerEntry } from "./serverEntry";
