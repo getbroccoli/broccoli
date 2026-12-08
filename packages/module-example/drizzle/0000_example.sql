@@ -8,6 +8,7 @@ CREATE TABLE "example_items" (
 	"status" text NOT NULL,
 	"notes" text,
 	"points" integer,
+	"member_ids" uuid[] DEFAULT '{}' NOT NULL,
 	CONSTRAINT "example_items_status_check" CHECK ("example_items"."status" in ('planned', 'active', 'done'))
 );
 --> statement-breakpoint

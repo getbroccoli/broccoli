@@ -5,8 +5,7 @@ import type { PageActionRegistration } from "@broccoli/sdk/module";
 import { isInRecordScope, type RecordAction, type SecurityContext } from "@broccoli/sdk/security";
 
 import { ASSET_NAME_INDEX, type Asset, assetRepository } from "../db";
-
-const ASSET = "acme.example.asset";
+import { ASSET } from "./assetRecordType";
 
 const assetName = z.string().trim().min(1).max(100);
 

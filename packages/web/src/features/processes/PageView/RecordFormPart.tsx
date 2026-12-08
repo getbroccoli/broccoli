@@ -50,8 +50,9 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
         ),
       ]),
     );
+  const personOf = (id: string) => picked.get(id) ?? record.labels.people.get(id);
   const nameOf = (id: string) => {
-    const person = picked.get(id) ?? record.labels.people.get(id);
+    const person = personOf(id);
     if (person) return personName(person);
     return t(
       record.labels.peopleLoading ? "processes.form.nameLoading" : "processes.form.nameUnknown",
@@ -71,6 +72,7 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
           field={field}
           value={values[field.name] ?? null}
           shown={nameOf}
+          personOf={personOf}
           disabled={change.bound && !record.canUpdate}
           onChange={(value) => edit(field.name, value)}
           onPersonPicked={(person) => setPicked((names) => new Map(names).set(person.id, person))}
@@ -80,12 +82,18 @@ export function RecordFormPart({ element, bindings, on }: ComponentRenderProps<P
   );
 }
 
-/** A field's starting value: a Markdown text, a number or a boolean as stored, else an id or null. */
+/** A field's starting value in the form, in the shape its kind stores. */
 function startOf(field: ListField | undefined, value: unknown): FormValue {
   if (field?.kind === "MARKDOWN") return textOf(value);
   if (field?.kind === "BOOLEAN") return value === true;
   if (field?.kind === "NUMBER") return typeof value === "number" ? value : null;
+  if (field?.kind === "PEOPLE") return memberIdsOf(value);
   return idOf(value);
+}
+
+/** A people field's stored ids, or none when the record holds anything else. */
+function memberIdsOf(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
 }
 
 /** A Markdown field's text, or empty when the record holds none. */

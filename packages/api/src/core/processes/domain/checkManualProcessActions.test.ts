@@ -150,7 +150,7 @@ it("accepts a form's Markdown field as text for the action after Save", () => {
   });
 });
 
-it.each(["reference", "stops"])(
+it.each(["reference", "stops", "truck", "members"])(
   "refuses process form field %s that is neither a person nor Markdown",
   (field) => {
     expect(() => check(dispatch.steps, [board(), job({ details: form(field) })])).toThrow(

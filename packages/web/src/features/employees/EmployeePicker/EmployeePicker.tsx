@@ -51,7 +51,7 @@ export function EmployeePicker({
       <PopoverContent align="start" className="w-72 p-0">
         <EmployeeSearch
           label={field.label}
-          excludedId={excludesRecord ? recordId : undefined}
+          excludedIds={excludesRecord ? [recordId] : undefined}
           selectedId={value}
           onPick={(person) => {
             onChange(person?.id ?? "");

@@ -281,15 +281,15 @@ function jobForm(field: string, on?: object) {
   });
 }
 
-it.each(["driver", "loaded", "status", "stops", "description"])(
+it.each(["driver", "loaded", "status", "stops", "description", "truck", "members"])(
   "accepts %s in an app page form",
   (field) => {
     expect(refusal(fleetPages([jobForm(field)]))).toBeNull();
   },
 );
 
-it.each(["date", "truck"])("refuses %s in an app page form", (field) => {
-  expect(refusal(fleetPages([jobForm(field)]))).toContain(`field ${field}`);
+it("refuses a date in an app page form", () => {
+  expect(refusal(fleetPages([jobForm("date")]))).toContain("field date");
 });
 
 it("refuses an app page form saving a Markdown field on change, which changes on every keystroke", () => {

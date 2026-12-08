@@ -58,7 +58,7 @@ What `create` may return; each key is optional except `name`:
 - `fields`: custom fields on other modules' records, from `@broccoli/sdk/customFields`.
 - `grants` and `permissions`: grants and permission profiles, from `@broccoli/sdk/security`.
 - `options`: settings admins change in Settings, from `@broccoli/sdk/module`; see "Settings admins change".
-- `recordTypes`: its record types, from `@broccoli/sdk/records`. A record type offered to screens through the record port describes each field's kind: `text`, `number`, `date`, `boolean`, `choice`, `person`, `link` or `markdown`. A `markdown` field is text written in Markdown: the page catalog's `Markdown` shows it formatted, a `RecordForm` edits it, and it is never `sortable` or `filterable`. A page returns at most `MAX_MARKDOWN_LENGTH` (20,000) characters. A person's edit sends the whole text in the editor's normal form: padded table cells, `<url>` autolinks, `\` hard breaks, ATX headings and fenced code. The text goes to the action step that saves it, never back to a viewer on the page or in the run's visits. An agent that writes in that form sees only the person's change. Store the text exactly as given, write images as `![alt](attachment:<attachmentId>)`, and never render Markdown or HTML yourself.
+- `recordTypes`: its record types, from `@broccoli/sdk/records`. A record type offered to screens through the record port describes each field's kind: `text`, `number`, `date`, `boolean`, `choice`, `person`, `people`, `link` or `markdown`. A `markdown` field is text written in Markdown: the page catalog's `Markdown` shows it formatted, a `RecordForm` edits it, and it is never `sortable` or `filterable`. A page returns at most `MAX_MARKDOWN_LENGTH` (20,000) characters. A person's edit sends the whole text in the editor's normal form: padded table cells, `<url>` autolinks, `\` hard breaks, ATX headings and fenced code. The text goes to the action step that saves it, never back to a viewer on the page or in the run's visits. An agent that writes in that form sees only the person's change. Store the text exactly as given, write images as `![alt](attachment:<attachmentId>)`, and never render Markdown or HTML yourself.
 - `exports`: the handles it gives the modules that depend on it.
 - `processes`, `pages`, `processActions` and `triggeringEvents`: manual processes and their pages, actions and starting events, from `@broccoli/sdk/processes`.
 - `emailTemplates`: the emails its process steps send, from `@broccoli/sdk/notifications`; see "Processes that email people".
@@ -150,6 +150,8 @@ Fields that save on change (catalog `^0.1.7`) bind a one-field `RecordForm`'s `o
                                 "values": { "itemId": { "$state": "/route/item/id" },
                                             "points": { "$state": "/edit/points/points" } } } } } }
 ```
+
+An app page's form may also save a `people` field or a `link` field. A `people` field holds several employees: its value is an array of distinct employee ids, empty when nobody, which the page shows as a row per person with a remove button and adds through a people search; it is neither filterable nor sortable, and one history line records each person added or removed. A `link` field holds one other record's id, which the page picks through a search of that record type and shows by its title.
 
 A `RecordList` with `checkField` and a `checkState` path shows an editable checkbox before each row: a tick writes `{ "id", "value" }` there, then runs `on.check`, so the same action can save the boolean:
 

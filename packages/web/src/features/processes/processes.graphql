@@ -131,6 +131,18 @@ query RecordListPeople($ids: [ID!]!) {
   }
 }
 
+query RecordPickerOptions($recordType: ID!, $titleContains: String) {
+  records(recordType: $recordType, titleContains: $titleContains, first: 8) {
+    edges {
+      node {
+        id
+        recordType
+        title
+      }
+    }
+  }
+}
+
 # Every field and the viewer's access: the parts showing one record send one identical request, which Apollo sends once.
 query PageRecord($recordType: ID!, $ids: [ID!]!) {
   recordsByIds(recordType: $recordType, ids: $ids) {

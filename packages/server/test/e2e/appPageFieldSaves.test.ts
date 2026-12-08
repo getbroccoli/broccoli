@@ -63,28 +63,93 @@ test("a coordinator's three page saves persist in item history in order", async 
   });
 });
 
+test("a coordinator's member and asset saves persist in item history in order", async ({ env }) => {
+  await env.seed.owner();
+  const ben = await signInEmployee(env, "Ben", ["acme.example.COORDINATOR"]);
+  const samuel = await signInEmployee(env, "Samuel");
+  const orm = databaseFor(env);
+  const van = await seedAsset(orm, { name: "Van" });
+  const truck = await seedAsset(orm, { name: "Truck" });
+  const id = await seedItem(orm, { reference: "C-4", assetId: van });
+  for (const fields of [
+    { members: [samuel.id, ben.id] },
+    { members: [ben.id] },
+    { asset: truck },
+  ]) {
+    expect(await update(ben.browser, id, fields)).toEqual({
+      data: { appPages: { call: { resultJson: null, error: null } } },
+    });
+  }
+  const response = await ben.browser.graphql(
+    `query($id:ID!){
+ recordsByIds(recordType:"acme.example.Item",ids:[$id],fields:["members","asset"]){valuesJson}
+ recordHistory(recordType:"acme.example.Item",recordId:$id){edges{node{changes{field oldValue newValue}}}}
+ }`,
+    { id },
+  );
+  expect(await response.json()).toEqual({
+    data: {
+      recordsByIds: [{ valuesJson: { members: [ben.id], asset: truck } }],
+      recordHistory: {
+        edges: [
+          { node: { changes: [{ field: "asset", oldValue: van, newValue: truck }] } },
+          { node: { changes: [{ field: "members", oldValue: samuel.id, newValue: null }] } },
+          {
+            node: {
+              changes: [
+                { field: "members", oldValue: null, newValue: samuel.id },
+                { field: "members", oldValue: null, newValue: ben.id },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  });
+});
+
 test("an employee opens their item with its values but cannot save a field", async ({ env }) => {
   await env.seed.owner();
   const samuel = await signInEmployee(env, "Samuel");
-  const id = await seedItem(databaseFor(env), {
+  const orm = databaseFor(env);
+  const assetId = await seedAsset(orm, { name: "Van" });
+  const id = await seedItem(orm, {
     reference: "C-4",
     assigneeId: samuel.id,
     points: 8,
+    assetId,
+    memberIds: [samuel.id],
   });
   const response = await samuel.browser.graphql(
     `query($id:ID!){
  appPage(path:"/items/C-4"){stateJson}
- recordsByIds(recordType:"acme.example.Item",ids:[$id],fields:["done","points","assignee"]){valuesJson}
+ recordsByIds(recordType:"acme.example.Item",ids:[$id],fields:["done","points","assignee","members","asset"]){valuesJson}
  }`,
     { id },
   );
   expect(await response.json()).toMatchObject({
     data: {
       appPage: { stateJson: { route: { item: { id } } } },
-      recordsByIds: [{ valuesJson: { done: false, points: 8, assignee: samuel.id } }],
+      recordsByIds: [
+        {
+          valuesJson: {
+            done: false,
+            points: 8,
+            assignee: samuel.id,
+            members: [samuel.id],
+            asset: assetId,
+          },
+        },
+      ],
     },
   });
-  for (const fields of [{ done: true }, { points: 3 }, { assignee: null }]) {
+  for (const fields of [
+    { done: true },
+    { points: 3 },
+    { assignee: null },
+    { members: [] },
+    { asset: null },
+  ]) {
     expect(await update(samuel.browser, id, fields)).toMatchObject({
       errors: [{ extensions: { code: "FORBIDDEN" } }],
     });

@@ -180,11 +180,12 @@ export interface FieldDescription {
 }
 
 /**
- * How a field's value is stored and shown: a person holds an employee id, a link a record id, and
- * Markdown is text screens show formatted.
+ * How a field's value is stored and shown: a person holds an employee id, people hold several (an
+ * array of distinct employee ids, empty when nobody), a link a record id, and Markdown is text
+ * screens show formatted.
  */
 export type FieldKind =
-  "text" | "number" | "date" | "boolean" | "choice" | "person" | "link" | "markdown";
+  "text" | "number" | "date" | "boolean" | "choice" | "person" | "people" | "link" | "markdown";
 
 /** What `RecordPort.list` takes, checked by core against the port's fields before the call. */
 export interface RecordListArgs extends PageArgs {
@@ -216,7 +217,8 @@ export interface RecordOrder {
 
 /**
  * A record as screens see it, each value in its kind's stored form: a string, a number, a
- * `YYYY-MM-DD` date, a boolean, a choice's option id, an employee id or a record id; null when empty.
+ * `YYYY-MM-DD` date, a boolean, a choice's option id, an employee id or a record id, a `people`
+ * value an array of employee ids, empty when nobody; null when empty.
  */
 export interface PortRecord {
   id: string;

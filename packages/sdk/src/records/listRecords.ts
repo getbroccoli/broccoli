@@ -122,7 +122,7 @@ interface SortField {
   column: AnyPgColumn;
 }
 
-type SortableKind = Exclude<FieldKind, "person" | "link" | "markdown">;
+type SortableKind = Exclude<FieldKind, "person" | "people" | "link" | "markdown">;
 
 /**
  * What an empty value sorts and pages as, under its null flag: any value of the field's kind, since
@@ -169,7 +169,7 @@ function sortFieldOf<Table extends PgTable>(
   name: string,
 ): SortField {
   const kind = fields.find((field) => field.name === name)?.kind;
-  if (!kind || kind === "person" || kind === "link" || kind === "markdown") {
+  if (!kind || kind === "person" || kind === "people" || kind === "link" || kind === "markdown") {
     throw new Error(`Field ${name} cannot be sorted.`);
   }
   return { name, kind, column: columnOf(columns, name) };

@@ -332,6 +332,7 @@ const FIELD_KINDS = {
   boolean: "BOOLEAN",
   choice: "CHOICE",
   person: "PERSON",
+  people: "PEOPLE",
   link: "LINK",
   markdown: "MARKDOWN",
 } as const;

@@ -62,6 +62,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "member_ids": {
+          "name": "member_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         }
       },
       "indexes": {

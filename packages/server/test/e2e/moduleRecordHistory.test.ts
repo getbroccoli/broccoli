@@ -70,6 +70,44 @@ test("returns the item and hides its asset through both item history queries", a
   });
 });
 
+test("labels each member line of an item's history", async ({ env }) => {
+  const { orm, sam, own } = await exampleItems(env);
+  await testTransactor(orm)((tx) =>
+    recordsHandle(orm)
+      .trusted(tx)
+      .appendHistory(SYSTEM, {
+        recordType: "acme.example.Item",
+        operation: "UPDATED",
+        cause: { kind: "EDITED_DIRECTLY" },
+        records: [
+          {
+            recordId: own,
+            changes: [{ field: "members", oldValue: null, newValue: sam.id, newLabel: "Sam" }],
+          },
+        ],
+      }),
+  );
+
+  const response = await sam.browser.graphql(
+    `query($id:ID!){recordHistory(recordType:"acme.example.Item",recordId:$id){edges{node{changes{field newValue newLabel newHidden}}}}}`,
+    { id: own },
+  );
+
+  expect(await response.json()).toEqual({
+    data: {
+      recordHistory: {
+        edges: [
+          {
+            node: {
+              changes: [{ field: "members", newValue: sam.id, newLabel: "Sam", newHidden: false }],
+            },
+          },
+        ],
+      },
+    },
+  });
+});
+
 test("returns the valid item history page when another alias requests an invalid size", async ({
   env,
 }) => {

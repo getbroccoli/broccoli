@@ -161,6 +161,27 @@ test("returns only the requested item fields in valuesJson", async ({ env }) => 
   });
 });
 
+test("returns an item's members as employee ids, and an empty list when it has none", async ({
+  env,
+}) => {
+  const { orm, sam, admin, unassigned } = await exampleItems(env);
+  const id = await seedItem(orm, { reference: "I-4", memberIds: [sam.id, admin.id] });
+
+  const response = await admin.browser.graphql(
+    `query($ids:[ID!]!){recordsByIds(recordType:"acme.example.Item",ids:$ids,fields:["members"]){valuesJson}}`,
+    { ids: [id, unassigned] },
+  );
+
+  expect(await response.json()).toEqual({
+    data: {
+      recordsByIds: [
+        { valuesJson: { members: [sam.id, admin.id] } },
+        { valuesJson: { members: [] } },
+      ],
+    },
+  });
+});
+
 test("resetting the demo workspace removes its items and assets", async ({ env }) => {
   const { browser } = await env.startDemo();
   const database = connectDatabase(env.db.url, createLogger("silent"));
