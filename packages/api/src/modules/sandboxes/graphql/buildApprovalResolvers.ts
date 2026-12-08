@@ -7,7 +7,9 @@ import { perRequest, type ResolversTypes, stopAfterReleaseResponse } from "../..
 import {
   type BuildApprovals,
   canStartReleaseAttempt,
+  failedMigration,
   type ModuleBuild,
+  RELEASE_FAILURES,
   type SandboxBuild,
   type SandboxRunState,
 } from "../../../core/sandboxes";
@@ -188,13 +190,29 @@ function releaseAttemptOf(approval: ModuleBuild | null) {
     phase === "RELEASE_REFUSED" && (failure === "BACKUP_SPACE" || failure === "LIVE_BUILD_CHANGED")
       ? failure
       : null;
+  const failed = phase === "RELEASE_FAILED" ? releaseFailureReadout(approval) : null;
   return {
     id: approval.releaseId,
     approval,
     phase,
     refusal,
+    failure: failed?.failure ?? null,
+    failedMigration: failed?.failedMigration ?? null,
     requestedBy: approval.releaseRequestedBy,
     requestedAt: approval.releaseRequestedAt,
     releasedAt: approval.releasedAt,
+  };
+}
+
+/** Only the failure code, module and migration tags reach the owner, never SQLSTATE or journal. */
+function releaseFailureReadout({ failure, failedMigration: stored }: ModuleBuild) {
+  const known = RELEASE_FAILURES.find((code) => code === failure);
+  if (!known) return null;
+  const migration = failedMigration.safeParse(stored);
+  return {
+    failure: known,
+    failedMigration: migration.success
+      ? { moduleId: migration.data.moduleId, migrations: migration.data.migrations }
+      : null,
   };
 }

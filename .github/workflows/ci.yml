@@ -63,5 +63,9 @@ jobs:
           standalone: true
           cache: true
       - run: pnpm install --frozen-lockfile
+      # Release backup and recovery tests run the image's pinned PostgreSQL 18 client tools.
+      - run: |
+          sh packages/api/image/fetchPostgresTools.sh "$(dpkg --print-architecture)" /tmp/postgres-tools
+          apt-get install -y --no-install-recommends /tmp/postgres-tools/*.deb
       - run: pnpm test:integration
       - run: pnpm test:e2e

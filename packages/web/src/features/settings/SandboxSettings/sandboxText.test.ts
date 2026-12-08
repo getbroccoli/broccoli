@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
 
 import {
+  isPendingRelease,
   isReadyRelease,
+  releaseFailureText,
   releaseReadinessAction,
   selectReleaseAttempt,
   shouldPollReleaseStatus,
@@ -19,6 +21,8 @@ const attempt = {
   id: "original-release",
   phase: "RELEASED" as const,
   refusal: null,
+  failure: null,
+  failedMigration: null,
   requestedBy: "Owner",
   requestedAt: time,
   releasedAt: time,
@@ -95,4 +99,45 @@ it("retries the readiness read after a committed release and reloads when the sa
   expect(releaseReadinessAction(attempt, { loading: false, error: undefined, data })).toBe(
     "reload",
   );
+});
+
+it("stops watching a release once it has failed", () => {
+  expect(isPendingRelease({ ...attempt, phase: "RELEASE_ACTIVATED" })).toBe(true);
+  expect(isPendingRelease({ ...attempt, phase: "RELEASE_FAILED" })).toBe(false);
+});
+
+it("names the one migration a failed release could not apply", () => {
+  const failed = {
+    failure: "MIGRATION_FAILED" as const,
+    failedMigration: { moduleId: "acme.second", migrations: ["0002_requests_unique"] },
+  };
+
+  expect(releaseFailureText(failed)).toBe(
+    "The release failed: acme.second’s migration 0002_requests_unique could not be applied.",
+  );
+});
+
+it("lists every pending migration without guessing which one failed", () => {
+  const failed = {
+    failure: "MIGRATION_FAILED" as const,
+    failedMigration: { moduleId: "acme.second", migrations: ["0002_unique", "0003_notes"] },
+  };
+
+  expect(releaseFailureText(failed)).toBe(
+    "The release failed: acme.second’s migrations 0002_unique, 0003_notes could not be applied.",
+  );
+});
+
+it("reports a failed migration whose details were not recorded", () => {
+  expect(releaseFailureText({ failure: "MIGRATION_FAILED", failedMigration: null })).toBe(
+    "The release failed: a migration could not be applied.",
+  );
+});
+
+it("reports a failure while live was starting without migration detail", () => {
+  for (const failure of ["START_FAILED", "START_INTERRUPTED"] as const) {
+    expect(releaseFailureText({ failure, failedMigration: null })).toBe(
+      "The release failed while live was starting.",
+    );
+  }
 });

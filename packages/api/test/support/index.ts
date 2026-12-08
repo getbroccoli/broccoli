@@ -281,7 +281,18 @@ export {
 } from "../../src/core/sandboxes";
 export { migrationPackage } from "./migrationPackage";
 export { buildApproval, buildApprovalDependencies, testedBuild } from "./buildApproval";
-export { confirmedBuild, seedBuildApproval, testLiveImage } from "./sandboxBuildApproval";
+export {
+  confirmedBuild,
+  seedBuildApproval,
+  seedRequestedRelease,
+  testLiveImage,
+} from "./sandboxBuildApproval";
+export { holdTableLock, liveState, pgDump, snapshot, tableExists } from "./liveDatabaseState";
+export {
+  addFailedStartResidue,
+  liveWithRequestedRelease,
+  RESTORE_FAILED_MIGRATION,
+} from "./releaseRestoreFixture";
 export { sandboxRows } from "./sandboxRows";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";

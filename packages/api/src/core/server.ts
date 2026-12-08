@@ -52,6 +52,7 @@ import {
   type RunningServer,
   type SlotServers,
   type StartOptions,
+  stopFailedStart,
   stopOnWriterLoss,
   stopStartupResources,
   type SupervisedReleaseStartup,
@@ -220,8 +221,8 @@ export async function startServer(
       stop,
     );
   } catch (error) {
-    await stopStartupResources(database, jobRunner, owner);
-    throw error;
+    const stopStartup = () => stopStartupResources(database, jobRunner, owner);
+    return stopFailedStart(error, releaseStartup, stopStartup);
   }
   const jobHandlers = () => [
     ...modules.flatMap(({ name, jobs }) => (jobs ? [[name, jobs] satisfies ModuleJobs] : [])),
@@ -294,8 +295,7 @@ export async function startServer(
       });
     }
   } catch (error) {
-    await stopServing();
-    throw error;
+    return stopFailedStart(error, releaseStartup, stopServing);
   }
 
   let stopping: Promise<void> | undefined;

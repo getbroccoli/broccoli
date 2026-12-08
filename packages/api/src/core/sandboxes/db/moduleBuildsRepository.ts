@@ -73,7 +73,8 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         .where(
           or(
             isNotNull(moduleBuilds.activationOrder),
-            inArray(moduleBuilds.phase, ["RELEASE_ACTIVATED", "RELEASED", "RELEASE_FAILED"]),
+            // A failure put back has no order; any other unordered phase here is contradictory.
+            inArray(moduleBuilds.phase, ["RELEASE_ACTIVATED", "RELEASED"]),
           ),
         )
         .orderBy(desc(moduleBuilds.activationOrder))

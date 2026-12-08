@@ -129,6 +129,31 @@ export function watchReleaseAttempt(
   return selectReleaseAttempt(attempt, { attemptId: pending.id, previousAttemptId: null });
 }
 
+/** Whether live has yet to finish this release; refused, failed and released attempts are final. */
+export function isPendingRelease<T extends Pick<SandboxBuildReleaseAttemptFragment, "phase">>(
+  attempt: T | null | undefined,
+): attempt is T & { phase: "RELEASE_REQUESTED" | "RELEASE_ACTIVATED" } {
+  return attempt?.phase === "RELEASE_REQUESTED" || attempt?.phase === "RELEASE_ACTIVATED";
+}
+
+/** What failed after activation: the module's unapplied migrations, never guessing one of several. */
+export function releaseFailureText({
+  failure,
+  failedMigration,
+}: Pick<SandboxBuildReleaseAttemptFragment, "failure" | "failedMigration">): string | null {
+  if (!failure) return null;
+  if (failure !== "MIGRATION_FAILED") return t("sandboxes.releaseRequest.failure.start");
+  if (!failedMigration) return t("sandboxes.releaseRequest.failure.unknownMigration");
+  const module = failedMigration.moduleId ?? t("sandboxes.releaseRequest.failure.broccoli");
+  const [first, ...others] = failedMigration.migrations;
+  if (!first) return t("sandboxes.releaseRequest.failure.unnamedMigrations", { module });
+  if (others.length === 0) {
+    return t("sandboxes.releaseRequest.failure.migration", { module, migration: first });
+  }
+  const migrations = failedMigration.migrations.join(", ");
+  return t("sandboxes.releaseRequest.failure.migrations", { module, migrations });
+}
+
 export function shouldPollReleaseStatus({
   knownPending,
   discovering,

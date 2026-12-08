@@ -7,10 +7,13 @@ import { promisify } from "node:util";
 import type { Db } from "pg-boss";
 import { z } from "zod";
 
+import type { FailedReleaseReconciliation } from "../app";
+import type { BackupIdentity } from "../domain";
+import { PG_DUMP, PG_RESTORE, PSQL } from "./postgresTools";
+import { recoveryBlockers } from "./recoveryBlockers";
 import { createReleaseBackups } from "./releaseBackups";
+import { restoreReleaseBackup } from "./releaseRestore";
 
-const pgDump = "/usr/lib/postgresql/18/bin/pg_dump";
-const pgRestore = "/usr/lib/postgresql/18/bin/pg_restore";
 const BACKUP_TIMEOUT_MS = 15 * 60_000;
 const releaseUnavailable = {
   reason: "RELEASE_UNAVAILABLE",
@@ -32,7 +35,7 @@ type StockReleaseInstallation = {
   owner: { readonly db: Pick<Db, "executeSql">; readonly lost: AbortSignal };
 };
 
-/** Checks and publishes the stock backup while the native writer remains held. */
+/** Checks, publishes and restores the stock backup while the native writer remains held. */
 export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockReleaseInstallation) {
   const env = directPostgresEnvironment(databaseUrl);
   const backups = createReleaseBackups(dataDir, {
@@ -42,26 +45,29 @@ export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockRelease
     },
     dump: (archive) =>
       runTool(
-        pgDump,
+        PG_DUMP,
         ["--no-password", "--format=custom", "--lock-wait-timeout=5000"],
         env,
         owner.lost,
         archive.fd,
       ),
-    verify: (archive) => runTool(pgRestore, ["--list", archive], {}, owner.lost),
+    verify: (archive) => runTool(PG_RESTORE, ["--list", archive], {}, owner.lost),
   });
   // Only a passing check is kept, so a slow or failed version call is retried.
   let toolsAre18 = false;
   async function refusal({ checkSpace = true } = {}) {
     owner.lost.throwIfAborted();
     if (!env) return releaseUnavailable;
-    toolsAre18 ||= (await Promise.all([toolIs18(pgDump), toolIs18(pgRestore)])).every(Boolean);
+    // Recovery restores with psql, so a release needs it too.
+    toolsAre18 ||= (await Promise.all([PG_DUMP, PG_RESTORE, PSQL].map(toolIs18))).every(Boolean);
     if (!toolsAre18) return releaseUnavailable;
     if (!(await backupVolumeIsPersistent(dataDir))) return backupStorageUnavailable;
 
     const { rows } = await owner.db.executeSql(stockReleaseDatabase);
     const state = stockDatabase.safeParse(rows[0]);
     if (!state.success || !state.data.supported) return releaseUnavailable;
+    const { largeObjects, eventTriggers } = await recoveryBlockers(owner.db);
+    if (largeObjects || eventTriggers) return releaseUnavailable;
     const space = checkSpace ? await statfs(dataDir, { bigint: true }).catch(() => null) : null;
     owner.lost.throwIfAborted();
     if (!checkSpace) return null;
@@ -73,6 +79,8 @@ export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockRelease
   return {
     refusal,
     publish: backups.publish.bind(backups),
+    restore: (identity: BackupIdentity, reconciliation: FailedReleaseReconciliation) =>
+      restoreReleaseBackup({ env, dataDir, owner }, identity, reconciliation),
     async backupsForRetention() {
       if (await backupVolumeIsPersistent(dataDir)) return backups;
     },

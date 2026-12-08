@@ -313,6 +313,11 @@ fragment SandboxBuildReleaseAttempt on SandboxBuildReleaseAttempt {
   id
   phase
   refusal
+  failure
+  failedMigration {
+    moduleId
+    migrations
+  }
   requestedBy
   requestedAt
   releasedAt

@@ -23,6 +23,14 @@ export {
   type VerifiedReleaseBackup,
 } from "./releaseBackup";
 export {
+  failedMigration,
+  type FailedMigration,
+  RELEASE_FAILURES,
+  type RecordedReleaseFailure,
+  releaseFailureOf,
+  type ReleaseFailure,
+} from "./releaseFailure";
+export {
   requireSandboxAction,
   requireSandboxCaller,
   SANDBOX_ACTIONS,

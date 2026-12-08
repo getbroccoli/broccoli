@@ -119,6 +119,8 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.restart": "Live restarts. It will be briefly unavailable.",
   "sandboxes.releaseRequest.baseline": "Live still runs {build}, the build this was approved on.",
   "sandboxes.releaseRequest.backup": "Broccoli backs up live’s database first.",
+  "sandboxes.releaseRequest.putBackFromBackup":
+    "If the release fails, Broccoli puts live back from this backup.",
   "sandboxes.releaseRequest.status": "Release status for {build}",
   "sandboxes.releaseRequest.requested": "Requested by {who} {when}",
   "sandboxes.releaseRequest.released":
@@ -129,6 +131,18 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.phase.RELEASED": "Released",
   "sandboxes.releaseRequest.phase.RELEASE_REFUSED": "Release refused before live changed.",
   "sandboxes.releaseRequest.phase.RELEASE_FAILED": "Release failed.",
+  "sandboxes.releaseRequest.failure.migration":
+    "The release failed: {module}’s migration {migration} could not be applied.",
+  "sandboxes.releaseRequest.failure.migrations":
+    "The release failed: {module}’s migrations {migrations} could not be applied.",
+  "sandboxes.releaseRequest.failure.unnamedMigrations":
+    "The release failed: {module}’s migrations could not be applied.",
+  "sandboxes.releaseRequest.failure.unknownMigration":
+    "The release failed: a migration could not be applied.",
+  "sandboxes.releaseRequest.failure.start": "The release failed while live was starting.",
+  "sandboxes.releaseRequest.failure.putBack":
+    "Live was put back to its previous build, with its data as it was just before the release.",
+  "sandboxes.releaseRequest.failure.broccoli": "Broccoli",
   "sandboxes.releaseRequest.refusal.BACKUP_SPACE": "Not enough space to back up live’s database.",
   "sandboxes.releaseRequest.refusal.LIVE_BUILD_CHANGED":
     "Live’s build has changed. Run and approve the build again.",

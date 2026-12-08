@@ -16,7 +16,9 @@ import {
   type JobAdmissionRelease,
   prepareSupervisedBuild,
   readReleaseBackupRows,
+  recordReleaseFailure,
   type ReleaseCapability,
+  releaseFailureOf,
   retainReleaseBackups,
   type SandboxBuild,
   stockReleaseBackup,
@@ -42,6 +44,8 @@ export type SupervisedReleaseStartup = {
   build?: SandboxBuild;
   release?: JobAdmissionRelease;
   retainBackups?(stopped: AbortSignal): Promise<void>;
+  /** Records why this start's activation failed, before the writer closes; never throws. */
+  recordFailure?(error: unknown): Promise<void>;
 };
 
 /** Prepares a release on the writer session before handing it to the job runner. */
@@ -72,6 +76,7 @@ export async function prepareSupervisedRelease(
   return {
     capability,
     ...startup,
+    recordFailure: (error) => recordFailedStart(owner, startup.release, error, options.logger),
     async retainBackups(stopped) {
       const signal = AbortSignal.any([owner.lost, stopped]);
       const { logger } = options;
@@ -99,6 +104,27 @@ export async function prepareSupervisedRelease(
       }
     },
   };
+}
+
+async function recordFailedStart(
+  owner: JobOwner,
+  release: JobAdmissionRelease | undefined,
+  error: unknown,
+  logger: Logger,
+) {
+  if (!release) return;
+  const { failure, failedMigration } = releaseFailureOf(error);
+  const identifiers = { releaseId: release.releaseId, buildId: release.approvedBuildId };
+  try {
+    if (!(await recordReleaseFailure(owner, release, { failure, failedMigration }))) return;
+    const { moduleId, journal } = failedMigration ?? {};
+    logger.error(
+      { ...identifiers, failure, moduleId, journal },
+      "Release failed; the next start puts live back",
+    );
+  } catch {
+    logger.warn(identifiers, "Release failure could not be recorded");
+  }
 }
 
 export interface SlotServers {
@@ -148,6 +174,17 @@ export async function closeServerResources(
   } finally {
     await stopStartupResources(database, jobs, owner);
   }
+}
+
+/** Records why a release's start failed while the writer is still held, then stops what it opened. */
+export async function stopFailedStart(
+  error: unknown,
+  releaseStartup: SupervisedReleaseStartup | undefined,
+  stop: () => Promise<void>,
+): Promise<never> {
+  await releaseStartup?.recordFailure?.(error);
+  await stop();
+  throw error;
 }
 
 export async function stopStartupResources(

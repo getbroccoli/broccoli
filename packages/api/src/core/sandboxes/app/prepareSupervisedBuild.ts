@@ -18,6 +18,11 @@ import {
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
 import { releaseTargetRefusal } from "./buildReleaseReadback";
 import { stopOnRefusedBuild } from "./liveBuildStartup";
+import {
+  type FailedReleaseReconciliation,
+  recoverFailedRelease,
+  type RestoreResult,
+} from "./recoverFailedRelease";
 
 type SupervisedBuild = { build: SandboxBuild; release?: JobAdmissionRelease };
 
@@ -29,6 +34,10 @@ type SupervisedBuildDependencies = {
       checkSpace: boolean;
     }): Promise<{ reason: "BACKUP_SPACE" | "RELEASE_UNAVAILABLE" } | null>;
     publish(identity: BackupIdentity): Promise<CompletedBackup>;
+    restore(
+      identity: BackupIdentity,
+      reconciliation: FailedReleaseReconciliation,
+    ): Promise<RestoreResult>;
   };
   lost: AbortSignal;
   logger: Logger;
@@ -38,7 +47,10 @@ type SupervisedBuildDependencies = {
   ) => Promise<JobAdmissionRelease>;
 };
 
-/** Consumes a pending request before modules or jobs start on a supervised replacement. */
+/**
+ * Puts back a release that failed after activation, then consumes a pending request, before
+ * modules or jobs start on a supervised replacement.
+ */
 export async function prepareSupervisedBuild({
   transact,
   image,
@@ -47,6 +59,8 @@ export async function prepareSupervisedBuild({
   logger,
   activate,
 }: SupervisedBuildDependencies): Promise<SupervisedBuild> {
+  const restore = backup.restore.bind(backup);
+  await recoverFailedRelease({ transact, restore, logger });
   const { live, pending, previous } = await readPendingRelease(transact, image).catch((error) => {
     stopOnRefusedBuild(error, logger);
     throw error;

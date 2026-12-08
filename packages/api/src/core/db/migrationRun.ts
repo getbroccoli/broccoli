@@ -273,6 +273,8 @@ async function migrateJournal(
       moduleId,
       reason: "JOURNAL_APPLY_FAILED" as const,
       sqlState,
+      // The apply rolled back; a lost connection leaves the pending entries unknown.
+      pendingTags: await unrecordedTags(db, owned).catch(() => []),
     };
     throw new MigrationFailed(failure, error);
   }
@@ -283,26 +285,41 @@ async function migrateJournal(
  * not recorded. Drizzle compares only with
  * the latest recorded row, so an earlier entry can be missing after a run that succeeded.
  */
-async function checkComplete(
-  db: NodePgDatabase,
-  { moduleId, journal }: OwnedJournal,
-): Promise<number> {
-  const entries = journal.prepared ?? (await readJournalEntries(fileURLToPath(journal.folder)));
-  const recorded = pgSchema(MIGRATIONS_SCHEMA).table(journal.table, {
+async function checkComplete(db: NodePgDatabase, owned: OwnedJournal): Promise<number> {
+  const recorded = await recordedTimes(db, owned.journal.table);
+  const missing = unrecorded(await entriesOf(owned.journal), recorded);
+  if (missing.length > 0) {
+    throw new MigrationFailed({
+      journal: owned.journal.table,
+      moduleId: owned.moduleId,
+      reason: "KNOWN_MIGRATION_NOT_APPLIED",
+      missingTag: missing[0],
+      pendingTags: missing,
+    });
+  }
+  return recorded.length;
+}
+
+async function unrecordedTags(db: NodePgDatabase, { journal }: OwnedJournal): Promise<string[]> {
+  const exists = await journalExists(db, journal.table);
+  return unrecorded(await entriesOf(journal), exists ? await recordedTimes(db, journal.table) : []);
+}
+
+async function entriesOf(journal: MigrationJournal) {
+  return journal.prepared ?? (await readJournalEntries(fileURLToPath(journal.folder)));
+}
+
+async function recordedTimes(db: NodePgDatabase, table: string) {
+  const recorded = pgSchema(MIGRATIONS_SCHEMA).table(table, {
     createdAt: bigint("created_at", { mode: "number" }),
   });
   const rows = await db.select({ createdAt: recorded.createdAt }).from(recorded);
-  const applied = new Set(rows.map(({ createdAt }) => createdAt));
-  const missing = entries.find(({ when }) => !applied.has(when));
-  if (missing) {
-    throw new MigrationFailed({
-      journal: journal.table,
-      moduleId,
-      reason: "KNOWN_MIGRATION_NOT_APPLIED",
-      missingTag: missing.tag,
-    });
-  }
-  return rows.length;
+  return rows.map(({ createdAt }) => createdAt);
+}
+
+function unrecorded(entries: readonly { tag: string; when: number }[], recorded: unknown[]) {
+  const applied = new Set(recorded);
+  return entries.filter(({ when }) => !applied.has(when)).map(({ tag }) => tag);
 }
 
 /** Throws when a recorded row matches no journal entry by time and by the SHA-256 of its SQL, as Drizzle records them. */

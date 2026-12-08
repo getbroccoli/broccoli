@@ -72,7 +72,8 @@ export function releaseBackupRetention(rows: readonly ReleaseBackupRow[]) {
     });
     if (!identity.success) return;
 
-    if (phase === "RELEASE_REFUSED" && order === null && releasedAt === null) {
+    // A refused release, or a failed one put back, keeps its own archive and its predecessor.
+    if (isUnordered(row) && (phase === "RELEASE_REFUSED" || phase === "RELEASE_FAILED")) {
       if (row.baseReleasedBuildId) pinned.add(row.baseReleasedBuildId);
       continue;
     }
@@ -99,6 +100,10 @@ export function releaseBackupRetention(rows: readonly ReleaseBackupRow[]) {
       .map(({ identity }) => identity)
       .filter(({ approvedBuildId }) => !pinned.has(approvedBuildId)),
   };
+}
+
+function isUnordered(row: ReleaseBackupRow) {
+  return row.activationOrder === null && row.releasedAt === null;
 }
 
 const KEPT_RELEASE_BACKUPS = 3;

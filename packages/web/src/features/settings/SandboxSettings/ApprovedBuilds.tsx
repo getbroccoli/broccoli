@@ -17,7 +17,7 @@ import {
   releaseOverviewChanged,
 } from "./cache";
 import { ReleaseBuildDialog } from "./ReleaseBuildDialog";
-import { buildText, formatReleaseTime } from "./sandboxText";
+import { buildText, formatReleaseTime, releaseFailureText } from "./sandboxText";
 import { useSandboxRelease } from "./useSandboxRelease";
 
 type ReleaseChoice = SandboxApprovalsQuery["sandboxes"]["approvedBuilds"]["edges"][number]["node"];
@@ -156,11 +156,15 @@ function ReleaseStatus({ release }: ReleaseStatusProps) {
               build: buildText(attempt.approval.build.release, attempt.approval.build.packages),
             })}
           </p>
-          <p className="mt-1 text-sm">
+          <p className="mt-1 text-sm wrap-anywhere">
             {attempt.refusal
               ? t(`sandboxes.releaseRequest.refusal.${attempt.refusal}`)
-              : t(`sandboxes.releaseRequest.phase.${attempt.phase}`)}
+              : (releaseFailureText(attempt) ??
+                t(`sandboxes.releaseRequest.phase.${attempt.phase}`))}
           </p>
+          {attempt.failure && (
+            <p className="mt-1 text-sm">{t("sandboxes.releaseRequest.failure.putBack")}</p>
+          )}
           {attempt.refusal === "LIVE_BUILD_CHANGED" && (
             <p className="mt-1 text-sm">{t("sandboxes.releaseRequest.freshTest")}</p>
           )}
