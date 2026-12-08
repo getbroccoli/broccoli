@@ -1,5 +1,5 @@
 import { ApplicationError, type Logger } from "@broccoli/sdk";
-import type { Orm, Tx } from "@broccoli/sdk/db";
+import type { Tx } from "@broccoli/sdk/db";
 import type { ModuleDependencies, ModuleOptionsReader } from "@broccoli/sdk/module";
 import { authorOf, type FieldChange, type RecordTypeRegistration } from "@broccoli/sdk/records";
 import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
@@ -77,8 +77,8 @@ export function createModuleOptionsService({
     }
     return values;
   };
-  const viewsOf = async (db: Orm | Tx, declared: readonly DeclaredModuleOptions[]) => {
-    const stored = await moduleOptionsRepository(db).findByModules(
+  const viewsOf = async (declared: readonly DeclaredModuleOptions[]) => {
+    const stored = await moduleOptionsRepository(orm).findByModules(
       declared.map(({ moduleId }) => moduleId),
     );
     return declared.map((one) => viewOf(one, currentOf(one, stored.get(one.moduleId))));
@@ -86,7 +86,6 @@ export function createModuleOptionsService({
   return {
     list: (ctx) =>
       viewsOf(
-        orm,
         [...declarations().values()]
           .filter((declared) => mayChangeModuleOptions(ctx, declared))
           .sort((a, b) => a.label.localeCompare(b.label)),
@@ -120,7 +119,7 @@ export function createModuleOptionsService({
       },
     }),
     createMissingRows: () => moduleOptionsRepository(orm).insertMissing([...declarations().keys()]),
-    recordType: moduleOptionsRecordType(declarations, (declared) => viewsOf(orm, declared)),
+    recordType: moduleOptionsRecordType(declarations, viewsOf),
   };
 }
 

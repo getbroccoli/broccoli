@@ -12,7 +12,7 @@ export { createModuleOptionsService } from "./app";
 export { parseModuleOptionDeclarations } from "./domain";
 
 // Public types.
-export type { ModuleOptionsService, ModuleOptionsView, ModuleOptionView } from "./app";
+export type { ModuleOptionsService, ModuleOptionsView } from "./app";
 
 /** The modules' options in the API, and their history as a record type. */
 export function moduleOptionsManifest(
