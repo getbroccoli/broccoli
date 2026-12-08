@@ -239,7 +239,8 @@ function checkProfile(
     if (!own.includes(grant.object)) {
       throw refuse(`names object ${grant.object}, which is not one of the module's own objects`);
     }
-    checkGrantFields(module.id, grant, known.fields, refuse);
+    // The module owns the object, so its own profile may grant every ordinary field on it.
+    checkGrantFields(module.id, grant, known.fields, refuse, { wildcardOrdinary: true });
   }
 }
 
@@ -288,14 +289,18 @@ function isBuiltIn(profile: string): profile is BuiltInProfile {
   return Object.hasOwn(PERMISSION_PROFILES, profile);
 }
 
-/** Refuses a grant naming fields that are not the module's own, or writing sensitive fields it cannot read. */
+/**
+ * Refuses a grant naming fields that are not the module's own, or writing sensitive fields it cannot
+ * read; `wildcardOrdinary` lets a module profile name every ordinary field of its own object.
+ */
 function checkGrantFields(
   moduleId: string,
   grant: Grant,
   fields: readonly GrantableField[],
   refuse: (reason: string) => Error,
+  { wildcardOrdinary = false }: { wildcardOrdinary?: boolean } = {},
 ): void {
-  const foreign = foreignField(moduleId, grant, fields);
+  const foreign = foreignField(moduleId, grant, fields, wildcardOrdinary);
   if (foreign) {
     throw refuse(
       `names field ${foreign.id}, which is not one of its own ${foreign.kind} fields on ${grant.object}`,
@@ -316,6 +321,7 @@ function foreignField(
   moduleId: string,
   grant: Grant,
   fields: readonly GrantableField[],
+  wildcardOrdinary: boolean,
 ): { id: string; kind: "ordinary" | "sensitive" } | null {
   const isOwn = (fieldId: string, sensitive: boolean) =>
     fields.some(
@@ -325,10 +331,15 @@ function foreignField(
         field.object === grant.object &&
         field.sensitive === sensitive,
     );
-  const ordinary = (grant.fields === "*" ? ["*"] : (grant.fields ?? [])).find(
-    (id) => !isOwn(id, false),
-  );
+  const ordinary = ordinaryFieldNames(grant, wildcardOrdinary).find((id) => !isOwn(id, false));
   if (ordinary !== undefined) return { id: ordinary, kind: "ordinary" };
   const sensitive = (grant.sensitiveFields ?? []).find((id) => !isOwn(id, true));
   return sensitive === undefined ? null : { id: sensitive, kind: "sensitive" };
+}
+
+/** The ordinary field ids the grant names; `"*"` names none when the grant may reach every one. */
+function ordinaryFieldNames(grant: Grant, wildcardOrdinary: boolean): readonly string[] {
+  if (grant.fields === undefined) return [];
+  if (grant.fields === "*") return wildcardOrdinary ? [] : ["*"];
+  return grant.fields;
 }

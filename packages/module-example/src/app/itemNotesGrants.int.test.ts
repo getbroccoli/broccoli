@@ -1,4 +1,5 @@
 import type { Orm } from "@broccoli/sdk/db";
+import type { Grant } from "@broccoli/sdk/security";
 
 import {
   createEventBus,
@@ -34,13 +35,24 @@ test("saves notes from a caller who may update the notes", async ({ orm }) => {
   expect(await notesOf(orm, itemId)).toBe("New notes");
 });
 
-/** Saves "New notes" on the item as a caller who may read every item and update only `fields`. */
-function saveNotes(orm: Orm, itemId: string, fields: readonly string[]) {
+test("saves notes with the module's own coordinator grants", async ({ orm }) => {
+  const itemId = await seedItem(orm, { reference: "I-1", notes: "Old notes" });
   const module = exampleModule.create({
     orm,
     employees: employeesHandle(orm),
     records: recordsHandle(orm),
   });
+  const coordinator = module.permissions.profiles!.find(
+    ({ key }) => key === "acme.example.COORDINATOR",
+  )!;
+
+  await saveNotesWith(orm, itemId, coordinator.grants);
+
+  expect(await notesOf(orm, itemId)).toBe("New notes");
+});
+
+/** Saves "New notes" on the item as a caller who may read every item and update only `fields`. */
+function saveNotes(orm: Orm, itemId: string, fields: readonly string[]) {
   const grant = {
     key: "acme.example.items",
     object: "acme.example.item",
@@ -48,7 +60,17 @@ function saveNotes(orm: Orm, itemId: string, fields: readonly string[]) {
     scope: "all",
     fields,
   } as const;
-  const author = signedIn(orm, { employeeId: null, grants: [grant] });
+  return saveNotesWith(orm, itemId, [grant]);
+}
+
+/** Saves "New notes" on the item as a caller holding `grants`. */
+function saveNotesWith(orm: Orm, itemId: string, grants: readonly Grant[]) {
+  const module = exampleModule.create({
+    orm,
+    employees: employeesHandle(orm),
+    records: recordsHandle(orm),
+  });
+  const author = signedIn(orm, { employeeId: null, grants });
   const action = module.processActions["acme.example.setItemNotes"]!;
   return transactor(
     orm,
