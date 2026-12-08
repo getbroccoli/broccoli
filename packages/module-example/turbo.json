@@ -2,6 +2,14 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    "test": {
+      // A test scans the app and web SDK sources for Example's utility prefix.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/web/src/**",
+        "$TURBO_ROOT$/packages/web-sdk/src/**"
+      ]
+    },
     "test:integration": { "dependsOn": ["@broccoli/api#build", "@broccoli/sdk#build"] }
   }
 }

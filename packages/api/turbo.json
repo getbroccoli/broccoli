@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      // The package reader tests build Example's archive, which Turborepo would not hash otherwise.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/module-example/**",
+        "!$TURBO_ROOT$/packages/module-example/node_modules/**",
+        "!$TURBO_ROOT$/packages/module-example/dist/**"
+      ]
+    }
+  }
+}

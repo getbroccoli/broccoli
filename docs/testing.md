@@ -30,10 +30,10 @@ Do not write tests for log messages, fields or emission. Logs help diagnose prob
 
 ## Checking a change
 
-While working, check only the packages your branch changed and the packages that depend on them, then run the full suite once before opening the pull request:
+While working, check only the packages your branch changed and the packages that depend on them. Before opening the pull request, run `pnpm check` (formatting, duplication, lint, typecheck and unit tests) and the integration and end-to-end tests below:
 
 ```sh
-pnpm turbo run lint typecheck test --filter=...[origin/main]
+pnpm turbo run lint typecheck test --filter='...[origin/main]'
 pnpm check
 ```
 
