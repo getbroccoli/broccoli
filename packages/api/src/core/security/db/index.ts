@@ -1,7 +1,9 @@
 export {
   permissionProfileRepository,
+  type ChangedProfiles,
   type PermissionProfileRepository,
   type ReplacedProfiles,
+  type UserProfileChange,
 } from "./permissionProfileRepository";
 export {
   permissionProfilesRepository,
