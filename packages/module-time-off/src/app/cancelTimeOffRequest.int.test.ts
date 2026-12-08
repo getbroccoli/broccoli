@@ -235,9 +235,7 @@ test.for([1, 2, 3, 4, 5])(
     if (withdrawn.status === "rejected") {
       expect(withdrawn.reason).toBeInstanceOf(ApplicationError);
       // The request may be gone already, or read before the deletion commits, leaving its caller gone.
-      expect(withdrawn.reason).toMatchObject({
-        code: expect.toBeOneOf(["NOT_FOUND", "FORBIDDEN"]),
-      });
+      expect((withdrawn.reason as ApplicationError).code).toBeOneOf(["NOT_FOUND", "FORBIDDEN"]);
     }
   },
 );
