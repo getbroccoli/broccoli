@@ -123,6 +123,20 @@ Buttons and rows run two actions, besides the state actions:
 - `navigate`, `{ "page": "/assets/:asset", "params": { "asset": { "$state": "/selected/asset" } } }`: opens another app page of the same module, each param encoded into the address. A missing or empty param does nothing.
 - `call`, `{ "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } }, "then": { "navigate": { "page": "/assets/:asset", "params": { "asset": { "$result": "name" } } } } }`: runs a page action with the values; `then.navigate` opens a page after it succeeds, `{ "$result": key }` reading the action's result. Without `then`, the page reads again and says "Saved.".
 
+A `Dialog` (catalog `^0.1.7`, app pages only) is a form over the page: its children, then Cancel and the Buttons of its `actions` slot. `open` binds the state that shows it, and a Button opens it with `setState`. Closing it in any way puts `form`'s state back as it was when it opened, and a successful `call` from it closes it, so the next one starts empty. Its `open` and `form` states may not hold one another. In `spec.elements`, put the opening Button in `Page`'s `actions` slot and the Dialog last among `Page`'s children:
+
+```json
+"new": { "type": "Button", "props": { "label": "New asset" },
+         "on": { "press": { "action": "setState", "params": { "statePath": "/dialog/newAsset", "value": true } } } },
+"newAsset": { "type": "Dialog",
+              "props": { "title": "New asset", "open": { "$bindState": "/dialog/newAsset" }, "form": { "$bindState": "/form" } },
+              "slots": { "actions": ["save"] }, "children": ["form"] },
+"form": { "type": "InputForm",
+          "props": { "state": { "$bindState": "/form" }, "inputs": [{ "name": "name", "label": "Name", "kind": "text" }] } },
+"save": { "type": "Button", "props": { "label": "Save" },
+          "on": { "press": { "action": "call", "params": { "name": "acme.example.addAsset", "values": { "name": { "$state": "/form/name" } } } } } }
+```
+
 A page action, in `pageActions` by its full name `<module id>.<name>`, is `PageActionRegistration`: a zod `params` schema the values must match, and `run(ctx, tx, params)`.
 
 - `ctx` is the signed-in person who pressed the button, or the employee they act as: check their rights in `run`, as any use case does. `ctx.recordScope(object, action)` only reads a scope; refuse yourself when it does not reach the record, such as with `isInRecordScope(scope, subject)`, or call `ctx.requireWrite(object, subjects, fields)`. A record about nobody has the subject `"public"`, which only a scope holding it, such as `"all"`, reaches. Any signed-in person may call an action by name, not only from its page; a connected agent also needs write scope.

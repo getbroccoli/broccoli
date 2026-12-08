@@ -1,6 +1,6 @@
 import type { AppPageDeclaration } from "@broccoli/sdk/module";
 
-const CATALOG = "^0.1.5";
+const CATALOG = "^0.1.7";
 
 /** The asset's name, written to `/form/name`. */
 const NAME_FORM = {
@@ -31,7 +31,7 @@ function saveName(action: string, values: Record<string, unknown>) {
   };
 }
 
-/** The assets, with a button to add one; a row opens the asset. */
+/** The assets, with a button that adds one in a dialog and stays on the list; a row opens the asset. */
 const assetsPage: AppPageDeclaration = {
   path: "/assets",
   frame: "app",
@@ -44,7 +44,7 @@ const assetsPage: AppPageDeclaration = {
         type: "Page",
         props: { title: "Assets", subtitle: "What we look after." },
         slots: { actions: ["new"] },
-        children: ["list"],
+        children: ["list", "newAsset"],
       },
       new: {
         type: "Button",
@@ -52,7 +52,31 @@ const assetsPage: AppPageDeclaration = {
           label: "New asset",
           requires: { recordType: "acme.example.Asset", access: "create" },
         },
-        on: { press: { action: "navigate", params: { page: "/assets/new" } } },
+        on: {
+          press: { action: "setState", params: { statePath: "/dialog/newAsset", value: true } },
+        },
+        children: [],
+      },
+      newAsset: {
+        type: "Dialog",
+        props: {
+          title: "New asset",
+          open: { $bindState: "/dialog/newAsset" },
+          form: { $bindState: "/form" },
+        },
+        slots: { actions: ["save"] },
+        children: ["form"],
+      },
+      form: NAME_FORM,
+      save: {
+        type: "Button",
+        props: { label: "Save", variant: "primary" },
+        on: {
+          press: {
+            action: "call",
+            params: { name: "acme.example.addAsset", values: { name: { $state: "/form/name" } } },
+          },
+        },
         children: [],
       },
       list: {

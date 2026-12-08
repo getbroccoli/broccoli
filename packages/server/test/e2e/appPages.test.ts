@@ -12,7 +12,10 @@ exampleTest("the menu has Assets, and the assets page opens by its address", asy
   expect(await appPage(browser, "/assets")).toMatchObject({
     id: "/assets",
     moduleId: "acme.example",
-    specJson: { root: "page", elements: { page: { props: { title: "Assets" } } } },
+    specJson: {
+      root: "page",
+      elements: { page: { props: { title: "Assets" } }, newAsset: { type: "Dialog" } },
+    },
     stateJson: { route: {} },
   });
 });

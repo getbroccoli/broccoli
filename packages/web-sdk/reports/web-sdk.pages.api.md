@@ -276,6 +276,29 @@ export const PAGE_CATALOG: {
         readonly events: readonly ["press"];
         readonly description: "A button that runs its `on.press` binding's action when pressed, such as `result` to give the step a result, or `call` and `navigate` on a page with an address; without one it does nothing. With `requires`, it shows only to a viewer who may update that record (`access: \"update\"` with `recordId`) or add a record of that type (`access: \"create\"`).";
     };
+    readonly Dialog: {
+        readonly props: z.ZodObject<{
+            title: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+                $state: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $item: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                $index: z.ZodLiteral<true>;
+            }, z.core.$strict>]>;
+            open: z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>;
+            form: z.ZodOptional<z.ZodObject<{
+                $bindState: z.ZodString;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+        readonly takesChildren: true;
+        readonly slots: {
+            readonly actions: readonly ["Button"];
+        };
+        readonly events: readonly [];
+        readonly description: "A form over the page, on a page with an address: its children, then Cancel and the Buttons of slot `actions`. A Button opens it with `setState` true on `open`'s state path. Closing it puts `form`'s state back as it was when it opened, and a successful `call` from it closes it.";
+    };
 };
 
 // @public

@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 
 import {
+  APP_COMPONENTS,
   KIND_ACTIONS,
   PAGE_ACTIONS,
   PAGE_CATALOG,
@@ -115,11 +116,17 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
   if (!shape.success) return "is not an element with a type and props.";
   const { type, props, children, slots, on, visible, repeat } = shape.data;
   if (!isComponent(type)) return `is a ${type}, which the page catalog does not offer.`;
+  if (kind !== "app" && APP_COMPONENTS.includes(type)) {
+    return `is a ${type}, which is only for pages in the main layout.`;
+  }
   const component = PAGE_CATALOG[type];
   const parsedProps = component.props.safeParse(props);
   if (!parsedProps.success) {
     const path = parsedProps.error.issues[0]?.path.join(".");
     return path ? `has invalid props at ${path}.` : "has invalid props.";
+  }
+  if (type === "Dialog" && sharesState(parsedProps.data as PagePropsOf<"Dialog">)) {
+    return "keeps its open and form states in one place, which neither can share.";
   }
   if (!component.takesChildren && children.length > 0) {
     return `is a ${type}, which takes no children.`;
@@ -145,6 +152,13 @@ function parseElement(key: string, element: unknown, kind: PageKind): PageElemen
   } as PageElement;
   const written = writtenPaths(parsed).find(isServerFilledPath);
   return written ? `writes ${written}, which the server fills.` : parsed;
+}
+
+/** Whether a dialog's `open` and `form` states hold one another: putting the form back would set open again, or opening would overwrite the form. */
+function sharesState({ open, form }: PagePropsOf<"Dialog">): boolean {
+  if (!form) return false;
+  const [openPath, formPath] = [`${open.$bindState}/`, `${form.$bindState}/`];
+  return openPath.startsWith(formPath) || formPath.startsWith(openPath);
 }
 
 /** Each event's action, or why one was refused: an event the component does not give, an action this kind of page does not offer, or invalid params. */
@@ -179,20 +193,22 @@ function parseBindings(
   return bindings;
 }
 
-/** The state paths an element writes: its list selection, its form's state and its state actions' paths. */
+/** The state paths an element writes: its list selection, its form's state, its dialog's state and its state actions' paths. */
 function writtenPaths(element: PageElement): string[] {
-  const selection =
+  const bound =
     element.type === "RecordList"
-      ? element.props.selection?.$bindState
+      ? [element.props.selection?.$bindState]
       : element.type === "RecordForm" || element.type === "InputForm"
-        ? element.props.state.$bindState
-        : undefined;
+        ? [element.props.state.$bindState]
+        : element.type === "Dialog"
+          ? [element.props.open.$bindState, element.props.form?.$bindState]
+          : [];
   const actionPaths = Object.values(element.on ?? {}).flatMap(({ params }) =>
     !params || !("statePath" in params)
       ? []
       : [params.statePath, "clearStatePath" in params ? params.clearStatePath : undefined],
   );
-  return [selection, ...actionPaths].filter((path) => path !== undefined);
+  return [...bound, ...actionPaths].filter((path) => path !== undefined);
 }
 
 /** Whether this kind of page offers the action: its own actions and the state actions every page offers. */

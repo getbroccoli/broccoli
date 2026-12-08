@@ -13,9 +13,13 @@ A manual check that a module's app pages open at their own addresses in the main
 - [ ] The page's heading is "Assets" with "What we look after." under it, and "New asset" right of the title.
 - [ ] The table lists the assets by name; picking Asset 1 opens `/assets/Asset%201`, titled "Asset 1", with its items in the main column and Details in the side column.
 - [ ] Picking an item row opens `/items/<reference>`, titled with the reference, showing its date, status and assignee.
-- [ ] "New asset" opens `/assets/new`; entering `Truck-12` and Save opens `/assets/Truck-12`, titled "Truck-12".
-- [ ] Saving the name of an existing asset shows "An asset with this name already exists." under the page header and changes nothing.
-- [ ] Saving an empty name shows "The input is invalid." and changes nothing.
+- [ ] "New asset" opens a dialog over the page, titled "New asset", with the name field focused and Cancel then Save at the bottom right.
+- [ ] Entering `Truck-12` and Save closes the dialog and says "Saved."; the address stays `/assets` and Truck-12 is in the list. "New asset" has focus again.
+- [ ] "New asset" again shows an empty field. Typing a name, then Cancel, adds nothing; the same with Escape and with ×. Each time, reopening shows an empty field.
+- [ ] Saving `Truck-12` again shows "An asset with this name already exists." inside the dialog only, not under the page header; the dialog stays open with the name; Cancel closes it and the message is gone.
+- [ ] Saving an empty name shows "The input is invalid." inside the dialog and changes nothing.
+- [ ] While Save is on its way, Save and Cancel are disabled and Escape leaves the dialog open.
+- [ ] Typing `/assets/new` opens the page that adds an asset; entering `Truck-13` and Save opens `/assets/Truck-13`, titled "Truck-13".
 - [ ] Renaming Truck-12 to `Truck-14` opens `/assets/Truck-14`, titled "Truck-14"; `/assets/Truck-12` now shows not found.
 - [ ] Pressing Save twice quickly saves once.
 - [ ] Typing `/items/<reference>` of an item in the address bar opens it directly, as does reloading any app page; reloading `/assets`, which the server answers at `/assets/`, still shows Assets.
@@ -36,5 +40,6 @@ A manual check that a module's app pages open at their own addresses in the main
 
 - [ ] The menu strip has Assets.
 - [ ] On `/assets`, "New asset" sits right of the title, or below it when the title leaves no room.
+- [ ] On `/assets`, the "New asset" dialog fits the width with a margin on each side; Save and Cancel are full width and reachable, and the name field stays in view at 844 px tall.
 - [ ] On an asset's page, Details shows above the items.
 - [ ] Nothing scrolls sideways.
