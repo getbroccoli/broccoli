@@ -110,6 +110,36 @@ test("takes the first available copy suffix ignoring case", async ({ orm, seed }
   expect(copy.label).toBe("HR copy 3");
 });
 
+test("returns distinct labels or a conflict when concurrent duplicates claim copy names", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const { key } = await seed.permissionProfile();
+  const competing = permissionProfileService(orm);
+  const labels: string[] = [];
+  const racing = permissionProfileService(orm, {
+    async transact(work, options) {
+      // Let another request claim the selected label before this attempt writes it.
+      if (labels.length < 3) {
+        const copy = await competing.duplicateProfile(ADMIN, { key });
+        labels.push(copy.label);
+      }
+      return transact(work, options);
+    },
+  });
+
+  const [copy] = await Promise.allSettled([racing.duplicateProfile(ADMIN, { key })]);
+
+  if (copy.status === "fulfilled") {
+    labels.push(copy.value.label);
+  } else {
+    expect(copy.reason).toBeInstanceOf(ApplicationError);
+    expect(copy.reason).toMatchObject({ code: "CONFLICT" });
+  }
+  expect(new Set(labels).size).toBe(labels.length);
+});
+
 test(
   "finishes duplicating when Postgres treats the copy label as taken",
   { timeout: 5000 },

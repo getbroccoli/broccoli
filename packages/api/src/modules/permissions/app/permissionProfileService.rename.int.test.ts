@@ -1,6 +1,9 @@
+import type { PermissionObject } from "@broccoli/sdk/security";
+
 import {
   actingAs,
   ADMIN,
+  assembleProfiles,
   employeeServices,
   expect,
   permissionProfileService,
@@ -125,6 +128,60 @@ test("keeps a copied grant's field restrictions when the grid splits its actions
     scope: "direct_reports",
     sensitiveFields: ["example.salary"],
   });
+});
+
+test("keeps a copied module profile's field limits when the grid groups its actions", async ({
+  orm,
+}) => {
+  const key = "example.DISPATCHER";
+  const object = "example.job";
+  const field = "example.title";
+  const profiles = assembleProfiles(
+    [
+      {
+        id: "example",
+        objects: [object],
+        permissions: {
+          profiles: [
+            {
+              key,
+              label: "Dispatcher",
+              description: "Plans jobs.",
+              grants: ["create", "update"].map((action) => ({
+                key: `example.jobs.${action}`,
+                object,
+                actions: [action],
+                scope: "all",
+                fields: [field],
+              })),
+            },
+          ],
+        },
+      },
+    ],
+    [{ id: field, module: "example", object: object as PermissionObject, sensitive: false }],
+  );
+  const service = permissionProfileService(orm, { profiles });
+  const copy = await service.duplicateProfile(ADMIN, { key });
+
+  await service.saveProfile(ADMIN, {
+    key: copy.key,
+    updatedAt: copy.updatedAt,
+    label: copy.label,
+    grants: [
+      { object, actions: ["create", "update"], scope: "all", fields: "*" },
+      { object: "working_pattern", actions: ["read"], scope: "all" },
+    ],
+  });
+
+  const stored = await permissionProfilesRepository(orm).find(copy.key);
+  const jobActions = stored?.added
+    .filter((grant) => grant.object === object)
+    .flatMap(({ actions, scope, fields }) => actions.map((action) => ({ action, scope, fields })));
+  expect(jobActions?.toSorted((left, right) => left.action.localeCompare(right.action))).toEqual([
+    { action: "create", scope: "all", fields: [field] },
+    { action: "update", scope: "all", fields: [field] },
+  ]);
 });
 
 test("refuses renaming a profile to a taken label, ignoring case", async ({ orm, seed }) => {

@@ -10,6 +10,7 @@ import {
   termsPublishService,
   workingPatternService,
 } from "#test/support";
+import { permissionProfilesRepository } from "../../../core/security";
 import { workingPatternRepository } from "../db";
 
 test("deleting all employees purges working pattern history", async ({ orm, seed, transact }) => {
@@ -61,4 +62,36 @@ test("deleting all employees purges profile history from a concurrent rename", a
   expect(renamed).toMatchObject({ status: "fulfilled" });
   expect(reset).toMatchObject({ status: "fulfilled" });
   expect((await service.readProfileHistory(OWNER, { key: profile.key })).edges).toEqual([]);
+});
+
+test("resetting setup keeps a concurrently created profile and its history together", async ({
+  orm,
+  seed,
+  transact,
+}) => {
+  const existing = await seed.permissionProfile();
+  const wait = lockWait(orm);
+  const creating = permissionProfileService(orm, {
+    transact: (work) =>
+      transact(async (tx) => {
+        const profile = await work(tx);
+        // Make reset wait on a row visible to its delete while the new profile is uncommitted.
+        await permissionProfilesRepository(tx).lock(existing.key);
+        await wait.hold(tx);
+        return profile;
+      }),
+  });
+
+  const creation = creating.createProfile(OWNER, { label: "People ops" });
+  const [, reset] = await wait.during(creation, () =>
+    transact((tx) => employeeSetup.deleteAllEmployees(OWNER, tx)),
+  );
+
+  expect(reset).toMatchObject({ status: "fulfilled" });
+  const { key } = await creation;
+  const service = permissionProfileService(orm);
+  const profiles = await service.readProfiles(OWNER);
+  const profileExists = profiles.some((profile) => profile.key === key);
+  const history = await service.readProfileHistory(OWNER, { key });
+  expect(history.edges.map(({ node }) => node.operation)).toEqual(profileExists ? ["CREATED"] : []);
 });

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { invalidInput } from "@broccoli/sdk";
 import type { Orm, Tx } from "@broccoli/sdk/db";
 import { isUniqueViolation, ormOf } from "@broccoli/sdk/db";
@@ -43,6 +43,11 @@ export interface PermissionProfilesRepository {
    * and returns it; null when no profile has the key.
    */
   lock(key: string): Promise<StoredPermissionProfile | null>;
+  /**
+   * Serializes profile writes until the transaction ends, so a reset's delete cannot miss a
+   * profile created alongside it nor purge the history the delete left.
+   */
+  lockForWrites(): Promise<void>;
   insert(profile: NewPermissionProfile): Promise<StoredPermissionProfile>;
   /** Replaces the label, description and grants when the row still has `expectedUpdatedAt`; null otherwise. */
   save(
@@ -85,6 +90,10 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
         .where(eq(permissionProfiles.key, key))
         .for("update");
       return row ?? null;
+    },
+
+    async lockForWrites() {
+      await orm().execute(sql`lock table ${permissionProfiles} in share row exclusive mode`);
     },
 
     async insert({ key, label, description, added }) {

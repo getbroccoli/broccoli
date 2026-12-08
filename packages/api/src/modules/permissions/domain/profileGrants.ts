@@ -5,6 +5,9 @@ import type { StoredGrant } from "../../../core/security";
 /** A profile grant as the editor submits it, before it gets its generated key. */
 export type ProfileGrant = Omit<Grant, "key" | "object"> & { object: string };
 
+/** The limits the grid cannot express, kept from the stored grant an action leaves unchanged. */
+type GrantLimits = Pick<ProfileGrant, "fields" | "sensitiveFields">;
+
 /** What each record action is called in a profile's history. */
 const ACTION_WORDS: Record<RecordAction, string> = {
   create: "Create",
@@ -16,39 +19,19 @@ const ACTION_WORDS: Record<RecordAction, string> = {
 
 /**
  * The submitted grants with the restrictions the grid cannot express kept from the stored grant
- * they leave unchanged: its named fields and its sensitive fields. Each action matches its stored
- * grant on object and scope, so a split part keeps the restrictions; a changed grant takes the
- * grid's own limits.
+ * each action leaves unchanged: its named fields and its sensitive fields. A submitted grant whose
+ * actions left stored grants with different limits becomes one grant per limit set; an action with
+ * no matching stored grant takes the grid's own limits.
  */
 export function mergeGridGrants(
   stored: readonly StoredGrant[],
   submitted: readonly ProfileGrant[],
 ): ProfileGrant[] {
   const claimed = new Set<string>();
-  return submitted.map((grant) => {
-    const position = stored.findIndex(
-      (existing, index) =>
-        grant.actions.length > 0 &&
-        isSameGridScope(existing, grant) &&
-        grant.actions.every(
-          (action) => existing.actions.includes(action) && !claimed.has(claimOf(index, action)),
-        ),
-    );
-    if (position === -1) return grant;
-    for (const action of grant.actions) claimed.add(claimOf(position, action));
-    const existing = stored[position]!;
-    const fields = namedFields(existing.fields);
-    return {
-      ...grant,
-      ...(fields ? { fields: [...fields] } : {}),
-      ...(existing.sensitiveFields === undefined
-        ? {}
-        : { sensitiveFields: [...existing.sensitiveFields] }),
-    };
-  });
+  return submitted.flatMap((grant) => splitByStoredLimits(stored, grant, claimed));
 }
 
-/** Whether two saves hold the same grants, ignoring the keys a save regenerates. */
+/** Whether two saves hold the same grants, ignoring keys, grant grouping and action order. */
 export function sameGrants(left: readonly ProfileGrant[], right: readonly ProfileGrant[]): boolean {
   return canonicalGrants(left) === canonicalGrants(right);
 }
@@ -62,20 +45,67 @@ export function describeGrants(grants: readonly ProfileGrant[]): string {
   return described.length === 0 ? "No permissions" : described.toSorted().join("; ");
 }
 
-/** The grants as one comparable string: grant order, action order and key never matter. */
+/** The grants as one comparable string: grant grouping, action order and key never matter. */
 function canonicalGrants(grants: readonly ProfileGrant[]): string {
   return grants
-    .map(({ object, actions, scope, fields, sensitiveFields }) =>
-      JSON.stringify({
-        object,
-        actions: [...actions].toSorted(),
-        scope,
-        fields: namedFields(fields)?.toSorted() ?? fields,
-        sensitiveFields: [...(sensitiveFields ?? [])].toSorted(),
-      }),
+    .flatMap(({ object, actions, scope, fields, sensitiveFields }) =>
+      actions.map((action) =>
+        JSON.stringify({
+          object,
+          action,
+          scope,
+          fields: namedFields(fields)?.toSorted() ?? fields,
+          sensitiveFields: [...(sensitiveFields ?? [])].toSorted(),
+        }),
+      ),
     )
     .toSorted()
     .join("\n");
+}
+
+/** One submitted grant as the stored grants its actions match, one part per distinct limit set. */
+function splitByStoredLimits(
+  stored: readonly StoredGrant[],
+  submitted: ProfileGrant,
+  claimed: Set<string>,
+): ProfileGrant[] {
+  const parts: { actions: RecordAction[]; limits: GrantLimits }[] = [];
+  for (const action of submitted.actions) {
+    const position = positionOfAction(stored, submitted, action, claimed);
+    const limits = limitsOf(position === -1 ? undefined : stored[position]!, submitted);
+    if (position !== -1) claimed.add(claimOf(position, action));
+    const part = parts.find((candidate) => hasSameLimits(candidate.limits, limits));
+    if (part) part.actions.push(action);
+    else parts.push({ actions: [action], limits });
+  }
+  return parts.map(({ actions, limits }) => ({ ...submitted, actions, ...limits }));
+}
+
+/** The first stored grant on the same row that gives the action and no other part claimed it. */
+function positionOfAction(
+  stored: readonly StoredGrant[],
+  submitted: ProfileGrant,
+  action: RecordAction,
+  claimed: ReadonlySet<string>,
+): number {
+  return stored.findIndex(
+    (existing, index) =>
+      isSameGridScope(existing, submitted) &&
+      existing.actions.includes(action) &&
+      !claimed.has(claimOf(index, action)),
+  );
+}
+
+/** The restrictions an action keeps: the stored grant's where it holds one, otherwise the grid's. */
+function limitsOf(existing: StoredGrant | undefined, submitted: ProfileGrant): GrantLimits {
+  return {
+    fields: namedFields(existing?.fields) ?? submitted.fields,
+    sensitiveFields: existing?.sensitiveFields ?? submitted.sensitiveFields,
+  };
+}
+
+function hasSameLimits(left: GrantLimits, right: GrantLimits): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 /** The grant's named fields, or null when it asks for every ordinary field. */

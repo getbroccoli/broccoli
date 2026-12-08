@@ -219,9 +219,11 @@ export function createPermissionProfileService({
             );
             return storedProfile(copy, 0);
           } catch (error) {
-            // Another copy took the label first: the next one gets the following number, unless
-            // the database keeps calling one taken that JavaScript called free.
-            if (!isLabelTaken(error) || attempt + 1 >= MAX_DUPLICATE_ATTEMPTS) throw error;
+            // Another copy took the label first: the next one gets the following number. Once the
+            // attempts run out the claim kept moving, which is a conflict, not a bad label.
+            if (!isLabelTaken(error)) throw error;
+            if (attempt + 1 < MAX_DUPLICATE_ATTEMPTS) continue;
+            throw new ApplicationError("CONFLICT", COPY_NAME_RACE_REFUSAL);
           }
         }
       } catch (error) {
@@ -292,6 +294,9 @@ function isLabelTaken(error: unknown): boolean {
 
 /** How many copy names a duplicate tries before refusing: the database's case rule can keep one taken. */
 const MAX_DUPLICATE_ATTEMPTS = 3;
+
+/** The refusal when competing copies kept claiming each next name, so the caller has none left to blame. */
+const COPY_NAME_RACE_REFUSAL = "Another copy was just made; try again.";
 
 /** The reason a profile cannot go until nobody holds it, with the exact people it names. */
 function heldProfileRefusal(peopleCount: number): string {
