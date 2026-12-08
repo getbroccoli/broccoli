@@ -1,6 +1,5 @@
 import { editorViewCtx, type Editor } from "@milkdown/core";
 import {
-  linkSchema,
   toggleEmphasisCommand,
   toggleInlineCodeCommand,
   toggleStrongCommand,
@@ -25,6 +24,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { t } from "../copy";
 import { Button, FieldError, Input, Label } from "../ui";
+import { linkTargetOf, removeLinkAt, setLinkAt, type LinkTarget } from "./markdownLink";
 import { markdownUrl } from "./markdownUrl";
 
 /** What the editor's Markdown format commands report about the text at the cursor. */
@@ -41,6 +41,7 @@ type Props = {
 /** The eight toolbar buttons, and the link address form that the link button opens. */
 export function MarkdownToolbar({ id, editor, format, label }: Props) {
   const [isLinkFormOpen, setLinkFormOpen] = useState(false);
+  const [target, setTarget] = useState<LinkTarget | null>(null);
   const [address, setAddress] = useState("");
   const [linkError, setLinkError] = useState<string | undefined>(undefined);
   const linkButton = useRef<HTMLButtonElement>(null);
@@ -75,13 +76,14 @@ export function MarkdownToolbar({ id, editor, format, label }: Props) {
       return;
     }
 
-    applyLinkAtSelection(editor, href, format.link);
+    if (!target) return;
+    setLinkAt(editor, target, href);
     setLinkFormOpen(false);
   }
 
   function removeLink() {
-    if (!format.link) return;
-    removeLinkAtSelection(editor, format.link);
+    if (!target || target.href === null) return;
+    removeLinkAt(editor, target);
     setLinkFormOpen(false);
   }
 
@@ -144,6 +146,7 @@ export function MarkdownToolbar({ id, editor, format, label }: Props) {
           aria-expanded={isLinkFormOpen}
           aria-controls={isLinkFormOpen ? addressId : undefined}
           onClick={() => {
+            setTarget(linkTargetOf(editor));
             setAddress(format.link?.href ?? "");
             setLinkError(undefined);
             setLinkFormOpen(true);
@@ -189,7 +192,7 @@ export function MarkdownToolbar({ id, editor, format, label }: Props) {
             <Button type="button" size="sm" onClick={() => applyLink()}>
               {t("markdown.link.apply")}
             </Button>
-            {format.link && (
+            {target?.href != null && (
               <Button type="button" variant="outline" size="sm" onClick={removeLink}>
                 {t("markdown.link.remove")}
               </Button>
@@ -232,47 +235,4 @@ function ToolButton({
 /** Puts the cursor back in the editor after a toolbar command, where typing should go. */
 function focusEditor(editor: Editor) {
   editor.action((ctx) => ctx.get(editorViewCtx).focus());
-}
-
-/**
- * Links the selection, or inserts `href` as the link's text when nothing is selected. A selection
- * already in a link changes that link's address instead.
- */
-function applyLinkAtSelection(
-  editor: Editor,
-  href: string,
-  existing: { from: number; to: number } | null,
-) {
-  editor.action((ctx) => {
-    const view = ctx.get(editorViewCtx);
-    const link = linkSchema.type(ctx);
-    const mark = link.create({ href });
-    const { state } = view;
-    const { from, to, empty } = state.selection;
-    let transaction = state.tr;
-
-    if (existing) {
-      transaction = transaction.removeMark(existing.from, existing.to, link);
-      transaction = transaction.addMark(existing.from, existing.to, mark);
-    } else if (empty) {
-      transaction = transaction.insertText(href, from, to);
-      transaction = transaction.addMark(from, from + href.length, mark);
-    } else {
-      transaction = transaction.addMark(from, to, mark);
-    }
-
-    view.dispatch(transaction.scrollIntoView());
-    view.focus();
-  });
-}
-
-/** Removes a link's mark from its range of text. */
-function removeLinkAtSelection(editor: Editor, range: { from: number; to: number }) {
-  editor.action((ctx) => {
-    const view = ctx.get(editorViewCtx);
-    const link = linkSchema.type(ctx);
-
-    view.dispatch(view.state.tr.removeMark(range.from, range.to, link));
-    view.focus();
-  });
 }
