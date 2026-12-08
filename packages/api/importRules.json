@@ -209,6 +209,8 @@
     "src/core/secrets": [],
     "test/support": [
       "src/core/*",
+      "src/core/agentAccess/db",
+      "src/core/agentAccess/domain",
       "src/core/instance/app",
       "src/core/instance/db",
       "src/core/instance/domain",

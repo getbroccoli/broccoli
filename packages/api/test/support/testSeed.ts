@@ -23,6 +23,7 @@ import { defaultTermsId, insertTerms, leaveTerms, moveToTerms } from "./seedTerm
 import { type ProfileOptions, seedPermissionProfile } from "./seedPermissionProfile";
 import { seedUser } from "./seedUser";
 import { seedAgentConnection } from "./seedAgentConnection";
+import { seedAgentToken } from "./seedAgentToken";
 import { seedTask } from "./seedTask";
 import { testTransactor } from "./testTransactor";
 
@@ -189,6 +190,9 @@ export class TestSeed {
   /** A person's agent connection, as Allow leaves it. */
   agentConnection = (options: Parameters<typeof seedAgentConnection>[1]) =>
     seedAgentConnection(this.orm, options);
+
+  /** A person's agent token with its plain secret, as the create response shows it once. */
+  agentToken = (options: Parameters<typeof seedAgentToken>[1]) => seedAgentToken(this.orm, options);
 
   /** The id of the seeded "England and Wales" terms, which every new employee joins. */
   defaultTermsId = () => defaultTermsId(this.orm);

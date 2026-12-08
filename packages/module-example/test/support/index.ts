@@ -1,6 +1,7 @@
 export {
   actingAs,
   agentConnectionService,
+  agentTokenService,
   checkAppPages,
   checkManualProcesses,
   connectDatabase,

@@ -11,5 +11,16 @@ export default defineConfig(
   mutationPayloadsConfig(),
   maxLinesPerFunctionConfig(50),
   // A build may leave time off out: the API's code never names it.
-  moduleIdConfig({ id: "timeOff" }),
+  moduleIdConfig({
+    id: "timeOff",
+    // Agent token tests name a real area as sample scope, to prove what a token reaches.
+    ignores: ["src/core/agentAccess/**/*.test.ts"],
+  }),
+  // The test seed kit lists one method per module's fixtures in one place, so it grows with them.
+  {
+    files: ["test/support/testSeed.ts"],
+    rules: {
+      "max-lines": ["error", { max: 350, skipBlankLines: true, skipComments: true }],
+    },
+  },
 );

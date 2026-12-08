@@ -1,7 +1,8 @@
-import { bigint, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { user } from "../../auth";
 import { AGENT_ACTIVITY_OUTCOMES } from "../domain";
+import { agentTokens } from "./agentTokensTable";
 
 /**
  * One row per tool call of a person's agent: which tool and how it ended, never what it read or
@@ -19,6 +20,8 @@ export const agentActivity = pgTable(
     tool: text("tool").notNull(),
     outcome: text("outcome", { enum: AGENT_ACTIVITY_OUTCOMES }).notNull(),
     resultCount: integer("result_count"),
+    /** The token the call used; null for an OAuth connection. */
+    agentTokenId: uuid("agent_token_id").references(() => agentTokens.id, { onDelete: "cascade" }),
     calledAt: timestamp("called_at", { withTimezone: true }).notNull(),
   },
   // Serves a person's newest-first activity, which is also the keyset of its cursor.

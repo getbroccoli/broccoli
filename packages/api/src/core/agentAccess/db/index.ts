@@ -5,3 +5,6 @@ export type {
   StoredAgentConnection,
   StoredEndedAgentConnection,
 } from "./agentConnectionRepository";
+export { AGENT_TOKEN_SORT_VALUES, agentTokenRepository } from "./agentTokenRepository";
+export type { StoredAgentToken } from "./agentTokenRepository";
+export { agentTokenAccess, agentTokens } from "./agentTokensTable";
