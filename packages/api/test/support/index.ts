@@ -285,13 +285,8 @@ export {
 } from "../../src/core/sandboxes";
 export { migrationPackage } from "./migrationPackage";
 export { buildApproval, buildApprovalDependencies, testedBuild } from "./buildApproval";
-export {
-  availableReleaseCapability,
-  confirmedBuild,
-  seedBuildApproval,
-  seedRequestedRelease,
-  testLiveImage,
-} from "./sandboxBuildApproval";
+export { availableReleaseCapability, confirmedBuild } from "./sandboxBuildApproval";
+export { seedBuildApproval, seedRequestedRelease, testLiveImage } from "./sandboxBuildApproval";
 export { holdTableLock, liveState, PG_RESTORE, snapshot, tableExists } from "./liveDatabaseState";
 export {
   addFailedStartResidue,
