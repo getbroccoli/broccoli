@@ -1,4 +1,6 @@
+import { jsonb, pgTable } from "@broccoli/sdk/db";
 import type { AppPageDeclaration } from "@broccoli/sdk/module";
+import type { RecordTypeRegistration } from "@broccoli/sdk/records";
 import { expect, it } from "vitest";
 import { z } from "zod";
 
@@ -298,3 +300,59 @@ it("refuses an app page form saving a Markdown field on change, which changes on
     "Module acme.fleet: page /jobs/:job element rename saves field description in a form on change, which is a Markdown field.",
   );
 });
+
+it("accepts a custom field in the details of a record type that takes custom fields", () => {
+  const pages = [jobs, jobDetail(["reference", "custom.warrantyEnd"])];
+
+  expect(refusal(fleetPages(pages, { recordTypes: withCustomFieldsOnJobs }))).toBeNull();
+});
+
+it("refuses a custom field in the details of a record type that takes none", () => {
+  expect(refusal(fleetPages([jobs, jobDetail(["custom.warrantyEnd"])]))).toBe(
+    "Module acme.fleet: page /jobs/:job element rename shows field custom.warrantyEnd, which acme.fleet.Job does not describe.",
+  );
+});
+
+it("refuses a custom field as a list column, even on a record type that takes custom fields", () => {
+  const spec = structuredClone(jobs.spec);
+  spec.elements.list.props.columns = ["reference", "custom.warrantyEnd"];
+
+  expect(
+    refusal(fleetPages([{ ...jobs, spec }, job], { recordTypes: withCustomFieldsOnJobs })),
+  ).toBe(
+    "Module acme.fleet: page /jobs element list shows field custom.warrantyEnd, which acme.fleet.Job does not describe.",
+  );
+});
+
+it("refuses a custom field name a Settings field cannot have in the details", () => {
+  const pages = [jobs, jobDetail(["custom.Bad-Name"])];
+
+  expect(refusal(fleetPages(pages, { recordTypes: withCustomFieldsOnJobs }))).toBe(
+    "Module acme.fleet: page /jobs/:job element rename shows field custom.Bad-Name, which acme.fleet.Job does not describe.",
+  );
+});
+
+function jobDetail(fields: string[]) {
+  return withElement(job, "rename", {
+    type: "RecordDetail",
+    props: { recordType: "acme.fleet.Job", recordId: { $state: "/route/job/id" }, fields },
+  });
+}
+
+const fleetTypes = fleet().recordTypes!;
+
+const jobFields = pgTable("fleet_jobs", { fields: jsonb("fields") });
+
+const withCustomFieldsOnJobs: Record<string, RecordTypeRegistration> = {
+  ...fleetTypes,
+  "acme.fleet.Job": {
+    ...fleetTypes["acme.fleet.Job"]!,
+    customFields: {
+      label: "Jobs",
+      builtInFields: fleetTypes["acme.fleet.Job"]!.port!.fields,
+      hasList: false,
+      read: () => Promise.resolve(new Map()),
+      column: jobFields.fields,
+    },
+  },
+};
