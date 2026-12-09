@@ -1,8 +1,13 @@
 import type { Orm, Tx } from "@broccoli/sdk/db";
-import type { Grant, ProfileDefinition, ProfileDefinitions } from "@broccoli/sdk/security";
+import type {
+  Grant,
+  PermissionProfile,
+  ProfileDefinition,
+  ProfileDefinitions,
+} from "@broccoli/sdk/security";
 
 import { permissionProfilesRepository, type StoredPermissionProfile } from "../db";
-import { effectiveGrants } from "../domain";
+import { effectiveGrants, type GiveableProfiles } from "../domain";
 
 /**
  * The built-in and module definitions `base` with the stored built-in changes applied and every
@@ -15,6 +20,22 @@ export async function readProfileDefinitions(
   base: ProfileDefinitions,
 ): Promise<ProfileDefinitions> {
   return mergeProfileDefinitions(base, await permissionProfilesRepository(orm).list());
+}
+
+/** The definitions a workspace gives from, with the keys an admin may give and a replace keeps. */
+export async function readGiveableProfiles(
+  orm: Orm | Tx,
+  base: ProfileDefinitions,
+): Promise<GiveableProfiles> {
+  const rows = await permissionProfilesRepository(orm).list();
+  const definitions = mergeProfileDefinitions(base, rows);
+  const inactive = new Set<PermissionProfile>(
+    rows.filter(({ builtIn, active }) => builtIn && !active).map(({ key }) => key),
+  );
+  const assignable = new Set(
+    Object.keys(definitions).filter((key) => key !== "OWNER" && !inactive.has(key)),
+  );
+  return { definitions, inactive, assignable };
 }
 
 /** The definitions `base` with the stored rows applied; callers that also read the rows pass the same ones. */

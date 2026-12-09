@@ -1,11 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { invalidInput } from "@broccoli/sdk";
-import {
-  parseGivenProfiles,
-  type PermissionProfile,
-  type ProfileDefinitions,
-} from "@broccoli/sdk/security";
+import type { PermissionProfile } from "@broccoli/sdk/security";
 
+import { type GiveableProfiles, parseGiveableProfiles } from "../../../core/security";
 import { parseEmployeeIds } from "./employee";
 
 /** How long an invite link works. */
@@ -153,7 +150,7 @@ export function signInStatus(
 
 /**
  * The input of a send as the service uses it: canonical ids, each once, the profiles to give, each
- * one of `definitions`, and the note.
+ * one an admin may give, and the note.
  */
 export function parseInviteInput(
   {
@@ -165,12 +162,12 @@ export function parseInviteInput(
     profiles?: readonly PermissionProfile[] | null;
     note?: string | null;
   },
-  definitions: ProfileDefinitions,
+  giveable: GiveableProfiles,
 ) {
   const ids = parseEmployeeIds(employeeIds);
   return {
     employeeIds: ids,
-    profiles: profiles ? parseGivenProfiles(profiles, definitions) : null,
+    profiles: profiles ? parseGiveableProfiles(profiles, giveable) : null,
     note: parseInviteNote(note),
   };
 }

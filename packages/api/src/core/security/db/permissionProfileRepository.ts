@@ -13,6 +13,8 @@ export interface ReplacedProfiles {
   replaced: PermissionProfile[];
   /** The incoming custom profiles that no longer exist, so none of them was assigned. */
   missing: PermissionProfile[];
+  /** The incoming deactivated profiles the user did not hold, so none of them was assigned. */
+  unassignable: PermissionProfile[];
 }
 
 /** One user's stored profiles before and after a delta. */
@@ -28,6 +30,8 @@ export interface ChangedProfiles {
   changes: UserProfileChange[];
   /** The given custom profiles that no longer exist, so none of them was assigned. */
   missing: PermissionProfile[];
+  /** The given deactivated profiles a person did not hold, so none of them was assigned. */
+  unassignable: PermissionProfile[];
 }
 
 /** The permission profiles given to users, stored in Postgres; never the default one. */
@@ -40,22 +44,26 @@ export interface PermissionProfileRepository {
    * Replaces a user's stored profiles among `loaded` with `profiles` under a lock on the user,
    * keeping the others, such as an off module's. Holds the incoming custom profiles in key order
    * until the caller commits, so one deleted meanwhile gives nothing, and says which ones were.
+   * A deactivated profile in `inactive` is only kept, never newly assigned.
    */
   replaceProfiles(
     userId: string,
     profiles: readonly PermissionProfile[],
     loaded: readonly PermissionProfile[],
+    inactive?: ReadonlySet<PermissionProfile>,
   ): Promise<ReplacedProfiles>;
   /**
    * Adds `give` and removes `remove` from each user's stored profiles under locks on the users in
    * id order and then the given custom profiles in key order, keeping every profile outside the
    * delta. Holds the custom profiles until the caller commits, so one deleted meanwhile gives
-   * nothing, and says which ones were; returns each user's set before and after.
+   * nothing, and says which ones were. A deactivated profile in `inactive` is only kept, never
+   * newly given. Returns each user's set before and after.
    */
   changeProfiles(
     userIds: readonly string[],
     give: readonly PermissionProfile[],
     remove: readonly PermissionProfile[],
+    inactive?: ReadonlySet<PermissionProfile>,
   ): Promise<ChangedProfiles>;
 }
 
@@ -72,19 +80,28 @@ export function permissionProfileRepository(db: Orm | Tx): PermissionProfileRepo
       return new Map(rows.map(({ profile, peopleCount }) => [profile, Number(peopleCount)]));
     },
 
-    replaceProfiles: async (userId, profiles, loaded) => {
+    replaceProfiles: async (userId, profiles, loaded, inactive) => {
       // Two saves at once take turns, so each sees what the other saved.
       await lockUsers(db, [userId]);
       const { assigned, missing } = await lockGivenProfiles(db, profiles);
+      const held = (await profilesOfUsers(db, [userId])).get(userId) ?? [];
+      const unassignable = unheldInactive(assigned, inactive, [held]);
+      if (unassignable.length > 0) return { replaced: [], missing, unassignable };
       const replaced = await writeProfiles(db, [userId], assigned, loaded);
-      return { replaced, missing };
+      return { replaced, missing, unassignable: [] };
     },
 
-    changeProfiles: async (userIds, give, remove) => {
+    changeProfiles: async (userIds, give, remove, inactive) => {
       const users = [...new Set(userIds)].toSorted();
       await lockUsers(db, users);
       const { assigned, missing } = await lockGivenProfiles(db, give);
       const before = await profilesOfUsers(db, users);
+      const unassignable = unheldInactive(
+        assigned,
+        inactive,
+        users.map((userId) => before.get(userId) ?? []),
+      );
+      if (unassignable.length > 0) return { changes: [], missing, unassignable };
       await writeProfiles(db, users, assigned, remove);
       const after = await profilesOfUsers(db, users);
       return {
@@ -94,9 +111,23 @@ export function permissionProfileRepository(db: Orm | Tx): PermissionProfileRepo
           after: after.get(userId) ?? [],
         })),
         missing,
+        unassignable: [],
       };
     },
   };
+}
+
+/** The deactivated profiles some person does not hold, which a write may not newly give. */
+function unheldInactive(
+  profiles: readonly PermissionProfile[],
+  inactive: ReadonlySet<PermissionProfile> | undefined,
+  held: readonly (readonly PermissionProfile[])[],
+): PermissionProfile[] {
+  if (!inactive || inactive.size === 0) return [];
+  return profiles.filter(
+    (profile) =>
+      inactive.has(profile) && held.some((profilesOfPerson) => !profilesOfPerson.includes(profile)),
+  );
 }
 
 /** Holds the users' rows in id order, the first lock every assignment write takes. */

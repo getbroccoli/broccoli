@@ -66,9 +66,7 @@ export class TestSeed {
     );
   }
 
-  user(options: Parameters<typeof seedUser>[1]): Promise<{ id: string; email: string }> {
-    return seedUser(this.orm, options);
-  }
+  user = (options: Parameters<typeof seedUser>[1]) => seedUser(this.orm, options);
 
   /** A stored custom permission profile, active and not built in, skipping the use cases. */
   permissionProfile = (options: ProfileOptions = {}) => seedPermissionProfile(this.orm, options);

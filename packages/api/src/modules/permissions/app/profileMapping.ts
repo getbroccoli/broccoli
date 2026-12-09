@@ -21,6 +21,7 @@ export function listedCustomProfile({
     builtIn: false,
     active,
     grants: added,
+    codeGrants: [],
     operations: [],
     updatedAt: updatedAt.toISOString(),
   };

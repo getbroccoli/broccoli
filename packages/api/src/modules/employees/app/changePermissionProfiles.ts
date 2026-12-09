@@ -42,11 +42,13 @@ export async function changePermissionProfiles(
     give,
     remove,
     merged,
+    inactive,
   }: {
     employeeIds: string[];
     give: PermissionProfile[];
     remove: PermissionProfile[];
     merged: ProfileDefinitions;
+    inactive: ReadonlySet<PermissionProfile>;
   },
 ): Promise<ChangedPermissionProfiles> {
   const targets = await readTargets(tx, employeeIds);
@@ -55,9 +57,11 @@ export async function changePermissionProfiles(
     joined.map(({ userId }) => userId),
     give,
     remove,
+    inactive,
   );
-  // A custom profile deleted since the definitions were read gives nothing.
-  if (delta.missing.length > 0) {
+  // A custom profile deleted since the definitions were read gives nothing, and so does a
+  // deactivated one a person does not hold.
+  if (delta.missing.length > 0 || delta.unassignable.length > 0) {
     throw invalidInput([{ field: "profiles", code: "not_assignable" }]);
   }
   const inviteChanges = await updateInvites(tx, invited, openOf, give, remove, merged);

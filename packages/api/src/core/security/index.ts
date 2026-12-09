@@ -1,5 +1,5 @@
 // Public values.
-export { mergeProfileDefinitions, readProfileDefinitions } from "./app";
+export { mergeProfileDefinitions, readGiveableProfiles, readProfileDefinitions } from "./app";
 export {
   permissionProfileRepository,
   permissionProfiles,
@@ -14,6 +14,7 @@ export {
   isCustomProfileKey,
   mayGrantAtScope,
   parseCustomGrants,
+  parseGiveableProfiles,
 } from "./domain";
 
 // Public types.
@@ -21,6 +22,7 @@ export type { ChangedProfiles } from "./db";
 export type {
   BuiltInChanges,
   DraftGrant,
+  GiveableProfiles,
   GrantableField,
   PermissionCatalog,
   StoredBuiltInChanges,

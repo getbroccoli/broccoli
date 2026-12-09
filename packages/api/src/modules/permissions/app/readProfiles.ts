@@ -7,14 +7,17 @@ import type {
 
 import { createOwnerService } from "../../../core/instance";
 import {
+  effectiveGrants,
   permissionProfileRepository,
   permissionProfilesRepository,
+  type StoredBuiltInChanges,
   type StoredPermissionProfile,
 } from "../../../core/security";
 import { createEmployeeReadService } from "../../employees";
 import { definedLabel } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
 import { listedCustomProfile } from "./profileMapping";
+import { CODE_UPDATED_AT } from "./profileVersion";
 
 const owners = createOwnerService();
 
@@ -57,7 +60,8 @@ export async function listProfiles(
   return [...builtInAndModule, ...custom];
 }
 
-function listedDefinition(
+/** A code-defined profile as the editor lists it: a built-in's effective grants, or a module's own. */
+export function listedDefinition(
   key: string,
   definition: ProfileDefinition,
   row: StoredPermissionProfile | undefined,
@@ -69,7 +73,10 @@ function listedDefinition(
     description: definition.description ?? null,
     builtIn: definition.builtIn,
     active: row?.active ?? true,
-    grants: [...definition.grants],
+    grants: definition.builtIn
+      ? effectiveGrants(definition.grants, row ?? NO_CHANGES)
+      : [...definition.grants],
+    codeGrants: definition.builtIn ? [...definition.grants] : [],
     operations: [...definition.operations],
     updatedAt: row?.updatedAt.toISOString() ?? CODE_UPDATED_AT,
   };
@@ -93,5 +100,5 @@ function byLabel(left: StoredPermissionProfile, right: StoredPermissionProfile):
   return left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1;
 }
 
-/** The version shown for a profile that lives in code; saving it is refused, so it never changes. */
-const CODE_UPDATED_AT = "1970-01-01T00:00:00.000Z";
+/** A built-in profile with no row is code's: nothing removed and nothing added. */
+const NO_CHANGES: StoredBuiltInChanges = { removed: [], added: [] };
