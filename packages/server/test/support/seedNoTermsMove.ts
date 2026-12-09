@@ -4,7 +4,6 @@ import {
   calendarDate,
   connectDatabase,
   createLogger,
-  OWNER,
   seedOwnWeek,
   seedTermsPeriods,
   seedWorkingPattern,
@@ -17,6 +16,9 @@ import {
   readTermsPolicies,
   seedTimeOff,
 } from "@broccoli/module-time-off/testing";
+
+import { OWNER } from "./securityContexts";
+
 /** An employee with their own week and Annual leave, inherited Sickness and a March move. */
 export async function seedNoTermsMove(env: TestEnv) {
   const today = todayInLondon();
