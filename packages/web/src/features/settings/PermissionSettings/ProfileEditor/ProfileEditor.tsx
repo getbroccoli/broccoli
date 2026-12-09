@@ -18,13 +18,13 @@ import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../../cache";
 import { useUnsavedChanges } from "../../useUnsavedChanges";
+import { AllowedSections } from "../AllowedSections";
 import { PROFILE_DESCRIPTION } from "../permissionProfileDescription";
 import { changedCount, codeTicksOfProfile, ticksOfProfile } from "../profileDraft";
 import type { Ticks } from "../profileGrid";
 import { useAllowedOperations } from "../useAllowedOperations";
 import { useProfileSave } from "../useProfileSave";
 import { WhoHasIt } from "../WhoHasIt";
-import { AllowedSections } from "../AllowedSections";
 import { ObjectGrids, type ChangeTicks } from "./ObjectGrids";
 import { ProfileHeader } from "./ProfileHeader";
 

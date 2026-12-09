@@ -16,16 +16,13 @@ export interface StoredOperationChanges {
   operationsRemoved: string[];
 }
 
-/** The operations a profile offers: what code Admin gives, which loaded modules add theirs to. */
+/** The catalog of operations a save may offer: what code Admin gives, which loaded modules add theirs to. */
 export function catalogOperations(base: ProfileDefinitions): readonly Operation[] {
   return base.ADMIN.operations;
 }
 
 /** The operations a custom profile gives: the stored ones the catalog still offers. */
-export function offeredOperations(
-  stored: readonly string[],
-  catalog: readonly string[],
-): Operation[] {
+function offeredOperations(stored: readonly string[], catalog: readonly string[]): Operation[] {
   return stored.filter((operation) => catalog.includes(operation)) as Operation[];
 }
 

@@ -1,4 +1,3 @@
-export { allowedSettingsPaths } from "./allowedSettingsPaths";
 export { DepartmentSettings, DepartmentStack } from "./DepartmentSettings";
 export { EmailSettings } from "./EmailSettings";
 export { LocationSettings, LocationStack } from "./LocationSettings";

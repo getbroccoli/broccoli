@@ -9,6 +9,7 @@ import type { ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security
 import type { CustomFields } from "../../../core/customFields";
 import { createRecordHistoryReaderService } from "../../../core/records";
 import {
+  catalogOperations,
   customProfileKey,
   type DeclaredOperation,
   parseCustomGrants,
@@ -156,13 +157,15 @@ export function createPermissionProfileService({
       const profile = await logProfileChange(logger, "create", key, async () => {
         const label = input.label.trim();
         assertProfileLabelAvailable(definitions, label);
-        const catalog = permissionCatalog(definitions, recordTypes());
+        const grantCatalog = permissionCatalog(definitions, recordTypes());
         const added =
-          input.grants === undefined ? [] : grantsToStore(parseCustomGrants(input.grants, catalog));
+          input.grants === undefined
+            ? []
+            : grantsToStore(parseCustomGrants(input.grants, grantCatalog));
         const operationsAdded =
           input.operations === undefined
             ? []
-            : parseOperations(input.operations, definitions.ADMIN.operations);
+            : parseOperations(input.operations, catalogOperations(definitions));
         return transact(async (tx) => {
           const row = await permissionProfilesRepository(tx).insert({
             key,
@@ -196,10 +199,15 @@ export function createPermissionProfileService({
         const stored = await readCustomProfile(definitions, key, () => repository.find(key));
         const label = input.label.trim();
         assertProfileLabelAvailable(definitions, label);
-        const catalog = permissionCatalog(definitions, recordTypes());
+        const grantCatalog = permissionCatalog(definitions, recordTypes());
         const changes = {
           label,
-          ...storedCustomProfileChanges(stored, input, catalog, definitions.ADMIN.operations),
+          ...storedCustomProfileChanges(
+            stored,
+            input,
+            grantCatalog,
+            catalogOperations(definitions),
+          ),
         };
         const updatedAt = parseUpdatedAt(input.updatedAt);
         const saved = await transact(async (tx) => {

@@ -5,6 +5,7 @@ import type { ProfileDefinitions, RecordAction } from "@broccoli/sdk/security";
 
 import type { CustomFields } from "../../../core/customFields";
 import {
+  catalogOperations,
   customProfileKey,
   type DeclaredOperation,
   type PermissionCatalog,
@@ -42,7 +43,7 @@ export function operationCatalog(
   const described = new Map(
     declared.map(({ module, label, description, key }) => [key, { module, label, description }]),
   );
-  return definitions.ADMIN.operations.map((key) => ({
+  return catalogOperations(definitions).map((key) => ({
     key,
     module: moduleOf(key),
     label: null,

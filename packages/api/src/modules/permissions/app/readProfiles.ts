@@ -8,9 +8,9 @@ import type {
 
 import { createOwnerService } from "../../../core/instance";
 import {
+  catalogOperations,
   effectiveGrants,
   effectiveOperations,
-  catalogOperations,
   permissionProfileRepository,
   permissionProfilesRepository,
   type StoredBuiltInChanges,
@@ -54,9 +54,9 @@ export async function listProfiles(
 ): Promise<Omit<EditableProfile, "peopleCount">[]> {
   const rows = await permissionProfilesRepository(orm).list();
   const stored = new Map(rows.map((row) => [row.key, row]));
-  const catalog = catalogOperations(definitions);
+  const operationCatalog = catalogOperations(definitions);
   const builtInAndModule = Object.entries(definitions).flatMap(([key, definition]) =>
-    definition ? [listedDefinition(key, definition, stored.get(key), catalog)] : [],
+    definition ? [listedDefinition(key, definition, stored.get(key), operationCatalog)] : [],
   );
   const custom = rows
     .filter(({ builtIn }) => !builtIn)
@@ -73,7 +73,7 @@ export function listedDefinition(
   key: string,
   definition: ProfileDefinition,
   row: StoredPermissionProfile | undefined,
-  catalog: readonly Operation[],
+  operationCatalog: readonly Operation[],
 ): Omit<EditableProfile, "peopleCount"> {
   return {
     id: key,
@@ -86,7 +86,7 @@ export function listedDefinition(
       ? effectiveGrants(definition.grants, row ?? NO_CHANGES)
       : [...definition.grants],
     codeGrants: definition.builtIn ? [...definition.grants] : [],
-    operations: operationsOf(definition, row, catalog),
+    operations: operationsOf(definition, row, operationCatalog),
     codeOperations: definition.builtIn ? [...definition.operations] : [],
     updatedAt: row?.updatedAt.toISOString() ?? CODE_UPDATED_AT,
   };
@@ -96,12 +96,13 @@ export function listedDefinition(
 function operationsOf(
   definition: ProfileDefinition,
   row: StoredPermissionProfile | undefined,
-  catalog: readonly Operation[],
+  operationCatalog: readonly Operation[],
 ): string[] {
   const effective = definition.builtIn
-    ? effectiveOperations(definition.operations, row ?? NO_CHANGES, catalog)
+    ? effectiveOperations(definition.operations, row ?? NO_CHANGES, operationCatalog)
     : [...definition.operations];
-  const unavailable = row === undefined ? [] : hiddenStoredOperations(row.operationsAdded, catalog);
+  const unavailable =
+    row === undefined ? [] : hiddenStoredOperations(row.operationsAdded, operationCatalog);
   return [...effective, ...unavailable];
 }
 

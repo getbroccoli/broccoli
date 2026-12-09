@@ -1,9 +1,8 @@
 // Public values.
 export {
+  catalogOperations,
   effectiveOperations,
   mergeProfileDefinitions,
-  offeredOperations,
-  catalogOperations,
   readGiveableProfiles,
   readListedProfileDefinitions,
   readProfileDefinitions,

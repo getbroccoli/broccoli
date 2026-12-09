@@ -3,7 +3,11 @@ import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { FieldChange } from "@broccoli/sdk/records";
 import type { ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security";
 
-import { permissionProfileRepository, permissionProfilesRepository } from "../../../core/security";
+import {
+  catalogOperations,
+  permissionProfileRepository,
+  permissionProfilesRepository,
+} from "../../../core/security";
 import { definedLabel } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
 import { appendProfileChange } from "./permissionProfileHistory";
@@ -67,7 +71,7 @@ async function switchBuiltIn(
   });
   const counts = await permissionProfileRepository(tx).countProfiles();
   return {
-    ...listedDefinition(key, definition, row, definitions.ADMIN.operations),
+    ...listedDefinition(key, definition, row, catalogOperations(definitions)),
     peopleCount: counts.get(key) ?? 0,
   };
 }

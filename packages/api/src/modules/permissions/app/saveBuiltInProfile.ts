@@ -10,6 +10,7 @@ import type {
 
 import {
   builtInChanges,
+  catalogOperations,
   type DraftGrant,
   effectiveGrants,
   effectiveOperations,
@@ -81,7 +82,8 @@ export async function saveBuiltInProfile(
   const definition = definitions[key];
   assertBuiltInMetadata(key, definition, input);
   const label = input.label.trim();
-  const catalog = permissionCatalog(definitions, recordTypes());
+  const grantCatalog = permissionCatalog(definitions, recordTypes());
+  const operationCatalog = catalogOperations(definitions);
   const updatedAt = parseUpdatedAt(input.updatedAt);
   return transact(async (tx) => {
     const repository = permissionProfilesRepository(tx);
@@ -89,16 +91,7 @@ export async function saveBuiltInProfile(
     if (!row && !isCodeVersion(updatedAt)) {
       throw profileConflict();
     }
-    const submitted =
-      input.grants === undefined ? undefined : parseCustomGrants(input.grants, catalog);
-    const changes = storedChanges(
-      definition,
-      row,
-      submitted,
-      input.operations,
-      catalog,
-      definitions.ADMIN.operations,
-    );
+    const changes = storedChanges(definition, row, input, grantCatalog, operationCatalog);
     const saved = row
       ? await repository.save(key, updatedAt, { label, description: null, ...changes })
       : await repository.insertBuiltIn({ key, active: true, label, ...changes });
@@ -110,12 +103,12 @@ export async function saveBuiltInProfile(
       profileKey: key,
       changes: [
         ...grantChanges(definition, row, changes),
-        ...operationChanges(definition, row, changes, definitions.ADMIN.operations),
+        ...operationChanges(definition, row, changes, operationCatalog),
       ],
     });
     const counts = await permissionProfileRepository(tx).countProfiles();
     return {
-      ...listedDefinition(key, definition, saved, definitions.ADMIN.operations),
+      ...listedDefinition(key, definition, saved, operationCatalog),
       peopleCount: counts.get(key) ?? 0,
     };
   });
@@ -139,14 +132,14 @@ function assertBuiltInMetadata(
 function storedChanges(
   definition: ProfileDefinition,
   row: StoredPermissionProfile | null,
-  submittedGrants: readonly DraftGrant[] | undefined,
-  submittedOperations: unknown,
-  catalog: PermissionCatalog,
+  { grants, operations }: BuiltInProfileSaveInput,
+  grantCatalog: PermissionCatalog,
   operationCatalog: readonly Operation[],
 ): StoredChanges {
+  const submitted = grants === undefined ? undefined : parseCustomGrants(grants, grantCatalog);
   return {
-    ...changedGrants(definition, row, submittedGrants, catalog),
-    ...changedOperations(definition, row, submittedOperations, operationCatalog),
+    ...changedGrants(definition, row, submitted, grantCatalog),
+    ...changedOperations(definition, row, operations, operationCatalog),
   };
 }
 
@@ -155,20 +148,24 @@ function changedGrants(
   definition: ProfileDefinition,
   row: StoredPermissionProfile | null,
   submitted: readonly DraftGrant[] | undefined,
-  catalog: PermissionCatalog,
+  grantCatalog: PermissionCatalog,
 ): Pick<StoredChanges, "removed" | "added"> {
   const removed = row?.removed ?? [];
   const added = row?.added ?? [];
   if (submitted === undefined) {
     return { removed, added };
   }
-  const { removed: dropped, added: copies } = builtInChanges(definition.grants, submitted, catalog);
+  const { removed: dropped, added: copies } = builtInChanges(
+    definition.grants,
+    submitted,
+    grantCatalog,
+  );
   const codeKeys = new Set(definition.grants.map(({ key }) => key));
   return {
     // A removed key code does not have now stays, so a returning module's grant stays off; so does
     // a stored grant the editor cannot offer.
     removed: [...removed.filter((key) => !codeKeys.has(key)), ...dropped],
-    added: [...hiddenStoredGrants(added, catalog), ...grantsToStore(copies)],
+    added: [...hiddenStoredGrants(added, grantCatalog), ...grantsToStore(copies)],
   };
 }
 
@@ -177,14 +174,14 @@ function changedOperations(
   definition: ProfileDefinition,
   row: StoredPermissionProfile | null,
   submitted: unknown,
-  catalog: readonly Operation[],
+  operationCatalog: readonly Operation[],
 ): StoredOperationChanges {
   const operationsRemoved = row?.operationsRemoved ?? [];
   const operationsAdded = row?.operationsAdded ?? [];
   if (submitted === undefined) {
     return { operationsRemoved, operationsAdded };
   }
-  const chosen = parseOperations(submitted, catalog);
+  const chosen = parseOperations(submitted, operationCatalog);
   const submittedSet = new Set(chosen);
   const code = new Set<string>(definition.operations);
   return {
@@ -194,7 +191,7 @@ function changedOperations(
       ...definition.operations.filter((operation) => !submittedSet.has(operation)),
     ],
     operationsAdded: [
-      ...hiddenStoredOperations(operationsAdded, catalog),
+      ...hiddenStoredOperations(operationsAdded, operationCatalog),
       ...chosen.filter((operation) => !code.has(operation)),
     ],
   };
@@ -205,10 +202,10 @@ function operationChanges(
   definition: ProfileDefinition,
   row: StoredPermissionProfile | null,
   next: StoredOperationChanges,
-  catalog: readonly Operation[],
+  operationCatalog: readonly Operation[],
 ): FieldChange[] {
-  const before = effectiveOperations(definition.operations, row ?? NO_CHANGES, catalog);
-  const after = effectiveOperations(definition.operations, next, catalog);
+  const before = effectiveOperations(definition.operations, row ?? NO_CHANGES, operationCatalog);
+  const after = effectiveOperations(definition.operations, next, operationCatalog);
   if (sameOperations(before, after)) return [];
   return [
     {
