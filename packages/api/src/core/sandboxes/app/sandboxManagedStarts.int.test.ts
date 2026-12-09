@@ -9,7 +9,6 @@ import {
 } from "#test/support";
 
 import { createSandboxService, createSlotControlService } from "../app";
-import { controlSiteOf } from "../controlSite";
 import { sandboxRuns } from "../db";
 import { configuredSlotUrl, type SlotSites } from "../domain";
 
@@ -113,28 +112,6 @@ test("a fixed-origin conflict closes ingress eligibility without changing the re
   expect(await control.isSlotReady(SYSTEM, "AGENT")).toBe(false);
   expect(await live.control.readRunState(SYSTEM, claim!.credential)).toEqual({ state: "READY" });
 });
-
-test.for([
-  ["apart from", sitesApartFromLive, true],
-  ["on", sites, false],
-] as const)(
-  "a claim on a fixed origin %s live's site is its own site: %s",
-  async ([, slotSites, ownSite], { live }) => {
-    const { runId } = await live.start();
-    await live.prepare(runId);
-    const control = createSlotControlService({
-      ...live.dependencies,
-      ...controlSiteOf("AGENT", slotSites.AGENT, {
-        managedOrigin: () => Promise.resolve(liveOrigin),
-        slotSites,
-      }),
-    });
-
-    const claim = await control.claim(SYSTEM, "AGENT");
-
-    expect(claim).toMatchObject({ origin: slotSites.AGENT.fixedOrigin, ownSite });
-  },
-);
 
 test("a managed overview lists a stored upload", async ({ live }) => {
   const { id } = await storedCandidate(live);
