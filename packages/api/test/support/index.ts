@@ -17,6 +17,7 @@ export {
   termsRepository,
   workingPatternRepository,
 } from "../../src/modules/employees/db";
+export { customFieldSettingsService } from "./customFieldSettingsService";
 export { customFieldsService } from "./customFieldsService";
 export {
   eventDefinition,

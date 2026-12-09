@@ -211,6 +211,29 @@ it("refuses startup when a module profile grants access to core employee records
   );
 });
 
+it("refuses startup for a module with the id custom, which Settings fields own", async () => {
+  const { url } = await emptyDatabase();
+  const custom = defineModule({
+    id: "custom",
+    version: "1.0.0",
+    sdkRange: SDK_VERSION,
+    dependsOn: [],
+    create: () => ({ name: "custom" }),
+  });
+
+  const startup = startTestBroccoliServer(url, { modules: [{ definition: custom }] });
+  void startup.then(
+    (server) => onTestFinished(() => server.stop()),
+    () => undefined,
+  );
+
+  await expect(startup).rejects.toEqual(
+    new Error(
+      "Module custom has the id of another module or of a handle Broccoli passes to modules.",
+    ),
+  );
+});
+
 async function emptyDatabase() {
   const db = await createEmptyTestDatabase(run);
   onTestFinished(() => db.drop());

@@ -92,6 +92,15 @@ it.each([
   );
 });
 
+it("places a field declared on a record type key on that record type", () => {
+  const [field] = parseDeclarations(
+    [{ id: "example", fields: [{ ...territory, on: "employee" }] }],
+    new Map([["Employee", "employee"]]),
+  );
+
+  expect(field?.recordType).toBe("employee");
+});
+
 it("accepts a module that omits its custom fields", () => {
   expect(parseDeclarations([{ id: "example" }], new Map())).toEqual([]);
 });
