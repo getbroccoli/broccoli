@@ -1,3 +1,4 @@
+import { invalidInput } from "@broccoli/sdk";
 import type { Grant, RecordAction } from "@broccoli/sdk/security";
 
 import { mayGrantAtScope, type PermissionCatalog, type StoredGrant } from "../../../core/security";
@@ -24,6 +25,39 @@ export function hiddenStoredGrants(
     const actions = grant.actions.filter((action) => !mayGrantAtScope(action, grant.scope));
     return actions.length === 0 ? [] : [{ ...grant, actions }];
   });
+}
+
+/** The operations a save may offer, once each; throws `operations: not_allowed` for one the catalog does not offer. */
+export function parseOperations(submitted: unknown, catalog: readonly string[]): string[] {
+  if (!Array.isArray(submitted)) {
+    throw invalidInput([{ field: "operations", code: "invalid" }]);
+  }
+  const operations: string[] = [];
+  for (const operation of submitted) {
+    if (typeof operation !== "string" || !catalog.includes(operation)) {
+      throw invalidInput([{ field: "operations", code: "not_allowed" }]);
+    }
+    if (!operations.includes(operation)) operations.push(operation);
+  }
+  return operations;
+}
+
+/** The stored operations the catalog no longer offers, kept unchanged so a save never drops them. */
+export function hiddenStoredOperations(
+  stored: readonly string[],
+  catalog: readonly string[],
+): string[] {
+  return stored.filter((operation) => !catalog.includes(operation));
+}
+
+/** Whether two lists hold the same operations, ignoring their order. */
+export function sameOperations(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((operation) => right.includes(operation));
+}
+
+/** A profile's operations in words for its history, such as "MANAGE_WORKSPACE, timeOff.MANAGE_SETTINGS". */
+export function describeOperations(operations: readonly string[]): string {
+  return operations.length === 0 ? "No operations" : operations.join(", ");
 }
 
 /** Whether two saves hold the same grants, ignoring keys, grant grouping and action order. */

@@ -74,18 +74,18 @@ export function createTermsService({
   const history = createRecordHistoryReaderService(orm, { terms: termsRecordType(orm, today) });
   return {
     async listTerms(ctx) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       return readTermsOverviews(orm, today());
     },
     async readTerms(ctx, id) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const termsId = parseUuid(id);
       return termsId ? ((await readOverview(orm, today(), termsId)) ?? null) : null;
     },
     readTermsHistory: (ctx, termsId, args) => history.readHistory(ctx, "terms", termsId, args),
 
     async createTerms(ctx, { name: givenName, bankHolidayCalendar }) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const name = parseTermsName(givenName);
       const termsId = await refuseTakenName(() =>
         transact(async (tx) => {
@@ -103,7 +103,7 @@ export function createTermsService({
     },
 
     async updateTerms(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const termsId = parseTermsId(input.id);
       const name = parseNameChange(input.name);
       const renamed = await refuseTakenName(() =>
@@ -127,7 +127,7 @@ export function createTermsService({
     },
 
     async deleteTerms(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const termsId = parseTermsId(input.id);
       try {
         await transact(async (tx) => {
@@ -155,7 +155,7 @@ export function createTermsService({
     },
 
     async cloneTerms(ctx, tx, { id, name: givenName }) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const sourceId = parseTermsId(id);
       const name = parseTermsName(givenName);
       // Not `lock`: offering a type holds the policies, then checks these terms' row by key.

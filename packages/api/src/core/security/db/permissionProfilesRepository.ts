@@ -14,6 +14,8 @@ export interface StoredPermissionProfile {
   description: string | null;
   added: StoredGrant[];
   removed: string[];
+  operationsAdded: string[];
+  operationsRemoved: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -24,6 +26,7 @@ export interface NewPermissionProfile {
   label: string;
   description: string | null;
   added: StoredGrant[];
+  operationsAdded: string[];
 }
 
 /** What a new built-in row holds; the first save or deactivation of a profile code defines. */
@@ -33,6 +36,8 @@ export interface NewBuiltInPermissionProfile {
   label: string;
   removed: string[];
   added: StoredGrant[];
+  operationsAdded: string[];
+  operationsRemoved: string[];
 }
 
 /** A save's changes; the caller carries the `updated_at` it loaded. */
@@ -41,6 +46,8 @@ export interface PermissionProfileChanges {
   description: string | null;
   removed?: string[];
   added: StoredGrant[];
+  operationsAdded?: string[];
+  operationsRemoved?: string[];
 }
 
 /** A workspace's stored permission profiles, in Postgres. */
@@ -114,7 +121,7 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       await orm().execute(sql`lock table ${permissionProfiles} in share row exclusive mode`);
     },
 
-    async insert({ key, label, description, added }) {
+    async insert({ key, label, description, added, operationsAdded }) {
       const now = new Date();
       try {
         const [row] = await orm()
@@ -126,6 +133,7 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
             label,
             description,
             added,
+            operationsAdded,
             createdAt: now,
             updatedAt: now,
           })
@@ -136,7 +144,15 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       }
     },
 
-    async insertBuiltIn({ key, active, label, removed, added }) {
+    async insertBuiltIn({
+      key,
+      active,
+      label,
+      removed,
+      added,
+      operationsAdded,
+      operationsRemoved,
+    }) {
       const now = new Date();
       const [row] = await orm()
         .insert(permissionProfiles)
@@ -148,6 +164,8 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
           description: null,
           added,
           removed,
+          operationsAdded,
+          operationsRemoved,
           createdAt: now,
           updatedAt: now,
         })
@@ -157,7 +175,11 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       return row ?? null;
     },
 
-    async save(key, expectedUpdatedAt, { label, description, removed = [], added }) {
+    async save(
+      key,
+      expectedUpdatedAt,
+      { label, description, removed = [], added, operationsAdded = [], operationsRemoved = [] },
+    ) {
       // A save can land in the same millisecond it loaded in; the next one still has to see a new
       // version, so a version never repeats.
       const updatedAt =
@@ -167,7 +189,15 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       try {
         const [row] = await orm()
           .update(permissionProfiles)
-          .set({ label, description, removed, added, updatedAt })
+          .set({
+            label,
+            description,
+            removed,
+            added,
+            operationsAdded,
+            operationsRemoved,
+            updatedAt,
+          })
           .where(
             and(
               eq(permissionProfiles.key, key),

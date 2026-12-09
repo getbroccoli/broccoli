@@ -1,7 +1,7 @@
 import type { FieldChange } from "@broccoli/sdk/records";
 
 import type { StoredGrant, StoredPermissionProfile } from "../../../core/security";
-import { describeGrants, sameGrants } from "../domain";
+import { describeGrants, describeOperations, sameGrants, sameOperations } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
 
 /** A stored custom profile as the editor lists it, without its people count. */
@@ -10,6 +10,7 @@ export function listedCustomProfile({
   label,
   description,
   added,
+  operationsAdded,
   active,
   updatedAt,
 }: StoredPermissionProfile): Omit<EditableProfile, "peopleCount"> {
@@ -22,7 +23,8 @@ export function listedCustomProfile({
     active,
     grants: added,
     codeGrants: [],
-    operations: [],
+    operations: operationsAdded,
+    codeOperations: [],
     updatedAt: updatedAt.toISOString(),
   };
 }
@@ -32,10 +34,15 @@ export function storedProfile(row: StoredPermissionProfile, peopleCount: number)
   return { ...listedCustomProfile(row), peopleCount };
 }
 
-/** Every field a save changed on the loaded profile, in words for its grants. */
+/** Every field a save changed on the loaded profile, in words for its grants and operations. */
 export function profileChanges(
   stored: StoredPermissionProfile,
-  next: { label: string; description: string | null; added: StoredGrant[] },
+  next: {
+    label: string;
+    description: string | null;
+    added: StoredGrant[];
+    operationsAdded: string[];
+  },
 ): FieldChange[] {
   const changes: FieldChange[] = [];
   if (stored.label !== next.label) {
@@ -53,6 +60,13 @@ export function profileChanges(
       field: "grants",
       oldValue: describeGrants(stored.added),
       newValue: describeGrants(next.added),
+    });
+  }
+  if (!sameOperations(stored.operationsAdded, next.operationsAdded)) {
+    changes.push({
+      field: "operations",
+      oldValue: describeOperations(stored.operationsAdded),
+      newValue: describeOperations(next.operationsAdded),
     });
   }
   return changes;

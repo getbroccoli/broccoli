@@ -16,6 +16,7 @@ export function PermissionSettings() {
   });
   const profiles = data?.permissionProfiles.profiles ?? [];
   const objects = data?.permissionProfiles.objects ?? [];
+  const operations = data?.permissionProfiles.operations ?? [];
   const builtIn = profiles.filter((profile) => !isCustomProfile(profile));
   const custom = profiles.filter(isCustomProfile);
 
@@ -41,6 +42,7 @@ export function PermissionSettings() {
             hint={t("settings.permissions.builtInHint")}
             profiles={builtIn}
             objects={objects}
+            operations={operations}
             empty={t("settings.permissions.noProfiles")}
             onRefresh={() => void refetch()}
           />
@@ -48,6 +50,7 @@ export function PermissionSettings() {
             title={t("settings.permissions.custom")}
             profiles={custom}
             objects={objects}
+            operations={operations}
             empty={t("settings.permissions.empty")}
             onRefresh={() => void refetch()}
           />

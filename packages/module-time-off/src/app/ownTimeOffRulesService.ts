@@ -91,7 +91,7 @@ export function createOwnTimeOffRulesService({
   const dependencies = { transact, logger, today, timeOff, employees, records };
   return {
     async setOwnRules(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("timeOff.MANAGE_SETTINGS");
       const rules = parseRules(input.rules);
       const changed = await changeOwnRules(
         dependencies,
@@ -107,7 +107,7 @@ export function createOwnTimeOffRulesService({
     },
 
     async stopOffering(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("timeOff.MANAGE_SETTINGS");
       const changed = await changeOwnRules(
         dependencies,
         ctx,
@@ -127,7 +127,7 @@ export function createOwnTimeOffRulesService({
     },
 
     async useTermsRules(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("timeOff.MANAGE_SETTINGS");
       const changed = await changeOwnRules(dependencies, ctx, input, ({ stretches, from }) => ({
         stretches: withoutOwnStretches(stretches, from),
         before:
@@ -139,7 +139,7 @@ export function createOwnTimeOffRulesService({
     },
 
     async cancelOwnRulesChange(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("timeOff.MANAGE_SETTINGS");
       const changed = await changeOwnRules(
         dependencies,
         ctx,

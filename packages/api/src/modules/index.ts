@@ -159,7 +159,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     processes: { fieldsInUse: (tx) => processes.fieldsInUse(tx) },
   });
   // After the declarations parse, so a grant names fields already known to be well formed.
-  const profiles = moduleProfiles(created, customFields.grantableFields());
+  const { profiles, operations } = moduleProfiles(created, customFields.grantableFields());
   // Processes and notifications read the custom date and person fields through these.
   const recordTypesWithFields = customFields.addTo(recordTypes);
   const system = PrincipalSecurityContext.system();
@@ -248,6 +248,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       ...core,
       mode: deployment.mode,
       sandbox: deployment.mode === "sandbox" ? deployment : null,
+      profiles,
       aiSettings,
       mailSettings: mail.mailSettings,
       passwordResetEmail: mail.passwordResetEmail,
@@ -255,7 +256,13 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       deleteAllEmployees,
       deleteFinishedImport: importServices.deleteFinishedImport,
     }),
-    permissionsModule({ ...core, profiles, customFields, recordTypes: () => allRecordTypes }),
+    permissionsModule({
+      ...core,
+      profiles,
+      declaredOperations: operations,
+      customFields,
+      recordTypes: () => allRecordTypes,
+    }),
     employeesModule({
       ...core,
       mode: deployment.mode,

@@ -33,7 +33,8 @@ export async function readTermsTimeOff(
   ctx: SecurityContext,
   termsIds: readonly string[],
 ): Promise<Map<string, TimeOffWithPolicies[]>> {
-  ctx.require("MANAGE_WORKSPACE");
+  // A holder of terms publishes its drafts with them, so reads them too; everyone else needs time off settings.
+  if (!ctx.can("employees.MANAGE_TERMS")) ctx.require("timeOff.MANAGE_SETTINGS");
   const repository = timeOffPolicyRepository(orm);
   const types = (await repository.findAllTypes()).sort(byTypeOrder);
   const versions = (await repository.findAll()).flatMap((policy) =>

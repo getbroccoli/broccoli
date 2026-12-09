@@ -7,6 +7,7 @@ import type { ProfileDefinitions } from "@broccoli/sdk/security";
 
 import type { CustomFields } from "../../core/customFields";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
+import type { DeclaredOperation } from "../../core/security";
 import { createPermissionProfileService, permissionProfileRecordType } from "./app";
 import { createResolvers } from "./graphql";
 
@@ -19,11 +20,14 @@ export function permissionsModule({
   transact,
   logger,
   profiles,
+  declaredOperations = [],
   customFields,
   recordTypes,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   /** The build's permission profiles, which stored custom profiles join at read time. */
   profiles: ProfileDefinitions;
+  /** The operations the build's modules declare, with their labels for the editor's catalog; none when a caller needs only grants. */
+  declaredOperations?: readonly DeclaredOperation[];
   /** The active custom fields, for the labels of the editor's catalog. */
   customFields: CustomFields;
   /** Every record type the build registers, so the catalog reads fields made sensitive later. */
@@ -38,6 +42,7 @@ export function permissionsModule({
         transact,
         logger,
         profiles,
+        declaredOperations,
         customFields,
         recordTypes,
       }),

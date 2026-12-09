@@ -4,6 +4,7 @@ import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 
 import type { CustomFields } from "../../src/core/customFields";
 import { createLogger } from "../../src/core/logger";
+import type { DeclaredOperation } from "../../src/core/security";
 import { employeeRecordType } from "../../src/modules/employees";
 import {
   createPermissionProfileService,
@@ -18,11 +19,13 @@ export function permissionProfileService(
   {
     transact = testTransactor(orm),
     profiles = PERMISSION_PROFILES,
+    declaredOperations = [],
     customFields = customFieldsService(orm, []),
     recordTypes = () => customFields.addTo({ employee: employeeRecordType(orm) }),
   }: {
     transact?: Transact;
     profiles?: ProfileDefinitions;
+    declaredOperations?: readonly DeclaredOperation[];
     customFields?: CustomFields;
     recordTypes?: () => RecordTypeRegistry;
   } = {},
@@ -32,6 +35,7 @@ export function permissionProfileService(
     transact,
     logger: createLogger("silent"),
     profiles,
+    declaredOperations,
     customFields,
     recordTypes,
   });

@@ -454,6 +454,7 @@ export interface TermsSettingsPart {
         header: string;
         useValues: () => ReadonlyMap<string, string> | null;
     };
+    operation?: string;
     Section: ComponentType<TermsSectionProps>;
     useEdit: (terms: SettingsTerms) => TermsSectionEdit;
     usePublish: (termsId: string, startDate: string | null) => PublishPart;

@@ -11,12 +11,13 @@ import { ProfileMenu } from "./ProfileMenu";
 type Props = {
   profile: PermissionProfile;
   objects: PermissionSettingsQuery["permissionProfiles"]["objects"];
+  operations: PermissionSettingsQuery["permissionProfiles"]["operations"];
   /** Reloads the list after a refused action. */
   onRefresh: () => void;
 };
 
 /** One profile row: its name and kind, what it covers, how many people hold it and its menu. */
-export function ProfileRow({ profile, objects, onRefresh }: Props) {
+export function ProfileRow({ profile, objects, operations, onRefresh }: Props) {
   const navigate = useNavigate();
   const openable = isEditableProfile(profile);
 
@@ -66,7 +67,7 @@ export function ProfileRow({ profile, objects, onRefresh }: Props) {
         </div>
       </th>
       <td className="px-4 py-3 text-[13px] text-muted-foreground">
-        <p className="[overflow-wrap:anywhere]">{profileCoverage(profile, objects)}</p>
+        <p className="[overflow-wrap:anywhere]">{profileCoverage(profile, objects, operations)}</p>
         {profile.description && (
           <p className="mt-1 text-xs [overflow-wrap:anywhere]">{profile.description}</p>
         )}

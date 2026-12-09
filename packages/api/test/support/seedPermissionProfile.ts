@@ -8,6 +8,8 @@ export type ProfileOptions = {
   label?: string;
   description?: string | null;
   grants?: Omit<StoredGrant, "key">[];
+  /** Stored as `operations_added`, the operations a custom profile holds. */
+  operations?: string[];
   active?: boolean;
 };
 
@@ -16,11 +18,19 @@ export type BuiltInProfileOptions = {
   active?: boolean;
   removed?: string[];
   added?: StoredGrant[];
+  operationsAdded?: string[];
+  operationsRemoved?: string[];
 };
 
 export async function seedPermissionProfile(
   orm: Orm,
-  { label = "HR", description = null, grants = [], active = true }: ProfileOptions = {},
+  {
+    label = "HR",
+    description = null,
+    grants = [],
+    operations = [],
+    active = true,
+  }: ProfileOptions = {},
 ): Promise<{ key: string }> {
   const key = `custom.${randomUUID()}`;
   const now = new Date();
@@ -31,6 +41,7 @@ export async function seedPermissionProfile(
     label,
     description,
     added: grants.map((grant) => ({ ...grant, key: `custom.${randomUUID()}` })),
+    operationsAdded: operations,
     createdAt: now,
     updatedAt: now,
   });
@@ -40,7 +51,14 @@ export async function seedPermissionProfile(
 /** A stored row of a built-in profile, as a save or deactivation leaves it. */
 export async function seedBuiltInProfile(
   orm: Orm,
-  { key, active = true, removed = [], added = [] }: BuiltInProfileOptions,
+  {
+    key,
+    active = true,
+    removed = [],
+    added = [],
+    operationsAdded = [],
+    operationsRemoved = [],
+  }: BuiltInProfileOptions,
 ): Promise<void> {
   const now = new Date();
   await orm.insert(permissionProfiles).values({
@@ -51,6 +69,8 @@ export async function seedBuiltInProfile(
     description: null,
     removed,
     added,
+    operationsAdded,
+    operationsRemoved,
     createdAt: now,
     updatedAt: now,
   });

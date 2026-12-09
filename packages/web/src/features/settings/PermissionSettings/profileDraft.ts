@@ -76,6 +76,54 @@ export function toggleTick(
   return checked ? next : clearSensitiveFields(next, scope, action);
 }
 
+/** The draft operations with one allowed or not, in the order the draft already had. */
+export function toggleOperation(
+  operations: readonly string[],
+  operation: string,
+  allowed: boolean,
+): string[] {
+  const held = operations.filter((one) => one !== operation);
+  return allowed ? [...held, operation] : held;
+}
+
+/** Whether a built-in's operation differs from code's; a custom profile has no code to differ from. */
+export function operationEdited(
+  profile: { builtIn: boolean; codeOperations: readonly string[] },
+  operations: readonly string[],
+  operation: string,
+): boolean {
+  return (
+    profile.builtIn && operations.includes(operation) !== profile.codeOperations.includes(operation)
+  );
+}
+
+/** The draft operations with one put back to code's choice. */
+export function resetOperation(
+  operations: readonly string[],
+  operation: string,
+  codeOperations: readonly string[],
+): string[] {
+  return toggleOperation(operations, operation, codeOperations.includes(operation));
+}
+
+/** The draft operations to save; undefined when the draft keeps the stored ones the editor offers. */
+export function operationInputsOf(
+  operations: readonly string[],
+  savedProfile: Pick<PermissionProfile, "operations"> | null,
+): string[] | undefined {
+  const saved = savedProfile?.operations ?? [];
+  return sameOperations(operations, saved) ? undefined : [...operations];
+}
+
+/** A profile's stored operations as the editor offers them, without the ones no module offers any more. */
+export function offeredOperations(
+  profile: Pick<PermissionProfile, "operations"> | null,
+  catalog: readonly string[],
+): string[] {
+  const offered = new Set(catalog);
+  return (profile?.operations ?? []).filter((operation) => offered.has(operation));
+}
+
 /** How many objects' grids differ from the loaded profile's; a change the catalog hides is no change. */
 function changedObjects(
   objects: readonly ObjectEntry[],
@@ -127,6 +175,11 @@ function gridGrants(grants: PermissionProfile["grants"] | null): ProfileGrant[] 
         ]
       : [],
   );
+}
+
+/** Whether two lists hold the same operations, ignoring their order. */
+function sameOperations(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((operation) => right.includes(operation));
 }
 
 function isAction(value: string): value is RecordAction {

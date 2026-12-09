@@ -19,6 +19,8 @@ type Props = {
   /** The profile as loaded; null for a new one. */
   profile: PermissionProfile | null;
   objects: PermissionSettingsQuery["permissionProfiles"]["objects"];
+  /** The operations to replace the profile's own; undefined when the draft keeps the stored ones. */
+  operations: string[] | undefined;
   label: string;
   description: string;
   ticks: Record<string, Ticks>;
@@ -29,7 +31,7 @@ type Props = {
  * every save writes the payload into the cached list. Says whether it saved; a refusal shows as
  * `failure`.
  */
-export function useProfileSave({ profile, objects, label, description, ticks }: Props) {
+export function useProfileSave({ profile, objects, operations, label, description, ticks }: Props) {
   const [stored, setStored] = useState(profile);
   const [createProfile, creating] = usePayloadMutation(CreatePermissionProfileDocument, {
     update: (cache, { data }) => {
@@ -59,11 +61,12 @@ export function useProfileSave({ profile, objects, label, description, ticks }: 
     }
   };
 
-  // A built-in keeps code's name and has no description; only its grants are the editor's.
+  // A built-in keeps code's name and has no description; only its grants and operations are the editor's.
   const draft = () => ({
     label: profile?.builtIn ? profile.label : label.trim(),
     description: profile?.builtIn ? null : description.trim() || null,
     grants: grantInputsOf(objects, ticks, profile),
+    operations,
   });
 
   async function saveExisting(profile: PermissionProfile): Promise<boolean> {

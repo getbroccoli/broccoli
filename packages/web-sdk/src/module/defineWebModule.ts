@@ -108,4 +108,6 @@ export interface MenuItem {
   to: LinkProps["to"];
   label: string;
   icon?: Icon;
+  /** The operation that opens what it links to; without one, only workspace settings open it. */
+  operation?: string;
 }

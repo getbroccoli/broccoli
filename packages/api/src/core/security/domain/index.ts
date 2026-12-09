@@ -1,4 +1,5 @@
 export { assembleProfiles, type GrantableField } from "./assembleProfiles";
+export { declaredOperations, type DeclaredOperation } from "./declaredOperations";
 export {
   builtInChanges,
   effectiveGrants,

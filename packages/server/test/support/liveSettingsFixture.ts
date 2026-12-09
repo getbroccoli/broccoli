@@ -1,7 +1,6 @@
 import { sql, type Orm } from "@broccoli/sdk/db";
 
 import {
-  ADMIN,
   calendarDate,
   seedOwnWeek,
   seedTermsWeek,
@@ -16,6 +15,8 @@ import {
   timeOffPolicyRepository,
   timeOffService,
 } from "@broccoli/module-time-off/testing";
+
+import { ADMIN } from "./securityContexts";
 
 /** A personal policy version under the same policy as the published terms rules. */
 export async function seedLiveSettings(orm: Orm, seed: TestSeed) {

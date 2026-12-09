@@ -3,7 +3,11 @@ import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { FieldChange } from "@broccoli/sdk/records";
 import type { ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security";
 
-import { permissionProfileRepository, permissionProfilesRepository } from "../../../core/security";
+import {
+  catalogOperations,
+  permissionProfileRepository,
+  permissionProfilesRepository,
+} from "../../../core/security";
 import { definedLabel } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
 import { appendProfileChange } from "./permissionProfileHistory";
@@ -54,6 +58,8 @@ async function switchBuiltIn(
         label: definedLabel(key, definition.label),
         removed: [],
         added: [],
+        operationsAdded: [],
+        operationsRemoved: [],
       });
   if (!row) {
     throw profileConflict();
@@ -64,7 +70,10 @@ async function switchBuiltIn(
     changes: activeChange(before?.active ?? true, active),
   });
   const counts = await permissionProfileRepository(tx).countProfiles();
-  return { ...listedDefinition(key, definition, row), peopleCount: counts.get(key) ?? 0 };
+  return {
+    ...listedDefinition(key, definition, row, catalogOperations(definitions)),
+    peopleCount: counts.get(key) ?? 0,
+  };
 }
 
 /** Switches a stored custom profile on or off and records it. */

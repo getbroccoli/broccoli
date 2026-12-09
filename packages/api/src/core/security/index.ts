@@ -1,5 +1,7 @@
 // Public values.
 export {
+  catalogOperations,
+  effectiveOperations,
   mergeProfileDefinitions,
   readGiveableProfiles,
   readListedProfileDefinitions,
@@ -15,6 +17,7 @@ export {
   assembleProfiles,
   builtInChanges,
   customProfileKey,
+  declaredOperations,
   effectiveGrants,
   isCustomProfileKey,
   mayGrantAtScope,
@@ -26,6 +29,7 @@ export {
 export type { ChangedProfiles } from "./db";
 export type {
   BuiltInChanges,
+  DeclaredOperation,
   DraftGrant,
   GiveableProfiles,
   GrantableField,
@@ -34,4 +38,5 @@ export type {
   StoredGrant,
 } from "./domain";
 export type { StoredPermissionProfile } from "./db";
+export type { StoredOperationChanges } from "./app";
 export type { RequestSecurity, SecurityResolver } from "./requestSecurity";

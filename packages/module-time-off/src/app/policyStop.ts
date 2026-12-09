@@ -46,7 +46,7 @@ export async function saveTimeOffStop(
   ctx: SecurityContext,
   input: { termsId: string; timeOffTypeId: string },
 ): Promise<PolicyVersion> {
-  ctx.require("MANAGE_WORKSPACE");
+  ctx.require("timeOff.MANAGE_SETTINGS");
   const saved = await transact((tx) =>
     saveTermsDraft(employees, tx, { ...input, today: today() }, ({ policies, inForce }) => {
       if (!inForce) {
@@ -111,7 +111,7 @@ export async function cancelPolicyStop(
   ctx: SecurityContext,
   input: { assignmentId: string },
 ): Promise<void> {
-  ctx.require("MANAGE_WORKSPACE");
+  ctx.require("timeOff.MANAGE_SETTINGS");
   const { stopped, ...outcome } = await dependencies.transact((tx) =>
     cancelPlannedStop(dependencies, ctx, tx, input.assignmentId),
   );

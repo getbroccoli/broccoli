@@ -1,29 +1,30 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
-import { readModuleOptionsPages } from "@/features/settings";
+import { readAllowedSettingsPaths } from "@/features/settings";
 import { t } from "@/i18n";
-import { PageHeader } from "@/shell";
+import { PageHeader, settingsMenuItems } from "@/shell";
+
+/** Where Settings opens, which its index sends on to the first page the person may open. */
+const SETTINGS_INDEX = "/settings";
 
 /**
- * The instance settings, for admins, one section per page; a holder of a profile a module names
- * sees only that module's page.
+ * The instance settings, one section per page; without workspace settings, only the pages the
+ * person's operations open.
  */
 export const Route = createFileRoute("/_authenticated/settings")({
-  beforeLoad: async ({ context: { me, apolloClient }, location }) => {
+  beforeLoad: async ({ context: { me, apolloClient, enabledModules }, location }) => {
     if (me.operations.includes("MANAGE_WORKSPACE")) return;
-    const pages = await readModuleOptionsPages(apolloClient);
-    const [first] = pages;
-    if (!first) throw redirect({ to: "/", replace: true });
-    // Only the options page of a module they may change: a module may mount its own Settings pages
-    // under `modules/`.
-    const [, moduleId] = /^\/settings\/modules\/([^/]+)\/?$/.exec(location.pathname) ?? [];
-    if (moduleId === undefined || !pages.includes(decodeURIComponent(moduleId))) {
-      throw redirect({
-        to: "/settings/modules/$moduleId",
-        params: { moduleId: first },
-        replace: true,
-      });
-    }
+    const pathname = location.pathname.replace(/\/+$/, "");
+    // The index sends the person on to the first page they may open.
+    if (pathname === SETTINGS_INDEX) return;
+    const allowed = await readAllowedSettingsPaths(
+      apolloClient,
+      me,
+      settingsMenuItems.partsOf(enabledModules).flat(),
+      Boolean(me.actingAs),
+    );
+    if (allowed.some((path) => opensPath(pathname, path))) return;
+    throw redirect({ to: allowed[0] ?? "/", replace: true });
   },
   component: () => (
     <>
@@ -32,3 +33,8 @@ export const Route = createFileRoute("/_authenticated/settings")({
     </>
   ),
 });
+
+/** Whether the open page is that path or one inside it, such as one set of terms. */
+function opensPath(pathname: string, path: string): boolean {
+  return pathname === path || pathname.startsWith(`${path}/`);
+}

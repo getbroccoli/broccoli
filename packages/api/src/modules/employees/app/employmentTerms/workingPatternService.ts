@@ -82,7 +82,7 @@ export function createWorkingPatternService({
 }): WorkingPatternService {
   return {
     async saveWorkingPattern(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const termsId = parseUuid(input.termsId);
       const week = {
         ...parseWeek(input),
@@ -114,7 +114,7 @@ export function createWorkingPatternService({
     },
 
     async discardWorkingPattern(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const versionId = parseUuid(input.versionId);
       const termsId = await transact(async (tx) => {
         const repository = workingPatternRepository(tx);
@@ -135,7 +135,7 @@ export function createWorkingPatternService({
     },
 
     async cancelWorkingPatternChange(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const assignmentId = parseUuid(input.assignmentId);
       const removed = await transact(async (tx) => {
         const repository = workingPatternRepository(tx);

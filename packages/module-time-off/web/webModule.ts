@@ -76,13 +76,20 @@ const timeOffPages = [
   },
 ] as const satisfies readonly WebModulePage[];
 
+const TIME_OFF = "timeOff";
+
+/** The operation its Settings menu entry, its settings page and its side of terms need. */
+const MANAGE_SETTINGS = `${TIME_OFF}.MANAGE_SETTINGS`;
+
 /** Time off's pages, menus, setup, a person's panel, terms settings, Today cards and agent texts. */
 export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = defineWebModule({
-  id: "timeOff",
+  id: TIME_OFF,
   webSdkRange: broccoli.webSdk,
   parts: {
     appMenu: [{ to: "/time-off", label: t("nav.timeOff"), icon: CalendarBlank }],
-    settingsMenu: [{ to: "/settings/time-off", label: t("settings.timeOff.title") }],
+    settingsMenu: [
+      { to: "/settings/time-off", label: t("settings.timeOff.title"), operation: MANAGE_SETTINGS },
+    ],
     personOverview: PersonTimeOff,
     personCache: forgetEmployeeTimeOff,
     personHistory: { fields: ["timeOff.*"], changedAs: ownRulesChangeSentence },
@@ -94,6 +101,7 @@ export const timeOffWebModule: WebModuleDefinition<typeof timeOffPages> = define
       saveNote: allowanceNote,
     },
     termsSettings: {
+      operation: MANAGE_SETTINGS,
       useEdit: useTermsRulesEdit,
       Section: TermsTimeOffSection,
       listColumn: { header: t("terms.column.annualLeave"), useValues: useAnnualLeaveColumn },

@@ -1,5 +1,6 @@
 import type { Orm } from "@broccoli/sdk/db";
 import type {
+  Operation,
   ProfileDefinition,
   ProfileDefinitions,
   SecurityContext,
@@ -7,14 +8,17 @@ import type {
 
 import { createOwnerService } from "../../../core/instance";
 import {
+  catalogOperations,
   effectiveGrants,
+  effectiveOperations,
   permissionProfileRepository,
   permissionProfilesRepository,
   type StoredBuiltInChanges,
+  type StoredOperationChanges,
   type StoredPermissionProfile,
 } from "../../../core/security";
 import { createEmployeeReadService } from "../../employees";
-import { definedLabel } from "../domain";
+import { definedLabel, hiddenStoredOperations } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
 import { listedCustomProfile } from "./profileMapping";
 import { CODE_UPDATED_AT } from "./profileVersion";
@@ -50,8 +54,9 @@ export async function listProfiles(
 ): Promise<Omit<EditableProfile, "peopleCount">[]> {
   const rows = await permissionProfilesRepository(orm).list();
   const stored = new Map(rows.map((row) => [row.key, row]));
+  const operationCatalog = catalogOperations(definitions);
   const builtInAndModule = Object.entries(definitions).flatMap(([key, definition]) =>
-    definition ? [listedDefinition(key, definition, stored.get(key))] : [],
+    definition ? [listedDefinition(key, definition, stored.get(key), operationCatalog)] : [],
   );
   const custom = rows
     .filter(({ builtIn }) => !builtIn)
@@ -60,11 +65,15 @@ export async function listProfiles(
   return [...builtInAndModule, ...custom];
 }
 
-/** A code-defined profile as the editor lists it: a built-in's effective grants, or a module's own. */
+/**
+ * A code-defined profile as the editor lists it: a built-in's effective grants and operations, plus
+ * the stored operations no module offers any more, or a module profile's own.
+ */
 export function listedDefinition(
   key: string,
   definition: ProfileDefinition,
   row: StoredPermissionProfile | undefined,
+  operationCatalog: readonly Operation[],
 ): Omit<EditableProfile, "peopleCount"> {
   return {
     id: key,
@@ -77,9 +86,24 @@ export function listedDefinition(
       ? effectiveGrants(definition.grants, row ?? NO_CHANGES)
       : [...definition.grants],
     codeGrants: definition.builtIn ? [...definition.grants] : [],
-    operations: [...definition.operations],
+    operations: operationsOf(definition, row, operationCatalog),
+    codeOperations: definition.builtIn ? [...definition.operations] : [],
     updatedAt: row?.updatedAt.toISOString() ?? CODE_UPDATED_AT,
   };
+}
+
+/** The operations the editor ticks for a code profile, then the stored ones no module offers any more. */
+function operationsOf(
+  definition: ProfileDefinition,
+  row: StoredPermissionProfile | undefined,
+  operationCatalog: readonly Operation[],
+): string[] {
+  const effective = definition.builtIn
+    ? effectiveOperations(definition.operations, row ?? NO_CHANGES, operationCatalog)
+    : [...definition.operations];
+  const unavailable =
+    row === undefined ? [] : hiddenStoredOperations(row.operationsAdded, operationCatalog);
+  return [...effective, ...unavailable];
 }
 
 /** How many people hold a profile: everyone for Employee, the owner for Owner, else its assignments. */
@@ -101,4 +125,9 @@ function byLabel(left: StoredPermissionProfile, right: StoredPermissionProfile):
 }
 
 /** A built-in profile with no row is code's: nothing removed and nothing added. */
-const NO_CHANGES: StoredBuiltInChanges = { removed: [], added: [] };
+const NO_CHANGES: StoredBuiltInChanges & StoredOperationChanges = {
+  removed: [],
+  added: [],
+  operationsAdded: [],
+  operationsRemoved: [],
+};

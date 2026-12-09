@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { readSdl } from "@broccoli/sdk/graphql";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { ProfileDefinitions } from "@broccoli/sdk/security";
 
 import type { Mode } from "../../core/env";
 import type {
@@ -24,6 +25,8 @@ export interface SystemDependencies
   sandbox: { name: string; release: string } | null;
   aiSettings: AiSettingsService;
   mailSettings: MailSettingsService;
+  /** The build's profiles, whose Owner operations hold every core and module one. */
+  profiles: ProfileDefinitions;
   /** Its job sends the email of a password reset. */
   passwordResetEmail: Pick<PasswordResetEmailService, "jobs">;
 }

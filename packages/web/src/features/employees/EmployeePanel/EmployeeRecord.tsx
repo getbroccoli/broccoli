@@ -25,6 +25,7 @@ import { KeyFacts } from "./KeyFacts";
 import { RemoveEmployeeDialog } from "./RemoveEmployeeDialog";
 import { useEmployeeDraft } from "./useEmployeeDraft";
 import { personOverviewParts } from "./moduleParts";
+import { termsTabAccess } from "./termsTabAccess";
 
 type Props = {
   employee: EmployeePanel_EmployeeFragment;
@@ -62,6 +63,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
   const navigate = useNavigate({ from: "/people/$employeeId" });
   const { me } = useRouteContext({ from: "/_authenticated" });
   const { operations } = me;
+  const termsTab = termsTabAccess(operations);
   const editable = new Set(employee.access.editableFields);
   const canEdit = (key: string) =>
     key === "permissionProfiles"
@@ -157,10 +159,10 @@ export function EmployeeRecord({ employee, onClose }: Props) {
               employeeId={employee.id}
               firstName={employee.firstName}
               viewerIsPerson={me.employee?.id === employee.id}
-              linksToSettings={operations.includes("MANAGE_WORKSPACE")}
-              change={operations.includes("MANAGE_WORKSPACE") ? termsChange : null}
-              weekEdit={operations.includes("MANAGE_WORKSPACE") ? weekEdit : null}
-              partEdits={operations.includes("MANAGE_WORKSPACE") ? partEdits : null}
+              linksToSettings={termsTab.linksToSettings}
+              change={termsTab.change ? termsChange : null}
+              weekEdit={termsTab.weekEdit ? weekEdit : null}
+              partEdits={termsTab.partEdits ? partEdits : null}
             />
           </TabsPanel>
         )}

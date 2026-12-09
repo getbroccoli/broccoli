@@ -1,8 +1,20 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-/** Settings opens on its first section. */
+import { readAllowedSettingsPaths } from "@/features/settings";
+import { settingsMenuItems } from "@/shell";
+
+/** Settings opens on the first page the person may open, or Today when their operations open none. */
 export const Route = createFileRoute("/_authenticated/settings/")({
-  beforeLoad: () => {
-    throw redirect({ to: "/settings/terms", replace: true });
+  beforeLoad: async ({ context: { me, apolloClient, enabledModules } }) => {
+    // Workspace settings open every page, and Terms comes first.
+    const [first] = me.operations.includes("MANAGE_WORKSPACE")
+      ? ["/settings/terms"]
+      : await readAllowedSettingsPaths(
+          apolloClient,
+          me,
+          settingsMenuItems.partsOf(enabledModules).flat(),
+          Boolean(me.actingAs),
+        );
+    throw redirect({ to: first ?? "/", replace: true });
   },
 });

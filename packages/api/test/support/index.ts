@@ -52,6 +52,7 @@ export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
 export { user } from "../../src/core/auth";
 export {
   ADMIN,
+  assembledContexts,
   emptyEmployeeDirectory,
   EMPLOYEE,
   OWNER,
@@ -59,6 +60,7 @@ export {
   SETUP_HOLDER,
   SYSTEM,
 } from "./testSecurityContext";
+export { type DeclaringModule, registerTestModule, registeredProfiles } from "./testProfiles";
 export { approveReviewedImport } from "./approveReviewedImport";
 export { createExternalAgentCode, exchangeExternalAgentCode } from "./createExternalAgentCode";
 export { createBrowser, type Browser } from "./browser";
@@ -248,6 +250,7 @@ export { connectDatabase, createBeforeCommitBus, transactor } from "../../src/co
 export { createEventBus } from "../../src/core/events";
 export { createLogger } from "../../src/core/logger";
 export { startServer, type RunningServer } from "../../src/core/server";
+export { declaredOperations } from "../../src/core/security";
 export { assembleProfiles, readProfileDefinitions } from "../../src/core/security";
 export { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "./builtInProfiles";
 export {
