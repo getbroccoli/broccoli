@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 
 import type { PermissionProfile } from "../cache";
-import { draftGrantsOf, gridGrants } from "./profileDraft";
+import { changedGrantsOf, gridGrants } from "./profileDraft";
 import type { Ticks } from "./profileGrid";
 import { type ProfileAccess, profileRisks, riskLabel } from "./profileRisks";
 
@@ -63,11 +63,11 @@ function riskyLinesOf(
 ): string[] {
   const loaded: ProfileAccess = {
     grants: gridGrants(profile?.grants ?? null),
-    operations: [...operations.saved],
+    operations: operations.saved,
   };
   const draft: ProfileAccess = {
-    grants: draftGrantsOf(objects, ticks, profile),
-    operations: [...operations.allowed],
+    grants: changedGrantsOf(objects, ticks, profile) ?? gridGrants(profile?.grants ?? null),
+    operations: operations.allowed,
   };
   return profileRisks(loaded, draft).map((risk) => riskLabel(risk, objects));
 }

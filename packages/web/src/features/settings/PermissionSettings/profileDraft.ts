@@ -40,13 +40,16 @@ export function grantInputsOf(
   return changedGrantsOf(objects, ticks, savedProfile)?.map(toInput);
 }
 
-/** The draft's grants as the grid reads them: the loaded ones while the grid matches the loaded profile. */
-export function draftGrantsOf(
+/** The grants the draft changes give; undefined when every grid matches the loaded profile. */
+export function changedGrantsOf(
   objects: readonly ObjectEntry[],
   ticks: Record<string, Ticks>,
   savedProfile: PermissionProfile | null,
-): ProfileGrant[] {
-  return changedGrantsOf(objects, ticks, savedProfile) ?? gridGrants(savedProfile?.grants ?? null);
+): ProfileGrant[] | undefined {
+  if (savedProfile && changedObjects(objects, ticks, savedProfile) === 0) return undefined;
+  return objects.flatMap((object) =>
+    grantsOf(object.object, offeredTicks(ticks[object.object] ?? {}, object)),
+  );
 }
 
 /** How many fields and objects the draft changes; an unsaved profile counts as one change. */
@@ -144,18 +147,6 @@ export function gridGrants(grants: PermissionProfile["grants"] | null): ProfileG
           },
         ]
       : [],
-  );
-}
-
-/** The grants the draft changes give; undefined when every grid matches the loaded profile. */
-function changedGrantsOf(
-  objects: readonly ObjectEntry[],
-  ticks: Record<string, Ticks>,
-  savedProfile: PermissionProfile | null,
-): ProfileGrant[] | undefined {
-  if (savedProfile && changedObjects(objects, ticks, savedProfile) === 0) return undefined;
-  return objects.flatMap((object) =>
-    grantsOf(object.object, offeredTicks(ticks[object.object] ?? {}, object)),
   );
 }
 
