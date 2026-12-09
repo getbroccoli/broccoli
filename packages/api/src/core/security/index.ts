@@ -15,6 +15,7 @@ export {
   assembleProfiles,
   builtInChanges,
   customProfileKey,
+  declaredOperations,
   effectiveGrants,
   isCustomProfileKey,
   mayGrantAtScope,
@@ -26,6 +27,7 @@ export {
 export type { ChangedProfiles } from "./db";
 export type {
   BuiltInChanges,
+  DeclaredOperation,
   DraftGrant,
   GiveableProfiles,
   GrantableField,

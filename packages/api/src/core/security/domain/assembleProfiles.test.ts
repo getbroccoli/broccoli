@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { type ModuleGrant, PERMISSION_PROFILES } from "@broccoli/sdk/security";
 
-import { assembleProfiles } from "./assembleProfiles";
+import { assembleProfiles, declaredOperations } from "./assembleProfiles";
 
 it("keeps the built-in profiles when a module adds no grants", () => {
   expect(assembleProfiles([{ id: "example" }], fields)).toEqual(PERMISSION_PROFILES);
@@ -241,6 +241,71 @@ it("refuses a module grant beyond what EMPLOYEE holds on another module's jobs",
     ),
   );
 });
+
+it("gives a declared operation to ADMIN and OWNER, never to EMPLOYEE or the module's profiles", () => {
+  const profiles = assembleProfiles(
+    [{ id: "example", permissions: { operations: [operation], profiles: [dispatcher] } }],
+    fields,
+  );
+
+  expect(profiles.ADMIN.operations).toEqual([
+    ...PERMISSION_PROFILES.ADMIN.operations,
+    operation.key,
+  ]);
+  expect(profiles.OWNER.operations).toEqual([
+    ...profiles.ADMIN.operations,
+    "RESET_WORKSPACE",
+    "DEVELOP_MODULES",
+  ]);
+  expect(profiles.EMPLOYEE.operations).toEqual([]);
+  expect(profiles["example.DISPATCHER"]?.operations).toEqual([]);
+});
+
+it("lists each declared operation with its module, label and description", () => {
+  expect(declaredOperations([{ id: "example", permissions: { operations: [operation] } }])).toEqual(
+    [{ ...operation, module: "example" }],
+  );
+});
+
+it.each(["other.MANAGE_SETTINGS", "example.manage_settings", "MANAGE_WORKSPACE"])(
+  "refuses the operation key %s outside example.<NAME>",
+  (key) => {
+    const declared = { id: "example", permissions: { operations: [{ ...operation, key }] } };
+
+    expect(() => assembleProfiles([declared], fields)).toThrow(
+      new Error(`Module example: operation ${key} must be keyed example.<NAME>, NAME in capitals.`),
+    );
+  },
+);
+
+it("refuses an operation declared twice", () => {
+  const declared = { id: "example", permissions: { operations: [operation, operation] } };
+
+  expect(() => assembleProfiles([declared], fields)).toThrow(
+    new Error("Module example: operation example.MANAGE_SETTINGS is declared twice."),
+  );
+});
+
+it("refuses an operation without a label", () => {
+  const declared = { id: "example", permissions: { operations: [{ ...operation, label: "" }] } };
+
+  expect(() => assembleProfiles([declared], fields)).toThrow(
+    new Error("Module example: operation example.MANAGE_SETTINGS has an invalid label."),
+  );
+});
+
+const operation = {
+  key: "example.MANAGE_SETTINGS",
+  label: "Example settings",
+  description: "Change the example settings.",
+};
+
+const dispatcher = {
+  key: "example.DISPATCHER",
+  label: "Dispatcher",
+  description: "Plans jobs.",
+  grants: [],
+};
 
 const grant: ModuleGrant = {
   profile: "EMPLOYEE",

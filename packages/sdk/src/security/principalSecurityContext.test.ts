@@ -28,6 +28,14 @@ it("allows a direct reports wildcard to change a report's manager", async () => 
   await expect(ctx.requireWrite("employee", [reportId], ["managerId"])).resolves.toBeUndefined();
 });
 
+it("refuses a module operation the caller lacks with the general refusal", () => {
+  const ctx = withEmployeeUpdate("self");
+
+  expect(() => ctx.require("timeOff.MANAGE_SETTINGS")).toThrowError(
+    expect.objectContaining({ code: "FORBIDDEN", message: "You are not allowed to do this." }),
+  );
+});
+
 const employeeId = "employee-1";
 const reportId = "employee-2";
 const directory: EmployeeDirectory = {

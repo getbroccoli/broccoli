@@ -170,6 +170,15 @@ export function timeOffManifest({
       await refuseBookings(tx, events);
     },
     recordTypes: { time_off: timeOffRecordType(dependencies.orm) },
+    permissions: {
+      operations: [
+        {
+          key: `${TIME_OFF}.MANAGE_SETTINGS`,
+          label: "Time off settings",
+          description: "Change time off types, policies and a person's own time off rules.",
+        },
+      ],
+    },
     events: {
       ...allowanceEventHandlers({ timeOff, ...dependencies }),
       // Logged once the decision commits, with identifiers only.
