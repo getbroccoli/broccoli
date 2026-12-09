@@ -5,9 +5,11 @@ import { type ProfileDefinitions, profilesOf, type SecurityContext } from "@broc
 import { createInstanceService } from "../../../core/instance";
 import { permissionProfileRepository } from "../../../core/security";
 import {
+  REVIEW_PEOPLE_LIMIT,
+  REVIEW_PERSON_LABEL_MAX_LENGTH,
+  REVIEW_PERSON_NAME_MAX_LENGTH,
   type ReviewPeoplePage,
   type ReviewPeopleQuery,
-  REVIEW_PEOPLE_LIMIT,
 } from "../../../core/sandboxes";
 import { employmentRepository, sandboxPeopleRepository } from "../db";
 
@@ -40,7 +42,7 @@ export function createSandboxPeopleService(
       return {
         people: page.map(({ id, employeeId, name, sample }) => ({
           id,
-          name: name.trim().slice(0, 160) || "Unnamed person",
+          name: name.trim().slice(0, REVIEW_PERSON_NAME_MAX_LENGTH) || "Unnamed person",
           sample: sample === true && id !== ownerId,
           label: roleOf(
             id === ownerId,
@@ -66,5 +68,7 @@ function roleOf(
   if (effective.includes("ADMIN")) return manager ? "Admin · Manager" : "Admin";
   if (manager) return "Manager";
   const custom = effective.find((profile) => profiles[profile]?.label);
-  return (custom && profiles[custom]?.label?.slice(0, 100)) || "Employee";
+  return (
+    (custom && profiles[custom]?.label?.slice(0, REVIEW_PERSON_LABEL_MAX_LENGTH)) || "Employee"
+  );
 }

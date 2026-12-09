@@ -3,21 +3,15 @@ import { t } from "@/i18n";
 import { ReviewPeople } from "./ReviewPeople";
 import { useReviewPeople } from "./useReviewPeople";
 
-interface DemoReviewChoicesProps {
+type Props = {
   ownerId: string;
   currentUserId: string;
   pending: boolean;
   error: "FAILED" | "REOPEN" | null;
   onPick: (id: string) => void;
-}
+};
 
-export function DemoReviewChoices({
-  ownerId,
-  currentUserId,
-  pending,
-  error,
-  onPick,
-}: DemoReviewChoicesProps) {
+export function DemoReviewChoices({ ownerId, currentUserId, pending, error, onPick }: Props) {
   const people = useReviewPeople("/api/sandbox-review/people");
   return (
     <>

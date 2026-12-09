@@ -5,7 +5,7 @@ import {
   expect,
   sandboxRuns,
   sandboxSettingsTest as test,
-  settingsRunUrl,
+  peopleSlotRunUrl,
   storeSandboxExample,
   SYSTEM,
   user,
@@ -48,7 +48,7 @@ test("Settings lists every stored sandbox newest first and the available package
           { slot: "AGENT", readout: "RUNNER_NOT_CONNECTED", sharedSite: false },
           {
             slot: "PEOPLE",
-            url: settingsRunUrl,
+            url: peopleSlotRunUrl,
             readout: "RUNNER_NOT_CONNECTED",
             sharedSite: false,
           },

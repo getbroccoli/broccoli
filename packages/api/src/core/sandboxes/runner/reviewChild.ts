@@ -2,6 +2,7 @@ import { request } from "node:http";
 
 import {
   MAX_READOUT_PAGE_BYTES,
+  REVIEW_CALL_TIMEOUT_MS,
   REVIEW_PEOPLE_PATH,
   REVIEW_SIGN_IN_PATH,
   reviewPeoplePage,
@@ -31,7 +32,7 @@ export async function readChildReviewPeople(
     headers: session
       ? { cookie: session.cookie, "x-sandbox-review-subject": session.userId }
       : undefined,
-    timeoutMs: 10_000,
+    timeoutMs: REVIEW_CALL_TIMEOUT_MS,
     signal,
     maxBytes: MAX_READOUT_PAGE_BYTES,
   });

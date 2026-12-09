@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { SandboxSlot } from "../../sandboxSites";
 import type { ReviewChoice } from "../domain";
 
+/** The exact ready run a review is bound to; a new run or credential needs a new review. */
 export interface ReviewRun {
   slot: SandboxSlot;
   sandboxId: string;
@@ -20,11 +21,13 @@ interface ReviewStart {
   display?: { name: string; release: string };
 }
 
+/** One owner browser session's review, valid until its live session or the review lifetime ends. */
 export interface SandboxReview extends Omit<ReviewStart, "sessionExpiresAt"> {
   id: string;
   expiresAt: Date;
 }
 
+/** One claimed exchange of a review, for its open handoff or a confirmed switch. */
 export interface ReviewOperation {
   id: string;
   review: SandboxReview;
@@ -35,20 +38,32 @@ export interface ReviewOperation {
 
 /** Volatile review state. Its callers recheck live session and run authority before decisions. */
 export interface SandboxReviewState {
+  /** Starts a review for the owner's session and returns its one-time handoff. */
   open(start: ReviewStart): { review: SandboxReview; handoff: string } | null;
+  /** The live review bound to the session, if any. */
   findForSession(run: ReviewRun, sessionId: string): SandboxReview | null;
+  /** The live review with this id, if any. */
   findReview(run: ReviewRun, reviewId: string): SandboxReview | null;
+  /** The view the review's last completed exchange left, if any. */
   viewFor(run: ReviewRun, reviewId: string): ReviewView | null;
+  /** The handoff that switches a candidate run to the confirmed target, or null if the view moved. */
   confirm(run: ReviewRun, reviewId: string, targetUserId: string, revision: string): string | null;
+  /** The live review a runner's choice belongs to, for its slot and credential. */
   reviewFor(
     runner: Pick<ReviewRun, "slot" | "credentialHash">,
     choice: ReviewChoice,
   ): SandboxReview | null;
+  /** Claims the chosen exchange and returns it; null once the choice or its deadline passed. */
   begin(run: ReviewRun, choice: ReviewChoice, deadlineAt?: number): ReviewOperation | null;
+  /** The exchange in flight with this id, if any. */
   findOperation(run: ReviewRun, operationId: string): ReviewOperation | null;
+  /** The completed exchange with this id, while live may still ask whether it committed. */
   findCompleted(run: ReviewRun, operationId: string): ReviewOperation | null;
+  /** Marks the in-flight exchange completed and makes its target the review's current view. */
   complete(run: ReviewRun, operationId: string): ReviewOperation | null;
+  /** Forgets an in-flight exchange without changing the current view. */
   discard(run: ReviewRun, operationId: string): void;
+  /** Forgets every review of a run that ended. */
   revokeRun(runId: string): void;
 }
 

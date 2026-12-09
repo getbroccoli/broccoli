@@ -8,6 +8,7 @@ import { browserSessionRepository } from "../../auth";
 import { createInstanceService } from "../../instance";
 import { sandboxRepository, type StoredSandboxRun } from "../db";
 import {
+  REFUSAL_LOG_INTERVAL_MS,
   REVIEW_BOOTSTRAP_PATH,
   REVIEW_DEADLINE_MS,
   reviewPeoplePage,
@@ -28,24 +29,31 @@ import { readSandboxSecrets } from "./sandboxSecrets";
 
 /** Owner browser reviews of an exact ready run, with each control decision rechecked on live. */
 export interface SandboxReviewService {
+  /** Binds the owner's session to the ready run and returns its one-time handoff URL. */
   open(ctx: SecurityContext, input: BrowserOpen): Promise<{ url: string }>;
+  /** The run's people as the bound session may see them; null once the review is stale. */
   readPeople(
     ctx: SecurityContext,
     input: BrowserReview & ReviewPeopleQuery & { signal: AbortSignal },
   ): Promise<LiveReviewPeople | null>;
+  /** The handoff URL that switches a candidate run to the confirmed target; null if the view moved. */
   confirm(
     ctx: SecurityContext,
     input: BrowserReview & { targetUserId: string; revision: string },
   ): Promise<{ url: string } | null>;
+  /** Whether the runner's review and its owner's live session are still valid. */
   check(ctx: SecurityContext, input: ReviewControl & { reviewId: string }): Promise<boolean>;
+  /** One runner exchange, with the signed ticket for its target and the live origin to return to. */
   exchange(
     ctx: SecurityContext,
     input: ReviewControl & { origin: string; choice: ReviewChoice; deadlineAt: number },
   ): Promise<ReviewExchangeReply | null>;
+  /** Marks the exchange completed, discards it, or asks whether it already committed. */
   complete(
     ctx: SecurityContext,
     input: ReviewControl & { operationId: string; disposition?: "ABANDONED" | "RECEIPT" },
   ): Promise<boolean>;
+  /** Forgets the run's reviews when the run ends. */
   revokeRun(runId: string): void;
 }
 
@@ -90,7 +98,7 @@ export function createSandboxReviewService(dependencies: {
   const lastRefusal = new Map<string, number>();
   const refused = (stage: string, runId?: string) => {
     const now = +clock();
-    if (now - (lastRefusal.get(stage) ?? -Infinity) >= 5000) {
+    if (now - (lastRefusal.get(stage) ?? -Infinity) >= REFUSAL_LOG_INTERVAL_MS) {
       lastRefusal.set(stage, now);
       logger.warn({ stage, runId, outcome: "REFUSED" }, "Sandbox review refused");
     }

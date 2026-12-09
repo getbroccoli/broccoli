@@ -7,7 +7,9 @@ import { chooseReviewPerson, requiresReviewReopen, type ReviewPerson } from "./r
 import { ReviewPeople } from "./ReviewPeople";
 import { useReviewPeople } from "./useReviewPeople";
 
-export function CandidateReview({ runId }: { runId: string }) {
+type Props = { runId: string };
+
+export function CandidateReview({ runId }: Props) {
   const base = `/api/sandbox-review/${encodeURIComponent(runId)}`;
   const people = useReviewPeople(`${base}/people`);
   const [selected, setSelected] = useState<{ person: ReviewPerson; revision: string } | null>(null);

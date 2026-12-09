@@ -133,4 +133,10 @@ export {
   type ReleaseActivationSelection,
   type ReleaseActivationWriter,
 } from "./db";
-export { REVIEW_PEOPLE_LIMIT, type ReviewPeoplePage, type ReviewPeopleQuery } from "./domain";
+export {
+  REVIEW_PEOPLE_LIMIT,
+  REVIEW_PERSON_LABEL_MAX_LENGTH,
+  REVIEW_PERSON_NAME_MAX_LENGTH,
+  type ReviewPeoplePage,
+  type ReviewPeopleQuery,
+} from "./domain";

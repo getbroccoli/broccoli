@@ -2,6 +2,7 @@ import type { Logger } from "@broccoli/sdk";
 
 import {
   type BrowserAdmission,
+  REVIEW_CALL_TIMEOUT_MS,
   reviewExchangeReply,
   type ReviewChoice,
   type ReviewExchangeReply,
@@ -56,7 +57,7 @@ export function createReviewExchange(
       method: "POST",
       path: `/v1/run/review/${path}`,
       credential: run.credential,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(REVIEW_CALL_TIMEOUT_MS)]),
       body,
     });
   return {

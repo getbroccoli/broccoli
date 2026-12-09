@@ -6,14 +6,14 @@ import { t } from "@/i18n";
 import type { ReviewPerson } from "./reviewApi";
 import type { useReviewPeople } from "./useReviewPeople";
 
-interface ReviewPeopleProps {
+type Props = {
   people: ReturnType<typeof useReviewPeople>;
   ownerId?: string;
   currentUserId?: string;
   selectedId?: string;
   pending?: boolean;
   onPick: (person: ReviewPerson) => void;
-}
+};
 
 export function ReviewPeople({
   people,
@@ -22,7 +22,7 @@ export function ReviewPeople({
   selectedId,
   pending,
   onPick,
-}: ReviewPeopleProps) {
+}: Props) {
   const rows = people.page?.people ?? [];
   const nameCounts = new Map<string, number>();
   for (const { name } of rows) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);

@@ -33,8 +33,8 @@ export const preparedSandboxTest = sandboxTest.extend<{
   },
 });
 
-/** The run URL the settings suite's in-process PEOPLE slot serves. */
-export const settingsRunUrl = "https://*.pages.dev";
+/** The run URL the in-process PEOPLE slot serves in these tests; nothing reaches the wildcard. */
+export const peopleSlotRunUrl = "https://*.pages.dev";
 
 /** Settings' signed-in owner behind a server that serves the PEOPLE slot in-process. */
 export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>({
@@ -42,7 +42,7 @@ export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>
     const admission = configuredCandidateAdmission({
       mode: "self_hosted",
       publicUrl: "https://live.test",
-      peopleSandboxRunUrl: settingsRunUrl,
+      peopleSandboxRunUrl: peopleSlotRunUrl,
     });
     const composition = selfHostedSlots({
       slots: [],
@@ -59,7 +59,7 @@ export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>
             ...live.dependencies,
             transact: core.transact,
             admission,
-            runUrls: { PEOPLE: settingsRunUrl },
+            runUrls: { PEOPLE: peopleSlotRunUrl },
           }),
         // The fixture runs preparation explicitly on the test database.
         slots: (core) => ({ ...composition.slots(core), jobs: {} }),

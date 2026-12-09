@@ -3,7 +3,9 @@ import { z } from "zod";
 
 import {
   admitsReviewRequest,
+  MAX_REVIEW_BODY_BYTES,
   parseReviewPeopleParams,
+  REFUSAL_LOG_INTERVAL_MS,
   REVIEW_BOOTSTRAP_PATH,
   REVIEW_DEADLINE_MS,
   reviewHandle,
@@ -93,7 +95,7 @@ function reviewErrors(run: ReviewDependencies["run"], logger: ReviewDependencies
         : error instanceof ReviewSessionRefused
           ? 401
           : 503;
-    if (Date.now() - lastRefusal >= 5000) {
+    if (Date.now() - lastRefusal >= REFUSAL_LOG_INTERVAL_MS) {
       lastRefusal = Date.now();
       logger.warn(
         {
@@ -254,7 +256,7 @@ async function readBody<T>(
     const chunks: Buffer[] = [];
     for await (const chunk of request as AsyncIterable<Buffer>) {
       length += chunk.length;
-      if (length > 1024) throw new ReviewRefused(400);
+      if (length > MAX_REVIEW_BODY_BYTES) throw new ReviewRefused(400);
       chunks.push(chunk);
     }
     deadline.throwIfAborted();

@@ -217,7 +217,7 @@ export {
   sandboxHost,
   sandboxSettingsTest,
   sandboxSignIn,
-  settingsRunUrl,
+  peopleSlotRunUrl,
   sandboxGraphql,
   tempSandboxFolder,
 } from "./sandboxHost";

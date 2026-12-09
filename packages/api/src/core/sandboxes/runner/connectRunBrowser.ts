@@ -7,6 +7,19 @@ import type { ChildIngress } from "./childIngress";
 import type { StartedChild } from "./childLauncher";
 import { readoutRunOf, type RunReadout } from "./runReadout";
 
+interface RunBrowserOptions {
+  control: ControlTransport;
+  readout: RunReadout;
+  ingress: ChildIngress;
+  childPort: number;
+  readoutToken: string;
+  logger: Logger;
+  importMapHash: string;
+  serving: AbortSignal;
+  isReady: () => boolean;
+  revoke: AbortController;
+}
+
 /** Shares a run's private readout and audit with its browser ingress once live reports it ready. */
 export function connectRunBrowser(
   run: ClaimedRun,
@@ -59,17 +72,4 @@ export function connectRunBrowser(
         logger,
       }),
     );
-}
-
-interface RunBrowserOptions {
-  control: ControlTransport;
-  readout: RunReadout;
-  ingress: ChildIngress;
-  childPort: number;
-  readoutToken: string;
-  logger: Logger;
-  importMapHash: string;
-  serving: AbortSignal;
-  isReady: () => boolean;
-  revoke: AbortController;
 }

@@ -12,6 +12,7 @@ import {
   parseReviewPeopleParams,
   readLogQuery,
   readMailQuery,
+  REVIEW_CALL_TIMEOUT_MS,
   REVIEW_DEADLINE_MS,
   type SandboxSlot,
   type ReviewPeoplePage,
@@ -267,7 +268,7 @@ async function readReviewPage(
 }
 
 function reviewCheckSignal(signal: AbortSignal): AbortSignal {
-  return AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
+  return AbortSignal.any([signal, AbortSignal.timeout(REVIEW_CALL_TIMEOUT_MS)]);
 }
 
 /** Sends `page` only if live still has the run, under its own credential, as ready. */

@@ -4,6 +4,7 @@ import type { z } from "zod";
 
 import {
   fitMailPage,
+  MAX_REVIEW_SIGN_IN_BODY_BYTES,
   type MailPage,
   type MailQuery,
   parseReviewPeopleParams,
@@ -14,12 +15,23 @@ import {
   type ReviewPeopleQuery,
   reviewSignInBody,
 } from "../domain";
+import { readJsonBody } from "../helpers";
 import { bearerOf, sameSecret } from "./slotControl";
 
+interface ChildReadoutOptions {
+  token: string;
+  /** This child's own run's mail. */
+  listMail: (query: MailQuery) => Promise<MailPage>;
+  listPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
+  currentUser: (cookie: string) => Promise<string | null>;
+  reviewSignIn: (body: z.infer<typeof reviewSignInBody>, headers: Headers) => Promise<Response>;
+  runId: string;
+  logger: Logger;
+}
+
 /**
- * The child's readout routes for its runner. The token keeps
- * other loopback callers and browsers off it; a missing or wrong one gets the same 404 as an
- * unknown path, and the runner validates everything the child sends.
+ * The child's readout routes for its runner. A wrong token gets the same 404 as an unknown path,
+ * and the runner validates everything the child sends.
  */
 export function childReadout({ token, listMail, ...review }: ChildReadoutOptions): express.Router {
   const router = express.Router();
@@ -46,17 +58,6 @@ export function childReadout({ token, listMail, ...review }: ChildReadoutOptions
     listMail(query).then((page) => response.json(fitMailPage(page)), next);
   });
   return router;
-}
-
-interface ChildReadoutOptions {
-  token: string;
-  /** This child's own run's mail. */
-  listMail: (query: MailQuery) => Promise<MailPage>;
-  listPeople?: (query: ReviewPeopleQuery) => Promise<ReviewPeoplePage>;
-  currentUser: (cookie: string) => Promise<string | null>;
-  reviewSignIn: (body: z.infer<typeof reviewSignInBody>, headers: Headers) => Promise<Response>;
-  runId: string;
-  logger: Logger;
 }
 
 function mountReview(
@@ -111,15 +112,4 @@ function mountReview(
 }
 
 const MAIL_PATH = /^\/v1\/mail\/?$/;
-const parseReviewBody = express.json({ limit: "4kb", inflate: false });
-
-function readReviewBody(
-  request: express.Request,
-  response: express.Response,
-  next: express.NextFunction,
-) {
-  parseReviewBody(request, response, (error?: unknown) => {
-    if (error) response.status(400).json({});
-    else next();
-  });
-}
+const readReviewBody = readJsonBody(MAX_REVIEW_SIGN_IN_BODY_BYTES);

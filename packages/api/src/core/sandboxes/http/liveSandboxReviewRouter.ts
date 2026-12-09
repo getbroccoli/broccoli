@@ -7,13 +7,14 @@ import type { SecurityResolver } from "../../security";
 import type { SandboxReviewService } from "../app";
 import {
   importMapHash,
+  MAX_REVIEW_BODY_BYTES,
   parseReviewPeopleParams,
   policyHeaders,
   REVIEW_DEADLINE_MS,
   reviewHandle,
   reviewTarget,
 } from "../domain";
-import { responseDeadline } from "../helpers";
+import { readJsonBody, responseDeadline } from "../helpers";
 
 export interface LiveSandboxReviewContext {
   resolveSecurity: SecurityResolver;
@@ -108,15 +109,4 @@ async function answer(
   }
 }
 
-const parseBody = express.json({ limit: "1kb", inflate: false });
-
-function readReviewBody(
-  request: express.Request,
-  response: express.Response,
-  next: express.NextFunction,
-) {
-  parseBody(request, response, (error?: unknown) => {
-    if (error) response.status(400).json({});
-    else next();
-  });
-}
+const readReviewBody = readJsonBody(MAX_REVIEW_BODY_BYTES);

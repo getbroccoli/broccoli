@@ -14,16 +14,10 @@ import {
   type ReviewStatus,
 } from "./reviewApi";
 
+type Props = { name: string; release: string; subject: SessionQuery["me"] };
+
 /** Across the top of every page of a sandbox: that it is one, its name and its release. */
-export function SandboxBanner({
-  name,
-  release,
-  subject,
-}: {
-  name: string;
-  release: string;
-  subject: SessionQuery["me"];
-}) {
+export function SandboxBanner({ name, release, subject }: Props) {
   const [review, setReview] = useState<ReviewStatus>({ kind: "UNAVAILABLE" });
   const [reopen, setReopen] = useState(false);
   const subjectId = subject?.id;

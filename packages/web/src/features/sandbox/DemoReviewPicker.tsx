@@ -7,13 +7,9 @@ import { useIdentityChange } from "@/lib/useIdentityChange";
 import { DemoReviewChoices } from "./DemoReviewChoices";
 import { chooseReviewPerson, ReviewRequestError, SANDBOX_SESSION_CHANNEL } from "./reviewApi";
 
-export function DemoReviewPicker({
-  ownerId,
-  currentUserId,
-}: {
-  ownerId: string;
-  currentUserId: string;
-}) {
+type Props = { ownerId: string; currentUserId: string };
+
+export function DemoReviewPicker({ ownerId, currentUserId }: Props) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<"FAILED" | "REOPEN" | null>(null);
   const { change, pending } = useIdentityChange(async (targetUserId: string) => {
