@@ -29,6 +29,8 @@ export type OrgChartCardData = {
   focused: boolean;
   /** Whether the chart's picked department leaves this person outside it. */
   dimmed: boolean;
+  /** Whether the card drops its department and location line, for a chart with no reporting lines. */
+  compact: boolean;
   /** The department's palette classes, or undefined when the colour map lacks it. */
   departmentColour: DepartmentColour | undefined;
   onToggle: () => void;
@@ -50,6 +52,7 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
     open,
     focused,
     dimmed,
+    compact,
     departmentColour,
     onToggle,
     onFocus,
@@ -111,8 +114,17 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
         >
           {name}
         </Link>
-        {jobTitle && <p className="truncate text-[11.5px] text-muted-foreground">{jobTitle}</p>}
-        {(department || location) && (
+        {jobTitle && (
+          <p
+            className={cn(
+              "text-[11.5px] text-muted-foreground",
+              compact ? "line-clamp-2" : "truncate",
+            )}
+          >
+            {jobTitle}
+          </p>
+        )}
+        {!compact && (department || location) && (
           <div className="flex min-w-0 items-center gap-1.5">
             {department && <DepartmentChip department={department} colour={departmentColour} />}
             {location && (

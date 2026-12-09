@@ -1,4 +1,4 @@
-import { WarningCircle } from "@phosphor-icons/react";
+import { Info, WarningCircle } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import {
   Button,
@@ -180,23 +180,27 @@ export function OrgChart({
                 onExpandAll={expandAll}
               />
             </div>
-            {noReportingLines && (
-              <p className="text-sm text-muted-foreground">
-                {t(canManage ? "people.orgChart.hint.manage" : "people.orgChart.hint.member")}
-              </p>
-            )}
-            <div className="min-h-0 flex-1 overflow-hidden bg-muted/40">
-              <OrgChartCanvas
-                tree={tree}
-                peopleById={peopleById}
-                focusId={focusId}
-                openIds={openIds}
-                departmentId={departmentId}
-                colourById={colourById}
-                onToggle={pressCardChip}
-                onFocus={focusPerson}
-                onFollow={() => onOpenChange(false)}
-              />
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40">
+              {noReportingLines && (
+                <p className="mx-8 mt-7 flex max-w-3xl items-start gap-2.5 rounded-lg border border-border bg-background px-4 py-3 text-[13px]">
+                  <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  {t(canManage ? "people.orgChart.hint.manage" : "people.orgChart.hint.member")}
+                </p>
+              )}
+              <div className="min-h-0 flex-1">
+                <OrgChartCanvas
+                  tree={tree}
+                  peopleById={peopleById}
+                  focusId={focusId}
+                  openIds={openIds}
+                  departmentId={departmentId}
+                  colourById={colourById}
+                  noReportingLines={noReportingLines}
+                  onToggle={pressCardChip}
+                  onFocus={focusPerson}
+                  onFollow={() => onOpenChange(false)}
+                />
+              </div>
             </div>
           </>
         )}
