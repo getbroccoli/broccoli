@@ -14,8 +14,9 @@ type PermissionProfile implements AnyRecord {
   key: ID!
   label: String!
   description: String
-  "Whether its grants live in code; saving a built-in profile is refused."
+  "Whether its grants live in code; a built-in profile's changes are stored beside them."
   builtIn: Boolean!
+  "Whether the profile gives anything; a deactivated custom profile and Admin give nothing, while Employee, Owner and module profiles stay active."
   active: Boolean!
   "How many people hold it: everyone for Employee, the owner for Owner, else its assignments."
   peopleCount: Int!
@@ -23,7 +24,10 @@ type PermissionProfile implements AnyRecord {
   operations: [String!]!
   "The version a save carries back; a save after another changes the profile is refused."
   updatedAt: String!
+  "What the profile gives now: a built-in's code grants with its stored changes applied, a custom profile's stored ones."
   grants: [PermissionGrant!]!
+  "What code gives a built-in profile before its stored changes; empty for a custom profile."
+  codeGrants: [PermissionGrant!]!
   "Changes to this profile, newest first."
   history("Page size, 1 to 10000." first: Int = 50, after: String): RecordChangeConnection!
   "What the signed-in user may do to this profile."
@@ -98,6 +102,13 @@ input PermissionProfileSaveInput {
   grants: [PermissionGrantInput!]
 }
 
+input PermissionProfileSetActiveInput {
+  "The listed Admin or custom profile to switch."
+  key: ID!
+  "Whether it gives its grants and operations; a deactivated profile gives nothing and cannot be given."
+  active: Boolean!
+}
+
 input PermissionProfileDuplicateInput {
   "The listed profile to copy: built-in, module or custom."
   key: ID!
@@ -116,7 +127,7 @@ type PermissionProfileCreatePayload {
 
 union PermissionProfileCreateError = InvalidInputError | NotFoundError | ConflictError
 
-"The saved profile, or why it was refused."
+"The saved or switched profile, or why it was refused."
 type PermissionProfileSavePayload {
   profile: PermissionProfile
   error: PermissionProfileSaveError
@@ -136,8 +147,10 @@ union PermissionProfileDeleteError = InvalidInputError | NotFoundError | Conflic
 type PermissionsMutations {
   "Creates an active custom profile with its grants."
   createProfile(input: PermissionProfileCreateInput!): PermissionProfileCreatePayload!
-  "Replaces a custom profile's label, description and grants in one transaction."
+  "Replaces a profile's label, description and grants in one transaction; a built-in takes only the grants, from a save that also carries code's label and a null description."
   saveProfile(input: PermissionProfileSaveInput!): PermissionProfileSavePayload!
+  "Switches Admin or a custom profile on or off; a deactivated profile gives its holders nothing and cannot be given."
+  setProfileActive(input: PermissionProfileSetActiveInput!): PermissionProfileSavePayload!
   "Copies a listed profile's record grants into a new custom profile with no holders."
   duplicateProfile(input: PermissionProfileDuplicateInput!): PermissionProfileCreatePayload!
   "Deletes an unused custom profile; refused with a conflict while anyone holds it."
