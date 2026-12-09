@@ -1,0 +1,28 @@
+{
+  "name": "@getbroccoli/create-module",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getbroccoli/broccoli.git",
+    "directory": "packages/create-module"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "description": "Starts a Broccoli module from a working template: npm create @getbroccoli/module <folder>.",
+  "bin": {
+    "create-module": "index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "template"
+  ],
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "5.0.3"
+  }
+}

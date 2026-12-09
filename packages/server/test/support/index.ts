@@ -209,6 +209,7 @@ export {
   loadFolders,
   streamUpload,
 } from "./modulePackageFiles";
+export { buildTemplatePackage } from "./moduleTemplate";
 export {
   claimedDatabase,
   prepare as prepareSandbox,

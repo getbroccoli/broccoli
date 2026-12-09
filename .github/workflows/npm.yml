@@ -1,0 +1,59 @@
+name: Publish to npm
+
+# Publishes the SDKs and the module template once CI passed on main. pnpm skips a package whose
+# version npm already has, so only a version bump publishes.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  main:
+    name: Read main
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    outputs:
+      head: ${{ steps.main.outputs.head }}
+    steps:
+      - id: main
+        run: |
+          head="$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)"
+          test -n "$head"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish
+    needs: main
+    # Only the run for main's current commit publishes, so an older run finishing late never tags
+    # an older version latest. A skipped run's version is published only if main still has it.
+    if: needs.main.outputs.head == github.event.workflow_run.head_sha
+    # GitHub-hosted, not the shared self-hosted runner: the npm token stays on a machine no other
+    # job uses, and it is discarded afterwards.
+    runs-on: ubuntu-24.04
+    container:
+      image: node:24.21.0-bookworm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          standalone: true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo build --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk
+      # The user config reads the token from the environment, so it is never written to disk.
+      - run: |
+          echo '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' > "$RUNNER_TEMP/npmrc"
+          pnpm publish --recursive --no-git-checks \
+            --filter @getbroccoli/sdk --filter @getbroccoli/web-sdk --filter @getbroccoli/create-module
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          npm_config_userconfig: ${{ runner.temp }}/npmrc
