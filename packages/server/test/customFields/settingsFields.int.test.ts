@@ -204,7 +204,7 @@ test("refuses an update that leaves out an option", async ({ orm }) => {
   await expect(
     settings.updateCustomField(ADMIN, {
       id,
-      options: options!.filter(({ id }) => id !== "m").map(({ id, label }) => ({ id, label })),
+      options: options.filter(({ id }) => id !== "m").map(({ id, label }) => ({ id, label })),
     }),
   ).rejects.toMatchObject({
     code: "INVALID_INPUT",
@@ -218,10 +218,10 @@ test("names a new option after its label beside the existing ones", async ({ orm
 
   const updated = await settings.updateCustomField(ADMIN, {
     id,
-    options: [...options!.map(({ id, label }) => ({ id, label })), { label: "Extra large" }],
+    options: [...options.map(({ id, label }) => ({ id, label })), { label: "Extra large" }],
   });
 
-  expect(updated.options!.map(({ id }) => id)).toEqual(["s", "m", "l", "extraLarge"]);
+  expect(updated.options.map(({ id }) => id)).toEqual(["s", "m", "l", "extraLarge"]);
 });
 
 test.for(["listCustomFieldRecords", "createCustomField", "updateCustomField", "deleteCustomField"])(

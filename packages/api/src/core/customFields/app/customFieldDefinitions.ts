@@ -212,7 +212,7 @@ function recordsOf(
         recordType: recordType as RecordType,
         label: port.label,
         module: BROCCOLI_MODULE,
-        hasList: HAS_LIST,
+        hasList: port.hasList,
         builtInFields: port.builtInFields,
         fields: fields
           .filter((field) => field.recordType === recordType && isServed(field))
@@ -268,6 +268,3 @@ async function sensitiveFieldsWithValues(
 
 /** The module that owns the record types core registers: People and Tasks come with Broccoli. */
 const BROCCOLI_MODULE = "broccoli";
-
-/** People and Tasks each show their records in a list; a record type without one says so when a module registers it. */
-const HAS_LIST = true;

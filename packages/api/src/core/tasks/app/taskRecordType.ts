@@ -32,6 +32,7 @@ export function taskRecordType(orm: Orm): RecordTypeRegistration {
     customFields: {
       label: "Tasks",
       builtInFields: BUILT_IN_FIELDS,
+      hasList: false,
       read: async (db, ids) => {
         const found = await taskRepository(db).findWithFieldValues(taskIds(ids));
         return new Map(found.map(({ task, fields }) => [task.id, fields]));

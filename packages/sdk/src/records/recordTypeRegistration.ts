@@ -52,6 +52,8 @@ export interface RecordCustomFields {
   label: string;
   /** Its own fields, before any module or Settings field; Settings lists them as built-in. */
   builtInFields: readonly FieldDescription[];
+  /** Whether its records show in a list a custom field may add a column to. */
+  hasList: boolean;
   /** The values of these records that exist, by id; an empty object for a record without any. */
   read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
   /**

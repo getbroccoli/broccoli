@@ -1,4 +1,4 @@
-"A custom field a module adds to a record type."
+"A custom field a module adds to a record type, or an admin adds in Settings."
 type CustomField {
   "The module's id, then the field's name, such as `acme.territory`."
   id: ID!
@@ -10,6 +10,10 @@ type CustomField {
   position: Float!
   "Whether it asks for a column in the record type's list, once the list shows custom fields."
   inList: Boolean!
+  "Whether it shows on records; inactive fields keep their values and are listed only in Settings."
+  active: Boolean!
+  "Whether an admin added it in Settings and may change it there; module fields change only with their module."
+  addedInSettings: Boolean!
   "Whether only a permission naming it lets people read it."
   sensitive: Boolean!
   "Choice options in position order, inactive ones included; empty for other types."
@@ -61,4 +65,81 @@ input CustomFieldFilter {
 type Query {
   "The active custom fields on a record type the caller may read, in position order, whether listed as columns (`inList`) or not; each can filter and sort the list. Only `Employee` has them, any other type none."
   customFields(on: String!): [CustomField!]!
+  "Every record type that takes custom fields, with its built-in and custom fields, inactive ones included. Needs MANAGE_WORKSPACE."
+  customFieldRecords: [CustomFieldRecord!]!
 }
+
+"A record type that takes custom fields, as Settings lists it."
+type CustomFieldRecord {
+  "The record type's key, such as `employee` or `acme.example.asset`."
+  recordType: ID!
+  "Such as `People`."
+  label: String!
+  "The id of the module that owns the record type; `broccoli` for core."
+  module: String!
+  "Whether its records have a list that can show fields as columns."
+  hasList: Boolean!
+  "Its own fields, as the record port describes them."
+  builtInFields: [FieldDescriptionInfo!]!
+  "Module fields and fields added in Settings, in position order."
+  fields: [CustomField!]!
+}
+
+extend type Mutation {
+  customFields: CustomFieldMutations!
+}
+
+"The changes to the fields admins add in Settings."
+type CustomFieldMutations {
+  "Adds a field of this type to the record type, at the position after its last field."
+  create(input: CustomFieldCreateInput!): CustomFieldPayload!
+  "Changes the parts sent; `options` is every option in its new order, a new one named after its label."
+  update(input: CustomFieldUpdateInput!): CustomFieldPayload!
+  "Removes a Settings field no record, history or process has used; refused otherwise."
+  delete(input: CustomFieldDeleteInput!): CustomFieldDeletePayload!
+}
+
+input CustomFieldCreateInput {
+  "A record type's key from `customFieldRecords`."
+  recordType: ID!
+  type: CustomFieldType!
+  label: String!
+  inList: Boolean = false
+  "A choice's options in order; none for other types."
+  options: [CustomFieldOptionInput!]
+}
+
+input CustomFieldUpdateInput {
+  id: ID!
+  label: String
+  position: Float
+  inList: Boolean
+  active: Boolean
+  "Every option in its new order: existing ones by id, new ones without. Leaving out an existing option is refused."
+  options: [CustomFieldOptionInput!]
+}
+
+input CustomFieldOptionInput {
+  "Absent for a new option."
+  id: ID
+  label: String!
+  active: Boolean = true
+}
+
+input CustomFieldDeleteInput {
+  id: ID!
+}
+
+"The new or changed field, or why it was refused."
+type CustomFieldPayload {
+  field: CustomField
+  error: CustomFieldChangeError
+}
+
+"The deleted field's id, or why it was refused."
+type CustomFieldDeletePayload {
+  deletedId: ID
+  error: CustomFieldChangeError
+}
+
+union CustomFieldChangeError = InvalidInputError | ConflictError | NotFoundError

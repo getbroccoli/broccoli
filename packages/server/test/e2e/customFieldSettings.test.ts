@@ -130,7 +130,9 @@ test("an admin lists record types, then creates, updates and deletes a field", a
           label: "People",
           module: "broccoli",
           hasList: true,
-          builtInFields: expect.arrayContaining([{ name: "firstName", label: "First name" }]),
+          builtInFields: expect.arrayContaining([
+            { name: "firstName", label: "First name" },
+          ]) as unknown,
         }),
         expect.objectContaining({ recordType: "task", label: "Tasks", module: "broccoli" }),
       ]) as unknown,
