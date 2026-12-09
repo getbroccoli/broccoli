@@ -136,6 +136,7 @@ export {
   passwordResetEmail,
 } from "./services";
 export { permissionProfileService } from "./permissionProfileService";
+export { permissionCheckService } from "./permissionCheckService";
 export { permissionsModule } from "../../src/modules/permissions";
 export type { EmployeeServices } from "./services";
 export type { ModuleTestParts } from "./moduleTestParts";
