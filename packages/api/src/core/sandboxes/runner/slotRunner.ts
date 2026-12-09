@@ -11,7 +11,12 @@ import {
   type SandboxSlot,
 } from "../domain";
 import { type ControlTransport, SEND_TIMEOUT_MS } from "../http";
-import { type ChildExit, type ChildLauncher, childEnvironment } from "./childLauncher";
+import {
+  type ChildExit,
+  type ChildLauncher,
+  childEnvironment,
+  withDatabaseHost,
+} from "./childLauncher";
 import { connectRunBrowser } from "./connectRunBrowser";
 import { MANAGED_RUNS_FOLDER } from "./managedResidue";
 import { failureOf, readReleaseStep } from "./releaseStepFile";
@@ -109,9 +114,13 @@ export async function startSlotRunner(
   /** Fetches the build's packages, writes the run folder and starts the child in it. */
   const launch = async (
     run: ClaimedRun,
-    { databaseUrl, sandboxKey }: RunSecrets,
+    { databaseUrl: liveDatabaseUrl, sandboxKey }: RunSecrets,
     readoutToken: string,
   ) => {
+    // A managed slot has no DNS, so the proof and the child reach the database by IP.
+    const databaseUrl = options.managed
+      ? withDatabaseHost(liveDatabaseUrl, options.managed.databaseHost)
+      : liveDatabaseUrl;
     const { folder, requireCurrent } = await witnessLaunch({
       run,
       fetchPackages: (signal) => fetchRunPackages(control, run, logger, signal),
@@ -135,7 +144,6 @@ export async function startSlotRunner(
     const env = childEnvironment(run, {
       slot: options.slot,
       databaseUrl,
-      databaseHost: options.managed?.databaseHost,
       folder,
       childPort,
       readoutToken,
