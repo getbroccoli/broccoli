@@ -84,7 +84,7 @@ function sandboxToolsOf(
     deployment,
     sandboxes?.composedSlots ?? [],
   );
-  if (!sandboxes) return undefined;
+  if (!sandboxes) return preparation?.canPrepare("AGENT") ? { preparation } : undefined;
   if (!sandboxes.composedSlots.includes("AGENT") && !preparation?.canPrepare("AGENT")) {
     return undefined;
   }
