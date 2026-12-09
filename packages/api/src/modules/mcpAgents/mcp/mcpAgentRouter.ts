@@ -144,12 +144,15 @@ async function answerCall({
   response,
   offered,
   activity,
-  ...registered
+  sandboxes: served,
+  ...answer
 }: ToolAnswer & { request: express.Request; response: express.Response }): Promise<void> {
   const caller = agentOf(response);
+  const sandboxes = await withUploadsAccepted(served);
+  const registered = { ...answer, sandboxes };
   const instructions = instructionsOf(
     registered.toolParts,
-    registered.sandboxes?.packages !== undefined,
+    sandboxes?.packages !== undefined,
     caller.reach,
   );
   let recorded = false;
@@ -336,4 +339,12 @@ function instructionsOf(
       reach === null || reach.has(module) ? (part.instruction ?? []) : [],
     ),
   ].join(" ");
+}
+
+/** The sandbox tools, offering upload only while the agent slot can run what is uploaded. */
+async function withUploadsAccepted(
+  tools: SandboxTools | undefined,
+): Promise<SandboxTools | undefined> {
+  if (!tools?.packages || (await tools.sandboxes.acceptsPackageUploads())) return tools;
+  return { ...tools, packages: undefined };
 }

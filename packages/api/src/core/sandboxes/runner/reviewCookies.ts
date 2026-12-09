@@ -30,7 +30,7 @@ export function reviewCookies(run: BrowserAdmission) {
         cookies: [
           `${session}; Path=/; HttpOnly; SameSite=${secure ? "Strict" : "Lax"}${cookieSecurity}`,
           `${reviewName}=${proof}; Max-Age=${maxAge}; Path=/; HttpOnly; SameSite=Strict${cookieSecurity}`,
-          ...(secure ? [] : earlierRunCookieExpiries(requestCookie, run.slot, run.runId)),
+          ...earlierRunCookieExpiries(requestCookie, run.slot, run.runId),
         ],
       };
     },

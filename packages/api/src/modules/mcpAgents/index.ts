@@ -93,14 +93,12 @@ function sandboxToolsOf(
     preparation,
     readouts: sandboxReadouts,
     demoOwnerName: dependencies.demoOwnerName,
-    packages: sandboxes.acceptsPackageUploads
-      ? createModulePackageService({
-          ...dependencies,
-          files: createFileStorageService(),
-          connections,
-          uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
-        })
-      : undefined,
+    packages: createModulePackageService({
+      ...dependencies,
+      files: createFileStorageService(),
+      connections,
+      uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
+    }),
     review: createSandboxReviewService({
       ...dependencies,
       sandboxes,

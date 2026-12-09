@@ -156,6 +156,23 @@ test.for(["AGENT", "PEOPLE"] as const)(
   },
 );
 
+test("refuses to reset a stored candidate once its slot shares live's site", async ({ live }) => {
+  const { id } = await storedCandidate(live);
+  const assigned = () => Promise.resolve(liveOrigin);
+  const { sandboxId } = await managedService(live, assigned, sitesApartFromLive).start(live.agent, {
+    ...demoSandbox,
+    slot: "AGENT",
+    packageIds: [id],
+  });
+
+  await expect(
+    managedService(live, assigned).reset(live.agent, { sandboxId }),
+  ).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+    message: "Candidate packages need the agent slot on a site apart from live's.",
+  });
+});
+
 function managedService(
   live: SandboxLive,
   managedOrigin: () => Promise<string | null>,

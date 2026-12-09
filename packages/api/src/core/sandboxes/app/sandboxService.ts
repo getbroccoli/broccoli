@@ -82,8 +82,8 @@ export interface SandboxService extends SandboxStarts, SandboxUpkeep, SandboxOve
   reviews: SandboxReviewService;
   /** The slots this installation serves. */
   composedSlots: readonly SandboxSlot[];
-  /** Whether a build may add module packages here, which managed instances refuse. */
-  acceptsPackageUploads: boolean;
+  /** Whether an agent may upload module packages now: never in a sandbox, nor while its slot shares live's site. */
+  acceptsPackageUploads(): Promise<boolean>;
   /** The packages the caller may build with, newest first. */
   listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
   /** Ends the live run, keeping the database; without one it does nothing. */
@@ -213,7 +213,8 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     ...createSandboxUpkeep(live),
     ...createSandboxOverview(live),
     composedSlots: runners.composed,
-    acceptsPackageUploads: admission.packageUploads !== false,
+    acceptsPackageUploads: async () =>
+      admission.packageUploads !== false && (await builds.apartFromLive("AGENT")),
     reviews: createSandboxReviewService({ ...dependencies, slotSites, clock }),
     listPackages,
 

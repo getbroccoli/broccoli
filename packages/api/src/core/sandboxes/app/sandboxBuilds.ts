@@ -46,6 +46,8 @@ export interface SandboxBuilds {
   ): Promise<SelectedBuild>;
   /** The packages of these digests in their order, named from live's stored rows. */
   entriesOf(db: Orm | Tx, digests: readonly string[]): Promise<BuildPackageEntry[]>;
+  /** False only for a fixed slot origin on live's site, which refuses every candidate. */
+  apartFromLive(slot: SandboxSlot): Promise<boolean>;
 }
 
 export interface SelectedBuild {
@@ -55,13 +57,13 @@ export interface SelectedBuild {
 
 export const RUN_IMAGE_CHANGED = "Broccoli has changed. Start the sandbox again.";
 
-/** Image-bound runs must match live, and a packaged live cannot adopt an unbound package run. */
 interface CandidateSites {
   admission: CandidateAdmission;
   slotSites?: SlotSites;
   managedOrigin?: () => Promise<string | null>;
 }
 
+/** Image-bound runs must match live, and a packaged live cannot adopt an unbound package run. */
 export function runBuildMatchesImage(build: SandboxBuild, liveIdentity: string | undefined) {
   return (
     build.releaseIdentity === liveIdentity ||
@@ -132,6 +134,8 @@ export function createSandboxBuilds({
         return { module, version, digest };
       });
     },
+
+    apartFromLive: (slot) => apartFromLive(candidates, slot),
   };
   return builds;
 }
@@ -168,18 +172,22 @@ async function keepsActivePackages(
   );
 }
 
-/** A fixed slot origin on live's site would share live's cookies and storage with a candidate. */
-async function requireAdmitted(
-  { admission, slotSites = {}, managedOrigin }: CandidateSites,
-  slot: SandboxSlot,
-): Promise<void> {
-  await admission.requireAdmitted(slot);
-  const site = slotSites[slot];
-  if (!site || !("fixedOrigin" in site)) return;
-  const liveOrigin = await managedOrigin?.();
-  if (liveOrigin && fixedOriginOwnSite(site.fixedOrigin, liveOrigin)) return;
+async function requireAdmitted(candidates: CandidateSites, slot: SandboxSlot): Promise<void> {
+  await candidates.admission.requireAdmitted(slot);
+  if (await apartFromLive(candidates, slot)) return;
   throw new ApplicationError(
     "UNAVAILABLE",
     `Candidate packages need the ${slotLabel(slot)} slot on a site apart from live's.`,
   );
+}
+
+/** A fixed slot origin on live's site would share live's cookies and storage with a candidate. */
+async function apartFromLive(
+  { slotSites = {}, managedOrigin }: CandidateSites,
+  slot: SandboxSlot,
+): Promise<boolean> {
+  const site = slotSites[slot];
+  if (!site || !("fixedOrigin" in site)) return true;
+  const liveOrigin = await managedOrigin?.();
+  return liveOrigin ? fixedOriginOwnSite(site.fixedOrigin, liveOrigin) : false;
 }
