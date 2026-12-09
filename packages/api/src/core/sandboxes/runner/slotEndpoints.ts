@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm } from "node:fs/promises";
+import { chmod, chown, mkdir, readdir, rm } from "node:fs/promises";
 import { isIP } from "node:net";
 import { join } from "node:path";
 import type { TLSSocket } from "node:tls";
@@ -10,7 +10,12 @@ import {
   SLOT_CONTROL_ALPN,
 } from "../http";
 import { startChildIngress } from "./childIngress";
-import { ManagedCleanupFailed, sweepManagedResidue } from "./managedResidue";
+import {
+  MANAGED_RUNNER_FOLDER,
+  MANAGED_RUNS_FOLDER,
+  ManagedCleanupFailed,
+  sweepManagedResidue,
+} from "./managedResidue";
 import { startRunReadout } from "./runReadout";
 import { ensureSlotCredential, readSlotCredential, writeStatus } from "./slotFiles";
 import type { SlotRunnerOptions } from "./slotRunner";
@@ -75,6 +80,7 @@ async function prepareSlot({
     throw new Error("Invalid managed sandbox runner configuration");
   }
   try {
+    await ownManagedRunnerFolders();
     await sweepManagedResidue(managed.cleanupCommand);
   } catch (error) {
     const root = error instanceof ManagedCleanupFailed ? error.root : "runner";
@@ -89,6 +95,14 @@ async function prepareSlot({
   }
   await writeStatus(statusFile, new Date(0));
   if (!(await readSlotCredential(slotFolder))) throw new Error("The slot has no credential");
+}
+
+/** Root owns the runner's folders, 0711: a sandbox uid traverses them but writes only its own run. */
+async function ownManagedRunnerFolders(): Promise<void> {
+  for (const folder of [MANAGED_RUNNER_FOLDER, MANAGED_RUNS_FOLDER]) {
+    await chown(folder, 0, 0);
+    await chmod(folder, 0o711);
+  }
 }
 
 const MAX_ACTIVE_READOUTS = 16;

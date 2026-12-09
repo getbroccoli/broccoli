@@ -7,7 +7,9 @@ import { join } from "node:path";
 import { SANDBOX_CHILD_UID } from "./childLauncher";
 import { assertCleanupMounts, sandboxIpcIds } from "./managedResiduePolicy";
 
-export const MANAGED_RUNS_FOLDER = "/run/broccoli/runner/runs";
+/** The managed runner's own folder, root-only for writes: a sandbox uid may only traverse it. */
+export const MANAGED_RUNNER_FOLDER = "/run/broccoli/runner";
+export const MANAGED_RUNS_FOLDER = `${MANAGED_RUNNER_FOLDER}/runs`;
 
 const childRoots = { "/tmp": "tmpfs", "/dev/shm": "tmpfs", "/dev/mqueue": "mqueue" };
 const ipc = ["shm", "sem", "msg"] as const;
@@ -26,6 +28,7 @@ export async function sweepManagedResidue(
 ): Promise<void> {
   const devices = await cleanupMounts({ ...childRoots, [MANAGED_RUNS_FOLDER]: "tmpfs" });
   await requireNoSandboxProcess();
+  await sweepRunnerFolder();
   // The runner owns sticky directories before removing their entries, with no FOWNER capability.
   await atRoot(MANAGED_RUNS_FOLDER, () =>
     walk(MANAGED_RUNS_FOLDER, devices[MANAGED_RUNS_FOLDER]!, deleteEntry, async (path, entry) => {
@@ -100,6 +103,25 @@ async function cleanupMounts(roots: Record<string, string>): Promise<Record<stri
   return devices;
 }
 
+async function sweepRunnerFolder(): Promise<void> {
+  await atRoot(MANAGED_RUNNER_FOLDER, async () => {
+    const device = (await lstat(MANAGED_RUNNER_FOLDER, { bigint: true })).dev;
+    await walk(
+      MANAGED_RUNNER_FOLDER,
+      device,
+      async (path, entry) => {
+        if (entry.uid !== 0n) await deleteEntry(path, entry);
+      },
+      undefined,
+      isRunsMount,
+    );
+  });
+}
+
+function isRunsMount(path: string): boolean {
+  return path === MANAGED_RUNS_FOLDER;
+}
+
 async function requireNoSandboxProcess(): Promise<void> {
   await atRoot("/proc", async () => {
     const pids = (await readdir("/proc")).filter((name) => /^\d+$/.test(name));
@@ -138,6 +160,19 @@ async function exitCode(
 }
 
 async function verifyResidueGone(devices: Record<string, bigint>): Promise<void> {
+  await atRoot(MANAGED_RUNNER_FOLDER, async () => {
+    const device = (await lstat(MANAGED_RUNNER_FOLDER, { bigint: true })).dev;
+    await walk(
+      MANAGED_RUNNER_FOLDER,
+      device,
+      (_path, entry) => {
+        if (entry.uid !== 0n) throw new ManagedCleanupFailed(MANAGED_RUNNER_FOLDER);
+        return Promise.resolve();
+      },
+      undefined,
+      isRunsMount,
+    );
+  });
   await atRoot(MANAGED_RUNS_FOLDER, async () => {
     if ((await readdir(MANAGED_RUNS_FOLDER)).length !== 0)
       throw new ManagedCleanupFailed(MANAGED_RUNS_FOLDER);
@@ -163,9 +198,11 @@ async function walk(
   device: bigint,
   visit: (path: string, entry: BigIntStats) => Promise<void>,
   enter?: (path: string, entry: BigIntStats) => Promise<void>,
+  skip?: (path: string) => boolean,
 ): Promise<void> {
   for (const name of await readdir(root)) {
     const path = join(root, name);
+    if (skip?.(path)) continue;
     const entry = await lstat(path, { bigint: true });
     if (entry.dev !== device) throw new Error("Sandbox cleanup encountered another filesystem");
     if (entry.isDirectory()) {

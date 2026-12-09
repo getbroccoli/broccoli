@@ -67,9 +67,19 @@ export function createPostgresSandboxDatabases({
         await client.query(`revoke connect, temporary on database ${quoted(name)} from public`);
         await client.query(`grant connect on database ${quoted(name)} to ${quoted(name)}`);
         await client.query(`alter database ${quoted(name)} allow_connections true`);
-        // Every database, the maintenance one included, so a role reaches only its own.
-        await client.query("revoke connect on database postgres from public");
-        await client.query("revoke connect on database template1 from public");
+        // Every database, the maintenance ones included, so a role reaches only its own.
+        await client.query("begin");
+        try {
+          await client.query("select pg_advisory_xact_lock(hashtext($1))", [
+            MAINTENANCE_DATABASE_ACL_LOCK,
+          ]);
+          await client.query("revoke connect on database postgres from public");
+          await client.query("revoke connect on database template1 from public");
+          await client.query("commit");
+        } catch (error) {
+          await client.query("rollback").catch(() => {});
+          throw error;
+        }
       }),
     allowLogin: (sandboxId, password) =>
       asAdmin(async (client) => {
@@ -160,6 +170,12 @@ async function readAdminPassword(): Promise<{ user: string; password: string }> 
 /** Postgres error codes a retried step meets when an earlier attempt already got that far. */
 const DUPLICATE_DATABASE = "42P04";
 const UNDEFINED_OBJECT = "42704";
+
+/**
+ * Serializes the maintenance databases' ACL writes: two creates updating the same `pg_database`
+ * rows at once make Postgres answer SQLSTATE XX000, "tuple concurrently updated".
+ */
+const MAINTENANCE_DATABASE_ACL_LOCK = "broccoli.sandbox_maintenance_database_acl";
 
 function createRole(name: string, password: string): string {
   return (
