@@ -2,6 +2,7 @@ import { getTableColumns, gte, ilike, lte, type SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
+import { invalidInput } from "../applicationError";
 import { parseCalendarDate } from "../dates";
 import {
   afterKeyset,
@@ -183,7 +184,8 @@ function sortFieldOf<Table extends PgTable>(
   name: string,
 ): SortField {
   const field = fieldValueOf(source, customFields, name);
-  if (!field?.kind || !isSortableKind(field.kind)) {
+  if (!field) throw missingFieldError(source, customFields, name, "order");
+  if (!field.kind || !isSortableKind(field.kind)) {
     throw new Error(`Field ${name} cannot be sorted.`);
   }
   return {
@@ -204,7 +206,7 @@ function conditionSql<Table extends PgTable>(
   condition: RecordCondition,
 ): SQL | undefined {
   const field = fieldValueOf(source, customFields, condition.field);
-  if (!field) throw new Error(`Field ${condition.field} has no column to filter by.`);
+  if (!field) throw missingFieldError(source, customFields, condition.field, "filter");
   if ("contains" in condition) return ilike(field.expression, containsPattern(condition.contains));
   if ("isEmpty" in condition) {
     return condition.isEmpty ? isNull(field.expression) : isNotNull(field.expression);
@@ -216,6 +218,27 @@ function conditionSql<Table extends PgTable>(
     condition.from === null ? undefined : gte(value, condition.from),
     condition.to === null ? undefined : lte(value, condition.to),
   );
+}
+
+/**
+ * The refusal of a field a filter or the order names that the source has no column for: a custom
+ * field `args.customFields` offers, and the source has no custom column for, is invalid input;
+ * any other field is the port's own error.
+ */
+function missingFieldError<Table extends PgTable>(
+  { customFields: customColumn }: RecordListSource<Table>,
+  customFields: readonly FieldDescription[],
+  name: string,
+  argument: "filter" | "order",
+): Error {
+  if (customColumn || !customFields.some((field) => field.name === name)) {
+    return argument === "order"
+      ? new Error(`Field ${name} cannot be sorted.`)
+      : new Error(`Field ${name} has no column to filter by.`);
+  }
+  return argument === "order"
+    ? invalidInput([{ field: `order.${name}`, code: "not_sortable" }])
+    : invalidInput([{ field: `filter.${name}`, code: "not_filterable" }]);
 }
 
 /** A field's value as filters and cursors compare it: a number as numeric, a custom boolean cast from its JSON text. */

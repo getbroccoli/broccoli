@@ -196,7 +196,12 @@ it.each(["employee", "time_off", "acme.other.job", "acme.fleet.undeclared"])(
 );
 
 it("lets a module profile give every ordinary field of the module's own object", () => {
-  const updateJobs = { ...readJobs, key: "acme.fleet.job.update", actions: ["update"], fields: "*" };
+  const updateJobs = {
+    ...readJobs,
+    key: "acme.fleet.job.update",
+    actions: ["update"],
+    fields: "*",
+  };
 
   const profiles = assembleFleetProfiles([{ ...dispatcher, grants: [updateJobs] }]);
 
