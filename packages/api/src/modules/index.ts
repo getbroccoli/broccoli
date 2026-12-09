@@ -284,7 +284,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       sandboxReadouts,
       demoOwnerName: DEMO_OWNER_NAME,
     }),
-    sandboxesModule(core, settings, modulePackageCatalog),
+    sandboxesModule(core, { ...settings, tasks }, modulePackageCatalog),
     ...optionalModules,
     tasksModule({ ...core, tasks, customFields }),
     processesModule({ logger: core.logger, processes, manualProcesses, tasks }),

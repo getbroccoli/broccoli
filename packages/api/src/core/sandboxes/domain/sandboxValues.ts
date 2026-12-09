@@ -1,3 +1,6 @@
+/** The record type of a task about a sandbox: its record id is the sandbox's id. */
+export const SANDBOX_REVIEW_RECORD_TYPE = "sandbox";
+
 /** What a new sandbox's database starts with. */
 export const STARTING_DATA = [
   "DEMO_DATA",
