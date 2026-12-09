@@ -110,11 +110,7 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
           }
           if (live?.preparation?.canPrepare(slot)) {
             requireSandboxCaller(ctx);
-            await live.preparation.prepare(slot);
-            throw new ApplicationError(
-              "UNAVAILABLE",
-              "Preparing a place to run the sandbox. This takes about a minute.",
-            );
+            return await live.preparation.prepareThenAskToRetry(slot);
           }
           const { sandboxId } = await service().start(ctx, {
             name: input.name,

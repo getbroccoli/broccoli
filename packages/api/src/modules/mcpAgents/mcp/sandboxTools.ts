@@ -1,11 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { AgentToolRun } from "@broccoli/sdk/agents";
+import { requireAgentWriteScope } from "@broccoli/sdk/security";
 
 import {
   type SandboxReadoutService,
   type SandboxService,
   type SandboxStatus,
+  type SlotPreparation,
   SandboxSlotBusy,
   type SupportedStartingData,
 } from "../../../core/sandboxes";
@@ -33,6 +35,8 @@ export interface SandboxTools {
   sandboxes: SandboxService;
   packages?: ModulePackageService;
   review: SandboxReviewService;
+  /** Asks for the agent slot a first sandbox needs, where the instance has none. */
+  preparation?: SlotPreparation;
   readouts?: SandboxReadoutService;
   /** The demo owner's name, which no sample ticket may name. */
   demoOwnerName: string;
@@ -42,7 +46,7 @@ export interface SandboxTools {
 export function registerSandboxTools(
   server: McpServer,
   caller: AgentCaller,
-  { sandboxes, packages, review, readouts, demoOwnerName }: SandboxTools,
+  { sandboxes, packages, review, preparation, readouts, demoOwnerName }: SandboxTools,
   run: AgentToolRun,
 ): void {
   const { ctx, clientId, origin } = caller;
@@ -57,7 +61,7 @@ export function registerSandboxTools(
   server.registerTool("sandbox_start", packages ? SANDBOX_START : SANDBOX_DEMO_START, (input) =>
     run({
       tool: "sandbox_start",
-      answer: () => offeringReplacement(() => startOf(sandboxes, ctx, input)),
+      answer: () => offeringReplacement(() => startOf(sandboxes, preparation, ctx, input)),
     }),
   );
   server.registerTool("sandbox_update", packages ? SANDBOX_UPDATE : SANDBOX_DEMO_UPDATE, (input) =>
@@ -166,8 +170,9 @@ function refuseSampleOwner(personName: string, demoOwnerName: string): void {
 }
 
 /** A new sandbox from a name and any packages, or a stored one by its id. */
-function startOf(
+async function startOf(
   sandboxes: SandboxService,
+  preparation: SlotPreparation | undefined,
   ctx: AgentCaller["ctx"],
   {
     name,
@@ -191,6 +196,12 @@ function startOf(
     return sandboxes.startStored(ctx, { sandboxId, packageIds, replaceRunId });
   }
   if (name === undefined) throw invalidInput([{ field: "name", code: "required" }]);
+  if (preparation?.canPrepare("AGENT")) {
+    ctx.requireOwnIdentity();
+    ctx.require("DEVELOP_MODULES");
+    requireAgentWriteScope(ctx);
+    return preparation.prepareThenAskToRetry("AGENT");
+  }
   // Without packages, a new sandbox runs the demo build.
   return sandboxes.start(ctx, {
     name,
