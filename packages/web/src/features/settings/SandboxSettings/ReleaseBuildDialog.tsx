@@ -1,3 +1,4 @@
+import { Check } from "@phosphor-icons/react";
 import type { RefObject } from "react";
 
 import type {
@@ -7,7 +8,8 @@ import type {
 import { t } from "@/i18n";
 
 import { ConfirmSandboxDialog } from "./ConfirmSandboxDialog";
-import { buildText, formatReleaseTime } from "./sandboxText";
+import { approverName, releaseMoment } from "./sandboxCardText";
+import { buildText } from "./sandboxText";
 
 type Props = {
   approval: ApprovedSandboxBuildFragment;
@@ -42,8 +44,8 @@ export function ReleaseBuildDialog({
         build: buildText(approval.build.release, approval.build.packages),
       })}
       description={t("sandboxes.releaseRequest.approval", {
-        who: approval.approvedBy,
-        when: formatReleaseTime(approval.approvedAt),
+        who: approverName(approval),
+        when: releaseMoment(approval.approvedAt, new Date(), "short"),
       })}
       confirmLabel={t("sandboxes.releaseRequest.confirm")}
       pending={pending}
@@ -81,10 +83,13 @@ export function ReleaseBuildDialog({
           <li className="px-3 py-2">{t("sandboxes.releaseRequest.restart")}</li>
         </ul>
       </section>
-      <p className="text-sm wrap-anywhere">
-        {t("sandboxes.releaseRequest.baseline", {
-          build: buildText(liveBuild.release, liveBuild.packages),
-        })}
+      <p className="flex items-start gap-2 text-sm wrap-anywhere">
+        <Check size={16} className="mt-0.5 shrink-0 text-green-700" aria-hidden />
+        <span>
+          {t("sandboxes.releaseRequest.baseline", {
+            build: buildText(liveBuild.release, liveBuild.packages),
+          })}
+        </span>
       </p>
       <p className="rounded-xl bg-muted p-3 text-sm font-medium">
         {t("sandboxes.releaseRequest.backup")} {t("sandboxes.releaseRequest.putBackFromBackup")}
