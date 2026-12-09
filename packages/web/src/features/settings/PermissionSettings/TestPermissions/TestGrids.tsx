@@ -142,20 +142,16 @@ function RowSummary({
   people: number;
 }) {
   const via = rowVia(row);
+  if (scope === "self" && via.length === 0) return null;
   const profiles = LIST.format(via);
   const count =
     people === 1
       ? t("settings.permissions.test.peopleOne")
       : t("settings.permissions.test.people", { count: String(people) });
-  const text =
-    scope === "self"
-      ? via.length > 0
-        ? t("settings.permissions.test.via", { profiles })
-        : null
-      : via.length > 0
-        ? t("settings.permissions.test.rowSummary", { people: count, profiles })
-        : count;
-  if (text === null) return null;
+  let text = count;
+  if (scope === "self") text = t("settings.permissions.test.via", { profiles });
+  else if (via.length > 0)
+    text = t("settings.permissions.test.rowSummary", { people: count, profiles });
   return <span className="text-[11px] font-normal text-muted-foreground">{text}</span>;
 }
 
@@ -216,7 +212,8 @@ function FieldLimits({
 function limitText(limit: TestLimit, fields: RowFields, catalog: readonly CatalogField[]): string {
   if (limit.kind === "request") return t("settings.permissions.test.asRequest");
   if (limit.kind === "sensitiveView") {
-    return LIST.format(fields.sensitiveView.map((name) => labelOf(name, catalog)));
+    const viewOnly = fields.sensitiveView.filter((name) => !fields.sensitiveEdit.includes(name));
+    return LIST.format(viewOnly.map((name) => labelOf(name, catalog)));
   }
   const ordinary =
     fields.edit === "*"

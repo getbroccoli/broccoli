@@ -96,7 +96,7 @@ export function GridRow({
   return (
     <>
       <tr className="border-b border-border last:border-0">
-        <th scope="row" className="px-4 py-3 text-left font-semibold">
+        <th scope="row" className="px-3 py-3 text-left font-semibold sm:px-4">
           {editable ? (
             <div className="flex flex-col items-start gap-1.5">
               <span className="flex items-center gap-2">
@@ -136,7 +136,7 @@ export function GridRow({
               onToggle={editable.onToggle}
             />
           ) : (
-            <td key={action} className="px-3 py-3 text-center">
+            <td key={action} className="px-1 py-3 text-center sm:px-3">
               {readOnly && (
                 <ReadOnlyTick
                   cell={readOnly.cell(scope, action)}

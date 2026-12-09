@@ -61,17 +61,21 @@ export function PermissionGrid(props: Props) {
   return (
     <div className="@container overflow-x-auto rounded-xl border border-border">
       <table
-        className="w-full min-w-[32rem] text-sm"
+        className="w-full text-sm sm:min-w-[32rem]"
         onKeyDown={editable ? closeOnEscape : undefined}
       >
         <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
           {editable && <ChangeHeader columns={columns} />}
           <tr className="border-b border-border">
-            <th scope="col" className="px-4 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium sm:px-4">
               {t("settings.permissions.column.who")}
             </th>
             {columns.map(({ action, label }) => (
-              <th key={action} scope="col" className="w-20 px-3 py-3 text-center font-medium">
+              <th
+                key={action}
+                scope="col"
+                className="px-1 py-3 text-center font-medium sm:w-20 sm:px-3"
+              >
                 {t(label)}
               </th>
             ))}
