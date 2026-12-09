@@ -25,7 +25,6 @@ export { type Location, locationChanges, LocationNameTakenError } from "./locati
 export { managerChanges } from "./managerChanges";
 export {
   explainPermission,
-  PERMISSION_CHECK_REASONS,
   type FixedRule,
   type PermissionCheckReason,
   type PermissionExplanation,

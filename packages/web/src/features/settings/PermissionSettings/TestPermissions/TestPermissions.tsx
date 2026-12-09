@@ -111,7 +111,6 @@ function TestCard({
       <p className="text-sm">
         {t("settings.permissions.test.profiles", { profiles: LIST.format(labels) })}
       </p>
-      {/* The "Can … ?" line goes here. */}
       <PermissionCheck key={person.id} person={person} objects={objects} profiles={profiles} />
       {!test.joined && (
         <p className="text-[13px] text-muted-foreground">

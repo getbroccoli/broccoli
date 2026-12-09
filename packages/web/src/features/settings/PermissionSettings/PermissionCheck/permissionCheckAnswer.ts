@@ -1,16 +1,10 @@
-import type { PermissionCheckReason } from "@/__generated__/graphql";
+import type { PermissionCheckQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import { LIST } from "../profileCoverage";
 
 /** The verdict and the reason behind it, as the permission check query returns them. */
-export interface PermissionCheck {
-  allowed: boolean;
-  reason: PermissionCheckReason;
-  profile: string | null;
-  scopes: string[];
-  removedGrant: string | null;
-}
+type PermissionCheck = NonNullable<PermissionCheckQuery["permissionCheck"]>;
 
 /** The already-translated labels a check's answer needs: names, profile, scopes, field and grant. */
 export interface CheckAnswerWords {

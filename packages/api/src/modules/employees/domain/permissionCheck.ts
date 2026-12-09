@@ -8,21 +8,17 @@ import {
   wildcardFields,
 } from "@broccoli/sdk/security";
 
-/** Why a permission check allows or refuses, as Settings → Permissions → Test permissions shows it. */
-export const PERMISSION_CHECK_REASONS = [
-  "ALLOWED_BY_GRANT",
-  "ALLOWED_AS_REQUEST_NEEDING_APPROVAL",
-  "REFUSED_OWNER_NEVER_DELETED",
-  "REFUSED_NEVER_ACTS_AS_THEMSELVES",
-  "REFUSED_ACT_AS_NEEDS_THEIR_PROFILES",
-  "REFUSED_BUILT_IN_GRANT_REMOVED",
-  "REFUSED_OUT_OF_REACH",
-  "REFUSED_SENSITIVE_FIELD_NOT_NAMED",
-  "REFUSED_NO_GRANT",
-] as const;
-
 /** One reason the check gives, its name saying what it is about and what it states. */
-export type PermissionCheckReason = (typeof PERMISSION_CHECK_REASONS)[number];
+export type PermissionCheckReason =
+  | "ALLOWED_BY_GRANT"
+  | "ALLOWED_AS_REQUEST_NEEDING_APPROVAL"
+  | "REFUSED_OWNER_NEVER_DELETED"
+  | "REFUSED_NEVER_ACTS_AS_THEMSELVES"
+  | "REFUSED_ACT_AS_NEEDS_THEIR_PROFILES"
+  | "REFUSED_BUILT_IN_GRANT_REMOVED"
+  | "REFUSED_OUT_OF_REACH"
+  | "REFUSED_SENSITIVE_FIELD_NOT_NAMED"
+  | "REFUSED_NO_GRANT";
 
 /** A rule that refuses whatever a person's grants say. */
 export type FixedRule = Extract<
