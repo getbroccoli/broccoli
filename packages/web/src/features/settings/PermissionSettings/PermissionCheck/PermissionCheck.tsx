@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { Button, cn, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
 
 import {
   PermissionCheckDocument,
@@ -88,7 +88,9 @@ export function PermissionCheck({ person, objects, profiles }: Props) {
   return (
     <div className="flex flex-col gap-1.5 text-sm">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <span>{t("settings.permissions.check.can")}</span>
+        <span>
+          {t("settings.permissions.check.can", { name: person.firstName ?? personName(person) })}
+        </span>
         <select
           aria-label={t("settings.permissions.check.action")}
           className={SELECT_CLASS}
@@ -158,8 +160,10 @@ export function PermissionCheck({ person, objects, profiles }: Props) {
           </Popover>
           <span>{t("settings.permissions.check.questionMark")}</span>
         </span>
-        <span aria-live="polite" className="basis-full font-medium sm:basis-auto">
-          {answer}
+        <span aria-live="polite" className="basis-full sm:basis-auto">
+          {answer && check && (
+            <AnswerChip text={answer} allowed={check.reason.startsWith("ALLOWED")} />
+          )}
         </span>
       </div>
       {error && (
@@ -168,6 +172,23 @@ export function PermissionCheck({ person, objects, profiles }: Props) {
         </p>
       )}
     </div>
+  );
+}
+
+/** The answer as a tinted chip, its verdict ("Yes," or "No.") in bold. */
+function AnswerChip({ text, allowed }: { text: string; allowed: boolean }) {
+  // shortcut: the verdict is the answer's first word and its punctuation, which holds for English only; split the copy when a second language arrives.
+  const [, verdict = "", rest = text] = /^(\S+?[,.:])(.*)$/s.exec(text) ?? [];
+  return (
+    <span
+      className={cn(
+        "inline-block rounded-md px-2 py-1",
+        allowed ? "bg-green-100 text-green-900" : "bg-muted text-foreground",
+      )}
+    >
+      <strong className="font-semibold">{verdict}</strong>
+      {rest}
+    </span>
   );
 }
 

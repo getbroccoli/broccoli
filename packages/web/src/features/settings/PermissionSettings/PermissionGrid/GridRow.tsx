@@ -49,8 +49,9 @@ export type EditableProps = {
 
 export type ReadOnlyProps = {
   object: ObjectEntry;
-  /** Each cell's profiles and a line under each row, instead of editing. */
+  /** Each cell's profiles and a line under each row, instead of editing; only the rows named. */
   readOnly: {
+    rows: readonly Scope[];
     cell: (scope: Scope, action: RecordAction) => ReadOnlyCell | undefined;
     rowSummary: (scope: Scope) => ReactNode;
   };

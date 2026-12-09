@@ -1,7 +1,8 @@
 import { useQuery } from "@apollo/client/react";
-import { UserSwitch } from "@phosphor-icons/react";
+import { CaretDown, UserSwitch } from "@phosphor-icons/react";
+import { useState } from "react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
-import { Button, Skeleton } from "@broccoli/web-sdk/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger, Skeleton } from "@broccoli/web-sdk/ui";
 
 import {
   type PermissionSettingsQuery,
@@ -45,20 +46,29 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3 rounded-xl border border-border p-4">
-        <h3 className="text-sm font-semibold">
-          {person
-            ? t("settings.permissions.test.card", { name: personName(person) })
-            : t("settings.permissions.test.cardEmpty")}
-        </h3>
-        <EmployeeSearch
-          label={t("settings.permissions.test.pick")}
-          selectedId={person?.id ?? ""}
-          onPick={pick}
-        />
-        {personId !== "" && !data && !error && <Skeleton className="h-9 w-56" />}
+      <section className="flex flex-col rounded-xl border border-border">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
+          <span className="text-sm text-muted-foreground">
+            {t("settings.permissions.test.testAs")}
+          </span>
+          {personId !== "" && !data && !error ? (
+            <Skeleton className="h-9 w-44" />
+          ) : (
+            <PersonPicker person={person} onPick={pick} />
+          )}
+          {person?.permissionTest && (
+            <span className="text-sm text-muted-foreground">
+              {profileLabels(person.permissionTest, profiles)}
+            </span>
+          )}
+          {person?.permissionTest && (
+            <div className="ms-auto">
+              <ActAsButton person={person} test={person.permissionTest} />
+            </div>
+          )}
+        </div>
         {error && (
-          <div role="alert" className="flex flex-col items-start gap-3">
+          <div role="alert" className="flex flex-col items-start gap-3 border-t border-border p-4">
             <p className="text-sm text-destructive">{t("settings.permissions.test.loadFailed")}</p>
             <Button type="button" variant="outline" onClick={() => void refetch()}>
               {t("settings.permissions.test.retry")}
@@ -66,15 +76,20 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
           </div>
         )}
         {personId === "" && (
-          <p className="text-sm text-muted-foreground">{t("settings.permissions.test.hint")}</p>
+          <p className="border-t border-border p-4 text-sm text-muted-foreground">
+            {t("settings.permissions.test.hint")}
+          </p>
         )}
         {person?.permissionTest && (
-          <TestCard
-            person={person}
-            test={person.permissionTest}
-            profiles={profiles}
-            objects={objects}
-          />
+          <div className="flex flex-col gap-2 border-t border-border p-4">
+            {/* Not keyed on the person: picking someone else keeps the question. */}
+            <PermissionCheck person={person} objects={objects} profiles={profiles} />
+            {!person.permissionTest.joined && (
+              <p className="text-[13px] text-muted-foreground">
+                {t("settings.permissions.test.joining")}
+              </p>
+            )}
+          </div>
         )}
       </section>
 
@@ -91,34 +106,41 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
   );
 }
 
-/** The card's profiles, what a person who hasn't joined gets, and the way to act as them. */
-function TestCard({
+/** The person being tested, as a compact button that opens the people search. */
+function PersonPicker({
   person,
-  test,
-  profiles,
-  objects,
+  onPick,
 }: {
-  person: TestedPerson;
-  test: PermissionTest;
-  profiles: readonly PermissionProfile[];
-  objects: readonly ObjectEntry[];
+  person: TestedPerson | null;
+  onPick: (option: PersonOption | null) => void;
 }) {
-  const labels = test.profiles.map(
-    (key) => profiles.find((profile) => profile.key === key)?.label ?? key,
-  );
+  const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-3">
-      <p className="text-sm">
-        {t("settings.permissions.test.profiles", { profiles: LIST.format(labels) })}
-      </p>
-      <PermissionCheck key={person.id} person={person} objects={objects} profiles={profiles} />
-      {!test.joined && (
-        <p className="text-[13px] text-muted-foreground">
-          {t("settings.permissions.test.joining")}
-        </p>
-      )}
-      <ActAsButton person={person} test={test} />
-    </div>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={<Button type="button" variant="outline" className="justify-between" />}
+      >
+        {person ? personName(person) : t("settings.permissions.test.pickPerson")}
+        <CaretDown aria-hidden className="size-3.5 text-muted-foreground" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-0">
+        <EmployeeSearch
+          label={t("settings.permissions.test.pick")}
+          selectedId={person?.id ?? ""}
+          onPick={(option) => {
+            onPick(option);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** The profiles a person holds, by label, as one list. */
+function profileLabels(test: PermissionTest, profiles: readonly PermissionProfile[]): string {
+  return LIST.format(
+    test.profiles.map((key) => profiles.find((profile) => profile.key === key)?.label ?? key),
   );
 }
 
@@ -131,8 +153,9 @@ function ActAsButton({ person, test }: { person: TestedPerson; test: PermissionT
   const refusal = person.canActAs ? null : refusalOf(person, test, me.employee?.id ?? "");
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex flex-col items-end gap-1">
       <Button
+        variant="outline"
         type="button"
         disabled={!person.canActAs || pending}
         title={refusal ?? undefined}

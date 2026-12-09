@@ -83,7 +83,7 @@ export function PermissionGrid(props: Props) {
           </tr>
         </thead>
         <tbody>
-          {ROWS.map((row) => (
+          {ROWS.filter((row) => !readOnly || readOnly.rows.includes(row.scope)).map((row) => (
             <GridRow
               key={row.scope}
               object={object}
