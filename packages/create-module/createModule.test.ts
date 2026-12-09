@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempDisposableSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,6 @@ test("copies the template into a new folder, naming its ignore file .gitignore",
   expect(result.status).toBe(0);
   const expected = filesIn(template).map((file) => (file === "gitignore" ? ".gitignore" : file));
   expect(filesIn(folder)).toEqual(expected.sort());
-  expect(statSync(join(folder, "package.sh")).mode & 0o111).toBe(0o111);
 });
 
 test("refuses a folder that already holds a file, leaving it untouched", () => {

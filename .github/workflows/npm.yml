@@ -16,13 +16,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  main:
+    name: Read main
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    outputs:
+      head: ${{ steps.main.outputs.head }}
+    steps:
+      - id: main
+        run: echo "head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
+
   publish:
     name: Publish
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
-    runs-on: self-hosted
+    needs: main
+    # Only the run for main's current commit publishes, so an older run finishing late never tags
+    # an older version latest; that run publishes every version npm lacks.
+    if: needs.main.outputs.head == github.event.workflow_run.head_sha
+    # GitHub-hosted, not the shared self-hosted runner: the npm token stays on a machine no other
+    # job uses, and it is discarded afterwards.
+    runs-on: ubuntu-24.04
     container:
       image: node:24.21.0-bookworm
-      options: --cpus 4 --memory 8g --memory-swap 8g
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
