@@ -89,6 +89,7 @@ export const sandboxesEn = {
   "sandboxes.panel.broccoli": "Broccoli",
   "sandboxes.panel.sameAsLive": "Same as live · Time off built in",
   "sandboxes.panel.modulePackage": "Module package",
+  "sandboxes.panel.digestUploaded": "{digest} · uploaded {when}",
   "sandboxes.panel.notOnLive": "Not on live",
   "sandboxes.deleteDialog.title": "Delete {name}?",
   "sandboxes.deleteDialog.description":
@@ -98,10 +99,12 @@ export const sandboxesEn = {
     "This erases its data and starts it again from fresh demo data. It keeps its name and module packages and may use the current live release.",
   "sandboxes.resetDialog.liveSettingsDescription":
     "This erases its data, copies the current live settings and adds new demo people. Its name and build stay the same.",
-  "sandboxes.approval.heading": "Build approval",
+  "sandboxes.approval.heading": "Approve this build",
   "sandboxes.approval.action": "Approve build",
-  "sandboxes.approval.unapproved": "{build} is waiting for approval.",
-  "sandboxes.approval.approved": "Build approved. Live is unchanged.",
+  "sandboxes.approval.unapproved":
+    "{build} isn't approved yet. Approving changes nothing on live; releasing is a separate step on the Sandboxes page.",
+  "sandboxes.approval.approved":
+    "Build approved. Next: release it from the Sandboxes page when you’re ready.",
   "sandboxes.approval.noImage": "The Broccoli build for this run couldn’t be verified.",
   "sandboxes.approval.unavailable": "Approval details are unavailable for this run.",
   "sandboxes.approval.title": "Approve {build}?",
