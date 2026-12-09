@@ -17,7 +17,7 @@ export interface DeclaringModule {
   fields?: readonly CustomFieldDeclaration[];
 }
 
-/** The record types that accept custom fields, by the GraphQL type a declaration's `on` names. */
+/** The record types that accept custom fields, by the GraphQL type a declaration's `on` names; `on` may also name the record type key. */
 export type CustomFieldHosts = ReadonlyMap<string, RecordType>;
 
 /**
@@ -92,9 +92,15 @@ function placeOnHost(
       `must be named ${moduleId}.<name>, the name a lowercase letter then letters or digits`,
     );
   }
-  const recordType = hosts.get(definition.on);
+  const recordType = hosts.get(definition.on) ?? recordTypeNamed(hosts, definition.on);
   if (!recordType) {
     throw refusal(moduleId, definition.id, `is on ${definition.on}, which takes no custom fields`);
   }
   return { ...definition, module: moduleId, recordType };
+}
+
+/** The record type whose key `on` names, as a Settings field names its record type. */
+function recordTypeNamed(hosts: CustomFieldHosts, on: string): RecordType | undefined {
+  for (const recordType of hosts.values()) if (recordType === on) return recordType;
+  return undefined;
 }
