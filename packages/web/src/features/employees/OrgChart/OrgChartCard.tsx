@@ -87,7 +87,7 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
       style={{ width: CARD_WIDTH, height: CARD_HEIGHT }}
       className={cn(
         "relative flex items-start gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 shadow-sm",
-        focused && "border-2 border-foreground",
+        focused && "outline-2 -outline-offset-2 outline-foreground",
         dimmed && "opacity-50",
       )}
     >
@@ -110,14 +110,14 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
           params={{ employeeId: id }}
           search={listSearchOf}
           onClick={onFollow}
-          className="nodrag nopan relative min-w-0 truncate text-[13px] font-semibold hover:underline"
+          className="nodrag nopan relative min-w-0 truncate text-[13px] leading-[18px] font-semibold hover:underline"
         >
           {name}
         </Link>
         {jobTitle && (
           <p
             className={cn(
-              "text-[11.5px] text-muted-foreground",
+              "text-[11.5px] leading-4 text-muted-foreground",
               compact ? "line-clamp-2" : "truncate",
             )}
           >
@@ -126,9 +126,15 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
         )}
         {!compact && (department || location) && (
           <div className="flex min-w-0 items-center gap-1.5">
-            {department && <DepartmentChip department={department} colour={departmentColour} />}
+            {department && (
+              <DepartmentChip
+                department={department}
+                colour={departmentColour}
+                className="py-0 leading-4"
+              />
+            )}
             {location && (
-              <span className="truncate text-[11.5px] text-muted-foreground">
+              <span className="truncate text-[11.5px] leading-4 text-muted-foreground">
                 {department && <span aria-hidden>· </span>}
                 {location.name}
               </span>
