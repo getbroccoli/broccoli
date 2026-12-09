@@ -119,3 +119,5 @@ Exit the demo, then finish setup with the owner but without the Company defaults
 ## Access
 
 - [ ] Signed in as an employee who is not an admin, `/settings/terms` redirects to People.
+- [ ] Signed in as a person holding a custom profile with only Terms and working weeks allowed, created and given as [Permissions](permissions.md#allowed) shows: the workspace menu has Settings and it opens Employment terms; the settings menu lists only Employment terms, and `/settings/time-off`, `/settings/email` and `/settings/locations` redirect to it.
+- [ ] As that person, "Edit" on Working week, Save and "Publish" work as under Change the working week and Publish, while their terms show no Time off section, no Annual leave column and no "Add time off type".

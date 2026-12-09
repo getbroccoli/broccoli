@@ -12,6 +12,7 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 - [ ] The left menu shows the workspace menu at the top, "Today", "Tasks" with the count of tasks that need you, then "People", "Time off" and "Your agent", and the profile button at the bottom.
 - [ ] "Today" is highlighted only on Today, not on other pages.
 - [ ] The workspace menu opens with the company's logo and name, then "Settings"; with demo data, "Exit demo" under "Demo". It never shows "Reset setup", which is in Settings, "Workspace".
+- [ ] Signed in as a person who holds no `MANAGE_WORKSPACE` but an operation that opens a settings page, such as Time off settings, the workspace menu has "Settings". With demo data and no `RESET_WORKSPACE`, it has no "Demo" section.
 
 ## Settings
 
@@ -21,7 +22,10 @@ A manual check of the left menu, the workspace menu, Settings and the profile me
 - [ ] "Back to app" slides back and opens Today.
 - [ ] With the system's reduce motion setting on, the menus swap without sliding.
 - [ ] Tab never reaches the menu that is out of view.
-- [ ] Signed in as an employee who is not an admin, the workspace menu has no "Settings", and `/settings` redirects to Today.
+- [ ] Signed in as a person holding only Time off settings, "Settings" opens `/settings/time-off`, and the settings menu reads "Back to app", "Settings", then "Areas" with only "Time off", with no "System" section.
+- [ ] Signed in as a person holding only Terms and working weeks, "/settings" opens `/settings/terms`, and the settings menu lists only "Employment terms".
+- [ ] Signed in as a person holding only Manage permissions, "/settings" opens `/settings/permissions`, and the settings menu lists only "Permissions"; while they act as someone, the menu drops it and `/settings` opens Today.
+- [ ] Signed in as an employee who is not an admin and holds none of those operations, the workspace menu has no "Settings", and `/settings` redirects to Today.
 
 ## Profile menu
 

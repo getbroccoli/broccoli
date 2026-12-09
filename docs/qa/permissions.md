@@ -131,7 +131,22 @@ Run this after Built-in profiles, where Ana holds HR.
 - [ ] Employee's ⋯ menu offers Duplicate but no Deactivate or Delete. Owner's offers only Duplicate.
 - [ ] At phone width the row menu, Deactivate and Activate stay reachable inside the screen.
 
+## Allowed
+
+Run this after Deactivating, where Ana holds Employee and HR. Signed in as the owner, open Settings › Permissions.
+
+- [ ] "New profile" called "Time off coordinator", with only Time off settings ticked before saving, lists under Workspace Manage workspace, Manage permissions and Module options, under People Terms and working weeks, and under Time off Time off settings, and toasts "Time off coordinator added."
+- [ ] Reopening it ticks only Time off settings, its row in the list ends its coverage with "Also time off settings", and its History shows one line, "You added Time off coordinator with 1 field: Name".
+- [ ] Giving it to Ana from her panel works as under Giving a profile.
+- [ ] Open Admin: every Allowed row is ticked, Manage permissions included. Untick Manage permissions: its row shows **Edited** with **Reset to built-in**. Reset to built-in and Save changes: reopening Admin ticks it again with no **Edited**, and its History shows no operations line.
+- [ ] In `packages/server/src/enabledModules.ts`, set `timeOff: false` and restart `pnpm dev` keeping the database: switching a module off on a database in use is otherwise not supported yet, so put it back before continuing. Reopening Time off coordinator lists the Workspace and People rows and, below them, "timeOff.MANAGE_SETTINGS: no longer available" with no ticked Time off row.
+- [ ] Signed in as Ana meanwhile, the workspace menu has no Settings, and `/settings` opens Today.
+- [ ] Set `timeOff` back to `true` and restart: Time off coordinator ticks Time off settings again, and Ana's Settings opens Time off.
+- [ ] At phone width (390 px) the Allowed rows and their checkboxes stay inside the screen, and Save stays reachable below them.
+
 ## Access
 
-- [ ] Signed in as Ana, who does not hold `MANAGE_PERMISSIONS`, Settings has no Permissions entry, `/settings/permissions`, `/settings/permissions/new` and `/settings/permissions/custom.<id>` open Today, and no person's panel offers to edit Permissions.
+- [ ] Signed in as Ana, who holds Time off coordinator and does not hold `MANAGE_PERMISSIONS`: Settings has no Permissions entry, and no person's panel offers to edit Permissions.
+- [ ] Open `/settings/permissions`, `/settings/permissions/new`, `/settings/permissions/custom.<id>`, `/settings/email`, `/settings/terms` and `/settings/locations` by URL: each redirects to Time off.
+- [ ] The workspace menu has no Demo section, and Settings › Workspace, where Reset setup sits, is not reachable.
 - [ ] At desktop and phone width the same holds.
