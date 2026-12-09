@@ -57,6 +57,7 @@ export function ObjectPanel(props: Props) {
         {caption}
         <h3 className="text-sm font-semibold">{objectLabel(object.object)}</h3>
         <PermissionGrid
+          key={object.object}
           object={object}
           ticks={ticks}
           codeTicks={codeTicks}

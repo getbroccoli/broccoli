@@ -1,7 +1,7 @@
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";
 
-import type { RowFields, Scope } from "./profileGrid";
+import type { RecordAction, RowFields, Scope } from "./profileGrid";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 
@@ -41,8 +41,12 @@ export function fieldLabel(field: CatalogField): string {
   return key ? t(key) : field.name;
 }
 
-/** The Fields button's words: "All fields" or "3 of 8 fields", then the sensitive fields the row reaches, such as "+ 1 sensitive". */
-export function fieldsLabel(row: RowFields | undefined, fields: readonly CatalogField[]): string {
+/** The Fields button's words: "View only" for a row ticked no further than View, else "All fields" or "3 of 8 fields", then the sensitive fields the row reaches, such as "+ 1 sensitive". */
+export function fieldsLabel(
+  row: RowFields | undefined,
+  fields: readonly CatalogField[],
+  actions?: readonly RecordAction[],
+): string {
   const ordinary = fields.filter((field) => !field.sensitive).map(({ name }) => name);
   const sensitive = new Set(fields.filter((field) => field.sensitive).map(({ name }) => name));
   const edit = row?.edit ?? "*";
@@ -58,6 +62,9 @@ export function fieldsLabel(row: RowFields | undefined, fields: readonly Catalog
       sensitive.has(name),
     ),
   );
+  if (actions !== undefined && !actions.includes("update") && reached.size === 0) {
+    return t("settings.permissions.fields.viewOnly");
+  }
   return reached.size > 0
     ? `${head} ${t("settings.permissions.fields.sensitive", { count: String(reached.size) })}`
     : head;
