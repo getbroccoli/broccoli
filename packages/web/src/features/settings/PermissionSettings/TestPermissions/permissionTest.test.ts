@@ -236,7 +236,7 @@ it("shows only rows with a tick or a grey tick", () => {
   expect(profiles?.shown).toEqual(["self", "direct_reports", "all_reports"]);
 });
 
-it("shows only Everyone when Everyone ticks every action the object supports", () => {
+it("shows only Everyone and rows it doesn't cover when Everyone ticks every action", () => {
   const owner: HeldProfile = {
     label: "Owner",
     active: true,
@@ -245,15 +245,14 @@ it("shows only Everyone when Everyone ticks every action the object supports", (
         object: "employee",
         actions: ["read", "create", "update", "delete", "act_as"],
         scope: "all",
-        fields: "*",
+        fields: ["first_name"],
       },
     ],
     operations: [],
   };
+  const [profiles] = testGrid([owner, HR], EMPLOYEES).objects;
 
-  const [profiles] = testGrid([owner], EMPLOYEES).objects;
-
-  expect(profiles?.shown).toEqual(["all"]);
+  expect(profiles?.shown).toEqual(["direct_reports", "all"]);
 });
 
 it("lists an Edit line with the profiles whose own grant ticks that row", () => {

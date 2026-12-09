@@ -113,20 +113,21 @@ function ObjectTest({
   reach: ReadonlyMap<string, number>;
 }) {
   const { rows } = test;
+  const scopes = hideNoAccess ? test.shown : SCOPES;
   return (
     <section className="flex flex-col gap-3">
       <h3 className="text-sm font-semibold">{objectLabel(entry.object)}</h3>
       <PermissionGrid
         object={entry}
         readOnly={{
-          rows: hideNoAccess ? test.shown : SCOPES,
+          rows: scopes,
           cell: (scope, action) => rows[scope]?.cells[action],
           rowSummary: (scope) => (
             <RowSummary scope={scope} row={rows[scope]} people={reach.get(scope) ?? 0} />
           ),
         }}
       />
-      <FieldLimits rows={rows} catalog={entry.fields} />
+      <FieldLimits rows={rows} scopes={scopes} catalog={entry.fields} />
     </section>
   );
 }
@@ -148,10 +149,12 @@ function RowSummary({
     people === 1
       ? t("settings.permissions.test.peopleOne")
       : t("settings.permissions.test.people", { count: String(people) });
-  let text = count;
-  if (scope === "self") text = t("settings.permissions.test.via", { profiles });
-  else if (via.length > 0)
-    text = t("settings.permissions.test.rowSummary", { people: count, profiles });
+  if (scope === "self") return <RowNote text={t("settings.permissions.test.via", { profiles })} />;
+  if (via.length === 0) return <RowNote text={count} />;
+  return <RowNote text={t("settings.permissions.test.rowSummary", { people: count, profiles })} />;
+}
+
+function RowNote({ text }: { text: string }) {
   return <span className="text-[11px] font-normal text-muted-foreground">{text}</span>;
 }
 
@@ -174,12 +177,14 @@ const LIMIT_COLUMNS: Record<TestLimit["kind"], MessageKey> = {
 /** The field limits under a grid: "Edit · Self (Employee): first name, …", a sensitive field only a View names, and a Self Add that is a request. */
 function FieldLimits({
   rows,
+  scopes,
   catalog,
 }: {
   rows: TestObject["rows"];
+  scopes: readonly Scope[];
   catalog: readonly CatalogField[];
 }) {
-  const limits = SCOPES.flatMap((scope) => {
+  const limits = scopes.flatMap((scope) => {
     const row = rows[scope];
     return row ? row.limits.map((limit) => ({ scope, limit, fields: row.fields })) : [];
   });

@@ -95,14 +95,15 @@ function objectTest(held: readonly HeldProfile[], entry: CatalogObject): TestObj
   };
 }
 
-/** The rows with a tick or a grey tick; only Everyone when it ticks every action the object supports, as the rest is covered. */
+/** The rows with a tick or a grey tick; once Everyone ticks every action the object supports, only the rows with a tick it doesn't cover. */
 function shownRows(rows: TestObject["rows"], entry: CatalogObject): Scope[] {
   const everyone = rows.all?.cells ?? {};
-  const everything = entry.actions.every(
-    (action) => everyone[action as RecordAction]?.granted === true,
+  const everything =
+    entry.actions.length > 0 &&
+    entry.actions.every((action) => everyone[action as RecordAction]?.granted === true);
+  return SCOPES.filter((scope) =>
+    Object.values(rows[scope]?.cells ?? {}).some((cell) => !everything || !cell.covered),
   );
-  if (everything && entry.actions.length > 0) return ["all"];
-  return SCOPES.filter((scope) => Object.keys(rows[scope]?.cells ?? {}).length > 0);
 }
 
 function rowTest(

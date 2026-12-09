@@ -2,7 +2,14 @@ import { useQuery } from "@apollo/client/react";
 import { CaretDown, UserSwitch } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
-import { Button, Popover, PopoverContent, PopoverTrigger, Skeleton } from "@broccoli/web-sdk/ui";
+import {
+  Button,
+  cn,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Skeleton,
+} from "@broccoli/web-sdk/ui";
 
 import {
   type PermissionSettingsQuery,
@@ -29,6 +36,11 @@ type Props = {
   operations: readonly OperationEntry[];
 };
 
+const TEST_AS_ID = "test-permissions-test-as";
+const PICKER_ID = "test-permissions-person";
+/** The previous person's card and grids while the next person loads. */
+const STALE = "pointer-events-none opacity-60";
+
 /** Settings → Permissions → Test permissions: pick a person and see what their profiles let them see and do. */
 export function TestPermissions({ profiles, objects, operations }: Props) {
   const { person: personId } = useSearch({ from: "/_authenticated/settings/permissions" });
@@ -40,19 +52,20 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
   });
   // The previous person stays while the next one loads, so the check keeps its question.
   const person = personId === "" || error ? null : ((data ?? previousData)?.employee ?? null);
+  const loading = personId !== "" && !data && !error;
   const pick = (option: PersonOption | null) =>
     void navigate({
       search: (previous) => ({ ...previous, tab: "test", person: option?.id ?? "" }),
     });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" aria-busy={loading}>
       <section className="flex flex-col rounded-xl border border-border">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
-          <span className="text-sm text-muted-foreground">
+          <span id={TEST_AS_ID} className="text-sm text-muted-foreground">
             {t("settings.permissions.test.testAs")}
           </span>
-          {personId !== "" && !data && !error ? (
+          {loading && !person ? (
             <Skeleton className="h-9 w-44" />
           ) : (
             <PersonPicker person={person} onPick={pick} />
@@ -64,7 +77,7 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
           )}
           {person?.permissionTest && (
             <div className="ms-auto">
-              <ActAsButton person={person} test={person.permissionTest} />
+              <ActAsButton person={person} test={person.permissionTest} loading={loading} />
             </div>
           )}
         </div>
@@ -82,7 +95,7 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
           </p>
         )}
         {person?.permissionTest && (
-          <div className="flex flex-col gap-2 border-t border-border p-4">
+          <div className={cn("flex flex-col gap-2 border-t border-border p-4", loading && STALE)}>
             {/* Not keyed on the person: picking someone else keeps the question. */}
             <PermissionCheck person={person} objects={objects} profiles={profiles} />
             {!person.permissionTest.joined && (
@@ -95,13 +108,15 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
       </section>
 
       {person?.permissionTest && (
-        <TestGrids
-          profileKeys={person.permissionTest.profiles}
-          reach={person.permissionTest.reach}
-          profiles={profiles}
-          objects={objects}
-          operations={operations}
-        />
+        <div className={cn(loading && STALE)}>
+          <TestGrids
+            profileKeys={person.permissionTest.profiles}
+            reach={person.permissionTest.reach}
+            profiles={profiles}
+            objects={objects}
+            operations={operations}
+          />
+        </div>
       )}
     </div>
   );
@@ -119,6 +134,8 @@ function PersonPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        id={PICKER_ID}
+        aria-labelledby={`${TEST_AS_ID} ${PICKER_ID}`}
         render={<Button type="button" variant="outline" className="justify-between" />}
       >
         {person ? personName(person) : t("settings.permissions.test.pickPerson")}
@@ -145,8 +162,16 @@ function profileLabels(test: PermissionTest, profiles: readonly PermissionProfil
   );
 }
 
-/** Act as the person, when the caller may; otherwise the button says why not. */
-function ActAsButton({ person, test }: { person: TestedPerson; test: PermissionTest }) {
+/** Act as the person, when the caller may; otherwise the button says why not. Disabled while the next person loads. */
+function ActAsButton({
+  person,
+  test,
+  loading,
+}: {
+  person: TestedPerson;
+  test: PermissionTest;
+  loading: boolean;
+}) {
   const { me } = useRouteContext({ from: "/_authenticated" });
   const name = personName(person);
   // A toast, since acting as someone opens Today and takes this page with it.
@@ -158,7 +183,7 @@ function ActAsButton({ person, test }: { person: TestedPerson; test: PermissionT
       <Button
         variant="outline"
         type="button"
-        disabled={!person.canActAs || pending}
+        disabled={!person.canActAs || pending || loading}
         title={refusal ?? undefined}
         onClick={() => start()}
       >
