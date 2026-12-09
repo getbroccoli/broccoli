@@ -1,5 +1,11 @@
 // Public values.
-export { byPosition, historyField, parseDeclarations, refusal } from "./customField";
+export {
+  byPosition,
+  historyField,
+  parseDeclarations,
+  refusal,
+  SETTINGS_MODULE,
+} from "./customField";
 export {
   CustomFieldDefinitionsRefused,
   checkDefinitionChanges,
@@ -15,6 +21,13 @@ export {
 } from "./customFieldChanges";
 export { parseCustomFieldValue } from "./customFieldValue";
 export { parseFilters, parseOrderField } from "./customFieldFilter";
+export {
+  nextPosition,
+  optionIds,
+  settingsFieldErrors,
+  settingsFieldId,
+  settingsFieldLimitErrors,
+} from "./settingsField";
 
 // Public types.
 export type { CustomField, CustomFieldHosts, DeclaringModule } from "./customField";

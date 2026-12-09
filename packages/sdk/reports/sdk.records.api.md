@@ -203,7 +203,10 @@ export type RecordCondition = {
 
 // @public
 export interface RecordCustomFields {
+    builtInFields: readonly FieldDescription[];
     column: AnyPgColumn;
+    hasList: boolean;
+    label: string;
     read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
     readReadable?(ctx: SecurityContext, db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
 }

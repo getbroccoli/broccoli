@@ -17,6 +17,7 @@ export {
   termsRepository,
   workingPatternRepository,
 } from "../../src/modules/employees/db";
+export { customFieldSettingsService } from "./customFieldSettingsService";
 export { customFieldsService } from "./customFieldsService";
 export {
   eventDefinition,
@@ -110,14 +111,7 @@ export {
   startManagedSignIn,
 } from "./managedSignInFlow";
 export { holdMigrationLock, type MigrationLockHolder } from "./migrationLock";
-export {
-  createEmptyTestDatabase,
-  createTemplateDatabase,
-  createTestDatabase,
-  dropRunDatabases,
-  type TestDatabase,
-  type TestRun,
-} from "./testDatabases";
+export { createEmptyTestDatabase, createTestDatabase, type TestDatabase } from "./testDatabases";
 export { TEST_OWNER, TestEnv, type SignedInOwner, type TestEnvOptions } from "./testEnv";
 export { TestSeed } from "./testSeed";
 export { createSecretBox, TEST_SECRET_BOX } from "./testSecretBox";

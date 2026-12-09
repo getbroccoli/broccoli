@@ -7,3 +7,4 @@ export type {
   CustomFields,
   CustomFieldValueInput,
 } from "./customFieldsService";
+export type { CustomFieldRecord } from "./customFieldDefinitions";

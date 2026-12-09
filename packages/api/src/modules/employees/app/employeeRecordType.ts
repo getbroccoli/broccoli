@@ -1,6 +1,6 @@
 import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import type { FieldDescription, RecordTypeRegistration } from "@broccoli/sdk/records";
 
 import {
   employeeFieldValuesRepository,
@@ -20,6 +20,18 @@ const EDITABLE_FIELDS = [
   "startDate",
   "managerId",
   "avatar",
+];
+
+/** The employee's own fields, as the panel shows them; Settings lists them as built-in. */
+const BUILT_IN_FIELDS: FieldDescription[] = [
+  { name: "department", label: "Department", kind: "choice" },
+  { name: "employmentTerms", label: "Employment terms", kind: "choice" },
+  { name: "firstName", label: "First name", kind: "text" },
+  { name: "jobTitle", label: "Job title", kind: "text" },
+  { name: "location", label: "Location", kind: "choice" },
+  { name: "manager", label: "Manager", kind: "person" },
+  { name: "startDate", label: "Start date", kind: "date" },
+  { name: "email", label: "Work email", kind: "text" },
 ];
 
 /**
@@ -44,6 +56,9 @@ export function employeeRecordType(orm: Orm): RecordTypeRegistration {
     permissions: { object: "employee", editableFields: EDITABLE_FIELDS },
     references: { manager: "employee" },
     customFields: {
+      label: "People",
+      builtInFields: BUILT_IN_FIELDS,
+      hasList: true,
       read: (db, ids) =>
         employeeFieldValuesRepository(db).find(ids.flatMap((id) => parseUuid(id) ?? [])),
       column: employees.fields,

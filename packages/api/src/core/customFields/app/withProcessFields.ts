@@ -77,14 +77,11 @@ function processFieldsOf(
   };
 }
 
-/** The fields each record type would offer processes with these declarations, active ones only. */
-export function offeredByDeclared(
-  recordTypes: RecordTypeRegistry,
-  declared: readonly CustomField[],
-) {
+/** The fields each record type would offer processes with these served fields, active ones only. */
+export function offeredBy(recordTypes: RecordTypeRegistry, fields: readonly CustomField[]) {
   return (recordType: string) => {
     const capabilities = recordTypes[recordType as RecordType]?.processes;
-    const active = declared.filter((field) => field.active && field.recordType === recordType);
+    const active = fields.filter((field) => field.active && field.recordType === recordType);
     return capabilities && processFieldsOf(capabilities, active);
   };
 }

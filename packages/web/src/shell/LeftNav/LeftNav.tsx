@@ -23,6 +23,10 @@ import { WorkspaceMenu } from "../WorkspaceMenu";
 import { NavList, type NavItem } from "./NavList";
 
 const TERMS_ITEM: NavItem = { to: "/settings/terms", label: t("terms.title") };
+const CUSTOM_FIELDS_ITEM: NavItem = {
+  to: "/settings/custom-fields",
+  label: t("settings.customFields.title"),
+};
 const LOCATIONS_ITEM: NavItem = { to: "/settings/locations", label: t("settings.locations.title") };
 const DEPARTMENTS_ITEM: NavItem = {
   to: "/settings/departments",
@@ -92,7 +96,7 @@ export function LeftNav({ agentActivity }: Props) {
     ...(managesWorkspace || me.operations.includes("employees.MANAGE_TERMS") ? [TERMS_ITEM] : []),
     ...heldSettingsParts,
     ...moduleOptionsItems,
-    ...(managesWorkspace ? [LOCATIONS_ITEM, DEPARTMENTS_ITEM] : []),
+    ...(managesWorkspace ? [CUSTOM_FIELDS_ITEM, LOCATIONS_ITEM, DEPARTMENTS_ITEM] : []),
     ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
       ? [PERMISSIONS_ITEM]
       : []),
