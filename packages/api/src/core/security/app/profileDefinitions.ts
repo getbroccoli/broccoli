@@ -22,15 +22,29 @@ export async function readProfileDefinitions(
   return mergeProfileDefinitions(base, await permissionProfilesRepository(orm).list());
 }
 
-/** The definitions a workspace gives from, with the keys an admin may give and a replace keeps. */
+/**
+ * The definitions the person panel lists: `readProfileDefinitions` plus every deactivated stored
+ * custom profile, which keeps its key and label but gives nothing. Never read a security context
+ * from these.
+ */
+export async function readListedProfileDefinitions(
+  orm: Orm | Tx,
+  base: ProfileDefinitions,
+): Promise<ProfileDefinitions> {
+  return mergeProfileDefinitions(base, await permissionProfilesRepository(orm).list(), {
+    includeDeactivatedCustom: true,
+  });
+}
+
+/** The definitions a workspace gives from, with the keys an admin may give and a replace covers. */
 export async function readGiveableProfiles(
   orm: Orm | Tx,
   base: ProfileDefinitions,
 ): Promise<GiveableProfiles> {
   const rows = await permissionProfilesRepository(orm).list();
-  const definitions = mergeProfileDefinitions(base, rows);
+  const definitions = mergeProfileDefinitions(base, rows, { includeDeactivatedCustom: true });
   const inactive = new Set<PermissionProfile>(
-    rows.filter(({ builtIn, active }) => builtIn && !active).map(({ key }) => key),
+    rows.filter(({ active }) => !active).map(({ key }) => key),
   );
   const assignable = new Set(
     Object.keys(definitions).filter((key) => key !== "OWNER" && !inactive.has(key)),
@@ -42,6 +56,7 @@ export async function readGiveableProfiles(
 export function mergeProfileDefinitions(
   base: ProfileDefinitions,
   rows: StoredPermissionProfile[],
+  { includeDeactivatedCustom = false }: { includeDeactivatedCustom?: boolean } = {},
 ): ProfileDefinitions {
   const builtIn = Object.fromEntries(
     rows
@@ -50,16 +65,16 @@ export function mergeProfileDefinitions(
   );
   const custom = Object.fromEntries(
     rows
-      .filter(({ builtIn, active }) => !builtIn && active)
+      .filter(({ builtIn, active }) => !builtIn && (active || includeDeactivatedCustom))
       .sort((left, right) => (left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1))
-      .map(({ key, label, description, added }) => [
+      .map(({ key, label, description, added, active }) => [
         key,
         {
           builtIn: false,
           label,
           description: description ?? undefined,
-          // A stored grant on an object no module offers matches no record, so security never uses it.
-          grants: added as Grant[],
+          // A switched-off profile gives nothing; a stored grant on an object no module offers matches no record.
+          grants: active ? (added as Grant[]) : [],
           operations: [],
         },
       ]),

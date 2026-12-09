@@ -18,7 +18,7 @@ import type { HistoryLine } from "@broccoli/sdk/records";
 import {
   permissionProfileRepository,
   readGiveableProfiles,
-  readProfileDefinitions,
+  readListedProfileDefinitions,
 } from "../../../core/security";
 import { employeeRepository } from "../db";
 import { parseEmployeeIds, permissionProfilesText } from "../domain";
@@ -78,8 +78,9 @@ export interface EmployeePermissionService {
     employeeIds: readonly string[],
   ) => Promise<Map<string, HistoryLine>>;
   /**
-   * The module and stored custom profiles, which admins give beside `ADMIN`, in load order;
-   * none for a caller who reads no employee, as they read nobody's profiles.
+   * The module and stored custom profiles, active or deactivated, which the person panel names
+   * beside `ADMIN`, in load order; none for a caller who reads no employee, as they read nobody's
+   * profiles.
    */
   readModuleProfiles: (
     ctx: SecurityContext,
@@ -98,9 +99,9 @@ export function createEmployeePermissionService({
   return {
     async readModuleProfiles(ctx) {
       if ((await ctx.recordScope("employee", "read")) === "none") return [];
-      const merged = await readProfileDefinitions(orm, definitions);
+      const listed = await readListedProfileDefinitions(orm, definitions);
       // Only module and custom profiles carry a label; built-in ones take the client's words.
-      return Object.entries(merged).flatMap(([id, definition]) =>
+      return Object.entries(listed).flatMap(([id, definition]) =>
         definition?.label !== undefined
           ? [{ id, label: definition.label, description: definition.description ?? "" }]
           : [],
@@ -111,7 +112,8 @@ export function createEmployeePermissionService({
       ctx.require("MANAGE_PERMISSIONS");
       const giveable = await readGiveableProfiles(orm, definitions);
       const given = parseGivenProfiles(profiles, giveable.definitions);
-      const loaded = [...giveable.assignable];
+      // The panel shows every listed profile but Owner, so leaving one out removes it.
+      const loaded = Object.keys(giveable.definitions).filter((key) => key !== "OWNER");
       const reason = parseChangeReason(changeReason);
       const employeeId = parseUuid(id);
       if (!employeeId) {
@@ -201,11 +203,11 @@ export function createEmployeePermissionService({
         linked.map(({ userId }) => userId),
       );
       const ownerUserId = (await owners.readOwner(orm))?.userId;
-      const merged = await readProfileDefinitions(orm, definitions);
+      const listed = await readListedProfileDefinitions(orm, definitions);
       return new Map(
         linked.map(({ id, userId }) => [
           id,
-          profilesOf(stored.get(userId) ?? [], userId === ownerUserId, merged),
+          profilesOf(stored.get(userId) ?? [], userId === ownerUserId, listed),
         ]),
       );
     },

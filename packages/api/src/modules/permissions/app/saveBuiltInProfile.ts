@@ -19,7 +19,7 @@ import {
   type StoredGrant,
   type StoredPermissionProfile,
 } from "../../../core/security";
-import { definedLabel, describeGrants, sameGrants } from "../domain";
+import { definedLabel, describeGrants, hiddenStoredGrants, sameGrants } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
 import { grantsToStore, permissionCatalog } from "./profileGrants";
 import { appendProfileChange } from "./permissionProfileHistory";
@@ -111,11 +111,18 @@ function storedChanges(
   submitted: readonly DraftGrant[] | undefined,
   catalog: PermissionCatalog,
 ): StoredChanges {
+  const stored = { removed: row?.removed ?? [], added: row?.added ?? [] };
   if (submitted === undefined) {
-    return { removed: row?.removed ?? [], added: row?.added ?? [] };
+    return stored;
   }
   const { removed, added } = builtInChanges(definition.grants, submitted, catalog);
-  return { removed, added: grantsToStore(added) };
+  const codeKeys = new Set(definition.grants.map(({ key }) => key));
+  return {
+    // A removed key code does not have now stays, so a returning module's grant stays off; so does
+    // a stored grant the editor cannot offer.
+    removed: [...stored.removed.filter((key) => !codeKeys.has(key)), ...removed],
+    added: [...hiddenStoredGrants(stored.added, catalog), ...grantsToStore(added)],
+  };
 }
 
 /** The history words for a built-in save, which compares the effective grants before and after. */

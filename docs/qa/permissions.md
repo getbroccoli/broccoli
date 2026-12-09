@@ -126,7 +126,7 @@ Run this after Built-in profiles, where Ana holds HR.
 - [ ] As the owner, choose Activate on Admin: it toasts "Admin activated." and reloading as Ana brings Settings › Permissions and Carl's Start date back. Its History adds "You changed active false → true".
 - [ ] Remove Admin from Ana's panel, so she holds Employee and HR.
 - [ ] Deactivate HR from its ⋯ menu: it toasts "HR deactivated." and HR's row shows "Deactivated" with its coverage and People 1. As Ana, Carl's National Insurance number is no longer editable, while Job title is through Employee.
-- [ ] A freshly loaded panel doesn't offer HR to Ben; on Ana's panel it stays ticked. Activate HR: it toasts "HR activated." and the National Insurance number is editable again.
+- [ ] A freshly loaded panel doesn't offer HR to Ben; on Ana's panel it stays ticked, so it can be removed. Activate HR: it toasts "HR activated." and the National Insurance number is editable again.
 - [ ] Deactivate the unused HR copy: its row shows "Deactivated" with 0 People, and a freshly loaded panel doesn't offer it. Activate it again.
 - [ ] Employee's ⋯ menu offers Duplicate but no Deactivate or Delete. Owner's offers only Duplicate.
 - [ ] At phone width the row menu, Deactivate and Activate stay reachable inside the screen.

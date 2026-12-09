@@ -35,6 +35,18 @@ test("adds a stored custom profile beside the base definitions", async ({ orm, s
   expect(definitions["example.DISPATCHER"]).toEqual(EXAMPLE_PROFILES["example.DISPATCHER"]);
 });
 
+test("leaves out a deactivated custom profile, so its holders get nothing from it", async ({
+  orm,
+  seed,
+}) => {
+  const { key } = await seed.permissionProfile({
+    grants: [{ object: "employee", actions: ["read"], scope: "all" }],
+    active: false,
+  });
+
+  expect(await readProfileDefinitions(orm, EXAMPLE_PROFILES)).not.toHaveProperty([key]);
+});
+
 test("an Employee row drops the grants it removes", async ({ orm, seed }) => {
   await seed.builtInProfile({ key: "EMPLOYEE", removed: ["employee.update.reports"] });
 

@@ -8,6 +8,7 @@ export type ProfileOptions = {
   label?: string;
   description?: string | null;
   grants?: Omit<StoredGrant, "key">[];
+  active?: boolean;
 };
 
 export type BuiltInProfileOptions = {
@@ -19,14 +20,14 @@ export type BuiltInProfileOptions = {
 
 export async function seedPermissionProfile(
   orm: Orm,
-  { label = "HR", description = null, grants = [] }: ProfileOptions = {},
+  { label = "HR", description = null, grants = [], active = true }: ProfileOptions = {},
 ): Promise<{ key: string }> {
   const key = `custom.${randomUUID()}`;
   const now = new Date();
   await orm.insert(permissionProfiles).values({
     key,
     builtIn: false,
-    active: true,
+    active,
     label,
     description,
     added: grants.map((grant) => ({ ...grant, key: `custom.${randomUUID()}` })),

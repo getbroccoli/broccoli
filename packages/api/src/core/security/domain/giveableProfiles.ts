@@ -5,13 +5,13 @@ import {
   type ProfileDefinitions,
 } from "@broccoli/sdk/security";
 
-/** The profiles a workspace gives: every loaded one, and the keys an admin may give. */
+/** The profiles a workspace gives: every listed one, and the keys an admin may give. */
 export interface GiveableProfiles {
-  /** Every loaded profile; a deactivated built-in keeps its key and gives nothing. */
+  /** Every listed profile; a deactivated one keeps its key and label and gives nothing. */
   definitions: ProfileDefinitions;
-  /** The built-in profiles a deactivation switched off: they stay loaded but cannot be given. */
+  /** The stored profiles a deactivation switched off, built-in or custom: listed but not newly given. */
   inactive: ReadonlySet<PermissionProfile>;
-  /** What an admin may give, and what a replace keeps: Owner and a deactivated profile are outside. */
+  /** What an admin may give: Owner and a deactivated profile are outside. */
   assignable: ReadonlySet<PermissionProfile>;
 }
 

@@ -1,5 +1,5 @@
 import type { Orm, Transact } from "@broccoli/sdk/db";
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { type Grant, PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
 
 import {
   actingAs,
@@ -20,6 +20,23 @@ import {
 const WITHOUT_REPORTS_EDIT = PERMISSION_PROFILES.EMPLOYEE.grants.filter(
   (grant) => grant.key !== "employee.update.reports",
 );
+
+/** A grant of a module this build does not load, on an object the editor's catalog lacks. */
+const MODULE_GRANT: Grant = {
+  key: "example.read.self",
+  object: "example",
+  actions: ["read"],
+  scope: "self",
+};
+
+/** The profiles once that module loads again, giving Employee its grant. */
+const WITH_MODULE_GRANT: ProfileDefinitions = {
+  ...PERMISSION_PROFILES,
+  EMPLOYEE: {
+    ...PERMISSION_PROFILES.EMPLOYEE,
+    grants: [...PERMISSION_PROFILES.EMPLOYEE.grants, MODULE_GRANT],
+  },
+};
 
 test("saving Employee without All reports Edit removes that grant", async ({ orm }) => {
   const service = permissionProfileService(orm);
@@ -239,6 +256,43 @@ test("narrowing Admin leaves the editor's objects unchanged", async ({ orm }) =>
   });
 
   expect(await service.readObjects(ADMIN)).toEqual(before);
+});
+
+test("a built-in save keeps a removed key code does not have now", async ({ orm, seed }) => {
+  await seed.builtInProfile({ key: "EMPLOYEE", removed: [MODULE_GRANT.key] });
+  const service = permissionProfileService(orm);
+  const { updatedAt } = (await service.readProfiles(ADMIN)).find(({ key }) => key === "EMPLOYEE")!;
+
+  await service.saveProfile(ADMIN, {
+    key: "EMPLOYEE",
+    updatedAt,
+    label: "Employee",
+    grants: EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT,
+  });
+
+  const withModule = await permissionProfileService(orm, {
+    profiles: WITH_MODULE_GRANT,
+  }).readProfiles(ADMIN);
+  expect(withModule.find(({ key }) => key === "EMPLOYEE")?.grants).toEqual(WITHOUT_REPORTS_EDIT);
+});
+
+test("a built-in save keeps an added grant on an object the editor does not offer", async ({
+  orm,
+  seed,
+}) => {
+  const added = { ...MODULE_GRANT, key: "custom.example", scope: "all" as const };
+  await seed.builtInProfile({ key: "EMPLOYEE", added: [added] });
+  const service = permissionProfileService(orm);
+  const { updatedAt } = (await service.readProfiles(ADMIN)).find(({ key }) => key === "EMPLOYEE")!;
+
+  const saved = await service.saveProfile(ADMIN, {
+    key: "EMPLOYEE",
+    updatedAt,
+    label: "Employee",
+    grants: EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT,
+  });
+
+  expect(saved.grants).toEqual([...WITHOUT_REPORTS_EDIT, added]);
 });
 
 function profileHistory(orm: Orm, transact: Transact) {
