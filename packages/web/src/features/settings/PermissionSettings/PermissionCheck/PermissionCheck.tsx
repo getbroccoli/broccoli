@@ -15,7 +15,7 @@ import { type CatalogField, fieldLabel, selectableFields } from "../fieldsLabel"
 import { objectLabel } from "../objectLabel";
 import { ACTION_LABELS, SCOPE_LABELS } from "../profileCoverage";
 import { ACTIONS, type RecordAction, type Scope } from "../profileGrid";
-import { checkAnswerText, type CheckAnswerWords } from "./permissionCheckAnswer";
+import { checkAnswerText, type CheckAnswerWords, lowerFirst } from "./permissionCheckAnswer";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 type Answer = NonNullable<PermissionCheckQuery["permissionCheck"]>;
@@ -265,8 +265,4 @@ function grantPartsWords(grant: Grant): string {
     object: lowerFirst(objectLabel(grant.object)),
     scope: scopeLabel(grant.scope),
   });
-}
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
 }

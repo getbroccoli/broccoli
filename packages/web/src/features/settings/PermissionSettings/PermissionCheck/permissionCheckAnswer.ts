@@ -44,6 +44,11 @@ export function checkAnswerText(check: PermissionCheck, words: CheckAnswerWords)
   }
 }
 
+/** The text with its first letter lowercased, for a label that sits inside a sentence. */
+export function lowerFirst(value: string): string {
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
 /** The profile and scope that allow it, or a plain yes when the explanation names neither. */
 function allowedByGrant(check: PermissionCheck, words: CheckAnswerWords): string {
   const scope = words.scopes[0];
@@ -98,8 +103,4 @@ function noGrant(words: CheckAnswerWords): string {
     action: words.action,
     object: words.object,
   });
-}
-
-function lowerFirst(value: string): string {
-  return value.charAt(0).toLowerCase() + value.slice(1);
 }
