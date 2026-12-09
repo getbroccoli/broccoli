@@ -17,16 +17,18 @@ import { LIST } from "../profileCoverage";
 import { TestGrids } from "./TestGrids";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
+type OperationEntry = PermissionSettingsQuery["permissionProfiles"]["operations"][number];
 type TestedPerson = NonNullable<PermissionTestQuery["employee"]>;
 type PermissionTest = NonNullable<TestedPerson["permissionTest"]>;
 
 type Props = {
   profiles: readonly PermissionProfile[];
   objects: readonly ObjectEntry[];
+  operations: readonly OperationEntry[];
 };
 
 /** Settings → Permissions → Test permissions: pick a person and see what their profiles let them see and do. */
-export function TestPermissions({ profiles, objects }: Props) {
+export function TestPermissions({ profiles, objects, operations }: Props) {
   const { person: personId } = useSearch({ from: "/_authenticated/settings/permissions" });
   const navigate = useNavigate({ from: "/settings/permissions" });
   const { data, error, refetch } = useQuery(PermissionTestDocument, {
@@ -76,6 +78,7 @@ export function TestPermissions({ profiles, objects }: Props) {
           reach={person.permissionTest.reach}
           profiles={profiles}
           objects={objects}
+          operations={operations}
         />
       )}
     </div>

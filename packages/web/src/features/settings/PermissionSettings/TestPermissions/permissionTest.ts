@@ -41,19 +41,24 @@ export type TestRow = {
   fields: RowFields;
 };
 
+/** One operation the tab lists: the profiles that give it, empty when nobody does. */
+export type TestOperation = { key: string; via: string[] };
+
 /**
  * Joins the profiles a person holds into the read-only grids: a tick for a grant, a grey tick under
  * a wider row, and the profiles each cell comes through. An inactive profile gives nothing, as at
- * runtime.
+ * runtime. Operations follow the catalog's order, then any a profile gives that it no longer
+ * offers; one nobody gives has no profile.
  */
 export function testGrid(
   held: readonly HeldProfile[],
   objects: readonly { object: PermissionObject }[],
-): { objects: TestObject[]; operations: { key: string; via: string[] }[] } {
+  catalog: readonly string[] = [],
+): { objects: TestObject[]; operations: TestOperation[] } {
   const active = held.filter((profile) => profile.active);
   return {
     objects: objects.map(({ object }) => objectTest(active, object)),
-    operations: operationsOf(active),
+    operations: operationsOf(active, catalog),
   };
 }
 
@@ -99,14 +104,15 @@ function gives(ticks: Ticks, scope: Scope, action: RecordAction): boolean {
   return [scope, ...coveringScopes(scope)].some((row) => (ticks[row] ?? []).includes(action));
 }
 
-function operationsOf(held: readonly HeldProfile[]): { key: string; via: string[] }[] {
-  const operations = new Map<string, string[]>();
+function operationsOf(held: readonly HeldProfile[], catalog: readonly string[]): TestOperation[] {
+  const given = new Map<string, string[]>();
   for (const profile of held) {
     for (const key of profile.operations) {
-      const via = operations.get(key);
+      const via = given.get(key);
       if (via) via.push(profile.label);
-      else operations.set(key, [profile.label]);
+      else given.set(key, [profile.label]);
     }
   }
-  return [...operations].map(([key, via]) => ({ key, via }));
+  const keys = [...catalog, ...[...given.keys()].filter((key) => !catalog.includes(key))];
+  return keys.map((key) => ({ key, via: given.get(key) ?? [] }));
 }

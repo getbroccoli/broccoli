@@ -9,6 +9,8 @@ const LABELS: Partial<Record<string, MessageKey>> = {
   MANAGE_PERMISSIONS: "settings.permissions.operationLabel.managePermissions",
   MANAGE_MODULE_OPTIONS: "settings.permissions.operationLabel.moduleOptions",
   "employees.MANAGE_TERMS": "settings.permissions.operationLabel.terms",
+  RESET_WORKSPACE: "settings.permissions.operationLabel.resetWorkspace",
+  DEVELOP_MODULES: "settings.permissions.operationLabel.developModules",
 };
 
 /** What each core operation allows, as its Allowed row says it. */

@@ -138,6 +138,47 @@ it("lists each operation once with the profiles that give it", () => {
   ]);
 });
 
+it("lists a catalog operation nobody gives, with no profile", () => {
+  const { operations } = testGrid([EMPLOYEE], EMPLOYEES, [
+    "MANAGE_WORKSPACE",
+    "MANAGE_PERMISSIONS",
+  ]);
+
+  expect(operations).toEqual([
+    { key: "MANAGE_WORKSPACE", via: [] },
+    { key: "MANAGE_PERMISSIONS", via: [] },
+  ]);
+});
+
+it("follows the catalog's order and keeps an operation the catalog no longer offers", () => {
+  const owner: HeldProfile = {
+    ...EMPLOYEE,
+    label: "Owner",
+    operations: ["DEVELOP_MODULES", "MANAGE_PERMISSIONS"],
+  };
+
+  const { operations } = testGrid([owner], EMPLOYEES, ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"]);
+
+  expect(operations).toEqual([
+    { key: "MANAGE_WORKSPACE", via: [] },
+    { key: "MANAGE_PERMISSIONS", via: ["Owner"] },
+    { key: "DEVELOP_MODULES", via: ["Owner"] },
+  ]);
+});
+
+it("gives no operation for an inactive profile", () => {
+  const deactivated: HeldProfile = {
+    ...EMPLOYEE,
+    label: "Admin",
+    active: false,
+    operations: ["MANAGE_PERMISSIONS"],
+  };
+
+  const { operations } = testGrid([deactivated], EMPLOYEES, ["MANAGE_PERMISSIONS"]);
+
+  expect(operations).toEqual([{ key: "MANAGE_PERMISSIONS", via: [] }]);
+});
+
 it("keeps an object no profile ticks, as not reached", () => {
   const { objects } = testGrid([EMPLOYEE], [{ object: "employee" }, { object: "time_off" }]);
 

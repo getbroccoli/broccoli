@@ -12,9 +12,10 @@ import { operationLabel } from "../operationLabels";
 import { LIST, SCOPE_LABELS } from "../profileCoverage";
 import { gridGrants } from "../profileDraft";
 import { type FieldLimits, SCOPES } from "../profileGrid";
-import { testGrid, type TestObject, type TestRow } from "./permissionTest";
+import { testGrid, type TestObject, type TestOperation, type TestRow } from "./permissionTest";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
+type OperationEntry = PermissionSettingsQuery["permissionProfiles"]["operations"][number];
 
 type Props = {
   /** The profiles the person holds, as their keys. */
@@ -23,10 +24,12 @@ type Props = {
   reach: readonly { scope: string; people: number }[];
   profiles: readonly PermissionProfile[];
   objects: readonly ObjectEntry[];
+  /** Every operation the editor offers, in the server's order: the ones no profile gives show as not allowed. */
+  operations: readonly OperationEntry[];
 };
 
 /** One read-only grid per object, with Hide no access on by default. */
-export function TestGrids({ profileKeys, reach, profiles, objects }: Props) {
+export function TestGrids({ profileKeys, reach, profiles, objects, operations }: Props) {
   const [hideNoAccess, setHideNoAccess] = useState(true);
   const held = profileKeys.flatMap((key) => {
     const profile = profiles.find((one) => one.key === key);
@@ -41,10 +44,17 @@ export function TestGrids({ profileKeys, reach, profiles, objects }: Props) {
         ]
       : [];
   });
-  const grid = testGrid(held, objects);
-  const people = new Map(reach.map(({ scope, people: count }) => [scope, count]));
   const catalog = new Map(objects.map((entry) => [entry.object, entry]));
+  const grid = testGrid(
+    held,
+    objects,
+    operations.map(({ key }) => key),
+  );
+  const people = new Map(reach.map(({ scope, people: count }) => [scope, count]));
   const shown = hideNoAccess ? grid.objects.filter(({ reached }) => reached) : grid.objects;
+  const shownOperations = hideNoAccess
+    ? grid.operations.filter(({ via }) => via.length > 0)
+    : grid.operations;
 
   return (
     <section className="flex flex-col gap-5">
@@ -67,7 +77,9 @@ export function TestGrids({ profileKeys, reach, profiles, objects }: Props) {
           ) : null;
         })
       )}
-      {grid.operations.length > 0 && <Operations operations={grid.operations} />}
+      {shownOperations.length > 0 && (
+        <Operations operations={shownOperations} catalog={operations} />
+      )}
     </section>
   );
 }
@@ -206,8 +218,19 @@ function labelOf(name: string, catalog: readonly CatalogField[]): string {
   return field ? fieldLabel(field) : name;
 }
 
-/** The operations a person's profiles give, and the profiles that give each. */
-function Operations({ operations }: { operations: readonly { key: string; via: string[] }[] }) {
+/** The operations a person's profiles give, with the profiles that give each; one nobody gives says not allowed. */
+function Operations({
+  operations,
+  catalog,
+}: {
+  operations: readonly TestOperation[];
+  catalog: readonly OperationEntry[];
+}) {
+  const entries = new Map(catalog.map((entry) => [entry.key, entry]));
+  const labelOf = (key: string) => {
+    const entry = entries.get(key);
+    return entry ? operationLabel(entry) : key;
+  };
   return (
     <section className="flex flex-col gap-1.5">
       <h4 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
@@ -216,17 +239,15 @@ function Operations({ operations }: { operations: readonly { key: string; via: s
       <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground">
         {operations.map(({ key, via }) => (
           <li key={key}>
-            {t("settings.permissions.test.operation", {
-              operation: capitalised(operationLabel({ key, label: null, description: null })),
-              via: LIST.format(via),
-            })}
+            {via.length === 0
+              ? t("settings.permissions.test.operationNotAllowed", { operation: labelOf(key) })
+              : t("settings.permissions.test.operation", {
+                  operation: labelOf(key),
+                  via: LIST.format(via),
+                })}
           </li>
         ))}
       </ul>
     </section>
   );
-}
-
-function capitalised(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

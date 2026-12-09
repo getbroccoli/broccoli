@@ -118,6 +118,8 @@ export const settingsEn = {
   "settings.permissions.operationLabel.managePermissions": "Manage permissions",
   "settings.permissions.operationLabel.moduleOptions": "Module options",
   "settings.permissions.operationLabel.terms": "Terms and working weeks",
+  "settings.permissions.operationLabel.resetWorkspace": "Reset the workspace",
+  "settings.permissions.operationLabel.developModules": "Develop modules",
   "settings.permissions.operationDescription.manageWorkspace":
     "Company, email, locations, departments, invites, imports, Slack, AI and sandboxes.",
   "settings.permissions.operationDescription.managePermissions":
@@ -186,6 +188,7 @@ export const settingsEn = {
   "settings.permissions.test.noFields": "No fields",
   "settings.permissions.test.operations": "Operations",
   "settings.permissions.test.operation": "{operation} · Allowed via {via}",
+  "settings.permissions.test.operationNotAllowed": "{operation} · Not allowed",
   "settings.permissions.loadFailed": "Profiles could not be loaded.",
   "settings.permissions.notFound": "This profile could not be found.",
   "settings.permissions.retry": "Try again",
