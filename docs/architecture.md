@@ -11,6 +11,7 @@ Broccoli is a single-tenant modular monolith. Each company gets one Postgres dat
 - [web-sdk](../packages/web-sdk) provides the shared UI, GraphQL and router helpers, the contracts for extending app screens, and the page catalog, which the API also reads.
 - [module-time-off](../packages/module-time-off) owns time off policies, allowances, bookings and requests, including their tables, migrations and screens.
 - [module-example](../packages/module-example) is a test-only module with records, pages and actions used by integration tests and opt-in QA. The production server and web app exclude it.
+- [create-module](../packages/create-module) is the `npm create @getbroccoli/module` template: a working module that builds outside this repository against the SDKs on npm.
 - [config](../packages/config) shares TypeScript, ESLint and Prettier configuration and the checks for import boundaries and SDK contracts.
 
 ## Layout of the API
@@ -52,7 +53,7 @@ A person may also create agent tokens on Your agent, for agents that run unatten
 
 An agent can change its user’s own records within those permissions. For time off, saving checks that the cost still matches the preview. Approval requires the person’s decision in the web app or on an approval card. The chat client is trusted to keep the card’s one-time token out of the model’s view.
 
-The guide to building a module ships with the SDK and carries the SDK versions the build runs; agents read it through an MCP tool, and anyone at `/api/module-guide`.
+The guide to building a module ships with the SDK and carries the SDK versions the build runs; agents read it through an MCP tool, and anyone at `/api/module-guide`. It teaches an agent with no checkout to build from the template and the SDKs on npm, and to test and debug in its sandbox. [Modules in this repository](guides/modules-in-this-repository.md)
 
 Agent activity records the tool and outcome and excludes request and record contents. Server-sent events tell the browser when to reread data through GraphQL, where the usual permissions apply. [Connected agent checks](qa/connect-your-agent.md)
 
