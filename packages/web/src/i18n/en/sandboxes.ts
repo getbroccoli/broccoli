@@ -112,7 +112,7 @@ export const sandboxesEn = {
     "You approve this exact build: the release and every package, by their bytes. Approving changes nothing on live.",
   "sandboxes.approval.next": "Next: release it from the Sandboxes page when you’re ready.",
   "sandboxes.approval.contents": "In this build",
-  "sandboxes.approval.new": "· new compared with live",
+  "sandboxes.approval.new": "· new",
   "sandboxes.approval.copyDigest": "Copy digest for {label}",
   "sandboxes.approval.copied": "Digest copied.",
   "sandboxes.approval.provenance": "Run in {sandbox}, run {run}, on {data}.",

@@ -40,7 +40,8 @@ A manual check that the self-hosted Compose stack starts demo sandboxes in both 
 A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a sandbox as the owner with an agent connection it seeds, waits until it is ready and prints its one link. It needs `SELF_HOSTED_PUBLIC_URL=http://localhost:8080` in its container.
 
 - [ ] `docker compose -p sandbox-qa run --rm -e SELF_HOSTED_PUBLIC_URL=http://localhost:8080 -v "$PWD/packages/server/test/stockImage/startSandbox.mjs:/app/server/startSandbox.mjs:ro" broccoli node startSandbox.mjs` prints the run id, then one link `http://localhost:8082/sign-in#…`.
-- [ ] Opening the link signs in to the sandbox as the demo company's owner, Oliver Bennett; the address bar keeps only `/sign-in` until the app opens, and the banner reads `Sandbox`, `Demo company` and `Broccoli <release>`, on every page.
+- [ ] Opening the link signs in to the sandbox as the demo company's owner, Oliver Bennett; the address bar keeps only `/sign-in` until the app opens, and the banner reads `Sandbox "<name>" · Broccoli <release> · nothing here reaches live`, then `Signed in as Oliver Bennett, Owner`, on every page.
+- [ ] Inside the sandbox, the workspace menu button beside the company logo shows a **Sandbox** pill; on live the button shows none.
 - [ ] Opening the same link again shows "This sign-in link has expired or was already used. Open the sandbox again from Broccoli."
 - [ ] Live at `http://localhost:8080` is still signed in as the owner, and its People list is unchanged.
 - [ ] The sandbox's `/login` says "Open this sandbox from Broccoli to sign in." and offers no password form.
@@ -116,6 +117,8 @@ With an agent connected with write access as in [QA: connect your agent](connect
 - [ ] A second `sandbox_start` is refused "The agent slot is busy; stop its sandbox first. To replace it, call sandbox_start again with replaceRunId <run id>."; calling it with that id ends the first run and starts the new one.
 - [ ] `sandbox_update` keeps the sandbox's data and starts a new run; `sandbox_reset` starts it again on fresh demo data.
 - [ ] With live set up through "Explore the demo", or signed in as an owner linked to a person record, `sandbox_request_review` on the ready sandbox puts "Review the sandbox build of <name>" on the owner's Today, with the run, release and note; an owner without a person record is refused "The owner needs a person record in Broccoli to receive review requests."
+- [ ] That task offers a **Review** link, which opens Settings › Sandboxes.
+- [ ] Settings › Sandboxes shows a review card above the sandboxes: "<who> asks you to review <module> <version>", then `Tested in "<name>" on demo data · <when>`, and a **Review** button that opens that sandbox's panel. The card leaves once the task is marked done.
 - [ ] `sandbox_stop` ends the run; `sandbox_status` shows it `ENDED`, and `sandbox_update` then answers "This sandbox isn't running; use sandbox_start."
 - [ ] Another agent connection of the same owner sees none of these sandboxes in `sandbox_status`, and its calls with their ids answer "This sandbox doesn't exist."
 
@@ -153,6 +156,7 @@ With an agent connected with write access and run hosts set as in [The agent loo
 
 - [ ] Build the example package and upload it as an agent, as in [Upload a package as an agent](module-packages.md#upload-a-package-as-an-agent). `sandbox_start` with a name and its `packageIds`.
 - [ ] Open the sandbox at desktop width: Items today, an item and the assets page each show sample records with demo people's names.
+- [ ] The example package's own page shows "This page comes from the acme.example <version> package under review." above it; built-in pages such as Time off show no notice.
 - [ ] Repeat at 390 px: the same records show with no horizontal scroll.
 - [ ] `sandbox_update` with the same package: the board shows the same items, with no duplicates.
 - [ ] Change an item, then `sandbox_reset`: the change is gone and the sample items are back.
@@ -192,8 +196,9 @@ Use the live MCP connection with write access and a ready agent run with demo da
 
 ## Owner revert
 
-- [ ] After a release, make a few changes in live, then select **Revert** under the live build. The dialog names the release and the build live returns to, lists the recorded changes by record type and says that unlisted changes are lost too, that live restarts and is offline for a few minutes, that Broccoli backs up live first, that everyone signs in again with removed people and changed passwords coming back, and that invites cancelled and links used to decide tasks since the release come back open until they expire. **Back up and revert** stays disabled until **I understand these changes will be lost** is ticked. Select **Cancel** and check focus returns to **Revert**.
-- [ ] Open **Revert** again, tick the acknowledgement and select **Back up and revert**. Settings shows that live is being reverted, live restarts, and Settings reloads when the previous build is ready, showing the sign-in page. The changes made after the release are gone, live runs the previous build, and `/data/backups` holds the pre-release archive and a separate undo archive with its record.
+- [ ] Settings › Sandboxes shows one live card, "Live runs Broccoli <release>", with who released it, when and where it was tested, and a **Revert** button; the approved build live runs is not listed again among the approved builds.
+- [ ] After a release, make a few changes in live, then select **Revert** on the live card. The dialog asks "Revert to before <when>?", names the build live returns to and heads its warning "Everything written on live since <when> is lost". That list has the recorded changes by record type and "Any other change since then, in any area", with "People who did these will have to do them again." beneath it. Under that, the dialog says live is backed up as it is now before restoring, is offline for about two minutes and that sandboxes aren't touched. It then says that everyone signs in again afterwards, that people removed and passwords changed since the release come back as they were, and that invites cancelled since the release open again, and so do links used to decide a task, until they expire. **Revert live** stays disabled until "I understand that changes made since <when> will be lost." is ticked. Select **Cancel** and check focus returns to **Revert**.
+- [ ] Open **Revert** again, tick the acknowledgement and select **Revert live**. Settings shows that live is being reverted, live restarts, and Settings reloads when the previous build is ready, showing the sign-in page. The changes made after the release are gone, live runs the previous build, and `/data/backups` holds the pre-release archive and a separate undo archive with its record.
 - [ ] After the revert, existing browser sessions no longer work, an agent's existing OAuth connection and access are gone, and its agent token is revoked, so sign in again and reconnect or recreate the agent. People and their passwords are as they were before the release, including anyone removed and any password changed since. Invites cancelled and links used to decide tasks since the release are open again until they expire.
 - [ ] With the same installation, select **Revert** again after signing in: a fresh preview now targets the build before the previous release, so two reverts walk back two edges.
 - [ ] Remove or corrupt the pre-release archive for a released build, then try to revert it: Broccoli says the backup taken before the release is unavailable, nothing was reverted, and live still runs the released build.
