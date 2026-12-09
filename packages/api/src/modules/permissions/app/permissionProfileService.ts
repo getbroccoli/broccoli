@@ -13,6 +13,7 @@ import {
   customProfileKey,
   type DeclaredOperation,
   parseCustomGrants,
+  permissionCatalog,
   permissionProfileRepository,
   permissionProfilesRepository,
   type StoredGrant,
@@ -21,7 +22,6 @@ import { assertProfileLabelAvailable, nextCopyLabel, parseOperations } from "../
 import {
   grantsToStore,
   operationCatalog,
-  permissionCatalog,
   permissionObjects,
   type OperationCatalogEntry,
   type PermissionObjectCatalogEntry,

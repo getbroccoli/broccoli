@@ -3,9 +3,11 @@ export {
   catalogOperations,
   effectiveOperations,
   mergeProfileDefinitions,
+  permissionCatalog,
   readGiveableProfiles,
   readListedProfileDefinitions,
   readProfileDefinitions,
+  registrationsByObject,
 } from "./app";
 export {
   permissionProfileRepository,

@@ -1,3 +1,4 @@
+export { permissionCatalog, registrationsByObject } from "./permissionCatalog";
 export {
   catalogOperations,
   effectiveOperations,
