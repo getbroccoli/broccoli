@@ -36,7 +36,12 @@ export const reportedMigrations = z.object({
       moduleId: z.string().regex(MODULE_ID),
       reason: z.string().regex(REFUSAL_REASON),
       /** The start check's message, which names only what the package declares. */
-      problem: z.string().max(MAX_REFUSAL_PROBLEM).optional(),
+      problem: z
+        .string()
+        .max(MAX_REFUSAL_PROBLEM)
+        // jsonb refuses a NUL or a lone surrogate, so live could not store the run's failure.
+        .regex(/^\P{C}*$/u)
+        .optional(),
     })
     .optional(),
 });

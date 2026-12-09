@@ -43,7 +43,7 @@ export async function recordReleaseStep(
 
 /**
  * Writes the module package a sandbox's start refused, before any release step, to the same report;
- * a start check's problem keeps only printable characters, cut to what the report carries.
+ * a start check's problem is cut to what the report carries, then keeps only printable characters.
  */
 export function recordRefusedPackage(
   dataDir: string,
@@ -53,11 +53,11 @@ export function recordRefusedPackage(
   const refusedPackage =
     problem === undefined
       ? refusal
-      : { ...refusal, problem: printable(problem).slice(0, MAX_REFUSAL_PROBLEM) };
+      : { ...refusal, problem: printable(problem.slice(0, MAX_REFUSAL_PROBLEM)) };
   return writeReport(dataDir, { refusedPackage }, logger);
 }
 
-/** Without control, format or lone surrogate characters, each of which JSON writes as six bytes. */
+/** Without control, format or lone surrogate characters, which JSON writes as six bytes and jsonb may refuse. */
 function printable(text: string): string {
   return text.replace(/\p{C}/gu, "");
 }
