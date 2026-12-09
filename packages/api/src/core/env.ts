@@ -33,10 +33,6 @@ const MODES = ["self_hosted", "managed", "sandbox"] as const;
  */
 export type Mode = (typeof MODES)[number];
 
-export function allowsCandidateUploads(mode: Mode): boolean {
-  return mode === "self_hosted";
-}
-
 /** How this installation runs; each mode carries only its own settings. */
 export type Deployment = SelfHostedDeployment | ManagedDeployment | SandboxDeployment;
 

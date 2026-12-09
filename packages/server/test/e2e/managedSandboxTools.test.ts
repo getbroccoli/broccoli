@@ -11,13 +11,13 @@ import {
   test,
 } from "#test/support";
 
-test("a managed agent slot offers demo tools without candidate upload", async () => {
+test("a managed agent slot apart from live's site offers candidate upload", async () => {
   const sandboxSlots = selfHostedSlots({
     slots: [
       {
         slot: "AGENT",
         slotFolder: await tempSandboxFolder(),
-        site: { fixedOrigin: "https://agent.example.com" },
+        site: { fixedOrigin: "https://agent.sandboxes.example.org" },
         port: 0,
       },
     ],
@@ -44,21 +44,14 @@ test("a managed agent slot offers demo tools without candidate upload", async ()
   const { result } = (await response.json()) as {
     result: { tools: { name: string; description: string }[] };
   };
-  const names = result.tools.map((tool) => tool.name);
-  expect(names).toEqual(
+  expect(result.tools.map((tool) => tool.name)).toEqual(
     expect.arrayContaining([
+      "sandbox_submit_candidate",
       "sandbox_start",
       "sandbox_status",
       "sandbox_stop",
       "sandbox_sign_in_as",
     ]),
-  );
-  expect(names).not.toContain("sandbox_submit_candidate");
-  expect(result.tools.find((tool) => tool.name === "sandbox_start")?.description).toMatch(
-    /omit packageIds/i,
-  );
-  expect(result.tools.find((tool) => tool.name === "sandbox_update")?.description).toMatch(
-    /empty packageIds/i,
   );
 
   const initialized = await callMcpMethod(env, accessToken, "initialize", {
@@ -69,6 +62,6 @@ test("a managed agent slot offers demo tools without candidate upload", async ()
   const {
     result: { instructions },
   } = (await initialized.json()) as { result: { instructions: string } };
-  expect(instructions).not.toContain("sandbox_submit_candidate");
-  expect((await fetch(env.url + "/api/module-packages", { method: "POST" })).status).toBe(404);
+  expect(instructions).toContain("sandbox_submit_candidate");
+  expect((await fetch(env.url + "/api/module-packages", { method: "POST" })).status).not.toBe(404);
 });

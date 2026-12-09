@@ -138,7 +138,7 @@ export function createSlotControlService({
   clock?: () => Date;
 } & (
   | { runHosts?: RunHosts; fixedOrigin?: never }
-  | { runHosts?: never; fixedOrigin: () => Promise<string | null> }
+  | { runHosts?: never; fixedOrigin: () => Promise<{ origin: string; ownSite: boolean } | null> }
 )): SlotControlService {
   const ending = createRunEnding({ transact, jobs, logger, clock });
   const runs = sandboxRepository(orm);
@@ -159,8 +159,8 @@ export function createSlotControlService({
         runnerIdentity,
       );
       if (!current) return null;
-      const managedOrigin = await fixedOrigin?.();
-      if (managedOrigin === null) return null;
+      const managed = await fixedOrigin?.();
+      if (managed === null) return null;
       const credential = randomSecret();
       const claimed = await claimRunWithWitness(
         { transact, clock, ending },
@@ -171,7 +171,7 @@ export function createSlotControlService({
         return null;
       }
       const { run, sandbox, witness } = claimed;
-      const origin = runHosts ? runHostOrigin(runHosts.runUrl, run.id) : (managedOrigin ?? null);
+      const origin = runHosts ? runHostOrigin(runHosts.runUrl, run.id) : (managed?.origin ?? null);
       if (runHosts && origin !== null && !runSiteAllowed(origin, runHosts)) {
         logger.warn(
           { runId: run.id, failure: "START_FAILED" },
@@ -193,7 +193,7 @@ export function createSlotControlService({
         },
         migrationWitnessExpiresAt: witness?.expiresAt,
         origin,
-        ownSite: runHosts !== undefined,
+        ownSite: runHosts !== undefined || managed?.ownSite === true,
         packages: await packagesOf(packages, orm, run.build),
       };
     },

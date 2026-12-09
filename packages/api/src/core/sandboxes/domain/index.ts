@@ -103,6 +103,7 @@ export type { GraphqlDeadline, GraphqlOperation, GraphqlRelayReply } from "./san
 export {
   buildDigest,
   configuredSlotUrl,
+  fixedOriginOwnSite,
   runOrigin,
   runsShareOneSite,
   sandboxDatabaseName,

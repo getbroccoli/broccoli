@@ -8,17 +8,16 @@ const configured = {
   SELF_HOSTED_PUBLIC_URL: "https://live.test",
   SELF_HOSTED_AGENT_SANDBOX_RUN_URL: "https://*.pages.dev",
 };
-it("refuses candidates on managed instances", async () => {
+it("admits candidates on managed instances", async () => {
   const deployment = loadEnv({
     ...database,
     BROCCOLI_MODE: "managed",
     MANAGED_INSTANCE_ID: "test",
   }).deployment;
-  await expect(
-    configuredCandidateAdmission(deployment).requireAdmitted("AGENT"),
-  ).rejects.toMatchObject({
-    message: "Candidate packages aren't available on managed instances yet.",
-  });
+  const admission = configuredCandidateAdmission(deployment);
+
+  await expect(admission.requireAdmitted("AGENT")).resolves.toBeUndefined();
+  expect(admission.packageUploads).toBe(true);
 });
 
 it("requires the people slot to have its own run sites even when the agent slot has them", async () => {
