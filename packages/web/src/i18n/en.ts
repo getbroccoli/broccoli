@@ -19,6 +19,7 @@ import { recordsEn } from "./en/records";
 import { sandboxEn } from "./en/sandbox";
 import { sandboxesEn } from "./en/sandboxes";
 import { settingsEn } from "./en/settings";
+import { settingsCustomFieldsEn } from "./en/settingsCustomFields";
 import { setupEn } from "./en/setup";
 import { setupWhoEn } from "./en/setupWho";
 import { tasksEn } from "./en/tasks";
@@ -52,6 +53,7 @@ export const en = {
   ...publicProcessesEn,
   ...settingsEn,
   ...permissionCheckEn,
+  ...settingsCustomFieldsEn,
   ...termsEn,
   ...todayEn,
 } as const;

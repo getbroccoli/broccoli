@@ -1,0 +1,94 @@
+fragment CustomFieldFields on CustomField {
+  id
+  module
+  label
+  type
+  position
+  inList
+  active
+  addedInSettings
+  options {
+    id
+    label
+    active
+  }
+}
+
+query CustomFieldRecords {
+  customFieldRecords {
+    recordType
+    label
+    module
+    hasList
+    builtInFields {
+      name
+      label
+      kind
+      options {
+        id
+        label
+      }
+    }
+    fields {
+      ...CustomFieldFields @unmask
+    }
+  }
+}
+
+mutation CreateCustomField($input: CustomFieldCreateInput!) {
+  customFields {
+    create(input: $input) {
+      field {
+        ...CustomFieldFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation UpdateCustomField($input: CustomFieldUpdateInput!) {
+  customFields {
+    update(input: $input) {
+      field {
+        ...CustomFieldFields @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+        ... on InvalidInputError {
+          fields {
+            field
+            code
+          }
+        }
+      }
+    }
+  }
+}
+
+mutation DeleteCustomField($input: CustomFieldDeleteInput!) {
+  customFields {
+    delete(input: $input) {
+      deletedId
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
