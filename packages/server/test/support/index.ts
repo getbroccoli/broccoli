@@ -220,7 +220,7 @@ export {
   tempSandboxFolder,
 } from "./sandboxHost";
 export { sandboxControlSocket } from "./sandboxControlSocket";
-export { demoPerson, freePort, runnerSlot, waitForRun } from "./runnerSlot";
+export { demoPerson, freePort, readyAgentTest, runnerSlot, waitForRun } from "./runnerSlot";
 export {
   dedicatedSandboxService,
   sandboxExampleArchive,

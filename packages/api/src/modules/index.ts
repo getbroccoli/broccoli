@@ -36,7 +36,7 @@ import { moduleProfiles } from "./moduleProfiles";
 import { attachmentDeps } from "./recordAttachments";
 import { createAgentAccess } from "./agentAccess";
 import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalModules";
-import { createDemoFillService, demoModule } from "./demo";
+import { createDemoFillService, DEMO_OWNER_NAME, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
   createEmployeeSetupService,
@@ -282,6 +282,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       agentTokens: agentAccess.tokens,
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
       sandboxReadouts,
+      demoOwnerName: DEMO_OWNER_NAME,
     }),
     sandboxesModule(core, settings, modulePackageCatalog),
     ...optionalModules,

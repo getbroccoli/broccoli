@@ -3,18 +3,17 @@ import { selfHostedSlots } from "@broccoli/api";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { unixSocketControlTransport } from "@broccoli/api/testing";
-import { eq } from "drizzle-orm";
 import { onTestFinished } from "vitest";
 import {
   callMcpMethod,
   callMcpTool,
   connectAgent,
   expect,
+  readyAgentTest,
   registerAgentClient,
   sandboxAgentTest,
   tempSandboxFolder,
   TEST_OWNER,
-  sandboxRuns,
   test,
   type TestEnv,
 } from "#test/support";
@@ -210,24 +209,6 @@ sandboxAgentTest.for(["same", "new"] as const)(
   },
 );
 
-const readyAgentTest = sandboxAgentTest.extend<{ runId: string }>({
-  runId: async ({ env, slotAgent, orm }, use) => {
-    const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
-      name: "Demo",
-    });
-    const { result } = (await started.json()) as {
-      result: { structuredContent: { sandboxId: string; runId: string } };
-    };
-    const { sandboxId, runId } = result.structuredContent;
-    await orm.update(sandboxRuns).set({ state: "READY" }).where(eq(sandboxRuns.id, runId));
-    const status = await callMcpTool(env, slotAgent.accessToken, "sandbox_status", { sandboxId });
-    expect(await status.json()).toMatchObject({
-      result: { structuredContent: { sandboxes: [{ run: { runId, state: "READY" } }] } },
-    });
-    await use(runId);
-  },
-});
-
 readyAgentTest(
   "the four access tools hide a ready run from a second connection",
   async ({ env, slotAgent, runId }) => {
@@ -263,6 +244,25 @@ readyAgentTest(
     slot.port = "8082";
     expect(link.origin + link.pathname + link.search).toBe(slot.origin + "/sign-in");
     expect(link.hash.length).toBeGreaterThan(1);
+  },
+);
+
+readyAgentTest(
+  "refuses the demo owner as a sample person before minting a link",
+  async ({ env, slotAgent, runId }) => {
+    for (const [name, input] of [
+      ["sandbox_sign_in_as", { personName: "Oliver Bennett" }],
+      ["sandbox_call", { personName: "Oliver Bennett", query: "{ me { isOwner } }" }],
+    ] as const) {
+      const response = await callMcpTool(env, slotAgent.accessToken, name, { runId, ...input });
+
+      const { result } = (await response.json()) as { result: unknown };
+      expect(result, name).toEqual({
+        isError: true,
+        content: [{ type: "text", text: "The input is invalid. personName: owner_not_sample" }],
+        _meta: { "broccoli/errorCode": "INVALID_INPUT" },
+      });
+    }
   },
 );
 
