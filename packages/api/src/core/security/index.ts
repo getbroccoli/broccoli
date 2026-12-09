@@ -2,6 +2,7 @@
 export {
   catalogOperations,
   effectiveOperations,
+  liveProfilesOf,
   mergeProfileDefinitions,
   permissionCatalog,
   readGiveableProfiles,

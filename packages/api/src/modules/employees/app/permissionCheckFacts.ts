@@ -19,6 +19,7 @@ import {
 import { createOwnerService, type ActingAsService } from "../../../core/instance";
 import { createWriteModeService } from "../../../core/records";
 import {
+  liveProfilesOf,
   permissionProfileRepository,
   readListedProfileDefinitions,
   readProfileDefinitions,
@@ -67,7 +68,13 @@ export async function readPermissionCheckFacts(
     readListedProfileDefinitions(orm, profiles),
     owners.readOwner(orm),
   ]);
-  const people = await readCheckPeople(ctx, orm, question, listed, owner?.userId ?? null);
+  const people = await readCheckPeople(
+    ctx,
+    orm,
+    question,
+    { active: definitions, listed },
+    owner?.userId ?? null,
+  );
   if (!people) return null;
   const directory = employeeDirectory(orm);
   // This context answers questions about the person; it never reads or writes a record.
@@ -113,12 +120,21 @@ interface CheckedPerson {
   isOwner: boolean;
 }
 
-/** The person and subject with their live profiles; null when either is unknown or unreadable. */
+/** What each employee's profiles come from: what their user stores, and their open invite before joining. */
+interface ProfileSources {
+  stored: Map<string, PermissionProfile[]>;
+  invited: Map<string, PermissionProfile[]>;
+}
+
+/**
+ * The person and subject, the subject with the live profiles the fixed rule counts; null when
+ * either is unknown or unreadable.
+ */
 async function readCheckPeople(
   ctx: SecurityContext,
   orm: Orm,
   question: ParsedPermissionCheck,
-  definitions: ProfileDefinitions,
+  definitions: { active: ProfileDefinitions; listed: ProfileDefinitions },
   ownerUserId: string | null,
 ): Promise<{ person: CheckedPerson; subject: CheckedPerson } | null> {
   const scope = await ctx.recordScope("employee", "read");
@@ -131,36 +147,51 @@ async function readCheckPeople(
   const person = byId.get(question.personId);
   const subject = byId.get(question.subjectId);
   if (!person || !subject) return null;
-  const profiles = await readHeldProfiles(orm, employees, definitions, ownerUserId);
+  const sources = await readProfileSources(orm, employees);
+  const live = liveProfilesOf(
+    new Map(employees.map(({ id, userId }) => [id, userId])),
+    sources.stored,
+    ownerUserId,
+    definitions.active,
+  );
   return {
-    person: checkedPersonOf(person, profiles.get(person.id)!, ownerUserId),
-    subject: checkedPersonOf(subject, profiles.get(subject.id)!, ownerUserId),
+    person: checkedPersonOf(
+      person,
+      heldProfilesOf(person, sources, ownerUserId, definitions.listed),
+      ownerUserId,
+    ),
+    subject: checkedPersonOf(subject, live.get(subject.id)!, ownerUserId),
   };
 }
 
-/** Each employee's profiles now: stored for one who joined, their open invite's for one who hasn't. */
-async function readHeldProfiles(
+/** Each user's stored profiles and each unjoined employee's open invite profiles, read once for both. */
+async function readProfileSources(
   orm: Orm,
   employees: readonly Employee[],
-  definitions: ProfileDefinitions,
-  ownerUserId: string | null,
-): Promise<Map<string, PermissionProfile[]>> {
+): Promise<ProfileSources> {
   const userIds = employees.flatMap(({ userId }) => (userId === null ? [] : [userId]));
   const unjoined = employees.flatMap(({ id, userId }) => (userId === null ? [id] : []));
   const [stored, openInvites] = await Promise.all([
     permissionProfileRepository(orm).findProfiles(userIds),
     unjoined.length > 0 ? inviteRepository(orm).findOpen(unjoined) : Promise.resolve([]),
   ]);
-  const invited = new Map(openInvites.map(({ employeeId, profiles }) => [employeeId, profiles]));
-  return new Map(
-    employees.map(({ id, userId }) => [
-      id,
-      profilesOf(
-        userId === null ? (invited.get(id) ?? []) : (stored.get(userId) ?? []),
-        userId !== null && userId === ownerUserId,
-        definitions,
-      ),
-    ]),
+  return {
+    stored,
+    invited: new Map(openInvites.map(({ employeeId, profiles }) => [employeeId, profiles])),
+  };
+}
+
+/** What the person would hold now: their stored profiles for one who joined, their open invite's before. */
+function heldProfilesOf(
+  { id, userId }: Employee,
+  { stored, invited }: ProfileSources,
+  ownerUserId: string | null,
+  listed: ProfileDefinitions,
+): PermissionProfile[] {
+  return profilesOf(
+    userId === null ? (invited.get(id) ?? []) : (stored.get(userId) ?? []),
+    userId !== null && userId === ownerUserId,
+    listed,
   );
 }
 

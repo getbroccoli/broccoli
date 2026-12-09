@@ -5,6 +5,7 @@ import {
   type PermissionProfile,
   type RecordAction,
   type Scope,
+  wildcardFields,
 } from "@broccoli/sdk/security";
 
 /** Why a permission check allows or refuses, as Settings → Permissions → Test permissions shows it. */
@@ -144,7 +145,9 @@ function names({ grant }: ProfileGrantOf, question: PermissionQuestion): boolean
   if (question.action !== "update") {
     return true;
   }
-  return grant.fields === undefined || isWritableField(grant.fields, question.field);
+  // A grant without a field list names no field; "*" names the ones its scope leaves open.
+  const fields = grant.fields === "*" ? wildcardFields(grant.scope) : (grant.fields ?? []);
+  return isWritableField(fields, question.field);
 }
 
 /** Whether the grant's scope reaches the subject. */

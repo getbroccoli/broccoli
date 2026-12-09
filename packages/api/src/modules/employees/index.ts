@@ -136,7 +136,6 @@ export function employeesModule({
   const permissionCheck = createPermissionCheckService({
     orm: dependencies.orm,
     logger: dependencies.logger,
-    customFields,
     profiles,
     recordTypes,
     actingAs,

@@ -2,6 +2,7 @@
 export const permissionCheckEn = {
   "settings.permissions.check.can": "Can",
   "settings.permissions.check.of": "of",
+  "settings.permissions.check.questionMark": "?",
   "settings.permissions.check.action": "Action",
   "settings.permissions.check.object": "Object",
   "settings.permissions.check.field": "Field",
@@ -22,6 +23,8 @@ export const permissionCheckEn = {
     'No. {profile}\'s built-in grant "{grant}" is switched off in this workspace.',
   "settings.permissions.check.grantRemovedUnnamed":
     "No. {profile}'s built-in grant is switched off in this workspace.",
+  "settings.permissions.check.whatOfObject": "{action} {object}",
+  "settings.permissions.check.whatOfField": "{action} {field}",
   "settings.permissions.check.outOfReach": "No. Their grants to {what} reach {scopes}; {ending}.",
   "settings.permissions.check.reportsTo": "{subject} reports to {manager}",
   "settings.permissions.check.reportsToNobody": "{subject} reports to nobody",

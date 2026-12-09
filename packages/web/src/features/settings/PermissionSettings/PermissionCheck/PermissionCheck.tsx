@@ -129,10 +129,16 @@ export function PermissionCheck({ person, objects, profiles }: Props) {
           </select>
         )}
         <span>{t("settings.permissions.check.of")}</span>
-        <span className="flex items-center">
+        <span className="flex w-full items-center sm:w-auto">
           <Popover open={picking} onOpenChange={setPicking}>
             <PopoverTrigger
-              render={<Button type="button" variant="outline" className="justify-start" />}
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-start sm:w-auto"
+                />
+              }
             >
               {subject ? personName(subject) : personName(person)}
             </PopoverTrigger>
@@ -150,7 +156,7 @@ export function PermissionCheck({ person, objects, profiles }: Props) {
               />
             </PopoverContent>
           </Popover>
-          <span>?</span>
+          <span>{t("settings.permissions.check.questionMark")}</span>
         </span>
         <span aria-live="polite" className="basis-full font-medium sm:basis-auto">
           {answer}

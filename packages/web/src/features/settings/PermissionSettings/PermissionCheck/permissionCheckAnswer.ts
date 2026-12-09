@@ -71,7 +71,15 @@ function removedGrant(check: PermissionCheck, words: CheckAnswerWords): string {
 /** The scopes the person's grants reach, and why the subject is not among them. */
 function outOfReach(words: CheckAnswerWords): string {
   const what =
-    words.field === null ? `${words.action} ${words.object}` : `${words.action} ${words.field}`;
+    words.field === null
+      ? t("settings.permissions.check.whatOfObject", {
+          action: words.action,
+          object: words.object,
+        })
+      : t("settings.permissions.check.whatOfField", {
+          action: words.action,
+          field: words.field,
+        });
   return t("settings.permissions.check.outOfReach", {
     what,
     scopes: LIST.format(words.scopes.map(lowerFirst)),

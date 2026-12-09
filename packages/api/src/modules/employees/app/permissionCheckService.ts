@@ -9,7 +9,6 @@ import type {
   SecurityContext,
 } from "@broccoli/sdk/security";
 
-import type { CustomFields } from "../../../core/customFields";
 import type { ActingAsService } from "../../../core/instance";
 import { type PermissionCatalog, permissionCatalog } from "../../../core/security";
 import {
@@ -68,8 +67,6 @@ export function createPermissionCheckService({
 }: {
   orm: Orm;
   logger: Logger;
-  /** Its fields reach the catalog through `recordTypes`, which already carries them. */
-  customFields: CustomFields;
   profiles: ProfileDefinitions;
   recordTypes: () => RecordTypeRegistry;
   actingAs: ActingAsService;
@@ -108,7 +105,7 @@ function parseQuestion(
       ...(subjectId ? [] : [{ field: "subjectId", code: "invalid" }]),
     ]);
   }
-  const entry = catalog[input.object];
+  const entry = Object.hasOwn(catalog, input.object) ? catalog[input.object] : undefined;
   if (!entry) {
     throw invalidInput([{ field: "object", code: "not_allowed" }]);
   }

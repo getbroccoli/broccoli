@@ -4,14 +4,17 @@ import {
   type PermissionProfile,
   PrincipalSecurityContext,
   type ProfileDefinitions,
-  profilesOf,
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import { ApplicationError } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
-import { permissionProfileRepository, readProfileDefinitions } from "../../security";
+import {
+  liveProfilesOf,
+  permissionProfileRepository,
+  readProfileDefinitions,
+} from "../../security";
 import { actingSessionRepository, instanceRepository } from "../db";
 
 /**
@@ -135,24 +138,17 @@ async function readActableProfiles(
   return new Map([...profiles].filter(([, theirs]) => theirs.every((one) => held.has(one))));
 }
 
-/** Each existing employee's live, loaded profiles, by employee: `EMPLOYEE` alone for one who never joined. */
+/** Each existing employee's live, loaded profiles, by employee. */
 async function readProfilesOfEmployees(
   { orm, directory, profiles }: ProfileReading,
   employeeIds: readonly string[],
 ): Promise<Map<string, PermissionProfile[]>> {
   const users = await directory.usersOfEmployees(employeeIds);
   const userIds = [...users.values()].filter((userId) => userId !== null);
-  const stored = await permissionProfileRepository(orm).findProfiles(userIds);
-  const owner = await instanceRepository(orm).readOwner();
-  const definitions = await readProfileDefinitions(orm, profiles);
-  return new Map(
-    [...users].map(([employeeId, userId]) => [
-      employeeId,
-      profilesOf(
-        (userId && stored.get(userId)) || [],
-        userId !== null && userId === owner?.userId,
-        definitions,
-      ),
-    ]),
-  );
+  const [stored, owner, definitions] = await Promise.all([
+    permissionProfileRepository(orm).findProfiles(userIds),
+    instanceRepository(orm).readOwner(),
+    readProfileDefinitions(orm, profiles),
+  ]);
+  return liveProfilesOf(users, stored, owner?.userId ?? null, definitions);
 }

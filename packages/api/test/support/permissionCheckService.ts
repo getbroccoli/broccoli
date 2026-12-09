@@ -38,7 +38,6 @@ export function permissionCheckService(
   return createPermissionCheckService({
     orm,
     logger,
-    customFields,
     profiles,
     recordTypes,
     actingAs,

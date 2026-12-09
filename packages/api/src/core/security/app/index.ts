@@ -2,6 +2,7 @@ export { permissionCatalog, registrationsByObject } from "./permissionCatalog";
 export {
   catalogOperations,
   effectiveOperations,
+  liveProfilesOf,
   mergeProfileDefinitions,
   readGiveableProfiles,
   readListedProfileDefinitions,

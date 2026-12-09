@@ -1,10 +1,11 @@
 import type { Orm, Tx } from "@broccoli/sdk/db";
-import type {
-  Grant,
-  Operation,
-  PermissionProfile,
-  ProfileDefinition,
-  ProfileDefinitions,
+import {
+  type Grant,
+  type Operation,
+  type PermissionProfile,
+  type ProfileDefinition,
+  type ProfileDefinitions,
+  profilesOf,
 } from "@broccoli/sdk/security";
 
 import { permissionProfilesRepository, type StoredPermissionProfile } from "../db";
@@ -83,6 +84,28 @@ export async function readListedProfileDefinitions(
   return mergeProfileDefinitions(base, await permissionProfilesRepository(orm).list(), {
     includeDeactivatedCustom: true,
   });
+}
+
+/**
+ * Each employee's live profiles, by employee: the stored ones for one who joined, `EMPLOYEE` alone
+ * for one who has not, and `OWNER` for the owner.
+ */
+export function liveProfilesOf(
+  users: ReadonlyMap<string, string | null>,
+  stored: ReadonlyMap<string, readonly PermissionProfile[]>,
+  ownerUserId: string | null,
+  definitions: ProfileDefinitions,
+): Map<string, PermissionProfile[]> {
+  return new Map(
+    [...users].map(([employeeId, userId]) => [
+      employeeId,
+      profilesOf(
+        userId === null ? [] : (stored.get(userId) ?? []),
+        userId !== null && userId === ownerUserId,
+        definitions,
+      ),
+    ]),
+  );
 }
 
 /** The definitions a workspace gives from, with the keys an admin may give and a replace covers. */
