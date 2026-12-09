@@ -4,7 +4,7 @@ import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../../cache";
-import { operationDescription, operationLabel } from "../operationLabels";
+import { operationDeclaredBy, operationDescription, operationLabel } from "../operationLabels";
 import { operationEdited } from "../profileDraft";
 import { ResetToBuiltIn } from "../ResetToBuiltIn";
 
@@ -24,7 +24,9 @@ type Props = {
 /** One operation's panel: its Allowed checkbox and what it allows, with Edited and Reset to built-in when it differs from code. */
 export function AllowedPanel({ entry, profile, operations, disabled, onToggle, onReset }: Props) {
   const label = operationLabel(entry);
-  const description = operationDescription(entry);
+  const description = [operationDescription(entry), operationDeclaredBy(entry)]
+    .filter(Boolean)
+    .join(" ");
   const codeProfile = {
     builtIn: profile?.builtIn ?? false,
     codeOperations: profile?.codeOperations ?? [],

@@ -53,8 +53,9 @@ export const permissionsEn = {
   "settings.permissions.thisProfile": "this profile",
   "settings.permissions.allowedCheckbox": "{operation}: Allowed",
   "settings.permissions.allowed": "Allowed",
-  "settings.permissions.operationLabel.manageWorkspace": "Manage workspace",
-  "settings.permissions.operationLabel.managePermissions": "Manage permissions",
+  "settings.permissions.declaredBy": "Declared by {module} as {key}.",
+  "settings.permissions.operationLabel.manageWorkspace": "Workspace settings",
+  "settings.permissions.operationLabel.managePermissions": "Permissions",
   "settings.permissions.operationLabel.moduleOptions": "Module options",
   "settings.permissions.operationLabel.terms": "Terms and working weeks",
   "settings.permissions.operationLabel.resetWorkspace": "Reset the workspace",
@@ -62,7 +63,7 @@ export const permissionsEn = {
   "settings.permissions.operationDescription.manageWorkspace":
     "Company, email, locations, departments, invites, imports, Slack, AI and sandboxes.",
   "settings.permissions.operationDescription.managePermissions":
-    "Change profiles and give them to people.",
+    "Edit profiles and give them to people. Holders can give themselves anything, so this asks for confirmation.",
   "settings.permissions.operationDescription.moduleOptions":
     "Choose a module's settings, such as its key prefix.",
   "settings.permissions.operationDescription.terms":
