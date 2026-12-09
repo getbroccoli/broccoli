@@ -5,8 +5,14 @@ import type { Readable } from "node:stream";
 import type { Db } from "pg-boss";
 import { z } from "zod";
 
-import type { FailedReleaseReconciliation, RestoreDiagnosis, RestoreResult } from "../app";
-import { backupIdentity, type BackupIdentity, failedMigration, RELEASE_FAILURES } from "../domain";
+import type { ReleaseReconciliation, RestoreDiagnosis, RestoreResult } from "../app";
+import {
+  backupIdentity,
+  type BackupIdentity,
+  failedMigration,
+  RELEASE_FAILURES,
+  releaseRevert,
+} from "../domain";
 import { PG_RESTORE, PSQL } from "./postgresTools";
 import { recoveryBlockers } from "./recoveryBlockers";
 import { withVerifiedReleaseBackup } from "./releaseBackups";
@@ -24,7 +30,7 @@ type RestoreInstallation = {
 export async function restoreReleaseBackup(
   { env, dataDir, owner }: RestoreInstallation,
   identity: BackupIdentity,
-  reconciliation: FailedReleaseReconciliation,
+  reconciliation: ReleaseReconciliation,
 ): Promise<RestoreResult> {
   const variables = restoreVariables(backupIdentity.parse(identity), reconciliation);
   if (!env) return { outcome: "RESTORE_FAILED", diagnosis: { cause: "NO_DIRECT_CONNECTION" } };
@@ -42,6 +48,7 @@ export async function restoreReleaseBackup(
         { archive, bytes: backup.record.archiveBytes },
         env,
         { ...variables, writer_pid: String(pid) },
+        reconciliation.phase === "RELEASED" ? RECONCILE_REVERTED_RELEASE : RECONCILE_FAILED_RELEASE,
         owner.lost,
       ),
     owner.lost,
@@ -52,15 +59,9 @@ export async function restoreReleaseBackup(
     : { outcome: "RESTORE_FAILED", diagnosis: run.diagnosis };
 }
 
-function restoreVariables(identity: BackupIdentity, expected: FailedReleaseReconciliation) {
-  const reconciliation = z
-    .strictObject({
-      phase: z.enum(["RELEASE_ACTIVATED", "RELEASE_FAILED"]),
-      activationOrder: z.bigint().positive(),
-      failure: z.enum(RELEASE_FAILURES),
-      failedMigration: failedMigration.nullable(),
-    })
-    .parse(expected);
+function restoreVariables(identity: BackupIdentity, expected: ReleaseReconciliation) {
+  const reconciliation = releaseReconciliation.parse(expected);
+  const failure = reconciliation.phase === "RELEASED" ? null : reconciliation;
   return {
     release_id: identity.releaseId,
     approved_build_id: identity.approvedBuildId,
@@ -69,18 +70,32 @@ function restoreVariables(identity: BackupIdentity, expected: FailedReleaseRecon
     base_build_digest: identity.baseBuildDigest,
     phase: reconciliation.phase,
     activation_order: reconciliation.activationOrder.toString(),
-    failure: reconciliation.failure,
-    failed_migration: reconciliation.failedMigration
-      ? JSON.stringify(reconciliation.failedMigration)
-      : "",
+    failure: failure?.failure ?? "",
+    failed_migration: failure?.failedMigration ? JSON.stringify(failure.failedMigration) : "",
+    revert: reconciliation.phase === "RELEASED" ? JSON.stringify(reconciliation.revert) : "",
   };
 }
+
+const releaseReconciliation = z.union([
+  z.strictObject({
+    phase: z.enum(["RELEASE_ACTIVATED", "RELEASE_FAILED"]),
+    activationOrder: z.bigint().positive(),
+    failure: z.enum(RELEASE_FAILURES),
+    failedMigration: failedMigration.nullable(),
+  }),
+  z.strictObject({
+    phase: z.literal("RELEASED"),
+    activationOrder: z.bigint().positive(),
+    revert: releaseRevert.refine((revert) => revert.revertedAt !== null),
+  }),
+]);
 
 /** Pipes the archive's script between the fixed prefix and suffix into one psql transaction. */
 async function runRestore(
   { archive, bytes }: { archive: FileHandle; bytes: number },
   env: NodeJS.ProcessEnv,
   variables: Record<string, string>,
+  suffix: string,
   lost: AbortSignal,
 ): Promise<{ restored: boolean; diagnosis: RestoreDiagnosis }> {
   if (lost.aborted) return { restored: false, diagnosis: { writerLost: true } };
@@ -102,7 +117,7 @@ async function runRestore(
   script.stdout.pipe(psql.stdin, { end: false });
   const scripted = exitOf(script).then((status) => {
     // Without the suffix the guard row stays, so psql's commit at end of input fails.
-    if (status === 0 && !failed && !lost.aborted) psql.stdin.end(RECONCILE_FAILED_RELEASE);
+    if (status === 0 && !failed && !lost.aborted) psql.stdin.end(suffix);
     else fail();
     return status;
   });
@@ -193,6 +208,7 @@ create temporary table release_restore as select
   :'activation_order'::bigint as activation_order,
   :'failure'::text as failure,
   nullif(:'failed_migration', '')::jsonb as failed_migration,
+  nullif(:'revert', '')::jsonb as revert,
   :'writer_pid'::int as writer_pid;
 select pg_catalog.pg_advisory_xact_lock(4346447, 5391692);
 do $$
@@ -215,9 +231,16 @@ begin
     select 1 from public.module_builds
     where id = expected.approved_build_id and release_id = expected.release_id
       and phase = expected.phase and activation_order = expected.activation_order
-      and released_at is null
+      and (
+        (expected.phase = 'RELEASED' and released_at is not null
+          and expected.revert is not null
+          and revert is not null
+          and revert->>'requestedAt' = expected.revert->>'requestedAt'
+          and revert->>'evidence' = expected.revert->>'evidence')
+        or (expected.phase <> 'RELEASED' and released_at is null)
+      )
   ) then
-    raise exception 'The failed release changed before the restore' using errcode = '40001';
+    raise exception 'The release changed before the restore' using errcode = '40001';
   end if;
 end $$;
 do $$
@@ -251,6 +274,43 @@ begin
     and phase = 'RELEASE_REQUESTED' and activation_order is null and released_at is null;
   if not found then
     raise exception 'The backup does not hold the requested release' using errcode = 'P0002';
+  end if;
+  delete from pg_temp.restore_guard;
+  if not exists (
+    select 1 from pg_catalog.pg_locks
+    where pid = expected.writer_pid and locktype = 'advisory'
+      and database = (select oid from pg_catalog.pg_database where datname = pg_catalog.current_database())
+      and classid = 4346447 and objid = 4999510 and objsubid = 2
+      and mode = 'ExclusiveLock' and granted
+  ) then
+    raise exception 'The writer session lost the writer lock' using errcode = 'BR001';
+  end if;
+end $$;
+`;
+
+// The revert's release row and its undone effects: runs lose their authority and queued jobs never run.
+const RECONCILE_REVERTED_RELEASE = String.raw`
+do $$
+declare expected record;
+begin
+  select * into strict expected from pg_temp.release_restore;
+  update public.module_builds
+  set phase = 'RELEASE_REVERTED', revert = expected.revert
+  where id = expected.approved_build_id and release_id = expected.release_id
+    and build_digest = expected.build_digest
+    and base_released_build_id is not distinct from expected.base_released_build_id
+    and base_build_digest = expected.base_build_digest
+    and phase = 'RELEASE_REQUESTED' and activation_order is null and released_at is null;
+  if not found then
+    raise exception 'The backup does not hold the requested release' using errcode = 'P0002';
+  end if;
+  update public.sandbox_runs
+  set state = 'ENDED', end_reason = 'LIVE_REVERTED', ended_at = now(), credential_hash = null
+  where ended_at is null;
+  if pg_catalog.to_regclass('pgboss.job') is not null then
+    update pgboss.job
+    set state = 'cancelled', completed_on = now()
+    where state < 'completed';
   end if;
   delete from pg_temp.restore_guard;
   if not exists (

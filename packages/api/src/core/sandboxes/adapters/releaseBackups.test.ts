@@ -116,6 +116,54 @@ it("refuses a readable archive of the same size whose digest no longer matches",
   expect(await backups.read(identity)).toBeNull();
 });
 
+it("publishes the undo backup of a revert beside the release backup", async () => {
+  const dir = await dataDirectory();
+  const release = await createReleaseBackups(dir, archivePorts(original)).publish(identity);
+  const backups = createReleaseBackups(dir, archivePorts(replacement));
+  const expected = {
+    ...identity,
+    formatVersion: 1,
+    archiveBytes: replacement.length,
+    archiveDigest: `sha256:${createHash("sha256").update(replacement).digest("hex")}`,
+    revertRequestedAt,
+  };
+
+  expect(await backups.publishUndo(identity, revertRequestedAt)).toEqual(expected);
+  expect(await backups.readUndo(identity, revertRequestedAt)).toEqual(expected);
+  const folder = join(dir, "backups");
+  expect(await readFile(join(folder, `undo-${identity.releaseId}.dump`))).toEqual(replacement);
+  expect((await stat(join(folder, `undo-${identity.releaseId}.dump`))).mode & 0o777).toBe(0o600);
+  expect(await backups.read(identity)).toEqual(release);
+});
+
+it("reuses the undo backup when the same revert request runs again", async () => {
+  const dir = await dataDirectory();
+  const published = await createReleaseBackups(dir, archivePorts(original)).publishUndo(
+    identity,
+    revertRequestedAt,
+  );
+  const retry = createReleaseBackups(dir, archivePorts(replacement));
+
+  expect(await retry.publishUndo(identity, revertRequestedAt)).toEqual(published);
+  expect(await readFile(join(dir, "backups", `undo-${identity.releaseId}.dump`))).toEqual(original);
+});
+
+it("replaces the undo backup of an earlier revert request", async () => {
+  const dir = await dataDirectory();
+  await createReleaseBackups(dir, archivePorts(original)).publishUndo(identity, revertRequestedAt);
+  const later = "2026-01-05T00:00:00.000Z";
+  const backups = createReleaseBackups(dir, archivePorts(replacement));
+
+  const published = await backups.publishUndo(identity, later);
+
+  expect(published).toMatchObject({ archiveBytes: replacement.length, revertRequestedAt: later });
+  expect(await readFile(join(dir, "backups", `undo-${identity.releaseId}.dump`))).toEqual(
+    replacement,
+  );
+  expect(await backups.readUndo(identity, revertRequestedAt)).toBeNull();
+});
+
+const revertRequestedAt = "2026-01-04T00:00:00.000Z";
 const original = Buffer.from("backup A");
 const replacement = Buffer.from("backup B");
 const identity = {

@@ -18,11 +18,13 @@ export { packagedReleaseIdentity, RELEASE_IDENTITY } from "./releaseIdentity";
 export {
   backupIdentity,
   completedBackup,
+  completedUndo,
   sameBackupIdentity,
   type ReleaseBackupRow,
   releaseBackupRetention,
   type BackupIdentity,
   type CompletedBackup,
+  type CompletedUndo,
   type VerifiedReleaseBackup,
 } from "./releaseBackup";
 export {

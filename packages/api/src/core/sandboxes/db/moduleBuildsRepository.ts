@@ -30,6 +30,8 @@ interface TransactionalModuleBuildsRepository extends ModuleBuildsRepository {
   ): Promise<ModuleBuild | null>;
   /** Requires this transaction's release lock; replaces no pending request. */
   requestRevert(id: string, revert: ReleaseRevert): Promise<ModuleBuild | null>;
+  /** Requires this transaction's release lock; records the refusal on the still-pending revert only. */
+  refuseRevert(id: string, revert: ReleaseRevert): Promise<ModuleBuild | null>;
 }
 
 type ReleaseRequest = {
@@ -168,6 +170,23 @@ export function moduleBuildsRepository(db: Orm | Tx): TransactionalModuleBuildsR
         .returning();
       return row ?? null;
     },
+    async refuseRevert(id, revert) {
+      const [row] = await orm
+        .update(moduleBuilds)
+        .set({ revert })
+        .where(
+          and(
+            eq(moduleBuilds.id, id),
+            eq(moduleBuilds.phase, "RELEASED"),
+            isNotNull(moduleBuilds.revert),
+            sql`${moduleBuilds.revert}->>'requestedAt' = ${revert.requestedAt}`,
+            sql`${moduleBuilds.revert}->>'refusal' is null`,
+            sql`${moduleBuilds.revert}->>'revertedAt' is null`,
+          ),
+        )
+        .returning();
+      return row ?? null;
+    },
   };
 }
 
@@ -198,6 +217,7 @@ const backupColumns = {
   failure: moduleBuilds.failure,
   releasedAt: moduleBuilds.releasedAt,
   activationOrder: moduleBuilds.activationOrder,
+  revert: moduleBuilds.revert,
 };
 
 /** One snapshot of release state, including contradictory rows that must stop pruning. */

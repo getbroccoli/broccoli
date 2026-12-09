@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
+import type { FileHandle } from "node:fs/promises";
 import {
-  type FileHandle,
-  link,
   lstat,
+  link,
   mkdir,
   mkdtemp,
   open,
@@ -11,22 +10,26 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 
 import {
   backupIdentity,
   completedBackup,
+  completedUndo,
   sameBackupIdentity,
   type BackupIdentity,
   type CompletedBackup,
+  type CompletedUndo,
   type VerifiedReleaseBackup,
 } from "../domain";
 import {
-  openPrivateBackupFile,
+  archiveEvidence,
+  openVerifiedBackup,
   privateBackupFolder,
-  readBackupRecord,
+  readRecord,
   syncBackupFolder,
+  type ArchiveEvidence,
 } from "./releaseBackupFiles";
 
 export interface BackupTools {
@@ -38,8 +41,15 @@ export interface BackupTools {
 export interface ReleaseBackups {
   /** Existing validated publication for the same attempt, or one new immutable publication. */
   publish(identity: BackupIdentity): Promise<CompletedBackup>;
+  /** The current live database saved before this revert replaces it, or an existing verified one. */
+  publishUndo(identity: BackupIdentity, revertRequestedAt: string): Promise<CompletedUndo>;
   /** Consumers may recover ancestry by release ID even after the database has been replaced. */
   read(attempt: string | BackupIdentity, signal?: AbortSignal): Promise<CompletedBackup | null>;
+  readUndo(
+    attempt: BackupIdentity,
+    revertRequestedAt: string,
+    signal?: AbortSignal,
+  ): Promise<CompletedUndo | null>;
   reclaimStaging(): Promise<void>;
   /** Only the installation's writer calls this for an attempt cleared by release retention. */
   remove(releaseId: string, signal?: AbortSignal): Promise<void>;
@@ -48,54 +58,63 @@ export interface ReleaseBackups {
 /** Publishes a private archive then its completion record, under the installation's writer lock. */
 export function createReleaseBackups(dataDir: string, tools: BackupTools): ReleaseBackups {
   const folder = join(dataDir, "backups");
-  const path = (id: string, extension: "dump" | "json") => join(folder, `${id}.${extension}`);
   const backups: ReleaseBackups = {
     async publish(identity) {
       const { releaseId } = backupIdentity.parse(identity);
-      await mkdir(folder, { mode: 0o700, recursive: true });
-      if (!(await privateBackupFolder(folder))) throw new Error("Backup storage is not private");
-      await syncBackupFolder(dataDir);
-      await backups.reclaimStaging();
+      await prepareStorage();
       const existing = await backups.read(identity);
       if (existing) {
         await syncBackupFolder(folder);
         return existing;
       }
-      if (await exists(path(releaseId, "json")))
-        throw new Error("Completed backup could not be verified");
+      const files = backupFiles(folder, releaseId);
+      if (await exists(files.record)) throw new Error("Completed backup could not be verified");
       await tools.beforeDump?.();
       // An interrupted publication with no record is not a completed backup.
-      await removeFile(path(releaseId, "dump"));
-      const staging = await mkdtemp(join(folder, `.${releaseId}-`));
-      try {
-        const archive = join(staging, "archive");
-        const record = join(staging, "record");
-        await writeArchive(archive, tools);
-        const completed = completedBackup.parse({
+      await removeFile(files.dump);
+      return stageAndPublish(folder, releaseId, tools, files, (evidence) =>
+        completedBackup.parse({ ...identity, formatVersion: 1, ...evidence }),
+      );
+    },
+
+    async publishUndo(identity, revertRequestedAt) {
+      const { releaseId } = backupIdentity.parse(identity);
+      const requestedAt = z.iso.datetime().parse(revertRequestedAt);
+      await prepareStorage();
+      const existing = await backups.readUndo(identity, requestedAt);
+      if (existing) {
+        await syncBackupFolder(folder);
+        return existing;
+      }
+      const files = undoFiles(folder, releaseId);
+      // An unreadable record is not replaced behind the owner's back.
+      if (await exists(files.record)) await readRecord(files.record, completedUndo);
+      await tools.beforeDump?.();
+      await removeFile(files.dump);
+      await removeFile(files.record);
+      return stageAndPublish(folder, releaseId, tools, files, (evidence) =>
+        completedUndo.parse({
           ...identity,
           formatVersion: 1,
-          ...(await archiveEvidence(archive)),
-        });
-        await writeFile(record, JSON.stringify(completed) + "\n", {
-          mode: 0o600,
-          flag: "wx",
-          flush: true,
-        });
-        // A hard link publishes atomically without replacing a completed file.
-        await link(archive, path(releaseId, "dump"));
-        await syncBackupFolder(folder);
-        await link(record, path(releaseId, "json"));
-        await syncBackupFolder(folder);
-        return completed;
-      } finally {
-        await rm(staging, { recursive: true });
-      }
+          ...evidence,
+          revertRequestedAt: requestedAt,
+        }),
+      );
     },
 
     read(attempt, signal) {
       return withVerifiedReleaseBackup(dataDir, attempt, ({ record }) => record, signal).catch(
         () => null,
       );
+    },
+
+    async readUndo(attempt, revertRequestedAt, signal) {
+      const requestedAt = z.iso.datetime().safeParse(revertRequestedAt);
+      if (!requestedAt.success) return null;
+      const verified = await openUndo(dataDir, attempt, requestedAt.data, signal).catch(() => null);
+      if (!verified) return null;
+      await verified.archive.close();
+      return verified.record;
     },
 
     async reclaimStaging() {
@@ -112,14 +131,18 @@ export function createReleaseBackups(dataDir: string, tools: BackupTools): Relea
     async remove(releaseId, signal) {
       const id = z.uuid().parse(releaseId);
       if (!(await privateBackupFolder(folder))) throw new Error("Backup storage is not private");
-      signal?.throwIfAborted();
-      if (!(await removeFile(path(id, "json"))) && !(await exists(path(id, "dump")))) return;
-      await syncBackupFolder(folder);
-      signal?.throwIfAborted();
-      if (await removeFile(path(id, "dump"))) await syncBackupFolder(folder);
+      await removeStoredBackup(backupFiles(folder, id), signal);
+      await removeStoredBackup(undoFiles(folder, id), signal);
     },
   };
   return backups;
+
+  async function prepareStorage() {
+    await mkdir(folder, { mode: 0o700, recursive: true });
+    if (!(await privateBackupFolder(folder))) throw new Error("Backup storage is not private");
+    await syncBackupFolder(dataDir);
+    await backups.reclaimStaging();
+  }
 }
 
 /** Uses the same open archive whose bytes were verified against the original v1 record. */
@@ -130,7 +153,14 @@ export async function withVerifiedReleaseBackup<T>(
   signal?: AbortSignal,
 ): Promise<T | null> {
   signal?.throwIfAborted();
-  const verified = await openVerifiedReleaseBackup(join(dataDir, "backups"), attempt, signal);
+  const id = z.uuid().safeParse(typeof attempt === "string" ? attempt : attempt.releaseId);
+  if (!id.success) return null;
+  const verified = await openVerifiedBackup(
+    backupFiles(join(dataDir, "backups"), id.data),
+    completedBackup,
+    (record) => typeof attempt === "string" || sameBackupIdentity(record, attempt),
+    signal,
+  );
   if (!verified) return null;
   const { archive, ...backup } = verified;
   try {
@@ -140,37 +170,66 @@ export async function withVerifiedReleaseBackup<T>(
   }
 }
 
-async function openVerifiedReleaseBackup(
-  folder: string,
-  attempt: BackupIdentity | string,
+async function openUndo(
+  dataDir: string,
+  attempt: BackupIdentity,
+  revertRequestedAt: string,
   signal?: AbortSignal,
 ) {
-  const id = z.uuid().safeParse(typeof attempt === "string" ? attempt : attempt.releaseId);
+  const id = z.uuid().safeParse(attempt.releaseId);
   if (!id.success) return null;
-  let archive: FileHandle | undefined;
+  return openVerifiedBackup(
+    undoFiles(join(dataDir, "backups"), id.data),
+    completedUndo,
+    (record) =>
+      record.revertRequestedAt === revertRequestedAt && sameBackupIdentity(record, attempt),
+    signal,
+  );
+}
+
+function backupFiles(folder: string, id: string) {
+  return { dump: join(folder, `${id}.dump`), record: join(folder, `${id}.json`) };
+}
+
+function undoFiles(folder: string, id: string) {
+  return { dump: join(folder, `undo-${id}.dump`), record: join(folder, `undo-${id}.json`) };
+}
+
+async function stageAndPublish<T>(
+  folder: string,
+  releaseId: string,
+  tools: BackupTools,
+  files: { dump: string; record: string },
+  complete: (evidence: ArchiveEvidence) => T,
+): Promise<T> {
+  const staging = await mkdtemp(join(folder, `.${releaseId}-`));
   try {
-    if (!(await privateBackupFolder(folder))) return null;
-    const backup = await readRecord(join(folder, `${id.data}.json`));
-    if (
-      backup.record.releaseId !== id.data ||
-      (typeof attempt !== "string" && !sameBackupIdentity(backup.record, attempt))
-    ) {
-      return null;
-    }
-    archive = await openPrivateBackupFile(join(folder, `${id.data}.dump`));
-    const evidence = await readArchiveEvidence(archive, signal);
-    if (
-      evidence.archiveBytes !== backup.record.archiveBytes ||
-      evidence.archiveDigest !== backup.record.archiveDigest
-    ) {
-      await archive.close();
-      return null;
-    }
-    return { ...backup, archive };
-  } catch {
-    await archive?.close();
-    return null;
+    const archive = join(staging, "archive");
+    const record = join(staging, "record");
+    await writeArchive(archive, tools);
+    const completed = complete(await archiveEvidence(archive));
+    await writeFile(record, JSON.stringify(completed) + "\n", {
+      mode: 0o600,
+      flag: "wx",
+      flush: true,
+    });
+    // A hard link publishes atomically without replacing a completed file.
+    await link(archive, files.dump);
+    await syncBackupFolder(folder);
+    await link(record, files.record);
+    await syncBackupFolder(folder);
+    return completed;
+  } finally {
+    await rm(staging, { recursive: true });
   }
+}
+
+async function removeStoredBackup(files: { dump: string; record: string }, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  if (!(await removeFile(files.record)) && !(await exists(files.dump))) return;
+  await syncBackupFolder(dirname(files.record));
+  signal?.throwIfAborted();
+  if (await removeFile(files.dump)) await syncBackupFolder(dirname(files.record));
 }
 
 async function writeArchive(path: string, tools: BackupTools) {
@@ -182,42 +241,6 @@ async function writeArchive(path: string, tools: BackupTools) {
     await file.close();
   }
   await tools.verify(path);
-}
-
-async function readRecord(path: string) {
-  const file = await openPrivateBackupFile(path);
-  try {
-    const bytes = await readBackupRecord(file);
-    return {
-      record: completedBackup.parse(JSON.parse(bytes.toString("utf8"))),
-      recordDigest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
-    };
-  } finally {
-    await file.close();
-  }
-}
-
-async function archiveEvidence(path: string) {
-  const file = await openPrivateBackupFile(path);
-  try {
-    return await readArchiveEvidence(file);
-  } finally {
-    await file.close();
-  }
-}
-
-async function readArchiveEvidence(file: FileHandle, signal?: AbortSignal) {
-  const hash = createHash("sha256");
-  let archiveBytes = 0;
-  for await (const chunk of file.createReadStream({
-    autoClose: false,
-    signal,
-    start: 0,
-  }) as AsyncIterable<Buffer>) {
-    archiveBytes += chunk.length;
-    hash.update(chunk);
-  }
-  return { archiveBytes, archiveDigest: `sha256:${hash.digest("hex")}` };
 }
 
 async function exists(path: string) {

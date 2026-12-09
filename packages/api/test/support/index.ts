@@ -292,7 +292,7 @@ export {
   seedRequestedRelease,
   testLiveImage,
 } from "./sandboxBuildApproval";
-export { holdTableLock, liveState, pgDump, snapshot, tableExists } from "./liveDatabaseState";
+export { holdTableLock, liveState, PG_RESTORE, snapshot, tableExists } from "./liveDatabaseState";
 export {
   addFailedStartResidue,
   liveWithRequestedRelease,

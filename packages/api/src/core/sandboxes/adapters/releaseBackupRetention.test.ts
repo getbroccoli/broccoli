@@ -50,6 +50,27 @@ it.each([3n, null])(
   },
 );
 
+it("removes only the older confirmed pair and keeps a reverted release's backup and undo backup", async () => {
+  const reverted = {
+    ...released(6),
+    phase: "RELEASE_REVERTED" as const,
+    activationOrder: null,
+    releasedAt: null,
+    baseReleasedBuildId: released(5).id,
+    baseBuildDigest: released(5).buildDigest,
+  };
+  const rows = [...confirmed, reverted];
+  const { backup, folder, run } = await archives(rows);
+  await backup.publishUndo(identity(reverted), "2026-01-04T00:00:00.000Z");
+  const expected = await files(folder);
+  delete expected[released(2).releaseId + ".json"];
+  delete expected[released(2).releaseId + ".dump"];
+
+  await run(rows);
+
+  expect(await files(folder)).toEqual(expected);
+});
+
 it.each(["RELEASE_REQUESTED", "RELEASE_ACTIVATED"] as const)(
   "preserves every file while a release is %s",
   async (phase) => {

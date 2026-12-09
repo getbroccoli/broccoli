@@ -14,16 +14,18 @@ import {
   backupIdentity,
   type BackupIdentity,
   type CompletedBackup,
+  type CompletedUndo,
   type SandboxBuild,
 } from "../domain";
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
 import { releaseTargetRefusal } from "./buildReleaseReadback";
 import { stopOnRefusedBuild } from "./liveBuildStartup";
 import {
-  type FailedReleaseReconciliation,
   recoverFailedRelease,
+  type ReleaseReconciliation,
   type RestoreResult,
 } from "./recoverFailedRelease";
+import { revertPendingRelease } from "./revertRelease";
 
 type SupervisedBuild = { build: SandboxBuild; release?: JobAdmissionRelease };
 
@@ -37,9 +39,10 @@ type SupervisedBuildDependencies = {
       checkSpace: boolean;
     }): Promise<{ reason: "BACKUP_SPACE" | "RELEASE_UNAVAILABLE" } | null>;
     publish(identity: BackupIdentity): Promise<CompletedBackup>;
+    publishUndo(identity: BackupIdentity, revertRequestedAt: string): Promise<CompletedUndo>;
     restore(
       identity: BackupIdentity,
-      reconciliation: FailedReleaseReconciliation,
+      reconciliation: ReleaseReconciliation,
     ): Promise<RestoreResult>;
   };
   lost: AbortSignal;
@@ -64,6 +67,7 @@ export async function prepareSupervisedBuild({
 }: SupervisedBuildDependencies): Promise<SupervisedBuild> {
   const restore = backup.restore.bind(backup);
   await recoverFailedRelease({ transact, restore, logger });
+  await revertPendingRelease({ transact, image, backup, lost, logger });
   const { live, pending, previous, historyCutoff } = await readPendingRelease(
     transact,
     image,

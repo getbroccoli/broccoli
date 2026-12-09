@@ -2,11 +2,11 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sql, type Orm } from "@broccoli/sdk/db";
+import { sql, type Orm, type Transact } from "@broccoli/sdk/db";
 import { expect, onTestFinished } from "vitest";
 
 import { createReleaseBackups, stockReleaseBackup } from "../../src/core/sandboxes/adapters";
-import { prepareSupervisedBuild } from "../../src/core/sandboxes/app";
+import { createBuildApprovals, prepareSupervisedBuild } from "../../src/core/sandboxes/app";
 import {
   activateRequestedRelease,
   type JobAdmissionRelease,
@@ -18,6 +18,7 @@ import { transactor } from "../../src/core/db";
 import { createEventBus } from "../../src/core/events";
 import { acquireJobOwner } from "../../src/core/jobs";
 import { createLogger } from "../../src/core/logger";
+import { buildApprovalDependencies } from "./buildApproval";
 import { pgDump } from "./liveDatabaseState";
 import {
   confirmedBuild,
@@ -33,6 +34,9 @@ export const RESTORE_FAILED_MIGRATION = {
   migrations: ["0002_requests_unique"],
   sqlState: "23505",
 };
+
+/** When the fixture's owner requests a revert. */
+export const REVERT_REQUESTED_AT = new Date("2026-01-04T00:00:00Z");
 
 /** A confirmed build on live, or none for a first release, and a requested release of the next approval, with its real backup tools. */
 export async function liveWithRequestedRelease(
@@ -55,6 +59,10 @@ export async function liveWithRequestedRelease(
     baseReleasedBuildId: pending.baseReleasedBuildId,
     baseBuildDigest: pending.baseBuildDigest,
   };
+  const backups = createReleaseBackups(dataDir, {
+    dump: (archive) => pgDump(databaseUrl, archive.fd),
+    verify: () => Promise.resolve(),
+  });
   let current: Awaited<ReturnType<typeof acquireJobOwner>> | undefined;
   const owners: { close(): Promise<void> }[] = [];
   onTestFinished(() => Promise.all(owners.map((owner) => owner.close())).then(() => undefined));
@@ -68,10 +76,6 @@ export async function liveWithRequestedRelease(
     const owner = await nextOwner();
     const logger = createLogger("silent");
     const stock = stockReleaseBackup({ databaseUrl, dataDir, owner });
-    const published = createReleaseBackups(dataDir, {
-      dump: (archive) => pgDump(databaseUrl, archive.fd),
-      verify: () => Promise.resolve(),
-    });
     return prepareSupervisedBuild({
       transact: transactor(
         { transaction: owner.ormTransaction.bind(owner) },
@@ -82,7 +86,9 @@ export async function liveWithRequestedRelease(
       logger,
       backup: {
         refusal: () => Promise.resolve(null),
-        publish: (attempt) => published.publish(attempt),
+        publish: (attempt) => backups.publish(attempt),
+        publishUndo: (attempt, revertRequestedAt) =>
+          backups.publishUndo(attempt, revertRequestedAt),
         restore: (attempt, reconciliation) => stock.restore(attempt, reconciliation),
       },
       activate: (selection, backup) => activateRequestedRelease(owner, selection, backup),
@@ -93,7 +99,20 @@ export async function liveWithRequestedRelease(
     previousBuild: previous?.build ?? { ...testLiveImage, packages: [] },
     pending,
     dataDir,
+    backups,
     identity,
+    /** Live's build approvals, able to revert with this fixture's backups. */
+    approvals: (transact: Transact) =>
+      createBuildApprovals({
+        ...buildApprovalDependencies(orm, transact),
+        releaseIdentity: testLiveImage.releaseIdentity,
+        releaseCapability: {
+          transact,
+          refusal: () => Promise.resolve(null),
+          readBackup: (attempt) => backups.read(attempt),
+        },
+        clock: () => REVERT_REQUESTED_AT,
+      }),
     reconciliation: {
       phase: "RELEASE_FAILED" as const,
       activationOrder: genesis ? 1n : 2n,

@@ -9,6 +9,7 @@ import {
   type FailedMigration,
   RELEASE_FAILURES,
   type ReleaseFailure,
+  type ReleaseRevert,
 } from "../domain";
 import { LiveBuildStartupError } from "./liveBuildStartup";
 
@@ -30,6 +31,15 @@ export interface FailedReleaseReconciliation {
   failure: ReleaseFailure;
   failedMigration: FailedMigration | null;
 }
+
+/** What the released row says before its revert's restore, and the revert it records once put back. */
+export interface RevertedReleaseReconciliation {
+  phase: "RELEASED";
+  activationOrder: bigint;
+  revert: ReleaseRevert;
+}
+
+export type ReleaseReconciliation = FailedReleaseReconciliation | RevertedReleaseReconciliation;
 
 export type RestoreOutcome = "RESTORED" | Exclude<RecoveryRefusal, "RESTORE_UNCONFIRMED">;
 

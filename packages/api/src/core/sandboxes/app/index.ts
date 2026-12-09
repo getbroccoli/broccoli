@@ -28,8 +28,10 @@ export { retainReleaseBackups } from "./retainReleaseBackups";
 export { prepareSupervisedBuild } from "./prepareSupervisedBuild";
 export type {
   FailedReleaseReconciliation,
+  ReleaseReconciliation,
   RestoreDiagnosis,
   RestoreResult,
+  RevertedReleaseReconciliation,
 } from "./recoverFailedRelease";
 export { canStartReleaseAttempt } from "./buildReleaseReadback";
 export type { SandboxReviewService } from "./sandboxReviewService";

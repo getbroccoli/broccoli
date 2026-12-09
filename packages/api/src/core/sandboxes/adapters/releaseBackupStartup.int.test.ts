@@ -105,6 +105,8 @@ test.for([
         refusal: ({ checkSpace } = { checkSpace: true }) =>
           Promise.resolve(checkSpace && !hasSpace ? { reason: "BACKUP_SPACE" } : null),
         publish: (attempt) => backups.publish(attempt),
+        publishUndo: (attempt, revertRequestedAt) =>
+          backups.publishUndo(attempt, revertRequestedAt),
         restore: () => Promise.reject(new Error("No recovery expected")),
       },
       activate: (selection, backup) => activateRequestedRelease(owner, selection, backup),
