@@ -1,3 +1,4 @@
+import type { Logger } from "@broccoli/sdk";
 import type { RecordTypeRegistry } from "@broccoli/sdk/records";
 import { PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
 import type { Orm } from "@broccoli/sdk/db";
@@ -18,15 +19,16 @@ export function permissionCheckService(
   orm: Orm,
   {
     customFields = customFieldsService(orm, []),
+    logger = createLogger("silent"),
     profiles = PERMISSION_PROFILES,
     recordTypes = () => customFields.addTo({ employee: employeeRecordType(orm) }),
   }: {
     customFields?: CustomFields;
+    logger?: Logger;
     profiles?: ProfileDefinitions;
     recordTypes?: () => RecordTypeRegistry;
   } = {},
 ): PermissionCheckService {
-  const logger = createLogger("silent");
   const actingAs = createActingAsService({
     orm,
     directory: employeeDirectory(orm),

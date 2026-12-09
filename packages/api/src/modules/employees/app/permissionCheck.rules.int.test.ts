@@ -162,6 +162,73 @@ test("answers acting as a report holding a profile the person lacks with the fix
 });
 
 test.for([
+  "has not joined and holds an open invite with HR",
+  "holds a deactivated profile",
+] as const)(
+  "answers acting as someone two levels down who %s by the reach, not by their profiles",
+  async (carlHolds, { orm, seed }) => {
+    const owner = await seed.owner();
+    const { key } = await seed.permissionProfile({
+      label: "HR",
+      active: carlHolds !== "holds a deactivated profile",
+    });
+    const anaUser = await seed.user({ email: "ana@example.com" });
+    const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
+    const ben = await seed.employee({ firstName: "Ben" });
+    const carl = await seed.employee({
+      firstName: "Carl",
+      userId:
+        carlHolds === "holds a deactivated profile"
+          ? (await seed.user({ email: "carl@example.com", permissionProfiles: [key] })).id
+          : null,
+    });
+    await seed.manager(ben.id, ana.id);
+    await seed.manager(carl.id, ben.id);
+    if (carlHolds === "has not joined and holds an open invite with HR") {
+      await employeeInviteService(orm).send(
+        owner,
+        { employeeIds: [carl.id], profiles: [key] },
+        ORIGIN,
+      );
+    }
+
+    const check = await permissionCheckService(orm).checkPermission(ADMIN, {
+      personId: ana.id,
+      action: "act_as",
+      object: "employee",
+      subjectId: carl.id,
+    });
+
+    expect(check).toEqual({
+      allowed: false,
+      reason: "REFUSED_OUT_OF_REACH",
+      profile: null,
+      scopes: ["direct_reports"],
+      removedGrant: null,
+    });
+  },
+);
+
+test.for(["constructor", "__proto__", "toString"])(
+  "refuses the object %s as not allowed",
+  async (object, { orm, seed }) => {
+    const ana = await seed.employee({ firstName: "Ana" });
+
+    await expect(
+      permissionCheckService(orm).checkPermission(ADMIN, {
+        personId: ana.id,
+        action: "read",
+        object,
+        subjectId: ana.id,
+      }),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      fieldErrors: [{ field: "object", code: "not_allowed" }],
+    });
+  },
+);
+
+test.for([
   { case: "an unknown object", field: "object", input: { action: "read", object: "payslip" } },
   { case: "an unknown action", field: "action", input: { action: "approve", object: "employee" } },
   {

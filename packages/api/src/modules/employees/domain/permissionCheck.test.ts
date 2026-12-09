@@ -238,18 +238,59 @@ it("counts any View grant as naming an ordinary field", () => {
   expect(explanation).toMatchObject({ reason: "ALLOWED_BY_GRANT", profile: "EMPLOYEE" });
 });
 
-it("counts an Edit grant without a field list as naming any ordinary field", () => {
+it("does not count an Edit grant without a field list as naming a field", () => {
+  const explanation = explainPermission({
+    ...QUESTION,
+    action: "update",
+    field: "departmentId",
+    heldGrants: grantsOf("custom.hr", [editGrant("self")]),
+    reachingScopes: ["direct_reports", "all_reports", "all"],
+  });
+
+  expect(explanation.reason).toBe("REFUSED_NO_GRANT");
+});
+
+it("explains an Edit by the grant naming the field, not by one without a field list", () => {
   const explanation = explainPermission({
     ...QUESTION,
     allowed: true,
     action: "update",
-    field: "departmentId",
-    heldGrants: grantsOf("custom.hr", [
-      { key: "custom.edit", object: "employee", actions: ["update"], scope: "all" },
-    ]),
+    field: "jobTitle",
+    heldGrants: [
+      ...grantsOf("custom.hr", [editGrant("all")]),
+      ...grantsOf("EMPLOYEE", EMPLOYEE_GRANTS),
+    ],
+    reachingScopes: ["all_reports", "all"],
   });
 
-  expect(explanation).toMatchObject({ reason: "ALLOWED_BY_GRANT", profile: "custom.hr" });
+  expect(explanation).toMatchObject({ profile: "EMPLOYEE", scopes: ["all_reports"] });
+});
+
+it.for([
+  ["self", "managerId"],
+  ["managers", "email"],
+] as const)("does not count a %s grant on every field as naming %s", ([scope, field]) => {
+  const explanation = explainPermission({
+    ...QUESTION,
+    action: "update",
+    field,
+    heldGrants: grantsOf("custom.hr", [{ ...editGrant(scope), fields: "*" }]),
+    reachingScopes: ["direct_reports", "all_reports", "all"],
+  });
+
+  expect(explanation.reason).toBe("REFUSED_NO_GRANT");
+});
+
+it("counts a grant on every field reaching everyone as naming managerId", () => {
+  const explanation = explainPermission({
+    ...QUESTION,
+    allowed: true,
+    action: "update",
+    field: "managerId",
+    heldGrants: grantsOf("custom.hr", [{ ...editGrant("all"), fields: "*" }]),
+  });
+
+  expect(explanation).toMatchObject({ profile: "custom.hr", scopes: ["all"] });
 });
 
 it("does not count an Edit grant whose field list leaves the field out", () => {
@@ -298,6 +339,10 @@ it("explains a verdict refused despite a reaching grant as no grant", () => {
 
 function grantsOf(profile: string, grants: readonly Grant[]): ProfileGrantOf[] {
   return grants.map((grant) => ({ profile, grant }));
+}
+
+function editGrant(scope: Grant["scope"]): Grant {
+  return { key: `custom.edit.${scope}`, object: "employee", actions: ["update"], scope };
 }
 
 function deleteGrant(scope: Grant["scope"]): Grant {
