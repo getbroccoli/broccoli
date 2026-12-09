@@ -63,6 +63,10 @@ Create a custom profile "HR" in Settings first, as [Permissions](permissions.md)
 - [ ] As Ana, who holds the field-limited HR from [Permissions](permissions.md) "Fields", Carl's Job title, Location and the National Insurance number in Custom fields are editable, while Department, Start date and Work email are read-only.
 - [ ] Ana still edits Carl's first and last name through Employee's built-in grant on everyone below her, even though HR names no name field: expected while Employee's All reports grant stays as code.
 - [ ] The owner's own Permissions cannot be edited.
+- [ ] As the owner, Ana's Access section shows "Test Ana's permissions" under Permissions, which opens Settings → Permissions → Test permissions with Ana picked.
+- [ ] On the owner's own panel the link shows too, as "Test <owner's first name>'s permissions", though Permissions cannot be edited.
+- [ ] As the owner, Ben, who hasn't joined, shows the Access section with only "Test Ben's permissions", with no Permissions field.
+- [ ] As Ana, the link is absent, on every panel.
 - [ ] At phone width the menu fits on screen and the edit bar wraps.
 
 ## Leaving with unsaved changes
