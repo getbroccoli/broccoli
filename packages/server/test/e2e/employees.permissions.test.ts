@@ -1,4 +1,4 @@
-import { expect, TEST_OWNER, test } from "#test/support";
+import { expect, TEST_OWNER, test, type TestEnv } from "#test/support";
 
 test("sets a joined employee's permission profiles through the API with its history line", async ({
   env,
@@ -257,5 +257,70 @@ test("refuses an employee updating a coworker's job title through GraphQL", asyn
         extensions: { code: "FORBIDDEN" },
       },
     ],
+  });
+});
+
+const PERMISSION_TEST = `query Employee($id: ID!) {
+  employee(id: $id) { id permissionTest { profiles joined reach { scope people } } }
+}`;
+
+async function seedAnaWithHr(env: TestEnv) {
+  const { key } = await env.seed.permissionProfile({ label: "HR" });
+  const credentials = { email: "ana@example.com", password: TEST_OWNER.password };
+  const user = await env.seed.user({ ...credentials, permissionProfiles: [key] });
+  const ana = await env.seed.employee({ firstName: "Ana", userId: user.id });
+  return { ana, key, credentials };
+}
+
+test("returns a person's permission test to an admin", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const { ana, key } = await seedAnaWithHr(env);
+  const ben = await env.seed.employee({ firstName: "Ben" });
+  await env.seed.manager(ben.id, ana.id);
+
+  const response = await browser.graphql(PERMISSION_TEST, { id: ana.id });
+
+  expect(await response.json()).toEqual({
+    data: {
+      employee: {
+        id: ana.id,
+        permissionTest: {
+          profiles: ["EMPLOYEE", key],
+          joined: true,
+          reach: [
+            { scope: "self", people: 1 },
+            { scope: "direct_reports", people: 1 },
+            { scope: "all_reports", people: 1 },
+            { scope: "managers", people: 0 },
+            { scope: "all", people: 2 },
+          ],
+        },
+      },
+    },
+  });
+});
+
+test("returns no permission test to a caller without Manage permissions", async ({ env }) => {
+  await env.seed.owner();
+  const { ana, credentials } = await seedAnaWithHr(env);
+  const { browser } = await env.signIn(credentials);
+
+  const response = await browser.graphql(PERMISSION_TEST, { id: ana.id });
+
+  expect(await response.json()).toEqual({
+    data: { employee: { id: ana.id, permissionTest: null } },
+  });
+});
+
+test("returns no permission test while an admin acts as someone", async ({ env }) => {
+  const { browser } = await env.signInAsOwner();
+  const { ana } = await seedAnaWithHr(env);
+  const acting = await browser.post("/api/auth/act-as", { employeeId: ana.id });
+  expect(acting.status).toBe(200);
+
+  const response = await browser.graphql(PERMISSION_TEST, { id: ana.id });
+
+  expect(await response.json()).toEqual({
+    data: { employee: { id: ana.id, permissionTest: null } },
   });
 });

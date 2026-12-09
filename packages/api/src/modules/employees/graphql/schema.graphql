@@ -33,10 +33,28 @@ type Employee implements AnyRecord {
   permissionProfiles: [String!]
   "The newest history line that gave this profile to the person, naming who gave it and when; null without `MANAGE_PERMISSIONS`, while acting as someone, or when no line gave it."
   permissionProfileGiven(profile: ID!): RecordChange
+  "What a person can do, for Settings → Permissions → Test permissions. Null without Manage permissions or while acting as someone."
+  permissionTest: EmployeePermissionTest
   "Whether this person can sign in, and their invite; null for callers who may not manage invites."
   signInStatus: SignInStatus
   "The person's terms, earlier, today and planned, and their working week from today on; null for callers who may not read their working week. Admins, the person and their managers may."
   employmentTerms: EmployeeEmploymentTerms
+}
+
+"What a person can do, for Settings → Permissions → Test permissions. Null without Manage permissions or while acting as someone."
+type EmployeePermissionTest {
+  "Their loaded profiles, EMPLOYEE first, OWNER for the owner; for one who hasn't joined, EMPLOYEE and the profiles their open invite gives."
+  profiles: [String!]!
+  "False when nobody signs in as them yet; profiles are then what they get on joining."
+  joined: Boolean!
+  "How many people each scope reaches from them, one entry per scope the grid shows."
+  reach: [PermissionScopeReach!]!
+}
+
+type PermissionScopeReach {
+  "self, direct_reports, all_reports, managers or all."
+  scope: String!
+  people: Int!
 }
 
 "Whether a person can sign in."
