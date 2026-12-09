@@ -25,6 +25,7 @@ import type {
   EmploymentTerms,
   LocationService,
   LocationWithPeopleCount,
+  PermissionTest,
   TermsOverview,
   TermsService,
 } from "../app";
@@ -40,6 +41,8 @@ export interface EmployeeLoaders {
   permissionProfiles: DataLoader<string, PermissionProfile[] | null>;
   /** The newest history line that gave a profile to an employee, or null without one. */
   profileGiven: DataLoader<ProfileGivenKey, HistoryLine | null, string>;
+  /** What a person's profiles let them reach, or null for a caller who may not test permissions. */
+  permissionTest: DataLoader<string, PermissionTest | null>;
   /** Whether a person can sign in, and their invite. */
   signInStatus: DataLoader<string, SignInStatus | null>;
   /** Whether the caller may act as an employee now. */
@@ -106,6 +109,7 @@ export function employeeLoaders(
     }),
     permissionProfiles: permissionProfilesLoader(services, context.getActor()),
     profileGiven: profileGivenLoader(services, context.getActor()),
+    permissionTest: permissionTestLoader(services, context.getActor()),
     signInStatus: new DataLoader<string, SignInStatus | null>(async (employeeIds) => {
       const statuses = await invites.readStatuses(context.getActor(), employeeIds);
       return employeeIds.map((id) => statuses.get(id) ?? null);
@@ -162,6 +166,17 @@ function permissionProfilesLoader(
   return new DataLoader(async (employeeIds) => {
     const profiles = await services.readPermissionProfiles(ctx, employeeIds);
     return employeeIds.map((id) => profiles.get(id) ?? null);
+  });
+}
+
+/** `permissionTest`: every listed person's permission test in one read. */
+function permissionTestLoader(
+  services: EmployeePermissionService,
+  ctx: SecurityContext,
+): DataLoader<string, PermissionTest | null> {
+  return new DataLoader(async (employeeIds) => {
+    const tests = await services.readPermissionTest(ctx, employeeIds);
+    return employeeIds.map((id) => tests.get(id) ?? null);
   });
 }
 

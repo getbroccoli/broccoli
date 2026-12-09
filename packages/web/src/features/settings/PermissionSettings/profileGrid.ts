@@ -71,11 +71,14 @@ export function rowOffersFields(ticks: Ticks, scope: Scope): boolean {
   );
 }
 
-/** Whether another row already covers this cell in the same column: `all` covers every other row, `all_reports` covers `direct_reports`; a row never covers itself, and a covering cell must itself be ticked and reach every field this one does. */
+/** The rows that may cover this one in the same column: Everyone covers every other row and All reports covers Direct reports; a row never covers itself. */
+export function coveringScopes(row: Scope): readonly Scope[] {
+  return row === "all" ? [] : row === "direct_reports" ? ["all_reports", "all"] : ["all"];
+}
+
+/** Whether another row already covers this cell in the same column, reaching every field this one does; a row never covers itself. */
 export function isCovered(ticks: Ticks, row: Scope, column: RecordAction): boolean {
-  const covering: readonly Scope[] =
-    row === "all" ? [] : row === "direct_reports" ? ["all_reports", "all"] : ["all"];
-  return covering.some(
+  return coveringScopes(row).some(
     (scope) =>
       (ticks[scope] ?? []).includes(column) && reachesEveryField(ticks, scope, row, column),
   );

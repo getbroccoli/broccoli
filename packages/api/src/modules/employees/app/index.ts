@@ -5,6 +5,7 @@ export {
 export {
   createEmployeePermissionService,
   type EmployeePermissionService,
+  type PermissionTest,
 } from "./employeePermissionService";
 export {
   createEmployeeReadService,

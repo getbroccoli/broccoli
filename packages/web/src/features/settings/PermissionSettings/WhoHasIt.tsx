@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { useRouteContext } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
@@ -190,6 +190,13 @@ export function WhoHasIt({ profile }: Props) {
                     </p>
                   )}
                 </div>
+                <Link
+                  to="/settings/permissions"
+                  search={{ tab: "test", person: person.id }}
+                  className="shrink-0 text-sm underline decoration-border underline-offset-3"
+                >
+                  {t("settings.permissions.who.test")}
+                </Link>
                 <Button
                   type="button"
                   variant="ghost"
