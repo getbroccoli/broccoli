@@ -90,10 +90,14 @@ export interface PermissionProfileService {
       operations?: unknown;
     },
   ): Promise<EditableProfile>;
-  /** Needs MANAGE_PERMISSIONS and the caller's own identity. Switches Admin or a custom profile on or off; Employee, Owner and module profiles stay on. */
+  /**
+   * Needs MANAGE_PERMISSIONS and the caller's own identity. Switches Admin or a custom profile on
+   * or off when it still has the version the caller loaded; refuses a stale switch with CONFLICT.
+   * Employee, Owner and module profiles stay on.
+   */
   setProfileActive(
     ctx: SecurityContext,
-    input: { key: string; active: boolean },
+    input: { key: string; active: boolean; updatedAt: string },
   ): Promise<EditableProfile>;
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Copies any listed profile's record grants into a fresh custom one with no holders. */
   duplicateProfile(ctx: SecurityContext, input: { key: string }): Promise<EditableProfile>;
@@ -227,11 +231,11 @@ export function createPermissionProfileService({
       });
     },
 
-    async setProfileActive(ctx, { key, active }) {
+    async setProfileActive(ctx, { key, active, updatedAt }) {
       ctx.require("MANAGE_PERMISSIONS");
       ctx.requireOwnIdentity();
       return logProfileChange(logger, "setActive", key, () =>
-        switchProfileActive(ctx, { transact, definitions }, key, active),
+        switchProfileActive(ctx, { transact, definitions }, key, active, updatedAt),
       );
     },
 

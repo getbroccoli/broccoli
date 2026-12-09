@@ -59,6 +59,7 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
             profile: await service.setProfileActive(context.getActor(), {
               key: input.key,
               active: input.active,
+              updatedAt: input.updatedAt,
             }),
           }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],

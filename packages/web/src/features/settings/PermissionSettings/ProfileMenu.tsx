@@ -54,7 +54,11 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
 
   const switchActive = async () => {
     try {
-      await setActive({ variables: { input: { key: profile.key, active: !profile.active } } });
+      await setActive({
+        variables: {
+          input: { key: profile.key, active: !profile.active, updatedAt: profile.updatedAt },
+        },
+      });
       toast(
         t(profile.active ? "settings.permissions.deactivated" : "settings.permissions.activated", {
           name: profile.label,

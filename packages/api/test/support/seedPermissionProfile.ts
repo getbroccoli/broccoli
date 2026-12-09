@@ -31,7 +31,7 @@ export async function seedPermissionProfile(
     operations = [],
     active = true,
   }: ProfileOptions = {},
-): Promise<{ key: string }> {
+): Promise<{ key: string; updatedAt: string }> {
   const key = `custom.${randomUUID()}`;
   const now = new Date();
   await orm.insert(permissionProfiles).values({
@@ -45,7 +45,7 @@ export async function seedPermissionProfile(
     createdAt: now,
     updatedAt: now,
   });
-  return { key };
+  return { key, updatedAt: now.toISOString() };
 }
 
 /** A stored row of a built-in profile, as a save or deactivation leaves it. */

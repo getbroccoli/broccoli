@@ -122,7 +122,11 @@ test("refuses a manager a field outside Employee's narrowed copy", async ({ orm,
 test("refuses an admin an Admin-only change once Admin is deactivated", async ({ orm, seed }) => {
   const ana = await seed.employee({ firstName: "Ana" });
   const coworker = await seed.employee({ firstName: "Dan" });
-  await permissionProfileService(orm).setProfileActive(ADMIN, { key: "ADMIN", active: false });
+  await permissionProfileService(orm).setProfileActive(ADMIN, {
+    key: "ADMIN",
+    active: false,
+    updatedAt: "1970-01-01T00:00:00.000Z",
+  });
   const definitions = await readProfileDefinitions(orm, PERMISSION_PROFILES);
   const ctx = signedIn(orm, { employeeId: ana.id, profiles: ["EMPLOYEE", "ADMIN"], definitions });
 
@@ -133,7 +137,11 @@ test("refuses an admin an Admin-only change once Admin is deactivated", async ({
 
 test("an admin keeps Employee's own changes once Admin is deactivated", async ({ orm, seed }) => {
   const ana = await seed.employee({ firstName: "Ana" });
-  await permissionProfileService(orm).setProfileActive(ADMIN, { key: "ADMIN", active: false });
+  await permissionProfileService(orm).setProfileActive(ADMIN, {
+    key: "ADMIN",
+    active: false,
+    updatedAt: "1970-01-01T00:00:00.000Z",
+  });
   const definitions = await readProfileDefinitions(orm, PERMISSION_PROFILES);
   const ctx = signedIn(orm, { employeeId: ana.id, profiles: ["EMPLOYEE", "ADMIN"], definitions });
   const employees = employeeServices(orm);
@@ -147,8 +155,12 @@ test("activating Admin gives an admin's Admin-only change back", async ({ orm, s
   const ana = await seed.employee({ firstName: "Ana" });
   const coworker = await seed.employee({ firstName: "Dan" });
   const service = permissionProfileService(orm);
-  await service.setProfileActive(ADMIN, { key: "ADMIN", active: false });
-  await service.setProfileActive(ADMIN, { key: "ADMIN", active: true });
+  const { updatedAt } = await service.setProfileActive(ADMIN, {
+    key: "ADMIN",
+    active: false,
+    updatedAt: "1970-01-01T00:00:00.000Z",
+  });
+  await service.setProfileActive(ADMIN, { key: "ADMIN", active: true, updatedAt });
   const definitions = await readProfileDefinitions(orm, PERMISSION_PROFILES);
   const ctx = signedIn(orm, { employeeId: ana.id, profiles: ["EMPLOYEE", "ADMIN"], definitions });
   const employees = employeeServices(orm);

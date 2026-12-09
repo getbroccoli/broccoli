@@ -78,8 +78,15 @@ export interface PermissionProfilesRepository {
     expectedUpdatedAt: Date,
     changes: PermissionProfileChanges,
   ): Promise<StoredPermissionProfile | null>;
-  /** Switches a stored profile on or off, with a new version; null when no profile has the key. */
-  setActive(key: string, active: boolean): Promise<StoredPermissionProfile | null>;
+  /**
+   * Switches a stored profile on or off when the row still has `expectedUpdatedAt`, with a new
+   * version; null otherwise.
+   */
+  setActive(
+    key: string,
+    active: boolean,
+    expectedUpdatedAt: Date,
+  ): Promise<StoredPermissionProfile | null>;
   delete(key: string): Promise<void>;
   /** Deletes every stored profile, a workspace reset giving the build's profiles back. */
   deleteAll(): Promise<void>;
@@ -180,12 +187,7 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       expectedUpdatedAt,
       { label, description, removed = [], added, operationsAdded = [], operationsRemoved = [] },
     ) {
-      // A save can land in the same millisecond it loaded in; the next one still has to see a new
-      // version, so a version never repeats.
-      const updatedAt =
-        Date.now() > expectedUpdatedAt.getTime()
-          ? new Date()
-          : new Date(expectedUpdatedAt.getTime() + 1);
+      const updatedAt = nextVersion(expectedUpdatedAt);
       try {
         const [row] = await orm()
           .update(permissionProfiles)
@@ -211,15 +213,13 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       }
     },
 
-    async setActive(key, active) {
+    async setActive(key, active, expectedUpdatedAt) {
       const [row] = await orm()
         .update(permissionProfiles)
-        .set({
-          active,
-          // The switch is a new version even when it lands in the same millisecond it loaded in.
-          updatedAt: sql`greatest(${permissionProfiles.updatedAt} + interval '1 millisecond', now())`,
-        })
-        .where(eq(permissionProfiles.key, key))
+        .set({ active, updatedAt: nextVersion(expectedUpdatedAt) })
+        .where(
+          and(eq(permissionProfiles.key, key), eq(permissionProfiles.updatedAt, expectedUpdatedAt)),
+        )
         .returning();
       return row ?? null;
     },
@@ -232,6 +232,16 @@ export function permissionProfilesRepository(db: Orm | Tx): PermissionProfilesRe
       await orm().delete(permissionProfiles);
     },
   };
+}
+
+/**
+ * The version a write gives the row: never the one it compares against, also when it lands in the
+ * same millisecond it loaded in, so a version never repeats.
+ */
+function nextVersion(expectedUpdatedAt: Date): Date {
+  return Date.now() > expectedUpdatedAt.getTime()
+    ? new Date()
+    : new Date(expectedUpdatedAt.getTime() + 1);
 }
 
 /** Refuses a label another profile holds, also when that profile took it since the caller looked. */

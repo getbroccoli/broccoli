@@ -12,7 +12,7 @@ test("counts people for every built-in, module and custom profile", async ({ orm
   await seed.owner();
   const hr = await seed.permissionProfile();
   const inactive = await seed.permissionProfile({ label: "Former HR" });
-  await permissionProfileService(orm).setProfileActive(ADMIN, { key: inactive.key, active: false });
+  await permissionProfileService(orm).setProfileActive(ADMIN, { ...inactive, active: false });
   const ana = await seed.user({
     email: "ana@example.com",
     permissionProfiles: ["ADMIN", "example.DISPATCHER", hr.key, inactive.key],
