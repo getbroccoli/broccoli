@@ -2,6 +2,7 @@ export {
   HISTORY_SORT_VALUES,
   type HistoryFieldFilter,
   type NewestListAdditionQuery,
+  type RecordTypeChanges,
   recordHistoryRepository,
   type RecordHistoryRepository,
 } from "./recordHistoryRepository";

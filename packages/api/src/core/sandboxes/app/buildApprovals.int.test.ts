@@ -141,7 +141,11 @@ sandboxTest.for(["run ends", "sandbox is deleted"])(
     const now = new Date("2026-12-07T10:00:00Z");
     const approvals = createBuildApprovals({
       ...deps,
-      releaseCapability: { transact: deps.transact, refusal: () => Promise.resolve(null) },
+      releaseCapability: {
+        transact: deps.transact,
+        refusal: () => Promise.resolve(null),
+        readBackup: () => Promise.resolve(null),
+      },
       clock: () => now,
     });
 
@@ -175,6 +179,7 @@ test("requires the owner's own session before looking up a release or checking c
     releaseCapability: {
       transact,
       refusal: () => Promise.reject(new Error("Unexpected preflight")),
+      readBackup: () => Promise.resolve(null),
     },
   });
   const input = { approvedBuildId: "invalid" };

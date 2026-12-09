@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql, type Orm } from "@broccoli/sdk/db";
+import { sql, type Orm, type Transact } from "@broccoli/sdk/db";
 import pg from "pg";
 import { onTestFinished, vi } from "vitest";
 
@@ -7,12 +7,15 @@ import {
   acquireJobOwner,
   demoSandbox,
   expect,
+  EXAMPLE_RECORD,
   OWNER,
+  recordHistory,
   seedReleaseAttempt,
   test,
 } from "#test/support";
 import { buildDigest } from "../domain";
 import { moduleBuilds } from "./moduleBuildsTable";
+import { moduleBuildsRepository } from "./moduleBuildsRepository";
 import { activateRequestedRelease } from "./releaseActivation";
 
 const image = { release: "2.0", releaseIdentity: "sha256:" + "3".repeat(64) };
@@ -44,6 +47,30 @@ test.for([null, 2n ** 53n])(
     ]);
   },
 );
+
+test("stores the history cutoff read before the backup", async ({ databaseUrl, orm, transact }) => {
+  await appendHistory(transact);
+  const historyCutoff = await recordHistory.readWatermark(orm);
+  const { selection, backup } = await requestRelease(orm, null);
+  const writer = await openWriter(databaseUrl);
+
+  await activateRequestedRelease(writer, { ...selection, historyCutoff }, backup);
+
+  expect(
+    await moduleBuildsRepository(orm).findApproval(selection.request.approvedBuildId),
+  ).toMatchObject({ phase: "RELEASE_ACTIVATED", historyCutoff });
+});
+
+test("refuses activation when history was recorded during backup", async ({
+  databaseUrl,
+  orm,
+  transact,
+}) => {
+  const saved = await requestRelease(orm, null);
+  await appendHistory(transact);
+
+  await expectRefusal({ databaseUrl, orm }, saved, "Release request changed during backup");
+});
 
 test.for(["attempt", "base"] as const)(
   "refuses a completed backup from another %s",
@@ -230,7 +257,7 @@ async function requestRelease(orm: Orm, order: bigint | null) {
     phase: "RELEASE_REQUESTED",
   });
   return {
-    selection: { request, previous: previous?.receipt ?? null, image },
+    selection: { request, previous: previous?.receipt ?? null, image, historyCutoff: 0n },
     backup: {
       ...request,
       formatVersion: 1 as const,
@@ -251,6 +278,17 @@ async function previousRelease(orm: Orm, order: bigint) {
     receipt: { ...previous, releasedAtUtc: rows[0]!.released },
     packages: rows[0]!.packages,
   };
+}
+
+function appendHistory(transact: Transact) {
+  return transact((tx) =>
+    recordHistory.append(OWNER, tx, {
+      recordType: "example",
+      operation: "CREATED",
+      cause: { kind: "EDITED_DIRECTLY" },
+      records: [EXAMPLE_RECORD],
+    }),
+  );
 }
 
 async function openWriter(databaseUrl: string) {

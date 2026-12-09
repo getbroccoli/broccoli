@@ -13,6 +13,7 @@ import { type JobOwner, type ModuleJobs } from "./jobs";
 import type { Readiness } from "./readiness";
 import {
   activateRequestedRelease,
+  type BackupIdentity,
   buildManifestInstalled,
   type JobAdmissionRelease,
   type LiveSandboxReviewContext,
@@ -65,7 +66,11 @@ export async function prepareSupervisedRelease(
   const backup = stockReleaseBackup({ ...options, owner });
   const database = { transaction: owner.ormTransaction.bind(owner) };
   const transact = transactor(database, options.eventBus, options.beforeCommit);
-  const capability = { refusal: async () => (await backup.refusal())?.message ?? null, transact };
+  const capability = {
+    refusal: async () => (await backup.refusal())?.message ?? null,
+    readBackup: (identity: BackupIdentity) => backup.read(identity),
+    transact,
+  };
   if (!(await buildManifestInstalled(database))) return { capability };
   const startup = await prepareSupervisedBuild({
     transact,

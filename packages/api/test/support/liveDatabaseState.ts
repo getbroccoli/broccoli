@@ -3,6 +3,8 @@ import pg from "pg";
 import { onTestFinished } from "vitest";
 import { sql, type Orm } from "@broccoli/sdk/db";
 
+export { PG_RESTORE } from "../../src/core/sandboxes/adapters";
+
 import { moduleBuildsRepository } from "../../src/core/sandboxes/db";
 
 /** Every schema, relation, extension, sequence and table checksum, except the release ledger and temporary schemas. */

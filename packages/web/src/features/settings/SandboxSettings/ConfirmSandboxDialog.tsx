@@ -19,6 +19,8 @@ type Props = {
   description: string;
   confirmLabel: string;
   destructive?: boolean;
+  /** Blocks the confirm action, such as until the owner acknowledges the change. */
+  confirmDisabled?: boolean;
   pending: boolean;
   /** Why the last change failed; shown here once this confirmation failed. */
   error?: string;
@@ -36,6 +38,7 @@ export function ConfirmSandboxDialog({
   description,
   confirmLabel,
   destructive,
+  confirmDisabled,
   pending,
   error,
   children,
@@ -71,7 +74,7 @@ export function ConfirmSandboxDialog({
           <AlertDialogCancel disabled={pending}>{t("sandboxes.confirm.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             focusableWhenDisabled
             onClick={() =>
               void onConfirm().then((done) => (done ? change(false) : setFailed(true)))

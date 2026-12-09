@@ -27,6 +27,7 @@ const activationSelection = z.strictObject({
   request: backupIdentity,
   previous: predecessor.nullable(),
   image,
+  historyCutoff: z.bigint(),
 });
 
 export type ReleaseActivationSelection = z.infer<typeof activationSelection>;
@@ -82,6 +83,7 @@ export async function activateRequestedRelease(
       activationOrder.toString(),
       JSON.stringify(requested.build),
       highest ? JSON.stringify(highest.build) : null,
+      selected.historyCutoff.toString(),
     ]);
     const result = activationResult.safeParse(updated.rows[0]);
     if (updated.rows.length !== 1 || !result.success || !sameRelease(result.data, expected)) {
@@ -166,7 +168,8 @@ const readActivation = `
 
 const activateRequested = `
   update public.module_builds m
-  set phase='RELEASE_ACTIVATED', activation_order=$3::bigint, failure=null
+  set phase='RELEASE_ACTIVATED', activation_order=$3::bigint, failure=null,
+    history_cutoff=$6::bigint
   where m.id=($1::jsonb->>'approvedBuildId')::uuid
     and m.release_id=($1::jsonb->>'releaseId')::uuid
     and m.build_digest=($1::jsonb->>'buildDigest')
@@ -174,6 +177,7 @@ const activateRequested = `
     and m.base_build_digest=($1::jsonb->>'baseBuildDigest')
     and m.build=$4::jsonb
     and m.phase='RELEASE_REQUESTED' and m.activation_order is null and m.released_at is null
+    and (select coalesce(max(id), 0) from public.record_history) = $6::bigint
     and (select activation_order from public.module_builds where activation_order is not null
       order by activation_order desc limit 1)
       is not distinct from ($2::jsonb->>'activationOrder')::bigint

@@ -1,6 +1,7 @@
 import type { Logger } from "@broccoli/sdk";
 import type { Transact } from "@broccoli/sdk/db";
 
+import { createRecordHistoryService } from "../../records";
 import {
   confirmedReleaseTime,
   type JobAdmissionRelease,
@@ -13,18 +14,22 @@ import {
   backupIdentity,
   type BackupIdentity,
   type CompletedBackup,
+  type CompletedUndo,
   type SandboxBuild,
 } from "../domain";
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
 import { releaseTargetRefusal } from "./buildReleaseReadback";
 import { stopOnRefusedBuild } from "./liveBuildStartup";
 import {
-  type FailedReleaseReconciliation,
   recoverFailedRelease,
+  type ReleaseReconciliation,
   type RestoreResult,
 } from "./recoverFailedRelease";
+import { revertPendingRelease } from "./revertRelease";
 
 type SupervisedBuild = { build: SandboxBuild; release?: JobAdmissionRelease };
+
+const recordHistory = createRecordHistoryService();
 
 type SupervisedBuildDependencies = {
   transact: Transact;
@@ -34,9 +39,10 @@ type SupervisedBuildDependencies = {
       checkSpace: boolean;
     }): Promise<{ reason: "BACKUP_SPACE" | "RELEASE_UNAVAILABLE" } | null>;
     publish(identity: BackupIdentity): Promise<CompletedBackup>;
+    publishUndo(identity: BackupIdentity, revertRequestedAt: string): Promise<CompletedUndo>;
     restore(
       identity: BackupIdentity,
-      reconciliation: FailedReleaseReconciliation,
+      reconciliation: ReleaseReconciliation,
     ): Promise<RestoreResult>;
   };
   lost: AbortSignal;
@@ -61,7 +67,11 @@ export async function prepareSupervisedBuild({
 }: SupervisedBuildDependencies): Promise<SupervisedBuild> {
   const restore = backup.restore.bind(backup);
   await recoverFailedRelease({ transact, restore, logger });
-  const { live, pending, previous } = await readPendingRelease(transact, image).catch((error) => {
+  await revertPendingRelease({ transact, image, backup, lost, logger });
+  const { live, pending, previous, historyCutoff } = await readPendingRelease(
+    transact,
+    image,
+  ).catch((error) => {
     stopOnRefusedBuild(error, logger);
     throw error;
   });
@@ -94,7 +104,7 @@ export async function prepareSupervisedBuild({
     lost.throwIfAborted();
     return refuse((await backup.refusal())?.reason ?? "BACKUP_FAILED");
   }
-  const release = await activate({ request, previous, image }, published);
+  const release = await activate({ request, previous, image, historyCutoff }, published);
   logger.info(identifiers, "Backed up live and activated build");
   return { build: { ...image, packages: pending.build.packages }, release };
 }
@@ -105,6 +115,7 @@ function readPendingRelease(transact: Transact, image: LiveImage) {
     await builds.lockReleases();
     const live = await effectiveLiveBuildOf(tx, image);
     const pending = await builds.pendingRelease();
+    const historyCutoff = await recordHistory.readWatermark(tx);
     const confirmed = live.confirmed;
     const previous =
       pending && confirmed
@@ -116,7 +127,7 @@ function readPendingRelease(transact: Transact, image: LiveImage) {
             releasedAtUtc: await confirmedReleaseTime(tx, confirmed.id),
           }
         : null;
-    return { live, pending, previous };
+    return { live, pending, previous, historyCutoff };
   });
 }
 

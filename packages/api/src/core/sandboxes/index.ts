@@ -52,6 +52,7 @@ export {
   failedMigration,
   RELEASE_FAILURES,
   releaseFailureOf,
+  releaseRevert,
   graphqlOperation,
   graphqlRelayReply,
   importMapHash,
@@ -87,6 +88,7 @@ export {
 export type {
   ClaimedRun,
   ReleaseCapability,
+  ReleaseRevertPreview,
   RunHosts,
   SandboxPackage,
   SandboxReadoutRefusal,
@@ -102,6 +104,7 @@ export type {
 } from "./app";
 export type { SandboxSlots, SlotSetup } from "./selfHostedSlots";
 export type {
+  BackupIdentity,
   CapturedMail,
   LogEntry,
   LogLevelLabel,

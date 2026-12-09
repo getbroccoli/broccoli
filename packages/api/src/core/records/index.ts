@@ -56,6 +56,7 @@ export type {
   RecordHistoryReaderService,
   RecordPortService,
   RecordRow,
+  RecordTypeChanges,
   RecordTypeDescription,
 } from "./app";
 export type { RecordAttachmentsView } from "./graphql";

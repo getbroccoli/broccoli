@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
-import type { Orm, Tx } from "@broccoli/sdk/db";
+import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 
 import { type ModuleBuild, moduleBuildsRepository } from "../../src/core/sandboxes/db";
-import { buildDigest } from "../../src/core/sandboxes/domain";
+import {
+  type BackupIdentity,
+  buildDigest,
+  type CompletedBackup,
+} from "../../src/core/sandboxes/domain";
 import { buildApproval, testedBuild } from "./buildApproval";
 import { OWNER } from "./testSecurityContext";
 
@@ -38,6 +42,21 @@ export function seedRequestedRelease(
     baseReleasedBuildId: previous?.id ?? null,
     baseBuildDigest: previous?.buildDigest ?? buildDigest({ ...testLiveImage, packages: [] }),
   });
+}
+
+/** A release capability whose archive reads succeed for the requested identity, without real files. */
+export function availableReleaseCapability(transact: Transact) {
+  return {
+    transact,
+    refusal: () => Promise.resolve(null),
+    readBackup: (identity: BackupIdentity): Promise<CompletedBackup | null> =>
+      Promise.resolve({
+        ...identity,
+        formatVersion: 1 as const,
+        archiveBytes: 1,
+        archiveDigest: "sha256:" + "d".repeat(64),
+      }),
+  };
 }
 
 export function confirmedBuild(activationOrder = 1n) {

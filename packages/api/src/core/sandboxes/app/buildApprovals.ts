@@ -21,6 +21,7 @@ import { SANDBOX_NOT_FOUND, type SandboxBuild } from "../domain";
 import type { CatalogPackage, ModulePackageCatalog } from "../ports";
 import { BUILD_CHANGED, buildApprovalRefusal } from "./buildApprovalRefusal";
 import { effectiveLiveBuildOf, type LiveImage } from "./buildBaseline";
+import { requireBuildOwner } from "./buildOwner";
 import { readReleasePreflight, type ReleaseCapability } from "./buildReleasePreflight";
 import {
   type BuildReleaseReadback,
@@ -31,6 +32,11 @@ import {
   readBuildReleaseAttempt,
   releaseTargetRefusal,
 } from "./buildReleaseReadback";
+import {
+  createBuildRevert,
+  type ReleaseRevertInput,
+  type ReleaseRevertPreview,
+} from "./buildRevert";
 
 const identifier = z.uuid();
 
@@ -48,6 +54,13 @@ export interface BuildApprovals {
     ctx: SecurityContext,
     input: { approvedBuildId: string },
   ): Promise<{ attempt: ModuleBuild; created: boolean }>;
+  /** What live would lose by reverting this release; it changes nothing. */
+  revertPreview(ctx: SecurityContext, releaseId: string): Promise<ReleaseRevertPreview>;
+  /** Records one revert request; retries return the same pending request. */
+  revertRelease(
+    ctx: SecurityContext,
+    input: ReleaseRevertInput,
+  ): Promise<{ release: ModuleBuild; created: boolean }>;
   approvalForSandbox(
     ctx: SecurityContext,
     sandboxId: string,
@@ -89,6 +102,7 @@ export function createBuildApprovals({
   clock?: () => Date;
 }): BuildApprovals {
   const image = { release, releaseIdentity };
+  const revert = createBuildRevert({ orm, transact, image, releaseCapability, logger, clock });
   return {
     async approveBuild(ctx, input) {
       const owner = requireBuildOwner(ctx, "Only the owner can approve a build.");
@@ -165,6 +179,7 @@ export function createBuildApprovals({
         const targetRefusal = releaseTargetRefusal(approved, await effectiveLiveBuildOf(tx, image));
         if (targetRefusal) throw conflict(targetRefusal);
         if (await releases.pendingRelease()) throw conflict(RELEASE_IN_PROGRESS);
+        if (await releases.pendingRevert()) throw conflict(RELEASE_IN_PROGRESS);
 
         const attempt = await releases.requestRelease(buildId, approved.releaseId, {
           releaseId: randomUUID(),
@@ -185,6 +200,10 @@ export function createBuildApprovals({
       }
       return result;
     },
+
+    revertPreview: revert.preview,
+
+    revertRelease: revert.request,
 
     async approvalForSandbox(ctx, sandboxId, expectedRunId) {
       requireBuildOwner(ctx, "Only the owner can review build approvals.");
@@ -232,13 +251,6 @@ export function createBuildApprovals({
       return sandboxRepository(orm).findCreators(ids);
     },
   };
-}
-
-/** Build approval and release require the owner’s own session. */
-function requireBuildOwner(ctx: SecurityContext, refusal: string) {
-  ctx.requireOwnIdentity();
-  if (!ctx.user?.isOwner || ctx.agentConnection) throw new ApplicationError("FORBIDDEN", refusal);
-  return ctx.user;
 }
 
 function conflict(message: string) {

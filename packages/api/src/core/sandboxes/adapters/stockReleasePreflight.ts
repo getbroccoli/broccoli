@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import type { Db } from "pg-boss";
 import { z } from "zod";
 
-import type { FailedReleaseReconciliation } from "../app";
+import type { ReleaseReconciliation } from "../app";
 import type { BackupIdentity } from "../domain";
 import { PG_DUMP, PG_RESTORE, PSQL } from "./postgresTools";
 import { recoveryBlockers } from "./recoveryBlockers";
@@ -78,8 +78,10 @@ export function stockReleaseBackup({ databaseUrl, dataDir, owner }: StockRelease
   }
   return {
     refusal,
+    read: backups.read.bind(backups),
     publish: backups.publish.bind(backups),
-    restore: (identity: BackupIdentity, reconciliation: FailedReleaseReconciliation) =>
+    publishUndo: backups.publishUndo.bind(backups),
+    restore: (identity: BackupIdentity, reconciliation: ReleaseReconciliation) =>
       restoreReleaseBackup({ env, dataDir, owner }, identity, reconciliation),
     async backupsForRetention() {
       if (await backupVolumeIsPersistent(dataDir)) return backups;

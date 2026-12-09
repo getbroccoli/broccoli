@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { RELEASE_IDENTITY } from "./releaseIdentity";
+import type { ReleaseRevert } from "./releaseRevert";
 
 export const backupIdentity = z.strictObject({
   releaseId: z.uuid(),
@@ -19,6 +20,11 @@ export const completedBackup = backupIdentity.extend({
 
 export type BackupIdentity = z.infer<typeof backupIdentity>;
 export type CompletedBackup = z.infer<typeof completedBackup>;
+
+/** The current live database saved before a revert replaces it, marked with that request. */
+export const completedUndo = completedBackup.extend({ revertRequestedAt: z.iso.datetime() });
+
+export type CompletedUndo = z.infer<typeof completedUndo>;
 
 export interface VerifiedReleaseBackup {
   record: CompletedBackup;
@@ -46,10 +52,41 @@ export type ReleaseBackupRow = {
   failure: string | null;
   releasedAt: Date | null;
   activationOrder: bigint | null;
+  /** A reverted release carries the request and when it was put back. */
+  revert?: ReleaseRevert | null;
 };
 
 export function releaseBackupRetention(rows: readonly ReleaseBackupRow[]) {
-  const confirmed: { order: bigint; identity: BackupIdentity }[] = [];
+  const collected = retentionRows(rows);
+  if (!collected) return;
+  const { confirmed, reverted, pinned, failedOrder } = collected;
+  confirmed.sort((left, right) =>
+    left.order === right.order ? 0 : left.order > right.order ? -1 : 1,
+  );
+  if (confirmed.length && failedOrder >= confirmed[0]!.order) return;
+
+  // The latest revert keeps its pre-release archive and its undo backup; older ones expire like any release.
+  const { kept, expired: expiredReverts } = splitReverts(reverted);
+  const keep = [
+    ...confirmed.slice(0, KEPT_RELEASE_BACKUPS).map(({ identity }) => identity),
+    ...kept.map(({ identity }) => identity),
+  ];
+  const expired = [...confirmed.slice(KEPT_RELEASE_BACKUPS), ...expiredReverts]
+    .map(({ identity }) => identity)
+    .filter(({ approvedBuildId }) => !pinned.has(approvedBuildId));
+  return expired.length ? { keep, expired } : undefined;
+}
+
+type Confirmed = { order: bigint; identity: BackupIdentity };
+type Reverted = { revertedAt: string | null; identity: BackupIdentity };
+
+function retentionRows(
+  rows: readonly ReleaseBackupRow[],
+):
+  | { confirmed: Confirmed[]; reverted: Reverted[]; pinned: Set<string>; failedOrder: bigint }
+  | undefined {
+  const confirmed: Confirmed[] = [];
+  const reverted: Reverted[] = [];
   const pinned = new Set<string>();
   let failedOrder = 0n;
   for (const row of rows) {
@@ -72,9 +109,15 @@ export function releaseBackupRetention(rows: readonly ReleaseBackupRow[]) {
     });
     if (!identity.success) return;
 
-    // A refused release, or a failed one put back, keeps its own archive and its predecessor.
-    if (isUnordered(row) && (phase === "RELEASE_REFUSED" || phase === "RELEASE_FAILED")) {
+    // A refused release, or a failed or reverted one put back, keeps its own archive and its predecessor.
+    if (
+      isUnordered(row) &&
+      (phase === "RELEASE_REFUSED" || phase === "RELEASE_FAILED" || phase === "RELEASE_REVERTED")
+    ) {
       if (row.baseReleasedBuildId) pinned.add(row.baseReleasedBuildId);
+      if (phase === "RELEASE_REVERTED") {
+        reverted.push({ revertedAt: row.revert?.revertedAt ?? null, identity: identity.data });
+      }
       continue;
     }
     if (order === null || order <= 0n) return;
@@ -87,18 +130,22 @@ export function releaseBackupRetention(rows: readonly ReleaseBackupRow[]) {
     if (!Number.isFinite(releasedAt.getTime())) return;
     confirmed.push({ order, identity: identity.data });
   }
+  return { confirmed, reverted, pinned, failedOrder };
+}
 
-  confirmed.sort((left, right) => {
-    if (left.order === right.order) return 0;
-    return left.order > right.order ? -1 : 1;
-  });
-  if (confirmed.length <= KEPT_RELEASE_BACKUPS || failedOrder >= confirmed[0]!.order) return;
+function splitReverts(reverted: readonly Reverted[]) {
+  const newestRevertedAt = reverted
+    .map(({ revertedAt }) => revertedAt)
+    .filter((at) => at !== null)
+    .sort()
+    .at(-1);
   return {
-    keep: confirmed.slice(0, KEPT_RELEASE_BACKUPS).map(({ identity }) => identity),
-    expired: confirmed
-      .slice(KEPT_RELEASE_BACKUPS)
-      .map(({ identity }) => identity)
-      .filter(({ approvedBuildId }) => !pinned.has(approvedBuildId)),
+    kept: reverted.filter(
+      ({ revertedAt }) => revertedAt === null || revertedAt === newestRevertedAt,
+    ),
+    expired: reverted.filter(
+      ({ revertedAt }) => revertedAt !== null && revertedAt !== newestRevertedAt,
+    ),
   };
 }
 
