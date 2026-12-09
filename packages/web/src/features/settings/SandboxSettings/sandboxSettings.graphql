@@ -1,6 +1,13 @@
 query SandboxSettings {
   sandboxes {
     release
+    reviewRequests {
+      id
+      requestedAt
+      sandbox {
+        id
+      }
+    }
     liveBuild: verifiedLiveBuild {
       release
       releaseIdentity

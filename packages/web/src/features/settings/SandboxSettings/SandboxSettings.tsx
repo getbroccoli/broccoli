@@ -9,6 +9,7 @@ import { t } from "@/i18n";
 import { ApprovedBuilds } from "./ApprovedBuilds";
 import { BoldPart } from "./BoldPart";
 import { NewSandboxDialog } from "./NewSandboxDialog";
+import { SandboxReviewRequests } from "./SandboxReviewRequests";
 import { SandboxTable } from "./SandboxTable";
 import { buildText, formatReleaseTime, sandboxState } from "./sandboxText";
 
@@ -83,6 +84,7 @@ export function SandboxSettings() {
           {t("sandboxes.new")}
         </Button>
       </div>
+      <SandboxReviewRequests />
       <ApprovedBuilds />
       {overview ? (
         <SandboxTable overview={overview} />

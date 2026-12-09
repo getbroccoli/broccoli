@@ -9,7 +9,7 @@ import { PanelCloseButton } from "./PanelCloseButton";
 import { type ApprovalReviewStatus, BuildApproval } from "./BuildApproval";
 import { SandboxActions } from "./SandboxActions";
 import { SandboxStateLabel } from "./SandboxStateLabel";
-import { sameBroccoliImage, sandboxState } from "./sandboxText";
+import { creatorName, sameBroccoliImage, sandboxState } from "./sandboxText";
 import { useOpenSandbox } from "./useOpenSandbox";
 import { useSandboxChanges } from "./useSandboxChanges";
 
@@ -28,9 +28,7 @@ export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: 
   const image = sandbox.releaseIdentity;
   const { open, opening, error: openError } = useOpenSandbox();
   const changes = useSandboxChanges();
-  const creator = sandbox.createdByAgent
-    ? t("sandboxes.panel.agentOf", { person: sandbox.createdBy })
-    : sandbox.createdBy;
+  const creator = creatorName(sandbox);
   const failed = openError ?? changes.error;
 
   return (
