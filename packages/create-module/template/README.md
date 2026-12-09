@@ -5,7 +5,7 @@ A working module to start from. Rename it, then change it into yours.
 - `broccoli-module.json`: the module's id, version and the SDK ranges it needs.
 - `src/index.ts`: what the module adds to Broccoli.
 - `src/parkingSpaces.ts` and `drizzle/`: the table and its migration.
-- `src/parkingRecordType.ts`: the record type, so lists, filters, forms and history work.
+- `src/parkingRecordType.ts`: the record type, so lists, filters and forms work.
 - `src/parkingPages.ts`: the app pages; `src/assignSpace.ts`: the action their form calls.
 - `src/confirmSpace.ts` and `src/spaceProblemEmail.ts`: the holder confirms a space; a problem emails the person who assigned it.
 - `src/spacesAgentTool.ts`: a tool for people's agents.
