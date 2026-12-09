@@ -177,15 +177,18 @@ export const sandboxesEn = {
     "A newer release request replaced the one you were watching.",
   "sandboxes.releaseRequest.checkStatus": "Check release status",
   "sandboxes.revert.open": "Revert",
-  "sandboxes.revert.title": "Revert {build}?",
-  "sandboxes.revert.catchAll":
-    "Live goes back to {previous} and to its data from just before this release. Everything changed in live since then is lost, including changes not listed here.",
+  "sandboxes.revert.title": "Revert to before {when}?",
+  "sandboxes.revert.description":
+    "Live goes back to {previous}, and its data goes back to the backup taken just before that release.",
+  "sandboxes.revert.lostHeading": "Everything written on live since {when} is lost",
+  "sandboxes.revert.anyOther": "Any other change since then, in any area",
+  "sandboxes.revert.redo": "People who did these will have to do them again.",
+  "sandboxes.revert.backupNote":
+    "Live is backed up as it is now before restoring, and is offline for about two minutes. Sandboxes aren't touched.",
   "sandboxes.revert.whatComesBack":
     "Everyone signs in again afterwards. People removed and passwords changed since this release come back as they were. Invites cancelled since this release open again, and so do links used to decide a task, until they expire.",
-  "sandboxes.revert.offline": "Live restarts and is offline for a few minutes.",
-  "sandboxes.revert.undo": "Broccoli first saves a backup of live as it is now.",
-  "sandboxes.revert.acknowledge": "I understand these changes will be lost",
-  "sandboxes.revert.confirm": "Back up and revert",
+  "sandboxes.revert.acknowledge": "I understand that changes made since {when} will be lost.",
+  "sandboxes.revert.confirm": "Revert live",
   "sandboxes.revert.noChanges": "No recorded changes found.",
   "sandboxes.revert.changesUnknown":
     "Changes made since this release can’t be counted, so all of them will be lost.",

@@ -1,4 +1,5 @@
 import { useLazyQuery } from "@apollo/client/react";
+import { Database } from "@phosphor-icons/react";
 import { type RefObject, useEffect, useState } from "react";
 import { Skeleton } from "@broccoli/web-sdk/ui";
 
@@ -8,9 +9,9 @@ import {
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { BuildContents } from "./BuildContents";
 import { ConfirmSandboxDialog } from "./ConfirmSandboxDialog";
-import { buildText, formatReleaseTime, revertChangeLines } from "./sandboxText";
+import { releaseMoment } from "./sandboxCardText";
+import { buildText, revertChangeLines } from "./sandboxText";
 import type { RevertRequest } from "./useSandboxRevert";
 
 type Props = {
@@ -40,6 +41,13 @@ export function RevertReleaseDialog({
   }, [load, release.id]);
   const served = preview.data?.sandboxes.revertPreview;
   const blocked = !served || served.refusal !== null || !acknowledged;
+  const now = new Date();
+  const releasedAt = release.releasedAt ?? release.requestedAt;
+  const whenShort = releaseMoment(releasedAt, now, "short");
+  const whenLong = releaseMoment(releasedAt, now, "long");
+  const previous = served
+    ? buildText(served.previousBuild.release, served.previousBuild.packages)
+    : null;
   const confirm = async () => {
     if (!served || served.refusal !== null) return false;
     return onConfirm({
@@ -55,14 +63,8 @@ export function RevertReleaseDialog({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={t("sandboxes.revert.title", {
-        build: buildText(release.approval.build.release, release.approval.build.packages),
-      })}
-      description={t("sandboxes.releaseRequest.released", {
-        who: release.requestedBy,
-        when: formatReleaseTime(release.releasedAt ?? release.requestedAt),
-        sandbox: release.approval.sandboxName,
-      })}
+      title={t("sandboxes.revert.title", { when: whenLong })}
+      description={previous ? t("sandboxes.revert.description", { previous }) : ""}
       confirmLabel={t("sandboxes.revert.confirm")}
       destructive
       confirmDisabled={blocked}
@@ -77,22 +79,26 @@ export function RevertReleaseDialog({
         </p>
       ) : served ? (
         <>
-          <ul className="divide-y rounded-xl border border-border text-sm">
-            {revertChangeLines(served.changes).map((line) => (
-              <li key={line} className="px-3 py-2 wrap-anywhere">
-                {line}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm wrap-anywhere">
-            {t("sandboxes.revert.catchAll", {
-              previous: buildText(served.previousBuild.release, served.previousBuild.packages),
-            })}
+          <section className="rounded-xl bg-red-50 p-4 wrap-anywhere">
+            <h4 className="text-sm font-medium text-red-800">
+              {t("sandboxes.revert.lostHeading", { when: whenShort })}
+            </h4>
+            <ul className="mt-2 list-disc pl-5 text-sm">
+              {[...revertChangeLines(served.changes), t("sandboxes.revert.anyOther")].map(
+                (line) => (
+                  <li key={line}>{line}</li>
+                ),
+              )}
+            </ul>
+            <p className="mt-2 text-[12.5px] text-red-800">{t("sandboxes.revert.redo")}</p>
+          </section>
+          <p className="flex gap-3 rounded-xl bg-muted p-3 text-sm wrap-anywhere">
+            <Database size={16} className="mt-0.5 shrink-0" aria-hidden />
+            <span>{t("sandboxes.revert.backupNote")}</span>
           </p>
-          <p className="text-sm wrap-anywhere">{t("sandboxes.revert.whatComesBack")}</p>
-          <BuildContents build={served.previousBuild} />
-          <p className="text-sm">{t("sandboxes.revert.offline")}</p>
-          <p className="text-sm">{t("sandboxes.revert.undo")}</p>
+          <p className="text-[12.5px] text-muted-foreground wrap-anywhere">
+            {t("sandboxes.revert.whatComesBack")}
+          </p>
           {served.refusal && (
             <p role="alert" className="text-sm text-destructive wrap-anywhere">
               {served.refusal}
@@ -107,7 +113,7 @@ export function RevertReleaseDialog({
                 disabled={pending}
                 onChange={(event) => setAcknowledged(event.target.checked)}
               />
-              <span>{t("sandboxes.revert.acknowledge")}</span>
+              <span>{t("sandboxes.revert.acknowledge", { when: whenLong })}</span>
             </label>
           )}
         </>
