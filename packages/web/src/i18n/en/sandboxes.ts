@@ -168,8 +168,8 @@ export const sandboxesEn = {
   "sandboxes.revert.title": "Revert {build}?",
   "sandboxes.revert.catchAll":
     "Live goes back to {previous} and to its data from just before this release. Everything changed in live since then is lost, including changes not listed here.",
-  "sandboxes.revert.signInAgain":
-    "Everyone signs in again afterwards. People removed and passwords changed since this release come back as they were.",
+  "sandboxes.revert.whatComesBack":
+    "Everyone signs in again afterwards. People removed and passwords changed since this release come back as they were. Invites cancelled since this release open again, and so do links used to decide a task, until they expire.",
   "sandboxes.revert.offline": "Live restarts and is offline for a few minutes.",
   "sandboxes.revert.undo": "Broccoli first saves a backup of live as it is now.",
   "sandboxes.revert.acknowledge": "I understand these changes will be lost",
