@@ -1,6 +1,9 @@
 import type {
+  SandboxBuildContentsFragment,
   SandboxBuildReleaseAttemptFragment,
+  SandboxBuildReleasePhase,
   SandboxReleaseReadinessQuery,
+  SandboxRevertPreviewQuery,
   SandboxRunState,
   SandboxSlot,
 } from "@/__generated__/graphql";
@@ -105,8 +108,54 @@ export function isReadyRelease(
     readback?.activeRelease?.id === attempt.id &&
     live?.releaseIdentity &&
     live.releaseIdentity === build.releaseIdentity &&
-    live.packages.length === build.packages.length &&
-    live.packages.every(({ digest }, index) => digest === build.packages[index]?.digest),
+    samePackages(live.packages, build.packages),
+  );
+}
+
+type ReleaseBuild = Pick<SandboxBuildContentsFragment, "release" | "releaseIdentity" | "packages">;
+
+type ReleaseRevertReadback = {
+  activeRelease: { id: string } | null;
+  releaseAttempt: {
+    id: string;
+    phase: SandboxBuildReleasePhase;
+    revert: { revertedAt: string | null } | null;
+  } | null;
+  liveBuild: ReleaseBuild | null;
+};
+
+/** The lines of the changes a revert would lose, one label per record type. */
+export function revertChangeLines(changes: readonly RecordTypeChanges[] | null): string[] {
+  if (!changes) return [t("sandboxes.revert.changesUnknown")];
+  if (changes.length === 0) return [t("sandboxes.revert.noChanges")];
+  const labelled = LABELLED_RECORD_TYPES.flatMap(({ recordType, label }) => {
+    const rows = changes.filter((change) => change.recordType === recordType);
+    return rows.length ? [revertLine(t(label), sumChanges(rows))] : [];
+  });
+  const others = changes.filter(
+    (change) => !LABELLED_RECORD_TYPES.some(({ recordType }) => recordType === change.recordType),
+  );
+  return others.length > 0
+    ? [...labelled, revertLine(t("sandboxes.revert.type.other"), sumChanges(others))]
+    : labelled;
+}
+
+/** Live runs the previous build again once a revert is done. */
+export function isRevertedRelease(
+  readback: ReleaseRevertReadback | undefined,
+  releaseId: string,
+  previousBuild: ReleaseBuild,
+): boolean {
+  const attempt = readback?.releaseAttempt;
+  const live = readback?.liveBuild;
+  return Boolean(
+    attempt?.id === releaseId &&
+    attempt.phase === "RELEASE_REVERTED" &&
+    attempt.revert?.revertedAt &&
+    readback?.activeRelease?.id !== releaseId &&
+    sameBroccoliImage(previousBuild, live) &&
+    live &&
+    samePackages(live.packages, previousBuild.packages),
   );
 }
 
@@ -177,4 +226,58 @@ export function releaseReadinessAction(
   if (readiness.loading) return "wait";
   if (readiness.error) return "retry-readiness";
   return isReadyRelease(readiness.data, attempt) ? "reload" : "finish";
+}
+
+/** Record types with their own copy; every other type is summed as other records. */
+const LABELLED_RECORD_TYPES = [
+  { recordType: "employee", label: "sandboxes.revert.type.people" },
+  { recordType: "time_off", label: "sandboxes.revert.type.timeOff" },
+] as const;
+
+type RecordTypeChanges = NonNullable<
+  SandboxRevertPreviewQuery["sandboxes"]["revertPreview"]["changes"]
+>[number];
+
+type RecordTypeCounts = Omit<RecordTypeChanges, "recordType">;
+
+function samePackages(
+  first: readonly { digest: string }[],
+  second: readonly { digest: string }[],
+): boolean {
+  return (
+    first.length === second.length &&
+    first.every(({ digest }, index) => digest === second[index]?.digest)
+  );
+}
+
+function sumChanges(rows: readonly RecordTypeChanges[]): RecordTypeCounts {
+  return rows.reduce<RecordTypeCounts>(
+    (total, row) => ({
+      created: total.created + row.created,
+      updated: total.updated + row.updated,
+      deleted: total.deleted + row.deleted,
+      createdThenDeleted: total.createdThenDeleted + row.createdThenDeleted,
+    }),
+    { created: 0, updated: 0, deleted: 0, createdThenDeleted: 0 },
+  );
+}
+
+function revertLine(label: string, counts: RecordTypeCounts): string {
+  return t("sandboxes.revert.line", { label, parts: revertParts(counts).join(", ") });
+}
+
+function revertParts({
+  created,
+  updated,
+  deleted,
+  createdThenDeleted,
+}: RecordTypeCounts): string[] {
+  const parts: string[] = [];
+  if (created > 0) parts.push(t("sandboxes.revert.part.added", { count: String(created) }));
+  if (updated > 0) parts.push(t("sandboxes.revert.part.changed", { count: String(updated) }));
+  if (deleted > 0) parts.push(t("sandboxes.revert.part.deleted", { count: String(deleted) }));
+  if (createdThenDeleted > 0) {
+    parts.push(t("sandboxes.revert.part.addedAndDeleted", { count: String(createdThenDeleted) }));
+  }
+  return parts;
 }

@@ -63,6 +63,9 @@ query SandboxSettings {
 
 query SandboxApprovals($first: Int = 20, $after: String) {
   sandboxes {
+    activeRelease {
+      ...SandboxBuildReleaseAttempt @unmask
+    }
     liveBuild: verifiedLiveBuild {
       ...SandboxBuildContents @unmask
     }
@@ -322,6 +325,12 @@ fragment SandboxBuildReleaseAttempt on SandboxBuildReleaseAttempt {
   requestedBy
   requestedAt
   releasedAt
+  revert {
+    requestedBy
+    requestedAt
+    refusal
+    revertedAt
+  }
   approval {
     ...ApprovedSandboxBuild @unmask
   }
@@ -365,6 +374,58 @@ query SandboxReleaseReadiness {
       packages {
         digest
       }
+    }
+  }
+}
+
+mutation RevertSandboxRelease($input: SandboxReleaseRevertInput!) {
+  sandboxes {
+    revertRelease(input: $input) {
+      attempt {
+        ...SandboxBuildReleaseAttempt @unmask
+      }
+      error {
+        __typename
+        ... on Error {
+          message
+        }
+      }
+    }
+  }
+}
+
+query SandboxRevertPreview($releaseId: ID!) {
+  sandboxes {
+    revertPreview(releaseId: $releaseId) {
+      release {
+        ...SandboxBuildReleaseAttempt @unmask
+      }
+      previousBuild {
+        ...SandboxBuildContents @unmask
+      }
+      evidence
+      changes {
+        recordType
+        created
+        updated
+        deleted
+        createdThenDeleted
+      }
+      refusal
+    }
+  }
+}
+
+query SandboxRevertReadback($approvedBuildId: ID!) {
+  sandboxes {
+    activeRelease {
+      id
+    }
+    releaseAttempt(approvedBuildId: $approvedBuildId) {
+      ...SandboxBuildReleaseAttempt @unmask
+    }
+    liveBuild: verifiedLiveBuild {
+      ...SandboxBuildContents @unmask
     }
   }
 }

@@ -3,8 +3,10 @@ import { expect, it } from "vitest";
 import {
   isPendingRelease,
   isReadyRelease,
+  isRevertedRelease,
   releaseFailureText,
   releaseReadinessAction,
+  revertChangeLines,
   selectReleaseAttempt,
   shouldPollReleaseStatus,
   slotHost,
@@ -26,6 +28,7 @@ const attempt = {
   requestedBy: "Owner",
   requestedAt: time,
   releasedAt: time,
+  revert: null,
   approval: {
     id: "approval",
     sandboxName: "Example",
@@ -140,4 +143,65 @@ it("reports a failure while live was starting without migration detail", () => {
       "The release failed while live was starting.",
     );
   }
+});
+
+it("names each changed record type with only its non-zero counts", () => {
+  expect(
+    revertChangeLines([
+      { recordType: "employee", created: 1, updated: 2, deleted: 1, createdThenDeleted: 0 },
+      { recordType: "time_off", created: 0, updated: 0, deleted: 0, createdThenDeleted: 3 },
+    ]),
+  ).toEqual(["People: 1 added, 2 changed, 1 deleted", "Time off: 3 added and deleted"]);
+});
+
+it("merges record types without their own label into other records", () => {
+  expect(
+    revertChangeLines([
+      { recordType: "acme.request", created: 1, updated: 0, deleted: 0, createdThenDeleted: 0 },
+      { recordType: "task", created: 2, updated: 1, deleted: 0, createdThenDeleted: 0 },
+    ]),
+  ).toEqual(["Other records: 3 added, 1 changed"]);
+});
+
+it("says when no changes were recorded and when they cannot be counted", () => {
+  expect(revertChangeLines([])).toEqual(["No recorded changes found."]);
+  expect(revertChangeLines(null)).toEqual([
+    "Changes made since this release can’t be counted, so all of them will be lost.",
+  ]);
+});
+
+it("reloads after a revert only when live runs exactly the previous build", () => {
+  const previousBuild = { ...build, packages: packages.slice(0, 1) };
+  const reverted = {
+    ...attempt,
+    phase: "RELEASE_REVERTED" as const,
+    revert: { requestedAt: time, refusal: null, revertedAt: time },
+  };
+  const readback = {
+    activeRelease: { id: "previous-release" },
+    releaseAttempt: reverted,
+    liveBuild: previousBuild,
+  };
+
+  expect(isRevertedRelease(readback, attempt.id, previousBuild)).toBe(true);
+  expect(isRevertedRelease({ ...readback, liveBuild: build }, attempt.id, previousBuild)).toBe(
+    false,
+  );
+  expect(
+    isRevertedRelease(
+      { ...readback, activeRelease: { id: attempt.id } },
+      attempt.id,
+      previousBuild,
+    ),
+  ).toBe(false);
+  expect(
+    isRevertedRelease(
+      {
+        ...readback,
+        releaseAttempt: { ...reverted, revert: { ...reverted.revert, revertedAt: null } },
+      },
+      attempt.id,
+      previousBuild,
+    ),
+  ).toBe(false);
 });

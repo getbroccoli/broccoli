@@ -19,9 +19,7 @@ import {
   shouldPollReleaseStatus,
   watchReleaseAttempt,
 } from "./sandboxText";
-
-const POLL_MS = 2_000;
-const DISCOVERY_MS = 30_000;
+import { useDiscoveryExpired, useStatusPolling } from "./useStatusPolling";
 
 type Submission = {
   approvedBuildId: string;
@@ -118,7 +116,7 @@ function useReleaseRequest() {
   };
 }
 
-function isAuthorityRefusal(error: unknown) {
+export function isAuthorityRefusal(error: unknown) {
   const code = applicationErrorOf(error)?.code;
   return code === "FORBIDDEN" || code === "UNAUTHENTICATED";
 }
@@ -152,7 +150,7 @@ function useReleaseReadback(
   const checking = approvedBuildId !== null && !exact;
   const statusMissing = approvedBuildId !== null && Boolean(exact) && !matched && !superseded;
   const pending = isPendingRelease(matched) || (known && !matched && !superseded);
-  const discovering = useReleaseDiscovery(submitted?.attemptId === null ? submitted : null);
+  const discovering = useDiscoveryExpired(submitted?.attemptId === null ? submitted : null);
   const polling =
     approvedBuildId !== null &&
     shouldPollReleaseStatus({
@@ -188,16 +186,6 @@ function watchedBuild(
   };
 }
 
-function useReleaseDiscovery(submitted: Submission | null) {
-  const [expired, setExpired] = useState<Submission | null>(null);
-  useEffect(() => {
-    if (!submitted) return;
-    const timer = setTimeout(() => setExpired(submitted), DISCOVERY_MS);
-    return () => clearTimeout(timer);
-  }, [submitted]);
-  return submitted !== null && expired !== submitted;
-}
-
 function useReleaseCompletion(
   attempt: SandboxBuildReleaseAttemptFragment | null,
   awaitingRestart: boolean,
@@ -230,16 +218,4 @@ function useReleaseCompletion(
       void refreshApprovals().catch(() => undefined);
     }
   }, [action, attempt, refreshApprovals]);
-}
-
-function useStatusPolling(
-  enabled: boolean,
-  startPolling: (ms: number) => void,
-  stopPolling: () => void,
-) {
-  useEffect(() => {
-    if (!enabled) return;
-    startPolling(POLL_MS);
-    return stopPolling;
-  }, [enabled, startPolling, stopPolling]);
 }
