@@ -227,7 +227,7 @@ function Operations({
   catalog: readonly OperationEntry[];
 }) {
   const entries = new Map(catalog.map((entry) => [entry.key, entry]));
-  const labelOf = (key: string) => {
+  const operationText = (key: string) => {
     const entry = entries.get(key);
     return entry ? operationLabel(entry) : key;
   };
@@ -240,9 +240,11 @@ function Operations({
         {operations.map(({ key, via }) => (
           <li key={key}>
             {via.length === 0
-              ? t("settings.permissions.test.operationNotAllowed", { operation: labelOf(key) })
+              ? t("settings.permissions.test.operationNotAllowed", {
+                  operation: operationText(key),
+                })
               : t("settings.permissions.test.operation", {
-                  operation: labelOf(key),
+                  operation: operationText(key),
                   via: LIST.format(via),
                 })}
           </li>

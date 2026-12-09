@@ -22,7 +22,7 @@ export type HeldProfile = {
 };
 
 /** One cell of the read-only grid: a tick of its own, a grey tick under a covering row, and the profiles it comes through. */
-export type TestCell = {
+type TestCell = {
   granted: boolean;
   covered: boolean;
   via: string[];
@@ -45,10 +45,9 @@ export type TestRow = {
 export type TestOperation = { key: string; via: string[] };
 
 /**
- * Joins the profiles a person holds into the read-only grids: a tick for a grant, a grey tick under
- * a wider row, and the profiles each cell comes through. An inactive profile gives nothing, as at
- * runtime. Operations follow the catalog's order, then any a profile gives that it no longer
- * offers; one nobody gives has no profile.
+ * Joins the profiles a person holds into the read-only grids: a tick for a grant, a grey tick under a
+ * wider row, and the profiles each cell comes through; an inactive profile gives nothing. Operations
+ * follow the catalog's order, then any a profile gives that it no longer offers.
  */
 export function testGrid(
   held: readonly HeldProfile[],

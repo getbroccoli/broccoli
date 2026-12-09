@@ -44,7 +44,7 @@ export interface PermissionTest {
 }
 
 /** How many people one scope reaches from a person. */
-export type PermissionScopeReach = { scope: Scope; people: number };
+type PermissionScopeReach = { scope: Scope; people: number };
 
 /** The permission profiles of the user each employee signs in as. */
 export interface EmployeePermissionService {
@@ -214,11 +214,7 @@ export function createEmployeePermissionService({
       return readableChange(ctx, changed);
     },
     async readPermissionProfiles(ctx, employeeIds) {
-      const scope = await ctx.recordScope("employee", "read");
-      const ids = employeeIds.flatMap((id) => {
-        const employeeId = parseUuid(id);
-        return employeeId && isInRecordScope(scope, employeeId) ? [employeeId] : [];
-      });
+      const ids = await readableEmployeeIds(ctx, employeeIds);
       const linked = (ids.length === 0 ? [] : await employeeRepository(orm).findByIds(ids)).flatMap(
         ({ id, userId }) => (userId ? [{ id, userId }] : []),
       );
@@ -237,11 +233,7 @@ export function createEmployeePermissionService({
     },
     async readProfileGivings(ctx, profile, employeeIds) {
       if (ctx.actor !== null || !ctx.can("MANAGE_PERMISSIONS")) return new Map();
-      const scope = await ctx.recordScope("employee", "read");
-      const ids = employeeIds.flatMap((id) => {
-        const employeeId = parseUuid(id);
-        return employeeId && isInRecordScope(scope, employeeId) ? [employeeId] : [];
-      });
+      const ids = await readableEmployeeIds(ctx, employeeIds);
       if (ids.length === 0) return new Map();
       return recordHistory.readNewestListAdditions(orm, {
         recordType: "employee",
@@ -252,15 +244,7 @@ export function createEmployeePermissionService({
     },
     async readPermissionTest(ctx, employeeIds) {
       if (ctx.actor !== null || !ctx.can("MANAGE_PERMISSIONS")) return new Map();
-      const scope = await ctx.recordScope("employee", "read");
-      const ids = [
-        ...new Set(
-          employeeIds.flatMap((id) => {
-            const employeeId = parseUuid(id);
-            return employeeId && isInRecordScope(scope, employeeId) ? [employeeId] : [];
-          }),
-        ),
-      ];
+      const ids = await readableEmployeeIds(ctx, employeeIds);
       if (ids.length === 0) return new Map();
       const employees = await employeeRepository(orm).findByIds(ids);
       if (employees.length === 0) return new Map();
@@ -300,6 +284,21 @@ export function createEmployeePermissionService({
       );
     },
   };
+}
+
+/**
+ * The employee ids among these the caller may read, in the order given: a non-uuid or one outside
+ * the caller's read scope drops out.
+ */
+async function readableEmployeeIds(
+  ctx: SecurityContext,
+  employeeIds: readonly string[],
+): Promise<string[]> {
+  const scope = await ctx.recordScope("employee", "read");
+  return employeeIds.flatMap((id) => {
+    const employeeId = parseUuid(id);
+    return employeeId && isInRecordScope(scope, employeeId) ? [employeeId] : [];
+  });
 }
 
 /** How many people each scope reaches from a person, counting as `ScopeResolver` does. */

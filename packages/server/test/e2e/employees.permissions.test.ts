@@ -260,22 +260,6 @@ test("refuses an employee updating a coworker's job title through GraphQL", asyn
   });
 });
 
-const PERMISSION_TEST = `query Employee($id: ID!) {
-  employee(id: $id) { id permissionTest { profiles joined reach { scope people } } }
-}`;
-
-async function seedAna(env: TestEnv, permissionProfiles: string[] = []) {
-  const credentials = { email: "ana@example.com", password: TEST_OWNER.password };
-  const user = await env.seed.user({ ...credentials, permissionProfiles });
-  const ana = await env.seed.employee({ firstName: "Ana", userId: user.id });
-  return { ana, credentials };
-}
-
-async function seedAnaWithHr(env: TestEnv) {
-  const { key } = await env.seed.permissionProfile({ label: "HR" });
-  return { ...(await seedAna(env, [key])), key };
-}
-
 test("returns a person's permission test to an admin", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
   const { ana, key } = await seedAnaWithHr(env);
@@ -329,3 +313,19 @@ test("returns no permission test while an admin acts as someone", async ({ env }
     data: { employee: { id: ana.id, permissionTest: null } },
   });
 });
+
+const PERMISSION_TEST = `query Employee($id: ID!) {
+  employee(id: $id) { id permissionTest { profiles joined reach { scope people } } }
+}`;
+
+async function seedAna(env: TestEnv, permissionProfiles: string[] = []) {
+  const credentials = { email: "ana@example.com", password: TEST_OWNER.password };
+  const user = await env.seed.user({ ...credentials, permissionProfiles });
+  const ana = await env.seed.employee({ firstName: "Ana", userId: user.id });
+  return { ana, credentials };
+}
+
+async function seedAnaWithHr(env: TestEnv) {
+  const { key } = await env.seed.permissionProfile({ label: "HR" });
+  return { ...(await seedAna(env, [key])), key };
+}

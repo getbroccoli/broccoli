@@ -37,7 +37,7 @@ const COLUMNS: readonly { action: RecordAction; label: MessageKey }[] = [
 ];
 
 /** One read-only cell: whether a profile grants it, whether a wider row covers it, and the profiles it comes through. */
-export type ReadOnlyCell = {
+type ReadOnlyCell = {
   granted: boolean;
   covered: boolean;
   via: readonly string[];

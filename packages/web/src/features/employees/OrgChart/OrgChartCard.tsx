@@ -14,7 +14,7 @@ import { Button, cn } from "@broccoli/web-sdk/ui";
 
 import type { DepartmentColour } from "../departmentColour";
 import { DepartmentChip } from "../DepartmentChip";
-import { listSearchOf } from "../EmployeePanel/employeePanelSearch";
+import { listSearchOf } from "../EmployeePanel";
 import { CARD_HEIGHT, CARD_WIDTH } from "./orgChartLayout";
 import { reportLabel } from "./orgChartSentence";
 import type { OrgChartPerson } from "./useOrgChartPeople";

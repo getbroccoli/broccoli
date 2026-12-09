@@ -8,7 +8,7 @@ import {
   type EmployeeNameCell_EmployeeFragment,
 } from "@/__generated__/graphql";
 
-import { listSearchOf } from "./EmployeePanel/employeePanelSearch";
+import { listSearchOf } from "./EmployeePanel";
 
 /**
  * The name, a link to the person's panel, with the avatar, or initials without one or when it fails to load; owns the
