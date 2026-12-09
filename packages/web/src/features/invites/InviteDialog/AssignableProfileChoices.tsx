@@ -2,6 +2,7 @@ import { Checkbox, Label } from "@broccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
+import { useDeactivatedProfiles } from "../useDeactivatedProfiles";
 import { useModuleProfiles } from "../useModuleProfiles";
 
 type Props = {
@@ -12,10 +13,11 @@ type Props = {
 
 /** The profiles an admin may add beside Employee: Admin, then the build's module and custom ones. */
 export function AssignableProfileChoices({ profiles, onProfilesChange }: Props) {
+  const deactivated = useDeactivatedProfiles();
   const choices = [
     { id: "ADMIN", label: t("invites.dialog.admin"), description: t("invites.dialog.adminHint") },
     ...useModuleProfiles(),
-  ];
+  ].filter(({ id }) => !deactivated.has(id));
   const toggle = (id: string, checked: boolean) =>
     onProfilesChange(
       choices.flatMap((choice) =>

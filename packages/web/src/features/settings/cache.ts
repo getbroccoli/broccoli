@@ -16,9 +16,17 @@ export function forgetDepartment(cache: ApolloCache, id: string): void {
 /** A permission profile as the settings list shows it, with its saved grants. */
 export type PermissionProfile = PermissionProfileFieldsFragment;
 
-/** Whether a profile is a stored custom one, the only kind the advanced editor changes. */
+/** Whether a profile is a stored custom one. */
 export function isCustomProfile(profile: { key: string }): boolean {
   return isCustomProfileKey(profile.key);
+}
+
+/** The built-in profiles the advanced editor changes; Owner and module profiles stay read-only. */
+const EDITABLE_BUILT_IN_KEYS = new Set(["EMPLOYEE", "ADMIN"]);
+
+/** Whether the advanced editor opens a profile: a custom one, Employee or Admin. */
+export function isEditableProfile(profile: { key: string }): boolean {
+  return isCustomProfile(profile) || EDITABLE_BUILT_IN_KEYS.has(profile.key);
 }
 
 /** Removes a deleted location from every cached list. */
@@ -64,20 +72,25 @@ export function forgetProfileHolders(cache: ApolloCache, id: string): void {
 export function rememberProfile(cache: ApolloCache, profile: PermissionProfile): void {
   cache.updateQuery({ query: PermissionSettingsDocument }, (data) => {
     if (!data) return data;
-    const profiles = data.permissionProfiles.profiles.filter(({ key }) => key !== profile.key);
-    const custom = [...profiles.filter(isCustomProfile), profile].sort(byLabel);
+    const profiles = data.permissionProfiles.profiles;
+    const updated = profiles.some(({ key }) => key === profile.key)
+      ? profiles.map((one) => (one.key === profile.key ? profile : one))
+      : [...profiles, profile];
+    const custom = updated.filter(isCustomProfile).sort(byLabel);
     return {
       permissionProfiles: {
         ...data.permissionProfiles,
-        profiles: [...profiles.filter((one) => !isCustomProfile(one)), ...custom],
+        profiles: [...updated.filter((one) => !isCustomProfile(one)), ...custom],
       },
     };
   });
   rememberModuleProfile(cache, profile);
 }
 
-/** Puts a saved profile in the cached list the give pickers read, so it appears without a refetch. */
+/** Puts a saved module or custom profile in the cached list the give pickers read, so it appears without a refetch. */
 function rememberModuleProfile(cache: ApolloCache, profile: PermissionProfile): void {
+  // Built-ins take their label from code, so the pickers keep naming Admin themselves.
+  if (profile.builtIn) return;
   cache.updateQuery({ query: ModuleProfilesDocument }, (data) => {
     if (!data) return data;
     const others = data.moduleProfiles.filter(({ id }) => id !== profile.key);

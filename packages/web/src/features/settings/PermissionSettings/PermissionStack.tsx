@@ -13,7 +13,7 @@ import {
 import { PermissionSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import type { PermissionProfile } from "../cache";
+import { isEditableProfile, type PermissionProfile } from "../cache";
 import { PROFILE_SHEET, ProfileEditor } from "./ProfileEditor";
 
 type Props = {
@@ -35,7 +35,8 @@ export function PermissionStack({ profileKey, onClose }: Props) {
   } | null>(null);
   const profile = edited && edited.key === profileKey ? edited.profile : live;
 
-  if (view && (profileKey === null || profile)) {
+  // Owner and module profiles stay read-only, even at their address.
+  if (view && (profileKey === null || (profile && isEditableProfile(profile)))) {
     return (
       <ProfileEditor
         key={profile ? `${profile.key}:${profile.updatedAt}` : "new"}

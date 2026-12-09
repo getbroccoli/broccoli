@@ -254,4 +254,51 @@ it("offers Fields on an unticked row covered by Everyone View", () => {
   expect(profileGrid.rowOffersFields({ all: ["read"] }, "all_reports")).toBe(true);
 });
 
+it("a row matching code's ticks and fields is not edited, whatever their order", () => {
+  const ticks = ticksOf("employee", [
+    { ...REPORTS_EDIT, fields: ["jobTitle", "avatar", "lastName", "firstName"] },
+  ]);
+
+  expect(profileGrid.isRowEdited(ticks, CODE_EMPLOYEE, "all_reports")).toBe(false);
+});
+
+it("a row with code's Edit unticked is edited", () => {
+  expect(profileGrid.isRowEdited({ all: ["read"] }, CODE_EMPLOYEE, "all_reports")).toBe(true);
+});
+
+it("a row with a narrowed field list is edited", () => {
+  const ticks = ticksOf("employee", [{ ...REPORTS_EDIT, fields: ["jobTitle"] }]);
+
+  expect(profileGrid.isRowEdited(ticks, CODE_EMPLOYEE, "all_reports")).toBe(true);
+});
+
+it("Reset to built-in gives the row code's ticks and fields", () => {
+  const ticks = ticksOf("employee", [{ ...REPORTS_EDIT, fields: ["jobTitle"] }]);
+
+  const reset = profileGrid.resetRow(ticks, CODE_EMPLOYEE, "all_reports");
+
+  expect(profileGrid.isRowEdited(reset, CODE_EMPLOYEE, "all_reports")).toBe(false);
+});
+
+it("Reset to built-in leaves the other rows alone", () => {
+  const ticks: Ticks = { all: ["read", "delete"] };
+
+  const reset = profileGrid.resetRow(ticks, CODE_EMPLOYEE, "all_reports");
+
+  expect(reset.all).toEqual(["read", "delete"]);
+});
+
 const NI = "example.nationalInsuranceNumber";
+
+const REPORTS_EDIT: ProfileGrant = {
+  object: "employee",
+  actions: ["update"],
+  scope: "all_reports",
+  fields: ["firstName", "lastName", "avatar", "jobTitle"],
+};
+
+/** Employee's code grants on the employee object, as the grid shows them. */
+const CODE_EMPLOYEE: Ticks = ticksOf("employee", [
+  { object: "employee", actions: ["read"], scope: "all" },
+  REPORTS_EDIT,
+]);

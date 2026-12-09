@@ -59,9 +59,10 @@ export function useProfileSave({ profile, objects, label, description, ticks }: 
     }
   };
 
+  // A built-in keeps code's name and has no description; only its grants are the editor's.
   const draft = () => ({
-    label: label.trim(),
-    description: description.trim() || null,
+    label: profile?.builtIn ? profile.label : label.trim(),
+    description: profile?.builtIn ? null : description.trim() || null,
     grants: grantInputsOf(objects, ticks, profile),
   });
 

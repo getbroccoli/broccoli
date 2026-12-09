@@ -1,7 +1,13 @@
 import { expect, it } from "vitest";
 
-import { changedCount, grantInputsOf, ticksOfProfile, toggleTick } from "./profileDraft";
-import { toggleEditField, toggleSensitiveField } from "./profileGrid";
+import {
+  changedCount,
+  codeTicksOfProfile,
+  grantInputsOf,
+  ticksOfProfile,
+  toggleTick,
+} from "./profileDraft";
+import { isRowEdited, resetRow, toggleEditField, toggleSensitiveField } from "./profileGrid";
 
 it("omits grants from a draft that changes only the label", () => {
   const profile = {
@@ -171,6 +177,73 @@ it("keeps the draft unchanged after reticking a named sensitive field", () => {
   expect(changedCount({ profile, objects, label: profile.label, description: "", ticks })).toBe(0);
 });
 
+it("resets a built-in row to code and counts the reset as a change", () => {
+  const builtIn = {
+    ...COPY,
+    key: "EMPLOYEE",
+    id: "EMPLOYEE",
+    label: "Employee",
+    builtIn: true,
+    grants: [
+      {
+        key: "employee.read.all",
+        object: "employee",
+        actions: ["read"],
+        scope: "all",
+        fields: null,
+        sensitiveFields: null,
+      },
+    ],
+    codeGrants: [
+      {
+        key: "employee.read.all",
+        object: "employee",
+        actions: ["read"],
+        scope: "all",
+        fields: null,
+        sensitiveFields: null,
+      },
+      {
+        key: "employee.update.reports",
+        object: "employee",
+        actions: ["update"],
+        scope: "all_reports",
+        fields: ["firstName", "jobTitle"],
+        sensitiveFields: null,
+      },
+    ],
+  };
+  const objects = [EMPLOYEE_OBJECT];
+  const ticks = ticksOfProfile(builtIn, objects);
+  const codeTicks = codeTicksOfProfile(builtIn, objects);
+
+  expect(isRowEdited(ticks.employee!, codeTicks.employee!, "all_reports")).toBe(true);
+  expect(
+    changedCount({ profile: builtIn, objects, label: builtIn.label, description: "", ticks }),
+  ).toBe(0);
+
+  const reset = {
+    employee: resetRow(ticks.employee!, codeTicks.employee!, "all_reports"),
+  };
+
+  expect(isRowEdited(reset.employee, codeTicks.employee!, "all_reports")).toBe(false);
+  expect(
+    changedCount({
+      profile: builtIn,
+      objects,
+      label: builtIn.label,
+      description: "",
+      ticks: reset,
+    }),
+  ).toBe(1);
+  expect(grantInputsOf(objects, reset, builtIn)).toContainEqual({
+    object: "employee",
+    actions: ["update"],
+    scope: "all_reports",
+    fields: ["firstName", "jobTitle"],
+  });
+});
+
 const COPY = {
   key: "custom.00000000-0000-4000-8000-000000000000",
   id: "custom.00000000-0000-4000-8000-000000000000",
@@ -181,6 +254,7 @@ const COPY = {
   peopleCount: 0,
   operations: [],
   updatedAt: "2026-12-07T00:00:00.000Z",
+  codeGrants: [],
 };
 
 const NI = "example.nationalInsuranceNumber";

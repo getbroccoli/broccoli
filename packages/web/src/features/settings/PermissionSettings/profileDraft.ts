@@ -20,8 +20,15 @@ export function ticksOfProfile(
   profile: PermissionProfile | null,
   objects: readonly ObjectEntry[],
 ): Record<string, Ticks> {
-  const grants = gridGrants(profile);
-  return Object.fromEntries(objects.map(({ object }) => [object, ticksOf(object, grants)]));
+  return everyObjectTicks(gridGrants(profile?.grants ?? null), objects);
+}
+
+/** Every object's ticks from a built-in's code grants, before its stored changes; every row matches code. */
+export function codeTicksOfProfile(
+  profile: PermissionProfile | null,
+  objects: readonly ObjectEntry[],
+): Record<string, Ticks> {
+  return everyObjectTicks(gridGrants(profile?.codeGrants ?? []), objects);
 }
 
 /** The draft grants for every object, ready to save; undefined when the grid matches the loaded profile. */
@@ -98,9 +105,16 @@ function comparableGrants(grants: readonly ProfileGrant[]): string {
   );
 }
 
+function everyObjectTicks(
+  grants: readonly ProfileGrant[],
+  objects: readonly ObjectEntry[],
+): Record<string, Ticks> {
+  return Object.fromEntries(objects.map(({ object }) => [object, ticksOf(object, grants)]));
+}
+
 /** The saved grants as the grid reads them, with their field limits; an unknown scope or action is left out. */
-function gridGrants(profile: PermissionProfile | null): ProfileGrant[] {
-  return (profile?.grants ?? []).flatMap(({ object, actions, scope, fields, sensitiveFields }) =>
+function gridGrants(grants: PermissionProfile["grants"] | null): ProfileGrant[] {
+  return (grants ?? []).flatMap(({ object, actions, scope, fields, sensitiveFields }) =>
     isScope(scope)
       ? [
           {
