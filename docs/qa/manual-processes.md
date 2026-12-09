@@ -192,6 +192,7 @@ Seed one more asset in the Compose database: `insert into example_assets (name) 
 - [ ] At 1440 px, the Items board is the same table as before: Asset, Assignee and Status, a row pick, the pager.
 - [ ] As Samuel, `/apps/acme.example/checklist/<Asset 2 id>` shows Page not found; his Items board shows only his items, as rows at 390 px.
 - [ ] `/apps/acme.example/checklist/<Empty asset id>` shows "0 of 0", an empty bar, "No items to show." and no Done button.
+- [ ] The Example module also lists Warranty, which opens at `/apps/acme.example/warranty/<asset id>`.
 
 ## Without the example module
 

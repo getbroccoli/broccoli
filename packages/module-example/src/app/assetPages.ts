@@ -166,7 +166,7 @@ const assetPage: AppPageDeclaration = {
         props: {
           recordType: "acme.example.Asset",
           recordId: { $state: "/route/asset/id" },
-          fields: ["pointsDone", "pointsTotal", "custom.warrantyEnd"],
+          fields: ["pointsDone", "pointsTotal", "custom.warrantyEnd", "custom.purchasedOn"],
         },
         children: [],
       },

@@ -220,17 +220,23 @@ As the owner:
 
 - [ ] Settings › Custom fields shows Assets in the Record list, under the Example module's name or id, with Name, Points done and Points total as its built-in rows, A–Z.
 - [ ] Adding "Warranty end" (Date) saves with no list-column switch in the drawer, and the row reads Added by "Settings".
+- [ ] Adding "Purchased on" (Date) saves the same way.
 - [ ] Adding a field called Name is refused: Assets already has a field with that label.
-- [ ] `appPages.call` `acme.example.setAssetFields` with Asset 1's id and `{ "custom.warrantyEnd": "2027-03-01" }`, then Asset 2's id and `"2026-06-30"`, each answers `resultJson: null` and no error.
-- [ ] Opening `/assets/Asset%201` without a reload shows Warranty end after Points done and Points total in the side column, as 1 Mar 2027 in the app's date format.
+- [ ] `appPages.call` `acme.example.setAssetFields` with Asset 1's id and `{ "custom.warrantyEnd": "2027-03-01", "custom.purchasedOn": "2026-01-15" }`, then Asset 2's id and `"2026-06-30"`, each answers `resultJson: null` and no error.
+- [ ] Opening `/assets/Asset%201` without a reload shows Warranty end and Purchased on after Points done and Points total in the side column, as 1 Mar 2027 and 15 Jan 2026 in the app's date format.
 - [ ] `records(recordType: "acme.example.Asset", order: { field: "custom.warrantyEnd", direction: ASC })` lists Asset 2, Asset 1, then the assets without a value; `DESC` lists Asset 1, Asset 2, then the empty ones.
 - [ ] Setting `"custom.warrantyEnd": "soon"` is refused, and the page action log line says `invalid_input`.
-- [ ] Making Warranty end inactive takes it off the asset page without a reload, and the order query is refused; active again, the value is back.
+- [ ] Opening `/apps/acme.example/warranty/<Asset 1 id>` asks for Warranty end with a date picker; picking 1 Jun 2028 and Save ends the run.
+- [ ] `/assets/Asset%201` shows Warranty end 1 Jun 2028 without a reload.
+- [ ] `recordHistory(recordType: "acme.example.Asset", recordId: "<Asset 1 id>", first: 1)` shows a line by the owner with cause `PROCESS_RUN_STEP` and the change of `fields.custom.warrantyEnd`.
+- [ ] Making Warranty end inactive is refused: "This field must stay active while process acme.example/warranty uses it." shows, and Save stores nothing.
+- [ ] Making Purchased on inactive takes it off the asset page without a reload, and `records(recordType: "acme.example.Asset", order: { field: "custom.purchasedOn", direction: ASC })` is refused; active again, the value is back.
 - [ ] Deleting Warranty end while an asset holds a value offers "Make inactive" instead.
 
 As Ben, a Coordinator:
 
-- [ ] The asset page shows Warranty end, and `setAssetFields` is refused as forbidden.
+- [ ] The asset page shows Warranty end and Purchased on, and `setAssetFields` is refused as forbidden.
+- [ ] Opening `/apps/acme.example/warranty/<Asset 3 id>` and saving 1 Mar 2027 is refused as forbidden; Asset 3 still has no value, and its history has no new line.
 
 As Samuel:
 
@@ -238,7 +244,8 @@ As Samuel:
 
 At 390 px, as the owner:
 
-- [ ] The asset page stacks the side column under the items, each detail label above its value, and Warranty end stays readable.
+- [ ] The asset page stacks the side column under the items, each detail label above its value, and Warranty end and Purchased on stay readable.
+- [ ] The warranty page fits the width, its date picker opens as a full-width popover, and Save is reachable.
 - [ ] Settings shows Assets in the Record picker, and the add drawer fills the width.
 
 ## Example off
