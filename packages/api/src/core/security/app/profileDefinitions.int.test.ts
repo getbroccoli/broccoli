@@ -1,6 +1,27 @@
 import { EXAMPLE_PROFILES, expect, test } from "#test/support";
 
+import { assembleProfiles } from "../domain";
 import { readProfileDefinitions } from "./profileDefinitions";
+
+/** The definitions with time off loaded, so Admin and Owner hold its declared operation. */
+const WITH_TIME_OFF = assembleProfiles(
+  [
+    {
+      // eslint-disable-next-line broccoli-modules/module-id -- the test declares a module manifest.
+      id: "timeOff",
+      permissions: {
+        operations: [
+          {
+            key: "timeOff.MANAGE_SETTINGS",
+            label: "Time off settings",
+            description: "Change time off types and rules.",
+          },
+        ],
+      },
+    },
+  ],
+  [],
+);
 
 test("returns the base definitions when no custom profile is stored", async ({ orm }) => {
   expect(await readProfileDefinitions(orm, EXAMPLE_PROFILES)).toEqual(EXAMPLE_PROFILES);
@@ -102,4 +123,78 @@ test("Owner stays code's while Admin is inactive", async ({ orm, seed }) => {
   const definitions = await readProfileDefinitions(orm, EXAMPLE_PROFILES);
 
   expect(definitions.OWNER).toEqual(EXAMPLE_PROFILES.OWNER);
+});
+
+test("a custom profile gives a stored module operation", async ({ orm, seed }) => {
+  const { key } = await seed.permissionProfile({ operations: ["timeOff.MANAGE_SETTINGS"] });
+
+  const definitions = await readProfileDefinitions(orm, WITH_TIME_OFF);
+
+  expect(definitions[key]?.operations).toEqual(["timeOff.MANAGE_SETTINGS"]);
+});
+
+test.for(["RESET_WORKSPACE", "DEVELOP_MODULES", "gone.MANAGE_X"])(
+  "a custom profile gives nothing for a stored %s",
+  async (operation, { orm, seed }) => {
+    const { key } = await seed.permissionProfile({ operations: [operation] });
+
+    const definitions = await readProfileDefinitions(orm, WITH_TIME_OFF);
+
+    expect(definitions[key]?.operations).toEqual([]);
+  },
+);
+
+test("a custom profile gives nothing for an operation of a module that is off", async ({
+  orm,
+  seed,
+}) => {
+  const { key } = await seed.permissionProfile({ operations: ["timeOff.MANAGE_SETTINGS"] });
+
+  const definitions = await readProfileDefinitions(orm, EXAMPLE_PROFILES);
+
+  expect(definitions[key]?.operations).toEqual([]);
+});
+
+test("an Admin row drops the operations it removes", async ({ orm, seed }) => {
+  await seed.builtInProfile({ key: "ADMIN", operationsRemoved: ["MANAGE_PERMISSIONS"] });
+
+  const definitions = await readProfileDefinitions(orm, WITH_TIME_OFF);
+
+  expect(definitions.ADMIN?.operations).toEqual(
+    WITH_TIME_OFF.ADMIN.operations.filter((operation) => operation !== "MANAGE_PERMISSIONS"),
+  );
+});
+
+test("an Employee row gains the operations it adds", async ({ orm, seed }) => {
+  await seed.builtInProfile({ key: "EMPLOYEE", operationsAdded: ["employees.MANAGE_TERMS"] });
+
+  const definitions = await readProfileDefinitions(orm, WITH_TIME_OFF);
+
+  expect(definitions.EMPLOYEE?.operations).toEqual(["employees.MANAGE_TERMS"]);
+});
+
+test("an Employee row cannot add an operation only the owner holds", async ({ orm, seed }) => {
+  await seed.builtInProfile({ key: "EMPLOYEE", operationsAdded: ["RESET_WORKSPACE"] });
+
+  const definitions = await readProfileDefinitions(orm, WITH_TIME_OFF);
+
+  expect(definitions.EMPLOYEE?.operations).toEqual([]);
+});
+
+test("built-in rows that change no operations give code's operations", async ({ orm, seed }) => {
+  await seed.builtInProfile({ key: "EMPLOYEE" });
+  await seed.builtInProfile({ key: "ADMIN" });
+
+  const definitions = await readProfileDefinitions(orm, WITH_TIME_OFF);
+
+  expect(definitions.EMPLOYEE?.operations).toEqual(WITH_TIME_OFF.EMPLOYEE.operations);
+  expect(definitions.ADMIN?.operations).toEqual(WITH_TIME_OFF.ADMIN.operations);
+});
+
+test("Owner keeps code's operations while Admin's are removed", async ({ orm, seed }) => {
+  await seed.builtInProfile({ key: "ADMIN", operationsRemoved: ["MANAGE_PERMISSIONS"] });
+
+  const definitions = await readProfileDefinitions(orm, WITH_TIME_OFF);
+
+  expect(definitions.OWNER).toEqual(WITH_TIME_OFF.OWNER);
 });

@@ -1,6 +1,7 @@
 import type { Orm, Tx } from "@broccoli/sdk/db";
 import type {
   Grant,
+  Operation,
   PermissionProfile,
   ProfileDefinition,
   ProfileDefinitions,
@@ -9,11 +10,42 @@ import type {
 import { permissionProfilesRepository, type StoredPermissionProfile } from "../db";
 import { effectiveGrants, type GiveableProfiles } from "../domain";
 
-/**
- * The built-in and module definitions `base` with the stored built-in changes applied and every
+/** The stored operation changes of a built-in profile row. */
+export interface StoredOperationChanges {
+  operationsAdded: string[];
+  operationsRemoved: string[];
+}
+
+/** The operations a profile offers: what code Admin gives, which loaded modules add theirs to. */
+export function catalogOperations(base: ProfileDefinitions): readonly Operation[] {
+  return base.ADMIN.operations;
+}
+
+/** The operations a custom profile gives: the stored ones the catalog still offers. */
+export function offeredOperations(
+  stored: readonly string[],
+  catalog: readonly string[],
+): Operation[] {
+  return stored.filter((operation) => catalog.includes(operation)) as Operation[];
+}
+
+/** Code's operations with a built-in row applied: the ones it removes dropped, the catalog's adds following. */
+export function effectiveOperations(
+  codeOperations: readonly Operation[],
+  row: StoredOperationChanges,
+  catalog: readonly string[],
+): Operation[] {
+  const removed = new Set(row.operationsRemoved);
+  return [
+    ...codeOperations.filter((operation) => !removed.has(operation)),
+    ...offeredOperations(row.operationsAdded, catalog),
+  ];
+}
+
+/** The built-in and module definitions `base` with the stored built-in changes applied and every
  * active stored custom profile added as `{ builtIn: false, label, description, grants: added,
- * operations: [] }`. A missing built-in row means its code definition, and a deactivated one keeps
- * its key with no grants and no operations.
+ * operations: offered }`. A missing built-in row means its code definition, and a deactivated one
+ * keeps its key with no grants and no operations.
  */
 export async function readProfileDefinitions(
   orm: Orm | Tx,
@@ -58,16 +90,17 @@ export function mergeProfileDefinitions(
   rows: StoredPermissionProfile[],
   { includeDeactivatedCustom = false }: { includeDeactivatedCustom?: boolean } = {},
 ): ProfileDefinitions {
+  const catalog = catalogOperations(base);
   const builtIn = Object.fromEntries(
     rows
       .filter(({ builtIn: isBuiltIn, key }) => isBuiltIn && isStoredBuiltIn(key))
-      .map((row) => [row.key, withStoredChanges(base[row.key]!, row)]),
+      .map((row) => [row.key, withStoredChanges(base[row.key]!, row, catalog)]),
   );
   const custom = Object.fromEntries(
     rows
       .filter(({ builtIn, active }) => !builtIn && (active || includeDeactivatedCustom))
       .sort((left, right) => (left.label.toLowerCase() < right.label.toLowerCase() ? -1 : 1))
-      .map(({ key, label, description, added, active }) => [
+      .map(({ key, label, description, added, operationsAdded, active }) => [
         key,
         {
           builtIn: false,
@@ -75,7 +108,7 @@ export function mergeProfileDefinitions(
           description: description ?? undefined,
           // A switched-off profile gives nothing; a stored grant on an object no module offers matches no record.
           grants: active ? (added as Grant[]) : [],
-          operations: [],
+          operations: active ? offeredOperations(operationsAdded, catalog) : [],
         },
       ]),
   );
@@ -86,11 +119,12 @@ export function mergeProfileDefinitions(
 function withStoredChanges(
   definition: ProfileDefinition,
   row: StoredPermissionProfile,
+  catalog: readonly Operation[],
 ): ProfileDefinition {
   return {
     ...definition,
     grants: row.active ? effectiveGrants(definition.grants, row) : [],
-    operations: row.active ? [...definition.operations] : [],
+    operations: row.active ? effectiveOperations(definition.operations, row, catalog) : [],
   };
 }
 

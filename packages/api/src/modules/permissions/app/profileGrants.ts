@@ -4,7 +4,12 @@ import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { ProfileDefinitions, RecordAction } from "@broccoli/sdk/security";
 
 import type { CustomFields } from "../../../core/customFields";
-import { customProfileKey, type PermissionCatalog, type StoredGrant } from "../../../core/security";
+import {
+  customProfileKey,
+  type DeclaredOperation,
+  type PermissionCatalog,
+  type StoredGrant,
+} from "../../../core/security";
 import type { ProfileGrant } from "../domain";
 
 /** One field the editor's field list offers: its name as grants store it, the custom field's label, and whether it is sensitive. */
@@ -19,6 +24,37 @@ export interface PermissionObjectCatalogEntry {
   object: string;
   actions: RecordAction[];
   fields: PermissionCatalogField[];
+}
+
+/** One operation the editor may allow, with the module that owns it and its label for the module's ones. */
+export interface OperationCatalogEntry {
+  key: string;
+  module: string | null;
+  label: string | null;
+  description: string | null;
+}
+
+/** Every operation the editor may allow, in code Admin's order: core ones first, then each module's. */
+export function operationCatalog(
+  definitions: ProfileDefinitions,
+  declared: readonly DeclaredOperation[],
+): OperationCatalogEntry[] {
+  const described = new Map(
+    declared.map(({ module, label, description, key }) => [key, { module, label, description }]),
+  );
+  return definitions.ADMIN.operations.map((key) => ({
+    key,
+    module: moduleOf(key),
+    label: null,
+    description: null,
+    ...described.get(key),
+  }));
+}
+
+/** The module an operation belongs to, from its `<module id>.<NAME>` key; null for a core one. */
+function moduleOf(key: string): string | null {
+  const separator = key.indexOf(".");
+  return separator === -1 ? null : key.slice(0, separator);
 }
 
 /** The submitted or copied grants as stored ones, each with its generated key. */

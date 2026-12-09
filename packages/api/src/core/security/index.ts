@@ -1,6 +1,9 @@
 // Public values.
 export {
+  effectiveOperations,
   mergeProfileDefinitions,
+  offeredOperations,
+  catalogOperations,
   readGiveableProfiles,
   readListedProfileDefinitions,
   readProfileDefinitions,
@@ -36,4 +39,5 @@ export type {
   StoredGrant,
 } from "./domain";
 export type { StoredPermissionProfile } from "./db";
+export type { StoredOperationChanges } from "./app";
 export type { RequestSecurity, SecurityResolver } from "./requestSecurity";

@@ -4,22 +4,25 @@ import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { Connection } from "@broccoli/sdk/db";
 import type { ModuleDependencies } from "@broccoli/sdk/module";
 import type { HistoryLine, RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { Operation, ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security";
+import type { ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security";
 
 import type { CustomFields } from "../../../core/customFields";
 import { createRecordHistoryReaderService } from "../../../core/records";
 import {
   customProfileKey,
+  type DeclaredOperation,
   parseCustomGrants,
   permissionProfileRepository,
   permissionProfilesRepository,
   type StoredGrant,
 } from "../../../core/security";
-import { assertProfileLabelAvailable, hiddenStoredGrants, nextCopyLabel } from "../domain";
+import { assertProfileLabelAvailable, nextCopyLabel, parseOperations } from "../domain";
 import {
   grantsToStore,
+  operationCatalog,
   permissionCatalog,
   permissionObjects,
+  type OperationCatalogEntry,
   type PermissionObjectCatalogEntry,
 } from "./profileGrants";
 import { failureCode, logProfileChange } from "./profileLog";
@@ -30,6 +33,7 @@ import { PROFILE_CONFLICT, parseUpdatedAt } from "./profileVersion";
 import { readCustomProfile } from "./readCustomProfile";
 import { listProfiles, readProfiles } from "./readProfiles";
 import { saveBuiltInProfile } from "./saveBuiltInProfile";
+import { storedCustomProfileChanges } from "./storedCustomProfileChanges";
 import { switchProfileActive } from "./switchProfileActive";
 
 /** A permission profile the advanced editor lists and changes. */
@@ -44,8 +48,10 @@ export interface EditableProfile {
   grants: StoredGrant[];
   /** What code gives the built-in profile, before its stored changes; empty for a custom profile. */
   codeGrants: StoredGrant[];
-  /** What it does outside any record, such as resetting the workspace; only built-in profiles have any. */
-  operations: Operation[];
+  /** Every operation the profile gives, including a stored one no module offers any more. */
+  operations: string[];
+  /** What code gives the built-in profile, before its stored changes; empty for a custom profile. */
+  codeOperations: string[];
   /** How many people hold it now. */
   peopleCount: number;
   /** The version a save carries back, so a save after another changes the profile is refused. */
@@ -58,16 +64,19 @@ export interface PermissionProfileService {
   readProfiles(ctx: SecurityContext): Promise<EditableProfile[]>;
   /** What the grid offers: every permission object with the actions it supports and the fields it lists. Needs MANAGE_PERMISSIONS and the caller's own identity. */
   readObjects(ctx: SecurityContext): Promise<PermissionObjectCatalogEntry[]>;
-  /** Needs MANAGE_PERMISSIONS and the caller's own identity. Creates an active custom profile with its grants. */
+  /** Every operation the editor may allow, in code Admin's order. Needs MANAGE_PERMISSIONS and the caller's own identity. */
+  readOperations(ctx: SecurityContext): Promise<OperationCatalogEntry[]>;
+  /** Needs MANAGE_PERMISSIONS and the caller's own identity. Creates an active custom profile with the grants and operations it offers. */
   createProfile(
     ctx: SecurityContext,
-    input: { label: string; description?: string; grants?: unknown },
+    input: { label: string; description?: string; grants?: unknown; operations?: unknown },
   ): Promise<EditableProfile>;
   /**
    * Needs MANAGE_PERMISSIONS and the caller's own identity. A custom profile replaces its label,
    * description and the grants the grid offers, keeping the stored grants it cannot show (an object
    * it no longer offers, Add outside Everyone); a built-in keeps code's label and description and
-   * stores only its grant changes. Without `grants`, keeps every stored grant.
+   * stores only its grant and operation changes. Without `grants` or `operations`, keeps every
+   * stored one.
    */
   saveProfile(
     ctx: SecurityContext,
@@ -77,6 +86,7 @@ export interface PermissionProfileService {
       label: string;
       description?: string;
       grants?: unknown;
+      operations?: unknown;
     },
   ): Promise<EditableProfile>;
   /** Needs MANAGE_PERMISSIONS and the caller's own identity. Switches Admin or a custom profile on or off; Employee, Owner and module profiles stay on. */
@@ -100,11 +110,14 @@ export function createPermissionProfileService({
   transact,
   logger,
   profiles: definitions,
+  declaredOperations = [],
   customFields,
   recordTypes,
 }: Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
   /** The built-in and module profiles, which stored custom profiles join at read time. */
   profiles: ProfileDefinitions;
+  /** The operations the build's modules declare, with their labels for the editor's catalog; none when a caller needs only grants. */
+  declaredOperations?: readonly DeclaredOperation[];
   /** The active custom fields, for the labels of the editor's catalog. */
   customFields: CustomFields;
   /** Every record type the build registers, so the catalog reads fields made sensitive later. */
@@ -129,6 +142,13 @@ export function createPermissionProfileService({
       return permissionObjects(permissionCatalog(definitions, types), types, customFields);
     },
 
+    // eslint-disable-next-line @typescript-eslint/require-await -- refusals reject, as callers await them.
+    async readOperations(ctx) {
+      ctx.require("MANAGE_PERMISSIONS");
+      ctx.requireOwnIdentity();
+      return operationCatalog(definitions, declaredOperations);
+    },
+
     async createProfile(ctx, input) {
       ctx.require("MANAGE_PERMISSIONS");
       ctx.requireOwnIdentity();
@@ -139,12 +159,17 @@ export function createPermissionProfileService({
         const catalog = permissionCatalog(definitions, recordTypes());
         const added =
           input.grants === undefined ? [] : grantsToStore(parseCustomGrants(input.grants, catalog));
+        const operationsAdded =
+          input.operations === undefined
+            ? []
+            : parseOperations(input.operations, definitions.ADMIN.operations);
         return transact(async (tx) => {
           const row = await permissionProfilesRepository(tx).insert({
             key,
             label,
             description: input.description ?? null,
             added,
+            operationsAdded,
           });
           await appendProfileChange(ctx, tx, {
             operation: "CREATED",
@@ -171,30 +196,21 @@ export function createPermissionProfileService({
         const stored = await readCustomProfile(definitions, key, () => repository.find(key));
         const label = input.label.trim();
         assertProfileLabelAvailable(definitions, label);
-        const description = input.description ?? null;
         const catalog = permissionCatalog(definitions, recordTypes());
-        const added =
-          input.grants === undefined
-            ? stored.added
-            : [
-                ...hiddenStoredGrants(stored.added, catalog),
-                ...grantsToStore(parseCustomGrants(input.grants, catalog)),
-              ];
-        const changes = profileChanges(stored, { label, description, added });
+        const changes = {
+          label,
+          ...storedCustomProfileChanges(stored, input, catalog, definitions.ADMIN.operations),
+        };
         const updatedAt = parseUpdatedAt(input.updatedAt);
         const saved = await transact(async (tx) => {
-          const row = await permissionProfilesRepository(tx).save(key, updatedAt, {
-            label,
-            description,
-            added,
-          });
+          const row = await permissionProfilesRepository(tx).save(key, updatedAt, changes);
           if (!row) {
             throw new ApplicationError("CONFLICT", PROFILE_CONFLICT);
           }
           await appendProfileChange(ctx, tx, {
             operation: "UPDATED",
             profileKey: key,
-            changes,
+            changes: profileChanges(stored, changes),
           });
           const counts = await permissionProfileRepository(tx).countProfiles();
           return { row, peopleCount: counts.get(key) ?? 0 };
@@ -231,6 +247,7 @@ export function createPermissionProfileService({
                 label,
                 description: source.description,
                 added: grantsToStore(source.grants),
+                operationsAdded: [],
               });
               await appendProfileChange(ctx, tx, {
                 operation: "CREATED",
