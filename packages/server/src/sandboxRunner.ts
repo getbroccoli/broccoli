@@ -1,6 +1,6 @@
-// The trusted parent of a sandbox slot, run as root in its own container: `agent` or `people` runs
-// that slot, `health` answers its Compose healthcheck.
+// The trusted parent of a sandbox slot, run as root in its own container.
 import { readFile } from "node:fs/promises";
+import { isIP } from "node:net";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,14 +8,19 @@ import {
   createLogger,
   importMapHash,
   loadPackagedReleaseIdentity,
+  ManagedCleanupFailed,
+  MANAGED_RUNS_FOLDER,
   proveSandboxMigrations,
   readRunnerHealth,
+  removeSandboxUidResidue,
+  SANDBOX_SLOT_FOLDER,
+  SLOT_NAMES,
   startSlotRunner,
   uidChildLauncher,
   unixSocketControlTransport,
+  type SandboxSlot,
 } from "@broccoli/api";
 
-const SLOTS_FOLDER = "/run/broccoli/slots";
 const RUNNER_FOLDER = "/run/broccoli/runner";
 const STATUS_FILE = join(RUNNER_FOLDER, "status.json");
 /** The child's loopback port; only the runner connects to it. */
@@ -25,13 +30,17 @@ const NODE_GID = 1000;
 /** What the child gets of the runner's own environment, which the image and Compose fix. */
 const PASSED_TO_CHILD = ["WEB_DIR", "NODE_ENV", "LOG_LEVEL"];
 
-const SLOT_COMMANDS = { agent: "AGENT", people: "PEOPLE" } as const;
+const CLEANUP = "cleanup-managed-residue";
+const [command, ...args] = process.argv.slice(2);
+const runnerOptions = runnerOptionsOf(command, args);
 
-const [command] = process.argv.slice(2);
-if (command === "health") {
+if (command === "health" && args.length === 0) {
   process.exitCode = (await readRunnerHealth(STATUS_FILE, new Date())) === "HEALTHY" ? 0 : 1;
-} else if (command === "agent" || command === "people") {
-  const slotFolder = join(SLOTS_FOLDER, command);
+} else if (command === CLEANUP && args.length === 0) {
+  process.exitCode = await removeSandboxUidResidue();
+} else if (runnerOptions) {
+  const { slot, databaseHost } = runnerOptions;
+  const slotFolder = join(SANDBOX_SLOT_FOLDER, SLOT_NAMES[slot]);
   const logger = createLogger("info");
   // The runner's own copy of the web shell, never the child's; without exactly one import map it
   // stops before it claims a run.
@@ -48,13 +57,27 @@ if (command === "health") {
       process.exit(1);
     });
   const runner = await startSlotRunner({
-    slot: SLOT_COMMANDS[command],
+    slot,
     releaseIdentity: loadPackagedReleaseIdentity(import.meta.url, process.env.WEB_DIR),
     importMapHash: shellHash,
     slotFolder,
-    runsFolder: join(RUNNER_FOLDER, "runs"),
     statusFile: STATUS_FILE,
-    control: unixSocketControlTransport(join(slotFolder, "control.sock")),
+    ...(databaseHost === undefined
+      ? {
+          control: unixSocketControlTransport(join(slotFolder, "control.sock")),
+          runsFolder: MANAGED_RUNS_FOLDER,
+        }
+      : {
+          managed: {
+            databaseHost,
+            cleanupCommand: [
+              process.execPath,
+              ...process.execArgv,
+              fileURLToPath(import.meta.url),
+              CLEANUP,
+            ] as const,
+          },
+        }),
     launcher: uidChildLauncher([process.execPath, ...process.execArgv, entryFile("main")]),
     proveMigrations: (packages, databaseUrl, signal) =>
       proveSandboxMigrations(
@@ -77,6 +100,14 @@ if (command === "health") {
     ),
     socketGroup: NODE_GID,
     logger,
+  }).catch((error: unknown) => {
+    if (!(error instanceof ManagedCleanupFailed)) {
+      logger.error(
+        { slot, outcome: "START_FAILED", err: (error as Error).name },
+        "Sandbox runner could not start",
+      );
+    }
+    process.exit(1);
   });
   process.once("SIGTERM", () => void runner.stop());
   // One run per process: exiting ends the container's whole process tree, and Compose restarts it.
@@ -88,8 +119,32 @@ if (command === "health") {
     },
   );
 } else {
-  process.stderr.write("Usage: node sandboxRunner.js agent|people|health\n");
+  process.stderr.write(
+    "Usage: node sandboxRunner.js agent|people [--managed --database-host <IP>] or second-people --managed --database-host <IP> or health\n",
+  );
   process.exitCode = 2;
+}
+
+function runnerOptionsOf(
+  command: string | undefined,
+  args: string[],
+): { slot: SandboxSlot; databaseHost?: string } | null {
+  const slot = (Object.keys(SLOT_NAMES) as SandboxSlot[]).find(
+    (slot) => SLOT_NAMES[slot] === command,
+  );
+  if (!slot) return null;
+  if (args.length === 0 && slot !== "SECOND_PEOPLE") return { slot };
+  const [managed, flag, databaseHost] = args;
+  if (
+    args.length !== 3 ||
+    managed !== "--managed" ||
+    flag !== "--database-host" ||
+    databaseHost === undefined ||
+    !isIP(databaseHost) ||
+    databaseHost.includes("%")
+  )
+    return null;
+  return { slot, databaseHost };
 }
 
 function entryFile(entry: string): string {

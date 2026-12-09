@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,6 +40,35 @@ it("withholds logs until live reports the run ready", async () => {
   const { client, run } = await readout({ checkRun: () => Promise.resolve("RUN_NOT_READY") });
   run.logs.write("stdout", Buffer.from("starting\n"));
   expect(await client.get(`/v1/runs/${run.runId}/logs`)).toEqual({ status: 404, body: {} });
+});
+
+it("cancels the pending authority check when the client closes a log readout", async () => {
+  const checking = Promise.withResolvers<AbortSignal | undefined>();
+  const result = Promise.withResolvers<RunCheck>();
+  const { socketPath, run } = await readout({
+    checkRun: (signal) => {
+      checking.resolve(signal);
+      return result.promise;
+    },
+  });
+  const client = new AbortController();
+  const response = unixSocketControlTransport(socketPath).send({
+    method: "GET",
+    path: `/v1/runs/${run.runId}/logs`,
+    credential: slotCredential,
+    signal: client.signal,
+  });
+  try {
+    const signal = await checking.promise;
+    expect(signal?.aborted).toBe(false);
+    const canceled = once(signal!, "abort", { signal: AbortSignal.timeout(2000) });
+    client.abort();
+    await Promise.all([canceled, expect(response).rejects.toMatchObject({ name: "AbortError" })]);
+  } finally {
+    client.abort();
+    result.resolve("LIVE_UNREACHABLE");
+    await response.catch(() => {});
+  }
 });
 
 it("reports an unavailable child mail page", async () => {

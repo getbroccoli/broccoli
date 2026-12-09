@@ -14,6 +14,8 @@ import type { SandboxReviewService } from "../app";
 import type { AgentCaller } from "./mcpAgentTools";
 import {
   SANDBOX_CALL,
+  SANDBOX_DEMO_START,
+  SANDBOX_DEMO_UPDATE,
   SANDBOX_LOGS,
   SANDBOX_MAIL,
   SANDBOX_REQUEST_REVIEW,
@@ -29,7 +31,7 @@ import {
 /** What the sandbox tools call: live's sandboxes, the package uploads and review requests. */
 export interface SandboxTools {
   sandboxes: SandboxService;
-  packages: ModulePackageService;
+  packages?: ModulePackageService;
   review: SandboxReviewService;
   readouts?: SandboxReadoutService;
   /** The demo owner's name, which no sample ticket may name. */
@@ -44,19 +46,21 @@ export function registerSandboxTools(
   run: AgentToolRun,
 ): void {
   const { ctx, clientId, origin } = caller;
-  server.registerTool("sandbox_submit_candidate", SANDBOX_SUBMIT_CANDIDATE, () =>
-    run({
-      tool: "sandbox_submit_candidate",
-      answer: () => packages.issueUploadLink(ctx, { origin, clientId }),
-    }),
-  );
-  server.registerTool("sandbox_start", SANDBOX_START, (input) =>
+  if (packages) {
+    server.registerTool("sandbox_submit_candidate", SANDBOX_SUBMIT_CANDIDATE, () =>
+      run({
+        tool: "sandbox_submit_candidate",
+        answer: () => packages.issueUploadLink(ctx, { origin, clientId }),
+      }),
+    );
+  }
+  server.registerTool("sandbox_start", packages ? SANDBOX_START : SANDBOX_DEMO_START, (input) =>
     run({
       tool: "sandbox_start",
       answer: () => offeringReplacement(() => startOf(sandboxes, ctx, input)),
     }),
   );
-  server.registerTool("sandbox_update", SANDBOX_UPDATE, (input) =>
+  server.registerTool("sandbox_update", packages ? SANDBOX_UPDATE : SANDBOX_DEMO_UPDATE, (input) =>
     run({ tool: "sandbox_update", answer: () => sandboxes.update(ctx, input) }),
   );
   server.registerTool("sandbox_reset", SANDBOX_RESET, (input) =>
@@ -114,33 +118,40 @@ function registerRunTools(
       },
     }),
   );
-  server.registerTool("sandbox_logs", SANDBOX_LOGS, ({ since, before, minLevel, ...input }) =>
-    run({
-      tool: "sandbox_logs",
-      answer: async () => {
-        const page = await readouts.readLogs(ctx, {
-          ...input,
-          since: since === undefined ? null : new Date(since),
-          before: before ?? null,
-          minLevel: minLevel ?? null,
-        });
-        const entries = page.entries.map(({ seq, at, stream, level, text, truncated }) => ({
-          seq,
-          at,
-          stream,
-          level,
-          text,
-          truncated,
-        }));
-        return { ...page, entries };
-      },
-      countOf: ({ entries }) => entries.length,
-    }),
+  server.registerTool(
+    "sandbox_logs",
+    SANDBOX_LOGS,
+    ({ since, before, minLevel, ...input }, { signal }) =>
+      run({
+        tool: "sandbox_logs",
+        answer: async () => {
+          const page = await readouts.readLogs(
+            ctx,
+            {
+              ...input,
+              since: since === undefined ? null : new Date(since),
+              before: before ?? null,
+              minLevel: minLevel ?? null,
+            },
+            signal,
+          );
+          const entries = page.entries.map(({ seq, at, stream, level, text, truncated }) => ({
+            seq,
+            at,
+            stream,
+            level,
+            text,
+            truncated,
+          }));
+          return { ...page, entries };
+        },
+        countOf: ({ entries }) => entries.length,
+      }),
   );
-  server.registerTool("sandbox_mail", SANDBOX_MAIL, ({ before, ...input }) =>
+  server.registerTool("sandbox_mail", SANDBOX_MAIL, ({ before, ...input }, { signal }) =>
     run({
       tool: "sandbox_mail",
-      answer: () => readouts.readMail(ctx, { ...input, before: before ?? null }),
+      answer: () => readouts.readMail(ctx, { ...input, before: before ?? null }, signal),
       countOf: ({ mail }) => mail.length,
     }),
   );

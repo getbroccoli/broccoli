@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ApplicationError } from "@broccoli/sdk";
 import type { Logger } from "@broccoli/sdk";
 import { type Orm, sql, type Transact } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
@@ -15,7 +16,6 @@ import {
   type RunSites,
   type SandboxBuild,
   type SandboxRunFailure,
-  SandboxRunnerImageMismatch,
   type SandboxRunState,
   type SandboxSlot,
   type SitePolicy,
@@ -28,6 +28,7 @@ import {
   witnessAfterReady,
 } from "./sandboxMigrationWitness";
 import { createRunEnding } from "./sandboxRunEnding";
+import { claimableRun, runnerMatches } from "./claimableRun";
 import { randomSecret, readSandboxSecrets } from "./sandboxSecrets";
 
 /** What live tells a slot's runner over the control channel; system context only. */
@@ -84,7 +85,7 @@ export interface ClaimedRun {
   migrationWitness?: MigrationClaim;
   /** Live’s absolute deadline for the trusted first handover. */
   migrationWitnessExpiresAt?: number;
-  /** The run's own origin, from configuration and the run id; null serves it on the slot port. */
+  /** The run's configured origin; null serves it on the slot port. */
   origin: string | null;
   /**
    * True only when `origin` is the run's own host that the claim approved: a site of its own, or a
@@ -121,6 +122,7 @@ export function createSlotControlService({
   logger,
   releaseIdentity,
   runHosts,
+  fixedOrigin,
   clock = () => new Date(),
 }: {
   orm: Orm;
@@ -132,11 +134,12 @@ export function createSlotControlService({
   jobs: JobQueue;
   logger: Logger;
   releaseIdentity?: string;
-  /** Unset serves every run on the slot port. */
-  runHosts?: RunHosts;
   /** Now; tests pass their own. */
   clock?: () => Date;
-}): SlotControlService {
+} & (
+  | { runHosts?: RunHosts; fixedOrigin?: never }
+  | { runHosts?: never; fixedOrigin: () => Promise<string | null> }
+)): SlotControlService {
   const ending = createRunEnding({ transact, jobs, logger, clock });
   const runs = sandboxRepository(orm);
   const runByHash = async (ctx: SecurityContext, hash: string) => {
@@ -150,18 +153,14 @@ export function createSlotControlService({
   return {
     async claim(ctx, slot, runnerIdentity) {
       ctx.requireSystem();
-      const current = await runs.findSlotRun(slot);
-      if (current?.state !== "READY" && current?.state !== "RELEASING") return null;
-      if (!runBuildMatchesImage(current.build, releaseIdentity)) {
-        logger.warn({ runId: current.id, slot }, "Sandbox run image no longer matches live");
-        await ending.end(current.id, "FAILED", ["RELEASING", "READY"]);
-        return null;
-      }
-      if (!runnerMatches(current.build, releaseIdentity, runnerIdentity)) {
-        logger.warn({ runId: current.id, slot }, "Sandbox runner image does not match the run");
-        if (current.build.releaseIdentity) throw new SandboxRunnerImageMismatch();
-        return null;
-      }
+      const current = await claimableRun(
+        { runs, ending, logger, releaseIdentity },
+        slot,
+        runnerIdentity,
+      );
+      if (!current) return null;
+      const managedOrigin = await fixedOrigin?.();
+      if (managedOrigin === null) return null;
       const credential = randomSecret();
       const claimed = await claimRunWithWitness(
         { transact, clock, ending },
@@ -172,7 +171,7 @@ export function createSlotControlService({
         return null;
       }
       const { run, sandbox, witness } = claimed;
-      const origin = runHosts ? runHostOrigin(runHosts.runUrl, run.id) : null;
+      const origin = runHosts ? runHostOrigin(runHosts.runUrl, run.id) : (managedOrigin ?? null);
       if (runHosts && origin !== null && !runSiteAllowed(origin, runHosts)) {
         logger.warn(
           { runId: run.id, failure: "START_FAILED" },
@@ -194,7 +193,7 @@ export function createSlotControlService({
         },
         migrationWitnessExpiresAt: witness?.expiresAt,
         origin,
-        ownSite: origin !== null,
+        ownSite: runHosts !== undefined,
         packages: await packagesOf(packages, orm, run.build),
       };
     },
@@ -302,29 +301,21 @@ export function createSlotControlService({
           )
         : await runs.findSlotRun(slot);
       signal?.throwIfAborted();
-      return (
+      const ready =
         current?.state === "READY" &&
         runBuildMatchesImage(current.build, releaseIdentity) &&
         (!current.build.releaseIdentity ||
           (current.build.releaseIdentity === releaseIdentity &&
-            current.attestedReleaseIdentity === releaseIdentity))
-      );
+            current.attestedReleaseIdentity === releaseIdentity));
+      if (!ready) return false;
+      try {
+        return (await fixedOrigin?.()) !== null;
+      } catch (error) {
+        if (error instanceof ApplicationError && error.code === "UNAVAILABLE") return false;
+        throw error;
+      }
     },
   };
-}
-
-/** Legacy runs lack approval evidence. A package run still requires matching entrypoints. */
-function runnerMatches(
-  build: SandboxBuild,
-  liveIdentity: string | undefined,
-  runnerIdentity: string | undefined,
-): boolean {
-  if (build.releaseIdentity === undefined) {
-    return (
-      build.packages.length === 0 || (liveIdentity === undefined && runnerIdentity === undefined)
-    );
-  }
-  return build.releaseIdentity === liveIdentity && liveIdentity === runnerIdentity;
 }
 
 /** The build's packages as the runner fetches them; packages are never deleted, so each is stored. */

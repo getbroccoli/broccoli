@@ -29,13 +29,20 @@ export {
   loadPackagedReleaseIdentity,
   createSandboxService,
   importMapHash,
+  ManagedCleanupFailed,
+  managedSlotsConfiguration,
+  MANAGED_RUNS_FOLDER,
   readPrepareSeed,
   readRunnerHealth,
+  removeSandboxUidResidue,
+  SANDBOX_SLOT_FOLDER,
   selfHostedSlots,
   selfHostedSandboxDatabases,
+  SLOT_NAMES,
   startSlotRunner,
   uidChildLauncher,
   unixSocketControlTransport,
+  type SandboxSlot,
 } from "./core/sandboxes";
 export { prepareSandbox } from "./prepareSandbox";
 export { applySandboxPackageMigrations, proveSandboxMigrations } from "./sandboxMigrations";

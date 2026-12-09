@@ -18,7 +18,7 @@ import {
   type RunMigrations,
   type SandboxBuild,
 } from "../domain";
-import { sandboxes } from "./sandboxesTable";
+import { knownSandboxSlots, sandboxes } from "./sandboxesTable";
 
 /** The partial index that keeps one live run per slot; a second start fails on it. */
 export const ONE_LIVE_RUN_PER_SLOT = "sandbox_runs_one_live_per_slot";
@@ -60,7 +60,7 @@ export const sandboxRuns = pgTable(
     uniqueIndex("sandbox_runs_one_live_per_sandbox")
       .on(table.sandboxId)
       .where(sql`${table.endedAt} is null`),
-    check("sandbox_runs_slot_known", sql`${table.slot} in ('AGENT', 'PEOPLE')`),
+    check("sandbox_runs_slot_known", sql`${table.slot} in (${knownSandboxSlots})`),
     check(
       "sandbox_runs_state_known",
       sql`${table.state} in ('PREPARING', 'RELEASING', 'READY', 'ENDED', 'FAILED')`,

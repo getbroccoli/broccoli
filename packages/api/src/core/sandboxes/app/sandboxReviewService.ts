@@ -20,6 +20,7 @@ import {
   type ReviewPeoplePage,
   type ReviewPeopleQuery,
   type SandboxSlot,
+  type SlotSites,
 } from "../domain";
 import type { SlotReadouts } from "../ports";
 import { createSandboxAccess } from "./sandboxAccess";
@@ -87,10 +88,10 @@ export function createSandboxReviewService(dependencies: {
   logger: Logger;
   clock: () => Date;
   releaseIdentity?: string;
-  runUrls: Partial<Record<SandboxSlot, string>>;
+  slotSites: SlotSites;
   readouts?: SlotReadouts;
 }): SandboxReviewService {
-  const { orm, clock, logger, readouts, releaseIdentity, runUrls } = dependencies;
+  const { orm, clock, logger, readouts, releaseIdentity, slotSites } = dependencies;
   const runs = sandboxRepository(orm);
   const state = createSandboxReviewState(clock);
   const current = reviewAuthority(orm, clock, state);
@@ -117,7 +118,7 @@ export function createSandboxReviewService(dependencies: {
       }
       const session = await current.session(ownerId, input.sessionId);
       if (!session) throw new ApplicationError("FORBIDDEN", REOPEN);
-      const origin = runOrigin(run, await input.publicOrigin(), runUrls[key.slot]);
+      const origin = runOrigin(run, await input.publicOrigin(), slotSites);
       const liveOrigin = await input.trustedLiveOrigin();
       const opened = state.open({
         run: key,

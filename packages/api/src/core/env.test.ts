@@ -9,6 +9,12 @@ const MANAGED = {
   MANAGED_INSTANCE_ID: "slot-1",
 };
 
+const managedSlotUrls = {
+  MANAGED_AGENT_SANDBOX_URL: "https://Agent.example.com:443/",
+  MANAGED_PEOPLE_SANDBOX_URL: "https://people.example.com:8443",
+  MANAGED_SECOND_PEOPLE_SANDBOX_URL: "https://second.example.com",
+};
+
 const sandboxSettings = {
   SANDBOX_SLOT: "AGENT",
   SANDBOX_ID: "a0023842-25ff-4ad0-b39c-f393a7ab378b",
@@ -44,6 +50,9 @@ it.each([
   ["MANAGED_INSTANCE_ID", "slot-1", "Only for BROCCOLI_MODE=managed"],
   ["MANAGED_ACCOUNTS_URL", "https://accounts.example.com", "Only for BROCCOLI_MODE=managed"],
   ["MANAGED_MAIL_RELAY_URL", "https://relay.example.com", "Only for BROCCOLI_MODE=managed"],
+  ...Object.entries({ ...managedSlotUrls, MANAGED_SANDBOX_VOLUME_SIZE: "4Gi" }).map(
+    ([name, value]) => [name, value, "Only for BROCCOLI_MODE=managed"],
+  ),
   ["SELF_HOSTED_PUBLIC_URL", "https://hr.example.com", "Only for BROCCOLI_MODE=self_hosted"],
   ["SELF_HOSTED_AGENT_SLOT_FOLDER", "/slots/agent", "Only for BROCCOLI_MODE=self_hosted"],
   ...["OPENROUTER_API_KEY", "BROCCOLI_AI_URL", "SLACK_RELAY_URL", "BRAND_LOOKUP_URL"].map(
@@ -136,6 +145,7 @@ it.each([
   ["MANAGED_INSTANCE_ID", "slot-1"],
   ["MANAGED_ACCOUNTS_URL", "https://accounts.example.com"],
   ["MANAGED_MAIL_RELAY_URL", "https://relay.example.com/mail"],
+  ...Object.entries({ ...managedSlotUrls, MANAGED_SANDBOX_VOLUME_SIZE: "4Gi" }),
 ])("refuses %s when self-hosted", (variable, value) => {
   expect(() => loadEnv({ ...DATABASE, [variable]: value })).toThrow(variable);
 });

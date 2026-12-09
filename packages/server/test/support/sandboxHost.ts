@@ -60,7 +60,7 @@ export const sandboxSettingsTest = sandboxAgentTest.extend<{ browser: Browser }>
             ...live.dependencies,
             transact: core.transact,
             admission,
-            runUrls: { PEOPLE: peopleSlotRunUrl },
+            slotSites: { PEOPLE: { runUrl: peopleSlotRunUrl } },
           }),
         // The fixture runs preparation explicitly on the test database.
         slots: (core) => ({ ...composition.slots(core), jobs: {} }),

@@ -59,6 +59,31 @@ test("grants the sandbox role a connection only to its own sandbox", async ({
   );
 });
 
+test("creates twenty sandboxes at once, five times over, each reachable only by its own role", async ({
+  orm,
+  databaseUrl,
+}) => {
+  const databases = testSandboxDatabases(databaseUrl);
+  const ids = Array.from({ length: 20 }, () => randomUUID());
+  const names = ids.map(sandboxDatabaseName);
+  // Each round starts like a fresh server, where PUBLIC may connect, so the creates really revoke and race.
+  for (let round = 0; round < 5; round++) {
+    await orm.execute(sql`grant connect on database postgres to public`);
+    await orm.execute(sql`grant connect on database template1 to public`);
+    await Promise.all(ids.map((id, index) => databases.create(id, `password-${index}`)));
+  }
+
+  for (const role of names) {
+    const { rows } = await orm.execute(sql`select datname from pg_database
+ where datname in (${sql.join(
+   [...names, "postgres", "template1"].map((name) => sql`${name}`),
+   sql`,`,
+ )})
+ and has_database_privilege(${role},oid,'CONNECT')`);
+    expect(rows).toEqual([{ datname: role }]);
+  }
+});
+
 test("ending login disables the role and closes its sessions", async ({ orm, databaseUrl }) => {
   const databases = testSandboxDatabases(databaseUrl);
   const id = randomUUID(),

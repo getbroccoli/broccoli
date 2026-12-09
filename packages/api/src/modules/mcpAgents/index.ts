@@ -50,12 +50,14 @@ export function mcpAgentsModule(
     sandboxes,
     readouts: dependencies.sandboxReadouts,
     demoOwnerName,
-    packages: createModulePackageService({
-      ...dependencies,
-      files: createFileStorageService(),
-      connections,
-      uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
-    }),
+    packages: sandboxes.acceptsPackageUploads
+      ? createModulePackageService({
+          ...dependencies,
+          files: createFileStorageService(),
+          connections,
+          uploadKey: () => ensureSecret(dependencies.dataDir, "encryption-key"),
+        })
+      : undefined,
     review: createSandboxReviewService({
       ...dependencies,
       sandboxes,

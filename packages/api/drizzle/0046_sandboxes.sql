@@ -9,7 +9,7 @@ CREATE TABLE "sandboxes" (
 	"secrets" text NOT NULL,
 	"prepared_at" timestamp with time zone,
 	"last_used_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "sandboxes_slot_known" CHECK ("sandboxes"."slot" in ('AGENT', 'PEOPLE')),
+	CONSTRAINT "sandboxes_slot_known" CHECK ("sandboxes"."slot" in ('AGENT', 'PEOPLE', 'SECOND_PEOPLE')),
 	CONSTRAINT "sandboxes_starting_data_known" CHECK ("sandboxes"."starting_data" in ('DEMO_DATA', 'LIVE_SETTINGS_WITH_DEMO_PEOPLE', 'MASKED_SNAPSHOT', 'FULL_SNAPSHOT'))
 );
 --> statement-breakpoint
@@ -27,7 +27,7 @@ CREATE TABLE "sandbox_runs" (
 	"started_at" timestamp with time zone NOT NULL,
 	"ended_at" timestamp with time zone,
 	"end_reason" text,
-	CONSTRAINT "sandbox_runs_slot_known" CHECK ("sandbox_runs"."slot" in ('AGENT', 'PEOPLE')),
+	CONSTRAINT "sandbox_runs_slot_known" CHECK ("sandbox_runs"."slot" in ('AGENT', 'PEOPLE', 'SECOND_PEOPLE')),
 	CONSTRAINT "sandbox_runs_state_known" CHECK ("sandbox_runs"."state" in ('PREPARING', 'RELEASING', 'READY', 'ENDED', 'FAILED')),
 	CONSTRAINT "sandbox_runs_end_reason_known" CHECK ("sandbox_runs"."end_reason" in ('STOPPED_BY_PERSON', 'IDLE', 'RESET', 'SLOT_TAKEN', 'FAILED')),
 	CONSTRAINT "sandbox_runs_ended_together" CHECK (num_nonnulls("sandbox_runs"."ended_at", "sandbox_runs"."end_reason") in (0, 2))

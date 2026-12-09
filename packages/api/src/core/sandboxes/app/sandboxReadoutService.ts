@@ -44,9 +44,17 @@ import type { SandboxService } from "./sandboxService";
  */
 export interface SandboxReadoutService {
   /** The run's newest log entries matching the query, oldest first. */
-  readLogs(ctx: SecurityContext, input: { runId: string } & LogQuery): Promise<LogPage>;
+  readLogs(
+    ctx: SecurityContext,
+    input: { runId: string } & LogQuery,
+    signal?: AbortSignal,
+  ): Promise<LogPage>;
   /** The run's captured mail, newest first. */
-  readMail(ctx: SecurityContext, input: { runId: string } & MailQuery): Promise<MailPage>;
+  readMail(
+    ctx: SecurityContext,
+    input: { runId: string } & MailQuery,
+    signal?: AbortSignal,
+  ): Promise<MailPage>;
   /** One operation as a sample person, while the caller's exact agent run is ready. */
   callGraphql(
     ctx: SecurityContext,
@@ -92,12 +100,13 @@ export function createSandboxReadoutService({
   const readPage = async <Page>(
     ctx: SecurityContext,
     runId: string,
-    path: string,
-    schema: z.ZodType<Page>,
+    { path, schema, signal }: { path: string; schema: z.ZodType<Page>; signal?: AbortSignal },
   ): Promise<Page> => {
+    signal?.throwIfAborted();
     const { run, transport } = await readableRun(ctx, runId, { orm, readouts });
     if (ctx.agentConnection) await sandboxRepository(orm).touch(run.sandboxId, new Date());
-    const reply = await transport.get(`/v1/runs/${run.id}/${path}`).catch(() => null);
+    const reply = await transport.get(`/v1/runs/${run.id}/${path}`, signal).catch(() => null);
+    signal?.throwIfAborted();
     // Rechecked once the runner answered: a run whose end has committed by now releases no page,
     // and a failed read says the run ended rather than blaming the slot.
     await checkReadoutRun(orm, run.id);
@@ -114,7 +123,7 @@ export function createSandboxReadoutService({
   };
 
   return {
-    async readLogs(ctx, { runId, ...query }) {
+    async readLogs(ctx, { runId, ...query }, signal) {
       requireReader(ctx);
       requireLimit(query.limit, MAX_LOG_ENTRIES_PER_READ);
       if (query.before !== null && !(Number.isInteger(query.before) && query.before > 0)) {
@@ -126,27 +135,25 @@ export function createSandboxReadoutService({
       if (query.module !== undefined && !sandboxLogModule.safeParse(query.module).success) {
         throw invalidInput([{ field: "module", code: "invalid" }]);
       }
-      const page = await readPage(
-        ctx,
-        runId,
-        `logs?${logQueryParams(query).toString()}`,
-        runnerLogPageSchema,
-      );
+      const page = await readPage(ctx, runId, {
+        path: `logs?${logQueryParams(query).toString()}`,
+        schema: runnerLogPageSchema,
+        signal,
+      });
       return { ...page, entries: page.entries.map(inertEntry) };
     },
 
-    async readMail(ctx, { runId, ...query }) {
+    async readMail(ctx, { runId, ...query }, signal) {
       requireReader(ctx);
       requireLimit(query.limit, MAX_MAILS_PER_READ);
       if (query.before !== null && !readMailCursor(query.before)) {
         throw invalidInput([{ field: "before", code: "invalid" }]);
       }
-      const page = await readPage(
-        ctx,
-        runId,
-        `mail?${mailQueryParams(query).toString()}`,
-        mailPageAfter(query.before),
-      );
+      const page = await readPage(ctx, runId, {
+        path: `mail?${mailQueryParams(query).toString()}`,
+        schema: mailPageAfter(query.before),
+        signal,
+      });
       return { ...page, mail: page.mail.map(inertMail) };
     },
 

@@ -14,6 +14,7 @@ import {
   SANDBOX_NOT_FOUND,
   type SandboxRunState,
   type SandboxSlot,
+  type SlotSites,
   type StartingData,
 } from "../domain";
 import type { LiveSettingsSeed, ModulePackageCatalog } from "../ports";
@@ -21,11 +22,11 @@ import type { SandboxAccess } from "./sandboxAccess";
 import type { SandboxBuilds, SelectedBuild } from "./sandboxBuilds";
 import { requireReusableSandbox } from "./sandboxMigrationWitness";
 import {
-  requireComposed,
   requireResetStart,
   requireSettingsExporter,
   requireStart,
   requireStartingDataBuild,
+  requireUsableSlot,
 } from "./sandboxStartRules";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, sealSandboxSecrets } from "./sandboxSecrets";
@@ -79,6 +80,8 @@ interface StartsDependencies {
   occupation: SlotOccupation;
   /** The slots this installation serves; a start in another is refused. */
   composedSlots: readonly SandboxSlot[];
+  slotSites: SlotSites;
+  managedOrigin?: () => Promise<string | null>;
   exportLiveSettings?: () => Promise<LiveSettingsSeed>;
 }
 
@@ -90,7 +93,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
       requireStartingDataBuild(startingData, packageIds);
       requireSettingsExporter(live, startingData);
       const sandboxName = parseSandboxName(name);
-      requireComposed(live.composedSlots, slot);
+      await requireUsableSlot(live, slot);
       const { run } = await occupation.occupy(ctx, { slot, replaceRunId }, async (tx) => {
         const selected = await builds.resolve(tx, ctx, slot, packageIds);
         requireStartingDataBuild(startingData, selected.build.packages);
@@ -113,7 +116,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
-      requireComposed(live.composedSlots, sandbox.slot);
+      await requireUsableSlot(live, sandbox.slot);
       requireStartingDataBuild(sandbox.startingData, packageIds ?? sandbox.build.packages);
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
       const run = await occupation.occupy(ctx, slot, async (tx, previous) => {
@@ -135,6 +138,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async update(ctx, { sandboxId, packageIds }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "UPDATE");
+      await requireUsableSlot(live, sandbox.slot);
       const acted = await sandboxRepository(orm).findLiveRun(sandboxId);
       const { ended, run } = await transact(async (tx) => {
         const runs = sandboxRepository(tx);
@@ -159,7 +163,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async reset(ctx, { sandboxId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESET");
-      requireComposed(live.composedSlots, sandbox.slot);
+      await requireUsableSlot(live, sandbox.slot);
       const [tested] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
       let snapshot = {
         runFacts: resetRunFacts(sandbox, tested),

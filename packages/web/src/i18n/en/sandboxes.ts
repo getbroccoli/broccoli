@@ -2,7 +2,7 @@
 export const sandboxesEn = {
   "sandboxes.title": "Sandboxes",
   "sandboxes.description":
-    "Try a module build before it reaches live. A sandbox has its own database and sign-in, sends no email and calls no integrations.",
+    "Try a build with demo data. A sandbox has its own database and sign-in, sends no email and calls no integrations.",
   "sandboxes.sharedSiteNote":
     "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site.",
   "sandboxes.liveRuns": "Live runs {release} with no module packages.",
@@ -24,6 +24,7 @@ export const sandboxesEn = {
   "sandboxes.retention": "Deleted after 7 days unused",
   "sandboxes.slot.AGENT": "Agent",
   "sandboxes.slot.PEOPLE": "People",
+  "sandboxes.slot.SECOND_PEOPLE": "Second people",
   "sandboxes.startingData.DEMO_DATA": "Demo data",
   "sandboxes.startingData.LIVE_SETTINGS_WITH_DEMO_PEOPLE": "Live settings with demo people",
   "sandboxes.startingData.MASKED_SNAPSHOT": "Masked snapshot",
@@ -61,6 +62,8 @@ export const sandboxesEn = {
   "sandboxes.dialog.incompatibleStartingData":
     "Live settings with demo people require the built-in build.",
   "sandboxes.dialog.slotNote": "Runs in the people slot at {host}.",
+  "sandboxes.dialog.slot": "Slot",
+  "sandboxes.dialog.secondPeopleSlotNote": "Runs in the second people slot at {host}.",
   "sandboxes.dialog.peopleSlot": "people slot",
   "sandboxes.dialog.signedIn": "You'll be signed in as yourself.",
   "sandboxes.dialog.footer": "Starting takes about a minute. Mail is captured, never sent.",
@@ -68,8 +71,7 @@ export const sandboxesEn = {
   "sandboxes.dialog.create": "Create and start",
   "sandboxes.readout.SLOT_FREE": "It's free now.",
   "sandboxes.readout.SLOT_BUSY": "It's busy: stop its sandbox first.",
-  "sandboxes.readout.RUNNER_NOT_CONNECTED":
-    "Its runner isn't answering; check the sandbox-people-slot service.",
+  "sandboxes.readout.RUNNER_NOT_CONNECTED": "Its runner isn't answering. Try again later.",
   "sandboxes.readout.SLOT_NOT_SET_UP": "This installation has no people slot.",
   "sandboxes.panel.subtitle": "{slot} slot · {startingData} · created by {who}",
   "sandboxes.panel.agentOf": "{person}'s agent",

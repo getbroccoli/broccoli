@@ -1,0 +1,90 @@
+import { ApplicationError } from "@broccoli/sdk";
+import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { SecretBox } from "@broccoli/sdk/module";
+
+import { sandboxRepository, type StoredSandboxRun } from "../db";
+import { runOrigin, signSandboxTicket, type SandboxSlot, type SlotSites } from "../domain";
+import type { SandboxAccess } from "./sandboxAccess";
+import { RUN_IMAGE_CHANGED, runBuildMatchesImage } from "./sandboxBuilds";
+import { checkReadoutRun } from "./sandboxReadoutService";
+import { createSampleTicketIssuer } from "./sandboxSampleTicket";
+import { readSandboxSecrets } from "./sandboxSecrets";
+import type { SandboxService } from "./sandboxService";
+
+export function createSandboxTickets(
+  dependencies: TicketDependencies,
+): Pick<SandboxService, "openTicket" | "openSampleTicket" | "sampleTicket"> {
+  const { orm, transact, access, secretBox, clock, slotSites, managedOrigin, releaseIdentity } =
+    dependencies;
+  const sampleTicket = createSampleTicketIssuer(dependencies);
+  return {
+    async openTicket(ctx, { sandboxId }, liveOrigin) {
+      const sandbox = await access.requireSandbox(ctx, sandboxId, "OPEN");
+      if (!ctx.user) {
+        throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
+      }
+      const runs = sandboxRepository(orm);
+      if (ctx.agentConnection && !managedOrigin) await runs.touch(sandboxId, clock());
+      const run = await runs.findLiveRun(sandboxId);
+      if (run?.state !== "READY") {
+        throw new ApplicationError("CONFLICT", "The sandbox isn't running yet.");
+      }
+      if (!runBuildMatchesImage(run.build, releaseIdentity)) {
+        throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
+      }
+      const ticket = signSandboxTicket(
+        { sandboxId, runId: run.id, userId: ctx.user.userId },
+        readSandboxSecrets(secretBox, sandbox.secrets).sandboxKey,
+        clock(),
+      );
+      const link = ticketUrl(ticket, run, await liveOrigin(), slotSites);
+      if (managedOrigin) await touchReadyRun(transact, run, clock);
+      return link;
+    },
+
+    sampleTicket,
+    async openSampleTicket(ctx, input, liveOrigin) {
+      const { ticket, runId } = await sampleTicket(ctx, input);
+      const link = ticketUrl(ticket, { id: runId, slot: "AGENT" }, await liveOrigin(), slotSites);
+      await checkReadoutRun(orm, runId);
+      return link;
+    },
+  };
+}
+
+interface TicketDependencies {
+  orm: Orm;
+  transact: Transact;
+  access: SandboxAccess;
+  secretBox: SecretBox;
+  clock: () => Date;
+  slotSites: SlotSites;
+  releaseIdentity?: string;
+  managedOrigin?: () => Promise<string | null>;
+}
+
+async function touchReadyRun(
+  transact: Transact,
+  run: StoredSandboxRun,
+  clock: () => Date,
+): Promise<void> {
+  await transact(async (tx) => {
+    const runs = sandboxRepository(tx);
+    await runs.lock(run.sandboxId);
+    const current = await runs.findLiveRun(run.sandboxId);
+    if (current?.id !== run.id || current.state !== "READY") {
+      throw new ApplicationError("CONFLICT", "The sandbox isn't running yet.");
+    }
+    await runs.touch(run.sandboxId, clock());
+  });
+}
+
+function ticketUrl(
+  ticket: string,
+  run: { id: string; slot: SandboxSlot },
+  liveOrigin: string,
+  slotSites: SlotSites,
+) {
+  const origin = runOrigin(run, liveOrigin, slotSites);
+  return { url: `${origin}/sign-in#${ticket}` };
+}

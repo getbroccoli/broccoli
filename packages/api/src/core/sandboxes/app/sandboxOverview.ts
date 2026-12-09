@@ -5,7 +5,9 @@ import type { SecurityContext } from "@broccoli/sdk/security";
 import { sandboxRepository, type StoredSandbox } from "../db";
 import {
   guidanceOf,
+  configuredSlotUrl,
   requireSandboxCaller,
+  runsShareOneSite,
   SANDBOX_NOT_FOUND,
   SANDBOX_SLOTS,
   type SandboxEndReason,
@@ -13,6 +15,7 @@ import {
   type SandboxSlot,
   type SandboxSlotReadout,
   slotOrigin,
+  type SlotSites,
   slotReadout,
   type StartingData,
 } from "../domain";
@@ -94,13 +97,12 @@ interface OverviewDependencies {
   clock: () => Date;
   builds: SandboxBuilds;
   runners: SlotRunners;
-  runUrls: Partial<Record<SandboxSlot, string>>;
-  sharedSiteSlots: readonly SandboxSlot[];
+  slotSites: SlotSites;
   listPackages(ctx: SecurityContext): Promise<SandboxPackage[]>;
 }
 
 export function createSandboxOverview(live: OverviewDependencies): SandboxOverview {
-  const { orm, release, clock, runners, runUrls, sharedSiteSlots } = live;
+  const { orm, release, clock, runners, slotSites } = live;
   return {
     async overview(ctx, liveOrigin) {
       requireSandboxCaller(ctx);
@@ -109,14 +111,21 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
       const now = clock();
       const slots: SandboxSlotStatus[] = [];
       for (const slot of SANDBOX_SLOTS) {
+        const composed = runners.composed.includes(slot);
+        if (slot === "SECOND_PEOPLE" && !composed) continue;
+        const url = availableSlotUrl(slot, origin, slotSites);
         const readout = slotReadout({
-          composed: runners.composed.includes(slot),
+          composed: composed && url !== null,
           busy: (await runs.findSlotRun(slot)) !== null,
           lastContactAt: runners.lastContactAt(slot),
           now,
         });
-        const url = runUrls[slot] ?? slotOrigin(origin, slot);
-        slots.push({ slot, url, readout, sharedSite: sharedSiteSlots.includes(slot) });
+        slots.push({
+          slot,
+          url: url ?? slotOrigin(origin, slot),
+          readout,
+          sharedSite: runsShareOneSite(slotSites[slot]),
+        });
       }
       const shown = await runs.listSandboxes({ createdVia: ctx.agentConnection?.id });
       const offered = await live.listPackages(ctx);
@@ -140,6 +149,15 @@ export function createSandboxOverview(live: OverviewDependencies): SandboxOvervi
       return summary;
     },
   };
+}
+
+function availableSlotUrl(slot: SandboxSlot, liveOrigin: string, sites: SlotSites): string | null {
+  try {
+    return configuredSlotUrl(slot, liveOrigin, sites);
+  } catch (error) {
+    if (error instanceof ApplicationError && error.code === "UNAVAILABLE") return null;
+    throw error;
+  }
 }
 
 /** Each sandbox's status: its build's packages and its live, else latest, run. */

@@ -1,6 +1,7 @@
 import { chmod, rm } from "node:fs/promises";
-import { createServer, request, type RequestListener } from "node:http";
+import { createServer, request, type RequestListener, type RequestOptions } from "node:http";
 
+import { listenOnSlot } from "../helpers";
 /** How live and a slot's runner reach each other: a Unix socket on self-hosted, its own on managed. */
 export interface ControlTransport {
   serve(handler: RequestListener): Promise<{ close(): Promise<void> }>;
@@ -12,6 +13,9 @@ export interface ControlTransport {
   }>;
 }
 
+/** Sends a control request to live; a managed slot's runner reaches it over its own sessions. */
+export type ControlSender = Pick<ControlTransport, "send">;
+
 export interface ControlRequest {
   method: "GET" | "POST";
   path: string;
@@ -21,7 +25,7 @@ export interface ControlRequest {
 }
 
 /** A control call live has not answered within this long counts as live unreachable, so a stalled live never holds up the runner. */
-const SEND_TIMEOUT_MS = 10_000;
+export const SEND_TIMEOUT_MS = 10_000;
 /** A package fetch has this long to finish. */
 const FETCH_TIMEOUT_MS = 60_000;
 /** The largest module package, the loader's own limit. */
@@ -44,12 +48,7 @@ export function unixSocketControlTransport(
         }
         handler(request, response);
       });
-      await new Promise<void>((resolve, reject) => {
-        server.once("error", reject).listen(socketPath, () => {
-          server.off("error", reject);
-          resolve();
-        });
-      });
+      await listenOnSlot(server, { path: socketPath });
       let closing: Promise<void> | undefined;
       const close = () => {
         startup?.removeEventListener("abort", abort);
@@ -72,16 +71,26 @@ export function unixSocketControlTransport(
         throw error;
       }
     },
-    send: ({ method, path, credential, body, signal }) =>
-      new Promise((resolve, reject) => {
-        const payload = body === undefined ? undefined : JSON.stringify(body);
+    ...controlRequests(() => ({ socketPath })),
+  };
+}
+
+/** Reuses the control request and reply protocol with either transport's connection. */
+export function controlRequests(
+  connection: (signal?: AbortSignal) => RequestOptions | Promise<RequestOptions>,
+): Pick<ControlTransport, "send" | "fetchBytes"> {
+  return {
+    async send({ method, path, credential, body, signal }) {
+      const payload = body === undefined ? undefined : JSON.stringify(body);
+      const target = await connection(signal);
+      return new Promise((resolve, reject) => {
         const call = request(
           {
-            socketPath,
+            ...target,
             method,
             path,
             timeout: SEND_TIMEOUT_MS,
-            signal,
+            signal: signal ?? target.signal,
             headers: {
               ...(credential ? { authorization: `Bearer ${credential}` } : {}),
               ...(payload ? { "content-type": "application/json" } : {}),
@@ -104,18 +113,21 @@ export function unixSocketControlTransport(
         call.on("timeout", () => call.destroy(new Error("Live did not answer in time")));
         call.on("error", reject);
         call.end(payload);
-      }),
-    fetchBytes: ({ path, credential, signal }) =>
-      new Promise((resolve, reject) => {
-        // A whole-request deadline, so a trickled answer can't hold the runner.
-        const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+      });
+    },
+    async fetchBytes({ path, credential, signal: callerSignal }) {
+      // A whole-request deadline, so a trickled answer can't hold the runner.
+      const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+      const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
+      const target = await connection(signal);
+      return new Promise((resolve, reject) => {
         const call = request(
           {
-            socketPath,
+            ...target,
             method: "GET",
             path,
             headers: { authorization: `Bearer ${credential}` },
-            signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+            signal,
           },
           (response) => {
             const chunks: Buffer[] = [];
@@ -136,6 +148,7 @@ export function unixSocketControlTransport(
         );
         call.on("error", reject);
         call.end();
-      }),
+      });
+    },
   };
 }

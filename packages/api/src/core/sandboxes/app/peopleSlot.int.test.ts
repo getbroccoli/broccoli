@@ -8,7 +8,7 @@ import {
   sandboxTest as test,
 } from "#test/support";
 import { createSandboxService } from "../app";
-import { sandboxRuns } from "../db";
+import { sandboxes, sandboxRuns } from "../db";
 
 const people = { ...demoSandbox, slot: "PEOPLE" } as const;
 
@@ -121,3 +121,39 @@ test("the owner can stop and delete a sandbox after its people slot is removed",
   await service.delete(live.owner, { sandboxId });
   await expect(service.read(live.owner, sandboxId)).rejects.toMatchObject({ code: "NOT_FOUND" });
 });
+
+test("reserves the second people slot for a person session", async ({ live }) => {
+  const service = createSandboxService({
+    ...live.dependencies,
+    runners: { composed: ["PEOPLE", "SECOND_PEOPLE"], lastContactAt: () => null },
+  });
+  await expect(
+    service.start(live.agent, { ...demoSandbox, slot: "SECOND_PEOPLE" }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("stores a sandbox and its run in the second people slot", async ({ live, orm }) => {
+  const service = createSandboxService({
+    ...live.dependencies,
+    runners: { composed: ["PEOPLE", "SECOND_PEOPLE"], lastContactAt: () => null },
+  });
+  await service.start(live.owner, { ...demoSandbox, slot: "SECOND_PEOPLE" });
+
+  expect(await orm.select({ slot: sandboxes.slot }).from(sandboxes)).toEqual([
+    { slot: "SECOND_PEOPLE" },
+  ]);
+  expect(await orm.select({ slot: sandboxRuns.slot }).from(sandboxRuns)).toEqual([
+    { slot: "SECOND_PEOPLE" },
+  ]);
+});
+
+test.for(["sandboxes", "sandbox_runs"])(
+  "the database refuses an unknown slot in %s",
+  async (table, { live, orm }) => {
+    await live.start();
+
+    await expect(
+      orm.execute(sql`update ${sql.identifier(table)} set slot = 'THIRD_PEOPLE'`),
+    ).rejects.toMatchObject({ cause: { code: "23514" } });
+  },
+);

@@ -4,6 +4,9 @@ import { jsonb } from "@broccoli/sdk/db";
 
 import { SANDBOX_SLOTS, type SandboxBuild, STARTING_DATA } from "../domain";
 
+/** CHECK expressions need SQL literals for Drizzle's migration generator. */
+export const knownSandboxSlots = sql.raw(SANDBOX_SLOTS.map((slot) => `'${slot}'`).join(", "));
+
 /**
  * A sandbox: a build with its own database on the sandbox server. Its database and role are named
  * after its id, never stored. Users are referenced without foreign keys, like process runs do.
@@ -25,7 +28,7 @@ export const sandboxes = pgTable(
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull(),
   },
   (table) => [
-    check("sandboxes_slot_known", sql`${table.slot} in ('AGENT', 'PEOPLE')`),
+    check("sandboxes_slot_known", sql`${table.slot} in (${knownSandboxSlots})`),
     check(
       "sandboxes_starting_data_known",
       sql`${table.startingData} in ('DEMO_DATA', 'LIVE_SETTINGS_WITH_DEMO_PEOPLE', 'MASKED_SNAPSHOT', 'FULL_SNAPSHOT')`,

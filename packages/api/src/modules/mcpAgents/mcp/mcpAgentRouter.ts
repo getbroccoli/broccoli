@@ -32,6 +32,7 @@ import {
   SANDBOX_RUN_TOOLS,
   SANDBOX_TOOLS,
   SANDBOX_TOOL_AREA,
+  SANDBOX_UPLOAD_TOOLS,
 } from "./sandboxToolDefinitions";
 import type { SandboxTools } from "./sandboxTools";
 import { MODULE_GUIDE } from "./moduleGuide";
@@ -70,7 +71,7 @@ export function mcpAgentRouter(
     toolParts: readonly ModuleToolPart[];
     activity: AgentActivityService;
     logger: Logger;
-    /** Only where live has an agent slot: the sandbox tools and the package upload. */
+    /** The sandbox tools when live has an agent slot. */
     sandboxes?: SandboxTools;
   },
 ): express.Router {
@@ -81,7 +82,7 @@ export function mcpAgentRouter(
     keyGenerator: (_request, response) => agentOf(response).ctx.user!.userId,
   });
   const router = express.Router();
-  if (sandboxes) {
+  if (sandboxes?.packages) {
     router.post(
       "/module-packages",
       ...modulePackageUploadHandlers(resolveAgentSecurity, sandboxes.packages, logger),
@@ -148,7 +149,7 @@ async function answerCall({
   const caller = agentOf(response);
   const instructions = instructionsOf(
     registered.toolParts,
-    registered.sandboxes !== undefined,
+    registered.sandboxes?.packages !== undefined,
     caller.reach,
   );
   let recorded = false;
@@ -309,6 +310,7 @@ function offeredTools(
   const offered: OfferedTools = {
     ...MCP_AGENT_TOOLS,
     ...(sandboxes ? SANDBOX_TOOLS : {}),
+    ...(sandboxes?.packages ? SANDBOX_UPLOAD_TOOLS : {}),
     ...(sandboxes?.readouts ? SANDBOX_RUN_TOOLS : {}),
   };
   for (const { module, part } of toolParts) {
@@ -324,12 +326,12 @@ function offeredTools(
 /** What the agent reads when it connects: Broccoli's lines, then the lines of the modules it reaches. */
 function instructionsOf(
   toolParts: readonly ModuleToolPart[],
-  withSandboxes: boolean,
+  withPackageUpload: boolean,
   reach: ReadonlySet<string> | null,
 ): string {
   return [
     ...INSTRUCTIONS,
-    ...(withSandboxes && reaches(SANDBOX_TOOL_AREA, reach) ? [SANDBOX_INSTRUCTION] : []),
+    ...(withPackageUpload && reaches(SANDBOX_TOOL_AREA, reach) ? [SANDBOX_INSTRUCTION] : []),
     ...toolParts.flatMap(({ module, part }) =>
       reach === null || reach.has(module) ? (part.instruction ?? []) : [],
     ),

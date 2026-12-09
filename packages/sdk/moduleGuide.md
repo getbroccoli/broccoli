@@ -876,7 +876,9 @@ The web app refuses a web entry the same way at its start:
 
 ## Try it in your sandbox
 
-When your Broccoli has an agent slot, its sandbox tools run the package without touching live's data. Packages run on demo data and only where the owner gave each run its own host (`SELF_HOSTED_AGENT_SANDBOX_RUN_URL`); without it, `sandbox_start` refuses them and starts only demo sandboxes. A built-in build can also start with published live settings and demo people.
+When your Broccoli has an agent slot, its sandbox tools run the package without touching live's data. Packages run on demo data and only where the owner gave each run its own host (`SELF_HOSTED_AGENT_SANDBOX_RUN_URL`); without it, `sandbox_start` refuses them and starts only demo sandboxes. Follow the package steps when `sandbox_submit_candidate` is listed and the slot has its own run sites. A built-in build can also start with published live settings and demo people.
+
+Managed instances run trusted demos on live's release: `sandbox_start` with a name and no `packageIds` creates one, and `sandboxId` restarts one. To select the release when updating a running sandbox, pass an empty `packageIds` list.
 
 1. `sandbox_submit_candidate` gives a one-time upload link for ten minutes and the shell command that uses it. Run the command from the module's folder; it answers with the package's `packageId`. Never put the package's bytes in a tool call.
 2. `sandbox_start` with a `name` and the `packageIds` starts a new sandbox with demo data and those packages. Demo data is the default; choose `LIVE_SETTINGS_WITH_DEMO_PEOPLE` without packages to use the built-in build and copy allowed settings. Each package's demo part runs once here, after its migrations, so its screens open with the rows it wrote. If the slot is busy, the refusal names the running run; pass it as `replaceRunId` to replace exactly that run.

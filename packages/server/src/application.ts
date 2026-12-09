@@ -14,6 +14,7 @@ import {
   loadPackagedReleaseIdentity,
   loadSandboxPackages,
   loadStoredBuildPackages,
+  managedSlotsConfiguration,
   MigrationFailed,
   migrationExitCode,
   modulePackageCatalog,
@@ -30,34 +31,45 @@ export async function startApplication(entryUrl: string) {
   const logger = createLogger(env.logLevel);
   const deployment = env.deployment;
   const selfHosted = deployment.mode === "self_hosted" ? deployment : undefined;
+  const managed = deployment.mode === "managed" ? deployment.sandboxes : undefined;
   if (selfHosted?.agentSandboxSharedSite) {
     logger.warn({ slot: "AGENT" }, "Agent sandbox runs share one browser site");
   }
   const release = releaseVersion(entryUrl);
   const releaseIdentity = loadPackagedReleaseIdentity(entryUrl, env.webDir);
   const supervisedRelease = selfHosted?.supervisedReleases && releaseIdentity !== undefined;
+  const managedConfiguration = managed ? managedSlotsConfiguration(managed, logger) : undefined;
   const slotSetups = selfHosted
     ? [
         {
           slot: "AGENT" as const,
           slotFolder: selfHosted.agentSlotFolder,
-          runUrl: selfHosted.agentSandboxRunUrl,
-          sharedSite: selfHosted.agentSandboxSharedSite,
+          site:
+            selfHosted.agentSandboxRunUrl === undefined
+              ? undefined
+              : {
+                  runUrl: selfHosted.agentSandboxRunUrl,
+                  sharedSite: selfHosted.agentSandboxSharedSite === true,
+                },
         },
         {
           slot: "PEOPLE" as const,
           slotFolder: selfHosted.peopleSlotFolder,
-          runUrl: selfHosted.peopleSandboxRunUrl,
+          site:
+            selfHosted.peopleSandboxRunUrl === undefined
+              ? undefined
+              : { runUrl: selfHosted.peopleSandboxRunUrl },
         },
       ].flatMap(({ slotFolder, ...setup }) =>
         slotFolder === undefined ? [] : [{ ...setup, slotFolder }],
       )
-    : [];
+    : (managedConfiguration?.slots ?? []);
   const sandboxSlots =
     slotSetups.length === 0
       ? undefined
       : selfHostedSlots({
           slots: slotSetups,
+          ...(managedConfiguration ? { databases: managedConfiguration.databases } : {}),
           release,
           releaseIdentity,
           prepareCommand: entryCommand("sandboxPrepare", entryUrl),

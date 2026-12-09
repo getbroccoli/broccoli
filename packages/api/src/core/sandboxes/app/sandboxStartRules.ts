@@ -2,8 +2,12 @@ import { ApplicationError } from "@broccoli/sdk";
 import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
 
 import {
+  configuredSlotUrl,
+  isPeopleSlot,
   SLOT_NAMES,
+  slotLabel,
   type SandboxSlot,
+  type SlotSites,
   type StartingData,
   supportsSandboxPackages,
   supportsStartingData,
@@ -35,8 +39,11 @@ export function requireStart(
   if (!ctx.user) {
     throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
   }
-  if (slot === "PEOPLE" && ctx.agentConnection) {
-    throw new ApplicationError("FORBIDDEN", "Only people can start a sandbox in the people slot.");
+  if (isPeopleSlot(slot) && ctx.agentConnection) {
+    throw new ApplicationError(
+      "FORBIDDEN",
+      `Only people can start a sandbox in the ${slotLabel(slot)} slot.`,
+    );
   }
   if (slot === "AGENT" && !ctx.agentConnection) {
     throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
@@ -78,4 +85,30 @@ export function requireResetStart(
 ): void {
   requireStartingDataBuild(sandbox.startingData, sandbox.build.packages);
   requireSettingsExporter(live, sandbox.startingData);
+}
+
+/** Refuses an unusable slot before the operation can reserve, replace or prepare a run. */
+export async function requireUsableSlot(
+  {
+    composedSlots,
+    slotSites,
+    managedOrigin,
+  }: {
+    composedSlots: readonly SandboxSlot[];
+    slotSites: SlotSites;
+    managedOrigin?: () => Promise<string | null>;
+  },
+  slot: SandboxSlot,
+): Promise<void> {
+  requireComposed(composedSlots, slot);
+  const site = slotSites[slot];
+  if (!site || !("fixedOrigin" in site)) return;
+  const origin = await managedOrigin?.();
+  if (!origin) {
+    throw new ApplicationError(
+      "UNAVAILABLE",
+      "The live instance hasn't been assigned an origin yet.",
+    );
+  }
+  configuredSlotUrl(slot, origin, slotSites);
 }

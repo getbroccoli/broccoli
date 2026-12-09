@@ -289,7 +289,7 @@ async function runClaim(
     control: {
       serve: () => Promise.reject(new Error("Runner is a control client")),
       send: async (request) => {
-        requests.push(request);
+        requests.push({ ...request, signal: undefined });
         if (request.path === "/v1/claim") {
           const body = { run: claim };
           claim = null;

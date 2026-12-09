@@ -37,7 +37,7 @@ class BadRequest extends Error {}
 class NotFound extends Error {}
 
 interface SlotControlOptions {
-  transport: ControlTransport;
+  transport: Pick<ControlTransport, "serve">;
   control: SlotControlService;
   /** Live's review decisions, served as control routes; tests leave it out. */
   reviews?: SandboxReviewService;

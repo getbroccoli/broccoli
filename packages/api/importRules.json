@@ -219,7 +219,8 @@
     "src/core/health": ["src/core/readiness"],
     "src/core/logger": ["src/core/env"],
     "src/core/sendApplicationError": [],
-    "src/core/env": ["src/utils", "src/core/sandboxSites"],
+    "src/core/env": ["src/utils", "src/core/managedSandboxEnv", "src/core/sandboxSites"],
+    "src/core/managedSandboxEnv": ["src/utils", "src/core/sandboxSites"],
     "src/core/readiness": [],
     "src/core/secrets": [],
     "test/support": [

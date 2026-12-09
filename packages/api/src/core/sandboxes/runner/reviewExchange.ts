@@ -7,7 +7,7 @@ import {
   type ReviewChoice,
   type ReviewExchangeReply,
 } from "../domain";
-import type { ControlTransport } from "../http";
+import type { ControlSender } from "../http";
 import type { LogBuffer } from "./logBuffer";
 import { exchangeChildSession } from "./reviewChild";
 import type { reviewCookies } from "./reviewCookies";
@@ -15,7 +15,7 @@ import type { reviewCookies } from "./reviewCookies";
 export interface ReviewDependencies {
   run: BrowserAdmission & { sandboxId: string; credential: string; candidate: boolean };
   child: { port: number; token: string };
-  control: ControlTransport;
+  control: ControlSender;
   logs: LogBuffer;
   serving: AbortSignal;
   logger: Logger;
@@ -124,7 +124,7 @@ function requireDeliverable({ connected, current, deadline }: SwapRequest) {
 }
 
 async function completeExchange(
-  ask: (path: string, body: unknown, signal: AbortSignal) => ReturnType<ControlTransport["send"]>,
+  ask: (path: string, body: unknown, signal: AbortSignal) => ReturnType<ControlSender["send"]>,
   { id: operationId }: ReviewExchangeReply,
   signal: AbortSignal,
   audit: () => void,

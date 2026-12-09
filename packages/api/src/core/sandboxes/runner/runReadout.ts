@@ -1,4 +1,10 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type RequestListener,
+  type ServerResponse,
+} from "node:http";
+import type { TLSSocket } from "node:tls";
 import type { Logger } from "@broccoli/sdk";
 
 import {
@@ -19,7 +25,7 @@ import {
   type ReviewPeopleQuery,
 } from "../domain";
 import { getJson, responseDeadline } from "../helpers";
-import { bearerOf, sameSecret } from "../http";
+import { bearerOf, sameSecret, sessionHttpServer } from "../http";
 import type { StartedChild } from "./childLauncher";
 import { createLogBuffer, type LogBuffer } from "./logBuffer";
 import { relayGraphql, type GraphqlChild } from "./relayGraphql";
@@ -31,7 +37,7 @@ export interface ReadoutRun {
   runId: string;
   logs: LogBuffer;
   /** The child's own page of its run's mail; rejects when the child's answer is invalid or late. */
-  readMail(query: MailQuery): Promise<MailPage>;
+  readMail(query: MailQuery, signal: AbortSignal): Promise<MailPage>;
   readPeople(query: ReviewPeopleQuery, signal: AbortSignal): Promise<ReviewPeoplePage>;
   /** Live's answer for the run's credential now; on `RUN_REVOKED` the runner ends the run. */
   checkRun(signal?: AbortSignal): Promise<RunCheck>;
@@ -46,6 +52,7 @@ export interface RunReadout {
   serve(run: ReadoutRun): void;
   /** Serves no run; every read answers 404. */
   unserve(): void;
+  accept: (socket: TLSSocket) => void;
   stop(): Promise<void>;
 }
 
@@ -60,26 +67,30 @@ export async function startRunReadout({
   socketGroup,
   logger,
 }: {
-  socketPath: string;
-  readSlotCredential: () => Promise<string>;
+  socketPath?: string;
+  readSlotCredential: (signal: AbortSignal) => Promise<string>;
   /** The group live runs as; unset keeps the creator's. */
   socketGroup?: number;
   logger: Logger;
 }): Promise<RunReadout> {
   let served: ReadoutRun | null = null;
-  const server = createServer((request, response) => {
+  const listener: RequestListener = (request, response) => {
     const closed = new AbortController();
     response.once("close", () => closed.abort());
     void answer(request, response, readSlotCredential, () => served, logger, closed.signal)
       .catch((error: unknown): Reply => {
-        logger.error({ err: (error as Error).name }, "Sandbox readout failed");
+        if (!closed.signal.aborted)
+          logger.error({ err: (error as Error).name }, "Sandbox readout failed");
         return { status: 500, body: {} };
       })
       .then(({ status, body }) => {
         if (!closed.signal.aborted) reply(response, status, body);
       });
-  });
-  await listenOnSlotSocket(server, socketPath, socketGroup);
+  };
+  const session = socketPath === undefined ? sessionHttpServer(listener) : undefined;
+  const server = session?.server ?? createServer(listener);
+  if (socketPath !== undefined) await listenOnSlotSocket(server, socketPath, socketGroup);
+  else server.maxRequestsPerSocket = 1;
   return {
     serve: (run) => {
       served = run;
@@ -87,11 +98,16 @@ export async function startRunReadout({
     unserve: () => {
       served = null;
     },
-    stop: () =>
-      new Promise<void>((resolve) => {
-        server.close(() => resolve());
-        server.closeAllConnections();
-      }),
+    accept: (socket) => {
+      server.emit("connection", socket);
+    },
+    stop:
+      session?.close ??
+      (() =>
+        new Promise<void>((resolve) => {
+          server.close(() => resolve());
+          server.closeAllConnections();
+        })),
   };
 }
 
@@ -137,7 +153,7 @@ export function readoutRunOf(
             isReady,
           }
         : undefined,
-    readMail: (query) => readChildMail({ childPort, token: readoutToken }, query),
+    readMail: (query, signal) => readChildMail({ childPort, token: readoutToken }, query, signal),
     readPeople: (query, signal) =>
       readChildReviewPeople({ port: childPort, token: readoutToken }, query, signal),
     async checkRun(signal) {
@@ -157,13 +173,14 @@ export function readoutRunOf(
 async function readChildMail(
   { childPort, token }: { childPort: number; token: string },
   query: MailQuery,
+  signal: AbortSignal,
 ): Promise<MailPage> {
   const { status, body } = await getJson({
     port: childPort,
     path: `${CHILD_MAIL_PATH}?${mailQueryParams(query).toString()}`,
     bearer: token,
-    timeoutMs: CHILD_MAIL_TIMEOUT_MS,
     maxBytes: MAX_CHILD_REPLY_BYTES,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(CHILD_MAIL_TIMEOUT_MS)]),
   });
   if (status !== 200) throw new Error(`The child answered ${status}`);
   return mailPageAfter(query.before).parse(body);
@@ -186,7 +203,7 @@ type Reply = { status: number; body: unknown };
 async function answer(
   request: IncomingMessage,
   response: ServerResponse,
-  readSlotCredential: () => Promise<string>,
+  readSlotCredential: (signal: AbortSignal) => Promise<string>,
   servedRun: () => ReadoutRun | null,
   logger: Logger,
   signal: AbortSignal,
@@ -197,7 +214,7 @@ async function answer(
   const [, runId, route, query = ""] = match;
   if (!runId) return { status: 404, body: {} };
   const given = bearerOf(request);
-  if (!given || !sameSecret(given, await readSlotCredential())) {
+  if (!given || !sameSecret(given, await readSlotCredential(signal))) {
     logger.warn({ route, status: 401 }, "Sandbox readout refused");
     return { status: 401, body: {} };
   }
@@ -224,26 +241,27 @@ async function answer(
     const logQuery = readLogQuery(params);
     if (!logQuery) return { status: 400, body: {} };
     if (run?.runId !== runId) return { status: 404, body: {} };
-    return checked(run, route, run.logs.read(logQuery), logger);
+    return checked(run, route, run.logs.read(logQuery), logger, signal);
   }
-  return readMailPage(run, runId, params, logger);
+  return readMailPage(run, runId, params, signal, logger);
 }
 
 async function readMailPage(
   run: ReadoutRun | null,
   runId: string,
   params: URLSearchParams,
+  signal: AbortSignal,
   logger: Logger,
 ): Promise<Reply> {
   const mailQuery = readMailQuery(params);
   if (!mailQuery) return { status: 400, body: {} };
   if (run?.runId !== runId) return { status: 404, body: {} };
-  const page = await run.readMail(mailQuery).then(fitMailPage, () => null);
+  const page = await run.readMail(mailQuery, signal).then(fitMailPage, () => null);
   if (!page) {
-    logger.warn({ runId }, "Sandbox mail readout failed");
+    if (!signal.aborted) logger.warn({ runId }, "Sandbox mail readout failed");
     return { status: 502, body: {} };
   }
-  return checked(run, "mail", page, logger);
+  return checked(run, "mail", page, logger, signal);
 }
 
 async function readReviewPage(
@@ -277,9 +295,9 @@ async function checked(
   route: "logs" | "mail" | "review-people",
   page: LogPage | MailPage | ReviewPeoplePage,
   logger: Logger,
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<Reply> {
-  const check = await run.checkRun(signal && reviewCheckSignal(signal));
+  const check = await run.checkRun(reviewCheckSignal(signal));
   switch (check) {
     case "RUN_READY": {
       const count =

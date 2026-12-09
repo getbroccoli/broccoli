@@ -1,14 +1,14 @@
 import type { Logger } from "@broccoli/sdk";
 
 import type { ClaimedRun } from "../app";
-import type { ControlTransport } from "../http";
+import type { ControlSender } from "../http";
 import { createBrowserReview } from "./browserReview";
 import type { ChildIngress } from "./childIngress";
 import type { StartedChild } from "./childLauncher";
 import { readoutRunOf, type RunReadout } from "./runReadout";
 
 interface RunBrowserOptions {
-  control: ControlTransport;
+  control: ControlSender;
   readout: RunReadout;
   ingress: ChildIngress;
   childPort: number;

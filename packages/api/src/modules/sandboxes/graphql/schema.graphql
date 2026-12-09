@@ -1,7 +1,8 @@
-"The slot a sandbox runs in: only agents start sandboxes in the agent slot, and only people in the people slot."
+"The slot a sandbox runs in. Only agents start runs in the agent slot and only people in the other slots."
 enum SandboxSlot {
   AGENT
   PEOPLE
+  SECOND_PEOPLE
 }
 
 "What a sandbox's database starts with. New sandboxes support demo data, or live settings with demo people on the built-in build."
@@ -254,9 +255,11 @@ type SandboxRun {
   endedAt: DateTime
 }
 
-"A new sandbox in the people slot."
+"A new sandbox in a people slot."
 input CreateSandboxInput {
   name: String!
+  "A configured people slot, PEOPLE or SECOND_PEOPLE. Omitted or null uses PEOPLE."
+  slot: SandboxSlot
   startingData: StartingData!
   "The module packages to run. An empty list uses only the built-in build."
   packageIds: [ID!]
@@ -274,11 +277,11 @@ input RestartSandboxInput {
 }
 
 type SandboxMutations {
-  "Creates a sandbox in the people slot and starts it."
+  "Creates a sandbox in a people slot and starts it."
   createSandbox(input: CreateSandboxInput!): SandboxPayload!
-  "Starts the stored sandbox again on its kept database."
+  "Starts a stored people-slot sandbox again on its kept database."
   restartSandbox(input: RestartSandboxInput!): SandboxPayload!
-  "Erases the sandbox's data and starts it again on a fresh database. It keeps its name and module packages and may use the current live Broccoli release."
+  "Erases a people-slot sandbox's data and starts it again on a fresh database. It keeps its name and module packages and may use the current live Broccoli release."
   resetSandbox(id: ID!): SandboxPayload!
   "Stops the sandbox's run; a stopped sandbox stays stopped."
   stopSandbox(id: ID!): SandboxPayload!

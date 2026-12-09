@@ -76,6 +76,7 @@ export function childEnvironment(
   {
     slot,
     databaseUrl,
+    databaseHost,
     folder,
     childPort,
     readoutToken,
@@ -83,6 +84,7 @@ export function childEnvironment(
   }: {
     slot: SandboxSlot;
     databaseUrl: string;
+    databaseHost?: string;
     folder: string;
     childPort: number;
     readoutToken: string;
@@ -100,10 +102,17 @@ export function childEnvironment(
     SANDBOX_RELEASE: run.build.release,
     SANDBOX_SLOT: slot,
     ...(run.origin === null ? {} : { SANDBOX_PUBLIC_URL: run.origin }),
-    DATABASE_URL: databaseUrl,
+    DATABASE_URL:
+      databaseHost === undefined ? databaseUrl : withDatabaseHost(databaseUrl, databaseHost),
     DATA_DIR: folder,
     PORT: String(childPort),
   };
+}
+
+function withDatabaseHost(databaseUrl: string, host: string): string {
+  const url = new URL(databaseUrl);
+  url.hostname = host.includes(":") ? `[${host}]` : host;
+  return url.href;
 }
 
 async function walk(folder: string): Promise<string[]> {

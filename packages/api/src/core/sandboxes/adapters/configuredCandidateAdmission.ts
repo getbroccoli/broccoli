@@ -1,6 +1,7 @@
 import { ApplicationError } from "@broccoli/sdk";
 
-import type { Deployment } from "../../env";
+import { allowsCandidateUploads, type Deployment } from "../../env";
+import { slotLabel } from "../domain";
 import type { CandidateAdmission } from "../ports";
 
 /**
@@ -9,6 +10,7 @@ import type { CandidateAdmission } from "../ports";
  */
 export function configuredCandidateAdmission(deployment: Deployment): CandidateAdmission {
   return {
+    packageUploads: allowsCandidateUploads(deployment.mode),
     // eslint-disable-next-line @typescript-eslint/require-await -- refusals reject, as callers await them.
     requireAdmitted: async (slot) => {
       if (deployment.mode === "managed") {
@@ -19,13 +21,17 @@ export function configuredCandidateAdmission(deployment: Deployment): CandidateA
       }
       const runUrl =
         deployment.mode === "self_hosted"
-          ? { AGENT: deployment.agentSandboxRunUrl, PEOPLE: deployment.peopleSandboxRunUrl }[slot]
+          ? {
+              AGENT: deployment.agentSandboxRunUrl,
+              PEOPLE: deployment.peopleSandboxRunUrl,
+              SECOND_PEOPLE: undefined,
+            }[slot]
           : undefined;
       if (runUrl === undefined) {
         const variable = `SELF_HOSTED_${slot}_SANDBOX_RUN_URL`;
         throw new ApplicationError(
           "UNAVAILABLE",
-          `Candidate packages need the ${slot.toLowerCase()} slot's own run sites. Set ${variable} to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example.`,
+          `Candidate packages need the ${slotLabel(slot)} slot's own run sites. Set ${variable} to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example.`,
         );
       }
     },

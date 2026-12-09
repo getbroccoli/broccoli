@@ -181,16 +181,26 @@ test("an agent sees only the sandboxes created through its connection", async ({
 });
 
 test("overview advertises each configured run URL pattern", async ({ live }) => {
-  const runUrls = { PEOPLE: "https://*.people-sbx.example", AGENT: "https://*.agent-sbx.example" };
-  const service = createSandboxService({ ...live.dependencies, runUrls });
+  const slotSites = {
+    PEOPLE: { runUrl: "https://*.people-sbx.example" },
+    AGENT: { runUrl: "https://*.agent-sbx.example" },
+  };
+  const service = createSandboxService({
+    ...live.dependencies,
+    slotSites,
+    runners: { composed: ["AGENT", "PEOPLE"], lastContactAt: () => null },
+  });
   expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
-    { slot: "AGENT", url: runUrls.AGENT },
-    { slot: "PEOPLE", url: runUrls.PEOPLE },
+    { slot: "AGENT", url: slotSites.AGENT.runUrl },
+    { slot: "PEOPLE", url: slotSites.PEOPLE.runUrl },
   ]);
 });
 
 test("overview says which slots' runs share one site", async ({ live }) => {
-  const service = createSandboxService({ ...live.dependencies, sharedSiteSlots: ["AGENT"] });
+  const service = createSandboxService({
+    ...live.dependencies,
+    slotSites: { AGENT: { runUrl: "https://*.agent-sbx.example", sharedSite: true } },
+  });
   expect((await service.overview(live.owner, liveOrigin)).slots).toMatchObject([
     { slot: "AGENT", sharedSite: true },
     { slot: "PEOPLE", sharedSite: false },
