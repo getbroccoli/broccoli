@@ -164,7 +164,7 @@ export const PAGE_CATALOG = {
     takesChildren: false,
     events: [],
     description:
-      "Text, email and long text `inputs` that read no record, each writing `<state>/<name>`; it saves nothing, a step's action does.",
+      "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does.",
   },
   TaskList: {
     props: z.object({}).strict(),

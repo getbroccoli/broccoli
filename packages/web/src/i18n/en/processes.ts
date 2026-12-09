@@ -35,6 +35,7 @@ export const processesEn = {
   "processes.form.addToField": "Add to {field}",
   "processes.form.removeMember": "Remove {name} from {field}",
   "processes.form.searchRecords": "Find a record…",
+  "processes.form.pickDate": "Pick a date",
   "processes.form.noRecords": "No records found.",
   "processes.form.recordsFailed": "Couldn’t search records. Type again to retry.",
   "processes.list.yes": "Yes",

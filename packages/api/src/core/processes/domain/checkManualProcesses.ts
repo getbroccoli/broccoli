@@ -83,11 +83,22 @@ export function checkManualProcesses(
     const attachmentsOn = (recordType: string) => reachedOf(recordType)?.attachments === true;
     const takesCustomFields = (recordType: string) =>
       reachedOf(recordType)?.customFields !== undefined;
+    // A type without processes has no readEmployees, so a custom assignee field would pass
+    // startup and fail at run time; only a type that processes reach may name one.
+    const takesProcessCustomFields = (recordType: string) =>
+      takesCustomFields(recordType) && reachedOf(recordType)?.processes !== undefined;
     const employeeFieldsOf = (recordType: string) =>
       reachedOf(recordType)?.processes?.employeeFields ?? [];
     const pageIds = uniqueKeys(module.pages ?? [], ({ id }) => id, "two pages have the id", refuse);
     uniqueKeys(module.processes ?? [], ({ key }) => key, "two processes are keyed", refuse);
-    const reach = { pageIds, portOf, employeeFieldsOf, actions, triggeringEvents };
+    const reach = {
+      pageIds,
+      portOf,
+      employeeFieldsOf,
+      takesCustomFields: takesProcessCustomFields,
+      actions,
+      triggeringEvents,
+    };
     for (const process of module.processes ?? []) {
       const reason = declarationProblem(process, reach);
       if (reason) throw refuse(reason);
@@ -162,6 +173,8 @@ interface ProcessReach {
   portOf: PortOf;
   /** The employee fields a record type lists for processes, which a `record_employee` assignee may name. */
   employeeFieldsOf: (recordType: string) => readonly string[];
+  /** Whether a record type takes custom fields an assignee may name, which the load check covers. */
+  takesCustomFields: (recordType: string) => boolean;
   actions: RegisteredActions;
   triggeringEvents: TriggeringEvents;
 }

@@ -8,7 +8,7 @@ import { VisibilityCondition } from '@json-render/core';
 import { z } from 'zod';
 
 // @public
-const INPUT_KINDS: readonly ["text", "email", "long_text"];
+const INPUT_KINDS: readonly ["text", "email", "long_text", "date"];
 
 // @public
 export type InputFormProps = z.infer<(typeof PAGE_CATALOG)["InputForm"]["props"]>;
@@ -27,6 +27,7 @@ export const MAX_INPUT_LENGTHS: {
     readonly text: 200;
     readonly email: 254;
     readonly long_text: 4000;
+    readonly date: 10;
 };
 
 // @public
@@ -264,6 +265,7 @@ export const PAGE_CATALOG: {
                     text: "text";
                     email: "email";
                     long_text: "long_text";
+                    date: "date";
                 }>;
                 required: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strict>>;
@@ -273,7 +275,7 @@ export const PAGE_CATALOG: {
         }, z.core.$strict>;
         readonly takesChildren: false;
         readonly events: readonly [];
-        readonly description: "Text, email and long text `inputs` that read no record, each writing `<state>/<name>`; it saves nothing, a step's action does.";
+        readonly description: "Text, email, long text and date `inputs` that read no record, each writing `<state>/<name>`; a date is `YYYY-MM-DD`. It saves nothing, a step's action does.";
     };
     readonly TaskList: {
         readonly props: z.ZodObject<{}, z.core.$strict>;

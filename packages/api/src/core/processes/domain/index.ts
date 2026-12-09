@@ -37,7 +37,7 @@ export {
   type StoredProcessDefinition,
   WELCOME_NEW_STARTER,
 } from "./processDefinition";
-export { recordFieldsNamedBy, type RecordFieldUses } from "./recordFields";
+export { moduleProcessFieldUses, recordFieldsNamedBy, type RecordFieldUses } from "./recordFields";
 export {
   CANCEL_CAUSES,
   type CancelCause,

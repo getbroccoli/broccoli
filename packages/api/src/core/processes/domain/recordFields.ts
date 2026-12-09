@@ -7,12 +7,14 @@ import {
   type StoredProcessDefinition,
 } from "./processDefinition";
 import { fieldsOfRule } from "./assigneeRule";
+import type { CheckedManualProcess, CheckedStep, RegisteredActions } from "./checkManualProcesses";
 
-/** The record types a definition runs on, and the date and employee fields of theirs it reads. */
+/** The record types a definition runs on, and the date, employee and custom fields of theirs it reads or writes. */
 export interface RecordFieldUses {
   recordTypes: string[];
   dateFields: string[];
   employeeFields: string[];
+  customFields: string[];
 }
 
 /**
@@ -30,7 +32,28 @@ export function recordFieldsNamedBy(
         : [subject.recordType],
     dateFields: trigger.kind === "on_record_date" ? [trigger.dateField] : [],
     employeeFields: [...new Set(steps.flatMap((step) => employeeFieldsOf(step, catalog.actions)))],
+    customFields: [],
   };
+}
+
+/**
+ * The record fields the build's module processes use, by process key: the custom fields their page
+ * steps assign to and their actions write, which Settings refuses to lose.
+ */
+export function moduleProcessFieldUses(
+  processes: readonly Pick<
+    CheckedManualProcess,
+    "moduleId" | "key" | "subjectRecordType" | "steps"
+  >[],
+  actions: RegisteredActions,
+): ({ processKey: string } & RecordFieldUses)[] {
+  return processes.map(({ moduleId, key, subjectRecordType, steps }) => ({
+    processKey: `${moduleId}/${key}`,
+    recordTypes: subjectRecordType === null ? [] : [subjectRecordType],
+    dateFields: [],
+    employeeFields: [...new Set(steps.flatMap((step) => checkedEmployeeFieldsOf(step, actions)))],
+    customFields: [...new Set(steps.flatMap((step) => customFieldsOf(step, actions)))],
+  }));
 }
 
 /**
@@ -75,4 +98,18 @@ function employeeFieldsOf(
     return actions[step.action.name]?.employeeFieldsOf?.(step.action.params) ?? [];
   }
   return fieldsOfRule(step.task.assignee as AssigneeRule);
+}
+
+/** The custom person fields a checked step's page assigns to; a built-in one is no custom field. */
+function checkedEmployeeFieldsOf(step: CheckedStep, actions: RegisteredActions): string[] {
+  if ("action" in step) {
+    return actions[step.action.name]?.employeeFieldsOf?.(step.action.params) ?? [];
+  }
+  return fieldsOfRule(step.assignee as AssigneeRule).filter((field) => field.includes("."));
+}
+
+/** The custom fields a checked step's action writes. */
+function customFieldsOf(step: CheckedStep, actions: RegisteredActions): string[] {
+  if (!("action" in step)) return [];
+  return actions[step.action.name]?.customFieldsOf?.(step.action.params) ?? [];
 }

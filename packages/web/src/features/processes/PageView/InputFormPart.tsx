@@ -1,7 +1,9 @@
 import { type ComponentRenderProps, useBoundProp } from "@json-render/react";
 import { useId } from "react";
-import { Input, Label } from "@broccoli/web-sdk/ui";
+import { DatePicker, Input, Label } from "@broccoli/web-sdk/ui";
 import { type InputFormProps, MAX_INPUT_LENGTHS } from "@broccoli/web-sdk/pages";
+
+import { t } from "@/i18n";
 
 /** Each input's text, as the form writes it into its state. */
 type FormValues = Record<string, string>;
@@ -33,8 +35,15 @@ export function InputFormPart({ element, bindings }: ComponentRenderProps<Props>
         };
         return (
           <div key={name} className="grid gap-1.5">
-            <Label htmlFor={id}>{label}</Label>
-            {kind === "long_text" ? (
+            <Label htmlFor={kind === "date" ? undefined : id}>{label}</Label>
+            {kind === "date" ? (
+              <DatePicker
+                value={form?.[name] ?? ""}
+                onChange={(value) => setForm({ ...form, [name]: value })}
+                placeholder={t("processes.form.pickDate")}
+                aria-label={label}
+              />
+            ) : kind === "long_text" ? (
               <textarea {...common} rows={5} className={TEXTAREA_CLASSES} />
             ) : (
               <Input
