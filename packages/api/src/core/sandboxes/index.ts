@@ -41,6 +41,7 @@ export {
   ManagedCleanupFailed,
   MANAGED_RUNS_FOLDER,
   readRunnerHealth,
+  recordRefusedPackage,
   recordReleaseStep,
   removeSandboxUidResidue,
   SANDBOX_CHILD_UID,

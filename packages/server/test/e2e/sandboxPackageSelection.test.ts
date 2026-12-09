@@ -1,8 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, it, onTestFinished } from "vitest";
-import { createLogger, loadSandboxPackages } from "@getbroccoli/api";
+import { createLogger, loadSandboxPackages, ModulePackageRefused } from "@getbroccoli/api";
 import { sandboxExampleArchive, tempSandboxFolder } from "#test/support";
 
 const sandbox = {
@@ -64,3 +64,22 @@ it.each(["missing", "not an array"] as const)(
     await expect(loadSandboxPackages({ deployment: sandbox, dataDir, logger })).rejects.toThrow();
   },
 );
+
+it("a refused package is reported in the sandbox's release-step report", async () => {
+  const dataDir = await tempSandboxFolder();
+  await mkdir(join(dataDir, "packages"));
+  const { entry } = sandboxExampleArchive();
+  const fileId = entry.digest.slice("sha256:".length);
+  await writeFile(
+    join(dataDir, "packages", "selection.json"),
+    JSON.stringify([{ ...entry, fileId }]),
+  );
+
+  await expect(
+    loadSandboxPackages({ deployment: sandbox, dataDir, logger }),
+  ).rejects.toBeInstanceOf(ModulePackageRefused);
+
+  expect(JSON.parse(await readFile(join(dataDir, "release-step.json"), "utf8"))).toEqual({
+    refusedPackage: { moduleId: "acme.example", reason: "PACKAGE_FILE_MISSING" },
+  });
+});

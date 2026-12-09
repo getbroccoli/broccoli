@@ -230,7 +230,7 @@ export function createSlotControlService({
         return false;
       }
       const { id: runId, sandboxId, slot } = found.run;
-      const { journals, differs } = report;
+      const { journals, differs, refusedPackage } = report;
       if (
         report.state === "READY" &&
         !runnerMatches(found.run.build, releaseIdentity, report.releaseIdentity)
@@ -260,12 +260,15 @@ export function createSlotControlService({
         return ending.endIn(tx, {
           runId,
           reason: "FAILED",
-          migrations: { releaseStep: report.failure, journals, differs },
+          migrations: { releaseStep: report.failure, journals, differs, refusedPackage },
         });
       });
       if (typeof result === "boolean") return result;
       if (result && report.state === "FAILED") {
-        logger.warn({ runId, failure: report.failure }, "Sandbox run failed");
+        logger.warn(
+          { runId, failure: report.failure, refusal: refusedPackage?.reason },
+          "Sandbox run failed",
+        );
         ending.logEnded([result]);
       }
       return result !== null;
