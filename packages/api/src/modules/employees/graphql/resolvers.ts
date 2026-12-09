@@ -13,6 +13,7 @@ import type {
   EmployeeWorkingPatternService,
   LocationService,
   OwnWorkingWeekService,
+  PermissionCheckService,
   TermsPublishService,
   TermsService,
   WorkingPatternService,
@@ -40,6 +41,7 @@ export function createResolvers(
   invites: EmployeeInviteService,
   /** The request's loaders, from `employeeLoaders`. */
   loaders: (context: GraphqlContext) => EmployeeLoaders,
+  permissionCheck: PermissionCheckService,
 ): Resolvers {
   const terms = employmentTermsResolvers(services);
   const publishing = termsPublishResolvers(services);
@@ -48,6 +50,8 @@ export function createResolvers(
       locations: (_parent, _args, context) => services.listLocations(context.getActor()),
       departments: (_parent, _args, context) => loaders(context).departments.load(ALL_DEPARTMENTS),
       moduleProfiles: (_parent, _args, context) => services.readModuleProfiles(context.getActor()),
+      permissionCheck: (_parent, { input }, context) =>
+        permissionCheck.checkPermission(context.getActor(), input),
       employee: (_parent, { id }, context) => services.readEmployee(context.getActor(), id),
       employeesByIds: async (_parent, { ids }, context) => {
         const { employee } = loaders(context);

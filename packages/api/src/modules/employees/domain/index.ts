@@ -23,6 +23,13 @@ export {
 } from "./department";
 export { type Location, locationChanges, LocationNameTakenError } from "./location";
 export { managerChanges } from "./managerChanges";
+export {
+  explainPermission,
+  type FixedRule,
+  type PermissionCheckReason,
+  type PermissionExplanation,
+  type ProfileGrantOf,
+} from "./permissionCheck";
 export { permissionProfilesText } from "./permissionProfiles";
 export {
   cancelTermsMove,

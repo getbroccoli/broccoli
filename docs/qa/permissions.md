@@ -189,3 +189,37 @@ Run this after Risky changes, where Ana and Priya hold HR. In HR's Who has it, r
 - [ ] Reloading `/settings/permissions?tab=test&person=<Ana's id>` shows the same view; a person id that names nobody shows no grid and no error.
 - [ ] As Ana, the left nav has no Permissions and `/settings/permissions?tab=test&person=<Ana's id>` opens Today. The same URL opens Today while the owner acts as Ben; Stop acting as returns to the owner.
 - [ ] At 390 px wide the card stacks, each grid scrolls sideways inside its box and the page does not, tapping a tick shows its profiles, and Act as stays reachable.
+
+## Permission check
+
+Run this after Test permissions, where Ana holds HR, the owner is signed in, and the example module declares the sensitive National Insurance number.
+
+Setup:
+
+1. Open HR from Profiles, untick National Insurance number's View under Everyone, tick it under Direct reports, and save.
+2. Open Employee, untick Time off Delete under Self, and save.
+
+Journey at 1440 px:
+
+- [ ] Settings → Permissions → Test permissions, pick Ana: below "Profiles: Employee, HR" the card reads "Can", the action "View", the object "Profiles", "Any field", "of", the button "Ana Lopez" and "?", each change answering in place.
+- [ ] Ask Ana · Edit · Profiles · Job title · of Carl: the answer reads "Yes, via Employee · All reports."
+- [ ] Ask Ana · Delete · Time off · of Ana: the answer reads "No. Employee's built-in grant "Cancel their own time off" is switched off in this workspace."
+- [ ] Ask Ana · View · Profiles · National Insurance number · of the owner: the answer reads "No. Their grants to view the National Insurance number reach direct reports; the owner reports to nobody.", naming whoever the owner's employee is.
+- [ ] Pick the owner in Who to test, then ask the owner · Delete · Profiles · of the owner: the answer reads "No. Nobody can delete the owner."
+- [ ] Ask Ana · Add · Time off · of Ana: the answer reads "Yes, as a request that needs approval."
+- [ ] Ask Priya · View · Profiles · National Insurance number · of Carl: the answer reads "No: it's sensitive, so only a grant naming it opens it."
+- [ ] Ask Ana · Act as · Profiles · of Ana: the answer reads "No. Nobody can act as themselves."
+- [ ] No answer shows a field's value.
+
+Journey at 390 px:
+
+- [ ] Repeat the 1440 px questions: the selects stack, the person button spans the width, the answer sits below them and wraps without the page scrolling sideways.
+- [ ] Tapping the person button opens the people search inside the screen, and picking someone closes it and answers.
+- [ ] The answer changes in place, so a screen reader hears it without leaving the field.
+
+Access checks:
+
+- [ ] As Ana, who holds no Manage permissions, Settings has no Permissions entry, so the check is absent.
+- [ ] Calling the `permissionCheck` query as Ana returns null.
+
+Clean-up: in Employee, tick Time off Delete under Self and save, then save Employee with no row Edited, so it is code's again; in HR, tick National Insurance number's View under Everyone again and untick it under Direct reports.

@@ -1,1 +1,1 @@
-export { t, type MessageKey } from "./t";
+export { hasMessage, t, type MessageKey } from "./t";

@@ -15,6 +15,7 @@ import {
   effectiveGrants,
   effectiveOperations,
   parseCustomGrants,
+  permissionCatalog,
   type PermissionCatalog,
   permissionProfileRepository,
   permissionProfilesRepository,
@@ -34,7 +35,7 @@ import {
   sameOperations,
 } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
-import { grantsToStore, permissionCatalog } from "./profileGrants";
+import { grantsToStore } from "./profileGrants";
 import { appendProfileChange } from "./permissionProfileHistory";
 import { parseUpdatedAt, profileConflict, refuseMissingBuiltInRow } from "./profileVersion";
 import { listedDefinition } from "./readProfiles";

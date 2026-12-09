@@ -8,6 +8,12 @@ export {
   type PermissionTest,
 } from "./employeePermissionService";
 export {
+  createPermissionCheckService,
+  type PermissionCheck,
+  type PermissionCheckInput,
+  type PermissionCheckService,
+} from "./permissionCheckService";
+export {
   createEmployeeReadService,
   type EmployeeListArgs,
   type EmployeeReadService,

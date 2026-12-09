@@ -1,0 +1,17 @@
+query PermissionCheck($input: PermissionCheckInput!, $subjectId: ID!) {
+  permissionCheck(input: $input) {
+    allowed
+    reason
+    profile
+    scopes
+    removedGrant
+  }
+  employee(id: $subjectId) {
+    id
+    firstName
+    manager {
+      id
+      firstName
+    }
+  }
+}
