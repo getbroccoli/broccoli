@@ -160,3 +160,4 @@ export {
   type ReviewPeoplePage,
   type ReviewPeopleQuery,
 } from "./domain";
+export { createSlotPreparation, type SlotPreparation } from "./slotPreparation";

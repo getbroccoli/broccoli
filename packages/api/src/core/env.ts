@@ -77,6 +77,7 @@ export interface ManagedDeployment {
   /** Broccoli's mail relay, which sends the instance's email. */
   mailRelayUrl: string;
   sandboxes?: ManagedSandboxEnv;
+  sandboxSlotRequests?: true;
 }
 
 /** A sandbox started by its live instance's runner, which fixes every value. */
@@ -270,6 +271,7 @@ function deploymentOf(variables: EnvVariables): Deployment {
         accountsOrigin: accountsOrigin(variables.MANAGED_ACCOUNTS_URL)!,
         mailRelayUrl: variables.MANAGED_MAIL_RELAY_URL ?? DEFAULT_MAIL_RELAY_URL,
         sandboxes: managedSandboxEnv(variables),
+        ...(variables.MANAGED_SANDBOX_SLOT_REQUESTS && { sandboxSlotRequests: true as const }),
       };
     case "sandbox":
       return {

@@ -15,6 +15,8 @@ import {
   type SandboxesOverview,
   SELF_HOSTED_SANDBOX_SLOTS,
   type SandboxService,
+  type SandboxSlot,
+  type SlotPreparation,
   slotOrigin,
 } from "../../../core/sandboxes";
 import { buildApprovalResolvers } from "./buildApprovalResolvers";
@@ -29,6 +31,8 @@ export type SandboxesOfLive = {
   /** Live's release, which every new sandbox runs. */
   release: string;
   approvals: BuildApprovals;
+  /** Where live has no slot yet but can have one made when its first sandbox is created. */
+  preparation?: SlotPreparation;
 } | null;
 
 export interface SandboxesOverviewParent {
@@ -83,7 +87,11 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
     },
     SandboxesOverview: {
       ...buildResolvers.SandboxesOverview,
-      slots: async (overview) => (await overview.lifecycle()).slots,
+      slots: async (overview) =>
+        (await overview.lifecycle()).slots.map((slot) => ({
+          ...slot,
+          readout: readoutWithPreparation(slot.slot, slot.readout, live?.preparation),
+        })),
       items: async (overview) => (await overview.lifecycle()).items,
       packages: async (overview) => (await overview.lifecycle()).packages,
     },
@@ -99,6 +107,14 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
           requireSandboxCaller(ctx);
           if (!isPeopleSlot(slot)) {
             throw invalidInput([{ field: "slot", code: "invalid" }]);
+          }
+          if (live?.preparation?.canPrepare(slot)) {
+            requireSandboxCaller(ctx);
+            await live.preparation.prepare(slot);
+            throw new ApplicationError(
+              "UNAVAILABLE",
+              "Preparing a place to run the sandbox. This takes about a minute.",
+            );
           }
           const { sandboxId } = await service().start(ctx, {
             name: input.name,
@@ -149,6 +165,18 @@ export function createResolvers(live: SandboxesOfLive): Resolvers {
         }, REFUSALS),
     },
   };
+}
+
+/** A slot this installation lacks reads as preparable once it can ask for one. */
+function readoutWithPreparation(
+  slot: SandboxSlot,
+  readout: ResolversTypes["SandboxSlotReadout"],
+  preparation: SlotPreparation | undefined,
+): ResolversTypes["SandboxSlotReadout"] {
+  if (readout !== "SLOT_NOT_SET_UP" || !preparation?.canPrepare(slot)) return readout;
+  return preparation.isBeingPrepared(slot)
+    ? "SLOT_BEING_PREPARED"
+    : "SLOT_PREPARED_ON_FIRST_SANDBOX";
 }
 
 /** The overview where live serves no slot, behind the same owner gate as the service's. */

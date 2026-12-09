@@ -18,6 +18,8 @@ const sandboxOrigin = z
   );
 
 export const managedSandboxVariables = {
+  /** "1" where the accounts service prepares a slot when this instance asks for one. */
+  MANAGED_SANDBOX_SLOT_REQUESTS: z.preprocess(blankAsUnset, z.literal("1").optional()),
   MANAGED_AGENT_SANDBOX_URL: z.preprocess(blankAsUnset, sandboxOrigin.optional()),
   MANAGED_PEOPLE_SANDBOX_URL: z.preprocess(blankAsUnset, sandboxOrigin.optional()),
   MANAGED_SECOND_PEOPLE_SANDBOX_URL: z.preprocess(blankAsUnset, sandboxOrigin.optional()),
