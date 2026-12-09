@@ -80,21 +80,23 @@ export function LeftNav({ agentActivity }: Props) {
     },
   ];
   const moduleOptionsItems = useModuleOptionsItems(inSettings);
-  const settingsMenuParts = settingsMenuItems.useParts().flat();
-  // Without workspace settings, Settings holds only the modules whose settings the person changes.
   const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
-  const areaItems = managesWorkspace
-    ? [
-        TERMS_ITEM,
-        ...settingsMenuParts,
-        ...moduleOptionsItems,
-        LOCATIONS_ITEM,
-        DEPARTMENTS_ITEM,
-        ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
-          ? [PERMISSIONS_ITEM]
-          : []),
-      ]
-    : moduleOptionsItems;
+  // Workspace settings open every part; without them, only the parts whose operation the person holds.
+  const heldSettingsParts = settingsMenuItems
+    .useParts()
+    .flat()
+    .filter(({ operation }) =>
+      operation === undefined ? managesWorkspace : me.operations.includes(operation),
+    );
+  const areaItems = [
+    ...(managesWorkspace || me.operations.includes("employees.MANAGE_TERMS") ? [TERMS_ITEM] : []),
+    ...heldSettingsParts,
+    ...moduleOptionsItems,
+    ...(managesWorkspace ? [LOCATIONS_ITEM, DEPARTMENTS_ITEM] : []),
+    ...(me.operations.includes("MANAGE_PERMISSIONS") && !session?.actingAs
+      ? [PERMISSIONS_ITEM]
+      : []),
+  ];
   const systemItems = managesWorkspace
     ? [
         EMAIL_ITEM,

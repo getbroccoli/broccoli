@@ -21,6 +21,13 @@ import { t } from "@/i18n";
 import { CompanyLogo } from "./CompanyLogo";
 import { useMenuFinalFocus } from "./useMenuFinalFocus";
 
+/** The operations, besides workspace settings and module options, that open a Settings page of their own. */
+const SETTINGS_OPERATIONS = [
+  "MANAGE_PERMISSIONS",
+  "employees.MANAGE_TERMS",
+  "timeOff.MANAGE_SETTINGS",
+];
+
 /** The workspace menu: the company's name and logo, and the actions on the whole workspace. */
 export function WorkspaceMenu() {
   const me = useViewer();
@@ -32,10 +39,13 @@ export function WorkspaceMenu() {
   const name = company?.name ?? t("workspace.name");
   const logo = <CompanyLogo url={company?.logoUrl} />;
   const managesWorkspace = me.operations.includes("MANAGE_WORKSPACE");
-  // Without workspace settings, Settings opens on the modules whose settings the person changes.
+  // Without workspace settings, Settings opens on the module settings and module options the person changes.
   const changesModuleOptions = !!useQuery(ModuleOptionsSettingsDocument, { skip: managesWorkspace })
     .data?.moduleOptions.length;
-  const canManage = managesWorkspace || changesModuleOptions;
+  const opensSettingsPage = SETTINGS_OPERATIONS.some((operation) =>
+    me.operations.includes(operation),
+  );
+  const canManage = managesWorkspace || changesModuleOptions || opensSettingsPage;
   const canReset = me.operations.includes("RESET_WORKSPACE");
 
   return (
