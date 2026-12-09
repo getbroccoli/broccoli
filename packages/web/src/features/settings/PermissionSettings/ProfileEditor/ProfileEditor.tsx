@@ -8,7 +8,6 @@ import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../../cache";
 import { useUnsavedChanges } from "../../useUnsavedChanges";
-import { AllowedSections } from "../AllowedSections";
 import { BackToProfiles } from "../BackToProfiles";
 import { PROFILE_DESCRIPTION } from "../permissionProfileDescription";
 import { changedCount, codeTicksOfProfile, ticksOfProfile } from "../profileDraft";
@@ -18,7 +17,8 @@ import { useAllowedOperations } from "../useAllowedOperations";
 import { useProfileSave } from "../useProfileSave";
 import { useRiskySave } from "../useRiskySave";
 import { WhoHasIt } from "../WhoHasIt";
-import { ObjectGrids, type ChangeTicks } from "./ObjectGrids";
+import { ObjectBrowser } from "./ObjectBrowser";
+import type { ChangeTicks } from "./ObjectPanel";
 import { ProfileHeader } from "./ProfileHeader";
 import { ProfileNameFields } from "./ProfileNameFields";
 
@@ -156,19 +156,15 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
               />
             )}
 
-            <ObjectGrids
+            <ObjectBrowser
               objects={objects}
+              operations={operations}
               ticks={ticks}
               codeTicks={codeTicks}
-              disabled={busy}
-              onChange={changeTicks}
-            />
-
-            <AllowedSections
               profile={profile}
-              operations={operations}
               allowed={operationDraft.allowed}
               disabled={busy}
+              onChange={changeTicks}
               onToggle={operationDraft.toggle}
               onReset={operationDraft.reset}
             />

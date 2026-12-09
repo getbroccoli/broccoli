@@ -20,6 +20,9 @@ export type EditorItem = {
 /** A caption of the left list and its items, objects before operations; a null module is Workspace. */
 export type EditorGroup = { module: string | null; label: string; items: EditorItem[] };
 
+/** Which item the panel shows: its kind too, since an object and an operation may share a key. */
+export type EditorSelection = Pick<EditorItem, "kind" | "key">;
+
 /** An operation as the catalog sends it. */
 type OperationEntry = { key: string; module: string | null; label: string | null };
 
