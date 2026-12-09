@@ -1,8 +1,8 @@
 /** A card's width on the chart, in pixels. */
-export const CARD_WIDTH = 260;
+export const CARD_WIDTH = 232;
 
 /** A card's height on the chart, in pixels. */
-export const CARD_HEIGHT = 112;
+export const CARD_HEIGHT = 76;
 
 /** How many cards with no shown reporting line fit on one row. */
 export const ROOT_ROW_SIZE = 4;

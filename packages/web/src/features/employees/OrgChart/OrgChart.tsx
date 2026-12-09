@@ -15,6 +15,7 @@ import { t } from "@/i18n";
 import type { DepartmentColour } from "../departmentColour";
 import { OrgChartCanvas } from "./OrgChartCanvas";
 import { OrgChartToolbar } from "./OrgChartToolbar";
+import { CARD_HEIGHT, CARD_WIDTH } from "./orgChartLayout";
 import { peopleCountLabel } from "./orgChartSentence";
 import {
   branchManagerIds,
@@ -132,7 +133,8 @@ export function OrgChart({
               <div
                 key={card}
                 aria-hidden
-                className="flex h-[76px] w-[232px] shrink-0 items-start gap-2.5 rounded-xl border border-border bg-card p-3"
+                style={{ width: CARD_WIDTH, height: CARD_HEIGHT }}
+                className="flex shrink-0 items-start gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5"
               >
                 <Skeleton className="size-9 rounded-full" />
                 <div className="flex flex-1 flex-col gap-2 pt-0.5">
