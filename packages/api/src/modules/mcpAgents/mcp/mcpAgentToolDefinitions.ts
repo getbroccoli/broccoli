@@ -118,7 +118,7 @@ export const WHO_AM_I = {
 export const SANDBOX_MODULE_GUIDE = {
   title: "Module guide",
   description:
-    "How to build a Broccoli module and pack it into one package file, for the SDK versions this Broccoli runs, as Markdown.",
+    "How to build, debug and test a Broccoli module and pack it into one package file, for the SDK versions this Broccoli runs, as Markdown.",
   outputSchema: { guide: z.string() },
   annotations: { readOnlyHint: true },
 };

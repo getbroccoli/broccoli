@@ -33,10 +33,11 @@ On a built server or the Compose image, with the SDK versions from `packages/sdk
 
 - [ ] `curl -i <address>/api/module-guide`, without signing in, answers 200 with `text/markdown`, `Cache-Control: no-store`, and a guide that names `@getbroccoli/sdk <SDK version>` and `@getbroccoli/web-sdk <web SDK version>` and holds no `{{`.
 - [ ] A connected agent, even one with read access only, gets the same text from its `sandbox_module_guide` tool, and its instructions name that tool.
-- [ ] The guide has a "Demo data" section: a package's demo part runs once per sandbox database at its first start and again after a reset, not on an update, and shows `fill(ctx, tx, people)` writing the module's own rows through `ormOf(tx)`.
+- [ ] The guide has a "Demo data" section: a package's demo part runs once per sandbox database at its first start and again after a reset, not on an update, and names `fill(ctx, tx, people)` and the template's `src/demo.ts`.
 - [ ] "Migrations" says migrations only add: a new table or nullable column, with no drop or rename until a later release, fixed forward with a new migration.
 - [ ] "Processes that email people" names `record_employee` and `record_employees`, their `employeeFields` and `employeeListFields` reads through `readEmployees` and `readEmployeeLists`, the 200-person limit and self-exclusion.
-- [ ] Following the guide in a checkout without `packages/module-example`, and without its dev dependency in `packages/server/package.json`, builds Parking into a package that passes the guide's own checks, its `pnpm install --frozen-lockfile` passes after the guide's install, and run as in "Run a package on the stock image" with `packages/module-parking/dist/broccoli-module.tgz`, `acme.parking 0.1.0` and its digest, the **Parking** menu entry opens `/parking`, where `getComputedStyle(document.querySelector("h1")).textDecorationStyle` is `dotted`. Stop it with Ctrl-C before running the example module, which reuses the name `package-qa-run`.
+- [ ] The guide has "The workflow", "Your module's folder", "Test by eye" and "Debugging", and names no path in this repository and no `pnpm dev`.
+- [ ] Following "Start from the template" in an empty folder outside the checkout, with the checkout's template (`node packages/create-module/index.mjs <folder>` in place of `npm create`) and the SDKs from npm, builds a package that passes the guide's "Check the package". Run as in "Run a package on the stock image" with `<folder>/dist/broccoli-module.tgz`, `acme.parking 0.1.0` and its digest, the **Spaces** menu entry opens `/spaces` and lists A1, A2 and B1. Stop it with Ctrl-C before running the example module, which reuses the name `package-qa-run`.
 
 ## Run a package on the stock image
 
