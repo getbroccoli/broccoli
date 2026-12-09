@@ -26,6 +26,29 @@ test("an asset manager sets a Settings field, with a history line", async ({ orm
   ]);
 });
 
+test("stores the cause a caller gives on the history line", async ({ orm }) => {
+  const { customFields, manager } = await withWarrantyEnd(orm);
+  const asset = await seedAsset(orm, { name: "Asset 1" });
+  const cause = {
+    kind: "PROCESS_RUN_STEP",
+    ref: "00000000-0000-4000-8000-000000000001/2",
+  } as const;
+
+  await testTransactor(orm)((tx) =>
+    customFields.setFields(
+      manager,
+      tx,
+      ASSET_TYPE,
+      asset,
+      { "custom.warrantyEnd": "2027-03-01" },
+      cause,
+    ),
+  );
+
+  const history = await recordHistory.read(orm, ASSET_TYPE, asset, {});
+  expect(history.edges.map(({ node }) => node.cause)).toEqual([cause]);
+});
+
 test("refuses a value of the wrong type and stores nothing", async ({ orm }) => {
   const { customFields, manager } = await withWarrantyEnd(orm);
   const asset = await seedAsset(orm, { name: "Asset 1" });
@@ -111,7 +134,41 @@ test("refuses to delete a Settings field once an asset holds its value", async (
   });
 });
 
+test("refuses to make a Settings field inactive while a module process writes it", async ({
+  orm,
+}) => {
+  const { settings } = await withWarrantyEnd(orm, [warrantyProcess]);
+
+  await expect(
+    settings.updateCustomField(ADMIN, { id: "custom.warrantyEnd", active: false }),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "This field must stay active while process acme.example/warranty uses it.",
+  });
+});
+
+test("refuses to delete a Settings field with no values while a module process writes it", async ({
+  orm,
+}) => {
+  const { settings } = await withWarrantyEnd(orm, [warrantyProcess]);
+
+  await expect(
+    settings.deleteCustomField(ADMIN, { id: "custom.warrantyEnd" }),
+  ).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "Records or their history hold values of this field. Make it inactive instead.",
+  });
+});
+
 const ASSET_TYPE = "acme.example.Asset";
+
+const warrantyProcess = {
+  processKey: "acme.example/warranty",
+  recordTypes: [ASSET_TYPE],
+  dateFields: [],
+  employeeFields: [],
+  customFields: ["custom.warrantyEnd"],
+};
 
 const updateAssets: Grant = {
   key: "acme.example.asset.update.all",
@@ -120,18 +177,28 @@ const updateAssets: Grant = {
   scope: "all",
 };
 
-/** Assets with a Settings field "Warranty end" and a sensitive module field "Purchase price". */
-async function withWarrantyEnd(orm: Orm) {
-  const assets = await assetCustomFields(orm, [
-    {
-      id: "acme.example.purchasePrice",
-      on: ASSET_TYPE,
-      type: "number",
-      label: "Purchase price",
-      position: 10,
-      sensitive: true,
-    },
-  ]);
+/**
+ * Assets with a Settings field "Warranty end" and a sensitive module field "Purchase price";
+ * `moduleProcessUses` use their fields.
+ */
+async function withWarrantyEnd(
+  orm: Orm,
+  moduleProcessUses: Parameters<typeof assetCustomFields>[2] = [],
+) {
+  const assets = await assetCustomFields(
+    orm,
+    [
+      {
+        id: "acme.example.purchasePrice",
+        on: ASSET_TYPE,
+        type: "number",
+        label: "Purchase price",
+        position: 10,
+        sensitive: true,
+      },
+    ],
+    moduleProcessUses,
+  );
   await assets.settings.createCustomField(ADMIN, {
     recordType: ASSET_TYPE,
     type: "date",

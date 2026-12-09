@@ -48,7 +48,11 @@ export {
   seedReleaseAttempt,
 } from "./jobAdmission";
 export { seedEmploymentEnd } from "./seedEmploymentEnd";
-export { createRecordHistoryReaderService, createRecordPortService } from "../../src/core/records";
+export {
+  createRecordHistoryReaderService,
+  createRecordPortService,
+  recordProcessActions,
+} from "../../src/core/records";
 export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
 export { user } from "../../src/core/auth";
 export {

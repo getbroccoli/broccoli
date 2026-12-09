@@ -28,6 +28,7 @@ export {
   readProfileDefinitions,
   recordAttachmentService,
   recordHistory,
+  recordProcessActions,
   recordsHandle,
   signedIn,
   storedFileIds,
