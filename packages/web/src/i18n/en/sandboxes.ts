@@ -2,7 +2,7 @@
 export const sandboxesEn = {
   "sandboxes.title": "Sandboxes",
   "sandboxes.description":
-    "Try a build with demo data. A sandbox has its own database and sign-in, sends no email and calls no integrations.",
+    "Try a module build before it reaches live. A sandbox has its own database and sign-in, sends no email and calls no integrations.",
   "sandboxes.sharedSiteNote":
     "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site.",
   "sandboxes.liveRuns": "Live runs {release} with no module packages.",
@@ -13,6 +13,9 @@ export const sandboxesEn = {
   "sandboxes.loadFailed": "Couldn't load your sandboxes.",
   "sandboxes.notFound": "This sandbox doesn't exist.",
   "sandboxes.retry": "Try again",
+  "sandboxes.review.title": "{who} asks you to review {build}",
+  "sandboxes.review.detail": 'Tested in "{sandbox}" on {startingData} · {when}',
+  "sandboxes.review.open": "Review",
   "sandboxes.column.sandbox": "Sandbox",
   "sandboxes.column.startingData": "Starting data",
   "sandboxes.column.slot": "Slot",
@@ -36,6 +39,7 @@ export const sandboxesEn = {
   "sandboxes.lastUsed.now": "Now",
   "sandboxes.lastUsed.today": "Today {time}",
   "sandboxes.lastUsed.yesterday": "Yesterday",
+  "sandboxes.moment.today": "today {time}",
   "sandboxes.open": "Open",
   "sandboxes.stop": "Stop",
   "sandboxes.start": "Start",
@@ -65,7 +69,8 @@ export const sandboxesEn = {
   "sandboxes.dialog.slot": "Slot",
   "sandboxes.dialog.secondPeopleSlotNote": "Runs in the second people slot at {host}.",
   "sandboxes.dialog.peopleSlot": "people slot",
-  "sandboxes.dialog.signedIn": "You'll be signed in as yourself.",
+  "sandboxes.dialog.signedIn":
+    "You'll be signed in as yourself, and can switch to anyone in the sandbox.",
   "sandboxes.dialog.footer": "Starting takes about a minute. Mail is captured, never sent.",
   "sandboxes.dialog.cancel": "Cancel",
   "sandboxes.dialog.create": "Create and start",
@@ -84,6 +89,7 @@ export const sandboxesEn = {
   "sandboxes.panel.broccoli": "Broccoli",
   "sandboxes.panel.sameAsLive": "Same as live · Time off built in",
   "sandboxes.panel.modulePackage": "Module package",
+  "sandboxes.panel.digestUploaded": "{digest} · uploaded {when}",
   "sandboxes.panel.notOnLive": "Not on live",
   "sandboxes.deleteDialog.title": "Delete {name}?",
   "sandboxes.deleteDialog.description":
@@ -93,20 +99,23 @@ export const sandboxesEn = {
     "This erases its data and starts it again from fresh demo data. It keeps its name and module packages and may use the current live release.",
   "sandboxes.resetDialog.liveSettingsDescription":
     "This erases its data, copies the current live settings and adds new demo people. Its name and build stay the same.",
-  "sandboxes.approval.heading": "Build approval",
+  "sandboxes.approval.heading": "Approve this build",
   "sandboxes.approval.action": "Approve build",
-  "sandboxes.approval.unapproved": "{build} is waiting for approval.",
-  "sandboxes.approval.approved": "Build approved. Live is unchanged.",
+  "sandboxes.approval.unapproved":
+    "{build} isn't approved yet. Approving changes nothing on live; releasing is a separate step on the Sandboxes page.",
+  "sandboxes.approval.approved":
+    "Build approved. Next: release it from the Sandboxes page when you’re ready.",
   "sandboxes.approval.noImage": "The Broccoli build for this run couldn’t be verified.",
   "sandboxes.approval.unavailable": "Approval details are unavailable for this run.",
   "sandboxes.approval.title": "Approve {build}?",
   "sandboxes.approval.description":
-    "Approve this exact Broccoli build and its packages. Live stays unchanged.",
+    "You approve this exact build: the release and every package, by their bytes. Approving changes nothing on live.",
+  "sandboxes.approval.next": "Next: release it from the Sandboxes page when you’re ready.",
   "sandboxes.approval.contents": "In this build",
-  "sandboxes.approval.new": "· new compared with live",
+  "sandboxes.approval.new": "· new",
   "sandboxes.approval.copyDigest": "Copy digest for {label}",
   "sandboxes.approval.copied": "Digest copied.",
-  "sandboxes.approval.provenance": "Build from {sandbox}, run {run}, starting with {data}.",
+  "sandboxes.approval.provenance": "Run in {sandbox}, run {run}, on {data}.",
   "sandboxes.approval.agent": "An agent started this run.",
   "sandboxes.approval.history": "Approved builds",
   "sandboxes.approval.loadFailed": "Couldn't load approved builds.",
@@ -114,12 +123,13 @@ export const sandboxesEn = {
   "sandboxes.approval.changed":
     "The sandbox run changed or ended. Review the current run or start a new sandbox test.",
   "sandboxes.approval.refreshFailed": "Couldn't refresh this sandbox. Try again before approving.",
-  "sandboxes.approval.approvedTested": "Approved by {who} {when} · tested in {sandbox}",
+  "sandboxes.approval.approvedTested": 'Approved by {who} {when} · tested in "{sandbox}"',
+  "sandboxes.approval.you": "you",
   "sandboxes.approval.more": "Show more approvals",
-  "sandboxes.liveRunsBuild": "Live runs {build}.",
+  "sandboxes.liveRunsBuild": "Live runs {build}",
   "sandboxes.releaseRequest.action": "Release",
   "sandboxes.releaseRequest.retry": "Retry release",
-  "sandboxes.releaseRequest.ready": "{build} is approved and ready to release.",
+  "sandboxes.releaseRequest.ready": "{build} is approved and ready to release",
   "sandboxes.releaseRequest.title": "Release {build} to live?",
   "sandboxes.releaseRequest.confirm": "Back up and release",
   "sandboxes.releaseRequest.approval": "Approved by {who} {when}",
@@ -138,7 +148,7 @@ export const sandboxesEn = {
   "sandboxes.releaseRequest.status": "Release status for {build}",
   "sandboxes.releaseRequest.requested": "Requested by {who} {when}",
   "sandboxes.releaseRequest.released":
-    "Released {when} by {who} · backed up just before · tested in {sandbox}",
+    'Released {when} by {who} · backed up just before · tested in "{sandbox}"',
   "sandboxes.releaseRequest.approvedOn": "Approved on Broccoli {release}.",
   "sandboxes.releaseRequest.phase.RELEASE_REQUESTED": "Release requested",
   "sandboxes.releaseRequest.phase.RELEASE_ACTIVATED": "Restarting live",
@@ -172,15 +182,18 @@ export const sandboxesEn = {
     "A newer release request replaced the one you were watching.",
   "sandboxes.releaseRequest.checkStatus": "Check release status",
   "sandboxes.revert.open": "Revert",
-  "sandboxes.revert.title": "Revert {build}?",
-  "sandboxes.revert.catchAll":
-    "Live goes back to {previous} and to its data from just before this release. Everything changed in live since then is lost, including changes not listed here.",
+  "sandboxes.revert.title": "Revert to before {when}?",
+  "sandboxes.revert.description":
+    "Live goes back to {previous}, and its data goes back to the backup taken just before that release.",
+  "sandboxes.revert.lostHeading": "Everything written on live since {when} is lost",
+  "sandboxes.revert.anyOther": "Any other change since then, in any area",
+  "sandboxes.revert.redo": "People who did these will have to do them again.",
+  "sandboxes.revert.backupNote":
+    "Live is backed up as it is now before restoring, and is offline for about two minutes. Sandboxes aren't touched.",
   "sandboxes.revert.whatComesBack":
     "Everyone signs in again afterwards. People removed and passwords changed since this release come back as they were. Invites cancelled since this release open again, and so do links used to decide a task, until they expire.",
-  "sandboxes.revert.offline": "Live restarts and is offline for a few minutes.",
-  "sandboxes.revert.undo": "Broccoli first saves a backup of live as it is now.",
-  "sandboxes.revert.acknowledge": "I understand these changes will be lost",
-  "sandboxes.revert.confirm": "Back up and revert",
+  "sandboxes.revert.acknowledge": "I understand that changes made since {when} will be lost.",
+  "sandboxes.revert.confirm": "Revert live",
   "sandboxes.revert.noChanges": "No recorded changes found.",
   "sandboxes.revert.changesUnknown":
     "Changes made since this release can’t be counted, so all of them will be lost.",

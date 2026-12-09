@@ -3,7 +3,6 @@ import { type FormEvent, useState } from "react";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
 import {
   Button,
-  Checkbox,
   Dialog,
   DialogClose,
   DialogContent,
@@ -25,7 +24,8 @@ import {
 import { t } from "@/i18n";
 
 import { BoldPart } from "./BoldPart";
-import { lastUsedText, slotHost } from "./sandboxText";
+import { PackageChoices } from "./PackageChoices";
+import { slotHost } from "./sandboxText";
 import { useRetryWhile } from "./useRetryWhile";
 
 /** The longest name the server takes. */
@@ -145,35 +145,12 @@ export function NewSandboxDialog({
                 onSelect={setSelectedSlot}
               />
             )}
-            <fieldset className="flex flex-col gap-2">
-              <legend className="pb-1.5 text-sm font-medium">{t("sandboxes.dialog.build")}</legend>
-              <p className="text-sm text-muted-foreground">
-                {packages.length > 0
-                  ? t("sandboxes.dialog.buildSentenceWithPackages", { release })
-                  : t("sandboxes.dialog.buildSentence", { release })}
-              </p>
-              {packages.map((entry) => (
-                <label key={entry.id} className="flex items-center gap-3 text-sm">
-                  <Checkbox
-                    checked={packageIds.has(entry.id)}
-                    onCheckedChange={(checked) =>
-                      setPackageIds(toggled(packageIds, entry.id, checked))
-                    }
-                  />
-                  <span>
-                    <span className="font-medium">
-                      {entry.module} {entry.version}
-                    </span>{" "}
-                    <span className="text-muted-foreground">
-                      {t("sandboxes.dialog.uploadedBy", {
-                        who: t("sandboxes.panel.agentOf", { person: entry.submittedBy }),
-                        when: lastUsedText(entry.submittedAt, new Date(), false).toLowerCase(),
-                      })}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+            <PackageChoices
+              release={release}
+              packages={packages}
+              selectedIds={packageIds}
+              onSelect={setPackageIds}
+            />
             <fieldset className="flex flex-col gap-2">
               <legend className="pb-1.5 text-sm font-medium">
                 {t("sandboxes.dialog.startingData")}
@@ -302,11 +279,4 @@ function PeopleSlotChoices({ slots, selected, onSelect }: PeopleSlotChoicesProps
       </div>
     </fieldset>
   );
-}
-
-function toggled(ids: ReadonlySet<string>, id: string, on: boolean): ReadonlySet<string> {
-  const next = new Set(ids);
-  if (on) next.add(id);
-  else next.delete(id);
-  return next;
 }

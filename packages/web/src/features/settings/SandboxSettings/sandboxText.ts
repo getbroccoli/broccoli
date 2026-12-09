@@ -60,6 +60,17 @@ export function buildText(
   return sameAsLive ? t("sandboxes.build.current", { release }) : release;
 }
 
+/** Who created a sandbox: an agent is named after the person who started it. */
+export function creatorName({
+  createdBy,
+  createdByAgent,
+}: {
+  createdBy: string;
+  createdByAgent: boolean;
+}): string {
+  return createdByAgent ? t("sandboxes.panel.agentOf", { person: createdBy }) : createdBy;
+}
+
 /** What the owner may do with a sandbox; only agents start, restart or reset in the agent slot. */
 export type SandboxAction = "open" | "start" | "stop" | "reset" | "delete";
 
@@ -81,7 +92,7 @@ export function slotHost(url: string): string {
   return new URL(url).host.replace(/^%2A\./, "*.");
 }
 
-const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+export const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
 function sameDay(a: Date, b: Date): boolean {

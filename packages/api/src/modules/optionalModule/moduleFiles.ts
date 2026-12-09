@@ -21,7 +21,7 @@ export function moduleFiles(
       ),
     ],
     packageWeb: modules.flatMap(({ definition, web }) =>
-      web ? [{ moduleId: definition.id, web }] : [],
+      web ? [{ moduleId: definition.id, version: definition.version, web }] : [],
     ),
   };
 }

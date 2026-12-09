@@ -28,6 +28,7 @@ const approval = {
   id: "00000000-0000-4000-8000-000000000001",
   sandboxName: "Example sandbox",
   approvedBy: "Owner",
+  approvedByViewer: false,
   approvedAt: "2026-12-07T12:00:00.000Z",
   build,
 };

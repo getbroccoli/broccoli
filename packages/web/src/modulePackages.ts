@@ -8,7 +8,12 @@ const METADATA_SELECTOR = 'meta[name="broccoli-module-packages"]';
 // Same origin, under the server's vetted package files only.
 const packageUrl = z.string().startsWith("/module-packages/");
 const metadataSchema = z.array(
-  z.object({ id: z.string().min(1), entry: packageUrl, stylesheet: packageUrl.optional() }),
+  z.object({
+    id: z.string().min(1),
+    version: z.string().min(1),
+    entry: packageUrl,
+    stylesheet: packageUrl.optional(),
+  }),
 );
 
 /**
@@ -16,12 +21,17 @@ const metadataSchema = z.array(
  * the shell's metadata, none, and nothing is requested.
  */
 export function loadPackagedWebModules(): Promise<WebModuleDefinition[]> {
-  const content = document.querySelector(METADATA_SELECTOR)?.getAttribute("content") ?? null;
-  return loadModulePackages(parseModulePackages(content), {
+  return loadModulePackages(readModulePackages(), {
     // The app's only runtime import of module code, from a URL the server vetted.
     importEntry: (url) => import(/* @vite-ignore */ url),
     addStylesheet,
   });
+}
+
+/** The packages the shell's metadata names, in its order; none without the element. */
+export function readModulePackages(): ModulePackage[] {
+  const content = document.querySelector(METADATA_SELECTOR)?.getAttribute("content") ?? null;
+  return parseModulePackages(content);
 }
 
 /** The packages the shell's metadata names, in its order; `null` when the shell has none. */

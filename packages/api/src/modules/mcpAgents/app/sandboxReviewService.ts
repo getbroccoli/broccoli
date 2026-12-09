@@ -7,7 +7,7 @@ import {
   type SecurityContext,
 } from "@broccoli/sdk/security";
 
-import type { SandboxService } from "../../../core/sandboxes";
+import { SANDBOX_REVIEW_RECORD_TYPE, type SandboxService } from "../../../core/sandboxes";
 import type { TaskService } from "../../../core/tasks";
 
 /** The task type of a review request, which the owner marks done. */
@@ -56,6 +56,7 @@ export function createSandboxReviewService({
           title: `Review the sandbox build of ${reviewed.name}`,
           description: descriptionOf(reviewed, note),
           assigneeEmployeeId: ownerEmployeeId,
+          record: { recordType: SANDBOX_REVIEW_RECORD_TYPE, recordId: sandboxId },
           cause: { kind: "SANDBOX_REVIEW_REQUESTED", ref: reviewed.runId },
         });
         return { taskId: task.id, runId: reviewed.runId };

@@ -11,6 +11,7 @@
     "src/modulePackages": [],
     "src/modules": ["src/addWebModules", "src/mountModulePages"],
     "src/mountModulePages": [
+      "src/features/sandbox",
       "src/features/setup",
       "src/lib/modules",
       "src/routeTree.gen",
@@ -57,7 +58,12 @@
       "src/lib/useSessionChange"
     ],
     "src/features/actingAs": ["src/i18n", "src/lib/postJson", "src/lib/useIdentityChange"],
-    "src/features/sandbox": ["src/__generated__", "src/i18n", "src/lib/useIdentityChange"],
+    "src/features/sandbox": [
+      "src/__generated__",
+      "src/i18n",
+      "src/lib/useIdentityChange",
+      "src/modulePackages"
+    ],
     "src/lib/useIdentityChange": ["src/apollo"],
     "src/features/auth": [
       "src/__generated__",

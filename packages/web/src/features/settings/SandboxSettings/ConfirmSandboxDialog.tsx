@@ -24,6 +24,8 @@ type Props = {
   pending: boolean;
   /** Why the last change failed; shown here once this confirmation failed. */
   error?: string;
+  /** What comes next, shown on the footer's left so the confirm stays the main action. */
+  note?: string;
   children?: ReactNode;
   returnFocus?: RefObject<HTMLElement | null>;
   /** Resolves true once done, which closes the dialog. */
@@ -41,6 +43,7 @@ export function ConfirmSandboxDialog({
   confirmDisabled,
   pending,
   error,
+  note,
   children,
   returnFocus,
   onConfirm,
@@ -71,6 +74,7 @@ export function ConfirmSandboxDialog({
           </p>
         )}
         <AlertDialogFooter>
+          {note && <p className="mr-auto text-[12.5px] text-muted-foreground">{note}</p>}
           <AlertDialogCancel disabled={pending}>{t("sandboxes.confirm.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}

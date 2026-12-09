@@ -1,8 +1,9 @@
 /** English copy under `sandbox.*`. */
 export const sandboxEn = {
   "sandbox.banner.label": "Sandbox",
+  "sandbox.banner.summary": 'Sandbox "{name}" · {build} · nothing here reaches live',
   "sandbox.banner.release": "Broccoli {release}",
-  "sandbox.banner.contained": "nothing here reaches live",
+  "sandbox.package.notice": "This page comes from the {module} {version} package under review.",
   "sandbox.review.subject": "Signed in as {name}, {label}",
   "sandbox.review.owner": "Owner",
   "sandbox.review.admin": "Admin",

@@ -1,6 +1,13 @@
 query SandboxSettings {
   sandboxes {
     release
+    reviewRequests {
+      id
+      requestedAt
+      sandbox {
+        id
+      }
+    }
     liveBuild: verifiedLiveBuild {
       release
       releaseIdentity
@@ -145,6 +152,7 @@ fragment ApprovedSandboxBuild on ApprovedSandboxBuild {
   }
   sandboxName
   approvedBy
+  approvedByViewer
   approvedAt
 }
 

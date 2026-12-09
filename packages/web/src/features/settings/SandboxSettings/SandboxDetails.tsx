@@ -7,9 +7,10 @@ import { t } from "@/i18n";
 
 import { PanelCloseButton } from "./PanelCloseButton";
 import { type ApprovalReviewStatus, BuildApproval } from "./BuildApproval";
+import { releaseMoment, shortDigest } from "./sandboxCardText";
 import { SandboxActions } from "./SandboxActions";
 import { SandboxStateLabel } from "./SandboxStateLabel";
-import { sameBroccoliImage, sandboxState } from "./sandboxText";
+import { creatorName, sameBroccoliImage, sandboxState } from "./sandboxText";
 import { useOpenSandbox } from "./useOpenSandbox";
 import { useSandboxChanges } from "./useSandboxChanges";
 
@@ -23,14 +24,13 @@ type Props = {
 /** The panel's content for a sandbox: its header, build, and the actions its slot and state allow. */
 export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: Props) {
   const state = sandboxState(sandbox.run);
-  const live = useQuery(SandboxSettingsDocument, { fetchPolicy: "cache-first" }).data?.sandboxes
-    .liveBuild;
+  const settings = useQuery(SandboxSettingsDocument, { fetchPolicy: "cache-first" }).data
+    ?.sandboxes;
+  const live = settings?.liveBuild;
   const image = sandbox.releaseIdentity;
   const { open, opening, error: openError } = useOpenSandbox();
   const changes = useSandboxChanges();
-  const creator = sandbox.createdByAgent
-    ? t("sandboxes.panel.agentOf", { person: sandbox.createdBy })
-    : sandbox.createdBy;
+  const creator = creatorName(sandbox);
   const failed = openError ?? changes.error;
 
   return (
@@ -89,13 +89,13 @@ export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: 
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium">
                   {entry.module} {entry.version}
                   {live && !live.packages.some(({ digest }) => digest === entry.digest) && (
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
                       {t("sandboxes.panel.notOnLive")}
                     </span>
                   )}
                 </div>
                 <div className="text-[12.5px] text-muted-foreground [overflow-wrap:anywhere]">
-                  {entry.digest}
+                  {packageDetail(entry.digest, settings?.packages, new Date())}
                 </div>
               </div>
             ))}
@@ -116,4 +116,19 @@ export function SandboxDetails({ sandbox, onDeleted, reviewStatus, onRefresh }: 
       </footer>
     </div>
   );
+}
+
+/** The package card's digest line, which adds when Settings still holds that package's upload. */
+function packageDetail(
+  digest: string,
+  packages: { digest: string; submittedAt: string }[] | undefined,
+  now: Date,
+): string {
+  const short = shortDigest(digest);
+  const uploadedAt = packages?.find((entry) => entry.digest === digest)?.submittedAt;
+  if (!uploadedAt) return short;
+  return t("sandboxes.panel.digestUploaded", {
+    digest: short,
+    when: releaseMoment(uploadedAt, now, "short"),
+  });
 }

@@ -30,6 +30,7 @@ export const tasksEn = {
   "tasks.fact.cancelled": "Cancelled: {reason}",
   "tasks.you": "You",
   "tasks.markDone": "Mark done",
+  "tasks.review": "Review",
   "tasks.markedDone": "Marked done",
   "tasks.answer": "Answer",
   "tasks.openPage": "Open page",

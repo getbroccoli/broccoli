@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { ArrowCounterClockwise, CaretDown, GearSix } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { WorkspaceMenuDocument } from "@broccoli/web-sdk/graphql";
 import { useViewer } from "@broccoli/web-sdk/people";
@@ -31,6 +31,7 @@ const SETTINGS_OPERATIONS = [
 /** The workspace menu: the company's name and logo, and the actions on the whole workspace. */
 export function WorkspaceMenu() {
   const me = useViewer();
+  const { mode } = useRouteContext({ from: "__root__" });
   const demoPresent = useDemoPresent();
   const company = useQuery(WorkspaceMenuDocument).data?.company;
   const { onOpenChange, finalFocus } = useMenuFinalFocus();
@@ -64,6 +65,11 @@ export function WorkspaceMenu() {
               >
                 {name}
               </span>
+              {mode === "SANDBOX" && (
+                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                  {t("sandbox.banner.label")}
+                </span>
+              )}
               <CaretDown
                 size={11}
                 weight="bold"

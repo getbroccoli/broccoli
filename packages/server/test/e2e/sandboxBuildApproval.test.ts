@@ -14,7 +14,7 @@ import {
 
 const releaseIdentity = "sha256:" + "1".repeat(64);
 const buildFields = "release releaseIdentity packages { module version digest }";
-const fields = `id testedInRun sandboxName startingData startedByAgent approvedBy approvedAt buildDigest
+const fields = `id testedInRun sandboxName startingData startedByAgent approvedBy approvedByViewer approvedAt buildDigest
   build { ${buildFields} }`;
 
 test("the owner retains one exact Example approval after the sandbox is stopped and deleted", async ({
@@ -107,6 +107,7 @@ test("the owner retains one exact Example approval after the sandbox is stopped 
             id: approved.id,
             approvedAt: approved.approvedAt,
             approvedBy: "Approval owner",
+            approvedByViewer: true,
             testedInRun: claim.id,
             buildDigest: input.buildDigest,
             startedByAgent: true,

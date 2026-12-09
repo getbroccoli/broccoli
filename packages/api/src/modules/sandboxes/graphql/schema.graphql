@@ -61,6 +61,8 @@ type SandboxesOverview {
   items: [StoredSandbox!]!
   "The module packages a new build may name, newest first."
   packages: [ModulePackageChoice!]!
+  "Open sandbox review tasks assigned to you, newest first."
+  reviewRequests: [SandboxReviewRequest!]!
   "The verified build running on live."
   liveBuild: SandboxBuildContents!
   "The build running on live, or null when it cannot be verified."
@@ -75,6 +77,14 @@ type SandboxesOverview {
   releaseAttempt(approvedBuildId: ID): SandboxBuildReleaseAttempt
   "What reverting this release would lose; it changes nothing."
   revertPreview(releaseId: ID!): SandboxReleaseRevertPreview!
+}
+
+"A task asking the owner to review a sandbox's build."
+type SandboxReviewRequest {
+  "The task's id."
+  id: ID!
+  sandbox: StoredSandbox!
+  requestedAt: DateTime!
 }
 
 type SandboxBuildContents {
@@ -93,6 +103,8 @@ type ApprovedSandboxBuild {
   startingData: StartingData!
   startedByAgent: Boolean!
   approvedBy: String!
+  "Whether the signed-in person approved this build."
+  approvedByViewer: Boolean!
   approvedAt: DateTime!
   "Whether live can start a new release attempt for this approval."
   canRelease: Boolean!

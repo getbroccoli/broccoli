@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 import { BuildContents } from "./BuildContents";
 import { rememberSandboxApproval } from "./cache";
 import { ConfirmSandboxDialog } from "./ConfirmSandboxDialog";
+import { shortRunId } from "./sandboxCardText";
 import { buildText } from "./sandboxText";
 
 type Sandbox = NonNullable<StoredSandboxQuery["storedSandbox"]>;
@@ -79,27 +80,29 @@ export function BuildApproval({ sandbox, reviewStatus, onRefresh }: Props) {
   if (!approval?.approval && !ready && !refresh) return null;
   const canSelect = canReview && !mutation.loading;
   return (
-    <section className="flex flex-col items-start gap-2 rounded-xl border border-border p-4">
-      <h3 className="font-medium">{t("sandboxes.approval.heading")}</h3>
-      {(ready || approval?.approval) && (
-        <p className="text-sm text-muted-foreground">{approvalText(sandbox, approval)}</p>
-      )}
-      {(refreshFailed || refresh === "done") && !checking && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(refreshFailed ? "sandboxes.approval.refreshFailed" : "sandboxes.approval.changed")}
-        </p>
-      )}
-      {refreshFailed && !checking && (
-        <Button type="button" variant="outline" onClick={() => void refreshReview()}>
-          {t("sandboxes.retry")}
-        </Button>
-      )}
+    <section className="flex items-center gap-4 rounded-xl border border-border bg-muted/30 px-5 py-4">
+      <div className="flex flex-1 flex-col gap-2">
+        <h3 className="font-medium">{t("sandboxes.approval.heading")}</h3>
+        {(ready || approval?.approval) && (
+          <p className="text-sm text-muted-foreground">{approvalText(sandbox, approval)}</p>
+        )}
+        {(refreshFailed || refresh === "done") && !checking && (
+          <p role="alert" className="text-sm text-destructive">
+            {t(refreshFailed ? "sandboxes.approval.refreshFailed" : "sandboxes.approval.changed")}
+          </p>
+        )}
+        {refreshFailed && !checking && (
+          <Button type="button" variant="outline" onClick={() => void refreshReview()}>
+            {t("sandboxes.retry")}
+          </Button>
+        )}
+      </div>
       {candidate && (
         <Button
           ref={trigger}
           type="button"
           aria-disabled={!canSelect}
-          className="aria-disabled:opacity-50"
+          className="shrink-0 aria-disabled:opacity-50"
           onClick={() => {
             if (!canSelect) return;
             void refreshReview({ runId: candidate.runId, buildDigest: candidate.buildDigest });
@@ -120,6 +123,7 @@ export function BuildApproval({ sandbox, reviewStatus, onRefresh }: Props) {
             build: buildText(candidate.build.release, candidate.build.packages),
           })}
           description={t("sandboxes.approval.description")}
+          note={t("sandboxes.approval.next")}
           pending={mutation.loading}
           error={mutation.payloadError?.message ?? t("sandboxes.actionFailed")}
           confirmLabel={t("sandboxes.approval.action")}
@@ -132,7 +136,7 @@ export function BuildApproval({ sandbox, reviewStatus, onRefresh }: Props) {
           <p className="text-sm wrap-anywhere">
             {t("sandboxes.approval.provenance", {
               sandbox: sandbox.name,
-              run: candidate.runId,
+              run: shortRunId(candidate.runId),
               data: t(`sandboxes.startingData.${sandbox.startingData}`).toLowerCase(),
             })}{" "}
             {candidate.startedByAgent && t("sandboxes.approval.agent")}

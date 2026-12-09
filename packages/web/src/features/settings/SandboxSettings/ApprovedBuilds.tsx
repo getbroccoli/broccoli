@@ -4,27 +4,26 @@ import { useCache } from "@broccoli/web-sdk/data";
 import { Button } from "@broccoli/web-sdk/ui";
 
 import {
-  type SandboxApprovalsQuery,
   SandboxApprovalsDocument,
   type SandboxBuildContentsFragment,
   type SandboxBuildReleaseAttemptFragment,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { BuildContents } from "./BuildContents";
+import { ApprovedBuildCard, type ReleaseChoice } from "./ApprovedBuildCard";
 import {
   appendSandboxApprovalPage,
   refreshSandboxApprovals,
   releaseOverviewChanged,
 } from "./cache";
+import { LiveBuildCard } from "./LiveBuildCard";
 import { ReleaseBuildDialog } from "./ReleaseBuildDialog";
 import { ReleaseStatus } from "./ReleaseStatus";
 import { RevertReleaseDialog } from "./RevertReleaseDialog";
-import { buildText, formatReleaseTime, isPendingRevert } from "./sandboxText";
+import { listedApprovals, showsAttempt } from "./sandboxCardText";
+import { buildText } from "./sandboxText";
 import { useSandboxRelease } from "./useSandboxRelease";
 import { useSandboxRevert } from "./useSandboxRevert";
-
-type ReleaseChoice = SandboxApprovalsQuery["sandboxes"]["approvedBuilds"]["edges"][number]["node"];
 
 type ReleasePreview = { approval: ReleaseChoice; liveBuild: SandboxBuildContentsFragment };
 
@@ -41,29 +40,24 @@ export function ApprovedBuilds() {
   const approvals = data?.sandboxes.approvedBuilds;
   const liveBuild = data?.sandboxes.liveBuild;
 
-  const hasStatus = Boolean(release.attempt || release.checking || release.statusMissing);
-  if (!approvals?.edges.length && !hasStatus && !failed) return null;
+  const hasStatus = Boolean(
+    (release.attempt && showsAttempt(release.attempt, activeRelease)) ||
+    release.checking ||
+    release.statusMissing,
+  );
+  const runsLiveBuild = Boolean(activeRelease && liveBuild);
+  if (!approvals?.edges.length && !hasStatus && !runsLiveBuild && !failed) return null;
   return (
     <section aria-labelledby="approved-builds-title" className="flex flex-col gap-3">
-      <h3 ref={heading} id="approved-builds-title" tabIndex={-1} className="font-medium">
+      <h3 ref={heading} id="approved-builds-title" tabIndex={-1} className="sr-only">
         {t("sandboxes.approval.history")}
       </h3>
-      <ReleaseStatus release={release} revert={revert} liveBuild={liveBuild} />
-      {activeRelease && liveBuild && !isPendingRevert(activeRelease) && (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={release.busy || Boolean(revert.reverting)}
-          onClick={(event) => {
-            revertTrigger.current = event.currentTarget;
-            revert.reset();
-            setRevertTarget(activeRelease);
-          }}
-        >
-          {t("sandboxes.revert.open")}
-        </Button>
-      )}
+      <ReleaseStatus
+        release={release}
+        revert={revert}
+        liveBuild={liveBuild}
+        activeRelease={activeRelease}
+      />
       {failed && (
         <div role="alert" className="flex flex-col items-start gap-3">
           <p className="text-sm text-destructive">{t("sandboxes.approval.loadFailed")}</p>
@@ -79,48 +73,34 @@ export function ApprovedBuilds() {
       {data?.sandboxes.releaseRefusal && approvals?.edges.length ? (
         <p className="text-sm text-muted-foreground">{data.sandboxes.releaseRefusal}</p>
       ) : null}
-      {approvals?.edges.map(({ node }) => {
-        const label = buildText(node.build.release, node.build.packages);
-        const available = !failed && node.canRelease && liveBuild;
+      {activeRelease && liveBuild && (
+        <LiveBuildCard
+          release={activeRelease}
+          liveBuild={liveBuild}
+          disabled={release.busy || Boolean(revert.reverting)}
+          onRevert={(trigger) => {
+            revertTrigger.current = trigger;
+            revert.reset();
+            setRevertTarget(activeRelease);
+          }}
+        />
+      )}
+      {listedApprovals(approvals?.edges ?? [], activeRelease).map(({ node }) => {
+        const releasable = !failed && node.canRelease ? (liveBuild ?? null) : null;
         return (
-          <div
+          <ApprovedBuildCard
             key={node.id}
-            className="flex flex-wrap items-start gap-3 rounded-xl border border-border px-4 py-3"
-          >
-            <details className="min-w-0 flex-1">
-              <summary className="cursor-pointer text-sm font-medium wrap-anywhere">
-                {available && !release.busy
-                  ? t("sandboxes.releaseRequest.ready", { build: label })
-                  : label}
-              </summary>
-              <p className="my-2 text-sm text-muted-foreground wrap-anywhere">
-                {t("sandboxes.approval.approvedTested", {
-                  who: node.approvedBy,
-                  when: formatReleaseTime(node.approvedAt),
-                  sandbox: node.sandboxName,
-                })}
-              </p>
-              <BuildContents build={node.build} />
-            </details>
-            {available && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={release.busy || Boolean(revert.reverting)}
-                onClick={(event) => {
-                  releaseTrigger.current = event.currentTarget;
-                  release.reset();
-                  setSelected({ approval: node, liveBuild: available });
-                }}
-              >
-                {t(
-                  node.releaseAttempt?.phase === "RELEASE_REFUSED"
-                    ? "sandboxes.releaseRequest.retry"
-                    : "sandboxes.releaseRequest.action",
-                )}
-              </Button>
-            )}
-          </div>
+            approval={node}
+            releasable={releasable}
+            busy={release.busy}
+            disabled={release.busy || Boolean(revert.reverting)}
+            onRelease={(trigger) => {
+              if (!releasable) return;
+              releaseTrigger.current = trigger;
+              release.reset();
+              setSelected({ approval: node, liveBuild: releasable });
+            }}
+          />
         );
       })}
       {selected && (

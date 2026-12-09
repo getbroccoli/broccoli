@@ -7,12 +7,39 @@ import type { ModuleBuild } from "../../../core/sandboxes";
 import { buildApprovalResolvers } from "./buildApprovalResolvers";
 
 it("returns false for a pending approval without consulting the release service", async () => {
-  const approved = buildApproval();
-  const approval: ModuleBuild = {
-    ...approved,
+  const approval = pendingApproval(buildApproval().approvedBy);
+  const { ApprovedSandboxBuild } = buildApprovalResolvers(undefined);
+
+  await expect(
+    ApprovedSandboxBuild.canRelease(approval, {}, createGraphqlContext(OWNER)),
+  ).resolves.toBe(false);
+});
+
+it("tells the owner they approved a build they approved", () => {
+  const approval = pendingApproval(OWNER.user!.userId);
+  const { ApprovedSandboxBuild } = buildApprovalResolvers(undefined);
+
+  expect(ApprovedSandboxBuild.approvedByViewer(approval, {}, createGraphqlContext(OWNER))).toBe(
+    true,
+  );
+});
+
+it("tells the owner they did not approve a build someone else approved", () => {
+  const approval = pendingApproval(randomUUID());
+  const { ApprovedSandboxBuild } = buildApprovalResolvers(undefined);
+
+  expect(ApprovedSandboxBuild.approvedByViewer(approval, {}, createGraphqlContext(OWNER))).toBe(
+    false,
+  );
+});
+
+function pendingApproval(approvedBy: string): ModuleBuild {
+  return {
+    ...buildApproval(),
+    approvedBy,
     baseReleasedBuildId: null,
     releaseId: randomUUID(),
-    releaseRequestedBy: approved.approvedBy,
+    releaseRequestedBy: approvedBy,
     releaseRequestedAt: new Date("2026-01-02T10:00:00Z"),
     phase: "RELEASE_REQUESTED",
     failure: null,
@@ -22,9 +49,4 @@ it("returns false for a pending approval without consulting the release service"
     historyCutoff: null,
     revert: null,
   };
-  const { ApprovedSandboxBuild } = buildApprovalResolvers(undefined);
-
-  await expect(
-    ApprovedSandboxBuild.canRelease(approval, {}, createGraphqlContext(OWNER)),
-  ).resolves.toBe(false);
-});
+}

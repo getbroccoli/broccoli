@@ -5,6 +5,8 @@ import type { SandboxBuildContentsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { useCopyToClipboard } from "@/lib/useCopyToClipboard";
 
+import { shortDigest } from "./sandboxCardText";
+
 export function BuildContents({
   build,
   showAdditions,
@@ -41,7 +43,7 @@ function BuildDigest({
 }) {
   const { copied, copyFailed, copy } = useCopyToClipboard();
   return (
-    <div className="flex min-w-0 flex-col gap-1 px-3 py-2 text-sm">
+    <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
       <dt className="wrap-anywhere font-medium">
         {label}{" "}
         {isNew && (
@@ -49,8 +51,10 @@ function BuildDigest({
         )}
       </dt>
       {digest && (
-        <dd className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-          <code className="min-w-0 flex-1 wrap-anywhere">{digest}</code>
+        <dd className="flex shrink-0 items-center gap-1">
+          <code title={digest} className="text-[12.5px] text-muted-foreground">
+            {shortDigest(digest)}
+          </code>
           <Button
             type="button"
             variant="ghost"
