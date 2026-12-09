@@ -1,6 +1,6 @@
 # QA: Permissions
 
-A manual check of custom permission profiles in Settings and of giving them from a person's panel, against a development stack.
+A manual check of permission profiles in Settings, built-in and custom, and of giving them from a person's panel, against a development stack.
 
 ## Setup
 
@@ -8,13 +8,13 @@ A manual check of custom permission profiles in Settings and of giving them from
 2. For the Fields section, declare the example module's sensitive fields as [Custom fields](custom-fields.md) "Sensitive fields" does: in `packages/server/src/modules.ts`, import `EXAMPLE_FIELDS`, `EXAMPLE_SALARY`, `EXAMPLE_NATIONAL_INSURANCE` and `EXAMPLE_GRANTS`, return `exampleFieldsModule([...EXAMPLE_FIELDS, EXAMPLE_SALARY, EXAMPLE_NATIONAL_INSURANCE], EXAMPLE_GRANTS)`, and restart with `pnpm dev`, keeping the database. No grant names the National Insurance number, so only a profile naming it reaches it.
 3. Invite Ana and Priya and join as each in its own browser, so the owner stays signed in.
 4. In the owner's browser, open `/settings/permissions`.
-5. For the Deactivated check, open the development database as [Departments](departments.md) shows. The check switches a custom profile off and back on there.
+5. The checks that deactivate a profile do it from its ⋯ menu in Settings › Permissions, not the development database.
 
 ## The Profiles list
 
 - [ ] The Settings menu lists Permissions under Areas, after Locations, not under System.
 - [ ] The page reads "Profiles" and "What people can see and change. Give a profile to someone from their panel.", with "New profile".
-- [ ] Built-in lists Employee, Admin and Owner under "These come with Broccoli and cannot be changed here."; each row shows "Built-in", a What it covers line and People, with "Everyone (N)" for Employee and 1 for Owner; its rows do not open.
+- [ ] Built-in lists Employee, Admin, Owner and the build's module profiles under "Employee and Admin can be edited here. Owner and module profiles can't be changed."; each row shows "Built-in", a What it covers line and People, with "Everyone (N)" for Employee and 1 for Owner. Employee and Admin open; Owner and a module profile do not.
 - [ ] Custom reads "No custom profiles yet. Add one with New profile."
 - [ ] At desktop width, Tab reaches each row's "More actions for …" button and Enter opens its menu.
 - [ ] At phone width the table scrolls sideways inside its box, and the page itself does not scroll sideways.
@@ -50,13 +50,13 @@ A manual check of custom permission profiles in Settings and of giving them from
 
 Create a second custom profile "Reviewers" with Everyone › View on People, open it at `/settings/permissions/custom.<id>` and choose "Who has it":
 
-- [ ] The "New profile" stack has no "Who has it" tab; a saved one shows "Permissions" and "Who has it", and the Save bar belongs to Permissions only.
+- [ ] The "New profile" stack has no "Who has it" tab; a saved custom one shows "Permissions" and "Who has it", and the Save bar belongs to Permissions only.
 - [ ] "Who has it" reads "Nobody has this profile yet." with the search and "Give to people" above it.
 - [ ] "Give to people" opens a person search; picking Ana toasts "Reviewers given to Ana.", lists her with "Given by you on <today>" and, after closing the stack, the People column shows 1.
 - [ ] Giving it the same way to Priya lists both and the People column shows 2; searching "pri" leaves Priya, a search without matches reads "No one matches “…”.", and clearing it brings both back.
 - [ ] Picking Carl, who has no invite, toasts "Carl hasn’t been invited yet, so nothing changed." and lists nobody new.
 - [ ] Remove on Priya toasts "Reviewers removed from Priya.", drops her row, the People column shows 1 and Priya's History reads "changed permissions Employee, Reviewers → Employee".
-- [ ] Employee's Who has it reads "Everyone has Employee." and Owner's reads "Only the owner has Owner; it can't be given."; neither offers "Give to people" or Remove.
+- [ ] Employee has no Who has it tab. Owner's reads "Only the owner has Owner; it can't be given." and offers no "Give to people" or Remove.
 - [ ] At phone width the tabs switch, each row shows its name, giver and date without overflow, the "Give to people" search fits the screen, and Remove is reachable by touch.
 
 ## Duplicating and deleting
@@ -65,11 +65,10 @@ Create a second custom profile "Reviewers" with Everyone › View on People, ope
 - [ ] Duplicate on HR adds "HR copy" under Custom with 0 People and HR's coverage, and toasts "HR copy added."; opening it shows the same grid as HR, and its History reads "You added HR copy with 1 field: Name".
 - [ ] Duplicate on HR again adds "HR copy 2", so a taken copy name gets the next number.
 - [ ] Duplicate on Admin adds "Admin copy" under Custom with 0 People; its coverage shows Admin's record grants but no "Also …" operations.
-- [ ] Built-in rows offer Duplicate but no Delete; custom rows offer both.
+- [ ] Built-in rows offer Duplicate but no Delete; Admin also offers Deactivate, while custom rows offer Duplicate, Deactivate and Delete.
 - [ ] With two owner tabs, load "HR copy 2" at 0 People in the first and, after reloading the second, give it to Ana there; Delete from the first without reloading says "Remove it from 1 person first", keeps the profile and refreshes its People to 1. Removing it from Ana in the second tab returns it to 0.
 - [ ] After reloading the list, Delete on the unused "HR copy 2" toasts "HR copy 2 deleted.", removes it from the list and from the loaded picker.
 - [ ] Giving HR to Ben as well, then reloading, makes its People 2 and its Delete read "Remove it from 2 people first"; removing HR from Ben returns it to 1.
-- [ ] Switching "HR copy" off in the development database with `update permission_profiles set active = false where label = 'HR copy';` and reloading keeps its row with "Deactivated", its coverage and 0 People, and a freshly loaded picker does not offer it; switching it back on and reloading removes the status.
 - [ ] At desktop width, keyboard focus reaches HR's "More actions for HR" button and Duplicate does not open HR's editor. At phone width the row menu and its disabled reason stay reachable inside the screen, and the table scrolls sideways in its box.
 
 ## Renaming and history
@@ -93,10 +92,44 @@ Run this after Renaming and history, where HR is gone, so its name is free. Setu
 - [ ] Ticking Everyone above them › View and Edit, opening its Fields, unticking every ordinary Edit and ticking National Insurance number's Edit, then saving makes its History value contain "View, Edit employee (managers): no ordinary fields; sensitive: example.nationalInsuranceNumber"; untick Everyone above them › Edit and View again.
 - [ ] Ticking Everyone › Edit, then View and Edit on Everyone's National Insurance number, greys All reports › Edit while keeping its tick, because Everyone now reaches every ordinary field and the sensitive field. Unticking Edit on Everyone's National Insurance number makes All reports › Edit a real tick again; opening Everyone's Fields and unticking Edit on every ordinary field but Job title keeps it real, because Everyone does not reach Location. Untick Everyone › Edit and View again, so HR keeps only its All reports row.
 - [ ] Giving HR to Ana and opening Carl as her: Job title, Location and National Insurance number are editable; changing Job title and the number saves both, and History shows one line with both.
-- [ ] Department, Start date and Work email are read-only for Ana on Carl. First and last name stay editable through Employee's built-in grant on everyone below her, even though HR names no name field: record it as expected until built-in profiles can be narrowed.
+- [ ] Department, Start date and Work email are read-only for Ana on Carl. First and last name stay editable through Employee's built-in grant on everyone below her, even though HR names no name field: expected while Employee's All reports grant stays as code.
 - [ ] As Priya, Carl's panel has no National Insurance number; as Ana, the panel of someone outside her reports, such as the owner or Priya, has none either.
 - [ ] Back as the owner, removing the example module from `packages/server/src/modules.ts` and restarting with `pnpm dev`, keeping the database, then reopening HR shows "example.nationalInsuranceNumber: no longer available" in its field list; changing a grid and saving drops the line, and Ana's Carl panel no longer shows the field. Put the example back and restart.
 - [ ] At phone width (390 px) the Fields button opens its list full width inside the screen, every checkbox is reachable and labelled, and Save stays reachable below the grids.
+
+## Built-in profiles
+
+Run this after Fields, where Ana holds HR. Remove it first, so the checks below test Employee alone.
+
+- [ ] On Ana's panel, untick HR and save, so she holds Employee only.
+- [ ] As the owner, open Settings › Permissions: Employee and Admin open, while Owner and any module profile the build loads do not.
+- [ ] Open Employee: the badge reads "Built-in", Name reads "Employee", Description is empty, and both are read-only. The profile sections are Permissions only, with no "Who has it", and no row shows "Edited".
+- [ ] Untick All reports › Edit on Profiles: All reports shows "Edited" with "Reset to built-in". Save changes, which toasts "Employee saved."; reloading Employee still shows Edited on All reports.
+- [ ] As Ana, open Carl and then Ben: Job title and name can't be changed; her own name still can.
+- [ ] As the owner, press "Reset to built-in" on All reports and Save changes: Edited is gone, and as Ana Carl's Job title can be changed again.
+- [ ] Narrow instead: keep All reports › Edit ticked, open its Fields, untick every ordinary field but Job title, and save. As Ana, Carl's Job title can be changed while his first name can't.
+- [ ] Tick HR on Ana's panel again. As Ana, Carl's Job title and National Insurance number can be changed; his first name still can't.
+- [ ] As the owner, reset All reports to built-in and save, so Employee is code's again.
+- [ ] Employee's History below the grids adds a "You changed permissions" line for every save that changed its grants, with the grants before and after.
+- [ ] In two tabs, edit Employee differently in each. Save the later one, then the first: it says "Someone changed this profile; reload to see their changes" and keeps the later change.
+- [ ] At phone width (390 px) the grid scrolls sideways in its box, and Edited and Reset to built-in stay reachable on the row.
+
+## Deactivating
+
+Run this after Built-in profiles, where Ana holds HR.
+
+- [ ] On Ana's panel, tick Admin and save; as Ana, Settings › Permissions opens and Carl's Start date is editable.
+- [ ] As the owner, Admin's ⋯ menu offers Duplicate, Deactivate and no Delete. Choose Deactivate: it toasts "Admin deactivated." and Admin's row shows "Deactivated" beside "Built-in".
+- [ ] Reload as Ana: Settings has no Permissions entry, Carl's Start date is read-only, and her own name stays editable.
+- [ ] As the owner on Ben's panel, the profile menu doesn't offer Admin; on Ana's it stays ticked, so it can be removed.
+- [ ] As the owner, open Admin: its History adds "You changed active true → false".
+- [ ] As the owner, choose Activate on Admin: it toasts "Admin activated." and reloading as Ana brings Settings › Permissions and Carl's Start date back. Its History adds "You changed active false → true".
+- [ ] Remove Admin from Ana's panel, so she holds Employee and HR.
+- [ ] Deactivate HR from its ⋯ menu: it toasts "HR deactivated." and HR's row shows "Deactivated" with its coverage and People 1. As Ana, Carl's National Insurance number is no longer editable, while Job title is through Employee.
+- [ ] A freshly loaded panel doesn't offer HR to Ben; on Ana's panel it stays ticked. Activate HR: it toasts "HR activated." and the National Insurance number is editable again.
+- [ ] Deactivate the unused HR copy: its row shows "Deactivated" with 0 People, and a freshly loaded panel doesn't offer it. Activate it again.
+- [ ] Employee's ⋯ menu offers Duplicate but no Deactivate or Delete. Owner's offers only Duplicate.
+- [ ] At phone width the row menu, Deactivate and Activate stay reachable inside the screen.
 
 ## Access
 
