@@ -286,6 +286,7 @@ export {
 export { migrationPackage } from "./migrationPackage";
 export { buildApproval, buildApprovalDependencies, testedBuild } from "./buildApproval";
 export {
+  availableReleaseCapability,
   confirmedBuild,
   seedBuildApproval,
   seedRequestedRelease,

@@ -10,11 +10,14 @@ import {
   failedMigration,
   type ModuleBuild,
   RELEASE_FAILURES,
+  releaseRevert,
+  type ReleaseRevertPreview,
   type SandboxBuild,
   type SandboxRunState,
 } from "../../../core/sandboxes";
 
 const REFUSALS = ["CONFLICT", "NOT_FOUND", "UNAVAILABLE"] as const;
+const REVERT_REFUSALS = ["CONFLICT", "INVALID_INPUT", "NOT_FOUND", "UNAVAILABLE"] as const;
 
 type OverviewKey = "live" | "attempt" | "eligibility" | PageArgs;
 type ReleaseReadback = Awaited<ReturnType<BuildApprovals["releaseReadback"]>>;
@@ -60,6 +63,11 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
             : await service().releaseAttempt(context.getActor(), approvedBuildId),
         );
       },
+      revertPreview: async (
+        _parent: unknown,
+        { releaseId }: { releaseId: string },
+        context: GraphqlContext,
+      ) => service().revertPreview(context.getActor(), releaseId),
     },
     StoredSandbox: {
       buildApproval: async (
@@ -104,6 +112,13 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
         context: GraphqlContext,
       ) => displayName(requestedBy, context),
     },
+    SandboxReleaseRevertPreview: {
+      release: (preview: ReleaseRevertPreview) => {
+        const attempt = releaseAttemptOf(preview.release);
+        if (!attempt) throw new Error("Revert preview has no persisted release attempt");
+        return attempt;
+      },
+    },
     SandboxMutations: {
       approveBuild: (
         _parent: unknown,
@@ -133,6 +148,23 @@ export function buildApprovalResolvers(approvals: BuildApprovals | undefined) {
           }
           return { attempt };
         }, REFUSALS),
+      revertRelease: (
+        _parent: unknown,
+        { input }: { input: Parameters<BuildApprovals["revertRelease"]>[1] },
+        context: GraphqlContext,
+      ) =>
+        mutationPayload<ResolversTypes["SandboxReleaseRevertPayload"]>(async () => {
+          const result = await service().revertRelease(context.getActor(), input);
+          const attempt = releaseAttemptOf(result.release);
+          if (!attempt) throw new Error("Revert request has no persisted release attempt");
+          if (result.created) {
+            stopAfterReleaseResponse(context, {
+              buildId: attempt.approval.id,
+              releaseId: attempt.id,
+            });
+          }
+          return { attempt };
+        }, REVERT_REFUSALS),
     },
   };
 }
@@ -201,6 +233,20 @@ function releaseAttemptOf(approval: ModuleBuild | null) {
     requestedBy: approval.releaseRequestedBy,
     requestedAt: approval.releaseRequestedAt,
     releasedAt: approval.releasedAt,
+    revert: revertReadout(approval.revert),
+  };
+}
+
+/** The stored ISO timestamps become the API's Date scalar; the evidence stays internal. */
+function revertReadout(stored: ModuleBuild["revert"]) {
+  const parsed = releaseRevert.safeParse(stored);
+  if (!parsed.success) return null;
+  const { requestedBy, requestedAt, refusal, revertedAt } = parsed.data;
+  return {
+    requestedBy,
+    requestedAt: new Date(requestedAt),
+    refusal,
+    revertedAt: revertedAt === null ? null : new Date(revertedAt),
   };
 }
 
