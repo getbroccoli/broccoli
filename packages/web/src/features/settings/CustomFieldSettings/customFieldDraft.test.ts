@@ -1,9 +1,11 @@
 import { expect, it } from "vitest";
 
 import {
+  canSaveNew,
   customFieldCreateInput,
   customFieldDraftOf,
   customFieldUpdateInput,
+  NEW_CUSTOM_FIELD_DRAFT,
 } from "./customFieldDraft";
 
 it("starts editing from the saved field", () => {
@@ -50,6 +52,12 @@ it("creates a field that is not a choice without options", () => {
     label: "Customer",
     inList: false,
   });
+});
+
+it("saves a new field only once its label has more than spaces", () => {
+  expect(canSaveNew({ ...NEW_CUSTOM_FIELD_DRAFT, label: "Warranty end" })).toBe(true);
+  expect(canSaveNew({ ...NEW_CUSTOM_FIELD_DRAFT, label: "" })).toBe(false);
+  expect(canSaveNew({ ...NEW_CUSTOM_FIELD_DRAFT, label: "  " })).toBe(false);
 });
 
 it("has no update when nothing changed but spaces around the label", () => {
