@@ -143,7 +143,7 @@ export function createEmployeeTermsService({
     },
 
     async cancelTermsChange(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const employeeId = parseUuid(input.employeeId);
       if (!employeeId) {
         throw employeeNotFound();
@@ -196,7 +196,7 @@ interface Request {
 }
 
 function parseRequest(ctx: SecurityContext, input: TermsChangeInput, today: CalendarDate): Request {
-  ctx.require("MANAGE_WORKSPACE");
+  ctx.require("employees.MANAGE_TERMS");
   const employeeIds = parseEmployeeIds(input.employeeIds);
   const startDate = parseChangeDate(input.startDate, today);
   if (input.termsId === null) {

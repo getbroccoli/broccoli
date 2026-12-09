@@ -25,6 +25,7 @@ import {
   seedBuiltInProfile,
   seedPermissionProfile,
 } from "./seedPermissionProfile";
+import { registeredProfiles } from "./testProfiles";
 import { seedUser } from "./seedUser";
 import { seedAgentConnection } from "./seedAgentConnection";
 import { seedFile } from "./seedFile";
@@ -36,6 +37,8 @@ type SeedEmployee = Partial<
   Omit<Employee, "id" | "createdAt" | "startDate"> & { startDate: string | null; isDemo: boolean }
 >;
 
+type OwnerOptions = { email?: string; password?: string; name?: string };
+
 /**
  * Creates test data by inserting through each module's repository, skipping use
  * cases, so setup does not depend on the code under test. Defaults are unique,
@@ -46,11 +49,7 @@ export class TestSeed {
 
   constructor(private readonly orm: Orm) {}
 
-  async owner({
-    email = "owner@example.com",
-    password,
-    name,
-  }: { email?: string; password?: string; name?: string } = {}): Promise<SecurityContext> {
+  async owner({ email = "owner@example.com", password, name }: OwnerOptions = {}) {
     const saved = await this.user({ email, password, name });
     const instance = instanceRepository(this.orm);
     await instance.setOwner(saved.id, (await instance.readInstance()).step);
@@ -63,6 +62,7 @@ export class TestSeed {
         employeeId: null,
       },
       employeeDirectory(this.orm),
+      { profiles: registeredProfiles() },
     );
   }
 

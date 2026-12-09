@@ -3,7 +3,6 @@ import type { Orm, Transact } from "@broccoli/sdk/db";
 import type { ApprovalProcessKey } from "@broccoli/sdk/approvals";
 
 import {
-  ADMIN,
   approvalService,
   bankHolidayService,
   calendarDate,
@@ -21,6 +20,7 @@ import {
 import { createTimeOffRequestService, timeOffRecordType } from "../../src";
 import { STANDARD_TIME_OFF_TYPES } from "../../src/domain";
 import { mcpLeaveToolService } from "./mcpLeaveToolService";
+import { ADMIN } from "./securityContexts";
 import {
   bookTimeOffService,
   giveDefaultTermsStatutoryMinimum,

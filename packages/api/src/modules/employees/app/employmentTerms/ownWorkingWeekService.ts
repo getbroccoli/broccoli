@@ -70,7 +70,7 @@ export function createOwnWorkingWeekService({
   ) => changeOwnWeeks({ transact, today: today(), cancel }, ctx, input, apply);
   return {
     async setOwnWorkingWeek(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const week = {
         ...parseWeek(input),
         bankHolidayCalendar: parseBankHolidayCalendar(input.bankHolidayCalendar),
@@ -84,7 +84,7 @@ export function createOwnWorkingWeekService({
     },
 
     async useTermsWorkingWeek(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const changed = await change(ctx, input, (weeks, from) => ({
         weeks: withoutOwnStretches(weeks, from),
         before:
@@ -96,7 +96,7 @@ export function createOwnWorkingWeekService({
     },
 
     async cancelOwnWorkingWeekChange(ctx, input) {
-      ctx.require("MANAGE_WORKSPACE");
+      ctx.require("employees.MANAGE_TERMS");
       const changed = await change(
         ctx,
         input,

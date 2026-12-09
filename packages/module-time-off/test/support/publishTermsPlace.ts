@@ -3,7 +3,6 @@ import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
 import type { WeekdayMinutes } from "@broccoli/sdk/employees";
 
 import {
-  OWNER,
   seedOwnWeek,
   seedTermsWeek,
   workingPatternRepository,
@@ -14,6 +13,7 @@ import {
 
 import { timeOffPolicyRepository } from "../../src/db";
 import { allowanceSnapshot } from "./allowanceSnapshot";
+import { OWNER } from "./securityContexts";
 import { termsService } from "./termsService";
 import { giveTermsPolicies, readTermsPolicies, timeOffPolicyService } from "./timeOffService";
 

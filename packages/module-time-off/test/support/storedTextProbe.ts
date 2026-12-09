@@ -1,6 +1,7 @@
 import type { Orm } from "@broccoli/sdk/db";
-import { OWNER, type StoredTextProbe, type TestSeed } from "@broccoli/api/testing";
+import type { StoredTextProbe, TestSeed } from "@broccoli/api/testing";
 
+import { OWNER } from "./securityContexts";
 import { timeOffService } from "./timeOffService";
 
 /** Creates (`type.create`) or changes (`type.change`) a time off type's name through the public write, and reads it back. */

@@ -33,7 +33,7 @@ export async function readTermsTimeOff(
   ctx: SecurityContext,
   termsIds: readonly string[],
 ): Promise<Map<string, TimeOffWithPolicies[]>> {
-  ctx.require("MANAGE_WORKSPACE");
+  ctx.require("timeOff.MANAGE_SETTINGS");
   const repository = timeOffPolicyRepository(orm);
   const types = (await repository.findAllTypes()).sort(byTypeOrder);
   const versions = (await repository.findAll()).flatMap((policy) =>

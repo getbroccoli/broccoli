@@ -6,6 +6,7 @@ import type { Approvals } from "@broccoli/sdk/approvals";
 import type { Tasks } from "@broccoli/sdk/tasks";
 import type { Records, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { Decisions } from "@broccoli/sdk/ai";
+import type { ModulePermissions } from "@broccoli/sdk/security";
 
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
 import packageJson from "../package.json" with { type: "json" };
@@ -64,6 +65,17 @@ export type {
 export type { AllowanceCause, StandardLeavePolicyKey } from "./domain";
 
 const TIME_OFF = "timeOff";
+
+/** What time off declares about permissions: the operation its settings need. */
+export const timeOffPermissions: ModulePermissions = {
+  operations: [
+    {
+      key: `${TIME_OFF}.MANAGE_SETTINGS`,
+      label: "Time off settings",
+      description: "Change time off types, policies and a person's own time off rules.",
+    },
+  ],
+};
 
 /** What time off takes from Broccoli: the core's services, its hosts' handles and AI decisions for setup. */
 type TimeOffDependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger"> & {
@@ -170,15 +182,7 @@ export function timeOffManifest({
       await refuseBookings(tx, events);
     },
     recordTypes: { time_off: timeOffRecordType(dependencies.orm) },
-    permissions: {
-      operations: [
-        {
-          key: `${TIME_OFF}.MANAGE_SETTINGS`,
-          label: "Time off settings",
-          description: "Change time off types, policies and a person's own time off rules.",
-        },
-      ],
-    },
+    permissions: timeOffPermissions,
     events: {
       ...allowanceEventHandlers({ timeOff, ...dependencies }),
       // Logged once the decision commits, with identifiers only.

@@ -34,7 +34,7 @@ export async function listTimeOffTypes(
   { transact, today }: Dependencies,
   ctx: SecurityContext,
 ): Promise<TimeOffTypeList> {
-  ctx.require("MANAGE_WORKSPACE");
+  ctx.require("timeOff.MANAGE_SETTINGS");
   const year = calendarYearOf(today());
   const { types, policies, assignments, takenDays, peopleWithTimeOff } = await transact(
     async (tx) => {

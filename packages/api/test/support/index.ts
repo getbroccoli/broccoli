@@ -52,6 +52,7 @@ export { NO_SETUP_INVITES, type SetupChoices } from "../../src/core/instance";
 export { user } from "../../src/core/auth";
 export {
   ADMIN,
+  assembledContexts,
   emptyEmployeeDirectory,
   EMPLOYEE,
   OWNER,
@@ -59,6 +60,7 @@ export {
   SETUP_HOLDER,
   SYSTEM,
 } from "./testSecurityContext";
+export { type DeclaringModule, registerTestModule, registeredProfiles } from "./testProfiles";
 export { approveReviewedImport } from "./approveReviewedImport";
 export { createExternalAgentCode, exchangeExternalAgentCode } from "./createExternalAgentCode";
 export { createBrowser, type Browser } from "./browser";
