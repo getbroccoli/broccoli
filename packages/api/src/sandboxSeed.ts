@@ -19,15 +19,20 @@ type ReadRows = <Row extends object>(query: {
 const MIN_SEED_ROW_BYTES = 38;
 // The prepare child can use eight minutes of the ten-minute job.
 const SOURCE_READ_TIMEOUT_MS = 60_000;
+/** Keeps every insert's bind parameters well below Postgres's 65,535 limit. */
+const INSERT_BATCH_SIZE = 1000;
 
 /** The Time off part selected statically by release composition. */
-interface TimeOffSeedPart {
+export interface TimeOffSeedPart {
   read(tx: OrmTransaction, read: ReadRows): Promise<Record<string, unknown>>;
   prepareImport(
     input: unknown,
     termsIds: ReadonlySet<string>,
   ): (tx: Tx, insert: typeof insertRows) => Promise<void>;
 }
+
+/** Writes the seed's settings inside the caller's transaction. */
+export type SettingsImport = (tx: Tx) => Promise<void>;
 
 /** Reads one committed view of all of the release's allowed settings, then releases the pool connection. */
 export function createLiveSettingsExporter(orm: Orm, timeOff?: TimeOffSeedPart) {
@@ -61,7 +66,10 @@ export function createLiveSettingsExporter(orm: Orm, timeOff?: TimeOffSeedPart) 
 }
 
 /** Parses both registered parts before the destination is opened. */
-export function prepareSettingsImport(seed: PrepareSeed, timeOff?: TimeOffSeedPart) {
+export function prepareSettingsImport(
+  seed: PrepareSeed,
+  timeOff?: TimeOffSeedPart,
+): SettingsImport | undefined {
   if (seed.startingData === "DEMO_DATA") return undefined;
   try {
     if (
@@ -118,9 +126,7 @@ async function insertRows<Row>(
   rows: readonly Row[],
   insert: (batch: Row[]) => PromiseLike<unknown>,
 ) {
-  // Keep each statement below Postgres's bind parameter limit.
-  const batchSize = 1000;
-  for (let first = 0; first < rows.length; first += batchSize) {
-    await insert(rows.slice(first, first + batchSize));
+  for (let first = 0; first < rows.length; first += INSERT_BATCH_SIZE) {
+    await insert(rows.slice(first, first + INSERT_BATCH_SIZE));
   }
 }

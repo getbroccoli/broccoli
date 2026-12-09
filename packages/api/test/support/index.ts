@@ -297,8 +297,8 @@ export {
   liveWithRequestedRelease,
   RESTORE_FAILED_MIGRATION,
 } from "./releaseRestoreFixture";
-export { sandboxRows, sandboxRunState } from "./sandboxRows";
-export { sandboxStateSnapshot, storeExamplePackage } from "./examplePackage";
+export { sandboxRows, sandboxRunState, sandboxStateSnapshot } from "./sandboxRows";
+export { storeExamplePackage } from "./examplePackage";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";
 export type { SandboxLive } from "./sandboxes";

@@ -20,6 +20,7 @@ import {
   SandboxSettingsDocument,
   type SandboxSettingsQuery,
   type SandboxSlotReadout,
+  type StartingData,
 } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
@@ -28,7 +29,11 @@ import { lastUsedText, slotHost } from "./sandboxText";
 
 /** The longest name the server takes. */
 const NAME_MAX_LENGTH = 100;
-const STARTING_DATA = ["DEMO_DATA", "LIVE_SETTINGS_WITH_DEMO_PEOPLE"] as const;
+/** The starting-data choices a new sandbox offers, in the order they are shown. */
+const STARTING_DATA_CHOICES = [
+  "DEMO_DATA",
+  "LIVE_SETTINGS_WITH_DEMO_PEOPLE",
+] as const satisfies readonly StartingData[];
 
 type Props = {
   open: boolean;
@@ -51,7 +56,8 @@ export function NewSandboxDialog({
   onCreated,
 }: Props) {
   const [name, setName] = useState("");
-  const [startingData, setStartingData] = useState<(typeof STARTING_DATA)[number]>("DEMO_DATA");
+  const [startingData, setStartingData] =
+    useState<(typeof STARTING_DATA_CHOICES)[number]>("DEMO_DATA");
   const [packageIds, setPackageIds] = useState<ReadonlySet<string>>(new Set());
   const [createSandbox, creation] = usePayloadMutation(CreateSandboxDocument, {
     refetch: [SandboxSettingsDocument],
@@ -145,7 +151,7 @@ export function NewSandboxDialog({
                 {t("sandboxes.dialog.startingData")}
               </legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                {STARTING_DATA.map((mode) => (
+                {STARTING_DATA_CHOICES.map((mode) => (
                   <OptionCard
                     key={mode}
                     name="sandbox-starting-data"

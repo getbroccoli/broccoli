@@ -1,14 +1,14 @@
-import type { Orm } from "@broccoli/sdk/db";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   demoSandbox,
   expect,
   sandboxRunState as state,
+  sandboxStateSnapshot,
   sandboxTest as test,
   SYSTEM,
 } from "#test/support";
 import { createSandboxService } from "../app";
-import { sandboxes, sandboxRuns } from "../db";
+import { sandboxes } from "../db";
 
 const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE" as const;
 const settings = {
@@ -26,7 +26,7 @@ test.for(["free", "occupied"] as const)(
   async (slot, { live, orm }) => {
     const occupant = slot === "occupied" ? await live.start() : undefined;
     const service = createSandboxService({ ...live.dependencies, exportLiveSettings: undefined });
-    const before = await snapshot(orm);
+    const before = await sandboxStateSnapshot(orm);
     await expect(
       service.start(live.agent, {
         ...demoSandbox,
@@ -37,7 +37,7 @@ test.for(["free", "occupied"] as const)(
       code: "UNAVAILABLE",
       message: "Live settings are unavailable as starting data.",
     });
-    expect(await snapshot(orm)).toEqual(before);
+    expect(await sandboxStateSnapshot(orm)).toEqual(before);
   },
 );
 
@@ -55,12 +55,12 @@ test("without an exporter a prepared sandbox can restart but refuses reset", asy
   expect(marker).toBeInstanceOf(Date);
 
   const service = createSandboxService({ ...live.dependencies, exportLiveSettings: undefined });
-  const before = await snapshot(orm);
+  const before = await sandboxStateSnapshot(orm);
   await expect(service.reset(live.agent, first)).rejects.toMatchObject({
     code: "UNAVAILABLE",
     message: "Live settings are unavailable as starting data.",
   });
-  expect(await snapshot(orm)).toEqual(before);
+  expect(await sandboxStateSnapshot(orm)).toEqual(before);
   await service.stop(live.agent, first);
   const next = await service.startStored(live.agent, first);
   await service.prepareRun(SYSTEM, next.runId);
@@ -77,7 +77,7 @@ test.for(["startStored", "update"] as const)(
       await live.service.stop(live.agent, first);
       occupant = await live.start();
     }
-    const before = await snapshot(orm);
+    const before = await sandboxStateSnapshot(orm);
     const attempt =
       action === "update"
         ? service.update(live.agent, { sandboxId: first.sandboxId, packageIds: [] })
@@ -89,7 +89,7 @@ test.for(["startStored", "update"] as const)(
       code: "UNAVAILABLE",
       message: "Live settings are unavailable as starting data.",
     });
-    expect(await snapshot(orm)).toEqual(before);
+    expect(await sandboxStateSnapshot(orm)).toEqual(before);
   },
 );
 
@@ -248,11 +248,3 @@ test("a stored snapshot cannot be prepared as demo data", async ({ live, orm }) 
   expect(await state(orm, ids.runId)).toMatchObject({ state: "FAILED", preparedAt: null });
   expect(await live.control.claim(SYSTEM, "AGENT")).toBeNull();
 });
-
-async function snapshot(orm: Orm) {
-  return {
-    stored: await orm.select().from(sandboxes).orderBy(sandboxes.id),
-    runs: await orm.select().from(sandboxRuns).orderBy(sandboxRuns.id),
-    jobs: (await orm.execute(sql`select id, name, data from pgboss.job order by id`)).rows,
-  };
-}

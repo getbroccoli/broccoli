@@ -12,7 +12,7 @@ import { createModules, type ModuleSettings, type OptionalModule } from "./modul
 import { demoPeople, prepareDemoPeople } from "./modules/demo";
 import { createEmployeeSetupService } from "./modules/employees";
 import { demoStartWith } from "./modules/imports";
-import { prepareSettingsImport } from "./sandboxSeed";
+import { prepareSettingsImport, type SettingsImport, type TimeOffSeedPart } from "./sandboxSeed";
 
 /** Unused addresses: prepare reaches no service, and a sandbox deployment sends no mail and asks no AI. */
 const UNREACHED = "http://127.0.0.1:9";
@@ -25,7 +25,7 @@ interface PrepareSandboxInput {
   modules: readonly OptionalModule[];
   logger: Logger;
   seed?: PrepareSeed;
-  timeOffSeed?: Parameters<typeof prepareSettingsImport>[1];
+  timeOffSeed?: TimeOffSeedPart;
 }
 
 /**
@@ -81,9 +81,7 @@ export async function prepareSandbox(input: PrepareSandboxInput): Promise<void> 
   }
 }
 
-async function prepareSettingsDemo(
-  importSettings: NonNullable<ReturnType<typeof prepareSettingsImport>>,
-) {
+async function prepareSettingsDemo(importSettings: SettingsImport) {
   const fillPeople = await prepareDemoPeople();
   return demoStartWith(async (tx) => {
     await importSettings(tx);

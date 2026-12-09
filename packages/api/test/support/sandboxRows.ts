@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Orm } from "@broccoli/sdk/db";
 import { sandboxes, sandboxRuns } from "../../src/core/sandboxes";
 import pg from "pg";
@@ -31,4 +31,13 @@ export async function sandboxRunState(orm: Orm, runId: string) {
     .innerJoin(sandboxes, eq(sandboxes.id, sandboxRuns.sandboxId))
     .where(eq(sandboxRuns.id, runId));
   return row;
+}
+
+/** Every sandbox, run and queued job, for unchanged-state assertions. */
+export async function sandboxStateSnapshot(orm: Orm) {
+  return {
+    sandboxes: await orm.select().from(sandboxes).orderBy(sandboxes.id),
+    runs: await orm.select().from(sandboxRuns).orderBy(sandboxRuns.id),
+    jobs: (await orm.execute(sql`select id, name, data from pgboss.job order by id`)).rows,
+  };
 }
