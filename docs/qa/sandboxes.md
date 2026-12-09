@@ -172,11 +172,19 @@ Use the live MCP connection with write access and a ready agent run with demo da
 
 ## Owner release readback
 
-- [ ] With stock Compose defaults or an ordinary managed installation, the owner can still approve and review builds. Settings explains that release is unavailable. Use a separate authorised release-capable installation for the restart, response-loss, and retry cases below.
-- [ ] On an authorised release-capable local installation, select **Release** for the chosen approval and compare the build and changes with live. Select **Cancel** and check focus returns to **Release**. Reopen the dialog, select **Back up and release**, and check focus moves to the approved builds heading. On return, Settings shows the result for that exact approval.
+- [ ] With an ordinary managed installation, the owner can still approve and review builds. Settings explains that release is unavailable. Use a stock Compose installation, which opts live into releases, for the cases below.
+- [ ] On that installation, select **Release** for the chosen approval and compare the build and changes with live. Select **Cancel** and check focus returns to **Release**. Reopen the dialog, select **Back up and release**, and check focus moves to the approved builds heading. On return, Settings shows the result for that exact approval.
 - [ ] In another owner tab watching the pending attempt, confirm Settings reloads the app when the ready live build matches the approval. Opening Settings after completion shows the active release without another reload.
 - [ ] Release a build whose new migration passes in the sandbox but fails on live's data. Live restarts, puts itself back and serves the previous build with the same records. Settings names the module and its migration, says live was put back, and another restart neither restores again nor stops.
 - [ ] If the release response is lost, Settings checks the recorded attempt when live answers. After a backup-space refusal, the owner can retry once the installation is eligible. If live changed, start a fresh test on its new build and approve it. Refreshing or reconnecting alone does not submit a release.
+
+## Owner revert
+
+- [ ] After a release, make a few changes in live, then select **Revert** under the live build. The dialog names the release and the build live returns to, lists the recorded changes by record type and says that unlisted changes are lost too, that live restarts and is offline for a few minutes, and that Broccoli backs up live first. **Back up and revert** stays disabled until **I understand these changes will be lost** is ticked. Select **Cancel** and check focus returns to **Revert**.
+- [ ] Open **Revert** again, tick the acknowledgement and select **Back up and revert**. Settings shows that live is being reverted, live restarts, and Settings reloads when the previous build is ready. The changes made after the release are gone, live runs the previous build, and `/data/backups` holds the pre-release archive and a separate undo archive with its record.
+- [ ] With the same installation, select **Revert** again after the reload: a fresh preview now targets the build before the previous release, so two reverts walk back two edges.
+- [ ] Remove or corrupt the pre-release archive for a released build, then revert it: the release card says the backup taken before the release is unavailable, nothing was reverted, and live still runs the released build.
+- [ ] Make live’s backup folder read-only, then revert a released build: the release card says live couldn’t be backed up first, nothing was reverted, and live still runs the released build.
 
 ## End and clean up
 
