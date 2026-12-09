@@ -166,6 +166,7 @@ export function createCustomFields({
           registration.customFields
             ? withCustomFields(
                 registration,
+                orm,
                 {
                   known: () => definitions.known(recordType as RecordType),
                   active: () => definitions.served(recordType as RecordType),
@@ -233,14 +234,22 @@ export function createCustomFields({
   };
 }
 
-/** The GraphQL type each host's fields name in `on`, with its record type. */
+/** The names a declaration's `on` may give each host: its record type key, and its GraphQL type unless modules share it. */
 function hostsOf(recordTypes: RecordTypeRegistry): CustomFieldHosts {
-  return new Map(
-    Object.entries(recordTypes).flatMap(([recordType, registration]) =>
-      registration?.customFields ? [[registration.graphqlType, recordType as RecordType]] : [],
-    ),
+  return new Map<string, RecordType>(
+    Object.entries(recordTypes).flatMap(([recordType, registration]) => {
+      if (!registration?.customFields) return [];
+      const host = recordType as RecordType;
+      const key: [string, RecordType] = [recordType, host];
+      return registration.graphqlType === RECORD_ROW
+        ? [key]
+        : [key, [registration.graphqlType, host]];
+    }),
   );
 }
+
+/** The GraphQL type module records all share, which tells no two of them apart. */
+const RECORD_ROW = "RecordRow";
 
 /** Refuses a sensitive field on a record type with no permissions that could grant it, such as Task. */
 function refuseUngrantableSensitive(

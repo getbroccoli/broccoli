@@ -11,6 +11,7 @@ import type {
 import type { PermissionObject, SecurityContext } from "@broccoli/sdk/security";
 
 import {
+  moduleOfRecordType,
   parseRecordListArgs,
   permissionObjectOf,
   type RecordListInput,
@@ -187,7 +188,7 @@ function descriptionOf(
 ): Omit<RecordTypeDescription, "canCreate"> {
   return {
     recordType,
-    module: recordType.slice(0, recordType.lastIndexOf(".")),
+    module: moduleOfRecordType(recordType),
     label: port.label,
     labelPlural: port.labelPlural,
     titleField: port.title,

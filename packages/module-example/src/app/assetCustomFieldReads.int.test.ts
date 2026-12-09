@@ -117,6 +117,8 @@ test("never shows a sensitive module field on assets, even to a reader whose gra
   expect(page.edges[0]!.node.values).not.toHaveProperty([PURCHASE_PRICE.id]);
 });
 
+const FIELDS_INVALID = { field: "fields", code: "invalid" };
+
 test.for(
   ["acme.example.purchasePrice", "custom.warrantyEnd", "custom.unknown"].flatMap((name) => [
     {
@@ -147,8 +149,6 @@ test.for(
 const ASSET_TYPE = "acme.example.Asset";
 
 const FIELDS = ["name", "custom.warrantyEnd"];
-
-const FIELDS_INVALID = { field: "fields", code: "invalid" };
 
 const warrantyEnd = { recordType: ASSET_TYPE, type: "date", label: "Warranty end" } as const;
 
