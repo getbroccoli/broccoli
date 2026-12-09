@@ -97,9 +97,14 @@ function optionsAfterChange(
 ): CustomFieldOption[] {
   const removed = before.options.find(({ id }) => !sent.some((option) => option.id === id));
   if (removed) throw invalidInput([{ field: "options", code: "removed" }]);
+  const storedIds = before.options.map(({ id }) => id);
+  const sentIds = sent.flatMap(({ id }) => (id === undefined ? [] : [id]));
+  const idsAreInvalid =
+    sentIds.some((id) => !storedIds.includes(id)) || new Set(sentIds).size < sentIds.length;
+  if (idsAreInvalid) throw invalidInput([{ field: "options", code: "invalid" }]);
   const named = optionIds(
     sent.flatMap(({ id, label }) => (id === undefined ? [label] : [])),
-    before.options.map(({ id }) => id),
+    storedIds,
   );
   const kept = new Map(before.options.map((option) => [option.id, option]));
   let nextId = 0;
