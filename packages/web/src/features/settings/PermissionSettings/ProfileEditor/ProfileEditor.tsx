@@ -1,15 +1,5 @@
 import { useState } from "react";
-import {
-  Button,
-  Input,
-  Label,
-  Sheet,
-  SheetContent,
-  Tabs,
-  TabsList,
-  TabsPanel,
-  TabsTab,
-} from "@broccoli/web-sdk/ui";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@broccoli/web-sdk/ui";
 
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { DiscardChangesDialog } from "@/features/employees";
@@ -19,6 +9,7 @@ import { t } from "@/i18n";
 import type { PermissionProfile } from "../../cache";
 import { useUnsavedChanges } from "../../useUnsavedChanges";
 import { AllowedSections } from "../AllowedSections";
+import { BackToProfiles } from "../BackToProfiles";
 import { PROFILE_DESCRIPTION } from "../permissionProfileDescription";
 import { changedCount, codeTicksOfProfile, ticksOfProfile } from "../profileDraft";
 import type { Ticks } from "../profileGrid";
@@ -29,9 +20,7 @@ import { useRiskySave } from "../useRiskySave";
 import { WhoHasIt } from "../WhoHasIt";
 import { ObjectGrids, type ChangeTicks } from "./ObjectGrids";
 import { ProfileHeader } from "./ProfileHeader";
-
-/** Full screen on a phone, as the locations stack is. */
-export const PROFILE_SHEET = "max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0";
+import { ProfileNameFields } from "./ProfileNameFields";
 
 type ProfileTab = "permissions" | "who";
 
@@ -47,11 +36,13 @@ type Props = {
 };
 
 /**
- * A profile's Allowed operations and grants, and who holds it, in its stack: Permissions saves the
- * draft, Who has it gives and removes it. A new profile has no holders yet, so no Who has it tab.
+ * A profile's page: its Allowed operations and grants, and who holds it. Permissions saves the
+ * draft; Who has it gives and removes it. A new profile has no holders yet, so no Who has it tab.
  */
 export function ProfileEditor({ profile, objects, operations, onEdit, onClose }: Props) {
   const [tab, setTab] = useState<ProfileTab>("permissions");
+  // A stored profile names itself once Rename shows the inputs, and keeps them from then on.
+  const [renaming, setRenaming] = useState(false);
   const [edits, setEdits] = useState<{ label?: string; description?: string }>({});
   const [ticks, setTicks] = useState<Record<string, Ticks>>(() => ticksOfProfile(profile, objects));
   const operationDraft = useAllowedOperations(profile, operations, onEdit);
@@ -59,6 +50,7 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
   const codeTicks = builtIn && profile ? codeTicksOfProfile(profile, objects) : {};
   const label = edits.label ?? profile?.label ?? "";
   const description = edits.description ?? profile?.description ?? "";
+  const name = label.trim() || t("settings.permissions.new");
   const { stored, busy, failure, save } = useProfileSave({
     profile,
     objects,
@@ -72,7 +64,7 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
     (operationDraft.changes ? 1 : 0);
 
   const { blocker, finish } = useUnsavedChanges(changes, onClose);
-  // A save in flight keeps the stack open, so its refusal still shows.
+  // A save in flight keeps the page open, so its refusal still shows.
   const close = () => !busy && onClose();
   const changeTicks: ChangeTicks = (object, change) => {
     onEdit();
@@ -86,141 +78,134 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
     save,
     finish,
   });
+  const onPermissionsTab = tab === "permissions";
 
   return (
-    <Sheet open onOpenChange={(open) => !open && close()}>
-      <SheetContent aria-describedby={undefined} className={PROFILE_SHEET}>
-        <ProfileHeader
-          label={stored?.label ?? t("settings.permissions.new")}
-          builtIn={builtIn}
-          onClose={close}
-        />
+    <section aria-labelledby="permission-profile-title" className="flex flex-col gap-4">
+      <BackToProfiles />
 
-        <Tabs
-          value={tab}
-          // A save in flight keeps its tab open, so its refusal still shows.
-          onValueChange={(value: ProfileTab) => !busy && setTab(value)}
-          className="min-h-0 flex-1 gap-0"
-        >
-          <TabsList aria-label={t("settings.permissions.tabs")} className="px-6 pt-1">
-            <TabsTab value="permissions" className="pt-2">
-              {t("settings.permissions.tab.permissions")}
-            </TabsTab>
-            {stored && stored.key !== "EMPLOYEE" && (
-              <TabsTab value="who" className="pt-2">
-                {t("settings.permissions.tab.who")}
-              </TabsTab>
-            )}
-          </TabsList>
+      <ProfileHeader
+        label={name}
+        builtIn={builtIn}
+        description={description}
+        renamable={Boolean(stored) && !builtIn && onPermissionsTab}
+        onPermissionsTab={onPermissionsTab}
+        busy={busy}
+        onRename={() => setRenaming(true)}
+        onCancel={close}
+      />
 
-          <TabsPanel value="permissions" className="subtle-scrollbar flex-1 overflow-y-auto">
-            <form
-              id="profile-form"
-              onSubmit={(event) => void riskySave.submit(event)}
-              className="flex flex-col gap-7 px-6 py-6"
-            >
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="profile-name">{t("settings.permissions.name")}</Label>
-                <Input
-                  id="profile-name"
-                  value={label}
-                  autoFocus={!stored && !builtIn}
-                  readOnly={busy || builtIn}
-                  onChange={(event) => {
-                    onEdit();
-                    setEdits({ ...edits, label: event.target.value });
-                  }}
-                />
-              </div>
+      {failure && (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      )}
 
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="profile-description">
-                  {t("settings.permissions.descriptionField")}
-                </Label>
-                <Input
-                  id="profile-description"
-                  value={description}
-                  readOnly={busy || builtIn}
-                  aria-describedby="profile-description-hint"
-                  onChange={(event) => {
-                    onEdit();
-                    setEdits({ ...edits, description: event.target.value });
-                  }}
-                />
-                <p id="profile-description-hint" className="text-[13px] text-muted-foreground">
-                  {t("settings.permissions.descriptionHint")}
-                </p>
-              </div>
-
-              <ObjectGrids
-                objects={objects}
-                ticks={ticks}
-                codeTicks={codeTicks}
-                disabled={busy}
-                onChange={changeTicks}
-              />
-
-              <AllowedSections
-                profile={profile}
-                operations={operations}
-                allowed={operationDraft.allowed}
-                disabled={busy}
-                onToggle={operationDraft.toggle}
-                onReset={operationDraft.reset}
-              />
-
-              {stored && (
-                <RecordHistory
-                  recordType="PERMISSION_PROFILE"
-                  recordId={stored.key}
-                  description={PROFILE_DESCRIPTION}
-                />
-              )}
-            </form>
-          </TabsPanel>
-
+      <Tabs
+        value={tab}
+        // A save in flight keeps its tab open, so its refusal still shows.
+        onValueChange={(value: ProfileTab) => !busy && setTab(value)}
+        className="gap-4"
+      >
+        <TabsList aria-label={t("settings.permissions.tabs")}>
+          <TabsTab value="permissions" className="pt-2">
+            {t("settings.permissions.tab.permissions")}
+          </TabsTab>
           {stored && stored.key !== "EMPLOYEE" && (
-            <TabsPanel value="who" className="subtle-scrollbar flex-1 overflow-y-auto px-6 py-6">
-              <WhoHasIt profile={stored} />
-            </TabsPanel>
+            <TabsTab
+              value="who"
+              className="pt-2"
+              aria-label={t("settings.permissions.tab.whoCount", {
+                count: String(stored.peopleCount),
+              })}
+            >
+              {t("settings.permissions.tab.who")}{" "}
+              <span className="text-muted-foreground">{stored.peopleCount}</span>
+            </TabsTab>
           )}
-        </Tabs>
+        </TabsList>
 
-        {tab === "permissions" && (
-          <footer className="flex flex-wrap items-center gap-3 border-t border-border px-6 py-3 max-md:sticky max-md:bottom-0 max-md:bg-background">
-            {failure && (
-              <p role="alert" className="w-full text-sm text-destructive">
-                {failure}
-              </p>
+        <TabsPanel value="permissions" className="flex flex-col gap-6">
+          {profile?.key !== "EMPLOYEE" && (
+            <p className="max-w-[90ch] text-[13px] text-muted-foreground">
+              {t("settings.permissions.shownNote", {
+                name: label.trim() || t("settings.permissions.thisProfile"),
+              })}
+            </p>
+          )}
+
+          <form
+            id="profile-form"
+            onSubmit={(event) => void riskySave.submit(event)}
+            className="flex flex-col gap-7"
+          >
+            {(renaming || !profile) && (
+              <ProfileNameFields
+                label={label}
+                description={description}
+                readOnly={busy || builtIn}
+                autoFocus={!stored && !builtIn}
+                onLabelChange={(value) => {
+                  onEdit();
+                  setEdits({ ...edits, label: value });
+                }}
+                onDescriptionChange={(value) => {
+                  onEdit();
+                  setEdits({ ...edits, description: value });
+                }}
+              />
             )}
-            <div className="ml-auto flex gap-3">
-              <Button type="button" variant="outline" disabled={busy} onClick={close}>
-                {t("settings.permissions.cancel")}
-              </Button>
-              <Button type="submit" form="profile-form" disabled={busy}>
-                {t("settings.permissions.save")}
-              </Button>
-            </div>
-          </footer>
+
+            <ObjectGrids
+              objects={objects}
+              ticks={ticks}
+              codeTicks={codeTicks}
+              disabled={busy}
+              onChange={changeTicks}
+            />
+
+            <AllowedSections
+              profile={profile}
+              operations={operations}
+              allowed={operationDraft.allowed}
+              disabled={busy}
+              onToggle={operationDraft.toggle}
+              onReset={operationDraft.reset}
+            />
+
+            {stored && (
+              <RecordHistory
+                recordType="PERMISSION_PROFILE"
+                recordId={stored.key}
+                description={PROFILE_DESCRIPTION}
+              />
+            )}
+          </form>
+        </TabsPanel>
+
+        {stored && stored.key !== "EMPLOYEE" && (
+          <TabsPanel value="who">
+            <WhoHasIt profile={stored} />
+          </TabsPanel>
         )}
+      </Tabs>
 
-        <DiscardChangesDialog
-          open={blocker.status === "blocked"}
-          count={changes}
-          name={stored?.label ?? t("settings.permissions.new")}
-          onDiscard={() => blocker.proceed?.()}
-          onKeepEditing={() => blocker.reset?.()}
-        />
+      <DiscardChangesDialog
+        open={blocker.status === "blocked"}
+        count={changes}
+        name={name}
+        onDiscard={() => blocker.proceed?.()}
+        onKeepEditing={() => blocker.reset?.()}
+      />
 
-        <RiskyChangeDialog
-          open={riskySave.lines !== null}
-          title={t("settings.permissions.risk.title")}
-          lines={riskySave.lines ?? []}
-          confirmLabel={t("settings.permissions.risk.save")}
-          onConfirm={riskySave.confirm}
-          onCancel={riskySave.cancel}
-        />
-      </SheetContent>
-    </Sheet>
+      <RiskyChangeDialog
+        open={riskySave.lines !== null}
+        title={t("settings.permissions.risk.title")}
+        lines={riskySave.lines ?? []}
+        confirmLabel={t("settings.permissions.risk.save")}
+        onConfirm={riskySave.confirm}
+        onCancel={riskySave.cancel}
+      />
+    </section>
   );
 }
