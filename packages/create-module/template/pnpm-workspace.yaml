@@ -1,0 +1,3 @@
+# The Tailwind CLI builds once and needs no file watcher, so its native build is skipped.
+allowBuilds:
+  "@parcel/watcher": false

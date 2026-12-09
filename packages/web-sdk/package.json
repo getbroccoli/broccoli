@@ -1,7 +1,15 @@
 {
   "name": "@getbroccoli/web-sdk",
   "version": "0.1.7",
-  "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getbroccoli/broccoli.git",
+    "directory": "packages/web-sdk"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "description": "The contract Broccoli modules build their screens on: shared UI, helpers and the parts each extension point accepts.",
   "sideEffects": [
@@ -94,7 +102,9 @@
   },
   "files": [
     "dist",
-    "src"
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx"
   ],
   "scripts": {
     "build": "tsdown",
