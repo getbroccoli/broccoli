@@ -5,21 +5,24 @@ import type { Employee, Employees } from "@broccoli/sdk/employees";
 import type { FieldChange, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
 import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
-import { createRecordHistoryReaderService, createRecordHistoryService } from "../../records";
+import { createRecordHistoryReaderService } from "../../records";
 import type { GrantableField } from "../../security";
-import { customFieldDefinitionRepository } from "../db";
+import {
+  createCustomFieldDefinitions,
+  type CustomFieldDefinitions,
+} from "./customFieldDefinitions";
+import {
+  createCustomFieldSettingsService,
+  type CustomFieldSettingsService,
+} from "./customFieldSettingsService";
 import { createCustomFieldVisibility } from "./customFieldVisibility";
 import { withCustomFields } from "./withCustomFields";
-import { offeredByDeclared } from "./withProcessFields";
 import {
   type CustomField,
   type CustomFieldHosts,
-  checkDefinitionChanges,
-  checkFieldsInUse,
   changesOf,
   type DeclaringModule,
   type ProcessFieldUses,
-  historyField,
   missingPeople,
   parseDeclarations,
   parseSent,
@@ -40,6 +43,10 @@ export interface CustomFields {
    * `CustomFieldDefinitionsRefused`, storing nothing and serving none.
    */
   load: (signal?: AbortSignal) => Promise<void>;
+  /** The stored definitions, which the start and Settings change one at a time. */
+  definitions: CustomFieldDefinitions;
+  /** The fields admins add in Settings, which change the definitions this instance serves. */
+  settings: CustomFieldSettingsService;
   /** The ids of the record type's active sensitive fields, which "*" in a grant never reaches. */
   sensitiveFieldIds: (recordType: RecordType) => string[];
   /** The record type's active fields in position order, labels included, for the permission catalog. */
@@ -127,14 +134,14 @@ export function createCustomFields({
   const declared = parseDeclarations(modules, hostsOf(recordTypes));
   refuseUngrantableSensitive(declared, recordTypes);
   const records = createRecordHistoryReaderService(orm, recordTypes);
-  // Served only once a load succeeded, so a refused start exposes none.
-  let active: readonly CustomField[] = [];
-  // Every field the instance stores, absent modules' and inactive ones too, for history; null
-  // until a load succeeds.
-  let known: readonly CustomField[] | null = null;
-  const on = (fields: readonly CustomField[], recordType: RecordType) =>
-    fields.filter((field) => field.recordType === recordType);
-  const activeOn = (recordType: RecordType) => on(active, recordType);
+  const definitions = createCustomFieldDefinitions({
+    declared,
+    moduleIds: modules.map(({ id }) => id),
+    recordTypes,
+    processes,
+    transact,
+  });
+  const settings = createCustomFieldSettingsService({ definitions, logger });
   const readReadable = async (
     ctx: SecurityContext,
     recordType: RecordType,
@@ -149,36 +156,8 @@ export function createCustomFields({
   };
   return {
     load: async (signal) => {
-      signal?.throwIfAborted();
-      const stored = await transact(async (tx) => {
-        const definitions = customFieldDefinitionRepository(tx);
-        await definitions.lock();
-        signal?.throwIfAborted();
-        const before = await definitions.findAll();
-        // First, so a field a process uses is not refused with advice to make it inactive.
-        checkFieldsInUse({
-          declared,
-          stored: before,
-          offered: offeredByDeclared(recordTypes, declared),
-          uses: await processes.fieldsInUse(tx),
-        });
-        checkDefinitionChanges({
-          declared,
-          stored: before,
-          moduleIds: modules.map(({ id }) => id),
-          fieldsWithValues: await sensitiveFieldsWithValues(tx, recordTypes, before, declared),
-        });
-        signal?.throwIfAborted();
-        await definitions.save(declared);
-        signal?.throwIfAborted();
-        return before;
-      });
-      known = [
-        ...stored.filter(({ id }) => !declared.some((field) => field.id === id)),
-        ...declared,
-      ];
-      active = declared.filter((field) => field.active);
-      logger.info({ fieldIds: active.map(({ id }) => id) }, "Loaded custom fields");
+      const served = await definitions.load(signal);
+      logger.info({ fieldIds: served.map(({ id }) => id) }, "Loaded custom fields");
     },
     addTo: (registry) =>
       Object.fromEntries(
@@ -188,8 +167,8 @@ export function createCustomFields({
             ? withCustomFields(
                 registration,
                 {
-                  known: () => known && on(known, recordType as RecordType),
-                  active: () => activeOn(recordType as RecordType),
+                  known: () => definitions.known(recordType as RecordType),
+                  active: () => definitions.served(recordType as RecordType),
                 },
                 employees,
               )
@@ -197,8 +176,8 @@ export function createCustomFields({
         ]),
       ),
     sensitiveFieldIds: (recordType) =>
-      idsOf(activeOn(recordType).filter((field) => field.sensitive)),
-    activeFields: (recordType) => activeOn(recordType),
+      idsOf(definitions.served(recordType).filter((field) => field.sensitive)),
+    activeFields: (recordType) => definitions.served(recordType),
     grantableFields: () =>
       declared.map(({ id, module, recordType, sensitive }) => {
         const registration = recordTypes[recordType];
@@ -207,9 +186,14 @@ export function createCustomFields({
         return { id, module, object, sensitive };
       }),
     readableCustomFields: (ctx, recordType, subjects) =>
-      visibility.readableAcross(ctx, recordTypes[recordType], activeOn(recordType), subjects),
+      visibility.readableAcross(
+        ctx,
+        recordTypes[recordType],
+        definitions.served(recordType),
+        subjects,
+      ),
     readValues: async (ctx, recordType, ids) => {
-      const fields = activeOn(recordType);
+      const fields = definitions.served(recordType);
       if (fields.length === 0) return new Map(ids.map((id) => [id, []]));
       const registration = recordTypes[recordType]!;
       const stored = await readReadable(ctx, recordType, ids);
@@ -230,7 +214,7 @@ export function createCustomFields({
       );
     },
     change: async (_ctx, tx, { recordType, current, sent }) => {
-      const fields = new Map(activeOn(recordType).map((field) => [field.id, field]));
+      const fields = new Map(definitions.served(recordType).map((field) => [field.id, field]));
       const parsed = parseSent(fields, sent);
       const people = await peopleNamed(
         employees.trusted(tx),
@@ -244,6 +228,8 @@ export function createCustomFields({
       const changes = changesOf(fields, parsed.values, current, values, people);
       return { values, changes, reasonGuard: unchangedSensitive(fields, parsed.values, changes) };
     },
+    definitions,
+    settings,
   };
 }
 
@@ -271,26 +257,6 @@ function refuseUngrantableSensitive(
       `is sensitive on ${field.on}, which grants no permissions`,
     );
   }
-}
-
-/** The stored sensitive fields declared ordinary now whose values some record or its history holds. */
-async function sensitiveFieldsWithValues(
-  tx: Tx,
-  recordTypes: RecordTypeRegistry,
-  stored: readonly CustomField[],
-  declared: readonly CustomField[],
-): Promise<Set<string>> {
-  const held = new Set<string>();
-  for (const field of stored) {
-    const column = recordTypes[field.recordType]?.customFields?.column;
-    const madeOrdinary = declared.some(({ id, sensitive }) => id === field.id && !sensitive);
-    if (!field.sensitive || !madeOrdinary || !column) continue;
-    const holds =
-      (await customFieldDefinitionRepository(tx).holdsValues(column, field.id)) ||
-      (await createRecordHistoryService().holdsValue(tx, field.recordType, historyField(field.id)));
-    if (holds) held.add(field.id);
-  }
-  return held;
 }
 
 const visibility = createCustomFieldVisibility();

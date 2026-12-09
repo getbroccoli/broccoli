@@ -1,0 +1,273 @@
+import type { Transact, Tx } from "@broccoli/sdk/db";
+import type { FieldDescription, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
+
+import { createRecordHistoryService } from "../../records";
+import { customFieldDefinitionRepository } from "../db";
+import {
+  byPosition,
+  type CustomField,
+  checkDefinitionChanges,
+  checkFieldsInUse,
+  historyField,
+  type ProcessFieldUses,
+  SETTINGS_MODULE,
+} from "../domain";
+import { offeredBy } from "./withProcessFields";
+
+/** A record type that takes custom fields, as Settings lists it. */
+export interface CustomFieldRecord {
+  /** The record type's key, such as `employee`. */
+  recordType: RecordType;
+  /** What the record type is called, such as People. */
+  label: string;
+  /** The module that owns the record type: `broccoli` for People and Tasks. */
+  module: string;
+  /** Whether its records show in a list a field may add a column to. */
+  hasList: boolean;
+  /** Its own fields, before any module or Settings field. */
+  builtInFields: readonly FieldDescription[];
+  /** Its module and Settings fields, inactive ones too, in position order. */
+  fields: readonly CustomField[];
+}
+
+/** What one change to the stored definitions decided: the fields to store and serve, and what the caller gets back. */
+export interface DefinitionChange<Result> {
+  /** Every field the instance stores after the change, the ones it keeps included. */
+  next: readonly CustomField[];
+  result: Result;
+}
+
+/** One change to the stored definitions, decided inside the transaction that stores it. */
+export interface DefinitionDraft {
+  /** Every stored field, absent modules' and inactive ones too. */
+  stored: readonly CustomField[];
+  /** The record types as Settings reads them now, before the change. */
+  records: readonly CustomFieldRecord[];
+  /** Whether a record or its history holds a value of the field. */
+  holdsValue: (field: CustomField) => Promise<boolean>;
+  /** The keys of the processes that still read the field. */
+  processesUsing: (field: CustomField) => Promise<string[]>;
+}
+
+/**
+ * The custom field definitions of one build: the fields its modules declare and the fields admins
+ * add in Settings, stored and served by one instance, which only the start and Settings change.
+ */
+export interface CustomFieldDefinitions {
+  /**
+   * Compares this build's declarations with the stored definitions in one transaction and stores
+   * them, then serves the state it stored; refuses a change that would lose data with
+   * `CustomFieldDefinitionsRefused`, storing nothing and serving none. Returns the fields it serves.
+   */
+  load: (signal?: AbortSignal) => Promise<readonly CustomField[]>;
+  /**
+   * Runs one change to the stored definitions in one transaction under the definitions lock: the
+   * change decides the fields to store, which are then checked the way the start checks them,
+   * stored, and served once the transaction commits. A refused change stores and serves nothing;
+   * `ctx` and the change's own rules belong to the caller.
+   */
+  change: <Result>(
+    change: (
+      draft: DefinitionDraft,
+    ) => DefinitionChange<Result> | Promise<DefinitionChange<Result>>,
+  ) => Promise<Result>;
+  /** The record type's active fields, in position order. */
+  served: (recordType: RecordType) => readonly CustomField[];
+  /** Every field the instance stores for the record type, absent modules' and inactive ones too; null until a load succeeds. */
+  known: (recordType: RecordType) => readonly CustomField[] | null;
+  /** Every record type that takes custom fields, with its module and Settings fields, inactive ones too. */
+  records: () => Promise<CustomFieldRecord[]>;
+}
+
+/** What storing a change needs of the build it belongs to. */
+interface DefinitionDependencies {
+  /** The fields this build's modules declare. */
+  declared: readonly CustomField[];
+  /** Every module of the build, with fields or not. */
+  moduleIds: readonly string[];
+  recordTypes: RecordTypeRegistry;
+  /** The record fields processes still read, which must stay active. */
+  processes: { fieldsInUse(tx: Tx): Promise<ProcessFieldUses[]> };
+  transact: Transact;
+}
+
+export function createCustomFieldDefinitions(
+  dependencies: DefinitionDependencies,
+): CustomFieldDefinitions {
+  const { declared, recordTypes, transact } = dependencies;
+  const isServed = servedBy(declared);
+  // Served only once a load succeeded, so a refused start exposes none.
+  let served: readonly CustomField[] = [];
+  // Every field the instance stores, absent modules' and inactive ones too; null until a load succeeds.
+  let known: readonly CustomField[] | null = null;
+  const apply = async <Result>(
+    change: (
+      draft: DefinitionDraft,
+    ) => DefinitionChange<Result> | Promise<DefinitionChange<Result>>,
+    signal?: AbortSignal,
+  ): Promise<Result> => {
+    const decided = await transact((tx) => storeChange(dependencies, tx, change, signal));
+    known = decided.next;
+    served = decided.next.filter((field) => isServed(field) && field.active).toSorted(byPosition);
+    return decided.result;
+  };
+  return {
+    load: async (signal) => {
+      await apply(
+        ({ stored }) => ({ next: withDeclared(stored, declared), result: undefined }),
+        signal,
+      );
+      return served;
+    },
+    change: (change) => apply(change),
+    served: (recordType) => served.filter((field) => field.recordType === recordType),
+    known: (recordType) => known?.filter((field) => field.recordType === recordType) ?? null,
+    records: () => Promise.resolve(recordsOf(known ?? [], recordTypes, isServed)),
+  };
+}
+
+/** One change to the definitions, checked and stored in its own transaction. */
+async function storeChange<Result>(
+  dependencies: DefinitionDependencies,
+  tx: Tx,
+  change: (draft: DefinitionDraft) => DefinitionChange<Result> | Promise<DefinitionChange<Result>>,
+  signal?: AbortSignal,
+): Promise<DefinitionChange<Result>> {
+  const definitions = customFieldDefinitionRepository(tx);
+  await definitions.lock();
+  signal?.throwIfAborted();
+  const stored = await definitions.findAll();
+  const decided = await change(draftOf(dependencies, tx, stored));
+  signal?.throwIfAborted();
+  await refuseLosses(dependencies, tx, stored, decided.next);
+  for (const field of stored) {
+    if (!decided.next.some(({ id }) => id === field.id)) await definitions.delete(field.id);
+  }
+  await definitions.save(decided.next);
+  signal?.throwIfAborted();
+  return decided;
+}
+
+/** Refuses what storing this state would lose: the fields processes use first, so no advice to make one inactive covers it. */
+async function refuseLosses(
+  { declared, moduleIds, recordTypes, processes }: DefinitionDependencies,
+  tx: Tx,
+  stored: readonly CustomField[],
+  next: readonly CustomField[],
+): Promise<void> {
+  const after = next.filter(servedBy(declared));
+  checkFieldsInUse({
+    declared: after,
+    stored,
+    offered: offeredBy(recordTypes, after),
+    uses: await processes.fieldsInUse(tx),
+  });
+  checkDefinitionChanges({
+    declared: after,
+    stored,
+    moduleIds,
+    fieldsWithValues: await sensitiveFieldsWithValues(tx, recordTypes, stored, after),
+  });
+}
+
+/** What a change reads of the stored state inside its transaction. */
+function draftOf(
+  { declared, recordTypes, processes }: DefinitionDependencies,
+  tx: Tx,
+  stored: readonly CustomField[],
+): DefinitionDraft {
+  return {
+    stored,
+    records: recordsOf(stored, recordTypes, servedBy(declared)),
+    holdsValue: (field) => holdsValue(tx, recordTypes, field),
+    processesUsing: (field) => processesUsing(tx, processes, field),
+  };
+}
+
+/** The stored state with this build's declarations: absent modules' fields and Settings fields kept. */
+function withDeclared(
+  stored: readonly CustomField[],
+  declared: readonly CustomField[],
+): CustomField[] {
+  return [...stored.filter(({ id }) => !declared.some((field) => field.id === id)), ...declared];
+}
+
+/** Which fields the instance serves: the ones this build declares and the fields Settings adds; a row it no longer declares stays known. */
+function servedBy(declared: readonly CustomField[]): (field: CustomField) => boolean {
+  const declaredIds = new Set(declared.map(({ id }) => id));
+  return (field) => field.module === SETTINGS_MODULE || declaredIds.has(field.id);
+}
+
+/** Every record type that takes custom fields with the fields stored for it, inactive ones too, in position order. */
+function recordsOf(
+  fields: readonly CustomField[],
+  recordTypes: RecordTypeRegistry,
+  isServed: (field: CustomField) => boolean,
+): CustomFieldRecord[] {
+  return Object.entries(recordTypes).flatMap(([recordType, registration]) => {
+    const port = registration?.customFields;
+    if (!port) return [];
+    return [
+      {
+        recordType: recordType as RecordType,
+        label: port.label,
+        module: BROCCOLI_MODULE,
+        hasList: HAS_LIST,
+        builtInFields: port.builtInFields,
+        fields: fields
+          .filter((field) => field.recordType === recordType && isServed(field))
+          .toSorted(byPosition),
+      },
+    ];
+  });
+}
+
+/** Whether a record or its history holds a value of the field. */
+async function holdsValue(
+  tx: Tx,
+  recordTypes: RecordTypeRegistry,
+  field: CustomField,
+): Promise<boolean> {
+  const column = recordTypes[field.recordType]?.customFields?.column;
+  if (!column) return false;
+  return (
+    (await customFieldDefinitionRepository(tx).holdsValues(column, field.id)) ||
+    (await createRecordHistoryService().holdsValue(tx, field.recordType, historyField(field.id)))
+  );
+}
+
+/** The keys of the processes that still read the field. */
+async function processesUsing(
+  tx: Tx,
+  processes: { fieldsInUse(tx: Tx): Promise<ProcessFieldUses[]> },
+  field: CustomField,
+): Promise<string[]> {
+  const uses = await processes.fieldsInUse(tx);
+  return uses
+    .filter(({ dateFields, employeeFields }) =>
+      [...dateFields, ...employeeFields].includes(field.id),
+    )
+    .map(({ processKey }) => processKey);
+}
+
+/** The stored sensitive fields this state declares ordinary whose values some record or its history holds. */
+async function sensitiveFieldsWithValues(
+  tx: Tx,
+  recordTypes: RecordTypeRegistry,
+  stored: readonly CustomField[],
+  next: readonly CustomField[],
+): Promise<Set<string>> {
+  const held = new Set<string>();
+  for (const field of stored) {
+    const madeOrdinary = next.some(({ id, sensitive }) => id === field.id && !sensitive);
+    if (!field.sensitive || !madeOrdinary) continue;
+    if (await holdsValue(tx, recordTypes, field)) held.add(field.id);
+  }
+  return held;
+}
+
+/** The module that owns the record types core registers: People and Tasks come with Broccoli. */
+const BROCCOLI_MODULE = "broccoli";
+
+/** People and Tasks each show their records in a list; a record type without one says so when a module registers it. */
+const HAS_LIST = true;

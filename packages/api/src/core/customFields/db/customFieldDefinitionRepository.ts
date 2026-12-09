@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { ormOf, type Tx } from "@broccoli/sdk/db";
 import type { RecordType } from "@broccoli/sdk/records";
@@ -15,6 +15,8 @@ export interface CustomFieldDefinitionRepository {
   save(fields: readonly CustomField[]): Promise<void>;
   /** Whether a record of the column's table holds a value of the field. */
   holdsValues(column: AnyPgColumn, fieldId: string): Promise<boolean>;
+  /** Removes the field's definition, and nothing when no row has it. */
+  delete(fieldId: string): Promise<void>;
 }
 
 export function customFieldDefinitionRepository(tx: Tx): CustomFieldDefinitionRepository {
@@ -59,6 +61,9 @@ export function customFieldDefinitionRepository(tx: Tx): CustomFieldDefinitionRe
         sql`select exists (select 1 from ${column.table} where ${column} ? ${fieldId}) as held`,
       );
       return result.rows[0]!.held;
+    },
+    delete: async (fieldId) => {
+      await orm().delete(customFieldDefinitions).where(eq(customFieldDefinitions.fieldId, fieldId));
     },
   };
 }

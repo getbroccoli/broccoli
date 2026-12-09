@@ -17,6 +17,9 @@ export interface DeclaringModule {
   fields?: readonly CustomFieldDeclaration[];
 }
 
+/** The module whose fields admins add in Settings, which no module may take the id of. */
+export const SETTINGS_MODULE = "custom";
+
 /** The record types that accept custom fields, by the GraphQL type a declaration's `on` names; `on` may also name the record type key. */
 export type CustomFieldHosts = ReadonlyMap<string, RecordType>;
 

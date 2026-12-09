@@ -6,11 +6,19 @@ import type { CustomFields } from "./app";
 import { createResolvers } from "./graphql";
 
 // Public values.
-export { createCustomFields } from "./app";
+export { createCustomFieldSettingsService, createCustomFields } from "./app";
 export { CustomFieldDefinitionsRefused, parseFilters, parseOrderField } from "./domain";
 
 // Public types.
-export type { CustomFieldReading, CustomFields, CustomFieldValueInput } from "./app";
+export type {
+  CustomFieldCreateInput,
+  CustomFieldReading,
+  CustomFieldRecord,
+  CustomFieldSettingsService,
+  CustomFields,
+  CustomFieldUpdateInput,
+  CustomFieldValueInput,
+} from "./app";
 export type { CustomField, CustomFieldCondition, CustomFieldFilterInput } from "./domain";
 
 /** The custom field types in the API; the record types that hold fields add `fields` themselves. */
