@@ -13,6 +13,7 @@ import {
   type CheckedActionStep,
   type PlannedChange,
   type RegisteredActions,
+  referencesIn,
   resolvedParam,
   selectedRecordTypeOf,
   type StepValues,
@@ -151,9 +152,11 @@ async function checkSelections(
       selected.set(recordType, (selected.get(recordType) ?? new Set()).add(id));
   };
   for (const param of change.actions.flatMap(({ step }) => Object.values(step.action.params))) {
-    const recordType = selectedRecordTypeOf(param, change.steps);
-    // A selection is a `$step` reference, which never reads the subject.
-    if (recordType) select(recordType, resolvedParam(param, change.latestValues, ""));
+    for (const reference of referencesIn(param)) {
+      const recordType = selectedRecordTypeOf(reference, change.steps);
+      // A selection is a `$step` reference, which never reads the subject.
+      if (recordType) select(recordType, resolvedParam(reference, change.latestValues, ""));
+    }
   }
   for (const { stepKey, values } of change.visits) {
     const step = change.steps.get(stepKey);

@@ -1,7 +1,12 @@
 import { ApplicationError, invalidInput } from "@broccoli/sdk";
 import type { CustomFieldValues } from "@broccoli/sdk/customFields";
 import { eq, ormOf, type Tx } from "@broccoli/sdk/db";
-import type { RecordCustomFields, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type {
+  HistoryCause,
+  RecordCustomFields,
+  RecordType,
+  RecordTypeRegistry,
+} from "@broccoli/sdk/records";
 import type { SecurityContext } from "@broccoli/sdk/security";
 import { type AnyPgColumn, getTableConfig } from "drizzle-orm/pg-core";
 
@@ -16,7 +21,8 @@ export interface RecordFieldWriteService {
    * update grant must reach the record and, through `requireWrite`, each field. Refuses with
    * FORBIDDEN a type without checked records or a caller its grants refuse, with NOT_FOUND an id
    * that names no record the caller may read, and with INVALID_INPUT a field the type does not
-   * serve and a value its kind refuses, storing nothing; appends the history line of each change.
+   * serve and a value its kind refuses, storing nothing; appends the history line of each change,
+   * with the cause given or a direct edit's.
    */
   setFields: (
     ctx: SecurityContext,
@@ -24,6 +30,7 @@ export interface RecordFieldWriteService {
     recordType: RecordType,
     recordId: string,
     values: Readonly<Record<string, unknown>>,
+    cause?: HistoryCause,
   ) => Promise<void>;
 }
 
@@ -39,7 +46,7 @@ export function createRecordFieldWriteService({
 }): RecordFieldWriteService {
   const history = createRecordHistoryService();
   return {
-    async setFields(ctx, tx, recordType, recordId, values) {
+    async setFields(ctx, tx, recordType, recordId, values, cause) {
       const registration = recordTypes[recordType];
       if (!registration?.customFields || !("permissions" in registration) || !registration.port) {
         throw new ApplicationError("FORBIDDEN", "You cannot change these records.");
@@ -63,7 +70,7 @@ export function createRecordFieldWriteService({
       await history.append(ctx, tx, {
         recordType,
         operation: "UPDATED",
-        cause: { kind: "EDITED_DIRECTLY" },
+        cause: cause ?? { kind: "EDITED_DIRECTLY" },
         records: [{ recordId: id, changes: changed.changes }],
       });
     },

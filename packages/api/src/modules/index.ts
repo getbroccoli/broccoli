@@ -22,7 +22,12 @@ import {
 } from "../core/notifications";
 import { appPagesModule } from "../core/appPages";
 import { perRequest } from "../core/graphql";
-import { checkRecordPorts, createRecordsHandle, recordsManifest } from "../core/records";
+import {
+  checkRecordPorts,
+  createRecordsHandle,
+  recordProcessActions,
+  recordsManifest,
+} from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
@@ -163,6 +168,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // The actions process steps may run, registered by the modules that own them.
   const actions = collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
     notifications.actions,
+    recordProcessActions({ setFields, recordTypes: recordTypesWithFields }),
     ...optionalModules.flatMap((module) => (module.processActions ? [module.processActions] : [])),
   ]);
   // The events that may start a process, registered by the modules that publish them.
