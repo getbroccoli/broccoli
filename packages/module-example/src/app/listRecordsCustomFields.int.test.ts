@@ -86,6 +86,39 @@ test("pages in exact order by a number custom field past 2^53", async ({ orm }) 
   expect(titles).toEqual(["B", "A"]);
 });
 
+test("refuses sorting by a custom field when the source has no custom column", async ({ orm }) => {
+  const source = { ...(await customSource(orm)), customFields: undefined };
+
+  // listRecords checks the order before it returns its promise: a refusal there is thrown, not rejected.
+  await expect(async () =>
+    listRecords(
+      SYSTEM,
+      { order: { field: "custom.warrantyEnd", direction: "ASC" }, customFields },
+      source,
+    ),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "order.custom.warrantyEnd", code: "not_sortable" }],
+  });
+});
+
+test("refuses filtering by a custom field when the source has no custom column", async ({
+  orm,
+}) => {
+  const source = { ...(await customSource(orm)), customFields: undefined };
+
+  await expect(async () =>
+    listRecords(
+      SYSTEM,
+      { filter: [{ field: "custom.warrantyEnd", isEmpty: true }], customFields },
+      source,
+    ),
+  ).rejects.toMatchObject({
+    code: "INVALID_INPUT",
+    fieldErrors: [{ field: "filter.custom.warrantyEnd", code: "not_filterable" }],
+  });
+});
+
 const fields: FieldDescription[] = [{ name: "name", label: "Name", kind: "text" }];
 
 const customFields: FieldDescription[] = [
