@@ -12,6 +12,7 @@ import { mcpAgentsEn } from "./en/mcpAgents";
 import { navEn } from "./en/nav";
 import { notFoundEn } from "./en/notFound";
 import { peopleEn } from "./en/people";
+import { permissionCheckEn } from "./en/permissionCheck";
 import { processesEn } from "./en/processes";
 import { publicProcessesEn } from "./en/publicProcesses";
 import { recordsEn } from "./en/records";
@@ -50,6 +51,7 @@ export const en = {
   ...appPagesEn,
   ...publicProcessesEn,
   ...settingsEn,
+  ...permissionCheckEn,
   ...termsEn,
   ...todayEn,
 } as const;

@@ -20,6 +20,7 @@ import {
   createEmployeeWorkingPatternService,
   createLocationService,
   createOwnWorkingWeekService,
+  createPermissionCheckService,
   createTermsPublishService,
   createTermsService,
   createWorkingPatternService,
@@ -49,6 +50,7 @@ export {
   createEmployeeWorkingPatternService,
   createLocationService,
   createOwnWorkingWeekService,
+  createPermissionCheckService,
   createTermsPublishService,
   createTermsService,
   EMPLOYEE_TRIGGERING_EVENTS,
@@ -79,6 +81,9 @@ export type {
   EmployeeWorkingPatternService,
   LocationService,
   OwnWorkingWeekService,
+  PermissionCheck,
+  PermissionCheckInput,
+  PermissionCheckService,
   TermsOverview,
 } from "./app";
 export type { EmployeeOrder, EmployeeOrderField, NewEmployee, NewEmployeeInput } from "./domain";
@@ -128,6 +133,13 @@ export function employeesModule({
     directory: employeeDirectory(dependencies.orm),
     profiles,
   });
+  const permissionCheck = createPermissionCheckService({
+    orm: dependencies.orm,
+    logger: dependencies.logger,
+    profiles,
+    recordTypes,
+    actingAs,
+  });
   return {
     name: "employees",
     typeDefs: readSdl(import.meta.url, "./graphql/schema.graphql", readFileSync),
@@ -135,6 +147,7 @@ export function employeesModule({
       services,
       invites,
       employeeLoaders(services, invites, actingAs, customFields, recordTypes),
+      permissionCheck,
     ),
     recordTypes: {
       employee: employeeRecordType(dependencies.orm),

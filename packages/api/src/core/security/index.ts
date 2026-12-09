@@ -2,10 +2,14 @@
 export {
   catalogOperations,
   effectiveOperations,
+  liveProfilesOf,
   mergeProfileDefinitions,
+  permissionCatalog,
   readGiveableProfiles,
   readListedProfileDefinitions,
   readProfileDefinitions,
+  readRemovedBuiltInGrants,
+  registrationsByObject,
 } from "./app";
 export {
   permissionProfileRepository,

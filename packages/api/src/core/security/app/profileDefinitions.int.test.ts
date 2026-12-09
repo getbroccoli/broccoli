@@ -1,7 +1,7 @@
 import { EXAMPLE_PROFILES, expect, test } from "#test/support";
 
 import { assembleProfiles } from "../domain";
-import { readProfileDefinitions } from "./profileDefinitions";
+import { readProfileDefinitions, readRemovedBuiltInGrants } from "./profileDefinitions";
 
 /** The definitions with time off loaded, so Admin and Owner hold its declared operation. */
 const WITH_TIME_OFF = assembleProfiles(
@@ -198,3 +198,40 @@ test("Owner keeps code's operations while Admin's are removed", async ({ orm, se
 
   expect(definitions.OWNER).toEqual(WITH_TIME_OFF.OWNER);
 });
+
+test("reads the code grants an Employee row removes, in code order", async ({ orm, seed }) => {
+  await seed.builtInProfile({
+    key: "EMPLOYEE",
+    removed: ["time_off.delete.self", "employee.update.reports"],
+  });
+
+  const removed = await readRemovedBuiltInGrants(orm, EXAMPLE_PROFILES);
+
+  expect(removed).toEqual(
+    new Map([
+      ["EMPLOYEE", [codeGrant("employee.update.reports"), codeGrant("time_off.delete.self")]],
+    ]),
+  );
+});
+
+test("reads no removed grants without a stored row", async ({ orm }) => {
+  const removed = await readRemovedBuiltInGrants(orm, EXAMPLE_PROFILES);
+
+  expect(removed.get("EMPLOYEE") ?? []).toEqual([]);
+});
+
+test.for([
+  { row: "a deactivated row", active: false, removed: ["time_off.delete.self"] },
+  { row: "a reset row", active: true, removed: [] },
+  { row: "a row removing a key code has not", active: true, removed: ["employee.gone"] },
+])("reads no removed grants from $row", async ({ active, removed }, { orm, seed }) => {
+  await seed.builtInProfile({ key: "EMPLOYEE", active, removed });
+
+  const grants = await readRemovedBuiltInGrants(orm, EXAMPLE_PROFILES);
+
+  expect(grants.get("EMPLOYEE") ?? []).toEqual([]);
+});
+
+function codeGrant(key: string) {
+  return EXAMPLE_PROFILES.EMPLOYEE.grants.find((grant) => grant.key === key);
+}

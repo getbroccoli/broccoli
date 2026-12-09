@@ -14,6 +14,7 @@ import { t } from "@/i18n";
 
 import type { PermissionProfile } from "../../cache";
 import { LIST } from "../profileCoverage";
+import { PermissionCheck } from "../PermissionCheck";
 import { TestGrids } from "./TestGrids";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
@@ -68,7 +69,12 @@ export function TestPermissions({ profiles, objects, operations }: Props) {
           <p className="text-sm text-muted-foreground">{t("settings.permissions.test.hint")}</p>
         )}
         {person?.permissionTest && (
-          <TestCard person={person} test={person.permissionTest} profiles={profiles} />
+          <TestCard
+            person={person}
+            test={person.permissionTest}
+            profiles={profiles}
+            objects={objects}
+          />
         )}
       </section>
 
@@ -90,10 +96,12 @@ function TestCard({
   person,
   test,
   profiles,
+  objects,
 }: {
   person: TestedPerson;
   test: PermissionTest;
   profiles: readonly PermissionProfile[];
+  objects: readonly ObjectEntry[];
 }) {
   const labels = test.profiles.map(
     (key) => profiles.find((profile) => profile.key === key)?.label ?? key,
@@ -103,7 +111,7 @@ function TestCard({
       <p className="text-sm">
         {t("settings.permissions.test.profiles", { profiles: LIST.format(labels) })}
       </p>
-      {/* The "Can … ?" line goes here. */}
+      <PermissionCheck key={person.id} person={person} objects={objects} profiles={profiles} />
       {!test.joined && (
         <p className="text-[13px] text-muted-foreground">
           {t("settings.permissions.test.joining")}

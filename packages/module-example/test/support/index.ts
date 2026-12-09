@@ -1,7 +1,9 @@
 export {
   actingAs,
+  ADMIN,
   agentConnectionService,
   agentTokenService,
+  assembleProfiles,
   checkAppPages,
   checkManualProcesses,
   connectDatabase,
@@ -20,6 +22,8 @@ export {
   lockWait,
   moduleEmailTemplates,
   notificationFlow,
+  permissionCheckService,
+  readProfileDefinitions,
   recordAttachmentService,
   recordHistory,
   recordsHandle,

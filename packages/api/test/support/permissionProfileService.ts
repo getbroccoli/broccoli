@@ -13,6 +13,8 @@ import {
 import { customFieldsService } from "./customFieldsService";
 import { testTransactor } from "./testTransactor";
 
+export { permissionCheckService } from "./permissionCheckService";
+
 /** The permission profile service on `orm` with test defaults, like `employeeServices`. */
 export function permissionProfileService(
   orm: Orm,

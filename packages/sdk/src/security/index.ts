@@ -1,5 +1,5 @@
 // Public values.
-export { isWritableField } from "./writableFields";
+export { isWritableField, wildcardFields } from "./writableFields";
 export { OPERATIONS, parseGivenProfiles, PERMISSION_PROFILES, profilesOf } from "./permissions";
 export { inRecordScope, isInRecordScope } from "./recordScope";
 export { PrincipalSecurityContext } from "./principalSecurityContext";

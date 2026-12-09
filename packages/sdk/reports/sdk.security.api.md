@@ -258,6 +258,9 @@ export interface SignedInUser {
 export type Subject = string;
 
 // @public
+export function wildcardFields(scope: Scope): WritableFields;
+
+// @public
 export type WritableFields = "*" | readonly string[] | {
     readonly except: readonly string[];
 };
