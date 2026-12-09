@@ -81,7 +81,15 @@ export const SANDBOX_START = {
     sandboxId: SANDBOX_ID.optional(),
     replaceRunId: z.uuid().optional(),
   },
-  outputSchema: STARTED_RUN,
+  outputSchema: {
+    ...STARTED_RUN,
+    // On the first sandbox of an installation that has no agent slot yet there is no run:
+    // state is PREPARING, and the agent calls again after retryAfterSeconds.
+    sandboxId: z.string().optional(),
+    runId: z.string().optional(),
+    retryAfterSeconds: z.number().optional(),
+    message: z.string().optional(),
+  },
   annotations: CHANGES_THINGS,
 };
 
