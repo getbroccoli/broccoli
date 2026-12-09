@@ -47,7 +47,7 @@ type Props = (
 /** The selected item's panel: one object's grid, or one operation's Allowed checkbox, under its group's caption. */
 export function ObjectPanel(props: Props) {
   const caption = (
-    <p className="text-[11px] tracking-wide text-muted-foreground uppercase">{props.caption}</p>
+    <p className="text-[11px] tracking-wide text-muted-foreground">{props.caption}</p>
   );
 
   if ("object" in props) {

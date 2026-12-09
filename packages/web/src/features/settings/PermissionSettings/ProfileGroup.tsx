@@ -27,7 +27,7 @@ export function ProfileGroup({ hint, profiles, objects, operations, onRefresh }:
               <th scope="col" className="px-4 py-3 font-medium">
                 {t("settings.permissions.column.whatItCovers")}
               </th>
-              <th scope="col" className="w-24 px-4 py-3 text-right font-medium">
+              <th scope="col" className="w-32 px-4 py-3 text-right font-medium">
                 {t("settings.permissions.column.people")}
               </th>
               <th scope="col" className="w-12 px-2 py-3">

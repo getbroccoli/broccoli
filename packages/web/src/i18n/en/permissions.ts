@@ -73,7 +73,7 @@ export const permissionsEn = {
   "settings.permissions.tab.who": "Who has it",
   "settings.permissions.tab.whoCount": "Who has it {count}",
   "settings.permissions.who.search": "Search people with this profile",
-  "settings.permissions.who.searchPlaceholder": "Search people…",
+  "settings.permissions.who.searchPlaceholder": "Search",
   "settings.permissions.who.give": "Give to people",
   "settings.permissions.who.pick": "Choose someone",
   "settings.permissions.who.column.name": "Name",

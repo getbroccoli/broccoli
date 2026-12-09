@@ -61,7 +61,7 @@ export function PermissionGrid(props: Props) {
   };
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div className="@container overflow-x-auto rounded-xl border border-border">
       <table
         className="w-full min-w-[32rem] text-sm"
         onKeyDown={editable ? closeOnEscape : undefined}

@@ -26,7 +26,9 @@ export function PermissionStack({ profileKey, onClose }: Props) {
     key: string | null;
     profile: PermissionProfile | null;
   } | null>(null);
-  const profile = edited && edited.key === profileKey ? edited.profile : live;
+  const base = edited && edited.key === profileKey ? edited.profile : live;
+  // Who holds the profile is no part of the draft, so its count follows the newest loaded one.
+  const profile = base && live ? { ...base, peopleCount: live.peopleCount } : base;
 
   // Owner and module profiles stay read-only, even at their address.
   if (view && (profileKey === null || (profile && isEditableProfile(profile)))) {

@@ -38,9 +38,7 @@ export function ObjectList({
       </label>
       {groups.map((group) => (
         <div key={group.module ?? "workspace"} className="flex flex-col gap-0.5 px-2 pb-2">
-          <p className="px-2 text-[11px] tracking-wide text-muted-foreground uppercase">
-            {group.label}
-          </p>
+          <p className="px-2 text-[11px] tracking-wide text-muted-foreground">{group.label}</p>
           {group.items.map((item) => (
             <button
               key={`${item.kind}:${item.key}`}

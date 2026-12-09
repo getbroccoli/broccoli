@@ -70,7 +70,9 @@ export function FieldList({
   return (
     <div
       id={id}
-      className="flex flex-col rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm"
+      // The grid scrolls sideways at phone width; pinned to the box's edge at its width, a field
+      // stays beside its boxes instead of scrolling away with the table.
+      className="sticky left-2 flex w-[calc(100cqw_-_1rem)] flex-col rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm"
     >
       <div className={cn(LINE, "text-[11px] tracking-wide text-muted-foreground uppercase")}>
         <span>{t("settings.permissions.fields.field", { row: rowLabel })}</span>
