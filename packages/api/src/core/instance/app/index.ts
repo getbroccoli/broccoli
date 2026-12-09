@@ -5,6 +5,7 @@ export {
   type OriginalFileReader,
 } from "./aiSettingsService";
 export { createExternalAgentChoiceService } from "./externalAgentChoiceService";
+export { readInstanceCredential } from "./instanceCredential";
 export { createInstanceService } from "./instanceService";
 export {
   createMailSettingsService,

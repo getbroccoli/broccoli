@@ -26,6 +26,7 @@ import { t } from "@/i18n";
 
 import { BoldPart } from "./BoldPart";
 import { lastUsedText, slotHost } from "./sandboxText";
+import { useRetryWhile } from "./useRetryWhile";
 
 /** The longest name the server takes. */
 const NAME_MAX_LENGTH = 100;
@@ -47,6 +48,8 @@ type Props = {
 };
 
 /** Creates and starts a sandbox while the people slot is free. */
+const RETRY_MS = 5000;
+
 export function NewSandboxDialog({
   open,
   onOpenChange,
@@ -66,24 +69,16 @@ export function NewSandboxDialog({
   const peopleSlot = peopleSlots.find(({ slot }) => slot === selectedSlot) ?? peopleSlots[0]!;
   const incompatibleBuild =
     startingData === "LIVE_SETTINGS_WITH_DEMO_PEOPLE" && packageIds.size > 0;
+  const preparable =
+    peopleSlot.readout === "SLOT_PREPARED_ON_FIRST_SANDBOX" ||
+    peopleSlot.readout === "SLOT_BEING_PREPARED";
+  // Set once the installation is making its place to run: the dialog asks again until it has it.
+  const [preparing, setPreparing] = useState(false);
   const canCreate =
-    peopleSlot.readout === "SLOT_FREE" &&
+    (peopleSlot.readout === "SLOT_FREE" || preparable) &&
     name.trim() !== "" &&
     !creation.loading &&
     !incompatibleBuild;
-
-  const create = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canCreate) return;
-    const created = await createSandbox({
-      variables: {
-        input: { name, slot: peopleSlot.slot, startingData, packageIds: [...packageIds] },
-      },
-    }).catch(() => null);
-    if (!created?.sandbox) return;
-    clear();
-    onCreated(created.sandbox.id);
-  };
 
   // The dialog stays mounted under the list, so each opening starts empty.
   const clear = () => {
@@ -91,8 +86,29 @@ export function NewSandboxDialog({
     setSelectedSlot(undefined);
     setStartingData("DEMO_DATA");
     setPackageIds(new Set());
+    setPreparing(false);
     creation.reset();
   };
+
+  const createNow = async () => {
+    if (!canCreate) return;
+    const created = await createSandbox({
+      variables: {
+        input: { name, slot: peopleSlot.slot, startingData, packageIds: [...packageIds] },
+      },
+    }).catch(() => null);
+    if (!created?.sandbox) {
+      if (preparable) setPreparing(true);
+      return;
+    }
+    clear();
+    onCreated(created.sandbox.id);
+  };
+  const create = (event: FormEvent) => {
+    event.preventDefault();
+    void createNow();
+  };
+  useRetryWhile(preparing && open, RETRY_MS, () => void createNow());
 
   return (
     <Dialog
@@ -107,7 +123,7 @@ export function NewSandboxDialog({
         className="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-[600px]"
         closeLabel={t("sandboxes.close")}
       >
-        <form onSubmit={(event) => void create(event)} className="flex min-h-0 flex-col gap-5">
+        <form onSubmit={create} className="flex min-h-0 flex-col gap-5">
           <div className="flex flex-col gap-0.5">
             <DialogTitle>{t("sandboxes.dialog.title")}</DialogTitle>
             <DialogDescription>{t("sandboxes.dialog.description")}</DialogDescription>
@@ -187,16 +203,7 @@ export function NewSandboxDialog({
                 <SlotAvailability slot={peopleSlot} showStatus={peopleSlots.length === 1} />
               </span>
             </p>
-            {creation.payloadError && (
-              <p role="alert" className="text-sm text-destructive">
-                {creation.payloadError.message}
-              </p>
-            )}
-            {creation.error && !creation.payloadError && (
-              <p role="alert" className="text-sm text-destructive">
-                {t("sandboxes.actionFailed")}
-              </p>
-            )}
+            <CreationStatus preparing={preparing} creation={creation} />
           </div>
           <DialogFooter className="items-center sm:justify-between">
             <p className="max-w-[300px] text-[12.5px] text-muted-foreground">
@@ -217,6 +224,34 @@ export function NewSandboxDialog({
   );
 }
 
+type CreationStatusProps = {
+  preparing: boolean;
+  creation: { payloadError?: { message: string } | null; error?: unknown };
+};
+
+function CreationStatus({ preparing, creation }: CreationStatusProps) {
+  if (preparing) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {t("sandboxes.dialog.preparing")}
+      </p>
+    );
+  }
+  if (creation.payloadError) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {creation.payloadError.message}
+      </p>
+    );
+  }
+  if (!creation.error) return null;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {t("sandboxes.actionFailed")}
+    </p>
+  );
+}
+
 type SlotAvailabilityProps = {
   slot: Props["peopleSlots"][number];
   showStatus: boolean;
@@ -224,6 +259,9 @@ type SlotAvailabilityProps = {
 
 function SlotAvailability({ slot, showStatus }: SlotAvailabilityProps) {
   if (slot.readout === "SLOT_NOT_SET_UP") return t("sandboxes.readout.SLOT_NOT_SET_UP");
+  if (slot.readout === "SLOT_PREPARED_ON_FIRST_SANDBOX" || slot.readout === "SLOT_BEING_PREPARED") {
+    return t("sandboxes.readout.SLOT_PREPARED_ON_FIRST_SANDBOX");
+  }
   return (
     <>
       {slot.slot === "PEOPLE" ? (

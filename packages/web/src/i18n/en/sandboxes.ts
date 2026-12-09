@@ -72,6 +72,11 @@ export const sandboxesEn = {
   "sandboxes.readout.SLOT_FREE": "It's free now.",
   "sandboxes.readout.SLOT_BUSY": "It's busy: stop its sandbox first.",
   "sandboxes.readout.RUNNER_NOT_CONNECTED": "Its runner isn't answering. Try again later.",
+  "sandboxes.readout.SLOT_PREPARED_ON_FIRST_SANDBOX":
+    "This installation prepares a place to run it first, which takes about a minute longer.",
+  "sandboxes.readout.SLOT_BEING_PREPARED": "This installation is preparing a place to run it.",
+  "sandboxes.dialog.preparing":
+    "Preparing a place to run your sandbox. It starts by itself when ready; keep this open.",
   "sandboxes.readout.SLOT_NOT_SET_UP": "This installation has no people slot.",
   "sandboxes.panel.subtitle": "{slot} slot · {startingData} · created by {who}",
   "sandboxes.panel.agentOf": "{person}'s agent",
