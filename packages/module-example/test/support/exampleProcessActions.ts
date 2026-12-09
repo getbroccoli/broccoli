@@ -9,11 +9,16 @@ import {
   employeeRecordType,
   moduleEmailTemplates,
   notificationFlow,
+  recordProcessActions,
 } from "@broccoli/api/testing";
 
 import { exampleModule } from "../../src";
 
-/** The example module's process actions, with core's notifications, as the app composes them. */
+/** Core registers this action for every module's processes; these checks only compose it, never run it. */
+const unwiredSetFields = () =>
+  Promise.reject(new Error("This action set stores no custom fields."));
+
+/** The example module's process actions, with core's notifications and record action, as the app composes them. */
 export function exampleProcessActions(orm: Orm, example: ReturnType<typeof exampleModule.create>) {
   const recordTypes = { ...example.recordTypes, employee: employeeRecordType(orm) };
   const people = createNotificationPeopleAdapter({ orm, profiles: PERMISSION_PROFILES });
@@ -30,5 +35,6 @@ export function exampleProcessActions(orm: Orm, example: ReturnType<typeof examp
     ...example.processActions,
     ...notificationFlow(orm, { today: todayInLondon, recordTypes, emailTemplates }).notifications
       .actions,
+    ...recordProcessActions({ setFields: unwiredSetFields, recordTypes }),
   };
 }

@@ -243,8 +243,8 @@ async function processesUsing(
 ): Promise<string[]> {
   const uses = await processes.fieldsInUse(tx);
   return uses
-    .filter(({ dateFields, employeeFields }) =>
-      [...dateFields, ...employeeFields].includes(field.id),
+    .filter(({ dateFields, employeeFields, customFields }) =>
+      [...dateFields, ...employeeFields, ...customFields].includes(field.id),
     )
     .map(({ processKey }) => processKey);
 }

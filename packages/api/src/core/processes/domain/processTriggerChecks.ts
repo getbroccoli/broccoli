@@ -91,7 +91,13 @@ export function assigneeProblem(
   assignee: AssigneeRule | undefined,
   triggerKind: ProcessDeclaration["trigger"]["kind"],
   subject: { recordType: string } | undefined,
-  { employeeFieldsOf }: { employeeFieldsOf: (recordType: string) => readonly string[] },
+  {
+    employeeFieldsOf,
+    takesCustomFields,
+  }: {
+    employeeFieldsOf: (recordType: string) => readonly string[];
+    takesCustomFields: (recordType: string) => boolean;
+  },
 ): string | null {
   if (!assignee) {
     return triggerKind === "on_event"
@@ -105,7 +111,10 @@ export function assigneeProblem(
   if (fields.length === 0) return null;
   if (!subject) return "assigns to a record's field, but the process names no subject record type";
   const listed = employeeFieldsOf(subject.recordType);
-  const unlisted = fields.find((field) => !listed.includes(field));
+  // A dotted field is a custom person field, which load checks once the fields are known.
+  const acceptsCustomField = (field: string) =>
+    takesCustomFields(subject.recordType) && field.includes(".");
+  const unlisted = fields.find((field) => !listed.includes(field) && !acceptsCustomField(field));
   return unlisted === undefined
     ? null
     : `assigns to field ${unlisted}, which ${subject.recordType} does not list as an employee field`;

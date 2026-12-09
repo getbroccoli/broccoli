@@ -35,6 +35,8 @@ import {
   assetPages,
   checklistPage,
   checklistProcess,
+  warrantyPage,
+  warrantyProcess,
 } from "./app";
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own manifest, outside its source folders.
 import manifest from "../broccoli-module.json" with { type: "json" };
@@ -69,14 +71,23 @@ export const exampleModule = defineModule({
       reset: exampleReset(records),
       agentTools: attachFileAgentTools(records),
     },
-    processes: [itemsProcess, reviewProcess, requestProcess, checklistProcess],
+    processes: [itemsProcess, reviewProcess, requestProcess, checklistProcess, warrantyProcess],
     processActions: {
       ...itemActions(employees, records, logger),
       "acme.example.setItemStatus": setItemStatus(records),
       ...requestActions(records),
     },
     triggeringEvents: { "acme.example.item_updated": itemUpdated },
-    pages: [boardPage, itemPage, reassignPage, notesPage, reviewPage, requestPage, checklistPage],
+    pages: [
+      boardPage,
+      itemPage,
+      reassignPage,
+      notesPage,
+      reviewPage,
+      requestPage,
+      checklistPage,
+      warrantyPage,
+    ],
     appPages: assetPages,
     pageActions: { ...assetActions(records), ...updateItem(employees, records) },
     emailTemplates: { "acme.example.item_problem": itemProblemEmail(orm, employees) },

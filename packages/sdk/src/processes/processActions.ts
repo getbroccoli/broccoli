@@ -65,6 +65,8 @@ export interface ProcessActionRegistration<Params> {
    * the params as stored, unparsed, before custom fields load.
    */
   employeeFieldsOf?(params: unknown): string[];
+  /** The custom fields these stored params give values of, kept active while a process uses them; none when absent. */
+  customFieldsOf?(params: unknown): string[];
 }
 
 /** Registrations by action name, as a module or the composition root hands them to processes. */

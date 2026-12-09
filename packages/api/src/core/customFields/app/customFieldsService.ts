@@ -2,7 +2,12 @@ import { type FieldError, invalidInput, type Logger } from "@broccoli/sdk";
 import type { CustomFieldValue, CustomFieldValues } from "@broccoli/sdk/customFields";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { Employee, Employees } from "@broccoli/sdk/employees";
-import type { FieldChange, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type {
+  FieldChange,
+  HistoryCause,
+  RecordType,
+  RecordTypeRegistry,
+} from "@broccoli/sdk/records";
 import type { RecordScope, SecurityContext } from "@broccoli/sdk/security";
 
 import { createRecordHistoryReaderService, type RecordHistoryReaderService } from "../../records";
@@ -101,7 +106,8 @@ export interface CustomFields {
   /**
    * Stores custom field values on one module record inside `tx`, checked as its port's update: the
    * field through `requireWrite` and the value through `change`, then the history line of each
-   * change. Refuses a field the record type does not serve as ordinary and active as INVALID_INPUT.
+   * change, with the cause given or a direct edit's. Refuses a field the record type does not serve
+   * as ordinary and active as INVALID_INPUT.
    */
   setFields: (
     ctx: SecurityContext,
@@ -109,6 +115,7 @@ export interface CustomFields {
     recordType: RecordType,
     recordId: string,
     values: Readonly<Record<string, unknown>>,
+    cause?: HistoryCause,
   ) => Promise<void>;
 }
 

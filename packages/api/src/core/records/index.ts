@@ -30,6 +30,7 @@ export {
   createRecordPortService,
   createRecordsHandle,
   createWriteModeService,
+  recordProcessActions,
 } from "./app";
 export {
   changeReasonSchema,
@@ -40,6 +41,7 @@ export {
   permissionObjectOf,
   readableAmong,
   registrationOf,
+  takesWritableCustomFields,
   withPortReferences,
   withReasonGuard,
 } from "./domain";

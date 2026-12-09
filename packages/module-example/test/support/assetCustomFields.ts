@@ -11,18 +11,34 @@ import { exampleModule } from "../../src";
 
 /**
  * The Example module's record types with custom fields loaded, `fields` declared by the module, and
- * the record port over the record types as core wraps them.
+ * the record port over the record types as core wraps them; `moduleProcessUses` use their fields.
  */
-export async function assetCustomFields(orm: Orm, fields: CustomFieldDeclaration[] = []) {
+export async function assetCustomFields(
+  orm: Orm,
+  fields: CustomFieldDeclaration[] = [],
+  moduleProcessUses: Parameters<typeof customFieldsService>[3] = [],
+) {
   const { recordTypes, permissions } = exampleModule.create({
     orm,
     employees: employeesHandle(orm),
     records: recordsHandle(orm),
   });
-  const customFields = customFieldsService(orm, [{ id: "acme.example", fields }], recordTypes);
+  const customFields = customFieldsService(
+    orm,
+    [{ id: "acme.example", fields }],
+    recordTypes,
+    moduleProcessUses,
+  );
   await customFields.load();
-  const ports = createRecordPortService(customFields.addTo(recordTypes));
+  const withFields = customFields.addTo(recordTypes);
+  const ports = createRecordPortService(withFields);
   const grantsOf = (profile: string) =>
     permissions.profiles!.find(({ key }) => key === profile)!.grants;
-  return { customFields, settings: customFields.settings, ports, grantsOf };
+  return {
+    customFields,
+    settings: customFields.settings,
+    recordTypes: withFields,
+    ports,
+    grantsOf,
+  };
 }

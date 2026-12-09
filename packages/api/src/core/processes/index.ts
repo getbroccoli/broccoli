@@ -21,6 +21,7 @@ export {
   checkManualProcesses,
   checkPageSpec,
   menuProblem,
+  moduleProcessFieldUses,
   reachedRegistrations,
   UNREACHED,
   withToday,

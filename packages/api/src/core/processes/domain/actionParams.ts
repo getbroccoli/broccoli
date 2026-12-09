@@ -23,11 +23,13 @@ export function actionProblem(
     if (shape && !Object.hasOwn(shape, name)) {
       return `gives action ${action.name} param ${name}, which the action does not take`;
     }
-    const reference = stepReferenceOf(value);
-    if (reference !== undefined) {
-      const reason = referenceProblem(reference, steps, actions);
-      if (reason) return reason;
-    } else if (!isSubjectReference(value) && shape && !shape[name]!.safeParse(value).success) {
+    const references = referencesIn(value);
+    if (references.length > 0) {
+      for (const reference of stepReferencesOf(references)) {
+        const reason = referenceProblem(reference, steps, actions);
+        if (reason) return reason;
+      }
+    } else if (shape && !shape[name]!.safeParse(value).success) {
       return `gives action ${action.name} param ${name} a value its schema refuses`;
     }
   }
@@ -36,9 +38,7 @@ export function actionProblem(
   );
   if (missing) return `gives action ${action.name} no param ${missing}, which its schema requires`;
   // Params all known now are checked whole too, as a schema may refuse a combination of them.
-  const literal = Object.values(action.params).every(
-    (value) => stepReferenceOf(value) === undefined && !isSubjectReference(value),
-  );
+  const literal = Object.values(action.params).every((value) => referencesIn(value).length === 0);
   return literal && !registration.params.safeParse(action.params).success
     ? `gives action ${action.name} params its schema refuses`
     : null;
@@ -82,20 +82,32 @@ export const CREATED_RECORD_VALUE = "recordId";
 export const STEP_REFERENCE = /^([^.]+)\.values\.([^.]+)$/;
 
 /**
+ * The references a param holds: the param itself when it is one, else the entries of a plain-object
+ * param one level down.
+ */
+export function referencesIn(param: unknown): unknown[] {
+  if (isReference(param)) return [param];
+  return isRecord(param) ? Object.values(param).filter(isReference) : [];
+}
+
+/**
  * The value an action reads from a param: a `$step` reference's latest value (null when that step
- * was never visited), the run's subject for `$run`, or the literal itself.
+ * was never visited), the run's subject for `$run`, or the literal itself. Inside a plain object,
+ * each entry is resolved the same way.
  */
 export function resolvedParam(
   param: unknown,
   latestValues: Readonly<Record<string, StepValues>>,
   subjectId: string,
 ): unknown {
-  if (isSubjectReference(param)) return subjectId;
-  const reference = stepReferenceOf(param);
-  if (reference === undefined) return param;
-  const [key, , name] = reference.split(".");
-  const values = Object.hasOwn(latestValues, key!) ? latestValues[key!]! : {};
-  return Object.hasOwn(values, name!) ? values[name!] : null;
+  if (!isRecord(param) || isReference(param)) return resolvedValue(param, latestValues, subjectId);
+  // Entries, not assignments, so an entry named `__proto__` stays an own property.
+  return Object.fromEntries(
+    Object.entries(param).map(([name, value]) => [
+      name,
+      resolvedValue(value, latestValues, subjectId),
+    ]),
+  );
 }
 
 /** The record type a param's `$step` reference reads a list selection of; null for any other param. */
@@ -103,13 +115,14 @@ export function selectedRecordTypeOf(
   param: unknown,
   steps: ReadonlyMap<string, CheckedStep>,
 ): string | null {
-  const reference = stepReferenceOf(param);
-  if (reference === undefined) return null;
-  const [key, , name] = reference.split(".");
-  const step = steps.get(key!);
-  if (!step || isActionStep(step) || !Object.hasOwn(step.values, name!)) return null;
-  const value = step.values[name!]!;
-  return value.selected ? value.recordType : null;
+  for (const reference of stepReferencesOf(referencesIn(param))) {
+    const [key, , name] = reference.split(".");
+    const step = steps.get(key!);
+    if (!step || isActionStep(step) || !Object.hasOwn(step.values, name!)) continue;
+    const value = step.values[name!]!;
+    if (value.selected) return value.recordType;
+  }
+  return null;
 }
 
 /**
@@ -122,15 +135,39 @@ export function missingFormValue(
   steps: ReadonlyMap<string, CheckedStep>,
 ): string | null {
   for (const param of actions.flatMap(({ action }) => Object.values(action.params))) {
-    const reference = stepReferenceOf(param);
-    if (reference === undefined) continue;
-    const [key, , name] = reference.split(".") as [string, string, string];
-    const step = steps.get(key);
-    if (!step || isActionStep(step) || !Object.hasOwn(latestValues, key)) continue;
-    const form = Object.hasOwn(step.values, name) && step.values[name]!.form;
-    if (form && !Object.hasOwn(latestValues[key]!, name)) return name;
+    for (const reference of stepReferencesOf(referencesIn(param))) {
+      const [key, , name] = reference.split(".") as [string, string, string];
+      const step = steps.get(key);
+      if (!step || isActionStep(step) || !Object.hasOwn(latestValues, key)) continue;
+      const form = Object.hasOwn(step.values, name) && step.values[name]!.form;
+      if (form && !Object.hasOwn(latestValues[key]!, name)) return name;
+    }
   }
   return null;
+}
+
+/** The `$step` reference texts among these reference values. */
+function stepReferencesOf(references: readonly unknown[]): string[] {
+  return references.flatMap((reference) => stepReferenceOf(reference) ?? []);
+}
+
+/** One `$step` reference's latest value, the run's subject for `$run`, or the literal itself. */
+function resolvedValue(
+  param: unknown,
+  latestValues: Readonly<Record<string, StepValues>>,
+  subjectId: string,
+): unknown {
+  if (isSubjectReference(param)) return subjectId;
+  const reference = stepReferenceOf(param);
+  if (reference === undefined) return param;
+  const [key, , name] = reference.split(".");
+  const values = Object.hasOwn(latestValues, key!) ? latestValues[key!]! : {};
+  return Object.hasOwn(values, name!) ? values[name!] : null;
+}
+
+/** Whether a value is a reference to a step's value or to the run's subject. */
+function isReference(value: unknown): boolean {
+  return stepReferenceOf(value) !== undefined || isSubjectReference(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

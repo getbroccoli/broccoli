@@ -22,7 +22,12 @@ import {
 } from "../core/notifications";
 import { appPagesModule } from "../core/appPages";
 import { perRequest } from "../core/graphql";
-import { checkRecordPorts, createRecordsHandle, recordsManifest } from "../core/records";
+import {
+  checkRecordPorts,
+  createRecordsHandle,
+  recordProcessActions,
+  recordsManifest,
+} from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
@@ -55,6 +60,7 @@ import {
   createManualProcessService,
   publicProcessRouter,
   createProcessService,
+  moduleProcessFieldUses,
   type ProcessActionRegistration,
   processesModule,
   type TriggeringEventRegistration,
@@ -144,7 +150,12 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     recordTypes,
     modules: [...created].map(([id, { fields }]) => ({ id, fields })),
     // Built below, as processes read the record types with their custom fields.
-    processes: { fieldsInUse: (tx) => processes.fieldsInUse(tx) },
+    processes: {
+      fieldsInUse: async (tx) => [
+        ...(await processes.fieldsInUse(tx)),
+        ...moduleProcessFieldUses(checkedProcesses, actions),
+      ],
+    },
   });
   // After the declarations parse, so a grant names fields already known to be well formed.
   const { profiles, operations } = moduleProfiles(created, customFields.grantableFields());
@@ -163,6 +174,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   // The actions process steps may run, registered by the modules that own them.
   const actions = collectRegistrations<ProcessActionRegistration<unknown>>("process action", [
     notifications.actions,
+    recordProcessActions({ setFields, recordTypes: recordTypesWithFields }),
     ...optionalModules.flatMap((module) => (module.processActions ? [module.processActions] : [])),
   ]);
   // The events that may start a process, registered by the modules that publish them.

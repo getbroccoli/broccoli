@@ -140,6 +140,7 @@ export interface ProcessActionContext<Params> {
 export interface ProcessActionRegistration<Params> {
     authorize?(author: SecurityContext): void;
     creates?: string;
+    customFieldsOf?(params: unknown): string[];
     employeeFieldsOf?(params: unknown): string[];
     // (undocumented)
     params: z.ZodType<Params>;

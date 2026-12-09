@@ -13,3 +13,4 @@ export { requestPage, requestProcess } from "./request";
 export { assetActions } from "./assetActions";
 export { assetPages } from "./assetPages";
 export { checklistPage, checklistProcess } from "./checklist";
+export { warrantyPage, warrantyProcess } from "./warranty";

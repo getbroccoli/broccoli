@@ -10,18 +10,26 @@ import { employeesHandle } from "./employeesHandle";
 import { notificationFlow } from "./notifications";
 import { testTransactor } from "./testTransactor";
 
-/** Custom fields declared by these modules, hosted on Employee, Task and `recordTypes`. */
+type FieldsInUse = Parameters<typeof createCustomFields>[0]["processes"]["fieldsInUse"];
+
+/**
+ * Custom fields declared by these modules, hosted on Employee, Task and `recordTypes`; the stored
+ * processes and `moduleProcessUses` use their fields.
+ */
 export function customFieldsService(
   orm: Orm,
   modules: Parameters<typeof createCustomFields>[0]["modules"],
   recordTypes: RecordTypeRegistry = {},
+  moduleProcessUses: Awaited<ReturnType<FieldsInUse>> = [],
 ) {
   return createCustomFields({
     orm,
     modules,
     processes: {
-      fieldsInUse: (tx) =>
-        notificationFlow(orm, { today: todayInLondon }).processes.fieldsInUse(tx),
+      fieldsInUse: async (tx) => [
+        ...(await notificationFlow(orm, { today: todayInLondon }).processes.fieldsInUse(tx)),
+        ...moduleProcessUses,
+      ],
     },
     employees: employeesHandle(orm),
     recordTypes: { employee: employeeRecordType(orm), task: taskRecordType(orm), ...recordTypes },

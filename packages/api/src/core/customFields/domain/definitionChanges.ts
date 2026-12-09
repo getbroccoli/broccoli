@@ -61,12 +61,13 @@ function checkChange(
   }
 }
 
-/** The record types a process runs on, and the date and employee fields of theirs it reads. */
+/** The record types a process runs on, and the date, employee and custom fields of theirs it reads or writes. */
 export interface ProcessFieldUses {
   processKey: string;
   recordTypes: readonly string[];
   dateFields: readonly string[];
   employeeFields: readonly string[];
+  customFields: readonly string[];
 }
 
 /**

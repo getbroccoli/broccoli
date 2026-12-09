@@ -3,7 +3,7 @@ import { seedAsset } from "@broccoli/module-example/testing";
 
 import { databaseFor, expect, exampleTest as test, signInEmployee } from "#test/support";
 
-test("the owner adds Warranty end to assets, sets it, sorts by it and makes it inactive", async ({
+test("the owner adds Purchased on to assets, sets it, sorts by it and makes it inactive", async ({
   env,
 }) => {
   const { browser } = await env.signInAsOwner();
@@ -12,32 +12,37 @@ test("the owner adds Warranty end to assets, sets it, sorts by it and makes it i
   const van2 = await seedAsset(orm, { name: "Van-2" });
   const van3 = await seedAsset(orm, { name: "Van-3" });
 
-  const created = await browser.graphql(createField, { input: warrantyEnd });
-  expect(await created.json()).toMatchObject({
-    data: { customFields: { create: { field: { id: "custom.warrantyEnd" }, error: null } } },
-  });
+  for (const [input, id] of [
+    [warrantyEnd, "custom.warrantyEnd"],
+    [purchasedOn, "custom.purchasedOn"],
+  ] as const) {
+    const created = await browser.graphql(createField, { input });
+    expect(await created.json()).toMatchObject({
+      data: { customFields: { create: { field: { id }, error: null } } },
+    });
+  }
   for (const [assetId, date] of [
     [van1, "2027-03-01"],
     [van2, "2026-06-30"],
   ]) {
-    expect(await setWarrantyEnd(browser, assetId!, date!)).toEqual({
+    expect(await setPurchasedOn(browser, assetId!, date!)).toEqual({
       data: { appPages: { call: { resultJson: null, error: null } } },
     });
   }
 
   const byIds = await browser.graphql(
-    `query($ids:[ID!]!){recordsByIds(recordType:"acme.example.Asset",ids:$ids,fields:["custom.warrantyEnd"]){valuesJson}}`,
+    `query($ids:[ID!]!){recordsByIds(recordType:"acme.example.Asset",ids:$ids,fields:["custom.purchasedOn"]){valuesJson}}`,
     { ids: [van1, van3] },
   );
   expect(await byIds.json()).toEqual({
     data: {
       recordsByIds: [
-        { valuesJson: { "custom.warrantyEnd": "2027-03-01" } },
-        { valuesJson: { "custom.warrantyEnd": null } },
+        { valuesJson: { "custom.purchasedOn": "2027-03-01" } },
+        { valuesJson: { "custom.purchasedOn": null } },
       ],
     },
   });
-  const sorted = await browser.graphql(byWarrantyEnd);
+  const sorted = await browser.graphql(byPurchasedOn);
   expect(await sorted.json()).toEqual({
     data: { records: { edges: [van2, van1, van3].map((id) => ({ node: { id } })) } },
   });
@@ -49,7 +54,9 @@ test("the owner adds Warranty end to assets, sets it, sorts by it and makes it i
           elements: {
             facts: {
               type: "RecordDetail",
-              props: { fields: ["pointsDone", "pointsTotal", "custom.warrantyEnd"] },
+              props: {
+                fields: ["pointsDone", "pointsTotal", "custom.warrantyEnd", "custom.purchasedOn"],
+              },
             },
           },
         },
@@ -57,21 +64,47 @@ test("the owner adds Warranty end to assets, sets it, sorts by it and makes it i
     },
   });
 
-  await browser.graphql(updateField, { input: { id: "custom.warrantyEnd", active: false } });
+  await browser.graphql(updateField, { input: { id: "custom.purchasedOn", active: false } });
 
-  expect(await assetFieldNames(browser)).not.toContain("custom.warrantyEnd");
-  const refused = await browser.graphql(byWarrantyEnd);
+  expect(await assetFieldNames(browser)).not.toContain("custom.purchasedOn");
+  const refused = await browser.graphql(byPurchasedOn);
   expect(await refused.json()).toMatchObject({
     data: null,
     errors: [
       {
         extensions: {
           code: "INVALID_INPUT",
-          fieldErrors: [{ field: "order.custom.warrantyEnd", code: "not_sortable" }],
+          fieldErrors: [{ field: "order.custom.purchasedOn", code: "not_sortable" }],
         },
       },
     ],
   });
+});
+
+test("the owner cannot make Warranty end inactive while the warranty process writes it", async ({
+  env,
+}) => {
+  const { browser } = await env.signInAsOwner();
+  await browser.graphql(createField, { input: warrantyEnd });
+
+  const response = await browser.graphql(updateField, {
+    input: { id: "custom.warrantyEnd", active: false },
+  });
+
+  expect(await response.json()).toEqual({
+    data: {
+      customFields: {
+        update: {
+          field: null,
+          error: {
+            __typename: "ConflictError",
+            message: "This field must stay active while process acme.example/warranty uses it.",
+          },
+        },
+      },
+    },
+  });
+  expect(await assetFieldNames(browser)).toContain("custom.warrantyEnd");
 });
 
 test("an employee without an asset read grant neither reads nor sees assets", async ({ env }) => {
@@ -96,22 +129,23 @@ test("an employee without an asset read grant neither reads nor sees assets", as
 });
 
 const warrantyEnd = { recordType: "acme.example.Asset", type: "DATE", label: "Warranty end" };
+const purchasedOn = { recordType: "acme.example.Asset", type: "DATE", label: "Purchased on" };
 
 const createField = `mutation Create($input: CustomFieldCreateInput!) {
   customFields { create(input: $input) { field { id } error { __typename } } }
 }`;
 
 const updateField = `mutation Update($input: CustomFieldUpdateInput!) {
-  customFields { update(input: $input) { field { id } error { __typename } } }
+  customFields { update(input: $input) { field { id } error { __typename ... on Error { message } } } }
 }`;
 
-const byWarrantyEnd = `{
-  records(recordType: "acme.example.Asset", order: {field: "custom.warrantyEnd", direction: ASC}) {
+const byPurchasedOn = `{
+  records(recordType: "acme.example.Asset", order: {field: "custom.purchasedOn", direction: ASC}) {
     edges { node { id } }
   }
 }`;
 
-async function setWarrantyEnd(browser: Browser, assetId: string, date: string) {
+async function setPurchasedOn(browser: Browser, assetId: string, date: string) {
   const response = await browser.graphql(
     `mutation($input:AppPageCallInput!){
  appPages{call(input:$input){resultJson error{__typename}}}
@@ -119,7 +153,7 @@ async function setWarrantyEnd(browser: Browser, assetId: string, date: string) {
     {
       input: {
         action: "acme.example.setAssetFields",
-        valuesJson: { assetId, values: { "custom.warrantyEnd": date } },
+        valuesJson: { assetId, values: { "custom.purchasedOn": date } },
       },
     },
   );
