@@ -8,7 +8,7 @@ import type { PermissionProfile } from "../../cache";
 import { fieldLabel, type CatalogField } from "../fieldsLabel";
 import { objectLabel } from "../objectLabel";
 import { PermissionGrid } from "../PermissionGrid";
-import { operationLabel } from "../operationLabels";
+import { operationNameOf } from "../operationLabels";
 import { LIST, SCOPE_LABELS } from "../profileCoverage";
 import { gridGrants } from "../profileDraft";
 import { type FieldLimits, SCOPES } from "../profileGrid";
@@ -226,11 +226,6 @@ function Operations({
   operations: readonly TestOperation[];
   catalog: readonly OperationEntry[];
 }) {
-  const entries = new Map(catalog.map((entry) => [entry.key, entry]));
-  const operationText = (key: string) => {
-    const entry = entries.get(key);
-    return entry ? operationLabel(entry) : key;
-  };
   return (
     <section className="flex flex-col gap-1.5">
       <h4 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
@@ -241,10 +236,10 @@ function Operations({
           <li key={key}>
             {via.length === 0
               ? t("settings.permissions.test.operationNotAllowed", {
-                  operation: operationText(key),
+                  operation: operationNameOf(key, catalog),
                 })
               : t("settings.permissions.test.operation", {
-                  operation: operationText(key),
+                  operation: operationNameOf(key, catalog),
                   via: LIST.format(via),
                 })}
           </li>

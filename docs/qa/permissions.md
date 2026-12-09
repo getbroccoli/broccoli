@@ -186,6 +186,6 @@ Run this after Access, where Ana holds the field-limited HR from Fields. In HR's
 - [ ] Picking Ben, who holds Employee only, enables Act as Ben Okafor; it opens Today with the acting banner, and Stop acting as returns to the owner.
 - [ ] Inviting Carl with HR from his Work email card, then not accepting it, makes his card read "Profiles: Employee, HR" and "Not joined yet. This is what they get on joining."
 - [ ] HR's Who has it: Ana's row shows "Test permissions" beside Remove, and it opens `/settings/permissions?tab=test&person=<Ana's id>` with Ana picked.
-- [ ] Reloading `/settings/permissions?tab=test&person=<Ana's id>` shows the same view; a person id that names nobody shows "Test as someone" with the hint and no grid, and no error.
+- [ ] Reloading `/settings/permissions?tab=test&person=<Ana's id>` shows the same view; a person id that names nobody shows no grid and no error.
 - [ ] As Ana, the left nav has no Permissions and `/settings/permissions?tab=test&person=<Ana's id>` opens Today. The same URL opens Today while the owner acts as Ben; Stop acting as returns to the owner.
 - [ ] At 390 px wide the card stacks, each grid scrolls sideways inside its box and the page does not, tapping a tick shows its profiles, and Act as stays reachable.

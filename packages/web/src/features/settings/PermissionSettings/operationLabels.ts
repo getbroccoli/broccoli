@@ -21,11 +21,20 @@ const DESCRIPTIONS: Partial<Record<string, MessageKey>> = {
   "employees.MANAGE_TERMS": "settings.permissions.operationDescription.terms",
 };
 
+/** The words an operation needs to name it: its key, and the module's label when it has one. */
+type Labelled = Pick<OperationEntry, "key" | "label">;
+
 /** What an Allowed row calls the operation: the module's own label, else the words for a core one. */
-export function operationLabel({ key, label }: OperationEntry): string {
+export function operationLabel({ key, label }: Labelled): string {
   if (label !== null) return label;
   const words = LABELS[key];
   return words ? t(words) : key;
+}
+
+/** The name for an operation: its catalog label, else the words for a core one, else its key. */
+export function operationNameOf(key: string, catalog: readonly OperationEntry[]): string {
+  const entry = catalog.find((one) => one.key === key);
+  return operationLabel(entry ?? { key, label: null });
 }
 
 /** What an Allowed row says the operation allows: the module's own description, else the words for a core one. */
