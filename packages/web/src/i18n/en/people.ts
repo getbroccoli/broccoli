@@ -26,6 +26,8 @@ export const peopleEn = {
   "people.error.customFields": "Couldn’t load custom field columns.",
   "people.orgChart.open": "Diagram",
   "people.orgChart.title": "People · Org chart",
+  "people.orgChart.people": "{count} people",
+  "people.orgChart.people.one": "1 person",
   "people.orgChart.close": "Close",
   "people.orgChart.loading": "Loading the org chart",
   "people.orgChart.error.title": "Couldn’t load the org chart",

@@ -26,6 +26,13 @@ export function cardSentence(
   return parts.filter((part): part is string => Boolean(part)).join(", ");
 }
 
+/** The count beside the chart's title, in the singular for one person. */
+export function peopleCountLabel(count: number): string {
+  return t(count === 1 ? "people.orgChart.people.one" : "people.orgChart.people", {
+    count: String(count),
+  });
+}
+
 /** The chip's and the sentence's report count, in the singular for one report. */
 export function reportLabel(reportCount: number): string {
   return t(reportCount === 1 ? "people.orgChart.reports.one" : "people.orgChart.reports", {

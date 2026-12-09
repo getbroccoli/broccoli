@@ -1,5 +1,4 @@
 import {
-  Background,
   Controls,
   ReactFlow,
   useReactFlow,
@@ -169,9 +168,9 @@ export function OrgChartCanvas({
       disableKeyboardA11y
       deleteKeyCode={null}
       ariaLabelConfig={ariaLabels}
+      proOptions={{ hideAttribution: true }}
       onFocus={rememberFocusedCard}
     >
-      <Background />
       <ChartViewport focusId={focusId} positions={positions} />
     </ReactFlow>
   );
