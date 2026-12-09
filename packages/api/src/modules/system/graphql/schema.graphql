@@ -16,8 +16,8 @@ type User {
   isOwner: Boolean!
   "The user's permission profiles: EMPLOYEE first, then ADMIN, OWNER and module profiles they hold, by key; see docs/permissions.md."
   permissionProfiles: [String!]!
-  "The operations the user may do, so the app shows only what they can use."
-  operations: [Operation!]!
+  "The operations the user may do, core and module ones, so the app shows only what they can use."
+  operations: [String!]!
 }
 
 "Where a new instance is in its first-run flow: company, import, then owner on self-hosted instances or ready on managed ones."

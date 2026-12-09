@@ -4,6 +4,20 @@ type PermissionProfilesView {
   profiles: [PermissionProfile!]!
   "Every object a grant may name, with the actions it supports."
   objects: [PermissionObjectCatalogEntry!]!
+  "Every operation the editor may allow, in code Admin's order: core ones first, then each module's."
+  operations: [PermissionOperation!]!
+}
+
+"One operation the advanced editor may allow."
+type PermissionOperation {
+  "The operation as profiles store it, such as `MANAGE_WORKSPACE` or `timeOff.MANAGE_SETTINGS`."
+  key: ID!
+  "The module that declares it; null for a core operation."
+  module: String
+  "A module operation's label; null for a core one, which the web labels."
+  label: String
+  "A module operation's description; null for a core one."
+  description: String
 }
 
 "A named set of grants and operations admins give to people."
@@ -20,8 +34,10 @@ type PermissionProfile implements AnyRecord {
   active: Boolean!
   "How many people hold it: everyone for Employee, the owner for Owner, else its assignments."
   peopleCount: Int!
-  "What it does outside any record, such as resetting the workspace; a custom profile has none."
+  "What it does outside any record, such as resetting the workspace: what a custom profile gives, or a built-in's code operations with its stored changes. Includes a stored operation no module offers any more."
   operations: [String!]!
+  "The operations code gives a built-in profile before its stored changes; empty for a custom profile."
+  codeOperations: [String!]!
   "The version a save carries back; a save after another changes the profile is refused."
   updatedAt: String!
   "What the profile gives now: a built-in's code grants with its stored changes applied, a custom profile's stored ones."
@@ -90,6 +106,8 @@ input PermissionProfileCreateInput {
   description: String
   "The grants the profile starts with, as a save takes them."
   grants: [PermissionGrantInput!]
+  "The operations the profile starts with, as a save takes them; omit it for none."
+  operations: [String!]
 }
 
 input PermissionProfileSaveInput {
@@ -100,6 +118,8 @@ input PermissionProfileSaveInput {
   description: String
   "The grants that replace the profile's own; omit it to change only the label and description, and an empty list removes every editable grant."
   grants: [PermissionGrantInput!]
+  "The operations that replace the profile's own; omit it to keep the stored ones, and an empty list removes every editable one."
+  operations: [String!]
 }
 
 input PermissionProfileSetActiveInput {

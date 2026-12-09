@@ -7,11 +7,12 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
   return {
     Query: {
       permissionProfiles: async (_parent, _args, context) => {
-        const [profiles, objects] = await Promise.all([
+        const [profiles, objects, operations] = await Promise.all([
           service.readProfiles(context.getActor()),
           service.readObjects(context.getActor()),
+          service.readOperations(context.getActor()),
         ]);
-        return { profiles, objects };
+        return { profiles, objects, operations };
       },
     },
     PermissionGrant: {
@@ -33,6 +34,7 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
               label: input.label,
               description: input.description ?? undefined,
               grants: input.grants == null ? undefined : grantsToSave(input.grants),
+              operations: input.operations ?? undefined,
             }),
           }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],
@@ -46,6 +48,7 @@ export function createResolvers(service: PermissionProfileService): Resolvers {
               label: input.label,
               description: input.description ?? undefined,
               grants: input.grants == null ? undefined : grantsToSave(input.grants),
+              operations: input.operations ?? undefined,
             }),
           }),
           ["INVALID_INPUT", "NOT_FOUND", "CONFLICT"],

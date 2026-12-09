@@ -248,6 +248,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       ...core,
       mode: deployment.mode,
       sandbox: deployment.mode === "sandbox" ? deployment : null,
+      profiles,
       aiSettings,
       mailSettings: mail.mailSettings,
       passwordResetEmail: mail.passwordResetEmail,

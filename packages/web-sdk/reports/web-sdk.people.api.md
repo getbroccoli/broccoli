@@ -30,19 +30,6 @@ export interface HistoryChange {
 }
 
 // @public
-type Operation =
-/** Start and open sandboxes to build modules. */
-'DEVELOP_MODULES' |
-/** A module's settings in Settings. */
-'MANAGE_MODULE_OPTIONS' |
-/** Permission profiles: editing them and giving them. */
-'MANAGE_PERMISSIONS' |
-/** Company, Slack, AI, imports, demo data and invites. */
-'MANAGE_WORKSPACE' |
-/** Reset setup and Exit demo. */
-'RESET_WORKSPACE';
-
-// @public
 export type PersonCachePart = (cache: ApolloCache, employeeId: string) => void;
 
 // @public
@@ -76,7 +63,7 @@ export interface Viewer {
         id: string;
     } | null;
     id: string;
-    operations: readonly Operation[];
+    operations: readonly string[];
 }
 
 // @public

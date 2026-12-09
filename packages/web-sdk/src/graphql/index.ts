@@ -1,6 +1,5 @@
 export type {
   BankHolidayCalendar,
-  Operation,
   RuleSource,
   SetupInviteAudience,
   TaskResultDisplay,
