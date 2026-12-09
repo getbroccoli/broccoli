@@ -77,7 +77,7 @@ export async function archiveEvidence(path: string): Promise<ArchiveEvidence> {
   }
 }
 
-export async function readArchiveEvidence(
+async function readArchiveEvidence(
   file: FileHandle,
   signal?: AbortSignal,
 ): Promise<ArchiveEvidence> {

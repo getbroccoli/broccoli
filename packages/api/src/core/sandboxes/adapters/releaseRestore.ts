@@ -24,8 +24,8 @@ type RestoreInstallation = {
 };
 
 /**
- * Replaces live's database with the verified backup and records the failed release, in one
- * transaction that commits only while the writer session still holds the writer lock.
+ * Replaces live's database with the verified backup and reconciles the release, in one transaction
+ * that commits only while the writer session still holds the writer lock.
  */
 export async function restoreReleaseBackup(
   { env, dataDir, owner }: RestoreInstallation,

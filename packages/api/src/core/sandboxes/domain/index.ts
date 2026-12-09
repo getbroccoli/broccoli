@@ -36,7 +36,7 @@ export {
   type ReleaseFailure,
 } from "./releaseFailure";
 export {
-  RELEASE_REVERT_REFUSALS,
+  isPendingRevert,
   releaseRevert,
   type ReleaseRevert,
   type ReleaseRevertRefusal,

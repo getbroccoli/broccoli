@@ -158,7 +158,9 @@ export async function withVerifiedReleaseBackup<T>(
   const verified = await openVerifiedBackup(
     backupFiles(join(dataDir, "backups"), id.data),
     completedBackup,
-    (record) => typeof attempt === "string" || sameBackupIdentity(record, attempt),
+    (record) =>
+      record.releaseId === id.data &&
+      (typeof attempt === "string" || sameBackupIdentity(record, attempt)),
     signal,
   );
   if (!verified) return null;

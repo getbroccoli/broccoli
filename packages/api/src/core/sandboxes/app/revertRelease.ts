@@ -10,6 +10,7 @@ import {
   backupIdentity,
   type BackupIdentity,
   type CompletedUndo,
+  isPendingRevert,
   releaseRevert,
   type ReleaseRevert,
   type ReleaseRevertRefusal,
@@ -100,7 +101,7 @@ function readPendingRevert(transact: Transact, image: LiveImage) {
     const builds = moduleBuildsRepository(tx);
     await builds.lockReleases();
     const release = await builds.latestActivation();
-    if (!release || release.phase !== "RELEASED" || !isPendingRevert(release)) return null;
+    if (!release || release.phase !== "RELEASED" || !isPendingRevert(release.revert)) return null;
     if (release.activationOrder === null) throw new Error("Live release has no activation order");
     const revert = releaseRevert.parse(release.revert);
     const previous = release.baseReleasedBuildId
@@ -255,8 +256,4 @@ function revertRefusal(
     return "IMAGE_CHANGED";
   }
   return null;
-}
-
-function isPendingRevert({ revert }: ModuleBuild) {
-  return revert !== null && revert.refusal === null && revert.revertedAt === null;
 }

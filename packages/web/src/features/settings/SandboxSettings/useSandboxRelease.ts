@@ -19,7 +19,7 @@ import {
   shouldPollReleaseStatus,
   watchReleaseAttempt,
 } from "./sandboxText";
-import { useDiscoveryExpired, useStatusPolling } from "./useStatusPolling";
+import { useDiscoveryWindow, useStatusPolling } from "./useStatusPolling";
 
 type Submission = {
   approvedBuildId: string;
@@ -150,7 +150,7 @@ function useReleaseReadback(
   const checking = approvedBuildId !== null && !exact;
   const statusMissing = approvedBuildId !== null && Boolean(exact) && !matched && !superseded;
   const pending = isPendingRelease(matched) || (known && !matched && !superseded);
-  const discovering = useDiscoveryExpired(submitted?.attemptId === null ? submitted : null);
+  const discovering = useDiscoveryWindow(submitted?.attemptId === null ? submitted : null);
   const polling =
     approvedBuildId !== null &&
     shouldPollReleaseStatus({

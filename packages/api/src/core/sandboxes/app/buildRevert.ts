@@ -8,6 +8,7 @@ import { type ModuleBuild, moduleBuildsRepository, ONE_RELEASE_IN_PROGRESS } fro
 import {
   backupIdentity,
   type BackupIdentity,
+  isPendingRevert,
   type ReleaseRevert,
   type SandboxBuild,
 } from "../domain";
@@ -96,7 +97,7 @@ export function createBuildRevert({
       const owner = requireBuildOwner(ctx, ONLY_THE_OWNER);
       if (input.acknowledged !== true) throw notAcknowledged();
       const seen = await readRelease(orm, input.releaseId);
-      if (isPendingRevert(seen) || seen.phase === "RELEASE_REVERTED") {
+      if (isPendingRevert(seen.revert) || seen.phase === "RELEASE_REVERTED") {
         return { release: seen, created: false };
       }
       const refuse = (refusal: RevertRefusal) => {
@@ -112,7 +113,7 @@ export function createBuildRevert({
           const builds = moduleBuildsRepository(tx);
           await builds.lockReleases();
           const release = await readRelease(tx, input.releaseId);
-          if (isPendingRevert(release) || release.phase === "RELEASE_REVERTED") {
+          if (isPendingRevert(release.revert) || release.phase === "RELEASE_REVERTED") {
             return { release, created: false };
           }
           const previousBuild = await previousBuildOf(tx, release, image);
@@ -183,7 +184,7 @@ const UNAVAILABLE: RevertRefusal = {
   message: RELEASE_UNAVAILABLE,
 };
 
-/** Owner-only preview and release request require the owner's own session throughout. */
+/** The owner-only preview and revert request both require the owner's own session. */
 const ONLY_THE_OWNER = "Only the owner can revert a release.";
 
 async function capabilityForRevert(
@@ -269,10 +270,6 @@ function pendingRevertRequest(
     refusal: null,
     revertedAt: null,
   };
-}
-
-function isPendingRevert({ revert }: ModuleBuild) {
-  return revert !== null && revert.refusal === null && revert.revertedAt === null;
 }
 
 function releaseNotFound() {

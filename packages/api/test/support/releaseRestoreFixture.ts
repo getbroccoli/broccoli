@@ -39,7 +39,7 @@ export const RESTORE_FAILED_MIGRATION = {
 };
 
 /** When the fixture's owner requests a revert. */
-export const REVERT_REQUESTED_AT = new Date("2026-01-04T00:00:00Z");
+const REVERT_REQUESTED_AT = new Date("2026-01-04T00:00:00Z");
 
 /** Live's owner is `OWNER`, with a confirmed build, or none for a first release, and a requested release of the next approval, with its real backup tools. */
 export async function liveWithRequestedRelease(
@@ -117,11 +117,11 @@ export async function liveWithRequestedRelease(
     dataDir,
     backups,
     identity,
-    approvals,
     /** The owner previews and confirms reverting `releaseId`. */
     async requestRevert(transact: Transact, releaseId: string) {
-      const { evidence } = await approvals(transact).revertPreview(OWNER, releaseId);
-      return approvals(transact).revertRelease(OWNER, { releaseId, evidence, acknowledged: true });
+      const revert = approvals(transact);
+      const { evidence } = await revert.revertPreview(OWNER, releaseId);
+      return revert.revertRelease(OWNER, { releaseId, evidence, acknowledged: true });
     },
     reconciliation: {
       phase: "RELEASE_FAILED" as const,

@@ -21,3 +21,8 @@ export const releaseRevert = z.strictObject({
 });
 
 export type ReleaseRevert = z.infer<typeof releaseRevert>;
+
+/** A revert neither refused nor put back: live has accepted it and has not finished it. */
+export function isPendingRevert(revert: ReleaseRevert | null): boolean {
+  return revert !== null && revert.refusal === null && revert.revertedAt === null;
+}

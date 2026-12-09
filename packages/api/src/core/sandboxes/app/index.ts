@@ -22,7 +22,7 @@ export type { SandboxReadoutRefusal, SandboxReadoutService } from "./sandboxRead
 export type { StartedRun } from "./sandboxStarts";
 export type { ClaimedRun, RunHosts, SlotControlService } from "./slotControlService";
 export { createBuildApprovals, type BuildApprovals } from "./buildApprovals";
-export type { ReleaseRevertInput, ReleaseRevertPreview } from "./buildRevert";
+export type { ReleaseRevertPreview } from "./buildRevert";
 export type { ReleaseCapability } from "./buildReleasePreflight";
 export { retainReleaseBackups } from "./retainReleaseBackups";
 export { prepareSupervisedBuild } from "./prepareSupervisedBuild";
@@ -31,7 +31,6 @@ export type {
   ReleaseReconciliation,
   RestoreDiagnosis,
   RestoreResult,
-  RevertedReleaseReconciliation,
 } from "./recoverFailedRelease";
 export { canStartReleaseAttempt } from "./buildReleaseReadback";
 export type { SandboxReviewService } from "./sandboxReviewService";

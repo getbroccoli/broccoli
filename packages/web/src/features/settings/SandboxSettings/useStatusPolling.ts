@@ -19,13 +19,13 @@ export function useStatusPolling(
   }, [enabled, startPolling, stopPolling]);
 }
 
-/** True once a pending request has stayed invisible for the discovery window. */
-export function useDiscoveryExpired(pending: object | null): boolean {
-  const [expired, setExpired] = useState<object | null>(null);
+/** True while a request whose response was lost may still appear in the authoritative state. */
+export function useDiscoveryWindow(pending: object | null): boolean {
+  const [settled, setSettled] = useState<object | null>(null);
   useEffect(() => {
     if (!pending) return;
-    const timer = setTimeout(() => setExpired(pending), DISCOVERY_MS);
+    const timer = setTimeout(() => setSettled(pending), DISCOVERY_MS);
     return () => clearTimeout(timer);
   }, [pending]);
-  return pending !== null && expired !== pending;
+  return pending !== null && settled !== pending;
 }

@@ -12,7 +12,7 @@ import { t } from "@/i18n";
 
 import { buildText, isPendingRevert, revertProgress } from "./sandboxText";
 import { isAuthorityRefusal } from "./useSandboxRelease";
-import { useDiscoveryExpired, useStatusPolling } from "./useStatusPolling";
+import { useDiscoveryWindow, useStatusPolling } from "./useStatusPolling";
 
 /** The preview the owner confirmed, kept until live runs the previous build again. */
 export type RevertRequest = {
@@ -98,7 +98,7 @@ function useRevertReadback(
     !status.loading &&
     !status.error &&
     (readback?.releaseAttempt?.revert ?? null) === null;
-  const discovering = useDiscoveryExpired(watching !== null && invisible ? watching : null);
+  const discovering = useDiscoveryWindow(watching !== null && invisible ? watching : null);
   const progress = watch ? revertProgress(readback, watch, { discovering }) : "reverting";
   useStatusPolling(
     watch !== null && progress === "reverting",
