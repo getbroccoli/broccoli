@@ -55,16 +55,15 @@ export interface DefinitionDraft {
  */
 export interface CustomFieldDefinitions {
   /**
-   * Compares this build's declarations with the stored definitions in one transaction and stores
-   * them, then serves the state it stored; refuses a change that would lose data with
-   * `CustomFieldDefinitionsRefused`, storing nothing and serving none. Returns the fields it serves.
+   * Compares this build's declarations with the stored definitions in one transaction, stores them
+   * and serves the state it stored; a change that would lose data is refused with
+   * `CustomFieldDefinitionsRefused`, storing and serving nothing.
    */
   load: (signal?: AbortSignal) => Promise<readonly CustomField[]>;
   /**
-   * Runs one change to the stored definitions in one transaction under the definitions lock: the
-   * change decides the fields to store, which are then checked the way the start checks them,
-   * stored, and served once the transaction commits. A refused change stores and serves nothing;
-   * `ctx` and the change's own rules belong to the caller.
+   * Runs one change to the stored definitions under the definitions lock: the change decides the
+   * fields, the start's checks run on them, and they are stored and served once the transaction
+   * commits, a refused change storing and serving nothing. The caller checks `ctx`.
    */
   change: <Result>(
     change: (

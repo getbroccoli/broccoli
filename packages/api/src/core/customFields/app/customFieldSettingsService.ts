@@ -28,9 +28,9 @@ export interface CustomFieldSettingsService {
   /** Adds a field of this type to the record type, at the position after its last field; refuses a label or options its rules refuse. Admins only. */
   createCustomField: (ctx: SecurityContext, input: CustomFieldCreateInput) => Promise<CustomField>;
   /**
-   * Changes the parts given: a part left out stays, `options` is every option in its new order, a
-   * new one named after its label. Refuses a removed option and leaving out an option, and making
-   * a field inactive while a process uses it. Admins only.
+   * Changes the parts given: a part left out stays, and `options` is every option in its new order,
+   * a new one named after its label; a removed or left-out option is refused, as is making a field
+   * inactive while a process uses it. Admins only.
    */
   updateCustomField: (ctx: SecurityContext, input: CustomFieldUpdateInput) => Promise<CustomField>;
   /** Removes a field nothing has used; refuses one a record, its history or a process holds. Admins only. */
