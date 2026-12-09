@@ -43,7 +43,7 @@ A manual check of permission profiles in Settings, built-in and custom, and of g
 - [ ] As the owner, Ana's panel shows Permissions in Access as "Employee"; opening it lists Employee checked and disabled with its tooltip "Everyone who works here has this", then Admin, then HR with its description.
 - [ ] Ticking HR and saving shows "Employee, HR" and History records "changed permissions Employee → Employee, HR".
 - [ ] Reopening the panel keeps "Employee, HR".
-- [ ] In Ana's browser, Ben's panel has "Remove Ben" in its ⋯ menu; Carl's panel has no Remove.
+- [ ] In Ana's browser, Ben's panel has "Remove Ben Okafor" in its ⋯ menu; Carl's panel has no Remove.
 - [ ] At phone width the picker opens within the screen, its menu is reachable and the Save bar fits; Ben's Remove still shows and Carl's does not.
 
 ## Who has it
@@ -52,10 +52,10 @@ Create a second custom profile "Reviewers" with Everyone › View on People, ope
 
 - [ ] The "New profile" stack has no "Who has it" tab; a saved custom one shows "Permissions" and "Who has it", and the Save bar belongs to Permissions only.
 - [ ] "Who has it" reads "Nobody has this profile yet." with the search and "Give to people" above it.
-- [ ] "Give to people" opens a person search; picking Ana toasts "Reviewers given to Ana.", lists her with "Given by you on <today>" and, after closing the stack, the People column shows 1.
+- [ ] "Give to people" opens a person search; picking Ana toasts "Reviewers given to Ana Lopez.", lists her with "Given by you on <today>" and, after closing the stack, the People column shows 1.
 - [ ] Giving it the same way to Priya lists both and the People column shows 2; searching "pri" leaves Priya, a search without matches reads "No one matches “…”.", and clearing it brings both back.
-- [ ] Picking Carl, who has no invite, toasts "Carl hasn’t been invited yet, so nothing changed." and lists nobody new.
-- [ ] Remove on Priya toasts "Reviewers removed from Priya.", drops her row, the People column shows 1 and Priya's History reads "changed permissions Employee, Reviewers → Employee".
+- [ ] Picking Carl, who has no invite, toasts "Carl Mendes hasn’t been invited yet, so nothing changed." and lists nobody new.
+- [ ] Remove on Priya toasts "Reviewers removed from Priya Nair.", drops her row, the People column shows 1 and Priya's History reads "changed permissions Employee, Reviewers → Employee".
 - [ ] Employee has no Who has it tab. Owner's reads "Only the owner has Owner; it can't be given." and offers no "Give to people" or Remove.
 - [ ] At phone width the tabs switch, each row shows its name, giver and date without overflow, the "Give to people" search fits the screen, and Remove is reachable by touch.
 
@@ -173,17 +173,17 @@ Run this after Access, as the owner, where Ana holds HR and Reviewers, and HR ha
 Run this after Access, where Ana holds the field-limited HR from Fields. In HR's Who has it, remove Ana, then delete HR from its row menu, then create HR as Saving does: on Profiles, Direct reports View, Edit and Delete, then Everyone View, Save, and give it to Ana. Set Priya's manager to Ana, so Ana has two direct reports, Ben and Priya. The owner, Ana, Priya, Ben and Carl make five people.
 
 - [ ] Settings → Permissions shows the tabs Profiles and Test permissions; Test permissions opens "Test as someone" with "Pick a person to see what their profiles let them see and do." and no grid.
-- [ ] Picking Ana shows "Test as Ana", "Profiles: Employee, HR", and Act as Ana disabled with "They hold a profile you don’t.", because Ana holds the custom HR and the owner doesn't.
-- [ ] The Profiles grid reads "5 people · via Employee, HR" under Everyone, "2 people · via HR, Employee" under Direct reports and "3 people · via Employee" under All reports.
-- [ ] Everyone View is a dark tick through Employee and HR; Direct reports Edit, Delete and Act as are dark ticks, Edit and Delete through HR and Act as through Employee; Everyone Add, Edit and Delete are empty.
-- [ ] Everyone View greys Self View, Direct reports View and Everyone above them View. All reports View stays a dark tick through Employee, because Employee reads Salary on All reports, which Everyone View does not name.
+- [ ] Picking Ana shows "Test as Ana Lopez", "Profiles: Employee, HR", and Act as Ana Lopez disabled with "They hold a profile you don’t.", because Ana holds the custom HR and the owner doesn't.
+- [ ] The Profiles grid reads "5 people · via Employee, HR" under Everyone, "2 people · via HR, Employee" under Direct reports and "3 people · via Employee, HR" under All reports.
+- [ ] Everyone View is a dark tick through Employee and HR; Direct reports Edit, Delete and Act as are dark ticks, Edit through Employee and HR, Delete through HR and Act as through Employee; Everyone Add, Edit and Delete are empty.
+- [ ] Everyone View greys Self View, Direct reports View and Everyone above them View. All reports View is a dark tick reading "via Employee, HR": HR through Everyone View, and Employee because it also reads Salary on All reports.
 - [ ] Pointing at the Everyone View tick reads "via Employee, HR"; the same words are in its accessible name, and tapping it on a phone opens them. Pointing at the grey Direct reports View tick also reads "via Employee, HR".
 - [ ] Hide no access is on and shows the grids for Profiles, Working Pattern and Time Off; turning it off adds Terms and Process Run with no ticks and no row line.
 - [ ] The Field limits list under the Profiles grid reads "All reports, View: All fields, Salary · Sensitive" from Employee, with no value.
 - [ ] Open HR from Profiles, tick National Insurance number's View under Everyone's Fields and save, then open Test permissions on Ana: the Field limits list adds "Everyone, View: All fields, National Insurance number · Sensitive", with no value.
-- [ ] Picking the owner shows "Profiles: Employee, Owner", Act as disabled with "You can’t act as yourself.", and Operations listing Workspace settings, Permissions, Options, Resetting the workspace and Modules and sandboxes, each "Allowed via Owner".
+- [ ] Picking the owner shows "Profiles: Employee, Owner", Act as disabled with "You can’t act as yourself.", and Operations listing Workspace settings, Permissions, Manage module options, Resetting the workspace and Modules and sandboxes, each "Allowed via Owner".
 - [ ] Picking Ana shows no Operations list, as Employee and HR hold none.
-- [ ] Picking Ben, who holds Employee only, enables Act as Ben; it opens Today with the acting banner, and Stop acting as returns to the owner.
+- [ ] Picking Ben, who holds Employee only, enables Act as Ben Okafor; it opens Today with the acting banner, and Stop acting as returns to the owner.
 - [ ] Inviting Carl with HR from his Work email card, then not accepting it, makes his card read "Profiles: Employee, HR" and "Not joined yet. This is what they get on joining."
 - [ ] HR's Who has it: Ana's row shows "Test permissions" beside Remove, and it opens `/settings/permissions?tab=test&person=<Ana's id>` with Ana picked.
 - [ ] Reloading `/settings/permissions?tab=test&person=<Ana's id>` shows the same view; a person id that names nobody shows "Test as someone" with the hint and no grid, and no error.
