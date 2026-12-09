@@ -169,6 +169,8 @@ function refuseSampleOwner(personName: string, demoOwnerName: string): void {
   }
 }
 
+const PREPARING_RETRY_SECONDS = 30;
+
 /** A new sandbox from a name and any packages, or a stored one by its id. */
 async function startOf(
   sandboxes: SandboxService,
@@ -200,7 +202,12 @@ async function startOf(
     ctx.requireOwnIdentity();
     ctx.require("DEVELOP_MODULES");
     requireAgentWriteScope(ctx);
-    return preparation.prepareThenAskToRetry("AGENT");
+    await preparation.prepare("AGENT");
+    return {
+      state: "PREPARING" as const,
+      retryAfterSeconds: PREPARING_RETRY_SECONDS,
+      message: `Preparing a place to run your sandbox. Call sandbox_start again with the same arguments in about ${PREPARING_RETRY_SECONDS} seconds.`,
+    };
   }
   // Without packages, a new sandbox runs the demo build.
   return sandboxes.start(ctx, {
