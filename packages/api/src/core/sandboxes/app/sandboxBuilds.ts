@@ -46,7 +46,7 @@ export interface SandboxBuilds {
   ): Promise<SelectedBuild>;
   /** The packages of these digests in their order, named from live's stored rows. */
   entriesOf(db: Orm | Tx, digests: readonly string[]): Promise<BuildPackageEntry[]>;
-  /** False only for a fixed slot origin on live's site, which refuses every candidate. */
+  /** False for a fixed slot origin on live's site, or before live has its origin; such a slot refuses candidates. */
   apartFromLive(slot: SandboxSlot): Promise<boolean>;
 }
 

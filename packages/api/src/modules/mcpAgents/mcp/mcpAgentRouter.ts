@@ -34,7 +34,7 @@ import {
   SANDBOX_TOOL_AREA,
   SANDBOX_UPLOAD_TOOLS,
 } from "./sandboxToolDefinitions";
-import type { SandboxTools } from "./sandboxTools";
+import { type SandboxTools, withUploadsAccepted } from "./sandboxTools";
 import { MODULE_GUIDE } from "./moduleGuide";
 
 /** Small enough to refuse anything but a tool call. */
@@ -75,7 +75,6 @@ export function mcpAgentRouter(
     sandboxes?: SandboxTools;
   },
 ): express.Router {
-  const offered = offeredTools(toolParts, sandboxes);
   const perPerson = rateLimit({
     windowMs: 60_000,
     limit: CALLS_PER_PERSON_PER_MINUTE,
@@ -101,9 +100,10 @@ export function mcpAgentRouter(
       }),
       express.json({ limit: MAX_BODY_BYTES }),
       refuseBatches,
-      asAgent(publicOrigin, resolveAgentSecurity, { offered, activity, logger }),
+      servingTools(toolParts, sandboxes),
+      asAgent(publicOrigin, resolveAgentSecurity, { activity, logger }),
       perPerson,
-      answerWithTools({ tools, toolParts, sandboxes, offered, activity, logger }),
+      answerWithTools({ tools, toolParts, activity, logger }),
     )
     .get("/module-guide", (_request, response) => {
       response.set("Cache-Control", "no-store").type("text/markdown").send(MODULE_GUIDE);
@@ -125,11 +125,31 @@ const onlyPost: express.RequestHandler = (request, response, next) => {
 interface ToolAnswer {
   tools: McpAgentToolService;
   toolParts: readonly ModuleToolPart[];
-  sandboxes: SandboxTools | undefined;
-  offered: OfferedTools;
   activity: AgentActivityService;
   logger: Logger;
 }
+
+type ServedTools = { sandboxes: SandboxTools | undefined; offered: OfferedTools };
+
+/** Settles the tools this call is offered: upload only while the agent slot can run what is uploaded. */
+function servingTools(
+  toolParts: readonly ModuleToolPart[],
+  all?: SandboxTools,
+): express.RequestHandler {
+  const offered = offeredTools(toolParts, all);
+  return async (_request, response, next) => {
+    const sandboxes = await withUploadsAccepted(all);
+    const served = {
+      sandboxes,
+      offered: sandboxes === all ? offered : offeredTools(toolParts, sandboxes),
+    };
+    (response.locals as { served: ServedTools }).served = served;
+    next();
+  };
+}
+
+const servedOf = (response: express.Response) =>
+  (response.locals as { served: ServedTools }).served;
 
 /**
  * Answers the call with a fresh MCP server holding the tools, acting as the call's person. A tool
@@ -142,13 +162,11 @@ function answerWithTools(answer: ToolAnswer): express.RequestHandler {
 async function answerCall({
   request,
   response,
-  offered,
   activity,
-  sandboxes: served,
   ...answer
 }: ToolAnswer & { request: express.Request; response: express.Response }): Promise<void> {
   const caller = agentOf(response);
-  const sandboxes = await withUploadsAccepted(served);
+  const { sandboxes, offered } = servedOf(response);
   const registered = { ...answer, sandboxes };
   const instructions = instructionsOf(
     registered.toolParts,
@@ -240,11 +258,7 @@ const refuseBatches: express.RequestHandler = (request, response, next) => {
 function asAgent(
   publicOrigin: (request: express.Request) => Promise<string>,
   resolveAgentSecurity: AgentSecurityResolver,
-  {
-    offered,
-    activity,
-    logger,
-  }: { offered: OfferedTools; activity: AgentActivityService; logger: Logger },
+  { activity, logger }: { activity: AgentActivityService; logger: Logger },
 ): express.RequestHandler {
   return async (request, response, next) => {
     const origin = await publicOrigin(request);
@@ -256,7 +270,7 @@ function asAgent(
       refuseAgentCall(response, 401, `Bearer ${error}${metadata}`);
       return;
     }
-    const tool = toolCalledBy(request.body, offered);
+    const tool = toolCalledBy(request.body, servedOf(response).offered);
     const { security: ctx, clientId } = agent;
     const refusal = {
       ctx,
@@ -339,12 +353,4 @@ function instructionsOf(
       reach === null || reach.has(module) ? (part.instruction ?? []) : [],
     ),
   ].join(" ");
-}
-
-/** The sandbox tools, offering upload only while the agent slot can run what is uploaded. */
-async function withUploadsAccepted(
-  tools: SandboxTools | undefined,
-): Promise<SandboxTools | undefined> {
-  if (!tools?.packages || (await tools.sandboxes.acceptsPackageUploads())) return tools;
-  return { ...tools, packages: undefined };
 }
