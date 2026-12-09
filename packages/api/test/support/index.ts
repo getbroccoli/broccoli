@@ -118,7 +118,7 @@ export {
 } from "./testDatabases";
 export { TEST_OWNER, TestEnv, type SignedInOwner, type TestEnvOptions } from "./testEnv";
 export { TestSeed } from "./testSeed";
-export { TEST_SECRET_BOX } from "./testSecretBox";
+export { createSecretBox, TEST_SECRET_BOX } from "./testSecretBox";
 export { storedFileIds } from "./storedFileIds";
 export {
   companyService,
@@ -302,7 +302,6 @@ export { storeExamplePackage } from "./examplePackage";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";
 export type { SandboxLive } from "./sandboxes";
-export { createSecretBox } from "../../src/core/secrets";
 
 export {
   createModulePackageService,
