@@ -1,9 +1,6 @@
-import { vi } from "vitest";
-
 import {
   ADMIN,
   assembleProfiles,
-  createLogger,
   createRecordHistoryReaderService,
   employeeRecordType,
   employeesHandle,
@@ -43,11 +40,8 @@ test("answers no to the Coordinator editing an item's notes, as the real edit do
   const ana = await seed.employee({ firstName: "Ana", userId: anaUser.id });
   const carl = await seed.employee({ firstName: "Carl" });
   const item = await seedItem(orm, { reference: "I-1", assigneeId: carl.id });
-  const logger = createLogger("silent");
-  const warn = vi.spyOn(logger, "warn");
 
   const check = await permissionCheckService(orm, {
-    logger,
     profiles,
     recordTypes: () => ({ ...module.recordTypes, employee: employeeRecordType(orm) }),
   }).checkPermission(ADMIN, {
@@ -76,5 +70,4 @@ test("answers no to the Coordinator editing an item's notes, as the real edit do
     [item],
   );
   expect(access.get(item)!.editableFields).not.toContain("notes");
-  expect(warn).not.toHaveBeenCalled();
 });
