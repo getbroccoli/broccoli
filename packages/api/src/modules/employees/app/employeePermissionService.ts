@@ -12,6 +12,7 @@ import {
   type PermissionProfile,
   type ProfileDefinitions,
   profilesOf,
+  type Scope,
   type SecurityContext,
 } from "@broccoli/sdk/security";
 import type { HistoryLine } from "@broccoli/sdk/records";
@@ -20,16 +21,33 @@ import {
   readGiveableProfiles,
   readListedProfileDefinitions,
 } from "../../../core/security";
-import { employeeRepository } from "../db";
+import { employeeRepository, inviteRepository } from "../db";
 import { parseEmployeeIds, permissionProfilesText } from "../domain";
 import {
   changePermissionProfiles as changeProfilesForPeople,
   type ChangedPermissionProfiles,
 } from "./changePermissionProfiles";
+import { employeeDirectory } from "./employeeDirectory";
 import { readableResult } from "./readableResult";
 
 const owners = createOwnerService();
 const recordHistory = createRecordHistoryService();
+
+/** What a person's profiles let them reach, for Settings → Permissions → Test permissions. */
+export interface PermissionTest {
+  /** Their loaded profiles, `EMPLOYEE` first and `OWNER` for the owner's. */
+  profiles: PermissionProfile[];
+  /** False when nobody signs in as them yet; `profiles` are then what they get on joining. */
+  joined: boolean;
+  /** How many people each scope reaches from them. */
+  reach: PermissionScopeReach[];
+}
+
+/** How many people one scope reaches from a person. */
+export interface PermissionScopeReach {
+  scope: Scope;
+  people: number;
+}
 
 /** The permission profiles of the user each employee signs in as. */
 export interface EmployeePermissionService {
@@ -77,6 +95,16 @@ export interface EmployeePermissionService {
     profile: PermissionProfile,
     employeeIds: readonly string[],
   ) => Promise<Map<string, HistoryLine>>;
+  /**
+   * What each employee's profiles let them reach, by employee id: their loaded profiles, for an
+   * unjoined person those of their open invite, and how many people each scope reaches from them.
+   * Empty for a caller without `MANAGE_PERMISSIONS`, while acting as someone, or for people they
+   * may not read.
+   */
+  readPermissionTest: (
+    ctx: SecurityContext,
+    employeeIds: readonly string[],
+  ) => Promise<Map<string, PermissionTest>>;
   /**
    * The module and stored custom profiles, active or deactivated, which the person panel names
    * beside `ADMIN`, in load order; none for a caller who reads no employee, as they read nobody's
@@ -226,7 +254,75 @@ export function createEmployeePermissionService({
         value: profile,
       });
     },
+    async readPermissionTest(ctx, employeeIds) {
+      if (ctx.actor !== null || !ctx.can("MANAGE_PERMISSIONS")) return new Map();
+      const scope = await ctx.recordScope("employee", "read");
+      const ids = [
+        ...new Set(
+          employeeIds.flatMap((id) => {
+            const employeeId = parseUuid(id);
+            return employeeId && isInRecordScope(scope, employeeId) ? [employeeId] : [];
+          }),
+        ),
+      ];
+      if (ids.length === 0) return new Map();
+      const employees = await employeeRepository(orm).findByIds(ids);
+      if (employees.length === 0) return new Map();
+      const userIds = employees.flatMap(({ userId }) => (userId === null ? [] : [userId]));
+      const unjoined = employees.flatMap(({ id, userId }) => (userId === null ? [id] : []));
+      const stored = await permissionProfileRepository(orm).findProfiles(userIds);
+      const openInvites = await inviteRepository(orm).findOpen(unjoined);
+      const ownerUserId = (await owners.readOwner(orm))?.userId;
+      const merged = await readListedProfileDefinitions(orm, definitions);
+      const directory = employeeDirectory(orm);
+      const [managers, people, reports] = await Promise.all([
+        directory.managersAbove(ids),
+        employeeRepository(orm).count(),
+        Promise.all(ids.map((id) => directory.reportsBelow(id))),
+      ]);
+      const reportsOf = new Map(ids.map((id, index) => [id, reports[index]!]));
+      const inviteProfilesOf = new Map(
+        openInvites.map(({ employeeId, profiles }) => [employeeId, profiles]),
+      );
+      return new Map(
+        employees.map(({ id, userId }) => [
+          id,
+          {
+            profiles: profilesOf(
+              userId === null ? (inviteProfilesOf.get(id) ?? []) : (stored.get(userId) ?? []),
+              userId !== null && userId === ownerUserId,
+              merged,
+            ),
+            joined: userId !== null,
+            reach: reachOf({
+              reports: reportsOf.get(id) ?? [],
+              managers: managers.get(id) ?? [],
+              people,
+            }),
+          },
+        ]),
+      );
+    },
   };
+}
+
+/** How many people each scope reaches from a person, counting as `ScopeResolver` does. */
+function reachOf({
+  reports,
+  managers,
+  people,
+}: {
+  reports: readonly { depth: number }[];
+  managers: readonly string[];
+  people: number;
+}): PermissionScopeReach[] {
+  return [
+    { scope: "self", people: 1 },
+    { scope: "direct_reports", people: reports.filter(({ depth }) => depth === 1).length },
+    { scope: "all_reports", people: reports.length },
+    { scope: "managers", people: managers.length },
+    { scope: "all", people },
+  ];
 }
 
 /** The employee whose profiles may change: one who joined and is not the owner; refuses others. */
