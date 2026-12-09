@@ -3,7 +3,8 @@ import { useState, type KeyboardEvent } from "react";
 import { t } from "@/i18n";
 
 import { objectLabel } from "../objectLabel";
-import type { RecordAction, Scope } from "../profileGrid";
+import type { Scope } from "../profileGrid";
+import { ChangeHeader } from "./ChangeHeader";
 import { type Column, type EditableProps, GridRow, type ReadOnlyProps, type Row } from "./GridRow";
 
 const ROWS: readonly Row[] = [
@@ -33,9 +34,6 @@ const ROWS: readonly Row[] = [
     description: "settings.permissions.rowDescription.managers",
   },
 ];
-
-/** The columns the first header row groups under CHANGE. */
-const CHANGE_ACTIONS: readonly RecordAction[] = ["create", "update", "delete"];
 
 const COLUMNS: readonly Column[] = [
   { action: "read", label: "settings.permissions.column.view" },
@@ -103,31 +101,5 @@ export function PermissionGrid(props: Props) {
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** The editable grid's first header row: CHANGE over Add, Edit and Delete and underlined, as the boards show it; read-only grids keep one header row. */
-function ChangeHeader({ columns }: { columns: readonly Column[] }) {
-  const first = columns.findIndex(({ action }) => CHANGE_ACTIONS.includes(action));
-  const last = columns.findLastIndex(({ action }) => CHANGE_ACTIONS.includes(action));
-  if (first === -1) return null;
-  return (
-    <tr>
-      <th scope="col" className="py-1" aria-hidden />
-      {columns.slice(0, first).map(({ action }) => (
-        <th key={action} scope="col" className="py-1" aria-hidden />
-      ))}
-      <th
-        scope="col"
-        colSpan={last - first + 1}
-        className="border-b border-border px-3 py-1 text-center font-medium"
-      >
-        {t("settings.permissions.column.change")}
-      </th>
-      {columns.slice(last + 1).map(({ action }) => (
-        <th key={action} scope="col" className="py-1" aria-hidden />
-      ))}
-      <th scope="col" className="py-1" aria-hidden />
-    </tr>
   );
 }

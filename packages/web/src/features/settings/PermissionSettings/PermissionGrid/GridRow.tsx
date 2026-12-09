@@ -1,6 +1,6 @@
-import { Check, X } from "@phosphor-icons/react";
+import { X } from "@phosphor-icons/react";
 import { useId, type ReactNode } from "react";
-import { Button, cn, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";
@@ -20,6 +20,7 @@ import { ResetToBuiltIn } from "../ResetToBuiltIn";
 import { FieldList } from "./FieldList";
 import { FieldsButton } from "./FieldsButton";
 import { PermissionCell } from "./PermissionCell";
+import { type ReadOnlyCell, ReadOnlyTick } from "./ReadOnlyTick";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 
@@ -28,13 +29,6 @@ export type Row = { scope: Scope; label: MessageKey; description: MessageKey };
 
 /** One column: the action it ticks and its header. */
 export type Column = { action: RecordAction; label: MessageKey };
-
-/** One read-only cell: whether a profile grants it, whether a wider row covers it, and the profiles it comes through. */
-export type ReadOnlyCell = {
-  granted: boolean;
-  covered: boolean;
-  via: readonly string[];
-};
 
 export type EditableProps = {
   object: ObjectEntry;
@@ -205,32 +199,5 @@ export function GridRow({
         </tr>
       )}
     </>
-  );
-}
-
-/** A read-only tick with the profiles behind it: grey when a wider row covers it, and a tap or hover names them. */
-function ReadOnlyTick({ cell, label }: { cell: ReadOnlyCell | undefined; label: string }) {
-  if (!cell || (!cell.granted && !cell.covered)) return null;
-  const via = t("settings.permissions.test.via", { profiles: cell.via.join(", ") });
-  return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <button
-            type="button"
-            title={via}
-            aria-label={`${label}, ${via}`}
-            className="mx-auto grid size-6 place-items-center rounded outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-          />
-        }
-      >
-        <Check
-          aria-hidden
-          weight="bold"
-          className={cn("size-4", cell.granted ? "text-foreground" : "text-muted-foreground/50")}
-        />
-      </PopoverTrigger>
-      <PopoverContent className="w-auto px-2 py-1 text-xs">{via}</PopoverContent>
-    </Popover>
   );
 }
