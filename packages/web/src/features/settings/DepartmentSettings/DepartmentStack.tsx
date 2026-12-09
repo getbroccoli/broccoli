@@ -10,6 +10,7 @@ import {
 } from "@broccoli/web-sdk/ui";
 
 import { DepartmentSettingsDocument } from "@/__generated__/graphql";
+import { departmentColours } from "@/features/employees";
 import { t } from "@/i18n";
 
 import { DEPARTMENT_SHEET, DepartmentEditor } from "./DepartmentEditor";
@@ -24,10 +25,17 @@ type Props = {
 export function DepartmentStack({ departmentId, onClose }: Props) {
   const { data, error, loading, refetch } = useQuery(DepartmentSettingsDocument);
   const department = data?.departments.find(({ id }) => id === departmentId) ?? null;
+  const colour =
+    data && department ? departmentColours(data.departments).get(department.id) : undefined;
 
   if (data && (departmentId === null || department)) {
     return (
-      <DepartmentEditor key={departmentId ?? "new"} department={department} onClose={onClose} />
+      <DepartmentEditor
+        key={departmentId ?? "new"}
+        department={department}
+        colour={colour}
+        onClose={onClose}
+      />
     );
   }
   return (

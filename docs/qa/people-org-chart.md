@@ -14,16 +14,19 @@ A manual check of opening the org chart from People, its opening level, report c
 - [ ] "Diagram" sits beside the search field, before the Department filter.
 - [ ] With the network panel open, opening People sends no `OrgChartPeople` request; pressing Diagram sends one with `first: 10000`.
 - [ ] The modal is titled "People · Org chart", 90vw wide and 96vh tall on a desktop screen, and closes with × or Escape, which return focus to Diagram.
+- [ ] At 1440 px, the title shows the chart's count beside it, such as "40 people" or "1 person"; at 390 px the count is hidden.
+- [ ] The toolbar holds Focus and Department on the left and Collapse and Expand all at the right edge; on a phone the two buttons show icons only.
 - [ ] While the read runs, three skeleton cards fill the chart; no card shows before the last page succeeds.
 - [ ] It opens with Oliver Bennett and his direct reports in name order: James Whitfield, Lucy Fraser, Priya Shah and Rachel Doyle. Daniel Okafor and the teams below them stay hidden.
+- [ ] Each card shows the photo, name and job title, then the department chip and the location on one row.
 - [ ] Opening a branch lays out the shown cards again; the chart does not refit, and panning and zooming leave the cards where they are.
 - [ ] With a search in the toolbar, the table keeps it, and the chart ignores it: it reads everyone the caller may read and shows "All people · table search does not apply". A department filter also stays on the table and the chart ignores it.
 - [ ] Closing the chart returns to the same search, department, sort and page.
 
 ## Focus, Expand all and Collapse
 
-- [ ] Focus sits in the toolbar and reads "Focus: All" before anyone is focused.
-- [ ] Open Focus, type "Dan" and pick Daniel Okafor. The chart shows only his line, Oliver Bennett → Priya Shah → Daniel Okafor, then Daniel's eight direct reports in name order, including future starter Lewis Grant. Daniel is centred at 100%, and Focus reads "Focus: Daniel Okafor".
+- [ ] Focus sits in the toolbar and reads "Focus All" before anyone is focused: a muted "Focus" label and a bold value in one bordered box, with no colon.
+- [ ] Open Focus, type "Dan" and pick Daniel Okafor. The chart shows only his line, Oliver Bennett → Priya Shah → Daniel Okafor, then Daniel's eight direct reports in name order, including future starter Lewis Grant. Daniel is centred at 100%, and Focus reads "Focus Daniel Okafor".
 - [ ] Expand all adds nothing to Daniel's branch, because his reports have no reports. Collapse leaves the line and Daniel with his chip closed, and Daniel stays centred.
 - [ ] Clicking Priya Shah's card body focuses her: Oliver Bennett → Priya Shah, then her three direct reports, Charlotte Evans, Daniel Okafor and Ravi Kumar.
 - [ ] Expand all adds Isla Murray and Daniel's team, 12 people below Priya. Collapse leaves only Oliver and Priya.
@@ -38,7 +41,7 @@ A manual check of opening the org chart from People, its opening level, report c
 - [ ] On People, note the chip colours of Engineering and Sales. Press Diagram: Priya Shah carries Engineering's chip, in that colour, and Oliver Bennett's card shows none.
 - [ ] Open Priya Shah's team with her report chip: Charlotte Evans carries Sales's chip, and Daniel Okafor and Ravi Kumar carry Engineering's, each in the same colour as on People.
 - [ ] Focus Priya Shah and pick Engineering in the chart's Department filter: Oliver Bennett and Charlotte Evans dim, Priya Shah, Daniel Okafor and Ravi Kumar stay bright, every line stays drawn and Priya Shah stays centred.
-- [ ] The Department filter takes Engineering's colour, as on People.
+- [ ] The Department filter takes Engineering's colour, as on People, and reads "Department" at 1440 px and "Dept" at 390 px before the bold value.
 - [ ] On Charlotte Evans's dimmed card, the chip stays a label and never opens the person, the card body focuses her and her name opens the panel.
 - [ ] Reopen Diagram, focus Priya Shah and pick Engineering again: Expand all dims the newly shown cards outside Engineering, and choosing All in Focus keeps Engineering picked, dimming everyone outside it in the opening view.
 - [ ] Choosing "All departments" clears the dimming and nothing moves.
@@ -46,7 +49,8 @@ A manual check of opening the org chart from People, its opening level, report c
 
 ## Report chips
 
-- [ ] A manager's name has a chip with the number of direct reports: Oliver 4, Priya 3 and Daniel 8. Someone without reports, such as Emily Clarke, has no chip.
+- [ ] A manager's card has a chip with the number of direct reports: Oliver 4, Priya 3 and Daniel 8. Someone without reports, such as Emily Clarke, has no chip.
+- [ ] The chip sits centred on the card's bottom edge and shows a caret: down while its team is closed, up while it is open.
 - [ ] The chip counts only direct reports: Priya's chip reads 3 while her branch holds 12 people.
 - [ ] Priya's chip reveals Daniel Okafor; Daniel's chip reveals his team, including Emily Clarke and future starter Lewis Grant.
 - [ ] A second press on the chip hides that team and leaves other open teams open.
@@ -84,7 +88,7 @@ Run this with a screen reader if the machine has one (VoiceOver, NVDA or Orca); 
 ## Empty cases
 
 - [ ] One person: finish a fresh company from [QA setup](setup.md) with nobody added, so the owner is alone. Diagram shows one card, with no chip and no reporting-line hint.
-- [ ] People without managers: start a fresh company and add two people without a manager as [QA setup](setup.md#add-employees) shows. The chart shows all three as roots in a wrapped row, none with a chip.
+- [ ] People without managers: start a fresh company and add two people without a manager as [QA setup](setup.md#add-employees) shows. The chart shows all three as roots at 100% in rows of five, none with a chip, under an info box with the (i) icon.
 - [ ] As the owner, that chart reads "Set each person’s manager to draw the chart: select people in the People list and use Set manager."
 - [ ] Act as one of them as [Act as another employee](act-as.md) shows: the same chart reads "Reporting lines haven’t been set yet. Ask your workspace admin."
 - [ ] No readable people: delete every employee as [People directory](directory-page.md#setup) shows. Diagram opens an empty chart with no cards and no reporting-line hint.
@@ -296,12 +300,13 @@ Pan, zoom, Focus and Close are measured from the full chart: before each, press 
 ## Desktop and 390 px
 
 - [ ] At 1440 × 900, the chart is still a centred modal 90vw wide and 96vh tall.
-- [ ] At 390 × 844, opening Diagram shows the chart as a full-height bottom sheet: no sideways page scroll, the title and × are visible, the toolbar wraps and the zoom controls are reachable.
+- [ ] At 390 × 844, opening Diagram shows the chart as a full-height bottom sheet: no sideways page scroll, the title and × are visible, the toolbar stays on one row with truncated picker values and the zoom controls are reachable.
 - [ ] At 1440 px, the opening set fits, each manager sits above their reports with a line between them, and the title and controls are reachable without the page scrolling.
 - [ ] At 390 px, the toolbar wraps and Diagram stays reachable next to the search field and Department filter.
 - [ ] At 390 px, the modal fits the screen without the page scrolling sideways, and a card's name, job title and location are readable.
 - [ ] At 390 px, panning reaches every card of an open team, the zoom controls stay reachable, and following a name opens the panel and closes back to People.
-- [ ] At 390 px, the toolbar wraps without sideways page scroll, the Focus picker's popover fits the screen, and a focused card fits at 100%.
+- [ ] At 390 px, the toolbar stays on one row without sideways page scroll, the Focus picker's popover fits the screen, and a focused card fits at 100%.
+- [ ] At 390 px, focusing Daniel Okafor shows "Drag to see all 8 reports" at the bottom right of the chart; at 1440 px the same focus shows no hint.
 - [ ] At 390 px, tapping a card focuses that person, Expand all and Collapse still act on the focused branch, All returns to the opening view, and panning still works.
-- [ ] At 390 px, the department chips, the Engineering pick and "All departments" work as at 1440 px: the toolbar wraps without sideways page scroll, the chip fits the card, and the dimming reads on a phone.
+- [ ] At 390 px, the department chips, the Engineering pick and "All departments" work as at 1440 px: the toolbar stays on one row without sideways page scroll, the chip fits the card, and the dimming reads on a phone.
 - [ ] Run the 1,000 people section at both sizes: 1440 × 900 and 390 × 844.

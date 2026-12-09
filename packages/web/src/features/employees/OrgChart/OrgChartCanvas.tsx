@@ -1,26 +1,12 @@
-import {
-  Background,
-  Controls,
-  ReactFlow,
-  useReactFlow,
-  type Edge,
-  type FitBounds,
-  type FitBoundsOptions,
-  type NodeTypes,
-} from "@xyflow/react";
+import { ReactFlow, type Edge, type NodeTypes } from "@xyflow/react";
 import { useEffect, useMemo, useRef, type FocusEvent } from "react";
 
 import { t } from "@/i18n";
 
 import type { DepartmentColour } from "../departmentColour";
+import { ChartViewport, MIN_ZOOM } from "./ChartViewport";
 import { OrgChartCard, type OrgChartCardNode } from "./OrgChartCard";
-import {
-  CARD_HEIGHT,
-  CARD_WIDTH,
-  layoutBounds,
-  layoutOrgChart,
-  type OrgChartPosition,
-} from "./orgChartLayout";
+import { layoutOrgChart, type OrgChartPosition } from "./orgChartLayout";
 import { cardSentence } from "./orgChartSentence";
 import { dimmedIds, nearestShownId, shownIds as chartShownIds, type OrgTree } from "./orgChartTree";
 import type { OrgChartPerson } from "./useOrgChartPeople";
@@ -37,27 +23,14 @@ type Props = {
   departmentId: string | undefined;
   /** Each department's colour, so each card's chip matches the People list. */
   colourById: ReadonlyMap<string, DepartmentColour>;
+  /** Whether the chart has no reporting lines: its cards show name and job title only, and it opens on the centred grid. */
+  noReportingLines: boolean;
   onToggle: (id: string) => void;
   onFocus: (id: string) => void;
   onFollow: (id: string) => void;
 };
 
 const NODE_TYPES = { orgChartCard: OrgChartCard } satisfies NodeTypes;
-
-/** Fit shows a team of 16 direct reports at 390 px, where React Flow's 0.5 default minimum is too high. */
-const MIN_ZOOM = 0.05;
-
-/** The opening fit and the return to All: room around the whole layout, at the same minimum zoom. */
-const FIT_VIEW_OPTIONS = { padding: 0.2, minZoom: MIN_ZOOM };
-
-/** The fit control keeps the 5% margin React Flow's own fit leaves around the whole layout. */
-const FIT_CONTROL_OPTIONS: FitBoundsOptions = { padding: "5%" };
-
-/** Keeps React Flow's own fit off the mounted cards, so only onFitView's whole-layout fit runs. */
-const SKIP_PARTIAL_FIT = { nodes: [] };
-
-/** A focus centres its card at 100%, so the person stays readable on a 390 px screen. */
-const FOCUS_ZOOM = 1;
 
 /** The chart's canvas: the visible branches, laid out once per shown set, with pan and zoom only. */
 export function OrgChartCanvas({
@@ -67,6 +40,7 @@ export function OrgChartCanvas({
   openIds,
   departmentId,
   colourById,
+  noReportingLines,
   onToggle,
   onFocus,
   onFollow,
@@ -91,6 +65,7 @@ export function OrgChartCanvas({
         focusId,
         openIds,
         dimmed,
+        noReportingLines,
         colourById,
         onToggle,
         onFocus,
@@ -104,6 +79,7 @@ export function OrgChartCanvas({
       focusId,
       openIds,
       dimmed,
+      noReportingLines,
       colourById,
       onToggle,
       onFocus,
@@ -154,12 +130,16 @@ export function OrgChartCanvas({
     }),
     [],
   );
+  // The hint counts the focused person's reports the chart shows now, not a collapsed branch's.
+  const focusedReportCount =
+    focusId === null
+      ? 0
+      : (tree.childIds.get(focusId) ?? []).filter((id) => shownIds.includes(id)).length;
   return (
     <ReactFlow
       nodes={mountedGraph.nodes}
       edges={mountedGraph.edges}
       nodeTypes={NODE_TYPES}
-      onInit={(instance) => fitToLayout(instance.fitBounds, positions)}
       minZoom={MIN_ZOOM}
       nodesDraggable={false}
       nodesConnectable={false}
@@ -169,60 +149,17 @@ export function OrgChartCanvas({
       disableKeyboardA11y
       deleteKeyCode={null}
       ariaLabelConfig={ariaLabels}
+      proOptions={{ hideAttribution: true }}
       onFocus={rememberFocusedCard}
     >
-      <Background />
-      <ChartViewport focusId={focusId} positions={positions} />
+      <ChartViewport
+        focusId={focusId}
+        reportCount={focusedReportCount}
+        positions={positions}
+        noReportingLines={noReportingLines}
+      />
     </ReactFlow>
   );
-}
-
-type ViewportProps = {
-  focusId: string | null;
-  positions: ReadonlyMap<string, OrgChartPosition>;
-};
-
-/**
- * The controls, and the viewport kept in step with the focus: the focused card centred, and the
- * opening fit back on All. Without a focus, an Expand all, Collapse or chip press leaves the
- * viewport alone.
- */
-function ChartViewport({ focusId, positions }: ViewportProps) {
-  const { setCenter, fitBounds } = useReactFlow();
-  const hadFocus = useRef(false);
-  useEffect(() => {
-    if (focusId !== null) {
-      hadFocus.current = true;
-      const position = positions.get(focusId);
-      if (position) {
-        void setCenter(position.x + CARD_WIDTH / 2, position.y + CARD_HEIGHT / 2, {
-          zoom: FOCUS_ZOOM,
-        });
-      }
-      return;
-    }
-    if (!hadFocus.current) return;
-    hadFocus.current = false;
-    fitToLayout(fitBounds, positions);
-  }, [focusId, positions, setCenter, fitBounds]);
-  return (
-    <Controls
-      position="bottom-left"
-      showInteractive={false}
-      fitViewOptions={SKIP_PARTIAL_FIT}
-      onFitView={() => fitToLayout(fitBounds, positions, FIT_CONTROL_OPTIONS)}
-    />
-  );
-}
-
-/** Fits the viewport to the whole layout, since a batch shows only part of the cards. */
-function fitToLayout(
-  fitBounds: FitBounds,
-  positions: ReadonlyMap<string, OrgChartPosition>,
-  options: FitBoundsOptions = FIT_VIEW_OPTIONS,
-): void {
-  if (positions.size === 0) return;
-  void fitBounds(layoutBounds(positions), options);
 }
 
 /** The graph trimmed to the cards mounted now: their nodes, and the edges with both ends mounted. */
@@ -245,12 +182,12 @@ function buildGraph(
   focusId: string | null,
   openIds: ReadonlySet<string>,
   dimmed: ReadonlySet<string>,
+  noReportingLines: boolean,
   colourById: ReadonlyMap<string, DepartmentColour>,
   onToggle: (id: string) => void,
   onFocus: (id: string) => void,
   onFollow: (id: string) => void,
 ): { nodes: OrgChartCardNode[]; edges: Edge[] } {
-  const shown = new Set(shownIds);
   const nodes = shownIds.flatMap((id): OrgChartCardNode[] => {
     const person = peopleById.get(id);
     if (!person) return [];
@@ -269,6 +206,7 @@ function buildGraph(
           open: openIds.has(id),
           focused: id === focusId,
           dimmed: dimmed.has(id),
+          compact: noReportingLines,
           departmentColour: person.department ? colourById.get(person.department.id) : undefined,
           onToggle: () => onToggle(id),
           onFocus: () => onFocus(id),
@@ -277,7 +215,13 @@ function buildGraph(
       },
     ];
   });
-  const edges = shownIds.flatMap((id): Edge[] =>
+  return { nodes, edges: shownEdges(tree, shownIds) };
+}
+
+/** The reporting lines between the shown people, in the chart's child order. */
+function shownEdges(tree: OrgTree, shownIds: readonly string[]): Edge[] {
+  const shown = new Set(shownIds);
+  return shownIds.flatMap((id): Edge[] =>
     (tree.childIds.get(id) ?? [])
       .filter((reportId) => shown.has(reportId))
       .map((reportId) => ({
@@ -288,7 +232,6 @@ function buildGraph(
         style: { stroke: "var(--color-border)" },
       })),
   );
-  return { nodes, edges };
 }
 
 /** The name of the person's manager, or null when they have no manager in the list. */

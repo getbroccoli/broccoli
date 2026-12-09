@@ -44,7 +44,10 @@ export const settingsEn = {
   "settings.locations.notFound": "This location could not be found.",
   "settings.locations.retry": "Try again",
   "settings.departments.title": "Departments",
-  "settings.departments.description": "The parts of the company people belong to.",
+  "settings.departments.description":
+    "The parts of the company people belong to. Each person is in one department at most.",
+  "settings.departments.colourNote":
+    "Each department keeps one colour on the org chart and in the People list.",
   "settings.departments.empty": "No departments yet. Add one with New department.",
   "settings.departments.new": "New department",
   "settings.departments.column.department": "Department",
@@ -52,6 +55,7 @@ export const settingsEn = {
   "settings.departments.people": "{count} people",
   "settings.departments.peopleOne": "1 person",
   "settings.departments.name": "Name",
+  "settings.departments.renameHelp": "People's history keeps the old name after a rename.",
   "settings.departments.saveLine.added": "Saving adds {name}.",
   "settings.departments.saveLine.renamed": "Saving renames {from} to {to}.",
   "settings.departments.save": "Save",

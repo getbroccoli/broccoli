@@ -54,13 +54,22 @@ export function OrgChartToolbar({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-2">
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger render={<Button size="sm" variant="outline" />}>
-          <span className="max-w-56 truncate">
-            {focusName === null
-              ? t("people.orgChart.focus.all")
-              : t("people.orgChart.focus.person", { name: focusName })}
+        <PopoverTrigger
+          render={
+            <Button
+              size="sm"
+              variant="outline"
+              className="min-w-0 flex-1 shrink justify-start sm:flex-none"
+            />
+          }
+        >
+          <span className="shrink-0 text-[12.5px] font-normal text-muted-foreground">
+            {t("people.orgChart.focus")}
+          </span>
+          <span className="max-w-56 min-w-0 truncate font-semibold">
+            {focusName ?? t("people.orgChart.all")}
           </span>
           <CaretDown size={12} aria-hidden />
         </PopoverTrigger>
@@ -74,20 +83,23 @@ export function OrgChartToolbar({
         </PopoverContent>
       </Popover>
       <DepartmentFilter
+        className="min-w-0 flex-1 sm:flex-none"
         departments={departments}
         departmentsLoading={departmentsLoading}
         colourById={colourById}
         value={departmentId}
         onChange={onDepartmentChange}
       />
-      <Button size="sm" variant="outline" onClick={onCollapse}>
-        <ArrowsInSimple size={14} aria-hidden />
-        {t("people.orgChart.collapse")}
-      </Button>
-      <Button size="sm" variant="outline" onClick={onExpandAll}>
-        <ArrowsOutSimple size={14} aria-hidden />
-        {t("people.orgChart.expandAll")}
-      </Button>
+      <div className="ml-auto flex gap-2">
+        <Button size="sm" variant="outline" onClick={onCollapse}>
+          <ArrowsInSimple size={14} aria-hidden className="sm:hidden" />
+          <span className="sr-only sm:not-sr-only">{t("people.orgChart.collapse")}</span>
+        </Button>
+        <Button size="sm" variant="outline" onClick={onExpandAll}>
+          <ArrowsOutSimple size={14} aria-hidden className="sm:hidden" />
+          <span className="sr-only sm:not-sr-only">{t("people.orgChart.expandAll")}</span>
+        </Button>
+      </div>
     </div>
   );
 }

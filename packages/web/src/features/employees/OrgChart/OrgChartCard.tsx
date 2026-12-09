@@ -7,10 +7,10 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import type { FocusEvent } from "react";
-import { UsersThree } from "@phosphor-icons/react";
+import { CaretDown, CaretUp } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { Avatar } from "@broccoli/web-sdk/people";
-import { Button, cn } from "@broccoli/web-sdk/ui";
+import { cn } from "@broccoli/web-sdk/ui";
 
 import type { DepartmentColour } from "../departmentColour";
 import { DepartmentChip } from "../DepartmentChip";
@@ -29,6 +29,8 @@ export type OrgChartCardData = {
   focused: boolean;
   /** Whether the chart's picked department leaves this person outside it. */
   dimmed: boolean;
+  /** Whether the card drops its department and location line, for a chart with no reporting lines. */
+  compact: boolean;
   /** The department's palette classes, or undefined when the colour map lacks it. */
   departmentColour: DepartmentColour | undefined;
   onToggle: () => void;
@@ -50,6 +52,7 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
     open,
     focused,
     dimmed,
+    compact,
     departmentColour,
     onToggle,
     onFocus,
@@ -81,9 +84,10 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
   return (
     <div
       onFocus={keepCardInView}
+      style={{ width: CARD_WIDTH, height: CARD_HEIGHT }}
       className={cn(
-        "relative flex h-28 w-[260px] items-start gap-2.5 rounded-xl border border-border bg-card p-3 shadow-sm",
-        focused && "ring-2 ring-ring",
+        "relative flex items-start gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 shadow-sm",
+        focused && "outline-2 -outline-offset-2 outline-foreground",
         dimmed && "opacity-50",
       )}
     >
@@ -101,35 +105,42 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
           className="nodrag absolute inset-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 focus-visible:ring-2 focus-visible:ring-ring"
           onClick={onFocus}
         />
-        <div className="flex min-w-0 items-center gap-1.5">
-          <Link
-            to="/people/$employeeId"
-            params={{ employeeId: id }}
-            search={listSearchOf}
-            onClick={onFollow}
-            className="nodrag nopan relative min-w-0 truncate text-[13px] font-medium hover:underline"
+        <Link
+          to="/people/$employeeId"
+          params={{ employeeId: id }}
+          search={listSearchOf}
+          onClick={onFollow}
+          className="nodrag nopan relative min-w-0 truncate text-[13px] leading-[18px] font-semibold hover:underline"
+        >
+          {name}
+        </Link>
+        {jobTitle && (
+          <p
+            className={cn(
+              "text-[11.5px] leading-4 text-muted-foreground",
+              compact ? "line-clamp-2" : "truncate",
+            )}
           >
-            {name}
-          </Link>
-          {reportCount > 0 && (
-            <Button
-              variant="outline"
-              size="xs"
-              className="nodrag nopan relative h-5 shrink-0 gap-1 rounded-full px-1.5 text-[11px]"
-              aria-expanded={open}
-              aria-label={reportLabel(reportCount)}
-              onClick={onToggle}
-            >
-              <UsersThree size={11} aria-hidden />
-              {reportCount}
-            </Button>
-          )}
-        </div>
-        {jobTitle && <p className="truncate text-[11.5px] text-muted-foreground">{jobTitle}</p>}
-        {location && (
-          <p className="truncate text-[11.5px] text-muted-foreground">{location.name}</p>
+            {jobTitle}
+          </p>
         )}
-        {department && <DepartmentChip department={department} colour={departmentColour} />}
+        {!compact && (department || location) && (
+          <div className="flex min-w-0 items-center gap-1.5">
+            {department && (
+              <DepartmentChip
+                department={department}
+                colour={departmentColour}
+                className="py-0 leading-4"
+              />
+            )}
+            {location && (
+              <span className="truncate text-[11.5px] leading-4 text-muted-foreground">
+                {department && <span aria-hidden>· </span>}
+                {location.name}
+              </span>
+            )}
+          </div>
+        )}
       </div>
       <Handle
         type="source"
@@ -137,6 +148,18 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
         isConnectable={false}
         className="opacity-0"
       />
+      {reportCount > 0 && (
+        <button
+          type="button"
+          className="nodrag nopan absolute bottom-0 left-1/2 flex h-5 -translate-x-1/2 translate-y-1/2 items-center gap-1 rounded-full border border-border bg-background px-2 text-[11px] font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          aria-expanded={open}
+          aria-label={reportLabel(reportCount)}
+          onClick={onToggle}
+        >
+          {reportCount}
+          {open ? <CaretUp size={10} aria-hidden /> : <CaretDown size={10} aria-hidden />}
+        </button>
+      )}
     </div>
   );
 }

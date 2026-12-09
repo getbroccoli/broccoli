@@ -3,7 +3,7 @@ import { useBlocker } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button, Input, Label, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
+import { Button, cn, Input, Label, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
 
 import {
   CreateDepartmentDocument,
@@ -11,7 +11,7 @@ import {
   type DepartmentSettingsQuery,
   UpdateDepartmentDocument,
 } from "@/__generated__/graphql";
-import { DiscardChangesDialog } from "@/features/employees";
+import { type DepartmentColour, DiscardChangesDialog } from "@/features/employees";
 import { t } from "@/i18n";
 
 import { DeleteDepartment } from "./DeleteDepartment";
@@ -24,11 +24,13 @@ export const DEPARTMENT_SHEET = "max-md:inset-0 max-md:w-full max-md:rounded-non
 type Props = {
   /** Null: a new department. */
   department: DepartmentSettingsQuery["departments"][number] | null;
+  /** The department's palette entry, which colours its header square. */
+  colour: DepartmentColour | undefined;
   onClose: () => void;
 };
 
 /** A department's name in its stack; a new department when there is none. */
-export function DepartmentEditor({ department, onClose }: Props) {
+export function DepartmentEditor({ department, colour, onClose }: Props) {
   const saved = department && { id: department.id, name: department.name };
   // Only the name edited; it follows the saved department until typed, so a reload never turns into a change.
   const [edits, setEdits] = useState<Partial<DepartmentDraft>>({});
@@ -95,7 +97,11 @@ export function DepartmentEditor({ department, onClose }: Props) {
               aria-hidden
               className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
             >
-              <Buildings size={20} />
+              {colour ? (
+                <span className={cn("size-3.5 rounded-[3px]", colour.dot)} />
+              ) : (
+                <Buildings size={20} />
+              )}
             </span>
             <div className="min-w-0 flex-1">
               <SheetTitle className="truncate">
@@ -123,11 +129,17 @@ export function DepartmentEditor({ department, onClose }: Props) {
               <Label htmlFor="department-name">{t("settings.departments.name")}</Label>
               <Input
                 id="department-name"
+                aria-describedby={department ? "department-rename-help" : undefined}
                 value={draft.name}
                 autoFocus={!department}
                 readOnly={busy}
                 onChange={(event) => setEdits({ ...edits, name: event.target.value })}
               />
+              {department && (
+                <p id="department-rename-help" className="text-[13px] text-muted-foreground">
+                  {t("settings.departments.renameHelp")}
+                </p>
+              )}
             </div>
 
             {failure && (

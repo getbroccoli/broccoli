@@ -1,4 +1,4 @@
-import { WarningCircle } from "@phosphor-icons/react";
+import { Info, WarningCircle } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import {
   Button,
@@ -15,6 +15,8 @@ import { t } from "@/i18n";
 import type { DepartmentColour } from "../departmentColour";
 import { OrgChartCanvas } from "./OrgChartCanvas";
 import { OrgChartToolbar } from "./OrgChartToolbar";
+import { CARD_HEIGHT, CARD_WIDTH } from "./orgChartLayout";
+import { peopleCountLabel } from "./orgChartSentence";
 import {
   branchManagerIds,
   buildOrgTree,
@@ -101,14 +103,25 @@ export function OrgChart({
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent
-        className="top-auto bottom-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-xl rounded-b-none sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:h-[96vh] sm:max-h-[calc(100dvh-2rem)] sm:w-[90vw] sm:max-w-[90vw] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-b-xl"
+        className="top-auto bottom-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl rounded-b-none p-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:h-[96vh] sm:max-h-[calc(100dvh-2rem)] sm:w-[90vw] sm:max-w-[90vw] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-b-xl"
         closeLabel={t("people.orgChart.close")}
       >
-        <DialogHeader>
-          <DialogTitle>{t("people.orgChart.title")}</DialogTitle>
+        <div
+          aria-hidden
+          className="mx-auto mt-2 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden"
+        />
+        <DialogHeader className="flex-row items-baseline gap-2 px-6 pt-5 pb-3">
+          <DialogTitle className="text-[17px] font-semibold">
+            {t("people.orgChart.title")}
+          </DialogTitle>
+          <span className="hidden text-[13px] font-normal text-muted-foreground sm:inline">
+            {peopleCountLabel(people.length)}
+          </span>
         </DialogHeader>
         {tableSearch && status === "ready" && (
-          <p className="text-xs text-muted-foreground">{t("people.orgChart.tableSearch")}</p>
+          <p className="px-6 pb-3 text-xs text-muted-foreground">
+            {t("people.orgChart.tableSearch")}
+          </p>
         )}
         {status === "loading" && (
           <div
@@ -120,7 +133,8 @@ export function OrgChart({
               <div
                 key={card}
                 aria-hidden
-                className="flex h-28 w-[260px] shrink-0 items-start gap-2.5 rounded-xl border border-border bg-card p-3"
+                style={{ width: CARD_WIDTH, height: CARD_HEIGHT }}
+                className="flex shrink-0 items-start gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5"
               >
                 <Skeleton className="size-9 rounded-full" />
                 <div className="flex flex-1 flex-col gap-2 pt-0.5">
@@ -149,38 +163,44 @@ export function OrgChart({
         )}
         {status === "ready" && (
           <>
-            <OrgChartToolbar
-              focusId={focusId}
-              focusName={
-                focusedPerson ? `${focusedPerson.firstName} ${focusedPerson.lastName}` : null
-              }
-              onFocus={focusPerson}
-              onAll={showAll}
-              departments={departments}
-              departmentsLoading={departmentsLoading}
-              colourById={colourById}
-              departmentId={departmentId}
-              onDepartmentChange={setDepartmentId}
-              onCollapse={collapse}
-              onExpandAll={expandAll}
-            />
-            {noReportingLines && (
-              <p className="text-sm text-muted-foreground">
-                {t(canManage ? "people.orgChart.hint.manage" : "people.orgChart.hint.member")}
-              </p>
-            )}
-            <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border">
-              <OrgChartCanvas
-                tree={tree}
-                peopleById={peopleById}
+            <div className="border-b border-border px-6 pb-4">
+              <OrgChartToolbar
                 focusId={focusId}
-                openIds={openIds}
-                departmentId={departmentId}
-                colourById={colourById}
-                onToggle={pressCardChip}
+                focusName={
+                  focusedPerson ? `${focusedPerson.firstName} ${focusedPerson.lastName}` : null
+                }
                 onFocus={focusPerson}
-                onFollow={() => onOpenChange(false)}
+                onAll={showAll}
+                departments={departments}
+                departmentsLoading={departmentsLoading}
+                colourById={colourById}
+                departmentId={departmentId}
+                onDepartmentChange={setDepartmentId}
+                onCollapse={collapse}
+                onExpandAll={expandAll}
               />
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40">
+              {noReportingLines && (
+                <p className="mx-8 mt-7 flex max-w-3xl items-start gap-2.5 rounded-lg border border-border bg-background px-4 py-3 text-[13px]">
+                  <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  {t(canManage ? "people.orgChart.hint.manage" : "people.orgChart.hint.member")}
+                </p>
+              )}
+              <div className="min-h-0 flex-1">
+                <OrgChartCanvas
+                  tree={tree}
+                  peopleById={peopleById}
+                  focusId={focusId}
+                  openIds={openIds}
+                  departmentId={departmentId}
+                  colourById={colourById}
+                  noReportingLines={noReportingLines}
+                  onToggle={pressCardChip}
+                  onFocus={focusPerson}
+                  onFollow={() => onOpenChange(false)}
+                />
+              </div>
             </div>
           </>
         )}

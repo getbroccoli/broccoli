@@ -5,22 +5,22 @@ export type NamedDepartment = {
 };
 
 /**
- * The fixed colours a department's chip and filter use, in assignment order: eight distinct
+ * The fixed colours a department's chip, filter and dot use, in assignment order: eight distinct
  * palette entries whose dark text stays readable on its light background. Colour never stands
  * alone; the department's name always shows.
  */
 export const DEPARTMENT_PALETTE = [
-  "bg-emerald-100 text-emerald-900",
-  "bg-sky-100 text-sky-900",
-  "bg-amber-100 text-amber-900",
-  "bg-violet-100 text-violet-900",
-  "bg-rose-100 text-rose-900",
-  "bg-teal-100 text-teal-900",
-  "bg-indigo-100 text-indigo-900",
-  "bg-orange-100 text-orange-900",
+  { chip: "bg-emerald-100 text-emerald-900", dot: "bg-emerald-700" },
+  { chip: "bg-lime-100 text-lime-900", dot: "bg-lime-700" },
+  { chip: "bg-sky-100 text-sky-900", dot: "bg-sky-700" },
+  { chip: "bg-amber-100 text-amber-900", dot: "bg-amber-700" },
+  { chip: "bg-violet-100 text-violet-900", dot: "bg-violet-700" },
+  { chip: "bg-rose-100 text-rose-900", dot: "bg-rose-700" },
+  { chip: "bg-fuchsia-100 text-fuchsia-900", dot: "bg-fuchsia-700" },
+  { chip: "bg-orange-100 text-orange-900", dot: "bg-orange-700" },
 ] as const;
 
-/** One palette entry: the Tailwind classes a department's chip and filter carry. */
+/** One palette entry: the Tailwind classes a department's chip and its colour dot carry. */
 export type DepartmentColour = (typeof DEPARTMENT_PALETTE)[number];
 
 /**

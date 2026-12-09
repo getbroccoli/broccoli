@@ -1,17 +1,26 @@
 /** A card's width on the chart, in pixels. */
-export const CARD_WIDTH = 260;
+export const CARD_WIDTH = 232;
 
 /** A card's height on the chart, in pixels. */
-export const CARD_HEIGHT = 112;
+export const CARD_HEIGHT = 76;
 
 /** How many cards with no shown reporting line fit on one row. */
-export const ROOT_ROW_SIZE = 4;
+export const ROOT_ROW_SIZE = 5;
 
 /** The gap between two cards on one row, in pixels. */
 const NODE_GAP = 24;
 
 /** The gap between two rows of cards, in pixels. */
 const RANK_GAP = 56;
+
+/** The gap both ways between the cards of people with no reporting lines, in pixels. */
+const GRID_GAP = 16;
+
+/** The room each side of a grid wider than its pane, in pixels. */
+const GRID_SIDE_ROOM = 32;
+
+/** The room above a grid's first row, in pixels. */
+const GRID_TOP_ROOM = 20;
 
 /** Where a card's top-left corner sits, as React Flow expects. */
 export type OrgChartPosition = { x: number; y: number };
@@ -57,6 +66,20 @@ export function layoutBounds(positions: ReadonlyMap<string, OrgChartPosition>): 
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+/** The zoom and position that centre a grid of cards in the pane, at full size unless it is wider. */
+export function gridViewport(
+  gridWidth: number,
+  paneWidth: number,
+): { x: number; y: number; zoom: number } {
+  const zoom = Math.min(1, (paneWidth - GRID_SIDE_ROOM * 2) / gridWidth);
+  return { x: (paneWidth - gridWidth * zoom) / 2, y: GRID_TOP_ROOM, zoom };
+}
+
+/** Whether a row of direct reports is wider than the pane at the focus zoom, so it needs a drag. */
+export function teamRowOverflows(count: number, paneWidth: number): boolean {
+  return count * (CARD_WIDTH + NODE_GAP) - NODE_GAP > paneWidth;
+}
+
 /** The reporting lines between shown people only, in the chart's child order. */
 function shownLines(
   ids: readonly string[],
@@ -79,8 +102,8 @@ function rootGrid(ids: readonly string[], startY: number): Map<string, OrgChartP
     ids.map((id, index) => [
       id,
       {
-        x: (index % ROOT_ROW_SIZE) * (CARD_WIDTH + NODE_GAP),
-        y: startY + Math.floor(index / ROOT_ROW_SIZE) * (CARD_HEIGHT + RANK_GAP),
+        x: (index % ROOT_ROW_SIZE) * (CARD_WIDTH + GRID_GAP),
+        y: startY + Math.floor(index / ROOT_ROW_SIZE) * (CARD_HEIGHT + GRID_GAP),
       },
     ]),
   );
