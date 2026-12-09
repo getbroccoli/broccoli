@@ -15,8 +15,9 @@ export function withPackageWeb(shell: string, packages: readonly ModulePackageWe
       `The web app's index.html must have exactly one ${HEAD_END} for the module packages.`,
     );
   }
-  const descriptors = packages.map(({ moduleId, web: { digest, entry, stylesheet } }) => ({
+  const descriptors = packages.map(({ moduleId, version, web: { digest, entry, stylesheet } }) => ({
     id: moduleId,
+    version,
     entry: packageWebUrl(digest, entry),
     ...(stylesheet === undefined ? {} : { stylesheet: packageWebUrl(digest, stylesheet) }),
   }));

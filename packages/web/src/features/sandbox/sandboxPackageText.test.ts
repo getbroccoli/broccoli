@@ -14,7 +14,7 @@ it("says which package under review a module page comes from", () => {
 });
 
 it("shows no package notice on a page of a module that is not packaged", () => {
-  expect(packageNotice("timeOff", packages)).toBeNull();
+  expect(packageNotice("acme.other", packages)).toBeNull();
 });
 
 it("names the release and every package with its version in the banner", () => {

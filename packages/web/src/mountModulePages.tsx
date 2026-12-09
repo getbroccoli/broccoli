@@ -4,8 +4,9 @@ import type {
   WebModuleDefinition,
   WebModulePage,
 } from "@broccoli/web-sdk/module";
-import { type AnyRoute, createRoute } from "@tanstack/react-router";
+import { type AnyRoute, createRoute, type RouteComponent } from "@tanstack/react-router";
 
+import { PackageNotice } from "@/features/sandbox";
 import { moduleSetupPage, requireSetupPage } from "@/features/setup";
 import { requireModule } from "@/lib/modules";
 
@@ -82,8 +83,22 @@ function pageRoute<TParent extends AnyRoute, TPage extends WebModulePage>(
       requireModule(rootGate.context.enabledModules, moduleId);
       if (setup) requireSetupPage(moduleId, rootGate);
     },
-    component: setup ? moduleSetupPage(moduleId, page.component) : page.component,
+    component: setup
+      ? moduleSetupPage(moduleId, page.component)
+      : noticePage(moduleId, page.component),
   });
+}
+
+/** A module page under the package-under-review notice, which itself decides whether to show it. */
+function noticePage(moduleId: string, Page: RouteComponent): RouteComponent {
+  const NoticedPage = () => (
+    <>
+      <PackageNotice moduleId={moduleId} />
+      <Page />
+    </>
+  );
+  // The router loads a lazy page's code before it renders, as without the notice.
+  return Object.assign(NoticedPage, { preload: Page.preload });
 }
 
 function childRoute<TParent extends AnyRoute, TChild extends WebModuleChildPage>(

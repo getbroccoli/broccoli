@@ -74,6 +74,8 @@ export interface Modules {
 /** A module's package web, which the server serves and names in the web app's shell. */
 export interface ModulePackageWeb {
   moduleId: string;
+  /** The module's version, which its manifest and definition both state. */
+  version: string;
   web: PackageWeb;
 }
 

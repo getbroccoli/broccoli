@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ProfileMenu_EmployeeFragmentDoc, type SessionQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { useReloadOnIdentityChange } from "@/lib/useIdentityChange";
+import { readModulePackages } from "@/modulePackages";
 
 import { DemoReviewPicker } from "./DemoReviewPicker";
 import {
@@ -13,6 +14,7 @@ import {
   SANDBOX_SESSION_CHANNEL,
   type ReviewStatus,
 } from "./reviewApi";
+import { bannerBuild } from "./sandboxPackageText";
 
 type Props = { name: string; release: string; subject: SessionQuery["me"] };
 
@@ -60,7 +62,7 @@ export function SandboxBanner({ name, release, subject }: Props) {
       <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1">
         <Cube aria-hidden className="size-4 shrink-0" />
         <span className="max-w-full truncate">
-          {t("sandbox.banner.summary", { name, build: release })}
+          {t("sandbox.banner.summary", { name, build: bannerBuild(release, readModulePackages()) })}
         </span>
       </div>
       {subject && (

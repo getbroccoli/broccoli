@@ -232,11 +232,8 @@ describe("with Example selected in the web app", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toMatch(/^text\/html\b/);
-    const entry = `${prefix}/web/index.js`;
-    const stylesheet = `${prefix}/web/styles.css`;
-    const json = JSON.stringify([
-      { id: "acme.example", version: exampleModule.version, entry, stylesheet },
-    ]);
+    const web = { entry: `${prefix}/web/index.js`, stylesheet: `${prefix}/web/styles.css` };
+    const json = JSON.stringify([{ id: "acme.example", version: exampleModule.version, ...web }]);
     const meta = `<meta name="broccoli-module-packages" content="${json.replaceAll('"', "&quot;")}">`;
     expect(await response.text()).toBe(shell.replace("</head>", meta + "</head>"));
   });
