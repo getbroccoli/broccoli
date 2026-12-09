@@ -201,6 +201,8 @@ export interface RecordListArgs extends PageArgs {
   titleContains?: string;
   /** A field marked `sortable` to sort by, empty values last, then the title and the id ascending; title then id when absent. */
   order?: RecordOrder;
+  /** The custom fields a filter or the order may name, beside the port's own fields. */
+  customFields?: readonly FieldDescription[];
 }
 
 /**

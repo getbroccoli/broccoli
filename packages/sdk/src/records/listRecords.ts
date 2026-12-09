@@ -37,18 +37,14 @@ import type {
  */
 export function listRecords<Table extends PgTable>(
   ctx: SecurityContext,
-  { filter = [], titleContains, order: fieldOrder, ...page }: RecordListArgs,
+  { filter = [], titleContains, order: fieldOrder, customFields = [], ...page }: RecordListArgs,
   source: RecordListSource<Table>,
 ): Promise<Connection<PortRecord>> {
   const { db, table, id, title, scope, toRecord } = source;
-  const sortField = fieldOrder && sortFieldOf(source, fieldOrder.field);
+  const sortField = fieldOrder && sortFieldOf(source, customFields, fieldOrder.field);
   const descending = fieldOrder?.direction === "DESC";
   const sort: KeysetColumn[] = sortField
-    ? nullsLast(
-        valueExpression(sortField.kind, sortField.column),
-        descending,
-        sql`${EMPTY_VALUE[sortField.kind]}`,
-      )
+    ? nullsLast(sortField.expression, descending, sql`${EMPTY_VALUE[sortField.kind]}`)
     : [];
   const order = keysetOrder(
     [...sort, { expression: sql`${title}`, descending: false }],
@@ -73,21 +69,21 @@ export function listRecords<Table extends PgTable>(
         // Drizzle cannot select from a generic table type, only from a table.
         const anyTable: PgTable = table;
         const rows = await db
-          .select({ row: getTableColumns(anyTable), exactNumber: exactNumberOf(sortField) })
+          .select({ row: getTableColumns(anyTable), sortValue: sortValueSql(sortField) })
           .from(anyTable)
           .where(
             and(
               inScope,
-              ...filter.map((condition) => conditionSql(source, condition)),
+              ...filter.map((condition) => conditionSql(source, customFields, condition)),
               titleContains ? ilike(title, containsPattern(titleContains)) : undefined,
               after ? afterKeyset(order, after) : undefined,
             ),
           )
           .orderBy(...orderByKeyset(order))
           .limit(limit);
-        return rows.map(({ row, exactNumber }) => {
+        return rows.map(({ row, sortValue }) => {
           const record = toRecord(row);
-          const sortValues = sortField ? cursorValues(sortField, record, exactNumber) : [];
+          const sortValues = sortField ? cursorValues(sortField, record, sortValue) : [];
           return { node: record, values: [...sortValues, record.title, record.id] };
         });
       },
@@ -112,17 +108,31 @@ export interface RecordListSource<Table extends PgTable> {
    * `toRecord` returns it, which cursors hold.
    */
   columns: Readonly<Record<string, AnyPgColumn>>;
+  /** The JSONB column holding each custom field's value by field id, for the fields `args.customFields` names. */
+  customFields?: AnyPgColumn;
   toRecord: (row: Table["$inferSelect"]) => PortRecord;
 }
 
-/** A field the list sorts by, with its kind and column. */
+/** A field the list sorts by, and the SQL expression of its values. */
 interface SortField {
   name: string;
   kind: SortableKind;
-  column: AnyPgColumn;
+  expression: SQL;
+  /** A custom field's values sit in the JSONB column, which a module's `toRecord` does not read. */
+  isCustom: boolean;
+}
+
+/** A field a filter or the order names: its kind, when a source describes one, and the expression of its values. */
+interface FieldValue {
+  kind?: FieldKind;
+  expression: SQL;
+  isCustom: boolean;
 }
 
 type SortableKind = Exclude<FieldKind, "person" | "people" | "link" | "markdown">;
+
+/** The kinds a sort cannot compare. */
+const UNSORTABLE_KINDS: readonly FieldKind[] = ["person", "people", "link", "markdown"];
 
 /**
  * What an empty value sorts and pages as, under its null flag: any value of the field's kind, since
@@ -147,43 +157,59 @@ const CURSOR_VALUE: Record<SortableKind, z.ZodType> = {
   boolean: z.boolean(),
 };
 
-/** A number sort field's exact value as decimal text, which a JavaScript number may round, for its cursor; null otherwise. */
-function exactNumberOf(sortField: SortField | undefined): SQL<string | null> {
-  return sortField?.kind === "number"
-    ? sql<string | null>`(${sortField.column})::numeric::text`
-    : sql<null>`null`;
+/**
+ * A sort field's value as the query returns it, which cursors hold when `toRecord` does not carry
+ * it: a number's exact decimal text, a custom field's stored value; null for the others.
+ */
+function sortValueSql(sortField: SortField | undefined): SQL<unknown> {
+  if (!sortField) return sql`null`;
+  if (sortField.kind === "number") return sql`(${sortField.expression})::numeric::text`;
+  return sortField.isCustom ? sortField.expression : sql`null`;
 }
 
 /** A record's sort values for the field's null flag and value, an empty one as its stand-in. */
 function cursorValues(
-  { name, kind }: SortField,
+  { name, kind, isCustom }: SortField,
   record: PortRecord,
-  exactNumber: string | null,
+  sortValue: unknown,
 ): unknown[] {
-  const value = (kind === "number" ? exactNumber : record.values[name]) ?? null;
+  const value = (isCustom || kind === "number" ? sortValue : record.values[name]) ?? null;
   return [value === null, value ?? EMPTY_VALUE[kind]];
 }
 
 function sortFieldOf<Table extends PgTable>(
-  { fields, columns }: RecordListSource<Table>,
+  source: RecordListSource<Table>,
+  customFields: readonly FieldDescription[],
   name: string,
 ): SortField {
-  const kind = fields.find((field) => field.name === name)?.kind;
-  if (!kind || kind === "person" || kind === "people" || kind === "link" || kind === "markdown") {
+  const field = fieldValueOf(source, customFields, name);
+  if (!field?.kind || !isSortableKind(field.kind)) {
     throw new Error(`Field ${name} cannot be sorted.`);
   }
-  return { name, kind, column: columnOf(columns, name) };
+  return {
+    name,
+    kind: field.kind,
+    expression: valueExpression(field),
+    isCustom: field.isCustom,
+  };
+}
+
+function isSortableKind(kind: FieldKind): kind is SortableKind {
+  return !UNSORTABLE_KINDS.includes(kind);
 }
 
 function conditionSql<Table extends PgTable>(
-  { fields, columns }: RecordListSource<Table>,
+  source: RecordListSource<Table>,
+  customFields: readonly FieldDescription[],
   condition: RecordCondition,
 ): SQL | undefined {
-  const column = columnOf(columns, condition.field);
-  if ("contains" in condition) return ilike(column, containsPattern(condition.contains));
-  if ("isEmpty" in condition) return condition.isEmpty ? isNull(column) : isNotNull(column);
-  const kind = fields.find(({ name }) => name === condition.field)?.kind;
-  const value = kind ? valueExpression(kind, column) : sql`${column}`;
+  const field = fieldValueOf(source, customFields, condition.field);
+  if (!field) throw new Error(`Field ${condition.field} has no column to filter by.`);
+  if ("contains" in condition) return ilike(field.expression, containsPattern(condition.contains));
+  if ("isEmpty" in condition) {
+    return condition.isEmpty ? isNull(field.expression) : isNotNull(field.expression);
+  }
+  const value = valueExpression(field);
   if ("equals" in condition) return eq(value, condition.equals);
   if ("in" in condition) return inArray(value, [...condition.in]);
   return and(
@@ -192,13 +218,28 @@ function conditionSql<Table extends PgTable>(
   );
 }
 
-// A number compares as numeric, so a fractional filter or cursor value meets an integer column too.
-function valueExpression(kind: FieldKind, column: AnyPgColumn): SQL {
-  return kind === "number" ? sql`${column}::numeric` : sql`${column}`;
+/** A field's value as filters and cursors compare it: a number as numeric, a custom boolean cast from its JSON text. */
+function valueExpression({ kind, expression }: FieldValue): SQL {
+  return kind === "number" ? sql`(${expression})::numeric` : expression;
 }
 
-function columnOf(columns: Readonly<Record<string, AnyPgColumn>>, name: string): AnyPgColumn {
+function fieldValueOf<Table extends PgTable>(
+  { fields, columns, customFields: customColumn }: RecordListSource<Table>,
+  customFields: readonly FieldDescription[],
+  name: string,
+): FieldValue | undefined {
   const column = Object.hasOwn(columns, name) ? columns[name] : undefined;
-  if (!column) throw new Error(`Field ${name} has no column to filter or sort by.`);
-  return column;
+  if (column) {
+    const kind = fields.find((field) => field.name === name)?.kind;
+    return { kind, expression: sql`${column}`, isCustom: false };
+  }
+  const custom = customFields.find((field) => field.name === name);
+  if (!custom || !customColumn) return undefined;
+  // The JSONB path holds every custom value as text, cast to what its kind compares.
+  const text = sql`${customColumn}->>${name}`;
+  return {
+    kind: custom.kind,
+    expression: custom.kind === "boolean" ? sql`(${text})::boolean` : text,
+    isCustom: true,
+  };
 }

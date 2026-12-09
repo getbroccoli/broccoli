@@ -14,7 +14,8 @@ CREATE TABLE "example_items" (
 --> statement-breakpoint
 CREATE TABLE "example_assets" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
-	"name" text NOT NULL
+	"name" text NOT NULL,
+	"fields" jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "example_items" ADD CONSTRAINT "example_items_asset_id_example_assets_id_fk" FOREIGN KEY ("asset_id") REFERENCES "public"."example_assets"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint

@@ -1,6 +1,7 @@
 // Public values.
 export { listRecords } from "./listRecords";
 export { parseRecordType, publicRecordType } from "./publicRecordType";
+export { customFieldsColumn, recordCustomFields } from "./recordCustomFields";
 export { authorOf } from "./recordHistory";
 
 // Public types.

@@ -39,7 +39,7 @@
     "src/testing": ["src/db"],
     "src/approvals": ["src/db", "src/security"],
     "src/tasks": ["src/dates", "src/security"],
-    "src/records": ["src/dates", "src/db", "src/security", "src/customFields"],
+    "src/records": ["src/dates", "src/db", "src/security", "src/customFields", "src/uuid"],
     "src/notifications": ["src/db", "src/security"],
     "src/processes": ["src/db", "src/records", "src/security"],
     "src/agents": ["src/security"],
