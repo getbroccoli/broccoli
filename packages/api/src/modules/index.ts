@@ -22,18 +22,14 @@ import {
 } from "../core/notifications";
 import { appPagesModule } from "../core/appPages";
 import { perRequest } from "../core/graphql";
-import {
-  checkRecordPorts,
-  createRecordsHandle,
-  recordsManifest,
-  withPortReferences,
-} from "../core/records";
+import { checkRecordPorts, createRecordsHandle, recordsManifest } from "../core/records";
 import { createBankHolidayService, createStaticBankHolidaySource } from "./bankHolidays";
 import { companyModule, createCompany } from "./company";
 import { createInstanceMail } from "./instanceMail";
 import { createModuleNotifications } from "./moduleNotifications";
 import { moduleProfiles } from "./moduleProfiles";
 import { attachmentDeps } from "./recordAttachments";
+import { allRecordTypesOf } from "./allRecordTypesOf";
 import { createAgentAccess } from "./agentAccess";
 import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalModules";
 import { createDemoFillService, DEMO_OWNER_NAME, demoModule } from "./demo";
@@ -293,15 +289,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     customFieldsManifest(customFields),
     moduleOptionsManifest(core.orm, moduleOptions),
   ];
-  // Every record type the modules register, for history, cloning and the records handle.
-  const allRecordTypes = customFields.addTo(
-    withPortReferences(
-      collectRegistrations(
-        "record type",
-        manifests.flatMap(({ recordTypes }) => (recordTypes ? [recordTypes] : [])),
-      ),
-    ),
-  );
+  const allRecordTypes = allRecordTypesOf(manifests, customFields);
   const pages = appPagesModule(core, moduleDeclarations, allRecordTypes);
   const sandboxPeople = createSandboxPeopleService(core.orm, profiles);
   return {
