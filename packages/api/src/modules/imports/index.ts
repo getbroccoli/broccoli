@@ -10,7 +10,7 @@ import { filesRouter, photoRouter } from "./http";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";
 
 // Public values.
-export { createImportServices, READ_PEOPLE_JSON_SCHEMA } from "./app";
+export { createImportServices, demoStartWith, READ_PEOPLE_JSON_SCHEMA } from "./app";
 export { EXTERNAL_AGENT_FILE_PROGRESS, parseReadPeople, parseStaffFileName } from "./domain";
 
 // Public types.

@@ -12,6 +12,7 @@ import {
   sandboxLogModule,
   sandboxMailCursor,
   sandboxPersonName,
+  SUPPORTED_STARTING_DATA,
 } from "../../../core/sandboxes";
 import type { AgentToolDefinition } from "./mcpAgentToolDefinitions";
 
@@ -68,10 +69,11 @@ export const SANDBOX_SUBMIT_CANDIDATE = {
 export const SANDBOX_START = {
   title: "Start a sandbox",
   description:
-    "Starts a new sandbox in your agent slot with demo data and any uploaded packages (name, and packageIds), or starts a stored sandbox again (sandboxId, with packageIds to change its build). If the slot is busy, the refusal names its run; pass it as replaceRunId to replace exactly that run.",
+    "Starts a new sandbox in your agent slot by name. Choose startingData DEMO_DATA (default), or LIVE_SETTINGS_WITH_DEMO_PEOPLE with the built-in build. Uploaded packages, sample sign-in, sandbox API calls, logs and mail require DEMO_DATA. To start a stored sandbox again, pass sandboxId, omit startingData and optionally pass packageIds to change its build. If the slot is busy, pass its run ID as replaceRunId to replace exactly that run.",
   inputSchema: {
     name: z.string().min(1).max(MAX_NAME_LENGTH).optional(),
     packageIds: PACKAGE_IDS.optional(),
+    startingData: z.enum(SUPPORTED_STARTING_DATA).optional(),
     sandboxId: SANDBOX_ID.optional(),
     replaceRunId: z.uuid().optional(),
   },
@@ -82,7 +84,7 @@ export const SANDBOX_START = {
 export const SANDBOX_UPDATE = {
   title: "Update a sandbox",
   description:
-    "Swaps the running sandbox's build for these uploaded packages, keeping its data; only new migrations run. If it changed a migration the sandbox already applied, sandbox_status tells you to reset.",
+    "Swaps the running sandbox's build for these uploaded packages, keeping its data. Packages require a demo-data sandbox. Only new migrations run. If it changed a migration the sandbox already applied, sandbox_status tells you to reset.",
   inputSchema: { sandboxId: SANDBOX_ID, packageIds: PACKAGE_IDS },
   outputSchema: STARTED_RUN,
   annotations: CHANGES_THINGS,
@@ -91,7 +93,7 @@ export const SANDBOX_UPDATE = {
 export const SANDBOX_RESET = {
   title: "Reset a sandbox",
   description:
-    "Starts the sandbox again on fresh demo data with its current build; its data is replaced.",
+    "Replaces the sandbox’s data and starts it again with its stored starting-data choice and build. A live-settings sandbox takes a fresh copy of the allowed settings and seeds new demo people.",
   inputSchema: { sandboxId: SANDBOX_ID },
   outputSchema: STARTED_RUN,
   annotations: { ...CHANGES_THINGS, destructiveHint: true },

@@ -22,6 +22,7 @@ import {
 import type {
   CandidateAdmission,
   ModulePackageCatalog,
+  LiveSettingsSeed,
   PrepareLauncher,
   SandboxDatabases,
   SlotReadouts,
@@ -153,6 +154,7 @@ interface SandboxServiceDependencies {
   releaseIdentity?: string;
   databases: SandboxDatabases;
   prepareLauncher: PrepareLauncher;
+  exportLiveSettings?: () => Promise<LiveSettingsSeed>;
   /** Each slot's run URL, `https://*.<parent>`; a slot without one opens runs on its port. */
   runUrls?: Partial<Record<SandboxSlot, string>>;
   /** The slots whose runs share one site; tests leave it out for none. */
@@ -180,7 +182,6 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
   const clock = dependencies.clock ?? (() => new Date());
   const sizeLimit = dependencies.sizeLimit ?? SANDBOX_DATABASE_SIZE_LIMIT;
   const ending = createRunEnding({ transact, jobs, logger, clock });
-  const preparation = createSandboxPreparation({ ...dependencies, clock, ending, sizeLimit });
   const access = createSandboxAccess(orm);
   const builds = createSandboxBuilds(dependencies);
   const occupation = createSlotOccupation({ orm, transact, ending, access });
@@ -205,6 +206,7 @@ export function createSandboxService(dependencies: SandboxServiceDependencies): 
     composedSlots: runners.composed,
     listPackages,
   };
+  const preparation = createSandboxPreparation(live);
   const sampleTicket = createSampleTicketIssuer({ orm, access, secretBox, clock });
 
   return {

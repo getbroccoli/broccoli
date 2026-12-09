@@ -38,15 +38,14 @@ export function createImportDemoService({
   return {
     async startDemo(ctx) {
       requireImportAccess(ctx);
-      const start = await prepareDemoStart(prepareDemoFill);
+      const start = demoStartWith(await prepareDemoFill());
       await transact((tx) => start(ctx, tx));
     },
-    prepareDemoStart: () => prepareDemoStart(prepareDemoFill),
+    prepareDemoStart: async () => demoStartWith(await prepareDemoFill()),
   };
 }
 
-async function prepareDemoStart(prepareDemoFill: () => Promise<DemoFill>): Promise<DemoStart> {
-  const fillDemo = await prepareDemoFill();
+export function demoStartWith(fillDemo: DemoFill): DemoStart {
   return async (ctx, tx) => {
     requireImportAccess(ctx);
     await requireDemoAvailable(tx);

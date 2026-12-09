@@ -55,8 +55,11 @@ export const sandboxesEn = {
     "Broccoli {release}, the release live runs, with Time off built in. Add module packages:",
   "sandboxes.dialog.uploadedBy": "· uploaded by {who} {when}",
   "sandboxes.dialog.startingData": "Starting data",
-  "sandboxes.dialog.demoData": "Demo data",
-  "sandboxes.dialog.demoDataBody": "The demo company. Nothing comes from live.",
+  "sandboxes.dialog.startingDataHint.DEMO_DATA": "The demo company. Nothing comes from live.",
+  "sandboxes.dialog.startingDataHint.LIVE_SETTINGS_WITH_DEMO_PEOPLE":
+    "Your terms, working weeks and time off types, with sample people.",
+  "sandboxes.dialog.incompatibleStartingData":
+    "Live settings with demo people require the built-in build.",
   "sandboxes.dialog.slotNote": "Runs in the people slot at {host}.",
   "sandboxes.dialog.peopleSlot": "people slot",
   "sandboxes.dialog.signedIn": "You'll be signed in as yourself.",
@@ -81,6 +84,8 @@ export const sandboxesEn = {
   "sandboxes.resetDialog.title": "Reset {name}?",
   "sandboxes.resetDialog.description":
     "This erases its data and starts it again from fresh demo data. It keeps its name and module packages and may use the current live release.",
+  "sandboxes.resetDialog.liveSettingsDescription":
+    "This erases its data, copies the current live settings and adds new demo people. Its name and build stay the same.",
   "sandboxes.approval.heading": "Build approval",
   "sandboxes.approval.action": "Approve build",
   "sandboxes.approval.unapproved": "{build} is waiting for approval.",

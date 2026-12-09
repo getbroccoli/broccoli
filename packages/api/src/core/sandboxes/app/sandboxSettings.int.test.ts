@@ -16,6 +16,16 @@ import { sandboxRuns } from "../db";
 const people = { ...demoSandbox, name: "People demo", slot: "PEOPLE" } as const;
 const liveOrigin = () => Promise.resolve("https://hr.example.com");
 
+test.for(["PEOPLE", "AGENT"] as const)(
+  "stores live settings with demo people for a new %s sandbox",
+  async (slot, { live }) => {
+    const caller = slot === "PEOPLE" ? live.owner : live.agent;
+    const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE";
+    const { sandboxId } = await live.service.start(caller, { ...demoSandbox, startingData, slot });
+    expect(await live.service.read(caller, sandboxId)).toMatchObject({ slot, startingData });
+  },
+);
+
 test("the owner sees every stored sandbox newest first with only its public fields", async ({
   live,
 }) => {

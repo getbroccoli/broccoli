@@ -1,4 +1,5 @@
 import { spawn, type SpawnOptions } from "node:child_process";
+import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import pg from "pg";
@@ -6,6 +7,7 @@ import {
   test,
   expect,
   testSandboxDatabases,
+  tempSandboxFolder,
   createProcessPrepareLauncher,
   sandboxPrepareCommand,
   sandboxRows,
@@ -140,6 +142,45 @@ prepareTest(
 
 prepareTest("preparing the sandbox preserves live's data", async ({ prepared, databaseUrl }) => {
   expect(await liveContents(databaseUrl)).toEqual(prepared.before);
+});
+
+test.for([
+  ["missing", ""],
+  ["truncated", '{"startingData":"DEMO_DATA"'],
+  ["snapshot", '{"startingData":"FULL_SNAPSHOT"}'],
+  ["extra part", '{"startingData":"DEMO_DATA","employees":{}}'],
+  ["missing Employees", '{"startingData":"LIVE_SETTINGS_WITH_DEMO_PEOPLE"}'],
+  [
+    "malformed row",
+    JSON.stringify({
+      startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE",
+      employees: {
+        terms: [null],
+        workingPatterns: [],
+        workingPatternVersions: [],
+        workingPatternAssignments: [],
+      },
+      timeOff: {},
+    }),
+  ],
+])("prepare refuses %s input on a fresh destination", async ([, input], { databaseUrl }) => {
+  const databases = testSandboxDatabases(databaseUrl);
+  const id = randomUUID();
+  await databases.create(id, "demo-password");
+  const url = databases.roleUrl(id, "demo-password");
+  const [file, ...args] = sandboxPrepareCommand;
+  const child = spawn(file!, args, {
+    env: { DATABASE_URL: url, DATA_DIR: await tempSandboxFolder(), PREPARE_OWNER_USER_ID: "owner" },
+    stdio: ["pipe", "ignore", "ignore"],
+    timeout: 20_000,
+  });
+  const closed = once(child, "close");
+  child.stdin.end(input);
+  const [code, signal] = (await closed) as [number | null, NodeJS.Signals | null];
+  expect(signal).toBeNull();
+  expect(code).toBeGreaterThan(0);
+  const [schema] = await sandboxRows(url, "select to_regclass('public.employees') as employees");
+  if (schema!.employees) expect(await sandboxRows(url, "select id from employees")).toEqual([]);
 });
 
 async function liveContents(url: string) {

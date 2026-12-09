@@ -8,6 +8,7 @@ import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/se
 import { ApplicationError } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
 
+import { createLiveSettingsExporter } from "../../src/sandboxSeed";
 import { modulePackageCatalog, modulePackages } from "../../src/modules/modulePackages";
 import { PUBLIC_SUFFIX_SITES } from "../../src/core/sandboxSites";
 import { createJobRunner } from "../../src/core/jobs";
@@ -166,6 +167,7 @@ async function sandboxLive(orm: Orm, databaseUrl: string, owner: SecurityContext
     secretBox: TEST_SECRET_BOX,
     logger,
     release: "1.0",
+    exportLiveSettings: createLiveSettingsExporter(orm),
     prepareLauncher: createProcessPrepareLauncher({
       command: [process.execPath, "-e", "process.exit(0)"],
     }),

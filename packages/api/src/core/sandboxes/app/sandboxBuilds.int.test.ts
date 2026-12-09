@@ -9,17 +9,18 @@ import {
   configuredCandidateAdmission,
   demoSandbox,
   expect,
-  fileStorage,
   modulePackages,
   sandboxRows,
   sandboxTest as test,
+  sandboxStateSnapshot,
+  storeExamplePackage,
   SYSTEM,
   type SandboxLive,
 } from "#test/support";
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- Use Example's test-only packager without a runtime dependency from the API to Example.
 import { buildExampleVersion } from "../../../../../module-example/test/support/buildExampleVersion";
 import { createSandboxService } from "../app";
-import { sandboxes, sandboxRuns } from "../db";
+import { sandboxes } from "../db";
 import { sandboxDatabaseName } from "../domain";
 
 const image = "sha256:" + "1".repeat(64);
@@ -118,7 +119,7 @@ test.for(["start", "startStored", "update", "reset"] as const)(
     } else if (action === "update") {
       sandboxId = (await service.start(live.agent, demoSandbox)).sandboxId;
     }
-    const before = await snapshot(orm);
+    const before = await sandboxStateSnapshot(orm);
     now = new Date(+now + 1000);
     const input = { sandboxId, packageIds: [packageId] };
     const call = () => {
@@ -134,7 +135,7 @@ test.for(["start", "startStored", "update", "reset"] as const)(
       message: "Sandboxes can't run uploaded modules yet.",
     });
     expect(live.admissionCalls).toBe(1);
-    expect(await snapshot(orm)).toEqual(before);
+    expect(await sandboxStateSnapshot(orm)).toEqual(before);
   },
 );
 
@@ -153,9 +154,9 @@ test("update refuses to replace a fresh claim before first READY", async ({ live
   const { claim, service, control } = await claimFreshPackageRun(live, image);
   const input = { sandboxId: claim.sandboxId, packageIds: [] };
   const secrets = await control.readRunSecrets(SYSTEM, claim.credential);
-  const before = await snapshot(orm);
+  const before = await sandboxStateSnapshot(orm);
   await expect(service.update(live.agent, input)).rejects.toMatchObject(resetRequired);
-  expect(await snapshot(orm)).toEqual(before);
+  expect(await sandboxStateSnapshot(orm)).toEqual(before);
   expect(await control.readRunSecrets(SYSTEM, claim.credential)).toEqual(secrets);
   expect(await sandboxRows(secrets!.databaseUrl, "select 1 as value")).toEqual([{ value: 1 }]);
 });
@@ -178,7 +179,7 @@ test.for(["Stop", "failure", "failure after ACK"])(
     const login = () =>
       orm.execute(sql`select rolcanlogin from pg_roles where rolname=${name}`).then((r) => r.rows);
     expect(await login()).toEqual([{ rolcanlogin: false }]);
-    const before = await snapshot(orm);
+    const before = await sandboxStateSnapshot(orm);
     await expect
       .soft(service.update(live.agent, { sandboxId, packageIds: [] }))
       .rejects.toMatchObject(resetRequired);
@@ -189,7 +190,7 @@ test.for(["Stop", "failure", "failure after ACK"])(
         ...(ending === "failure" ? { packageIds: [] } : {}),
       }),
     ).rejects.toMatchObject(resetRequired);
-    expect(await snapshot(orm)).toEqual(before);
+    expect(await sandboxStateSnapshot(orm)).toEqual(before);
 
     expect(await login()).toEqual([{ rolcanlogin: false }]);
     // The test database administrator can inspect the fixture while the sandbox login is disabled.
@@ -242,6 +243,7 @@ test("a people build with a package requires the people slot's run sites", async
   orm,
 }) => {
   const { packageId } = await storeExample(orm, live);
+  const before = await sandboxStateSnapshot(orm);
   const service = createSandboxService({
     ...live.dependencies,
     admission: configuredCandidateAdmission({
@@ -250,12 +252,17 @@ test("a people build with a package requires the people slot's run sites", async
     }),
   });
   await expect(
-    service.start(live.owner, { ...demoSandbox, slot: "PEOPLE", packageIds: [packageId] }),
+    service.start(live.owner, {
+      ...demoSandbox,
+      slot: "PEOPLE",
+      packageIds: [packageId],
+    }),
   ).rejects.toMatchObject({
     code: "UNAVAILABLE",
     message:
       "Candidate packages need the people slot's own run sites. Set SELF_HOSTED_PEOPLE_SANDBOX_RUN_URL to an HTTPS wildcard under a public suffix you control, such as https://*.acme-sandbox.example.",
   });
+  expect(await sandboxStateSnapshot(orm)).toEqual(before);
 });
 
 test("the owner starts a people build with the selected package on its own run sites", async ({
@@ -281,36 +288,18 @@ test("the owner starts a people build with the selected package on its own run s
   ]);
 });
 
-async function snapshot(orm: Orm) {
-  return {
-    sandboxes: await orm.select().from(sandboxes).orderBy(sandboxes.id),
-    runs: await orm.select().from(sandboxRuns).orderBy(sandboxRuns.id),
-    jobs: (await orm.execute(sql`select id, name, data from pgboss.job order by id`)).rows,
-  };
-}
-
 async function storeExample(
   orm: Orm,
   live: SandboxLive,
   options: { connection?: string; next?: boolean } = {},
 ) {
   const { bytes, digest } = options.next ? nextExample : example;
-  const fileId = await fileStorage.storeFile(orm, {
-    content: bytes,
-    mimeType: "application/gzip",
-  });
-  const packageId = randomUUID();
   const version = options.next ? "0.1.1" : "0.1.0";
-  const userId = live.owner.user!.userId;
-  const viaAgentConnection = options.connection ?? live.agent.agentConnection!.id;
-  const submittedAt = new Date(options.next ? "2026-01-02T00:00:00Z" : "2026-01-01T00:00:00Z");
-  const fields = { module: "acme.example", version, digest, submittedAt, viaAgentConnection };
-  await orm.insert(modulePackages).values({
-    ...fields,
-    id: packageId,
-    submittedBy: userId,
-    fileId,
-    manifest: { sdk: "^0.1.0", webSdk: "^0.1.4", dependsOn: [] },
+  return storeExamplePackage(orm, live, {
+    bytes,
+    digest,
+    version,
+    ...(options.connection && { connection: options.connection }),
+    ...(options.next && { submittedAt: new Date("2026-01-02T00:00:00Z") }),
   });
-  return { ...fields, packageId, submittedBy: { userId, displayName: "User" } };
 }

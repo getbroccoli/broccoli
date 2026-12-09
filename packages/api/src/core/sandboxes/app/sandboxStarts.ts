@@ -4,7 +4,7 @@ import { ApplicationError, fieldErrorsOf, invalidInput } from "@broccoli/sdk";
 import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
 import type { JobQueue } from "@broccoli/sdk/jobs";
 import type { SecretBox } from "@broccoli/sdk/module";
-import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
+import type { SecurityContext } from "@broccoli/sdk/security";
 
 import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {
@@ -12,15 +12,21 @@ import {
   PACKAGE_BUDGET_GUIDANCE,
   requireSandboxAction,
   SANDBOX_NOT_FOUND,
-  SLOT_NAMES,
   type SandboxRunState,
   type SandboxSlot,
   type StartingData,
 } from "../domain";
-import type { ModulePackageCatalog } from "../ports";
+import type { LiveSettingsSeed, ModulePackageCatalog } from "../ports";
 import type { SandboxAccess } from "./sandboxAccess";
 import type { SandboxBuilds, SelectedBuild } from "./sandboxBuilds";
 import { requireReusableSandbox } from "./sandboxMigrationWitness";
+import {
+  requireComposed,
+  requireResetStart,
+  requireSettingsExporter,
+  requireStart,
+  requireStartingDataBuild,
+} from "./sandboxStartRules";
 import type { RunEnding } from "./sandboxRunEnding";
 import { randomSecret, sealSandboxSecrets } from "./sandboxSecrets";
 import type { SlotOccupation } from "./slotOccupation";
@@ -73,6 +79,7 @@ interface StartsDependencies {
   occupation: SlotOccupation;
   /** The slots this installation serves; a start in another is refused. */
   composedSlots: readonly SandboxSlot[];
+  exportLiveSettings?: () => Promise<LiveSettingsSeed>;
 }
 
 export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
@@ -80,10 +87,13 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
   return {
     async start(ctx, { name, slot, startingData, packageIds, replaceRunId }) {
       const { userId, agentConnectionId } = requireStart(ctx, { slot, startingData });
+      requireStartingDataBuild(startingData, packageIds);
+      requireSettingsExporter(live, startingData);
       const sandboxName = parseSandboxName(name);
       requireComposed(live.composedSlots, slot);
       const { run } = await occupation.occupy(ctx, { slot, replaceRunId }, async (tx) => {
         const selected = await builds.resolve(tx, ctx, slot, packageIds);
+        requireStartingDataBuild(startingData, selected.build.packages);
         const rows = newSandbox(
           { name: sandboxName, slot, startingData, selected, userId, agentConnectionId },
           {
@@ -104,6 +114,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
     async startStored(ctx, { sandboxId, packageIds, replaceRunId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESTART");
       requireComposed(live.composedSlots, sandbox.slot);
+      requireStartingDataBuild(sandbox.startingData, packageIds ?? sandbox.build.packages);
       const slot = { slot: sandbox.slot, replaceRunId, restarting: sandboxId };
       const run = await occupation.occupy(ctx, slot, async (tx, previous) => {
         // The build as it is under the lock, so a concurrent update is never undone.
@@ -113,6 +124,8 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         const selected = packageIds
           ? await builds.resolve(tx, ctx, locked.slot, packageIds)
           : await builds.stored(tx, locked, previous);
+        requireStartingDataBuild(locked.startingData, selected.build.packages);
+        if (!locked.preparedAt) requireSettingsExporter(live, locked.startingData);
         const next = newRun(locked, selected, starterOf(ctx, locked), clock());
         await startRunIn(live, tx, next);
         return next;
@@ -132,7 +145,10 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         requireReusableSandbox(locked, current ?? (await runs.findCurrentRuns([sandboxId]))[0]);
         if (!current) throw notRunning();
         const selected = await builds.resolve(tx, ctx, sandbox.slot, packageIds);
+        requireStartingDataBuild(sandbox.startingData, selected.build.packages);
         const run = newRun(sandbox, selected, starterOf(ctx, sandbox), clock());
+        requireStartingDataBuild(locked.startingData, selected.build.packages);
+        if (!locked.preparedAt) requireSettingsExporter(live, locked.startingData);
         const slotTaken = await ending.endIn(tx, { runId: current.id, reason: "SLOT_TAKEN" });
         await startRunIn(live, tx, run);
         return { ended: slotTaken, run };
@@ -143,8 +159,7 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
 
     async reset(ctx, { sandboxId }) {
       const sandbox = await access.requireSandbox(ctx, sandboxId, "RESET");
-      const { slot } = sandbox;
-      requireComposed(live.composedSlots, slot);
+      requireComposed(live.composedSlots, sandbox.slot);
       const [tested] = await sandboxRepository(orm).findCurrentRuns([sandboxId]);
       let snapshot = {
         runFacts: resetRunFacts(sandbox, tested),
@@ -157,11 +172,12 @@ export function createSandboxStarts(live: StartsDependencies): SandboxStarts {
         const inspection = await live.packages.inspectFreshBuild(orm, snapshot.selected.build, {
           migrationPlanSizeLimit: live.migrationPlanSizeLimit,
         });
-        const result = await occupation.inserting(slot, () =>
+        const result = await occupation.inserting(sandbox.slot, () =>
           transact(async (tx) => {
             const runs = sandboxRepository(tx);
             const sandbox = await runs.lock(sandboxId);
             if (!sandbox) throw notFound();
+            requireResetStart(live, sandbox);
             const [tested] = await runs.findCurrentRuns([sandboxId]);
             const current = tested?.endedAt === null ? tested : null;
             requireSandboxAction(ctx, await access.ownershipOf(tx, sandbox, current), "RESET");
@@ -223,39 +239,6 @@ function notFound(): ApplicationError {
 
 function notRunning(): ApplicationError {
   return new ApplicationError("CONFLICT", "This sandbox isn't running; use sandbox_start.");
-}
-
-/** Refuses a run in a slot this installation doesn't serve, which no runner would claim. */
-function requireComposed(composedSlots: readonly SandboxSlot[], slot: SandboxSlot): void {
-  if (!composedSlots.includes(slot)) {
-    throw new ApplicationError("UNAVAILABLE", `This installation has no ${SLOT_NAMES[slot]} slot.`);
-  }
-}
-
-/**
- * Who may start in the slot: people in the people slot from their own session, agents with write
- * scope in the agent slot; both on demo data only.
- */
-function requireStart(
-  ctx: SecurityContext,
-  { slot, startingData }: { slot: SandboxSlot; startingData: StartingData },
-): { userId: string; agentConnectionId: string | null } {
-  ctx.requireOwnIdentity();
-  ctx.require("DEVELOP_MODULES");
-  if (!ctx.user) {
-    throw new ApplicationError("FORBIDDEN", "Only the owner can develop modules.");
-  }
-  if (slot === "PEOPLE" && ctx.agentConnection) {
-    throw new ApplicationError("FORBIDDEN", "Only people can start a sandbox in the people slot.");
-  }
-  if (slot === "AGENT" && !ctx.agentConnection) {
-    throw new ApplicationError("FORBIDDEN", "Only an agent can start a sandbox in the agent slot.");
-  }
-  requireAgentWriteScope(ctx);
-  if (startingData !== "DEMO_DATA") {
-    throw new ApplicationError("UNAVAILABLE", "Only demo data is available as starting data.");
-  }
-  return { userId: ctx.user.userId, agentConnectionId: ctx.agentConnection?.id ?? null };
 }
 
 /** Sets the sandbox's build and use, inserts the run and queues its prepare. */

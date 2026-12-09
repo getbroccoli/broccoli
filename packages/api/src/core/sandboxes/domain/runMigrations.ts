@@ -53,4 +53,4 @@ export function guidanceOf(migrations: RunMigrations | null): string | null {
 }
 
 const RESET_GUIDANCE =
-  "This sandbox's database applied a migration this build changed or no longer has. Reset the sandbox with sandbox_reset; its data is replaced with fresh demo data.";
+  "This sandbox's database applied a migration this build changed or no longer has. Use sandbox_reset to replace its data using its stored starting-data choice.";

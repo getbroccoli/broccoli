@@ -118,7 +118,7 @@ export {
 } from "./testDatabases";
 export { TEST_OWNER, TestEnv, type SignedInOwner, type TestEnvOptions } from "./testEnv";
 export { TestSeed } from "./testSeed";
-export { TEST_SECRET_BOX } from "./testSecretBox";
+export { createSecretBox, TEST_SECRET_BOX } from "./testSecretBox";
 export { storedFileIds } from "./storedFileIds";
 export {
   companyService,
@@ -221,6 +221,7 @@ export { startFakeMailRelay } from "./fakeMailRelay";
 export { startMailTestEnv, SAVE_MAIL_SETTINGS, RESEND_CHOICE } from "./mailTestEnv";
 
 export { createGraphqlContext } from "./graphqlContext";
+export { demoPeople } from "../../src/modules/demo";
 export { demoFillService } from "./demoFillService";
 export { deleteAllEmployees } from "./deleteAllEmployees";
 export { perRequest } from "../../src/core/graphql";
@@ -296,11 +297,11 @@ export {
   liveWithRequestedRelease,
   RESTORE_FAILED_MIGRATION,
 } from "./releaseRestoreFixture";
-export { sandboxRows } from "./sandboxRows";
+export { sandboxRows, sandboxRunState, sandboxStateSnapshot } from "./sandboxRows";
+export { storeExamplePackage } from "./examplePackage";
 export { createMailSettingsService } from "../../src/core/instance";
 export { createCaptureMailer } from "../../src/integrations/mail";
 export type { SandboxLive } from "./sandboxes";
-export { createSecretBox } from "../../src/core/secrets";
 
 export {
   createModulePackageService,

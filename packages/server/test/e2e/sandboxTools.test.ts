@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { selfHostedSlots } from "@broccoli/api";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ import {
   readyAgentTest,
   registerAgentClient,
   sandboxAgentTest,
+  sandboxRuns,
   tempSandboxFolder,
   TEST_OWNER,
   test,
@@ -110,7 +112,11 @@ sandboxAgentTest(
     const { accessToken } = await connectAgent(env, slotAgent.browser, { clientId });
     const sandboxId = randomUUID();
     const lifecycleInputs: Record<string, Record<string, unknown>> = {
-      sandbox_start: { name: "Demo", packageIds: [] },
+      sandbox_start: {
+        name: "Demo",
+        packageIds: [],
+        startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE",
+      },
       sandbox_update: { sandboxId, packageIds: [] },
       sandbox_submit_candidate: {},
     };
@@ -122,57 +128,6 @@ sandboxAgentTest(
       expect(response.status, name).toBe(403);
       expect(response.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
     }
-  },
-);
-
-sandboxAgentTest(
-  "a name alone starts a demo sandbox with an empty build",
-  async ({ env, slotAgent }) => {
-    const response = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
-      name: "Demo",
-    });
-    const { result } = (await response.json()) as {
-      result: { structuredContent: { sandboxId: string; runId: string; state: string } };
-    };
-    expect(result.structuredContent).toMatchObject({
-      runId: expect.any(String) as string,
-      state: "PREPARING",
-    });
-    const { sandboxId } = result.structuredContent;
-    const status = await callMcpTool(env, slotAgent.accessToken, "sandbox_status", { sandboxId });
-    expect(await status.json()).toMatchObject({
-      result: {
-        structuredContent: {
-          sandboxes: [{ sandboxId, name: "Demo", build: { packages: [] } }],
-        },
-      },
-    });
-  },
-);
-
-sandboxAgentTest(
-  "the agent can update, reset, stop and restart its stored demo sandbox",
-  async ({ env, slotAgent }) => {
-    const call = async (name: string, input: Record<string, unknown>) => {
-      const response = await callMcpTool(env, slotAgent.accessToken, name, input);
-      const { result } = (await response.json()) as {
-        result: { structuredContent: Record<string, unknown> };
-      };
-      return result.structuredContent;
-    };
-    const started = await call("sandbox_start", { name: "Demo", packageIds: [] });
-    const sandboxId = started.sandboxId;
-    const updated = await call("sandbox_update", { sandboxId, packageIds: [] });
-    const reset = await call("sandbox_reset", { sandboxId });
-    expect(await call("sandbox_stop", { sandboxId })).toEqual({});
-    const restarted = await call("sandbox_start", { sandboxId });
-    for (const run of [started, updated, reset, restarted]) {
-      expect(run).toEqual({ sandboxId, runId: expect.any(String) as string, state: "PREPARING" });
-    }
-    expect(new Set([started.runId, updated.runId, reset.runId, restarted.runId]).size).toBe(4);
-    expect(await call("sandbox_status", { sandboxId })).toMatchObject({
-      sandboxes: [{ sandboxId, run: { runId: restarted.runId, state: "PREPARING" } }],
-    });
   },
 );
 
@@ -219,6 +174,35 @@ readyAgentTest(
     });
     for (const [name, input] of Object.entries(accessInputs)) {
       const response = await callMcpTool(env, accessToken, name, { runId, ...input });
+      const { result } = (await response.json()) as {
+        result: { isError?: boolean; _meta?: Record<string, string> };
+      };
+      expect(result.isError, name).toBe(true);
+      expect(result._meta?.["broccoli/errorCode"], name).toBe("NOT_FOUND");
+    }
+  },
+);
+
+sandboxAgentTest(
+  "the four access tools refuse a ready live-settings run",
+  async ({ env, slotAgent, orm, live }) => {
+    const started = await callMcpTool(env, slotAgent.accessToken, "sandbox_start", {
+      name: "Demo",
+      packageIds: [],
+      startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE",
+    });
+    const { result } = (await started.json()) as {
+      result: { structuredContent: { sandboxId: string; runId: string; state: string } };
+    };
+    const { sandboxId, runId, state } = result.structuredContent;
+    expect(state).toBe("PREPARING");
+    expect(await live.service.read(live.owner, sandboxId)).toMatchObject({
+      slot: "AGENT",
+      startingData: "LIVE_SETTINGS_WITH_DEMO_PEOPLE",
+    });
+    await orm.update(sandboxRuns).set({ state: "READY" }).where(eq(sandboxRuns.id, runId));
+    for (const [name, input] of Object.entries(accessInputs)) {
+      const response = await callMcpTool(env, slotAgent.accessToken, name, { runId, ...input });
       const { result } = (await response.json()) as {
         result: { isError?: boolean; _meta?: Record<string, string> };
       };

@@ -1,5 +1,5 @@
 // Public values.
-export { connectDatabase } from "./database";
+export { connectDatabase, readOnlySnapshot } from "./database";
 export { migrateBeforeServing } from "./migrateBeforeServing";
 export { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, migrationExitCode } from "./migrationExitCode";
 export {

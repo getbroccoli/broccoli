@@ -25,6 +25,16 @@ A manual check that the self-hosted Compose stack starts demo sandboxes in both 
 - [ ] With `SELF_HOSTED_AGENT_SANDBOX_SHARED_SITE=1`, Settings › Sandboxes shows "Agent runs share one browser site, so a run's pages can reach tabs of earlier runs. Live stays a separate site." under the description, at desktop width and at 390 px; without it, the note is absent.
 - [ ] `docker compose -p sandbox-qa stop sandbox-people-slot` makes New sandbox say "Its runner isn't answering; check the sandbox-people-slot service." within 15 seconds, plus up to 2 while the dialog stays open and reloads; `start` brings back "It's free now.".
 
+## Live settings with demo people
+
+- [ ] In the disposable live workspace, rename the default terms, publish a different working week and publish rules for a custom time off type. Keep a draft working week and give a synthetic employee a separate working week and a private time off exception. Verify those personal settings on live first.
+- [ ] At desktop width and 390 px, New sandbox shows both Starting data choices. Demo data is selected when the dialog opens. Select Live settings with demo people by keyboard or pointer. Editing the name or packages and a failed create keep the selection. Close and reopen and check that Demo data is selected again.
+- [ ] With a package selected, Live settings with demo people says it requires the built-in build and disables Create and start. Switching back to Demo data keeps the selected package.
+- [ ] Create with Live settings with demo people and open the sandbox. The list and panel show the stored choice. The terms, published weeks and time off rules match live. In Employment terms, check that only the published versions appear and the draft is absent. In People, check the sample roster and the absence of employee-only working weeks and time off exceptions. Live still shows the synthetic employee and their exception.
+- [ ] Change a published setting on live and add a sample record in the sandbox. Stop and start preserves both the original setting and the new sandbox record. Reset copies the changed live setting, replaces the sample records and keeps the starting-data choice, name and build.
+- [ ] In the agent slot, a scoped write connection can create a sandbox with the same starting data. A stored start keeps the original choice and refuses an explicit replacement choice.
+- [ ] On that ready run, the same connection can use `sandbox_status`. Sample sign-in, sandbox API calls, logs and mail return "This sandbox run doesn't exist." The owner can read back the settings and verify the same exclusions through Open.
+
 ## Start and open a sandbox
 
 A test-only script, `packages/server/test/stockImage/startSandbox.mjs`, starts a sandbox as the owner with an agent connection it seeds, waits until it is ready and prints its one link. It needs `SELF_HOSTED_PUBLIC_URL=http://localhost:8080` in its container.

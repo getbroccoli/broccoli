@@ -86,9 +86,14 @@ export function createSetupDemoService(): SetupDemoService {
       ctx.requireSystem();
       const instance = instanceRepository(tx);
       const current = await instance.lockInstance();
-      await instance.insertCredentiallessUser(owner);
       // The demo company is the sandbox's, so the company step takes no answer.
-      await saveOwner(tx, { user: owner }, current.completeCompanyStep() ?? current);
+      const next = current.completeCompanyStep();
+      if (!next || current.setupSession) {
+        throw new ApplicationError("CONFLICT", "The sandbox database has already started setup.");
+      }
+      current.requireUnclaimedOwner();
+      await instance.insertCredentiallessUser(owner);
+      await saveOwner(tx, { user: owner }, next);
       await startDemo(ctx, tx);
     },
     async exitDemo(ctx, tx, { userId, now }, { clearPeople, deleteOwner }) {

@@ -45,23 +45,10 @@ export function createDemoFillService({
 }): DemoFillService {
   return {
     async prepareDemoFill(today = todayInUtc()) {
-      const people = demoPeople(today);
-      const avatars = await readAvatars(people.map(({ key }) => key));
-      // Broccoli fills the sample company; the caller's own access was checked before.
+      const fillPeople = await prepareDemoPeople(today);
       const ctx = PrincipalSecurityContext.system();
       return async (tx) => {
-        const idsByEmail = await employeeSetup.createDemoEmployees(
-          ctx,
-          tx,
-          people.map(({ employee, managerEmail, locationName, isOwner }, index) => ({
-            employee,
-            avatar: avatars[index]!,
-            managerEmail,
-            locationName,
-            isOwner,
-          })),
-          { kind: "ADDED_WITH_DEMO" },
-        );
+        const idsByEmail = await fillPeople(tx);
         if (idsByEmail) {
           const demoEmployees = await employees.trusted(tx).read([...idsByEmail.values()]);
           for (const { fill } of demoParts) await fill(ctx, tx, [...demoEmployees.values()]);
@@ -70,6 +57,26 @@ export function createDemoFillService({
       };
     },
   };
+}
+
+/** Reads the bundled avatars and returns the sample roster's usual setup, including managers. */
+export async function prepareDemoPeople(today = todayInUtc()) {
+  const people = demoPeople(today);
+  const avatars = await readAvatars(people.map(({ key }) => key));
+  const ctx = PrincipalSecurityContext.system();
+  return (tx: Tx) =>
+    employeeSetup.createDemoEmployees(
+      ctx,
+      tx,
+      people.map(({ employee, managerEmail, locationName, isOwner }, index) => ({
+        employee,
+        avatar: avatars[index]!,
+        managerEmail,
+        locationName,
+        isOwner,
+      })),
+      { kind: "ADDED_WITH_DEMO" },
+    );
 }
 
 async function addDemoTasks(

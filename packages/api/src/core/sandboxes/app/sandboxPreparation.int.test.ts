@@ -1,7 +1,14 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { Orm } from "@broccoli/sdk/db";
 
-import { expect, nextSandboxRun, sandboxRows, sandboxTest as test, SYSTEM } from "#test/support";
+import {
+  sandboxRunState as state,
+  expect,
+  nextSandboxRun,
+  sandboxRows,
+  sandboxTest as test,
+  SYSTEM,
+} from "#test/support";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRuns } from "../db";
 import { SANDBOX_DATABASE_SIZE_LIMIT, sandboxDatabaseName } from "../domain";
@@ -126,7 +133,11 @@ test("repeating a completed prepare preserves the run, secrets and completion ti
   orm,
 }) => {
   const { runId } = await live.start();
-  await live.prepare(runId);
+  const service = createSandboxService({
+    ...live.dependencies,
+    exportLiveSettings: () => Promise.reject(new Error("Demo preparation read live")),
+  });
+  await service.prepareRun(SYSTEM, runId);
   const before = await orm.select().from(sandboxes);
   const runs = await orm.select().from(sandboxRuns);
   expect(before[0]!.preparedAt).toBeInstanceOf(Date);
@@ -294,19 +305,4 @@ async function roleCanLogin(orm: Orm, sandboxId: string) {
     sql`select rolcanlogin from pg_roles where rolname=${sandboxDatabaseName(sandboxId)}`,
   );
   return rows[0]?.rolcanlogin;
-}
-
-async function state(orm: Orm, runId: string) {
-  const [row] = await orm
-    .select({
-      sandboxId: sandboxes.id,
-      preparedAt: sandboxes.preparedAt,
-      state: sandboxRuns.state,
-      endReason: sandboxRuns.endReason,
-      endedAt: sandboxRuns.endedAt,
-    })
-    .from(sandboxRuns)
-    .innerJoin(sandboxes, eq(sandboxes.id, sandboxRuns.sandboxId))
-    .where(eq(sandboxRuns.id, runId));
-  return row;
 }

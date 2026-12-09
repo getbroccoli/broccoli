@@ -18,4 +18,5 @@ export {
 } from "./inviteRepository";
 export { departmentRepository } from "./departmentRepository";
 export { locationRepository } from "./locationRepository";
+export { prepareEmployeeSandboxImport, readEmployeeSandboxSeed } from "./employeeSandboxSeed";
 export { sandboxPeopleRepository } from "./sandboxPeopleRepository";

@@ -123,7 +123,7 @@ test.for(["changed bytes", "unavailable fetch"] as const)(
   },
 );
 
-test("the dedicated run site serves Example's page and asset while live serves neither", async ({
+test("the dedicated demo run site serves Example's page and asset while live serves neither", async ({
   databaseUrl,
   live,
   example,
