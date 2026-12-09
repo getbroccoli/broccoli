@@ -52,6 +52,26 @@ export async function readProfileDefinitions(
 }
 
 /**
+ * The code grants each active built-in row switches off, by profile key, in code order. A copy's
+ * `replaces` cannot say which grant is switched off, so this reads the row's `removed` keys.
+ */
+export async function readRemovedBuiltInGrants(
+  orm: Orm | Tx,
+  base: ProfileDefinitions,
+): Promise<Map<PermissionProfile, Grant[]>> {
+  const rows = (await permissionProfilesRepository(orm).list()).filter(
+    (row) => row.builtIn && row.active && isStoredBuiltIn(row.key),
+  );
+  return new Map(
+    rows.flatMap((row) => {
+      const dropped = new Set(row.removed);
+      const grants = base[row.key]!.grants.filter(({ key }) => dropped.has(key));
+      return grants.length > 0 ? [[row.key, grants] as const] : [];
+    }),
+  );
+}
+
+/**
  * The definitions the person panel lists: `readProfileDefinitions` plus every deactivated stored
  * custom profile, which keeps its key and label but gives nothing. Never read a security context
  * from these.

@@ -6,5 +6,6 @@ export {
   readGiveableProfiles,
   readListedProfileDefinitions,
   readProfileDefinitions,
+  readRemovedBuiltInGrants,
   type StoredOperationChanges,
 } from "./profileDefinitions";

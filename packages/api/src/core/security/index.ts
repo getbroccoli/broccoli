@@ -7,6 +7,7 @@ export {
   readGiveableProfiles,
   readListedProfileDefinitions,
   readProfileDefinitions,
+  readRemovedBuiltInGrants,
   registrationsByObject,
 } from "./app";
 export {

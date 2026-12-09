@@ -57,6 +57,54 @@ type PermissionScopeReach {
   people: Int!
 }
 
+"What to ask about a person's access: who, what action, on which object and field, and about whom."
+input PermissionCheckInput {
+  "The person whose access the check explains."
+  personId: ID!
+  "One of the object's actions: create, read, update, delete or act_as."
+  action: String!
+  "A permission object, such as employee or time_off."
+  object: String!
+  "A field of that object, offered only for reading and updating; every field when omitted."
+  field: String
+  "The person the action is about."
+  subjectId: ID!
+}
+
+"The verdict on what one person may do to another, and the reason behind it."
+type PermissionCheck {
+  allowed: Boolean!
+  reason: PermissionCheckReason!
+  "The profile whose grant explains the verdict, or null when no one grant does."
+  profile: String
+  "The scopes that reach the subject when a grant names the action but misses them."
+  scopes: [String!]!
+  "The built-in grant switched off in this workspace, when that is why it is refused."
+  removedGrant: String
+}
+
+"Why a permission check allows or refuses."
+enum PermissionCheckReason {
+  "A held grant names the question and reaches the subject."
+  ALLOWED_BY_GRANT
+  "Adding one's own record is allowed as a request that needs approval."
+  ALLOWED_AS_REQUEST_NEEDING_APPROVAL
+  "Nobody can delete the owner's employee."
+  REFUSED_OWNER_NEVER_DELETED
+  "Nobody can act as themselves."
+  REFUSED_NEVER_ACTS_AS_THEMSELVES
+  "Acting as someone needs every profile they hold."
+  REFUSED_ACT_AS_NEEDS_THEIR_PROFILES
+  "A built-in grant that would have allowed it is switched off in this workspace."
+  REFUSED_BUILT_IN_GRANT_REMOVED
+  "The grants naming the action do not reach the subject."
+  REFUSED_OUT_OF_REACH
+  "A sensitive field that no reaching grant names."
+  REFUSED_SENSITIVE_FIELD_NOT_NAMED
+  "No profile the person holds gives the action."
+  REFUSED_NO_GRANT
+}
+
 "Whether a person can sign in."
 enum SignInState {
   "No open invite, and no account."
@@ -544,6 +592,8 @@ type Query {
   departments: [Department!]!
   "The permission profiles the build's modules declare, in load order; a module that is off adds none."
   moduleProfiles: [ModuleProfile!]!
+  "Whether a person can do something to another and why; null without Manage permissions, while acting as someone, or for someone the caller may not read."
+  permissionCheck(input: PermissionCheckInput!): PermissionCheck
   "One employee; null when there is none."
   employee(id: ID!): Employee
   "The employees among these ids the caller may read, in the order asked, each once; at most 1000 ids."
