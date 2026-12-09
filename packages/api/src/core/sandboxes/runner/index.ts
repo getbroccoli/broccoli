@@ -6,7 +6,7 @@ export {
   MANAGED_RUNS_FOLDER,
   removeSandboxUidResidue,
 } from "./managedResidue";
-export { recordReleaseStep } from "./releaseStepFile";
+export { recordRefusedPackage, recordReleaseStep } from "./releaseStepFile";
 export { readRunnerHealth } from "./slotFiles";
 export { startSlotRunner } from "./slotRunner";
 

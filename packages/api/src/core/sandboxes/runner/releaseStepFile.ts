@@ -22,14 +22,7 @@ export async function recordReleaseStep(
   step: Promise<JournalCount[]>,
   logger: Logger,
 ): Promise<void> {
-  const write = (report: ReportedMigrations) =>
-    writeFile(join(dataDir, RELEASE_STEP_FILE), JSON.stringify(report), { mode: 0o600 }).catch(
-      (error: unknown) =>
-        logger.warn(
-          { code: (error as NodeJS.ErrnoException).code },
-          "Release-step report not written",
-        ),
-    );
+  const write = (report: ReportedMigrations) => writeReport(dataDir, report, logger);
   try {
     await write({ journals: await step });
   } catch (error) {
@@ -41,6 +34,25 @@ export async function recordReleaseStep(
     }
     throw error;
   }
+}
+
+/** Writes the module package a sandbox's start refused, before any release step, to the same report. */
+export function recordRefusedPackage(
+  dataDir: string,
+  refusedPackage: { moduleId: string; reason: string },
+  logger: Logger,
+): Promise<void> {
+  return writeReport(dataDir, { refusedPackage }, logger);
+}
+
+function writeReport(dataDir: string, report: ReportedMigrations, logger: Logger): Promise<void> {
+  return writeFile(join(dataDir, RELEASE_STEP_FILE), JSON.stringify(report), { mode: 0o600 }).catch(
+    (error: unknown) =>
+      logger.warn(
+        { code: (error as NodeJS.ErrnoException).code },
+        "Release-step report not written",
+      ),
+  );
 }
 
 /**
