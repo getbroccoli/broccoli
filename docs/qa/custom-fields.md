@@ -23,7 +23,7 @@ Admins add, change and switch off a record's own custom fields in Settings › C
 - [ ] "Add field" opens the drawer "New custom field" with the note "On People · on each person's panel. Chosen in the record list; fixed once saved.", Label, Type Text with "You can't change the type once saved.", and Save disabled.
 - [ ] Label "T-shirt size", Type Choice and options S, M and L, with "Show as a column in the people list" on, shows the footer "Saving adds T-shirt size to every person, empty until someone fills it in.".
 - [ ] Save toasts "T-shirt size added." and adds the row "T-shirt size · Choice · 3 options · Shown · Settings" in its A–Z place, the count line reading "8 built-in · 1 custom".
-- [ ] Adding "t-shirt size" again shows "There is already a field called t-shirt size on people." under Label, with a red border; Save stores nothing.
+- [ ] Adding "t-shirt size" again, with an option S, shows "There is already a field called t-shirt size on people." under Label, with a red border, and Save stores nothing. Saving a Choice without an active option also reads "Add at least one active option." beside Options.
 - [ ] Add "Badge name" (Text), "Contract renewal" (Date), "Laptop returned" (Yes/no) and "Desk number" (Text): the rows sort A–Z, the count line reads "8 built-in · 5 custom", and "Hide records without custom fields" leaves only People, "5 custom".
 
 ### On a person
@@ -42,14 +42,22 @@ Admins add, change and switch off a record's own custom fields in Settings › C
 
 - [ ] Switching Laptop returned's Active off and saving shows its "Inactive" badge in its A–Z place, on a muted row, and, since nobody had a value, takes it off people's panels.
 - [ ] Switching Tee size's Active off and saving takes it off the person's panel and People's columns, while History keeps its line.
-- [ ] Back on People, still sorted by it, the address's `sort=custom.tShirtSize` becomes `sort=name` on the first page.
+- [ ] Back on People, the sort parameter has gone from the address, which reads `/people` and lists people in the same order as by name, on the first page.
 - [ ] "Hide built-in fields" leaves the five rows added in Settings, the inactive ones included.
 
 ### On a task
 
+Tasks lists what the signed-in person's employee holds. Make the owner hold the demo's tasks, as [Tasks](tasks.md) does, in the development database (`docker exec <dev postgres container> psql -U broccoli -d broccoli`):
+
+```sql
+update employees set user_id = (select owner_user_id from instance) where email = 'oliver.bennett@example.com';
+```
+
+That sets the same value when setup has already linked them, so run it before these checks either way.
+
 - [ ] On the Tasks record, "Add field" shows the note "On Tasks · on each task's panel. Chosen in the record list; fixed once saved.", no list switch, and the footer "Saving adds Reviewer to every task, empty until someone fills it in.".
 - [ ] Add "Reviewer" (Person): the row reads "Person" and Added by "Settings", and Tasks reads "5 built-in · 1 custom".
-- [ ] On a task the owner holds that is to do, such as "Sign James Whitfield's new contract", Custom fields shows Reviewer after what is asked; set it to any person, Save, and the panel shows them by name with a line in History.
+- [ ] Open "Sign James Whitfield's new contract" from Tasks, a to-do the owner now holds: Custom fields shows Reviewer after what is asked; set it to any person, Save, and the panel shows them by name with a line in History.
 - [ ] Making Reviewer inactive takes it off task panels and keeps its History line.
 
 ### Keyboard and phone
