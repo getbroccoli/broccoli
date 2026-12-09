@@ -170,7 +170,7 @@ Run this after Access, as the owner, where Ana holds HR and Reviewers, and HR ha
 
 ## Test permissions
 
-Run this after Access, where Ana holds the field-limited HR from Fields. In HR's Who has it, remove Ana, then delete HR from its row menu, then create HR as Saving does: on Profiles, Direct reports View, Edit and Delete, then Everyone View, Save, and give it to Ana. Set Priya's manager to Ana, so Ana has two direct reports, Ben and Priya. The owner, Ana, Priya, Ben and Carl make five people.
+Run this after Risky changes, where Ana and Priya hold HR. In HR's Who has it, remove Ana and Priya, then delete HR from its row menu, then create HR as Saving does: on Profiles, Direct reports View, Edit and Delete, then Everyone View, Save, where the dialog lists "Profiles: Delete · Direct reports" and "Save anyway" adds it, and give it to Ana. Set Priya's manager to Ana, so Ana has two direct reports, Ben and Priya. The owner, Ana, Priya, Ben and Carl make five people.
 
 - [ ] Settings → Permissions shows the tabs Profiles and Test permissions; Test permissions opens "Test as someone" with "Pick a person to see what their profiles let them see and do." and no grid.
 - [ ] Picking Ana shows "Test as Ana Lopez", "Profiles: Employee, HR", and Act as Ana Lopez disabled with "They hold a profile you don’t.", because Ana holds the custom HR and the owner doesn't.
@@ -180,7 +180,7 @@ Run this after Access, where Ana holds the field-limited HR from Fields. In HR's
 - [ ] Pointing at the Everyone View tick reads "via Employee, HR"; the same words are in its accessible name, and tapping it on a phone opens them. Pointing at the grey Direct reports View tick also reads "via Employee, HR".
 - [ ] Hide no access is on and shows the grids for Profiles, Working Pattern and Time Off; turning it off adds Terms and Process Run with no ticks and no row line.
 - [ ] The Field limits list under the Profiles grid reads "All reports, View: All fields, Salary · Sensitive" from Employee, with no value.
-- [ ] Open HR from Profiles, tick National Insurance number's View under Everyone's Fields and save, then open Test permissions on Ana: the Field limits list adds "Everyone, View: All fields, National Insurance number · Sensitive", with no value.
+- [ ] Open HR from Profiles, tick National Insurance number's View under Everyone's Fields and Save: the dialog lists "Profiles: National Insurance number (sensitive) · View · Everyone", and "Save anyway" saves it. Then open Test permissions on Ana: the Field limits list adds "Everyone, View: All fields, National Insurance number · Sensitive", with no value.
 - [ ] Picking the owner shows "Profiles: Employee, Owner", Act as disabled with "You can’t act as yourself.", and Operations listing Manage workspace, Manage permissions, Module options, Terms and working weeks, Time off settings, Reset the workspace and Develop modules, each "Allowed via Owner".
 - [ ] Picking Ana shows no Operations list, as Employee and HR hold none. Turning Hide no access off lists every catalog operation as "Not allowed", Terms and working weeks and Time off settings included.
 - [ ] Picking Ben, who holds Employee only, enables Act as Ben Okafor; it opens Today with the acting banner, and Stop acting as returns to the owner.
