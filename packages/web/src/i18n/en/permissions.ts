@@ -182,11 +182,21 @@ export const permissionsEn = {
     "Ordinary fields follow View on this row. A sensitive field opens only when ticked here.",
   "settings.permissions.fields.close": "Close {row} fields",
   "settings.permissions.fields.unavailable": "{field}: no longer available",
-  "settings.permissions.risk.title": "This save widens access",
+  "settings.permissions.risk.title": "Give {name} more than most profiles have?",
+  "settings.permissions.risk.holders": "{count} people hold {name}. This save lets them:",
+  "settings.permissions.risk.holdersOne": "1 person holds {name}. This save lets them:",
+  "settings.permissions.risk.holdersNone": "Nobody holds {name} yet. This save lets its holders:",
   "settings.permissions.risk.managePermissions": "Manage permissions",
+  "settings.permissions.risk.managePermissionsWhy":
+    "edit every profile and give profiles to anyone, themselves included.",
+  "settings.permissions.risk.actAsEveryone": "Act as everyone",
+  "settings.permissions.risk.actAsWhy":
+    "use Broccoli as any person who holds no profile they lack.",
   "settings.permissions.risk.grant": "{object}: {action} · {scope}",
   "settings.permissions.risk.sensitiveField": "{object}: {field} (sensitive) · {action} · {scope}",
-  "settings.permissions.risk.save": "Save anyway",
+  "settings.permissions.risk.askedFor":
+    "Asked for: Manage permissions, Act as beyond direct reports, Delete on people, and any sensitive field.",
+  "settings.permissions.risk.save": "Save and give to {name}",
   "settings.permissions.save": "Save changes",
   "settings.permissions.cancel": "Cancel",
   "settings.permissions.rename": "Rename",

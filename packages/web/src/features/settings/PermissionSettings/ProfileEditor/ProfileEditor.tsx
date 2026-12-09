@@ -196,12 +196,22 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
 
       <RiskyChangeDialog
         open={riskySave.lines !== null}
-        title={t("settings.permissions.risk.title")}
+        title={t("settings.permissions.risk.title", { name })}
+        intro={holdersLine(stored?.peopleCount ?? 0, name)}
         lines={riskySave.lines ?? []}
-        confirmLabel={t("settings.permissions.risk.save")}
+        note={t("settings.permissions.risk.askedFor")}
+        confirmLabel={t("settings.permissions.risk.save", { name })}
         onConfirm={riskySave.confirm}
         onCancel={riskySave.cancel}
       />
     </section>
   );
+}
+
+/** Who holds the profile, in the dialog's words; a profile nobody holds has no holders yet. */
+function holdersLine(holders: number, name: string): string {
+  const params = { count: String(holders), name };
+  if (holders === 0) return t("settings.permissions.risk.holdersNone", params);
+  if (holders === 1) return t("settings.permissions.risk.holdersOne", params);
+  return t("settings.permissions.risk.holders", params);
 }
