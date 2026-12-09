@@ -19,7 +19,7 @@ import {
 import { t } from "@/i18n";
 
 import { forgetProfile, isCustomProfile, type PermissionProfile, rememberProfile } from "../cache";
-import { type DeactivationReason, deactivationRisk } from "./profileRisks";
+import { type DeactivationReason, deactivationRisk, type RiskLabel } from "./profileRisks";
 import { RiskyChangeDialog } from "./RiskyChangeDialog";
 
 type Props = {
@@ -184,18 +184,21 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
 function deactivationLinesOf(
   profile: PermissionProfile,
   reason: DeactivationReason | null,
-): string[] {
+): RiskLabel[] {
   switch (reason) {
     case null:
       return [];
     case "DEACTIVATES_ADMIN":
-      return [t("settings.permissions.deactivate.admin")];
+      return [{ name: t("settings.permissions.deactivate.admin"), why: null }];
     case "DEACTIVATES_PROFILE_HELD_BY_PEOPLE":
       return [
-        t("settings.permissions.deactivate.held", {
-          count: String(profile.peopleCount),
-          name: profile.label,
-        }),
+        {
+          name: t("settings.permissions.deactivate.held", {
+            count: String(profile.peopleCount),
+            name: profile.label,
+          }),
+          why: null,
+        },
       ];
   }
 }

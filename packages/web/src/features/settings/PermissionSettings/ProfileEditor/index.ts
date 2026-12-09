@@ -1,1 +1,1 @@
-export { PROFILE_SHEET, ProfileEditor } from "./ProfileEditor";
+export { ProfileEditor } from "./ProfileEditor";

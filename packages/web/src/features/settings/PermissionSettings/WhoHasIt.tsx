@@ -1,11 +1,8 @@
 import { useQuery } from "@apollo/client/react";
-import { Link, useRouteContext } from "@tanstack/react-router";
+import { useRouteContext } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { calendarDayOf } from "@broccoli/web-sdk/format";
-import { Avatar } from "@broccoli/web-sdk/people";
-import { shortDate } from "@broccoli/web-sdk/terms";
 import {
   Button,
   Popover,
@@ -18,8 +15,8 @@ import {
 import {
   ChangePermissionProfilesDocument,
   type ChangePermissionProfilesMutation,
+  PermissionSettingsDocument,
   WhoHasItDocument,
-  type WhoHasItQuery,
 } from "@/__generated__/graphql";
 import {
   addEmployeeHistoryLines,
@@ -28,17 +25,15 @@ import {
   personName,
   profileChangeFailure,
 } from "@/features/employees";
-import { authorName } from "@/features/records";
 import { t } from "@/i18n";
 import { SEARCH_MAX_LENGTH } from "@/lib/listPage";
 
 import { forgetProfileHolders, type PermissionProfile } from "../cache";
+import { HolderRow, type Holder } from "./HolderRow";
 
 type Props = {
   profile: PermissionProfile;
 };
-
-type Holder = WhoHasItQuery["employees"]["edges"][number]["node"];
 
 /** Who holds a saved profile, who gave it and when, and ways to give it to one more person or remove it. */
 export function WhoHasIt({ profile }: Props) {
@@ -65,6 +60,11 @@ export function WhoHasIt({ profile }: Props) {
   );
   const connection = data?.employees ?? previousData?.employees;
   const rows = connection?.edges.map(({ node }) => node) ?? [];
+  // A holder's other profiles are named from the profiles already in the cache, not a new request.
+  const { data: settings } = useQuery(PermissionSettingsDocument);
+  const profileLabels = new Map<string, string>(
+    (settings?.permissionProfiles.profiles ?? []).map(({ key, label }) => [key, label] as const),
+  );
 
   const updateSearch = useCallback((query: string | undefined) => setSearch(query ?? ""), []);
 
@@ -134,7 +134,7 @@ export function WhoHasIt({ profile }: Props) {
           maxLength={SEARCH_MAX_LENGTH}
         />
         <Popover open={giving} onOpenChange={setGiving}>
-          <PopoverTrigger render={<Button size="sm" variant="outline" disabled={changing} />}>
+          <PopoverTrigger render={<Button size="sm" className="ml-auto" disabled={changing} />}>
             {t("settings.permissions.who.give")}
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 p-0">
@@ -166,53 +166,42 @@ export function WhoHasIt({ profile }: Props) {
             : t("settings.permissions.who.empty")}
         </p>
       ) : (
-        <ul className="flex flex-col">
-          {rows.map((person) => {
-            const given = person.permissionProfileGiven;
-            return (
-              <li
-                key={person.id}
-                className="flex items-start gap-3 border-b border-border/60 py-3 last:border-b-0"
-              >
-                <Avatar
-                  url={person.avatarUrl}
-                  firstName={person.firstName}
-                  lastName={person.lastName}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[44rem] text-sm">
+            <thead className="text-left text-[11px] tracking-wide text-muted-foreground uppercase">
+              <tr className="border-b border-border">
+                <th scope="col" className="px-2 py-2 font-medium">
+                  {t("settings.permissions.who.column.name")}
+                </th>
+                <th scope="col" className="px-2 py-2 font-medium">
+                  {t("settings.permissions.who.column.jobTitle")}
+                </th>
+                <th scope="col" className="px-2 py-2 font-medium">
+                  {t("settings.permissions.who.column.otherProfiles")}
+                </th>
+                <th scope="col" className="px-2 py-2 font-medium">
+                  {t("settings.permissions.who.column.given")}
+                </th>
+                <th scope="col" className="px-2 py-2">
+                  <span className="sr-only">{t("settings.permissions.column.actions")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((person) => (
+                <HolderRow
+                  key={person.id}
+                  holder={person}
+                  profileKey={profile.key}
+                  profileLabels={profileLabels}
+                  meId={me.id}
+                  busy={changing}
+                  onRemove={remove}
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{personName(person)}</p>
-                  {given && (
-                    <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                      {t("settings.permissions.who.givenBy", {
-                        author: authorName(given.author, me.id),
-                        date: shortDate(calendarDayOf(new Date(given.occurredAt))),
-                      })}
-                    </p>
-                  )}
-                </div>
-                <Link
-                  to="/settings/permissions"
-                  search={{ tab: "test", person: person.id }}
-                  className="shrink-0 text-sm underline decoration-border underline-offset-3"
-                >
-                  {t("settings.permissions.who.test")}
-                </Link>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="shrink-0"
-                  disabled={changing}
-                  aria-label={t("settings.permissions.who.removePerson", {
-                    name: personName(person),
-                  })}
-                  onClick={() => remove(person)}
-                >
-                  {t("settings.permissions.who.remove")}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {connection?.pageInfo.hasNextPage && (
@@ -227,6 +216,10 @@ export function WhoHasIt({ profile }: Props) {
           {t("settings.permissions.who.more")}
         </Button>
       )}
+
+      <p className="max-w-[90ch] text-[13px] text-muted-foreground">
+        {t("settings.permissions.who.note")}
+      </p>
     </div>
   );
 }

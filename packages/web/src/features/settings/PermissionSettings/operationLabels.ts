@@ -1,6 +1,8 @@
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";
 
+import { moduleSectionLabel } from "./moduleSectionLabel";
+
 type OperationEntry = PermissionSettingsQuery["permissionProfiles"]["operations"][number];
 
 /** The words for a core operation, which the server leaves unlabelled; a module operation brings its own. */
@@ -32,14 +34,26 @@ export function operationLabel({ key, label }: Labelled): string {
 }
 
 /** The name for an operation: its catalog label, else the words for a core one, else its key. */
-export function operationNameOf(key: string, catalog: readonly OperationEntry[]): string {
+export function operationNameOf(
+  key: string,
+  catalog: readonly Pick<OperationEntry, "key" | "label">[],
+): string {
   const entry = catalog.find((one) => one.key === key);
   return operationLabel(entry ?? { key, label: null });
 }
+
+/** What naming an operation's declarer takes: its key, and its module when it has one. */
+type Described = Pick<OperationEntry, "key" | "module">;
 
 /** What an Allowed row says the operation allows: the module's own description, else the words for a core one. */
 export function operationDescription({ key, description }: OperationEntry): string {
   if (description !== null) return description;
   const words = DESCRIPTIONS[key];
   return words ? t(words) : "";
+}
+
+/** Who declares a module's operation, to follow its description; a core operation names nobody. */
+export function operationDeclaredBy({ key, module }: Described): string | null {
+  if (module === null) return null;
+  return t("settings.permissions.declaredBy", { module: moduleSectionLabel(module), key });
 }

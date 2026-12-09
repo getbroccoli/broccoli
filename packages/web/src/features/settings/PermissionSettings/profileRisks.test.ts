@@ -2,14 +2,17 @@ import { expect, it } from "vitest";
 
 import { deactivationRisk, profileRisks, riskLabel } from "./profileRisks";
 
-it("giving HR Act as on Everyone lists one Act as risk named Profiles: Act as · Everyone", () => {
+it("giving HR Act as on Everyone lists one Act as risk named Act as everyone, with why", () => {
   const loaded = { grants: [grant(["read"], "all")], operations: [] };
   const draft = { grants: [grant(["read", "act_as"], "all")], operations: [] };
 
   const risks = profileRisks(loaded, draft);
 
   expect(risks).toEqual([{ kind: "ACT_AS", object: "employee", scope: "all" }]);
-  expect(riskLabel(risks[0]!, OBJECTS)).toBe("Profiles: Act as · Everyone");
+  expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
+    name: "Act as everyone",
+    why: "use Broccoli as any person who holds no profile they lack.",
+  });
 });
 
 it("widening Act as from All reports to Everyone is a risk", () => {
@@ -27,6 +30,15 @@ it("Act as on All reports is a risk", () => {
   expect(profileRisks(NEW_PROFILE, draft)).toEqual([
     { kind: "ACT_AS", object: "employee", scope: "all_reports" },
   ]);
+});
+
+it("names Act as on All reports by its grant line, without why", () => {
+  const risk = { kind: "ACT_AS" as const, object: "employee", scope: "all_reports" as const };
+
+  expect(riskLabel(risk, OBJECTS)).toEqual({
+    name: "Profiles: Act as · All reports",
+    why: null,
+  });
 });
 
 it.for(["direct_reports", "self"] as const)("Act as on %s is no risk", (scope) => {
@@ -92,9 +104,10 @@ it("a sensitive field ticked for View at All reports is a risk", () => {
       scope: "all_reports",
     },
   ]);
-  expect(riskLabel(risks[0]!, OBJECTS)).toBe(
-    "Profiles: National Insurance number (sensitive) · View · All reports",
-  );
+  expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
+    name: "Profiles: National Insurance number (sensitive) · View · All reports",
+    why: null,
+  });
 });
 
 it("a sensitive field already named on Everyone is no risk at All reports", () => {
@@ -125,14 +138,17 @@ it("adding Edit on a sensitive field that only had View is a risk", () => {
   ]);
 });
 
-it("gaining Manage permissions is a risk named Manage permissions", () => {
+it("gaining Manage permissions is a risk named Manage permissions, with why", () => {
   const loaded = { grants: [], operations: ["MANAGE_WORKSPACE"] };
   const draft = { grants: [], operations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"] };
 
   const risks = profileRisks(loaded, draft);
 
   expect(risks).toEqual([{ kind: "MANAGE_PERMISSIONS" }]);
-  expect(riskLabel(risks[0]!, OBJECTS)).toBe("Manage permissions");
+  expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
+    name: "Manage permissions",
+    why: "edit every profile and give profiles to anyone, themselves included.",
+  });
 });
 
 it("Admin keeping Manage permissions is no risk", () => {
@@ -156,7 +172,10 @@ it("a new profile with Delete on people lists it, named Profiles: Delete · Dire
   const risks = profileRisks(NEW_PROFILE, draft);
 
   expect(risks).toEqual([{ kind: "DELETE_PEOPLE", scope: "direct_reports" }]);
-  expect(riskLabel(risks[0]!, OBJECTS)).toBe("Profiles: Delete · Direct reports");
+  expect(riskLabel(risks[0]!, OBJECTS)).toEqual({
+    name: "Profiles: Delete · Direct reports",
+    why: null,
+  });
 });
 
 it("unticking anything is no risk", () => {

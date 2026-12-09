@@ -72,6 +72,8 @@ query WhoHasIt($profile: ID!, $search: String, $first: Int, $after: String) {
         firstName
         lastName
         avatarUrl
+        jobTitle
+        permissionProfiles
         permissionProfileGiven(profile: $profile) {
           ...RecordHistory_line @unmask
         }

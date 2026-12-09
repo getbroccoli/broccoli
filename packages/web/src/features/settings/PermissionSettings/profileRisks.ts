@@ -45,23 +45,47 @@ export function deactivationRisk(
   return profile.peopleCount > 1 ? "DEACTIVATES_PROFILE_HELD_BY_PEOPLE" : null;
 }
 
-/** The words of one risk line. */
-export function riskLabel(risk: ProfileRisk, objects: readonly RiskObject[]): string {
+/** The words of one risk line: what the save gives, and why it is risky when the line says. */
+export type RiskLabel = { name: string; why: string | null };
+
+/** The words of one risk line; only a line whose risk needs explaining carries a why. */
+export function riskLabel(risk: ProfileRisk, objects: readonly RiskObject[]): RiskLabel {
   switch (risk.kind) {
     case "MANAGE_PERMISSIONS":
-      return t("settings.permissions.risk.managePermissions");
+      return {
+        name: t("settings.permissions.risk.managePermissions"),
+        why: t("settings.permissions.risk.managePermissionsWhy"),
+      };
     case "ACT_AS":
-      return grantLine(risk.object, "act_as", risk.scope);
+      return actAsLabel(risk);
     case "DELETE_PEOPLE":
-      return grantLine(PEOPLE, "delete", risk.scope);
+      return { name: grantLine(PEOPLE, "delete", risk.scope), why: null };
     case "SENSITIVE_FIELD":
-      return t("settings.permissions.risk.sensitiveField", {
-        object: objectLabel(risk.object),
-        field: fieldWords(risk.object, risk.field, objects),
-        action: t(ACTION_LABELS[risk.action]),
-        scope: t(SCOPE_LABELS[risk.scope]),
-      });
+      return { name: sensitiveFieldLabel(risk, objects), why: null };
   }
+}
+
+/** Act as on Everyone reaches every person, so it says so; a narrower row keeps its grant line. */
+function actAsLabel(risk: Extract<ProfileRisk, { kind: "ACT_AS" }>): RiskLabel {
+  if (risk.scope !== "all")
+    return { name: grantLine(risk.object, "act_as", risk.scope), why: null };
+  return {
+    name: t("settings.permissions.risk.actAsEveryone"),
+    why: t("settings.permissions.risk.actAsWhy"),
+  };
+}
+
+/** A sensitive field reads as its object, the field, the action and the row. */
+function sensitiveFieldLabel(
+  risk: Extract<ProfileRisk, { kind: "SENSITIVE_FIELD" }>,
+  objects: readonly RiskObject[],
+): string {
+  return t("settings.permissions.risk.sensitiveField", {
+    object: objectLabel(risk.object),
+    field: fieldWords(risk.object, risk.field, objects),
+    action: t(ACTION_LABELS[risk.action]),
+    scope: t(SCOPE_LABELS[risk.scope]),
+  });
 }
 
 /** The words for a new act_as or delete grant. */

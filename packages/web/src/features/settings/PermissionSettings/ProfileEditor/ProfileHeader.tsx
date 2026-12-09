@@ -1,48 +1,67 @@
-import { ShieldCheck, X } from "@phosphor-icons/react";
-import { Button, SheetTitle } from "@broccoli/web-sdk/ui";
+import { Button } from "@broccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 
 type Props = {
-  /** The profile's name: its stored one, or the words for a new profile. */
+  /** The profile's name: its draft one, or the words for an unnamed new profile. */
   label: string;
-  /** Whether the profile is built in, which the header marks. */
+  /** Whether the profile is built in, which the header marks in place of Custom. */
   builtIn: boolean;
-  onClose: () => void;
+  /** The profile's description, shown on one muted line when it has one. */
+  description: string;
+  /** Whether Rename shows: a stored custom profile, on the tab whose save keeps the name. */
+  renamable: boolean;
+  /** Whether Cancel and Save changes show: the Permissions tab, whose save they finish. */
+  onPermissionsTab: boolean;
+  /** A save in flight keeps both buttons out of reach. */
+  busy: boolean;
+  onRename: () => void;
+  onCancel: () => void;
 };
 
-/** The editor's sheet header: the profile's name and kind, and the close button. */
-export function ProfileHeader({ label, builtIn, onClose }: Props) {
+/** A profile page's header: its name and kind, its description, and the ways out or to save. */
+export function ProfileHeader({
+  label,
+  builtIn,
+  description,
+  renamable,
+  onPermissionsTab,
+  busy,
+  onRename,
+  onCancel,
+}: Props) {
   return (
-    <header className="flex items-center gap-4 border-b border-border px-6 py-5">
-      <span
-        aria-hidden
-        className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
-      >
-        <ShieldCheck size={20} />
-      </span>
-      <div className="min-w-0 flex-1">
+    <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <SheetTitle className="truncate">{label}</SheetTitle>
-          {builtIn && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-              {t("settings.permissions.status.builtIn")}
-            </span>
-          )}
+          <h2 id="permission-profile-title" className="truncate text-lg font-semibold">
+            {label}
+          </h2>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            {t(
+              builtIn
+                ? "settings.permissions.status.builtIn"
+                : "settings.permissions.status.custom",
+            )}
+          </span>
         </div>
-        <p className="truncate text-[13px] text-muted-foreground">
-          {t("settings.permissions.title")}
-        </p>
+        {description && <p className="truncate text-[13px] text-muted-foreground">{description}</p>}
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label={t("settings.permissions.close")}
-        onClick={onClose}
-      >
-        <X />
-      </Button>
+      {onPermissionsTab && (
+        <div className="flex flex-wrap items-center gap-3">
+          {renamable && (
+            <Button type="button" variant="outline" disabled={busy} onClick={onRename}>
+              {t("settings.permissions.rename")}
+            </Button>
+          )}
+          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+            {t("settings.permissions.cancel")}
+          </Button>
+          <Button type="submit" form="profile-form" disabled={busy}>
+            {t("settings.permissions.save")}
+          </Button>
+        </div>
+      )}
     </header>
   );
 }

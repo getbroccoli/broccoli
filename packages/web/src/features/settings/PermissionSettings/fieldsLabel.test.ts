@@ -29,6 +29,16 @@ it("adds the sensitive fields to All fields", () => {
   expect(fieldsLabel(row, FIELDS)).toBe("All fields + 2 sensitive");
 });
 
+it("says View only for a row with only View ticked", () => {
+  expect(fieldsLabel(undefined, FIELDS, ["read"])).toBe("View only");
+});
+
+it("says All fields with the sensitive count for a row with View and a sensitive View", () => {
+  const row = { edit: "*" as const, sensitiveView: [NI], sensitiveEdit: [] };
+
+  expect(fieldsLabel(row, FIELDS, ["read"])).toBe("All fields + 1 sensitive");
+});
+
 it("leaves out a field the catalog no longer lists", () => {
   const row = {
     edit: ["jobTitle", "example.retired"],

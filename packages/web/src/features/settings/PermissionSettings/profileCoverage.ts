@@ -1,13 +1,17 @@
 import { type MessageKey, t } from "@/i18n";
 
 import type { PermissionProfile } from "../cache";
-import { objectLabel } from "./objectLabel";
+import { groupsOfCatalog, objectModule } from "./editorItems";
+import { operationNameOf } from "./operationLabels";
 import { ACTIONS, type RecordAction, SCOPES, type Scope } from "./profileGrid";
 
 type ObjectEntry = { object: string; actions: readonly string[] };
 
 /** One operation the editor offers, as the server describes it. */
-type OperationEntry = { key: string; label: string | null };
+type OperationEntry = { key: string; module: string | null; label: string | null };
+
+/** What a profile covers needs its kind, its own grants and the built-in ones it may have switched off. */
+type CoveredProfile = Pick<PermissionProfile, "key" | "grants" | "codeGrants" | "operations">;
 
 type CoverageGrant = {
   object: string;
@@ -33,34 +37,38 @@ export const SCOPE_LABELS: Record<Scope, MessageKey> = {
   managers: "settings.permissions.row.managers",
 };
 
-const OPERATION_LABELS: Partial<Record<string, MessageKey>> = {
-  MANAGE_WORKSPACE: "settings.permissions.operation.manageWorkspace",
-  MANAGE_PERMISSIONS: "settings.permissions.operation.managePermissions",
-  RESET_WORKSPACE: "settings.permissions.operation.resetWorkspace",
-  DEVELOP_MODULES: "settings.permissions.operation.developModules",
-  MANAGE_MODULE_OPTIONS: "settings.permissions.operation.manageModuleOptions",
-  "employees.MANAGE_TERMS": "settings.permissions.operation.manageTerms",
-};
-
 export const LIST = new Intl.ListFormat("en-GB", { type: "unit", style: "short" });
 
-/** What a profile covers in one line: its actions and who they reach per object, then its operations. */
+/** What a profile covers in one line: the groups it reaches, its operations, and the built-in grants it lost. */
 export function profileCoverage(
-  profile: Pick<PermissionProfile, "grants" | "operations">,
+  profile: CoveredProfile,
   objects: readonly ObjectEntry[],
   operations: readonly OperationEntry[] = [],
 ): string {
-  const grants = effectiveGrants(profile.grants, objects);
-  const parts = objects.flatMap(({ object }) => {
-    const coverage = objectCoverage(
-      object,
-      grants.filter((grant) => grant.object === object),
-    );
-    return coverage ? [coverage] : [];
-  });
-  const covered = operationsCoverage(profile.operations, operations);
-  if (covered) parts.push(covered);
+  const parts = coverageParts(profile, objects, operations);
   return parts.length > 0 ? parts.join(" · ") : t("settings.permissions.coverage.empty");
+}
+
+function coverageParts(
+  profile: CoveredProfile,
+  objects: readonly ObjectEntry[],
+  operations: readonly OperationEntry[],
+): string[] {
+  const everything = everythingCoverage(profile.key);
+  if (everything) return [everything];
+  const grants = effectiveGrants(profile.grants, objects);
+  return [
+    groupsCoverage(grants, objects, operations),
+    operationsCoverage(profile.operations, operations),
+    switchedOffCoverage(profile),
+  ].filter((part): part is string => part !== null);
+}
+
+/** What Owner and Admin cover needs no grant: they reach everything. */
+function everythingCoverage(key: string): string | null {
+  if (key === "OWNER") return t("settings.permissions.coverage.owner");
+  if (key === "ADMIN") return t("settings.permissions.coverage.admin");
+  return null;
 }
 
 /** The grants whose object and actions the editor still offers, so turned-off modules leave the line. */
@@ -79,23 +87,16 @@ function effectiveGrants(
   });
 }
 
-function objectCoverage(object: string, grants: readonly CoverageGrant[]): string | null {
-  if (grants.length === 0) return null;
-  const scopes = SCOPES.filter((scope) => grants.some((grant) => grant.scope === scope));
-  const reached = scopes.map((scope) =>
-    t("settings.permissions.coverage.grant", {
-      actions: LIST.format(
-        ACTIONS.filter((action) =>
-          grants.some((grant) => grant.scope === scope && grant.actions.includes(action)),
-        ).map((action) => t(ACTION_LABELS[action])),
-      ),
-      scope: t(SCOPE_LABELS[scope]),
-    }),
-  );
-  return t("settings.permissions.coverage.object", {
-    object: objectLabel(object),
-    grants: reached.join("; "),
-  });
+/** The left list's captions the profile reaches, in its order. */
+function groupsCoverage(
+  grants: readonly CoverageGrant[],
+  objects: readonly ObjectEntry[],
+  operations: readonly OperationEntry[],
+): string | null {
+  const labels = groupsOfCatalog(objects, operations)
+    .filter(({ module }) => grants.some((grant) => objectModule(grant.object) === module))
+    .map(({ label }) => label);
+  return labels.length > 0 ? LIST.format(labels) : null;
 }
 
 function operationsCoverage(
@@ -103,19 +104,16 @@ function operationsCoverage(
   operations: readonly OperationEntry[],
 ): string | null {
   if (held.length === 0) return null;
-  return t("settings.permissions.coverage.operations", {
-    operations: LIST.format(held.map((operation) => operationLabel(operation, operations))),
-  });
+  return LIST.format(held.map((key) => operationNameOf(key, operations)));
 }
 
-/** What the line calls one operation: the editor's words for a core one, the module's own label, else the key in words. */
-function operationLabel(operation: string, operations: readonly OperationEntry[]): string {
-  const label = OPERATION_LABELS[operation];
-  if (label) return t(label);
-  const declared = operations.find(({ key }) => key === operation)?.label;
-  if (declared) return declared;
-  const words = (operation.split(".").at(-1) ?? operation).replaceAll("_", " ").toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+/** How many built-in grants a built-in profile has switched off, compared by key. */
+function switchedOffCoverage(profile: CoveredProfile): string | null {
+  const held = new Set(profile.grants.map(({ key }) => key));
+  const count = profile.codeGrants.filter(({ key }) => !held.has(key)).length;
+  if (count === 0) return null;
+  if (count === 1) return t("settings.permissions.coverage.switchedOffOne");
+  return t("settings.permissions.coverage.switchedOff", { count: String(count) });
 }
 
 function isScope(value: string): value is Scope {

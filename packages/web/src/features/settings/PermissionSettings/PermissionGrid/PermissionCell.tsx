@@ -18,7 +18,7 @@ type Props = {
   onToggle: (scope: Scope, action: RecordAction, checked: boolean) => void;
 };
 
-/** One grid cell: ticked when the row holds the action, greyed when a wider row covers it or the grid refuses it there. */
+/** One grid cell: ticked when the row holds the action, and greyed while checked when a wider row covers it; the grid refuses a cell it cannot offer. */
 export function PermissionCell({
   object,
   row,
@@ -36,7 +36,7 @@ export function PermissionCell({
   return (
     <td className="px-3 py-3 text-center">
       <Checkbox
-        checked={ticked}
+        checked={ticked || covered}
         disabled={disabled || covered || !available}
         aria-label={t("settings.permissions.cell", { object, row, column })}
         onCheckedChange={(checked: boolean) => onToggle(scope, action, checked)}

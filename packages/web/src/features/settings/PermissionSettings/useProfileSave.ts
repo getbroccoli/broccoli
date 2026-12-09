@@ -32,7 +32,9 @@ type Props = {
  * `failure`.
  */
 export function useProfileSave({ profile, objects, operations, label, description, ticks }: Props) {
-  const [stored, setStored] = useState(profile);
+  // The profile just created; the loaded one stays a prop, so a change to its holders shows.
+  const [justCreated, setJustCreated] = useState<PermissionProfile | null>(null);
+  const stored = justCreated ?? profile;
   const [createProfile, creating] = usePayloadMutation(CreatePermissionProfileDocument, {
     update: (cache, { data }) => {
       const created = data?.permissions.createProfile.profile;
@@ -81,7 +83,7 @@ export function useProfileSave({ profile, objects, operations, label, descriptio
   async function saveNew(): Promise<boolean> {
     const created = await createProfile({ variables: { input: draft() } });
     if (!created.profile) return false;
-    setStored(created.profile);
+    setJustCreated(created.profile);
     toast(t("settings.permissions.added", { name: created.profile.label }));
     return true;
   }

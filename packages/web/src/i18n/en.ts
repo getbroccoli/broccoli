@@ -13,6 +13,7 @@ import { navEn } from "./en/nav";
 import { notFoundEn } from "./en/notFound";
 import { peopleEn } from "./en/people";
 import { permissionCheckEn } from "./en/permissionCheck";
+import { permissionsEn } from "./en/permissions";
 import { processesEn } from "./en/processes";
 import { publicProcessesEn } from "./en/publicProcesses";
 import { recordsEn } from "./en/records";
@@ -54,6 +55,7 @@ export const en = {
   ...settingsEn,
   ...permissionCheckEn,
   ...settingsCustomFieldsEn,
+  ...permissionsEn,
   ...termsEn,
   ...todayEn,
 } as const;

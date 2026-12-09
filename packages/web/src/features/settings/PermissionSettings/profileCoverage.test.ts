@@ -3,69 +3,76 @@ import { expect, it } from "vitest";
 import type { PermissionProfile } from "../cache";
 import { profileCoverage } from "./profileCoverage";
 
-const EMPLOYEE = ["employee", ["read", "create", "update", "delete", "act_as"]] as const;
+it("names Employee's groups and counts the built-in grant switched off", () => {
+  const employee = profileWith({
+    key: "EMPLOYEE",
+    builtIn: true,
+    grants: [grant("employee", "self"), grant("time_off", "self")],
+    codeGrants: [grant("employee", "self"), grant("time_off", "self"), grant("terms", "self")],
+  });
 
-it("names the actions and who they reach for an object", () => {
-  const profile = profileWith([grant({ actions: ["update"], scope: "direct_reports" })]);
-
-  expect(profileCoverage(profile, [object(...EMPLOYEE)])).toBe("Profiles: Edit (Direct reports)");
-});
-
-it("keeps each scope's actions together", () => {
-  const profile = profileWith([
-    grant({ actions: ["read"], scope: "all" }),
-    grant({ actions: ["update"], scope: "direct_reports" }),
-  ]);
-
-  expect(profileCoverage(profile, [object(...EMPLOYEE)])).toBe(
-    "Profiles: Edit (Direct reports); View (Everyone)",
+  expect(profileCoverage(employee, OBJECTS, OPERATIONS)).toBe(
+    "People, Time off · 1 built-in grant switched off",
   );
 });
 
-it("leaves out a grant on an object the editor no longer offers", () => {
-  const profile = profileWith([
-    grant({ object: "retired_object", actions: ["read"], scope: "all" }),
-    grant({ actions: ["read"], scope: "all" }),
-  ]);
+it("says Owner covers everything and resetting the workspace", () => {
+  const owner = profileWith({ key: "OWNER", builtIn: true, grants: [grant("employee", "all")] });
 
-  expect(profileCoverage(profile, [object(...EMPLOYEE)])).toBe("Profiles: View (Everyone)");
+  expect(profileCoverage(owner, OBJECTS, OPERATIONS)).toBe("Everything, and Reset workspace");
 });
 
-it("names the profile's operations after what it covers", () => {
-  const profile = profileWith([], ["MANAGE_PERMISSIONS"]);
+it("says Admin covers everything and workspace settings", () => {
+  const admin = profileWith({ key: "ADMIN", builtIn: true, grants: [grant("employee", "all")] });
 
-  expect(profileCoverage(profile, [object(...EMPLOYEE)])).toBe("Also permissions");
+  expect(profileCoverage(admin, OBJECTS, OPERATIONS)).toBe("Everything, and workspace settings");
 });
 
-it("says no permissions when neither a grant nor an operation applies", () => {
-  expect(profileCoverage(profileWith([]), [object(...EMPLOYEE)])).toBe("No permissions");
+it("names a custom profile's groups, then its operations", () => {
+  const custom = profileWith({
+    grants: [grant("employee", "all")],
+    operations: ["MANAGE_WORKSPACE"],
+  });
+
+  expect(profileCoverage(custom, OBJECTS, OPERATIONS)).toBe("People · Workspace settings");
 });
 
-function profileWith(
-  grants: PermissionProfile["grants"],
-  operations: string[] = [],
-): Pick<PermissionProfile, "grants" | "operations"> {
-  return { grants, operations };
+it("says No permissions when a profile has neither a grant nor an operation", () => {
+  expect(profileCoverage(profileWith({}), OBJECTS, OPERATIONS)).toBe("No permissions");
+});
+
+type CoveredProfile = Pick<
+  PermissionProfile,
+  "key" | "builtIn" | "grants" | "codeGrants" | "operations"
+>;
+
+function profileWith(profile: Partial<CoveredProfile>): CoveredProfile {
+  return {
+    key: "custom.00000000-0000-4000-8000-000000000001",
+    builtIn: false,
+    grants: [],
+    codeGrants: [],
+    operations: [],
+    ...profile,
+  };
 }
 
-function grant({
-  actions,
-  scope,
-  object = "employee",
-}: Pick<PermissionProfile["grants"][number], "actions" | "scope"> &
-  Partial<
-    Pick<PermissionProfile["grants"][number], "object">
-  >): PermissionProfile["grants"][number] {
+function grant(object: string, scope: string): PermissionProfile["grants"][number] {
   return {
-    key: "grant",
+    key: `${object}.${scope}`,
     object,
-    actions: [...actions],
+    actions: ["read"],
     scope,
     fields: null,
     sensitiveFields: null,
   };
 }
 
-function object(id: string, actions: readonly string[]) {
-  return { object: id, actions };
-}
+const OBJECTS = ["employee", "terms", "time_off", "working_pattern", "process_run"].map(
+  (object) => ({ object, actions: ["read", "create", "update", "delete", "act_as"] }),
+);
+
+const OPERATIONS = [
+  { key: "MANAGE_WORKSPACE", module: null, label: null },
+  { key: "MANAGE_PERMISSIONS", module: null, label: null },
+];

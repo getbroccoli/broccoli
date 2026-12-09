@@ -72,7 +72,7 @@ export function ProfileRow({ profile, objects, operations, onRefresh }: Props) {
           <p className="mt-1 text-xs [overflow-wrap:anywhere]">{profile.description}</p>
         )}
       </td>
-      <td className="px-4 py-3 text-right text-[13px] tabular-nums">
+      <td className="px-4 py-3 text-right text-[13px] whitespace-nowrap tabular-nums">
         {profile.key === "EMPLOYEE"
           ? t("settings.permissions.everyoneCount", { count: String(profile.peopleCount) })
           : profile.peopleCount}

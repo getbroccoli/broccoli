@@ -5,7 +5,7 @@ import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import type { PermissionProfile } from "../cache";
 import { changedGrantsOf, gridGrants } from "./profileDraft";
 import type { Ticks } from "./profileGrid";
-import { type ProfileAccess, profileRisks, riskLabel } from "./profileRisks";
+import { type ProfileAccess, profileRisks, type RiskLabel, riskLabel } from "./profileRisks";
 
 type Props = {
   /** The profile as loaded; null for a new one. */
@@ -25,7 +25,7 @@ type Props = {
  * nothing, while a confirmed save runs as it does today.
  */
 export function useRiskySave({ profile, objects, ticks, operations, save, finish }: Props) {
-  const [lines, setLines] = useState<string[] | null>(null);
+  const [lines, setLines] = useState<RiskLabel[] | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -60,7 +60,7 @@ function riskyLinesOf(
   objects: PermissionSettingsQuery["permissionProfiles"]["objects"],
   ticks: Record<string, Ticks>,
   operations: Props["operations"],
-): string[] {
+): RiskLabel[] {
   const loaded: ProfileAccess = {
     grants: gridGrants(profile?.grants ?? null),
     operations: operations.saved,
