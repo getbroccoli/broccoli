@@ -1,6 +1,6 @@
 import { parseUuid } from "@broccoli/sdk";
 import type { Orm } from "@broccoli/sdk/db";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import type { FieldDescription, RecordTypeRegistration } from "@broccoli/sdk/records";
 
 import { taskRepository, tasks } from "../db";
 
@@ -30,6 +30,8 @@ export function taskRecordType(orm: Orm): RecordTypeRegistration {
       return new Set(found.filter((task) => task.isEditableBy(employeeId)).map(({ id }) => id));
     },
     customFields: {
+      label: "Tasks",
+      builtInFields: BUILT_IN_FIELDS,
       read: async (db, ids) => {
         const found = await taskRepository(db).findWithFieldValues(taskIds(ids));
         return new Map(found.map(({ task, fields }) => [task.id, fields]));
@@ -62,6 +64,15 @@ export function taskRecordType(orm: Orm): RecordTypeRegistration {
     },
   };
 }
+
+/** The task's own fields, as the panel shows them; Settings lists them as built-in. */
+const BUILT_IN_FIELDS: FieldDescription[] = [
+  { name: "askedBy", label: "Asked by", kind: "person" },
+  { name: "assignee", label: "Assignee", kind: "person" },
+  { name: "dueDate", label: "Due date", kind: "date" },
+  { name: "status", label: "Status", kind: "choice" },
+  { name: "title", label: "Title", kind: "text" },
+];
 
 function taskIds(ids: readonly string[]): string[] {
   return ids.flatMap((id) => parseUuid(id) ?? []);

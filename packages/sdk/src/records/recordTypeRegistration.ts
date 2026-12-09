@@ -46,8 +46,12 @@ interface RecordTypeBasics {
   customFields?: RecordCustomFields;
 }
 
-/** How core reads a record type's custom field values; its own update writes them. */
+/** How core reads a record type's custom field values and describes it to Settings; its own update writes them. */
 export interface RecordCustomFields {
+  /** What the record type is called in Settings, such as "People". */
+  label: string;
+  /** Its own fields, before any module or Settings field; Settings lists them as built-in. */
+  builtInFields: readonly FieldDescription[];
   /** The values of these records that exist, by id; an empty object for a record without any. */
   read(db: Orm | Tx, ids: readonly string[]): Promise<Map<string, CustomFieldValues>>;
   /**

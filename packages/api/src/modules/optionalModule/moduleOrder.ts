@@ -37,8 +37,15 @@ const otherHandles = {
   true
 >;
 
+/** Ids no module may take: `custom` names the fields admins add in Settings. */
+const reservedIds = ["custom"];
+
 /** Uses the same order and reserved handles for trusted migration and application composition. */
 export function orderOptionalModules<Module extends OrderedModule>(modules: readonly Module[]) {
   const builtInIds = Object.keys(builtIns);
-  return startOrder(modules, [...Object.keys(otherHandles), ...builtInIds], builtInIds);
+  return startOrder(
+    modules,
+    [...Object.keys(otherHandles), ...builtInIds, ...reservedIds],
+    builtInIds,
+  );
 }

@@ -69,7 +69,7 @@ const LABEL = z
   .regex(/^[^\0]*$/);
 
 const optionSchema = z.strictObject({
-  id: z.string().regex(/^[a-z][a-z0-9_]*$/),
+  id: z.string().regex(/^[a-z][a-zA-Z0-9_]*$/),
   label: LABEL,
   position: z.number(),
   active: z.boolean().default(true),
