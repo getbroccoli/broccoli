@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore, type FocusEvent } fro
 import { t } from "@/i18n";
 
 import type { DepartmentColour } from "../departmentColour";
+import { DragHint } from "./DragHint";
 import { OrgChartCard, type OrgChartCardNode } from "./OrgChartCard";
 import {
   CARD_HEIGHT,
@@ -160,6 +161,11 @@ export function OrgChartCanvas({
     }),
     [],
   );
+  // The hint counts the focused person's reports the chart shows now, not a collapsed branch's.
+  const focusedReportCount =
+    focusId === null
+      ? 0
+      : (tree.childIds.get(focusId) ?? []).filter((id) => shownIds.includes(id)).length;
   return (
     <ReactFlow
       nodes={mountedGraph.nodes}
@@ -180,24 +186,31 @@ export function OrgChartCanvas({
       proOptions={{ hideAttribution: true }}
       onFocus={rememberFocusedCard}
     >
-      <ChartViewport focusId={focusId} positions={positions} noReportingLines={noReportingLines} />
+      <ChartViewport
+        focusId={focusId}
+        reportCount={focusedReportCount}
+        positions={positions}
+        noReportingLines={noReportingLines}
+      />
     </ReactFlow>
   );
 }
 
 type ViewportProps = {
   focusId: string | null;
+  /** How many direct reports the focused person has, for the drag hint. */
+  reportCount: number;
   positions: ReadonlyMap<string, OrgChartPosition>;
   /** Whether the chart has no reporting lines, so it opens on the centred grid rather than a fit. */
   noReportingLines: boolean;
 };
 
 /**
- * The controls, and the viewport kept in step with the focus: the focused card centred, and the
- * opening view back on All. Without a focus, an Expand all, Collapse or chip press leaves the
- * viewport alone.
+ * The controls, the phone's drag hint, and the viewport kept in step with the focus: the focused
+ * card centred, and the opening view back on All. Without a focus, an Expand all, Collapse or chip
+ * press leaves the viewport alone.
  */
-function ChartViewport({ focusId, positions, noReportingLines }: ViewportProps) {
+function ChartViewport({ focusId, reportCount, positions, noReportingLines }: ViewportProps) {
   const { setCenter, fitBounds, setViewport } = useReactFlow();
   const { viewportStore } = useReactFlowStoreApi();
   const paneWidth = useSyncExternalStore(
@@ -229,12 +242,15 @@ function ChartViewport({ focusId, positions, noReportingLines }: ViewportProps) 
     fitToLayout(fitBounds, positions);
   }, [focusId, positions, noReportingLines, paneWidth, setCenter, fitBounds, setViewport]);
   return (
-    <Controls
-      position="bottom-left"
-      showInteractive={false}
-      fitViewOptions={SKIP_PARTIAL_FIT}
-      onFitView={() => fitToLayout(fitBounds, positions, FIT_CONTROL_OPTIONS)}
-    />
+    <>
+      <Controls
+        position="bottom-left"
+        showInteractive={false}
+        fitViewOptions={SKIP_PARTIAL_FIT}
+        onFitView={() => fitToLayout(fitBounds, positions, FIT_CONTROL_OPTIONS)}
+      />
+      <DragHint reportCount={reportCount} paneWidth={paneWidth} />
+    </>
   );
 }
 

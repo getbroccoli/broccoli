@@ -47,6 +47,7 @@ export const peopleEn = {
   "people.orgChart.all": "All",
   "people.orgChart.collapse": "Collapse",
   "people.orgChart.expandAll": "Expand all",
+  "people.orgChart.dragHint": "Drag to see all {count} reports",
   "people.orgChart.card.reportsTo": "reports to {name}",
   "people.open": "Open {name}",
   "people.panel.more": "More actions",

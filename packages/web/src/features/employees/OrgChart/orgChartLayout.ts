@@ -75,6 +75,11 @@ export function gridViewport(
   return { x: (paneWidth - gridWidth * zoom) / 2, y: GRID_TOP_ROOM, zoom };
 }
 
+/** Whether a row of direct reports is wider than the pane at the focus zoom, so it needs a drag. */
+export function teamRowOverflows(count: number, paneWidth: number): boolean {
+  return count * (CARD_WIDTH + NODE_GAP) - NODE_GAP > paneWidth;
+}
+
 /** The reporting lines between shown people only, in the chart's child order. */
 function shownLines(
   ids: readonly string[],
