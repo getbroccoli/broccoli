@@ -63,15 +63,18 @@ export function ChartViewport({ focusId, reportCount, positions, noReportingLine
   const maxZoom = useOptionsStore((state) => state.maxZoom);
   const hadFocus = useRef(false);
   const placedOpening = useRef(false);
+  // The pane's size is a dependency so a resize re-centres the focused card instead of leaving it
+  // where the old pane put it, off-screen once the window narrows.
   useEffect(() => {
     if (focusId === null) return;
     hadFocus.current = true;
     const position = positions.get(focusId);
     if (!position) return;
+    if (paneWidth === 0 || paneHeight === 0) return;
     void setCenter(position.x + CARD_WIDTH / 2, position.y + CARD_HEIGHT / 2, {
       zoom: FOCUS_ZOOM,
     });
-  }, [focusId, positions, setCenter]);
+  }, [focusId, positions, paneWidth, paneHeight, setCenter]);
   useEffect(() => {
     if (focusId !== null) return;
     // The opening is placed once, as soon as the pane is measured; All returns to it.
