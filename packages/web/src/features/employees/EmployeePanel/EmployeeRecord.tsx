@@ -65,6 +65,8 @@ export function EmployeeRecord({ employee, onClose }: Props) {
   const { operations } = me;
   const termsTab = termsTabAccess(operations);
   const editable = new Set(employee.access.editableFields);
+  // Testing the owner or someone who hasn't joined is allowed; acting as someone is not.
+  const canTest = operations.includes("MANAGE_PERMISSIONS") && !me.actingAs;
   const canEdit = (key: string) =>
     key === "permissionProfiles"
       ? operations.includes("MANAGE_PERMISSIONS") &&
@@ -151,7 +153,7 @@ export function EmployeeRecord({ employee, onClose }: Props) {
             <Overview key={index} employee={employee} />
           ))}
 
-          <EmployeeDetails employee={employee} draft={draft} canEdit={canEdit} />
+          <EmployeeDetails employee={employee} draft={draft} canEdit={canEdit} canTest={canTest} />
         </TabsPanel>
         {employee.employmentTerms && (
           <TabsPanel value="terms" className="subtle-scrollbar flex-1 overflow-y-auto px-6 py-6">
