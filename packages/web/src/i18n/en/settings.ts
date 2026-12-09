@@ -97,6 +97,11 @@ export const settingsEn = {
   "settings.permissions.activated": "{name} activated.",
   "settings.permissions.deactivateFailed": "The profile could not be deactivated. Try again.",
   "settings.permissions.activateFailed": "The profile could not be activated. Try again.",
+  "settings.permissions.deactivate.title": "Deactivate {name}?",
+  "settings.permissions.deactivate.admin":
+    "Admin's holders get only what Employee gives, without Manage permissions.",
+  "settings.permissions.deactivate.held":
+    "{count} people hold {name}; they get nothing from it while it is deactivated.",
   "settings.permissions.delete": "Delete",
   "settings.permissions.deleteBlockedOne": "Remove it from 1 person first",
   "settings.permissions.deleteBlocked": "Remove it from {count} people first",
@@ -188,6 +193,11 @@ export const settingsEn = {
   "settings.permissions.fields.sensitiveHeading": "Sensitive fields",
   "settings.permissions.fields.followsRow": "Same as row",
   "settings.permissions.fields.unavailable": "{field}: no longer available",
+  "settings.permissions.risk.title": "This save widens access",
+  "settings.permissions.risk.managePermissions": "Manage permissions",
+  "settings.permissions.risk.grant": "{object}: {action} · {scope}",
+  "settings.permissions.risk.sensitiveField": "{object}: {field} (sensitive) · {action} · {scope}",
+  "settings.permissions.risk.save": "Save anyway",
   "settings.permissions.save": "Save",
   "settings.permissions.cancel": "Cancel",
   "settings.permissions.close": "Close",

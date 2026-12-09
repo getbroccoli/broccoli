@@ -3,6 +3,7 @@ export { EmailSettings } from "./EmailSettings";
 export { LocationSettings, LocationStack } from "./LocationSettings";
 export { ModuleOptionsSettings, readModuleOptionsPages } from "./ModuleOptionsSettings";
 export { PermissionSettings, PermissionStack } from "./PermissionSettings";
+export { type ProfileRisk, profileRisks, RiskyChangeDialog } from "./PermissionSettings";
 export { readAllowedSettingsPaths } from "./readAllowedSettingsPaths";
 export { SandboxPanel, SandboxSettings } from "./SandboxSettings";
 export { TermsSettings, TermsStack } from "./TermsSettings";
