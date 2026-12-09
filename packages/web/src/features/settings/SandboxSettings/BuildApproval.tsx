@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 import { BuildContents } from "./BuildContents";
 import { rememberSandboxApproval } from "./cache";
 import { ConfirmSandboxDialog } from "./ConfirmSandboxDialog";
+import { shortRunId } from "./sandboxCardText";
 import { buildText } from "./sandboxText";
 
 type Sandbox = NonNullable<StoredSandboxQuery["storedSandbox"]>;
@@ -122,6 +123,7 @@ export function BuildApproval({ sandbox, reviewStatus, onRefresh }: Props) {
             build: buildText(candidate.build.release, candidate.build.packages),
           })}
           description={t("sandboxes.approval.description")}
+          note={t("sandboxes.approval.next")}
           pending={mutation.loading}
           error={mutation.payloadError?.message ?? t("sandboxes.actionFailed")}
           confirmLabel={t("sandboxes.approval.action")}
@@ -134,7 +136,7 @@ export function BuildApproval({ sandbox, reviewStatus, onRefresh }: Props) {
           <p className="text-sm wrap-anywhere">
             {t("sandboxes.approval.provenance", {
               sandbox: sandbox.name,
-              run: candidate.runId,
+              run: shortRunId(candidate.runId),
               data: t(`sandboxes.startingData.${sandbox.startingData}`).toLowerCase(),
             })}{" "}
             {candidate.startedByAgent && t("sandboxes.approval.agent")}
