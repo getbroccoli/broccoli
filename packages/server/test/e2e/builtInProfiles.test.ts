@@ -112,7 +112,9 @@ test("an agent acts with Employee's saved grants", async ({ env }) => {
     query: "Dan",
   });
 
-  expect(await found.json()).toMatchObject({ result: { structuredContent: { people: [] } } });
+  expect(await found.json()).toMatchObject({
+    result: { isError: true, _meta: { "broccoli/errorCode": "FORBIDDEN" } },
+  });
 });
 
 async function listedEmployee(owner: Browser) {
