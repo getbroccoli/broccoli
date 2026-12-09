@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { JobHandlers, JobQueue } from "@broccoli/sdk/jobs";
-import type { SecretBox } from "@broccoli/sdk/module";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { JobHandlers, JobQueue } from "@getbroccoli/sdk/jobs";
+import type { SecretBox } from "@getbroccoli/sdk/module";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { MailRefusedError } from "../../../integrations/mail";
 import { readPasswordUserEmail } from "../db";
@@ -27,7 +27,7 @@ export interface PasswordResetEmailJob {
   encryptedToken: string;
 }
 
-declare module "@broccoli/sdk/jobs" {
+declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     "instance.sendPasswordResetEmail": PasswordResetEmailJob;
   }

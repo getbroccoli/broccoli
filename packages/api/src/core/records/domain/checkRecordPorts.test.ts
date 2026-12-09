@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
-import type { FieldDescription, RecordType, RecordTypeRegistration } from "@broccoli/sdk/records";
-import type { PermissionObject } from "@broccoli/sdk/security";
+import type {
+  FieldDescription,
+  RecordType,
+  RecordTypeRegistration,
+} from "@getbroccoli/sdk/records";
+import type { PermissionObject } from "@getbroccoli/sdk/security";
 
 import { checkRecordPorts } from "./index";
 

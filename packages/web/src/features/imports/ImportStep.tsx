@@ -1,9 +1,9 @@
 import { useQuery } from "@apollo/client/react";
-import { SetupStepForm } from "@broccoli/web-sdk/setup";
+import { SetupStepForm } from "@getbroccoli/web-sdk/setup";
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Button, buttonVariants, cn, Skeleton } from "@broccoli/web-sdk/ui";
+import { Button, buttonVariants, cn, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import { ImportStepDocument } from "@/__generated__/graphql";
 import {

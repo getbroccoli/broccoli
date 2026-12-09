@@ -1,6 +1,6 @@
-import { sql } from "@broccoli/sdk/db";
-import { check, date, foreignKey, index, pgTable, uuid } from "@broccoli/sdk/db";
-import type { CalendarDate } from "@broccoli/sdk/dates";
+import { sql } from "@getbroccoli/sdk/db";
+import { check, date, foreignKey, index, pgTable, uuid } from "@getbroccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
 import { timeOffPolicies } from "./timeOffPoliciesTable";
 import { timeOffPolicyVersions } from "./timeOffPolicyVersionsTable";

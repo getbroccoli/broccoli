@@ -1,8 +1,8 @@
 import { type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { type KeysetColumn, nullsLast } from "@broccoli/sdk/db";
-import { inRecordScope, type RecordScope } from "@broccoli/sdk/security";
+import { type KeysetColumn, nullsLast } from "@getbroccoli/sdk/db";
+import { inRecordScope, type RecordScope } from "@getbroccoli/sdk/security";
 
 import type { CustomField, CustomFieldCondition } from "../../../core/customFields";
 import { employees } from "./employeesTable";

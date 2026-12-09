@@ -1,6 +1,6 @@
 import { assert } from "vitest";
-import type { Orm } from "@broccoli/sdk/db";
-import type { DomainEvents } from "@broccoli/sdk/events";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { DomainEvents } from "@getbroccoli/sdk/events";
 
 import { employeeServices, employeeSetup, expect, OWNER, PNG, test } from "#test/support";
 import { transactor } from "../../../core/db";

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { onTestFinished } from "vitest";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import {
   ADMIN,
   emptyEmployeeDirectory,

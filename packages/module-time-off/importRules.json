@@ -5,10 +5,10 @@
     "web": []
   },
   "allowedPackages": {
-    "src": ["@broccoli/sdk", "@broccoli/sdk/*", "big.js", "dataloader", "zod"],
+    "src": ["@getbroccoli/sdk", "@getbroccoli/sdk/*", "big.js", "dataloader", "zod"],
     "web": [
-      "@broccoli/web-sdk",
-      "@broccoli/web-sdk/*",
+      "@getbroccoli/web-sdk",
+      "@getbroccoli/web-sdk/*",
       "@phosphor-icons/react",
       "react",
       "react-day-picker",

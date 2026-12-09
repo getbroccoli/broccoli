@@ -1,12 +1,12 @@
 import { useQuery } from "@apollo/client/react";
-import { SetupStepForm } from "@broccoli/web-sdk/setup";
+import { SetupStepForm } from "@getbroccoli/web-sdk/setup";
 import { ArrowRight } from "@phosphor-icons/react";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button, FieldError, Input, Label, Skeleton } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button, FieldError, Input, Label, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import {
   CompanyStepDocument,

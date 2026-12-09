@@ -1,14 +1,14 @@
 import { useQuery } from "@apollo/client/react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   companyToday,
   type MoveFacts,
   shortDate,
   type TermsMove,
   versionOn,
-} from "@broccoli/web-sdk/terms";
+} from "@getbroccoli/web-sdk/terms";
 
 import {
   ChangeTermsDocument,

@@ -1,4 +1,4 @@
-import { cn } from "@broccoli/web-sdk/ui";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 type Props = {
   /** Whether the row or item has access of its own: a filled dot when it has, a hollow ring when it has not. */

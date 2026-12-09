@@ -1,13 +1,13 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Employees } from "@broccoli/sdk/employees";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import {
   defineModule,
   type ModuleDependencies,
   type ModuleOptionDeclarations,
   type ModuleOptionsContribution,
-} from "@broccoli/sdk/module";
-import type { Records } from "@broccoli/sdk/records";
-import type { ModulePermissions } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/module";
+import type { Records } from "@getbroccoli/sdk/records";
+import type { ModulePermissions } from "@getbroccoli/sdk/security";
 
 import { attachFileAgentTools } from "./agent/attachFileTools";
 import {

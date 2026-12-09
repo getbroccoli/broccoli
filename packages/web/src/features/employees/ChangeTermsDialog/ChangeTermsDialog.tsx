@@ -1,9 +1,9 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { forgetHistory } from "@broccoli/web-sdk/people";
-import { companyToday, shortDate } from "@broccoli/web-sdk/terms";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { forgetHistory } from "@getbroccoli/web-sdk/people";
+import { companyToday, shortDate } from "@getbroccoli/web-sdk/terms";
 import {
   Button,
   Dialog,
@@ -11,7 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   BulkChangeTermsDocument,

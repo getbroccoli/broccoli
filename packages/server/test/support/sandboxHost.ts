@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { onTestFinished } from "vitest";
-import { createLiveSettingsExporter, selfHostedSlots } from "@broccoli/api";
-import { timeOffSandboxSeed } from "@broccoli/module-time-off";
+import { createLiveSettingsExporter, selfHostedSlots } from "@getbroccoli/api";
+import { timeOffSandboxSeed } from "@getbroccoli/module-time-off";
 import {
   configuredCandidateAdmission,
   createProcessPrepareLauncher,
@@ -22,7 +22,7 @@ import {
   type Browser,
   type SandboxLive,
   type TestBroccoliServerOptions,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 export const sandboxCommand = sourceCommand("main");
 export const sandboxPrepareCommand = sourceCommand("sandboxPrepare");

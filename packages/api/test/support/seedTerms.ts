@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
-import type { Orm } from "@broccoli/sdk/db";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { employeeTerms, terms } from "../../src/modules/employees/db";
 import { calendarDate } from "./calendarDate";

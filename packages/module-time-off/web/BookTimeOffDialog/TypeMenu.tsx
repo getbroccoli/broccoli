@@ -5,7 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import type { DialogMode } from "../timeOffRequestText";
 

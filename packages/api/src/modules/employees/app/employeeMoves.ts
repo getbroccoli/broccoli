@@ -1,6 +1,6 @@
-import { invalidInput, parseUuid } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
-import type { FieldChange } from "@broccoli/sdk/records";
+import { invalidInput, parseUuid } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { FieldChange } from "@getbroccoli/sdk/records";
 
 import { departmentRepository, locationRepository } from "../db";
 import { type Department, departmentChanges, type Location, locationChanges } from "../domain";

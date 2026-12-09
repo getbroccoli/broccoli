@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import type { Records, RecordTypeRegistry } from "@broccoli/sdk/records";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import {
   createRecordAttachmentService,

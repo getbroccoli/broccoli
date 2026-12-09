@@ -1,20 +1,20 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
-import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 
 import {
   isInRecordScope,
   isWritableField,
   type SecurityContext,
   type Subject,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 import type {
   FieldChange,
   HistoryLine,
   RecordType,
   RecordTypeRegistration,
   RecordTypeRegistry,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 import { findUserEmails } from "../db";
 import {
   type GuardedFieldChange,

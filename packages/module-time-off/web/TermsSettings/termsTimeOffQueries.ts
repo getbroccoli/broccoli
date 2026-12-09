@@ -1,5 +1,5 @@
-import { RECORD_HISTORY_QUERY } from "@broccoli/web-sdk/records";
-import { TERMS_SETTINGS_QUERIES } from "@broccoli/web-sdk/terms";
+import { RECORD_HISTORY_QUERY } from "@getbroccoli/web-sdk/records";
+import { TERMS_SETTINGS_QUERIES } from "@getbroccoli/web-sdk/terms";
 
 import { TermsTimeOffDocument, type TermsTimeOffQuery } from "../__generated__/graphql";
 

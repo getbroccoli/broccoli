@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { SetupStepForm } from "@broccoli/web-sdk/setup";
+import { SetupStepForm } from "@getbroccoli/web-sdk/setup";
 import {
   ArrowRight,
   PaperPlaneTilt,
@@ -9,8 +9,8 @@ import {
 } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
-import { Button, buttonVariants } from "@broccoli/web-sdk/ui";
+import type { SetupInviteSearch } from "@getbroccoli/web-sdk/setup";
+import { Button, buttonVariants } from "@getbroccoli/web-sdk/ui";
 
 import {
   type SetupInviteAudience,

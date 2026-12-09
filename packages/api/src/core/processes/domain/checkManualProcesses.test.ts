@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { PAGE_CATALOG_VERSION } from "@broccoli/web-sdk/pages";
+import { PAGE_CATALOG_VERSION } from "@getbroccoli/web-sdk/pages";
 
 import { board, dispatch, fleet, garage, jobList } from "#test/support";
 

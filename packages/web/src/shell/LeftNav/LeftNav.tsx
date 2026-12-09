@@ -2,8 +2,8 @@ import { useQuery } from "@apollo/client/react";
 import { AppWindow, CaretLeft, CheckSquare, House, Robot, Users } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { type ReactNode } from "react";
-import { useViewer } from "@broccoli/web-sdk/people";
-import { cn } from "@broccoli/web-sdk/ui";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import {
   AppMenuDocument,

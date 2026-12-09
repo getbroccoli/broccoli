@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { readSdl } from "@broccoli/sdk/graphql";
+import { readSdl } from "@getbroccoli/sdk/graphql";
 
 import type { Resolvers } from "../graphql";
 import type { CustomFields } from "./app";

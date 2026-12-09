@@ -1,6 +1,6 @@
 import { getTableColumns, sql } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { customFieldsColumn } from "@broccoli/sdk/records";
+import { customFieldsColumn } from "@getbroccoli/sdk/records";
 
 import { user } from "../../../core/auth";
 import { files } from "../../../core/files";

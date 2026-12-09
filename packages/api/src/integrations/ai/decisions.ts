@@ -7,7 +7,7 @@ import {
   DecisionsError,
   type JsonObject,
   type Question,
-} from "@broccoli/sdk/ai";
+} from "@getbroccoli/sdk/ai";
 
 import { AnswerTooLargeError, readText } from "../../utils";
 import { withPlaceholders } from "./sanitize";

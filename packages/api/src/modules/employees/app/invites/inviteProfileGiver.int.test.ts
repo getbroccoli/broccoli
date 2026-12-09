@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { ormOf, type Orm } from "@broccoli/sdk/db";
-import { PERMISSION_PROFILES, PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { ormOf, type Orm } from "@getbroccoli/sdk/db";
+import { PERMISSION_PROFILES, PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   employeeDirectory,

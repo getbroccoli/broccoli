@@ -1,7 +1,7 @@
 import "./styles.css";
 
 import { ApolloProvider } from "@apollo/client/react";
-import { TaskActionsProvider } from "@broccoli/web-sdk/tasks";
+import { TaskActionsProvider } from "@getbroccoli/web-sdk/tasks";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

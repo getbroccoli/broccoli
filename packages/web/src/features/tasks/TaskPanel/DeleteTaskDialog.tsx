@@ -7,7 +7,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

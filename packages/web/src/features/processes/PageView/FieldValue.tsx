@@ -1,4 +1,4 @@
-import { Avatar } from "@broccoli/web-sdk/people";
+import { Avatar } from "@getbroccoli/web-sdk/people";
 
 import { LinkedTitle } from "./LinkedTitle";
 import { type ListField, textValueOf } from "./listField";

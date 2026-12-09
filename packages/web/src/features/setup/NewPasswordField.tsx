@@ -1,6 +1,6 @@
 import { Check, Copy, DiceFive } from "@phosphor-icons/react";
 import { useState, type Ref } from "react";
-import { Button, FieldError, Input, Label } from "@broccoli/web-sdk/ui";
+import { Button, FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 import { useCopyToClipboard } from "@/lib/useCopyToClipboard";

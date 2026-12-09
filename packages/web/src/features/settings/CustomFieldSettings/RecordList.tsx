@@ -1,4 +1,4 @@
-import { Checkbox, Input, Label, cn } from "@broccoli/web-sdk/ui";
+import { Checkbox, Input, Label, cn } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

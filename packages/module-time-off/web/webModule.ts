@@ -2,13 +2,13 @@ import {
   defineWebModule,
   type WebModuleDefinition,
   type WebModulePage,
-} from "@broccoli/web-sdk/module";
-import { lazyRouteComponent, stripSearchParams } from "@broccoli/web-sdk/router";
+} from "@getbroccoli/web-sdk/module";
+import { lazyRouteComponent, stripSearchParams } from "@getbroccoli/web-sdk/router";
 import {
   DEFAULT_SETUP_INVITE_SEARCH,
   parseSetupInviteSearch,
   type SetupInviteSearch,
-} from "@broccoli/web-sdk/setup";
+} from "@getbroccoli/web-sdk/setup";
 import { CalendarBlank } from "@phosphor-icons/react";
 
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.

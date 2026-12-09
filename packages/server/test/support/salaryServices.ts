@@ -4,9 +4,9 @@ import {
   employeeServices,
   recordsHandle,
   signedIn,
-} from "@broccoli/api/testing";
-import type { Orm } from "@broccoli/sdk/db";
-import { PERMISSION_PROFILES, type Grant } from "@broccoli/sdk/security";
+} from "@getbroccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { PERMISSION_PROFILES, type Grant } from "@getbroccoli/sdk/security";
 
 import { EXAMPLE_FIELDS, EXAMPLE_GRANTS, EXAMPLE_SALARY } from "./exampleFieldsModule";
 import { loadedExampleFields } from "./loadedExampleFields";

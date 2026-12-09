@@ -1,4 +1,4 @@
-import { cn, type DataTablePager, TablePager, TableSkeleton } from "@broccoli/web-sdk/ui";
+import { cn, type DataTablePager, TablePager, TableSkeleton } from "@getbroccoli/web-sdk/ui";
 import type { ReactNode } from "react";
 
 import { FieldValue } from "./FieldValue";

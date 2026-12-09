@@ -1,5 +1,5 @@
-import { utcDay } from "@broccoli/web-sdk/format";
-import { shortDate, type WeekMinutes, weekSummary } from "@broccoli/web-sdk/terms";
+import { utcDay } from "@getbroccoli/web-sdk/format";
+import { shortDate, type WeekMinutes, weekSummary } from "@getbroccoli/web-sdk/terms";
 
 import { t } from "@/i18n";
 

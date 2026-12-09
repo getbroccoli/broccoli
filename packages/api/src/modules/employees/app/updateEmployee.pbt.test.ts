@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import { employeeServices, expect, OWNER, test, type EmployeeServices } from "#test/support";
 

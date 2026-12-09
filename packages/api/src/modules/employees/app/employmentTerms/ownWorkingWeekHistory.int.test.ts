@@ -1,4 +1,4 @@
-import type { DomainEvents } from "@broccoli/sdk/events";
+import type { DomainEvents } from "@getbroccoli/sdk/events";
 
 import { employeeServices, expect, OWNER, test, workingPatternService } from "#test/support";
 import { transactor } from "../../../../core/db";

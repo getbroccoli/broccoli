@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { ApplicationError, type Logger } from "@broccoli/sdk";
-import { type Connection, type Orm, type PageArgs, paginate } from "@broccoli/sdk/db";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import { type Connection, type Orm, type PageArgs, paginate } from "@getbroccoli/sdk/db";
 
 import { type ModuleBuild, moduleBuildsRepository, readReleaseOverview } from "../db";
 import type { SandboxBuild } from "../domain";

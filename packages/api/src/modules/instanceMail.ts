@@ -1,4 +1,4 @@
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import type { Deployment } from "../core/env";
 import { createMailSettingsService, createPasswordResetEmailService } from "../core/instance";

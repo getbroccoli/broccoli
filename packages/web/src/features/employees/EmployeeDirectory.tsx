@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { UserCircle, WarningCircle } from "@phosphor-icons/react";
 import { useNavigate, useRouteContext, useRouterState, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { Button, DataTable, TableState } from "@broccoli/web-sdk/ui";
+import { Button, DataTable, TableState } from "@getbroccoli/web-sdk/ui";
 
 import {
   EmployeesDocument,

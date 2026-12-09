@@ -1,7 +1,7 @@
 import { CheckCircle } from "@phosphor-icons/react";
-import { inputStateOf, type PageSpec } from "@broccoli/web-sdk/pages";
+import { inputStateOf, type PageSpec } from "@getbroccoli/web-sdk/pages";
 import { type Ref, useEffect, useRef, useState } from "react";
-import { Button } from "@broccoli/web-sdk/ui";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

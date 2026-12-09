@@ -1,6 +1,6 @@
-// What a composition package, such as `@broccoli/server`, needs to start Broccoli.
+// What a composition package, such as `@getbroccoli/server`, needs to start Broccoli.
 export { loadEnv } from "./core/env";
-export { PrincipalSecurityContext } from "@broccoli/sdk/security";
+export { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 export {
   APPLIED_MIGRATION_DIFFERS_EXIT_CODE,
   connectDatabase,

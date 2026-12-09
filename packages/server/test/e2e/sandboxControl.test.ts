@@ -1,7 +1,7 @@
 import { request } from "node:http";
 import { createHash } from "node:crypto";
 import { stat } from "node:fs/promises";
-import { lockWait } from "@broccoli/api/testing";
+import { lockWait } from "@getbroccoli/api/testing";
 import { eq, sql } from "drizzle-orm";
 import {
   createSandboxService,

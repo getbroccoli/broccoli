@@ -1,5 +1,5 @@
-import type { HistoryCausesPart } from "@broccoli/web-sdk/records";
-import { addDays, calendarDayOf, utcDay } from "@broccoli/web-sdk/format";
+import type { HistoryCausesPart } from "@getbroccoli/web-sdk/records";
+import { addDays, calendarDayOf, utcDay } from "@getbroccoli/web-sdk/format";
 
 import type { RecordHistoryQuery } from "@/__generated__/graphql";
 import { type MessageKey, t } from "@/i18n";

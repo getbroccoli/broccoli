@@ -1,6 +1,11 @@
 import { eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
-import { containsPattern, type KeysetQuery, type Orm, type OrmTransaction } from "@broccoli/sdk/db";
-import type { RecordScope } from "@broccoli/sdk/security";
+import {
+  containsPattern,
+  type KeysetQuery,
+  type Orm,
+  type OrmTransaction,
+} from "@getbroccoli/sdk/db";
+import type { RecordScope } from "@getbroccoli/sdk/security";
 
 import { userPermissionProfiles } from "../../../core/security";
 import type { EmployeeOrderField } from "../domain";

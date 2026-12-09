@@ -3,7 +3,7 @@ import type {
   RecordType,
   RecordTypeRegistration,
   RecordTypeRegistry,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 
 /**
  * The registrations with each port's person and people fields referencing employees and its link

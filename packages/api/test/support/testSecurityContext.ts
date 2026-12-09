@@ -2,7 +2,7 @@ import {
   PrincipalSecurityContext,
   type EmployeeDirectory,
   type SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import { assembleProfiles } from "../../src/core/security";
 import type { DeclaringModule } from "./testProfiles";

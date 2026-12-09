@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
-import type { SetupInviteSearch } from "@broccoli/web-sdk/setup";
+import type { SetupInviteSearch } from "@getbroccoli/web-sdk/setup";
 
 import { type SetupOwnerNameInput, SetupOwnerPersonDocument } from "@/__generated__/graphql";
 import {

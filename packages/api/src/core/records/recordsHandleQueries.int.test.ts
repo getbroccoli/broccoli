@@ -1,4 +1,4 @@
-import { queryCounter } from "@broccoli/sdk/testing";
+import { queryCounter } from "@getbroccoli/sdk/testing";
 
 import { expect, recordsHandle, signedIn, test, testTransactor } from "#test/support";
 

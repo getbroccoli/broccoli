@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import type { Transact } from "@broccoli/sdk/db";
-import type { Logger } from "@broccoli/sdk";
-import { readSdl } from "@broccoli/sdk/graphql";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import { readSdl } from "@getbroccoli/sdk/graphql";
 
 import type { BuiltInModuleManifest } from "../moduleManifest";
 import { createRecordPortService } from "../records";

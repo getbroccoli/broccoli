@@ -1,6 +1,6 @@
 import { assert } from "vitest";
 import { z } from "zod";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import type { StoredProcessDefinition } from "../../src/core/processes/domain";
 import type {
@@ -10,7 +10,7 @@ import type {
 import { taskService } from "./services";
 
 /** Actions registered only by process tests. */
-declare module "@broccoli/sdk/processes" {
+declare module "@getbroccoli/sdk/processes" {
   interface ProcessActions {
     "test.record_call": { note: string };
     "test.fail": Record<string, never>;

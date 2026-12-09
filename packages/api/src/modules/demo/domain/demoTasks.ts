@@ -1,5 +1,5 @@
-import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
-import type { TaskResultForm } from "@broccoli/sdk/tasks";
+import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
+import type { TaskResultForm } from "@getbroccoli/sdk/tasks";
 
 import { emailOf } from "./demoPeople";
 

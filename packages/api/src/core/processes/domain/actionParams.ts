@@ -1,4 +1,4 @@
-import type { ActionStepDeclaration, ManualProcessDeclaration } from "@broccoli/sdk/processes";
+import type { ActionStepDeclaration, ManualProcessDeclaration } from "@getbroccoli/sdk/processes";
 import { z } from "zod";
 
 import type { RegisteredActions } from "./checkManualProcesses";

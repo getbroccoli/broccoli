@@ -1,5 +1,5 @@
 import express from "express";
-import type { Decisions } from "@broccoli/sdk/ai";
+import type { Decisions } from "@getbroccoli/sdk/ai";
 
 import { createResolvedDecisions, type OriginalFileReader } from "../../src/integrations/ai";
 import { startSimpleHttpServer } from "./simpleHttpServer";

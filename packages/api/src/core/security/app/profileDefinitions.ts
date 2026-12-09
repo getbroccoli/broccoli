@@ -1,4 +1,4 @@
-import type { Orm, Tx } from "@broccoli/sdk/db";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import {
   type Grant,
   type Operation,
@@ -6,7 +6,7 @@ import {
   type ProfileDefinition,
   type ProfileDefinitions,
   profilesOf,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import { permissionProfilesRepository, type StoredPermissionProfile } from "../db";
 import { effectiveGrants, type GiveableProfiles } from "../domain";

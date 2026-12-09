@@ -1,5 +1,5 @@
 import Big from "big.js";
-import { asc, eq, inArray, type Orm } from "@broccoli/sdk/db";
+import { asc, eq, inArray, type Orm } from "@getbroccoli/sdk/db";
 
 import { allowanceLedgerLines, allowances } from "../../src/db";
 

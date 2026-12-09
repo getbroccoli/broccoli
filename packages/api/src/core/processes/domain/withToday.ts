@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { PageSpec, RecordListFilter } from "@broccoli/web-sdk/pages";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { PageSpec, RecordListFilter } from "@getbroccoli/web-sdk/pages";
 
 /** The page with every `$today` in its record lists' conditions replaced by `today`. */
 export function withToday(spec: PageSpec, today: CalendarDate): PageSpec {

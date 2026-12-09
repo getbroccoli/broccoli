@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { DatePicker, FieldError, Label } from "@broccoli/web-sdk/ui";
+import { DatePicker, FieldError, Label } from "@getbroccoli/web-sdk/ui";
 
 import { ChangeTermsFormTermsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

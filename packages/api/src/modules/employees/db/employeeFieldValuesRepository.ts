@@ -1,7 +1,7 @@
 import { and, between, sql } from "drizzle-orm";
-import type { CustomFieldValues } from "@broccoli/sdk/customFields";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import { anyOf, ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import type { CustomFieldValues } from "@getbroccoli/sdk/customFields";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import { anyOf, ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import { employees } from "./employeesTable";
 

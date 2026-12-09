@@ -1,12 +1,12 @@
-import { parseUuid } from "@broccoli/sdk";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Transact } from "@broccoli/sdk/db";
-import { isInRecordScope, type SecurityContext } from "@broccoli/sdk/security";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Transact } from "@getbroccoli/sdk/db";
+import { isInRecordScope, type SecurityContext } from "@getbroccoli/sdk/security";
 import {
   type PersonVersion,
   personVersionsFrom,
   type TermsMovePreview,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import { type OfferStop, timeOffPolicyRepository } from "../db";
 import type { PolicyVersion, TimeOffType } from "../domain";

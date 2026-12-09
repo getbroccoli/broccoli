@@ -1,9 +1,9 @@
 import { expect, inject, it, onTestFinished } from "vitest";
 import pg from "pg";
 import { sql } from "drizzle-orm";
-import { eventProcess, seedProcess } from "@broccoli/api/testing";
-import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
-import type { ModulePermissions } from "@broccoli/sdk/security";
+import { eventProcess, seedProcess } from "@getbroccoli/api/testing";
+import { defineModule, SDK_VERSION } from "@getbroccoli/sdk/module";
+import type { ModulePermissions } from "@getbroccoli/sdk/security";
 
 import {
   connectDatabase,

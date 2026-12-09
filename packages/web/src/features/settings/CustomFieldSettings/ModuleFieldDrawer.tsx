@@ -1,6 +1,6 @@
 import { Cube, Info, X } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { Button, Sheet, SheetContent, SheetTitle } from "@broccoli/web-sdk/ui";
+import { Button, Sheet, SheetContent, SheetTitle } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

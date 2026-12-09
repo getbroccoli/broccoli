@@ -1,10 +1,10 @@
-import { ApplicationError, invalidInput, type Logger } from "@broccoli/sdk";
-import { dateInLondon } from "@broccoli/sdk/dates";
-import type { Transact } from "@broccoli/sdk/db";
-import type { PageActionRegistration, PageActionResult } from "@broccoli/sdk/module";
-import { authorOf, type RecordType } from "@broccoli/sdk/records";
-import { requireAgentWriteScope, type SecurityContext } from "@broccoli/sdk/security";
-import type { PageSpec } from "@broccoli/web-sdk/pages";
+import { ApplicationError, invalidInput, type Logger } from "@getbroccoli/sdk";
+import { dateInLondon } from "@getbroccoli/sdk/dates";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { PageActionRegistration, PageActionResult } from "@getbroccoli/sdk/module";
+import { authorOf, type RecordType } from "@getbroccoli/sdk/records";
+import { requireAgentWriteScope, type SecurityContext } from "@getbroccoli/sdk/security";
+import type { PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import { withToday } from "../../processes";
 import type { RecordPortService } from "../../records";

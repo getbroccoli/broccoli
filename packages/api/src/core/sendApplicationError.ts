@@ -1,5 +1,5 @@
 import type express from "express";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 const HTTP_STATUS_OF = {
   UNAUTHENTICATED: 401,

@@ -1,4 +1,4 @@
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import { expect, seedPagingBoundary, test } from "#test/support";
 

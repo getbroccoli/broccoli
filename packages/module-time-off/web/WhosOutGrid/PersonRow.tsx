@@ -1,8 +1,8 @@
-import { Link, personPath } from "@broccoli/web-sdk/router";
+import { Link, personPath } from "@getbroccoli/web-sdk/router";
 import type { CSSProperties } from "react";
-import { weekdayDay } from "@broccoli/web-sdk/format";
-import { Avatar } from "@broccoli/web-sdk/people";
-import { cn } from "@broccoli/web-sdk/ui";
+import { weekdayDay } from "@getbroccoli/web-sdk/format";
+import { Avatar } from "@getbroccoli/web-sdk/people";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { modeOf } from "../timeOffRequestText";
 import { barParts } from "../barParts";

@@ -1,4 +1,4 @@
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import type { Auth, AuthSource } from "../../auth";
 import { createInstanceService, type ManagedAssignment } from "../../instance";

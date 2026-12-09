@@ -2,8 +2,8 @@ import {
   type CustomFieldDeclaration,
   type CustomFieldDefinition,
   customFieldDeclarationSchema,
-} from "@broccoli/sdk/customFields";
-import type { RecordType } from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/customFields";
+import type { RecordType } from "@getbroccoli/sdk/records";
 
 /** A custom field as core serves it: its definition, the module that declares it and the record type it is on. */
 export interface CustomField extends CustomFieldDefinition {

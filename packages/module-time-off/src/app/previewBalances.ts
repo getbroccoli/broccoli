@@ -1,4 +1,4 @@
-import type { Tx } from "@broccoli/sdk/db";
+import type { Tx } from "@getbroccoli/sdk/db";
 
 import { allowanceRepository } from "../db";
 import { chargedDays, type CostedDay, timeOffFigures, totalCost } from "../domain";

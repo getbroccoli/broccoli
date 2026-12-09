@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nextLeaveYear } from "@broccoli/web-sdk/terms";
+import { nextLeaveYear } from "@getbroccoli/web-sdk/terms";
 
 import { longDate, peopleText, weekChangeBox } from "./termsDraft";
 

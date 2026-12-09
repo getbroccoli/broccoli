@@ -1,6 +1,6 @@
-import { invalidInput, parseUuid } from "@broccoli/sdk";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
-import type { FieldDescription, RecordCondition, RecordListArgs } from "@broccoli/sdk/records";
+import { invalidInput, parseUuid } from "@getbroccoli/sdk";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import type { FieldDescription, RecordCondition, RecordListArgs } from "@getbroccoli/sdk/records";
 
 /** A filter on one field as a client sends it; exactly one operator, or `fromJson` and `toJson` together. */
 export interface RecordFieldFilterInput {

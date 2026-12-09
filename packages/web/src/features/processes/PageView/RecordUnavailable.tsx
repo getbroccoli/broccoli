@@ -1,5 +1,5 @@
 import { FileX, LockSimple, WarningCircle } from "@phosphor-icons/react";
-import { Button, Skeleton, TableState } from "@broccoli/web-sdk/ui";
+import { Button, Skeleton, TableState } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

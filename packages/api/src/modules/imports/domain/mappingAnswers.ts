@@ -1,5 +1,5 @@
-import { type FieldError, invalidInput } from "@broccoli/sdk";
-import type { Answers, Json, Question } from "@broccoli/sdk/ai";
+import { type FieldError, invalidInput } from "@getbroccoli/sdk";
+import type { Answers, Json, Question } from "@getbroccoli/sdk/ai";
 
 import { FILE_FIELDS, type FileField, NONE } from "./fileMapping";
 import type { ImportSourceFailure } from "./importSource";

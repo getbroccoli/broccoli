@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { parseUuid, type FieldError } from "@broccoli/sdk";
-import type { FieldDescription } from "@broccoli/sdk/records";
+import { parseUuid, type FieldError } from "@getbroccoli/sdk";
+import type { FieldDescription } from "@getbroccoli/sdk/records";
 
 import { parseRecordListArgs, type RecordListInput } from "./recordListArgs";
 

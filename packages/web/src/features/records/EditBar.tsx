@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Input } from "@broccoli/web-sdk/ui";
+import { Button, Input } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

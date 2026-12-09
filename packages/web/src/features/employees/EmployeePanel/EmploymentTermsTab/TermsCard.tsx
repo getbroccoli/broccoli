@@ -1,11 +1,11 @@
-import { addDays } from "@broccoli/web-sdk/format";
+import { addDays } from "@getbroccoli/web-sdk/format";
 import {
   companyToday,
   type EmploymentTermsPart,
   shortDate,
   type TermsTabEdit,
-} from "@broccoli/web-sdk/terms";
-import { Button, cn } from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/terms";
+import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import type { EmploymentTermsTab_TermsFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";

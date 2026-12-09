@@ -1,7 +1,7 @@
 import DataLoader from "dataloader";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
-import type { TermsMovePreview } from "@broccoli/sdk/employees";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
+import type { TermsMovePreview } from "@getbroccoli/sdk/employees";
 
 import type { PersonTimeOff, TimeOffService } from "../app";
 

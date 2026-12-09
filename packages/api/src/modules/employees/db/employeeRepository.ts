@@ -8,14 +8,14 @@ import {
   ormOf,
   orderByKeyset,
   type Tx,
-} from "@broccoli/sdk/db";
-import { inRecordScope } from "@broccoli/sdk/security";
-import type { CustomFieldValues } from "@broccoli/sdk/customFields";
-import type { Employee } from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/db";
+import { inRecordScope } from "@getbroccoli/sdk/security";
+import type { CustomFieldValues } from "@getbroccoli/sdk/customFields";
+import type { Employee } from "@getbroccoli/sdk/employees";
 
 import { user } from "../../../core/auth";
 import { createFileStorageService } from "../../../core/files";
-import type { KeysetRow } from "@broccoli/sdk/db";
+import type { KeysetRow } from "@getbroccoli/sdk/db";
 import type { RasterImage } from "../../../utils";
 import { EmailTakenError, type NewEmployee } from "../domain";
 import { EMPLOYEE_COLUMNS, employees } from "./employeesTable";

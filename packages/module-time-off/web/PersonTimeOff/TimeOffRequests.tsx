@@ -1,4 +1,4 @@
-import { formatCalendarDate, formatDays } from "@broccoli/web-sdk/format";
+import { formatCalendarDate, formatDays } from "@getbroccoli/web-sdk/format";
 
 import type { PersonTimeOff_EmployeeFragment } from "../__generated__/graphql";
 import { t } from "../i18n";

@@ -1,7 +1,7 @@
 import pg from "pg";
 import { TestClock } from "pg-boss";
 import { vi } from "vitest";
-import { ormOf, sql } from "@broccoli/sdk/db";
+import { ormOf, sql } from "@getbroccoli/sdk/db";
 
 import {
   createLogger,

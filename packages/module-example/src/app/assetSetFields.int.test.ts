@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import type { Grant, SecurityContext } from "@broccoli/sdk/security";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { Grant, SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   ADMIN,

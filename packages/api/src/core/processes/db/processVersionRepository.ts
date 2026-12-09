@@ -1,5 +1,5 @@
 import { and, eq, exists, inArray, not, or } from "drizzle-orm";
-import { anyOf, ormOf, type Orm, type Tx } from "@broccoli/sdk/db";
+import { anyOf, ormOf, type Orm, type Tx } from "@getbroccoli/sdk/db";
 
 import { processes, processVersions } from "./processesTable";
 import { keepsVisits, processRuns } from "./processRunsTable";

@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
-import type { JobQueue } from "@broccoli/sdk/jobs";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
+import type { JobQueue } from "@getbroccoli/sdk/jobs";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { OriginalFileRead } from "../../../integrations/ai";
 import { createFileStorageService, type StoredFile } from "../../../core/files";

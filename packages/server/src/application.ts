@@ -21,7 +21,7 @@ import {
   ModulePackageRefused,
   selfHostedSlots,
   startServer,
-} from "@broccoli/api";
+} from "@getbroccoli/api";
 
 import { ENABLED_MODULES } from "./enabledModules";
 import { builtInTimeOffSeed, optionalModules } from "./modules";

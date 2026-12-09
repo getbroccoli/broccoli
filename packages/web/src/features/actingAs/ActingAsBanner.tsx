@@ -1,7 +1,7 @@
 import { UserSwitch } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Button } from "@broccoli/web-sdk/ui";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

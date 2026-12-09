@@ -4,8 +4,8 @@ import { createAuthMiddleware } from "@better-auth/core/api";
 import { APIError } from "@better-auth/core/error";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import type { BetterAuthPlugin } from "better-auth";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import { AGENT_SCOPES } from "@broccoli/sdk/agents";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
+import { AGENT_SCOPES } from "@getbroccoli/sdk/agents";
 
 import type { AgentConnectionService } from "../app";
 import { agentResourceOf } from "../domain";

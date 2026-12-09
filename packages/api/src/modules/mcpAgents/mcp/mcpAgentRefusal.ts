@@ -1,5 +1,5 @@
-import type { Logger } from "@broccoli/sdk";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import type express from "express";
 
 import type { AgentActivityService } from "../../../core/agentAccess";

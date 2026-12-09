@@ -14,8 +14,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import { jsonb } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import { jsonb } from "@getbroccoli/sdk/db";
 
 import {
   ASSIGNEE_NOTES,

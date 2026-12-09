@@ -1,7 +1,7 @@
 import { DotsThree, X } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   DropdownMenu,
@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
   SheetClose,
   SheetTitle,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   ChangeTimeOffTypeDocument,

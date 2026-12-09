@@ -1,6 +1,6 @@
-import { invalidInput } from "@broccoli/sdk";
-import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
+import { invalidInput } from "@getbroccoli/sdk";
+import { type CalendarDate, coversDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
 import {
   type AssignmentOwner,
   type AssignmentPlan,
@@ -12,7 +12,7 @@ import {
   planEnd,
   planOrRefusal,
   rowsAfterPlan,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import { type PolicyAssignment, timeOffPolicyRepository } from "../db";
 import { type PolicyVersion, refuseCountsChangesMidYear, type TimeOffPolicy } from "../domain";

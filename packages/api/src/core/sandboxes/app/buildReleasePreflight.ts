@@ -1,4 +1,4 @@
-import type { Transact } from "@broccoli/sdk/db";
+import type { Transact } from "@getbroccoli/sdk/db";
 
 import type { BackupIdentity, CompletedBackup } from "../domain";
 import { RELEASE_IDENTITY } from "../domain";

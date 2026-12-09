@@ -1,7 +1,7 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
-import type { DomainEvents } from "@broccoli/sdk/events";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { DomainEvents } from "@getbroccoli/sdk/events";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { timeOffRequestRepository } from "../db";
 import { type BookingRefusal, dayLabel, refusalOfBounds, refusalOfDates } from "../domain";

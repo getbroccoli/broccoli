@@ -2,7 +2,7 @@ import {
   SetupFrameProvider,
   type SetupFrameLayoutProps,
   type SetupInviteSearch,
-} from "@broccoli/web-sdk/setup";
+} from "@getbroccoli/web-sdk/setup";
 import { type RouteComponent, useNavigate } from "@tanstack/react-router";
 
 import { SetupLayout } from "./SetupLayout";

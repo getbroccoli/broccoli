@@ -1,5 +1,5 @@
 {
-  "name": "@broccoli/module-example",
+  "name": "@getbroccoli/module-example",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -25,9 +25,9 @@
   },
   "devDependencies": {
     "@apollo/client": "4.3.3",
-    "@broccoli/api": "workspace:*",
-    "@broccoli/config": "workspace:*",
-    "@broccoli/web-sdk": "workspace:*",
+    "@getbroccoli/api": "workspace:*",
+    "@getbroccoli/config": "workspace:*",
+    "@getbroccoli/web-sdk": "workspace:*",
     "@tailwindcss/cli": "4.3.3",
     "@types/node": "24.19.1",
     "@types/react": "19.3.0",
@@ -38,7 +38,7 @@
     "vitest": "5.0.3"
   },
   "dependencies": {
-    "@broccoli/sdk": "workspace:*",
+    "@getbroccoli/sdk": "workspace:*",
     "zod": "4.6.5"
   }
 }

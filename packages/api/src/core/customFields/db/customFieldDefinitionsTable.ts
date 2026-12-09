@@ -1,6 +1,6 @@
 import { pgTable, text } from "drizzle-orm/pg-core";
-import type { CustomFieldDefinition } from "@broccoli/sdk/customFields";
-import { jsonb } from "@broccoli/sdk/db";
+import type { CustomFieldDefinition } from "@getbroccoli/sdk/customFields";
+import { jsonb } from "@getbroccoli/sdk/db";
 
 /** The custom field definitions the instance last loaded, which later starts may only change without losing data. */
 export const customFieldDefinitions = pgTable("custom_field_definitions", {

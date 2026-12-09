@@ -1,8 +1,8 @@
 import pg from "pg";
 import { vi } from "vitest";
 import { getConstructionPlans, TestClock } from "pg-boss";
-import { sql } from "@broccoli/sdk/db";
-import type { JobHandlers } from "@broccoli/sdk/jobs";
+import { sql } from "@getbroccoli/sdk/db";
+import type { JobHandlers } from "@getbroccoli/sdk/jobs";
 import {
   createLogger,
   EXAMPLE_JOB,

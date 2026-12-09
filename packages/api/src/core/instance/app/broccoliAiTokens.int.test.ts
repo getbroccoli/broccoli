@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { onTestFinished } from "vitest";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { expect, EMPLOYEE, SYSTEM, test, TEST_SECRET_BOX } from "#test/support";
 

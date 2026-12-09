@@ -1,5 +1,5 @@
-import { parseUuid } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
 import {
   type FieldDescription,
   listRecords,
@@ -7,8 +7,8 @@ import {
   recordCustomFields,
   type RecordPort,
   type RecordTypeRegistration,
-} from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { exampleAssets, type Asset, assetRepository, itemRepository, type Points } from "../db";
 

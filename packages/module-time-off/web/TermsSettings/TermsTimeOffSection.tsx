@@ -1,4 +1,4 @@
-import { PayloadFailure, usePayloadMutation, useQuery } from "@broccoli/web-sdk/data";
+import { PayloadFailure, usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -6,8 +6,8 @@ import {
   rowBefore,
   type SettingsTerms,
   type TermsSectionProps,
-} from "@broccoli/web-sdk/terms";
-import { Button, Skeleton } from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/terms";
+import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import {
   CancelTermsTimeOffChangeDocument,

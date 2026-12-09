@@ -1,6 +1,6 @@
 import { PencilSimple } from "@phosphor-icons/react";
 import { useState } from "react";
-import { cn } from "@broccoli/web-sdk/ui";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

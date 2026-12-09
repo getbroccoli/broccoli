@@ -1,9 +1,9 @@
 import { and, desc, eq, lt } from "drizzle-orm";
 import { z } from "zod";
-import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import { oauthClient } from "../../auth";
-import type { KeysetRow } from "@broccoli/sdk/db";
+import type { KeysetRow } from "@getbroccoli/sdk/db";
 import type { AgentActivityOutcome } from "../domain";
 import { agentActivity } from "./agentActivityTable";
 import { agentTokens } from "./agentTokensTable";

@@ -1,4 +1,4 @@
-import type { SetupPart } from "@broccoli/web-sdk/setup";
+import type { SetupPart } from "@getbroccoli/web-sdk/setup";
 
 import { extensionPoint } from "@/lib/modules";
 

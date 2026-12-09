@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import {
   ADMIN,
   demoSandbox,

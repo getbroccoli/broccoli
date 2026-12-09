@@ -2,7 +2,7 @@ import type {
   NotificationEmailBlock,
   NotificationEmailContent,
   NotificationEmailContext,
-} from "@broccoli/sdk/notifications";
+} from "@getbroccoli/sdk/notifications";
 
 import type { EmailBlock, EmailContent } from "../../../integrations/mail";
 

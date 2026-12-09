@@ -2,7 +2,7 @@
 
 import type { SandboxSlot } from "../domain";
 
-declare module "@broccoli/sdk/events" {
+declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
     /** Live recorded the run's child as ready; the slot's browser port opens. */
     "sandboxes.run_ready": { runId: string; slot: SandboxSlot };
@@ -13,7 +13,7 @@ declare module "@broccoli/sdk/events" {
   }
 }
 
-declare module "@broccoli/sdk/jobs" {
+declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     /** Builds or reopens the run's sandbox database, then hands the run to its slot's runner. */
     "sandboxes.prepareRun": { runId: string };

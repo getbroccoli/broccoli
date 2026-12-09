@@ -10,11 +10,11 @@ export const codegenMappers = {
   TimeOffCancellation: "../app#TimeOffCancellation as TimeOffCancellationModel",
   AllowanceChange: "../domain#AllowanceChange as AllowanceChangeModel",
   // The types time off extends or returns from its hosts, as the SDK describes them.
-  Employee: "@broccoli/sdk/employees#Employee as EmployeeModel",
+  Employee: "@getbroccoli/sdk/employees#Employee as EmployeeModel",
   EmployeeEmploymentTerms:
-    "@broccoli/sdk/employees#EmploymentTermsBase as EmployeeEmploymentTermsModel",
-  Terms: "@broccoli/sdk/employees#TermsBase as TermsModel",
-  Task: "@broccoli/sdk/tasks#Task as TaskModel",
-  RecordChange: "@broccoli/sdk/records#HistoryLine",
-  RecordChangeAuthor: "@broccoli/sdk/records#HistoryAuthor",
+    "@getbroccoli/sdk/employees#EmploymentTermsBase as EmployeeEmploymentTermsModel",
+  Terms: "@getbroccoli/sdk/employees#TermsBase as TermsModel",
+  Task: "@getbroccoli/sdk/tasks#Task as TaskModel",
+  RecordChange: "@getbroccoli/sdk/records#HistoryLine",
+  RecordChangeAuthor: "@getbroccoli/sdk/records#HistoryAuthor",
 };

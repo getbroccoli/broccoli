@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { customFieldsService, employeeServices } from "@broccoli/api/testing";
-import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
+import { customFieldsService, employeeServices } from "@getbroccoli/api/testing";
+import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
 
 import {
   ADMIN,

@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { Button, buttonVariants, cn } from "@broccoli/web-sdk/ui";
+import { Button, buttonVariants, cn } from "@getbroccoli/web-sdk/ui";
 
 import type { AiSource } from "@/__generated__/graphql";
 import { useSetupPages } from "@/features/setup";

@@ -1,10 +1,10 @@
 import type { BetterAuthPlugin } from "better-auth";
 import express from "express";
 import { createRemoteJWKSet } from "jose";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { SecretBox } from "@broccoli/sdk/module";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { SecretBox } from "@getbroccoli/sdk/module";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { createBetterAuth, type DeploymentServer } from "../auth";
 import type { ManagedDeployment } from "../env";

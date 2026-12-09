@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ModuleOptionsContribution } from "@broccoli/sdk/module";
+import type { ModuleOptionsContribution } from "@getbroccoli/sdk/module";
 
 import { parseModuleOptionDeclarations } from "./moduleOptionsDeclaration";
 

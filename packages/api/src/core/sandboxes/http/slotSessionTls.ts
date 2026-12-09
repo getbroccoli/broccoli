@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createServer as createTcpServer, type Server as TcpServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { connect, createServer, type PeerCertificate, type TLSSocket } from "node:tls";
-import type { Logger } from "@broccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
 
 import { SLOT_NAMES, type SandboxSlot } from "../domain";
 import { listenOnSlot } from "../helpers";

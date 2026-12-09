@@ -1,6 +1,6 @@
-import { sql } from "@broccoli/sdk/db";
-import { boolean, check, numeric, pgTable, text, uniqueIndex, uuid } from "@broccoli/sdk/db";
-import { MANAGER_APPROVAL, OWNER_APPROVAL } from "@broccoli/sdk/approvals";
+import { sql } from "@getbroccoli/sdk/db";
+import { boolean, check, numeric, pgTable, text, uniqueIndex, uuid } from "@getbroccoli/sdk/db";
+import { MANAGER_APPROVAL, OWNER_APPROVAL } from "@getbroccoli/sdk/approvals";
 
 import { TIME_OFF_TYPE_COLOURS, TIME_OFF_TYPE_ICONS, TIME_OFF_UNITS } from "../domain";
 

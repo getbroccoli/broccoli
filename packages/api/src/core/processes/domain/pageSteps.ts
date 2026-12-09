@@ -3,8 +3,8 @@ import type {
   AssigneeRule,
   PageStepAfter,
   ProcessDeclaration,
-} from "@broccoli/sdk/processes";
-import { type InputKind, pageInputsOf, type PageSpec } from "@broccoli/web-sdk/pages";
+} from "@getbroccoli/sdk/processes";
+import { type InputKind, pageInputsOf, type PageSpec } from "@getbroccoli/web-sdk/pages";
 
 import type { PortOf } from "./checkPageSpec";
 import { stepsOnCycle } from "./processDefinition";

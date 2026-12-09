@@ -1,12 +1,16 @@
-import type { PerRequest } from "@broccoli/sdk/graphql";
-import { defineModule, type ModuleDependencies, type ModuleManifest } from "@broccoli/sdk/module";
-import type { Employees } from "@broccoli/sdk/employees";
-import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
-import type { Approvals } from "@broccoli/sdk/approvals";
-import type { Tasks } from "@broccoli/sdk/tasks";
-import type { Records, RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { Decisions } from "@broccoli/sdk/ai";
-import type { ModulePermissions } from "@broccoli/sdk/security";
+import type { PerRequest } from "@getbroccoli/sdk/graphql";
+import {
+  defineModule,
+  type ModuleDependencies,
+  type ModuleManifest,
+} from "@getbroccoli/sdk/module";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
+import type { Approvals } from "@getbroccoli/sdk/approvals";
+import type { Tasks } from "@getbroccoli/sdk/tasks";
+import type { Records, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { Decisions } from "@getbroccoli/sdk/ai";
+import type { ModulePermissions } from "@getbroccoli/sdk/security";
 
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
 import packageJson from "../package.json" with { type: "json" };
@@ -97,7 +101,7 @@ type TimeOffDependencies = Pick<ModuleDependencies, "orm" | "transact" | "logger
 export const timeOffModule = defineModule({
   id: TIME_OFF,
   version: "0.1.0",
-  sdkRange: packageJson.peerDependencies["@broccoli/sdk"],
+  sdkRange: packageJson.peerDependencies["@getbroccoli/sdk"],
   dependsOn: ["employees", "bankHolidays", "approvals", "tasks", "records"],
   create: ({ decisions, readSdl, ...dependencies }: TimeOffDependencies) => {
     const timeOff = createTimeOffService(dependencies);

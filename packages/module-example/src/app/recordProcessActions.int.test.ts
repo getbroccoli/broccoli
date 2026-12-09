@@ -1,9 +1,9 @@
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 import {
   PERMISSION_PROFILES,
   PrincipalSecurityContext,
   type SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import {
   actingAs,

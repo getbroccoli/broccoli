@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { buildManifestInstalled, moduleBuildsRepository } from "../db";
 import type { SandboxBuild } from "../domain";

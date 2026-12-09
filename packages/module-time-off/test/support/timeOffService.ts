@@ -1,5 +1,5 @@
-import { type CalendarDate, coversDate } from "@broccoli/sdk/dates";
-import { asc, eq, type Orm, ormOf, type Transact } from "@broccoli/sdk/db";
+import { type CalendarDate, coversDate } from "@getbroccoli/sdk/dates";
+import { asc, eq, type Orm, ormOf, type Transact } from "@getbroccoli/sdk/db";
 
 import {
   OWNER,
@@ -18,7 +18,7 @@ import {
   transactor,
   type ApprovalService,
   type TestSeed,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 import {
   createAllowanceService,

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import type { Connection } from "@broccoli/sdk/db";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { HistoryLine, RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import type { Connection } from "@getbroccoli/sdk/db";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { HistoryLine, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { ProfileDefinitions, SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { CustomFields } from "../../../core/customFields";
 import { createRecordHistoryReaderService } from "../../../core/records";

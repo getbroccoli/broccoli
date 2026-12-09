@@ -1,6 +1,6 @@
 import { Briefcase, X } from "@phosphor-icons/react";
 import { useState } from "react";
-import { CancelChangeDialog, DraftPill } from "@broccoli/web-sdk/terms";
+import { CancelChangeDialog, DraftPill } from "@getbroccoli/web-sdk/terms";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,7 +13,7 @@ import {
   Button,
   SheetClose,
   SheetTitle,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import type { EmploymentTermsStackQuery } from "@/__generated__/graphql";
 import { RecordHistory } from "@/features/records";

@@ -1,4 +1,4 @@
-import { DatePicker, Input } from "@broccoli/web-sdk/ui";
+import { DatePicker, Input } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

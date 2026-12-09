@@ -1,7 +1,7 @@
-import { todayInLondon } from "@broccoli/sdk/dates";
-import type { Orm } from "@broccoli/sdk/db";
-import type { RecordType } from "@broccoli/sdk/records";
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { RecordType } from "@getbroccoli/sdk/records";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import {
   createNotificationPeopleAdapter,
@@ -10,7 +10,7 @@ import {
   moduleEmailTemplates,
   notificationFlow,
   recordProcessActions,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 import { exampleModule } from "../../src";
 

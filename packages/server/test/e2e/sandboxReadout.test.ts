@@ -3,14 +3,14 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { eq } from "drizzle-orm";
-import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
-import { selfHostedSlots } from "@broccoli/api";
+import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { selfHostedSlots } from "@getbroccoli/api";
 import {
   startSlotIngress,
   unixSocketControlTransport,
   unixSocketReadoutTransport,
   type SandboxLive,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 import {
   demoPerson,
   expect,

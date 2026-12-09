@@ -4,7 +4,7 @@ import {
   PERMISSION_PROFILES,
   PrincipalSecurityContext,
   requireSignedIn,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import {
   ADMIN,

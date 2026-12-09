@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { open, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Logger } from "@broccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
 
 import { APPLIED_MIGRATION_DIFFERS_EXIT_CODE, type JournalCount, MigrationFailed } from "../../db";
 import { reportedMigrations, type ReportedMigrations, type SandboxRunFailure } from "../domain";

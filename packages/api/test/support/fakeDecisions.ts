@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 
 import express from "express";
-import type { Answer } from "@broccoli/sdk/ai";
+import type { Answer } from "@getbroccoli/sdk/ai";
 
 import { createDecisions } from "../../src/integrations/ai";
 import { startSimpleHttpServer } from "./simpleHttpServer";

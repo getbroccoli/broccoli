@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import type { ComponentRenderProps } from "@json-render/react";
-import { Button } from "@broccoli/web-sdk/ui";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { PageRecordDocument, RecordListTypeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

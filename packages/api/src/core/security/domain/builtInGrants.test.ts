@@ -1,4 +1,4 @@
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 import { expect, it } from "vitest";
 
 import { EMPLOYEE_GRID, EMPLOYEE_GRID_WITHOUT_REPORTS_EDIT } from "#test/support";

@@ -1,4 +1,4 @@
-import { type ApplicationError, invalidInput } from "@broccoli/sdk";
+import { type ApplicationError, invalidInput } from "@getbroccoli/sdk";
 
 /** Ten mebibytes: the product's limit for one uploaded file, checked before the body is read. */
 export const MAX_UPLOADED_FILE_BYTES = 10 * 1024 * 1024;

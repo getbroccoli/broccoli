@@ -1,5 +1,5 @@
 import DataLoader from "dataloader";
-import { mutationPayload, toEnum } from "@broccoli/sdk/graphql";
+import { mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
 
 import { perRequest, type Resolvers, type ResolversTypes } from "../../graphql";
 import type { TaskService } from "../../tasks";

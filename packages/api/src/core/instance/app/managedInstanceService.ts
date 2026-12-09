@@ -1,5 +1,5 @@
-import type { Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { instanceRepository } from "../db";
 import { AssignmentConflictError, type ManagedAssignment, type OwnerSignInMethod } from "../domain";

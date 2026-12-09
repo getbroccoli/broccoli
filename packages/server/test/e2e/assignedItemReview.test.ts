@@ -1,6 +1,6 @@
-import { todayInLondon } from "@broccoli/sdk/dates";
-import { sql } from "@broccoli/sdk/db";
-import { seedItem } from "@broccoli/module-example/testing";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
+import { sql } from "@getbroccoli/sdk/db";
+import { seedItem } from "@getbroccoli/module-example/testing";
 import {
   answer,
   databaseFor,

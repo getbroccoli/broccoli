@@ -6,7 +6,7 @@ import {
   observeApprovals,
   test,
 } from "#test/support";
-import { MANAGER_APPROVAL } from "@broccoli/sdk/approvals";
+import { MANAGER_APPROVAL } from "@getbroccoli/sdk/approvals";
 
 test("cancelling an approval ends its run and task and tells the feature it ended without an outcome", async ({
   orm,

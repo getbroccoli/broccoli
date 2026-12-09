@@ -1,7 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
 import { z } from "zod";
-import { Button, Input, Label } from "@broccoli/web-sdk/ui";
+import { Button, Input, Label } from "@getbroccoli/web-sdk/ui";
 
 import { NewPasswordField } from "@/features/setup";
 import { t, type MessageKey } from "@/i18n";

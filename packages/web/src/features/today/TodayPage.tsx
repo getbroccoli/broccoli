@@ -1,9 +1,9 @@
 import { useFragment, useQuery } from "@apollo/client/react";
 import { useRouteContext } from "@tanstack/react-router";
-import { weekdayDayMonth } from "@broccoli/web-sdk/format";
-import { companyToday } from "@broccoli/web-sdk/terms";
-import { LoadFailed } from "@broccoli/web-sdk/today";
-import { Card } from "@broccoli/web-sdk/ui";
+import { weekdayDayMonth } from "@getbroccoli/web-sdk/format";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
+import { LoadFailed } from "@getbroccoli/web-sdk/today";
+import { Card } from "@getbroccoli/web-sdk/ui";
 
 import { Today_EmployeeFragmentDoc, TodayPeopleDocument } from "@/__generated__/graphql";
 import { TasksNeedingYouCard } from "@/features/tasks";

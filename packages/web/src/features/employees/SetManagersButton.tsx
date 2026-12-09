@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
 
 import { SetManagersDocument, type SetManagersMutation } from "@/__generated__/graphql";
 import { t } from "@/i18n";

@@ -1,5 +1,5 @@
-import { useQuery } from "@broccoli/web-sdk/data";
-import { Button } from "@broccoli/web-sdk/ui";
+import { useQuery } from "@getbroccoli/web-sdk/data";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { PersonTimeOffDocument } from "../__generated__/graphql";
 

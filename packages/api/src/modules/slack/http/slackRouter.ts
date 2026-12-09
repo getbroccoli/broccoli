@@ -1,5 +1,5 @@
 import express from "express";
-import { requireSignedIn } from "@broccoli/sdk/security";
+import { requireSignedIn } from "@getbroccoli/sdk/security";
 
 import { sendApplicationError } from "../../../core/sendApplicationError";
 import type { SecurityResolver } from "../../../core/security";

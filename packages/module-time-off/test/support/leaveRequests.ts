@@ -1,6 +1,6 @@
 import { onTestFinished, vi } from "vitest";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { ApprovalProcessKey } from "@broccoli/sdk/approvals";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { ApprovalProcessKey } from "@getbroccoli/sdk/approvals";
 
 import {
   approvalService,
@@ -15,7 +15,7 @@ import {
   taskService,
   transactWithApprovals,
   type TestSeed,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 import { createTimeOffRequestService, timeOffRecordType } from "../../src";
 import { STANDARD_TIME_OFF_TYPES } from "../../src/domain";

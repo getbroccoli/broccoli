@@ -1,6 +1,6 @@
-import type { Orm } from "@broccoli/sdk/db";
-import { type ProfileDefinitions, type SecurityContext } from "@broccoli/sdk/security";
-import { mutationPayload } from "@broccoli/sdk/graphql";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { type ProfileDefinitions, type SecurityContext } from "@getbroccoli/sdk/security";
+import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
 import type { Mode } from "../../../core/env";
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";

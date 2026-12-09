@@ -1,6 +1,6 @@
 import express from "express";
 import { onTestFinished } from "vitest";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { expect, startSimpleHttpServer, storedFileIds, test, fileStorage } from "#test/support";
 

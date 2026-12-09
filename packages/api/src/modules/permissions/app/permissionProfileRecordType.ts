@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import { permissionProfileRepository, permissionProfilesRepository } from "../../../core/security";
 import { storedProfile } from "./profileMapping";

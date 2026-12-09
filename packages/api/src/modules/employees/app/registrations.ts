@@ -1,16 +1,16 @@
 // What this module adds to core's shared registries.
 
-import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
 import type { SendInviteJob } from "./invites/sendInviteJob";
 
-declare module "@broccoli/sdk/jobs" {
+declare module "@getbroccoli/sdk/jobs" {
   interface Jobs {
     "employees.sendInvite": SendInviteJob;
   }
 }
 
-declare module "@broccoli/sdk/events" {
+declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
     /** People added individually, by import approval or with the demo, in one transaction. */
     "employees.added": { employeeIds: string[] };
@@ -33,7 +33,7 @@ declare module "@broccoli/sdk/events" {
   }
 }
 
-declare module "@broccoli/sdk/records" {
+declare module "@getbroccoli/sdk/records" {
   interface RecordTypes {
     employee: true;
     /** A person's own working pattern changes; the record id is the employee's. */

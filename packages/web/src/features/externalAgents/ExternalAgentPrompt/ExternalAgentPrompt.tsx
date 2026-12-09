@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
-import { Button } from "@broccoli/web-sdk/ui";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { CreateExternalAgentCodeDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

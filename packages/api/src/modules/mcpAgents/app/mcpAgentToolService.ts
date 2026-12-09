@@ -1,7 +1,7 @@
-import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import { NO_EMPLOYEE } from "@broccoli/sdk/agents";
+import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { NO_EMPLOYEE } from "@getbroccoli/sdk/agents";
 
 import type { ModuleOptionsService } from "../../../core/moduleOptions";
 import type { Task, TaskService } from "../../../core/tasks";

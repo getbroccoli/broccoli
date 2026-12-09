@@ -1,6 +1,6 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { TaskResult } from "@broccoli/sdk/tasks";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { TaskResult } from "@getbroccoli/sdk/tasks";
 
 import type { AssigneeNote, ResolvedAssignee } from "./assigneeRule";
 import type { TriggerEvent } from "./eventTrigger";

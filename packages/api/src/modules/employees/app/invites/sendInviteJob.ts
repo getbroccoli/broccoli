@@ -1,7 +1,7 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
-import type { JobHandlers } from "@broccoli/sdk/jobs";
-import type { SecretBox } from "@broccoli/sdk/module";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { JobHandlers } from "@getbroccoli/sdk/jobs";
+import type { SecretBox } from "@getbroccoli/sdk/module";
 
 import type { InstanceMailer } from "../../../../core/instance";
 import { MailRefusedError, senderName } from "../../../../integrations/mail";

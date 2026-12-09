@@ -1,4 +1,4 @@
-import type { WriteMode } from "@broccoli/sdk/records";
+import type { WriteMode } from "@getbroccoli/sdk/records";
 import {
   type Grant,
   isWritableField,
@@ -6,7 +6,7 @@ import {
   type RecordAction,
   type Scope,
   wildcardFields,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 /** One reason the check gives, its name saying what it is about and what it states. */
 export type PermissionCheckReason =

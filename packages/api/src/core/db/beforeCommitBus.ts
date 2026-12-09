@@ -1,5 +1,5 @@
-import type { BeforeCommitHandler, Tx } from "@broccoli/sdk/db";
-import type { PublishedEvent } from "@broccoli/sdk/events";
+import type { BeforeCommitHandler, Tx } from "@getbroccoli/sdk/db";
+import type { PublishedEvent } from "@getbroccoli/sdk/events";
 
 /**
  * Hands each transaction's events to the modules that must react in the same transaction, such as

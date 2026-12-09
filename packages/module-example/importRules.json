@@ -5,11 +5,11 @@
     "web": []
   },
   "allowedPackages": {
-    "src": ["@broccoli/sdk", "@broccoli/sdk/*", "zod"],
-    "web": ["@apollo/client", "@broccoli/web-sdk"]
+    "src": ["@getbroccoli/sdk", "@getbroccoli/sdk/*", "zod"],
+    "web": ["@apollo/client", "@getbroccoli/web-sdk"]
   },
   "allowedTestPackages": {
-    "src": ["@broccoli/web-sdk", "vitest"]
+    "src": ["@getbroccoli/web-sdk", "vitest"]
   },
   "layers": {
     "domain": [],

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
-import { MY_TASKS_QUERY } from "@broccoli/web-sdk/tasks";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
+import { MY_TASKS_QUERY } from "@getbroccoli/web-sdk/tasks";
 
 import {
   BookTimeOffDocument,

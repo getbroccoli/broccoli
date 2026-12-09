@@ -17,7 +17,7 @@ export default defineConfig([
     dts: false,
     // The app's import map provides these, so the module shares its React, router, Apollo client and web SDK.
     deps: {
-      neverBundle: [/^(react|@apollo\/client|@tanstack\/react-router|@broccoli\/web-sdk)(\/|$)/],
+      neverBundle: [/^(react|@apollo\/client|@tanstack\/react-router|@getbroccoli\/web-sdk)(\/|$)/],
     },
   },
 ]);

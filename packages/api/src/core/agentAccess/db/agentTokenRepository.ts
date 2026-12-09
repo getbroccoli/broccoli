@@ -11,7 +11,7 @@ import {
   ormOf,
   sql,
   type Tx,
-} from "@broccoli/sdk/db";
+} from "@getbroccoli/sdk/db";
 import { z } from "zod";
 
 import { user } from "../../auth";

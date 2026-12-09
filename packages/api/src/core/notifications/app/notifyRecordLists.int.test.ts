@@ -1,6 +1,6 @@
 import { assert } from "vitest";
-import type { Orm } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   calendarDate,

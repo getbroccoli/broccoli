@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { ormOf } from "@broccoli/sdk/db";
+import { ormOf } from "@getbroccoli/sdk/db";
 import { sql } from "drizzle-orm";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import {
   ADMIN,
   agentConnectionService,

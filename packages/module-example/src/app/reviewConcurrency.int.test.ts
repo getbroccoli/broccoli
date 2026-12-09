@@ -1,6 +1,6 @@
 import { assert } from "vitest";
-import { ApplicationError } from "@broccoli/sdk";
-import { ormOf, sql, type Orm } from "@broccoli/sdk/db";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { ormOf, sql, type Orm } from "@getbroccoli/sdk/db";
 
 import {
   checkManualProcesses,

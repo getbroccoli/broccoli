@@ -43,7 +43,7 @@ A manual check that the demo company starts from How to start and that Exit demo
 
 ## Image
 
-- [ ] Build and run the image (`HOST_WEB_PORT=0 docker compose up --build`): seeding works, and the container holds the 40 avatars and their `NOTICE` under `/app/server/node_modules/@broccoli/api/dist/modules/demo/avatars/`.
+- [ ] Build and run the image (`HOST_WEB_PORT=0 docker compose up --build`): seeding works, and the container holds the 40 avatars and their `NOTICE` under `/app/server/node_modules/@getbroccoli/api/dist/modules/demo/avatars/`.
 
 ## Look
 

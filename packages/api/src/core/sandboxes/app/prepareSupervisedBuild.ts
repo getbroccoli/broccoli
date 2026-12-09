@@ -1,5 +1,5 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Transact } from "@broccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
 
 import { createRecordHistoryService } from "../../records";
 import {

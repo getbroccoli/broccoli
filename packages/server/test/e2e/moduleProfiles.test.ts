@@ -1,5 +1,5 @@
 import { onTestFinished } from "vitest";
-import { seedItem } from "@broccoli/module-example/testing";
+import { seedItem } from "@getbroccoli/module-example/testing";
 
 import {
   connectDatabase,

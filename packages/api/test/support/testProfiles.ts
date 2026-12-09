@@ -1,4 +1,4 @@
-import type { ProfileDefinitions } from "@broccoli/sdk/security";
+import type { ProfileDefinitions } from "@getbroccoli/sdk/security";
 
 import { assembleProfiles } from "../../src/core/security";
 

@@ -1,5 +1,5 @@
-import { useViewer } from "@broccoli/web-sdk/people";
-import type { PublishPart, TermsSettingsPart } from "@broccoli/web-sdk/terms";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import type { PublishPart, TermsSettingsPart } from "@getbroccoli/web-sdk/terms";
 
 import { extensionPoint } from "@/lib/modules";
 

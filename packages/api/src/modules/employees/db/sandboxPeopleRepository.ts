@@ -1,5 +1,5 @@
 import { and, eq, gt, ilike, isNotNull, ne, or, sql } from "drizzle-orm";
-import { type Orm, ormOf } from "@broccoli/sdk/db";
+import { type Orm, ormOf } from "@getbroccoli/sdk/db";
 
 import { user } from "../../../core/auth";
 import { employees } from "./employeesTable";

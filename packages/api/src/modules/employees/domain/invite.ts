@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { invalidInput } from "@broccoli/sdk";
-import type { PermissionProfile } from "@broccoli/sdk/security";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { PermissionProfile } from "@getbroccoli/sdk/security";
 
 import { type GiveableProfiles, parseGiveableProfiles } from "../../../core/security";
 import { parseEmployeeIds } from "./employee";

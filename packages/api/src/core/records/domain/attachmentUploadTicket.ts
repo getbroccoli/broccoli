@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { RecordType } from "@broccoli/sdk/records";
+import type { RecordType } from "@getbroccoli/sdk/records";
 
 import { createUploadTicketSigner, type UploadTicketClaims } from "../../files";
 

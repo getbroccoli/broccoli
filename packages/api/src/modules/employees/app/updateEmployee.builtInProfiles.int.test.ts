@@ -1,4 +1,4 @@
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import {
   ADMIN,

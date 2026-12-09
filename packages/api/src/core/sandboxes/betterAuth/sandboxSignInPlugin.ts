@@ -5,7 +5,7 @@ import type { BetterAuthPlugin } from "better-auth";
 import { setSessionCookie } from "better-auth/cookies";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
+import { ormOf, type Transact, type Tx } from "@getbroccoli/sdk/db";
 
 import { authDatabase, browserSessionRepository, managedTicketRepository } from "../../auth";
 import {

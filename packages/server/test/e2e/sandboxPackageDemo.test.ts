@@ -1,4 +1,4 @@
-import { exampleMigrations, exampleModule } from "@broccoli/module-example";
+import { exampleMigrations, exampleModule } from "@getbroccoli/module-example";
 
 import {
   expect,

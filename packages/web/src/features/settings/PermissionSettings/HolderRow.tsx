@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { calendarDayOf } from "@broccoli/web-sdk/format";
-import { Avatar } from "@broccoli/web-sdk/people";
-import { shortDate } from "@broccoli/web-sdk/terms";
-import { Button } from "@broccoli/web-sdk/ui";
+import { calendarDayOf } from "@getbroccoli/web-sdk/format";
+import { Avatar } from "@getbroccoli/web-sdk/people";
+import { shortDate } from "@getbroccoli/web-sdk/terms";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { WhoHasItQuery } from "@/__generated__/graphql";
 import { personName } from "@/features/employees";

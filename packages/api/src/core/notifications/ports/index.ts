@@ -1,4 +1,4 @@
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 /** How notifications read the person they email; the employees module fills it. */
 export interface NotificationPeoplePort {

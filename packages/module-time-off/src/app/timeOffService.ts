@@ -1,8 +1,8 @@
-import { ApplicationError } from "@broccoli/sdk";
-import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 import {
   type Employees,
   parseTermsSetup,
@@ -10,9 +10,9 @@ import {
   type TermsMovePreview,
   type TermsSetup,
   type TermsSetupInput,
-} from "@broccoli/sdk/employees";
-import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
-import type { Records } from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/employees";
+import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
+import type { Records } from "@getbroccoli/sdk/records";
 
 import { timeOffPolicyRepository } from "../db";
 import {

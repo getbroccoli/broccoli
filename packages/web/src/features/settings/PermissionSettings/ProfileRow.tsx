@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { cn } from "@broccoli/web-sdk/ui";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

@@ -1,7 +1,7 @@
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own metadata, outside its source folders.
 import packageJson from "../../package.json" with { type: "json" };
 
-/** The version of `@broccoli/sdk` this build has, which a module's `sdkRange` must include. */
+/** The version of `@getbroccoli/sdk` this build has, which a module's `sdkRange` must include. */
 export const SDK_VERSION: string = packageJson.version;
 
 /**
@@ -14,7 +14,7 @@ export interface ModuleDefinition<Dependencies, Contribution> {
   /** The module's own version, which need not match the package that holds it. */
   version: string;
   /**
-   * The `@broccoli/sdk` versions the module was built for, as its package's peer range, such as
+   * The `@getbroccoli/sdk` versions the module was built for, as its package's peer range, such as
    * `^0.1.0`; Broccoli does not start with a module whose range excludes its SDK.
    */
   sdkRange: string;

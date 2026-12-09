@@ -1,8 +1,8 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import type { AgentSecurityResolver } from "../../../core/agentAccess";
 import {

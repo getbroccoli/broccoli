@@ -1,10 +1,10 @@
-import type { Tx } from "@broccoli/sdk/db";
+import type { Tx } from "@getbroccoli/sdk/db";
 import {
   type OwnStretch,
   ownStretchesOf,
   type PatternVersion,
   type PatternWeek,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import { workingPatternRepository } from "../../db";
 

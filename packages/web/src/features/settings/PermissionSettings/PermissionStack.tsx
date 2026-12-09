@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { Button, Skeleton } from "@broccoli/web-sdk/ui";
+import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
 import { PermissionSettingsDocument } from "@/__generated__/graphql";

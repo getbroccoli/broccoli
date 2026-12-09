@@ -1,6 +1,6 @@
 import { DotsThree, X } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
-import { Avatar } from "@broccoli/web-sdk/people";
+import { Avatar } from "@getbroccoli/web-sdk/people";
 import {
   Button,
   DropdownMenu,
@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   SheetClose,
   SheetTitle,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import type { EmployeePanel_EmployeeFragment } from "@/__generated__/graphql";
 import { ActAsMenuItem } from "@/features/actingAs";

@@ -1,13 +1,13 @@
-import { coversDate, parseCalendarDate } from "@broccoli/sdk/dates";
-import { asc, type Orm } from "@broccoli/sdk/db";
-import type { Decisions } from "@broccoli/sdk/ai";
+import { coversDate, parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { asc, type Orm } from "@getbroccoli/sdk/db";
+import type { Decisions } from "@getbroccoli/sdk/ai";
 
 import {
   bankHolidayService,
   createLogger,
   terms,
   workingPatternRepository,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 import { createTimeOffSetupService, type TurnOnTimeOffInput } from "../../src";
 

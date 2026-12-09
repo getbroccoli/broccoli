@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createLiveSettingsExporter, prepareSandbox } from "@broccoli/api";
+import { createLiveSettingsExporter, prepareSandbox } from "@getbroccoli/api";
 import { sql } from "drizzle-orm";
 
 import {

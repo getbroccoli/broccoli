@@ -1,6 +1,6 @@
-import type { Logger } from "@broccoli/sdk";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import { todayInUtc } from "@broccoli/sdk/dates";
+import type { Logger } from "@getbroccoli/sdk";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
+import { todayInUtc } from "@getbroccoli/sdk/dates";
 
 import { connectDatabase, createBeforeCommitBus, transactor } from "./core/db";
 import { createEventBus } from "./core/events";

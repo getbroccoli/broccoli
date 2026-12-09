@@ -231,7 +231,7 @@ export { copyInvite, INVITE_EMPLOYEES, CANCEL_INVITE } from "./invites";
 export { demoService } from "./demoService";
 export { testTransactor } from "./testTransactor";
 
-export { DecisionsError, type Answers, type Decisions } from "@broccoli/sdk/ai";
+export { DecisionsError, type Answers, type Decisions } from "@getbroccoli/sdk/ai";
 
 export { seedWorkingPattern, seedTermsWeek, seedOwnWeek } from "./seedWorkingPattern";
 

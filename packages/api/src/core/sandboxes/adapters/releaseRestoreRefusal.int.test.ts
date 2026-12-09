@@ -1,6 +1,6 @@
 import { appendFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { sql } from "@broccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
 
 import {
   addFailedStartResidue,

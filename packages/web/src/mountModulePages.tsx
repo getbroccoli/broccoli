@@ -3,7 +3,7 @@ import type {
   WebModuleChildPage,
   WebModuleDefinition,
   WebModulePage,
-} from "@broccoli/web-sdk/module";
+} from "@getbroccoli/web-sdk/module";
 import { type AnyRoute, createRoute, type RouteComponent } from "@tanstack/react-router";
 
 import { PackageNotice } from "@/features/sandbox";

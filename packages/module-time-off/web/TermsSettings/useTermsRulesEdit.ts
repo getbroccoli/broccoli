@@ -1,4 +1,4 @@
-import { usePayloadMutation, useQuery } from "@broccoli/web-sdk/data";
+import { usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -6,7 +6,7 @@ import {
   type SettingsTerms,
   splitVersions,
   type TermsSectionEdit,
-} from "@broccoli/web-sdk/terms";
+} from "@getbroccoli/web-sdk/terms";
 
 import {
   SaveTermsTimeOffRulesDocument,

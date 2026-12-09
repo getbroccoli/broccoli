@@ -1,16 +1,16 @@
 import { assert } from "vitest";
 import { z } from "zod";
-import { todayInUtc } from "@broccoli/sdk/dates";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import { todayInUtc } from "@getbroccoli/sdk/dates";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type {
   ManualProcessDeclaration,
   PageDeclaration,
   ProcessActionRegistration,
   ProcessDeclaration,
   TriggeringEventRegistration,
-} from "@broccoli/sdk/processes";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/processes";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { checkManualProcesses, createManualProcessService } from "../../src/core/processes";
 import { board, boardStep, dispatch } from "./manualProcessFixtures";

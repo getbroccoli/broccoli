@@ -1,12 +1,12 @@
-import { ApplicationError, type Logger } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
 import {
   authorOf,
   type HistoryAppend,
   type RecordAttachment,
   type RecordType,
-} from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   checkUploadedFileContent,

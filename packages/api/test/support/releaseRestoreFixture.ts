@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sql, type Orm, type Transact } from "@broccoli/sdk/db";
+import { sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
 import { expect, onTestFinished } from "vitest";
 
 import { createReleaseBackups, stockReleaseBackup } from "../../src/core/sandboxes/adapters";

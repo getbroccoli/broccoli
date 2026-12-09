@@ -7,11 +7,11 @@ import {
   TEST_OWNER,
   type TestEnv,
   testTransactor,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 import {
   giveDefaultTermsStatutoryMinimum,
   readTermsPolicies,
-} from "@broccoli/module-time-off/testing";
+} from "@getbroccoli/module-time-off/testing";
 export async function signInEmployee(
   env: TestEnv,
   firstName: string,

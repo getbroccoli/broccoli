@@ -1,6 +1,10 @@
-import { integer, numeric, type Orm, pgTable, sql, text, uuid } from "@broccoli/sdk/db";
-import { listRecords, type FieldDescription, type RecordListSource } from "@broccoli/sdk/records";
-import { queryCounter } from "@broccoli/sdk/testing";
+import { integer, numeric, type Orm, pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
+import {
+  listRecords,
+  type FieldDescription,
+  type RecordListSource,
+} from "@getbroccoli/sdk/records";
+import { queryCounter } from "@getbroccoli/sdk/testing";
 
 import { expect, SYSTEM, test } from "#test/support";
 

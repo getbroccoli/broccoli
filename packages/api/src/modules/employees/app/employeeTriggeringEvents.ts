@@ -1,4 +1,4 @@
-import type { DomainEvents } from "@broccoli/sdk/events";
+import type { DomainEvents } from "@getbroccoli/sdk/events";
 
 /** Employees' events that may start a process: one run per employee added. */
 export const EMPLOYEE_TRIGGERING_EVENTS = {

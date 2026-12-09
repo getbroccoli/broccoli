@@ -9,8 +9,8 @@ import {
   loadEnv,
   ModulePackageRefused,
   startServer,
-} from "@broccoli/api";
-import { timeOffMigrations, timeOffModule } from "@broccoli/module-time-off";
+} from "@getbroccoli/api";
+import { timeOffMigrations, timeOffModule } from "@getbroccoli/module-time-off";
 
 const [moduleId, version, fileId, digest] = process.argv.slice(2);
 if (digest === undefined) {

@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { useEffect, useRef } from "react";
-import { Button, Sheet, SheetContent, SheetTitle, Skeleton } from "@broccoli/web-sdk/ui";
+import { Button, Sheet, SheetContent, SheetTitle, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import { TaskPanelDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { type ConstructorOptions, type Db, PgBoss } from "pg-boss";
 import { z } from "zod";
-import type { Logger } from "@broccoli/sdk";
-import type { JobHandlers, JobQueue } from "@broccoli/sdk/jobs";
+import type { Logger } from "@getbroccoli/sdk";
+import type { JobHandlers, JobQueue } from "@getbroccoli/sdk/jobs";
 
 import { type JobAdmissionRelease, reconcileReleaseForJobAdmission } from "../sandboxes";
 import type { JobOwner } from "./jobOwner";

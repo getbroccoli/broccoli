@@ -1,9 +1,9 @@
-import { invalidInput } from "@broccoli/sdk";
+import { invalidInput } from "@getbroccoli/sdk";
 import {
   parseGivenProfiles,
   type PermissionProfile,
   type ProfileDefinitions,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 /** The profiles a workspace gives: every listed one, and the keys an admin may give. */
 export interface GiveableProfiles {

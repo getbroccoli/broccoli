@@ -3,7 +3,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import pg from "pg";
 import type { Db } from "pg-boss";
 import { z } from "zod";
-import type { OrmTransaction } from "@broccoli/sdk/db";
+import type { OrmTransaction } from "@getbroccoli/sdk/db";
 
 export interface JobOwner {
   readonly lost: AbortSignal;

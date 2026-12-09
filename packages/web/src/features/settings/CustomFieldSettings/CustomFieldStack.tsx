@@ -8,7 +8,7 @@ import {
   SheetContent,
   SheetTitle,
   Skeleton,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { CustomFieldRecordsDocument, ModuleOptionsSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

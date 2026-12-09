@@ -1,14 +1,14 @@
-import type { TaskResult, TaskStatus } from "@broccoli/sdk/tasks";
+import type { TaskResult, TaskStatus } from "@getbroccoli/sdk/tasks";
 // What this module adds to core's shared registries.
 
-declare module "@broccoli/sdk/records" {
+declare module "@getbroccoli/sdk/records" {
   interface RecordTypes {
     /** A task's own changes; its assignee and asker read them through the task, not `recordHistory`. */
     task: true;
   }
 }
 
-declare module "@broccoli/sdk/events" {
+declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
     /** A task to do was created; `byEmployeeId` is the person who created it, null for Broccoli. */
     "tasks.task_created": {

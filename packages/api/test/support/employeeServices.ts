@@ -1,5 +1,5 @@
-import { PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import { PERMISSION_PROFILES, type ProfileDefinitions } from "@getbroccoli/sdk/security";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 
 import type { CustomFields } from "../../src/core/customFields";
 import { createLogger } from "../../src/core/logger";

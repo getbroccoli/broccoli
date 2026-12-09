@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
-import { loadLiveBuildPackages } from "@broccoli/api";
-import { migrationPackage, storedCandidate } from "@broccoli/api/testing";
-import { buildExampleVersion } from "@broccoli/module-example/testing";
+import { loadLiveBuildPackages } from "@getbroccoli/api";
+import { migrationPackage, storedCandidate } from "@getbroccoli/api/testing";
+import { buildExampleVersion } from "@getbroccoli/module-example/testing";
 import {
   confirmedBuild,
   expect,

@@ -19,7 +19,7 @@ const INPUT_PREFIX = "broccoli-shared:";
 export function sharedSpecifiers(webSdkExports: Record<string, unknown>): string[] {
   const webSdk = Object.keys(webSdkExports)
     .filter((subpath) => !BUILD_ONLY_EXPORTS.has(subpath))
-    .map((subpath) => `@broccoli/web-sdk${subpath.slice(1)}`);
+    .map((subpath) => `@getbroccoli/web-sdk${subpath.slice(1)}`);
   return [...SHARED_LIBRARIES, ...webSdk];
 }
 
@@ -47,7 +47,7 @@ export function importMapOf(
  */
 export function sharedLibraries(): Plugin {
   const require = createRequire(import.meta.url);
-  const { exports } = require("@broccoli/web-sdk/package.json") as {
+  const { exports } = require("@getbroccoli/web-sdk/package.json") as {
     exports: Record<string, unknown>;
   };
   const specifiers = sharedSpecifiers(exports);

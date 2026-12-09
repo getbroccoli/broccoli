@@ -1,4 +1,4 @@
-import type { PublishedEvent } from "@broccoli/sdk/events";
+import type { PublishedEvent } from "@getbroccoli/sdk/events";
 
 import { EXAMPLE_PAYLOAD, expect, SYSTEM, test, instances, setupSteps } from "#test/support";
 

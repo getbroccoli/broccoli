@@ -1,8 +1,8 @@
 import express from "express";
 import { onTestFinished } from "vitest";
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
-import type { AgentToolPart } from "@broccoli/sdk/agents";
-import type { Orm } from "@broccoli/sdk/db";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
+import type { AgentToolPart } from "@getbroccoli/sdk/agents";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
   agentActivityOf,

@@ -3,8 +3,8 @@ import { APIError, BASE_ERROR_CODES } from "@better-auth/core/error";
 import type { BetterAuthPlugin } from "better-auth";
 import { setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
-import type { Logger } from "@broccoli/sdk";
-import type { Transact } from "@broccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
 
 import { inAuthTransaction, linkPassword } from "../../../core/instance";
 import type { EmployeeInviteService } from "../app";

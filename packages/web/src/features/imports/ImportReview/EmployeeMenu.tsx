@@ -1,13 +1,13 @@
 import { DotsThree } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { ImportReviewDocument, SetEmployeeLeftOutDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

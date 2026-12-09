@@ -2,7 +2,7 @@ import {
   WEB_SDK_VERSION,
   type WebModuleDefinition,
   type WebModuleParts,
-} from "@broccoli/web-sdk/module";
+} from "@getbroccoli/web-sdk/module";
 import { satisfies } from "semver";
 
 import {

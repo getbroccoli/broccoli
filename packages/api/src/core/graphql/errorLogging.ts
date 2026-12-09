@@ -1,7 +1,7 @@
 import type { ApolloServerPlugin } from "@apollo/server";
 import { unwrapResolverError } from "@apollo/server/errors";
-import type { Logger } from "@broccoli/sdk";
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import type { Logger } from "@getbroccoli/sdk";
+import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
 
 import { applicationErrorOf, isRequestError, withoutInputValues } from "./errors";
 

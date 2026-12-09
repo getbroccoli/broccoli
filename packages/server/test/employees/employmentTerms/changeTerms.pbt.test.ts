@@ -1,6 +1,6 @@
 import fc from "fast-check";
-import { ApplicationError } from "@broccoli/sdk";
-import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
 
 import {
   calendarDate,

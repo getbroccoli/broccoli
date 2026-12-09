@@ -1,5 +1,5 @@
 import { boolean, pgTable, timestamp } from "drizzle-orm/pg-core";
-import { ormOf, type Tx } from "@broccoli/sdk/db";
+import { ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 /**
  * Whether a sandbox database had the package demo parts filled; kept in the sandbox's own database

@@ -3,7 +3,7 @@ import type {
   RecordPort,
   RecordTypeRegistration,
   RecordTypeRegistry,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 import { isNamespacedBy } from "../../../utils";
 import { portReferences } from "./withPortReferences";
 

@@ -1,6 +1,6 @@
 import { X } from "@phosphor-icons/react";
-import { Avatar } from "@broccoli/web-sdk/people";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { Avatar } from "@getbroccoli/web-sdk/people";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
 import { EmployeeSearch, type PersonOption, personName } from "@/features/employees";

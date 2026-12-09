@@ -1,7 +1,7 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Orm } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Orm } from "@getbroccoli/sdk/db";
 
-import { calendarDate } from "@broccoli/api/testing";
+import { calendarDate } from "@getbroccoli/api/testing";
 
 import { timeOff, timeOffDays, timeOffPolicyRepository, timeOffTypes } from "../../src/db";
 import type { NewPolicyVersion } from "../../src/domain";

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { readSdl } from "@broccoli/sdk/graphql";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import { readSdl } from "@getbroccoli/sdk/graphql";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import type { Deployment } from "../../core/env";
 import type { BuiltInModuleManifest } from "../../core/moduleManifest";

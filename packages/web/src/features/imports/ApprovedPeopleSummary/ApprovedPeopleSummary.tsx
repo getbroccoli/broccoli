@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { Stack, User, Users } from "@phosphor-icons/react";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { Avatar } from "@broccoli/web-sdk/people";
+import { Avatar } from "@getbroccoli/web-sdk/people";
 
 import {
   ApprovedPeopleSummaryDocument,

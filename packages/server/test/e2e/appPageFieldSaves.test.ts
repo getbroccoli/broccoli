@@ -1,5 +1,5 @@
-import type { Browser } from "@broccoli/api/testing";
-import { seedAsset, seedItem } from "@broccoli/module-example/testing";
+import type { Browser } from "@getbroccoli/api/testing";
+import { seedAsset, seedItem } from "@getbroccoli/module-example/testing";
 import { databaseFor, expect, exampleTest as test, signInEmployee } from "#test/support";
 
 test("the list and the item page tell whether the viewer may update the item", async ({ env }) => {

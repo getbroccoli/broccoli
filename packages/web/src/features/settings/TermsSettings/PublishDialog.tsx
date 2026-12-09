@@ -6,7 +6,7 @@ import {
   nextLeaveYear,
   type PublishPart,
   shortDate,
-} from "@broccoli/web-sdk/terms";
+} from "@getbroccoli/web-sdk/terms";
 import {
   Button,
   Checkbox,
@@ -17,7 +17,7 @@ import {
   DialogFooter,
   DialogTitle,
   Skeleton,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { TermsPublishSuggestionsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

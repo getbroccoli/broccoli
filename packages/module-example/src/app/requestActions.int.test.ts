@@ -1,6 +1,6 @@
 import { assert } from "vitest";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import { sql, type Orm } from "@broccoli/sdk/db";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 
 import { expect, recordsHandle, SYSTEM, test } from "#test/support";
 import { requestRepository } from "../db";

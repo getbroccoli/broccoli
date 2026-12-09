@@ -1,5 +1,5 @@
 import type { DateRange } from "react-day-picker";
-import { Calendar } from "@broccoli/web-sdk/ui";
+import { Calendar } from "@getbroccoli/web-sdk/ui";
 
 import { toCalendarDate, toDate } from "./calendarDates";
 import type { BookingDraft } from "./useBookingDraft";

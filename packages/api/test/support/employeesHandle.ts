@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import type { Employees } from "@broccoli/sdk/employees";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
 
 import { createEmployeesHandle } from "../../src/modules/employees";
 

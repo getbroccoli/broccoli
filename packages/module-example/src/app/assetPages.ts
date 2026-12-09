@@ -1,4 +1,4 @@
-import type { AppPageDeclaration } from "@broccoli/sdk/module";
+import type { AppPageDeclaration } from "@getbroccoli/sdk/module";
 
 const CATALOG = "^0.1.7";
 

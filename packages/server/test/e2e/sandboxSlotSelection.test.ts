@@ -1,4 +1,4 @@
-import { selfHostedSlots } from "@broccoli/api";
+import { selfHostedSlots } from "@getbroccoli/api";
 import {
   expect,
   sandboxAgentTest,

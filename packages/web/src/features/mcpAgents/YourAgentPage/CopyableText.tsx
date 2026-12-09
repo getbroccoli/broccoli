@@ -1,5 +1,5 @@
 import { Check, Copy } from "@phosphor-icons/react";
-import { Button, cn } from "@broccoli/web-sdk/ui";
+import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 import { useCopyToClipboard } from "@/lib/useCopyToClipboard";

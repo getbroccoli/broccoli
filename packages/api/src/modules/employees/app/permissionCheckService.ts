@@ -1,13 +1,13 @@
-import { invalidInput, parseUuid, type Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
-import type { RecordTypeRegistry } from "@broccoli/sdk/records";
+import { invalidInput, parseUuid, type Logger } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type {
   PermissionObject,
   ProfileDefinitions,
   RecordAction,
   Scope,
   SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import type { ActingAsService } from "../../../core/instance";
 import { type PermissionCatalog, permissionCatalog } from "../../../core/security";

@@ -1,8 +1,8 @@
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { JobQueue } from "@broccoli/sdk/jobs";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import type { Decisions } from "@broccoli/sdk/ai";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { JobQueue } from "@getbroccoli/sdk/jobs";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { Decisions } from "@getbroccoli/sdk/ai";
 
 import { createFileStorageService } from "../../../core/files";
 import { importReader } from "../db";

@@ -1,6 +1,6 @@
-import { useCache } from "@broccoli/web-sdk/data";
-import { MY_TASKS_QUERY, TaskDecision } from "@broccoli/web-sdk/tasks";
-import { DialogFooter } from "@broccoli/web-sdk/ui";
+import { useCache } from "@getbroccoli/web-sdk/data";
+import { MY_TASKS_QUERY, TaskDecision } from "@getbroccoli/web-sdk/tasks";
+import { DialogFooter } from "@getbroccoli/web-sdk/ui";
 
 import { TimeOffBookingPreviewDocument, WhosOutDocument } from "./__generated__/graphql";
 

@@ -1,5 +1,5 @@
 import type { ApolloClient } from "@apollo/client";
-import type { Viewer } from "@broccoli/web-sdk/people";
+import type { Viewer } from "@getbroccoli/web-sdk/people";
 
 import { allowedSettingsPaths, type SettingsMenuItem } from "./allowedSettingsPaths";
 import { readModuleOptionsPages } from "./ModuleOptionsSettings";

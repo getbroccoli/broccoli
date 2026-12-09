@@ -1,7 +1,7 @@
-import type { FieldError } from "@broccoli/sdk";
-import type { CustomFieldValue, CustomFieldValues } from "@broccoli/sdk/customFields";
-import type { Employee } from "@broccoli/sdk/employees";
-import type { FieldChange } from "@broccoli/sdk/records";
+import type { FieldError } from "@getbroccoli/sdk";
+import type { CustomFieldValue, CustomFieldValues } from "@getbroccoli/sdk/customFields";
+import type { Employee } from "@getbroccoli/sdk/employees";
+import type { FieldChange } from "@getbroccoli/sdk/records";
 
 import { type CustomField, historyField } from "./customField";
 import { historyText, optionLabel, parseCustomFieldValue } from "./customFieldValue";

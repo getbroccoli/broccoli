@@ -1,4 +1,4 @@
-import { type Grant, PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { type Grant, PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 import { expect, it } from "vitest";
 
 import { explainPermission, type ProfileGrantOf } from "./permissionCheck";

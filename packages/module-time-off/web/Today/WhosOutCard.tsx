@@ -1,10 +1,10 @@
-import { useQuery } from "@broccoli/web-sdk/data";
-import { Link, personPath } from "@broccoli/web-sdk/router";
+import { useQuery } from "@getbroccoli/web-sdk/data";
+import { Link, personPath } from "@getbroccoli/web-sdk/router";
 import { useState } from "react";
-import { dateRange } from "@broccoli/web-sdk/format";
-import { Avatar } from "@broccoli/web-sdk/people";
-import { fortnightFrom, LoadFailed, type TodayCardProps } from "@broccoli/web-sdk/today";
-import { Button, Card } from "@broccoli/web-sdk/ui";
+import { dateRange } from "@getbroccoli/web-sdk/format";
+import { Avatar } from "@getbroccoli/web-sdk/people";
+import { fortnightFrom, LoadFailed, type TodayCardProps } from "@getbroccoli/web-sdk/today";
+import { Button, Card } from "@getbroccoli/web-sdk/ui";
 
 import { TodayWhosOutDocument, type TodayWhosOutQuery } from "../__generated__/graphql";
 

@@ -1,10 +1,10 @@
-import { ormOf } from "@broccoli/sdk/db";
+import { ormOf } from "@getbroccoli/sdk/db";
 import { get, type IncomingMessage } from "node:http";
 import { buffer } from "node:stream/consumers";
 import { sql } from "drizzle-orm";
 import { join } from "node:path";
 import { it, onTestFinished } from "vitest";
-import { lockWait, unixSocketControlTransport } from "@broccoli/api/testing";
+import { lockWait, unixSocketControlTransport } from "@getbroccoli/api/testing";
 import {
   dedicatedSandboxService,
   demoSandbox,

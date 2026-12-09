@@ -1,6 +1,6 @@
 import { assert } from "vitest";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { AssigneeRule } from "@broccoli/sdk/processes";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { AssigneeRule } from "@getbroccoli/sdk/processes";
 
 import { dispatch } from "./manualProcessFixtures";
 import { saveStep, screenRunPerson, screenRunProcess } from "./screenRunActions";

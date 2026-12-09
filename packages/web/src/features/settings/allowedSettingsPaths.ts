@@ -1,4 +1,4 @@
-import type { Viewer } from "@broccoli/web-sdk/people";
+import type { Viewer } from "@getbroccoli/web-sdk/people";
 
 /** What Settings' gate needs of a module's menu item: where it leads and the operation that opens it. */
 export interface SettingsMenuItem {

@@ -1,4 +1,4 @@
-import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
+import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
 
 import { addDayOffset } from "./dayOffset";
 import type { RecordDateTrigger } from "./processDefinition";

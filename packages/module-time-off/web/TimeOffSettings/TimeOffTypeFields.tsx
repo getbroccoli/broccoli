@@ -1,5 +1,5 @@
 import { CaretRight } from "@phosphor-icons/react";
-import { Input, Label, OptionCard, Switch } from "@broccoli/web-sdk/ui";
+import { Input, Label, OptionCard, Switch } from "@getbroccoli/web-sdk/ui";
 
 import type {
   TimeOffApproval,

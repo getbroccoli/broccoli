@@ -1,8 +1,8 @@
 import { and, eq, inArray, isNotNull, isNull, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
-import { parseCalendarDate, type CalendarDate } from "@broccoli/sdk/dates";
-import { SETUP_START_DATE, STANDARD_WEEKS } from "@broccoli/sdk/employees";
-import { ormOf, type OrmTransaction, type Tx } from "@broccoli/sdk/db";
+import { parseCalendarDate, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { SETUP_START_DATE, STANDARD_WEEKS } from "@getbroccoli/sdk/employees";
+import { ormOf, type OrmTransaction, type Tx } from "@getbroccoli/sdk/db";
 
 import { employees } from "./employeesTable";
 import { locations } from "./locationsTable";

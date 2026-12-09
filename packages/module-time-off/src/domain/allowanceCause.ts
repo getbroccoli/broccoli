@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 
 /** Why the engine appended a line, with the id or date it points at. */
 export type AllowanceCause =

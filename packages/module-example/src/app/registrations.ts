@@ -1,11 +1,11 @@
-declare module "@broccoli/sdk/events" {
+declare module "@getbroccoli/sdk/events" {
   interface DomainEvents {
     /** An item's fields changed, by name; published once the change commits. */
     "acme.example.item_updated": { itemId: string; fields: string[] };
   }
 }
 
-declare module "@broccoli/sdk/processes" {
+declare module "@getbroccoli/sdk/processes" {
   interface ProcessActions {
     /** Gives an item another assignee, or none. */
     "acme.example.reassignItem": { itemId: string; assigneeId: string | null };
@@ -18,7 +18,7 @@ declare module "@broccoli/sdk/processes" {
   }
 }
 
-declare module "@broccoli/sdk/records" {
+declare module "@getbroccoli/sdk/records" {
   interface RecordTypes {
     /** An example asset; the record id is the asset's. */
     "acme.example.Asset": true;
@@ -29,7 +29,7 @@ declare module "@broccoli/sdk/records" {
   }
 }
 
-declare module "@broccoli/sdk/security" {
+declare module "@getbroccoli/sdk/security" {
   interface PermissionObjects {
     /** An asset; about nobody. */
     "acme.example.asset": true;

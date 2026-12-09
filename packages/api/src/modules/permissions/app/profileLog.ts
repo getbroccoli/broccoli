@@ -1,5 +1,5 @@
-import type { Logger } from "@broccoli/sdk";
-import { ApplicationError } from "@broccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 /**
  * Runs one profile write and logs its terminal outcome after it commits, or its failure code;

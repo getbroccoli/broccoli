@@ -1,5 +1,5 @@
 import { type ComponentRenderProps, useStateStore } from "@json-render/react";
-import { Button, Dialog, DialogContent, DialogFooter, DialogTitle } from "@broccoli/web-sdk/ui";
+import { Button, Dialog, DialogContent, DialogFooter, DialogTitle } from "@getbroccoli/web-sdk/ui";
 import { use, useEffect, useRef } from "react";
 
 import { t } from "@/i18n";

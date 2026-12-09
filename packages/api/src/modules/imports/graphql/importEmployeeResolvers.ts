@@ -1,4 +1,4 @@
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
+import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
 
 import type { Resolvers } from "../../../core/graphql";
 import {

@@ -1,7 +1,7 @@
-import type { Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import type { Employee } from "@broccoli/sdk/employees";
-import type { HistoryAppend } from "@broccoli/sdk/records";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { Employee } from "@getbroccoli/sdk/employees";
+import type { HistoryAppend } from "@getbroccoli/sdk/records";
 
 import { createRecordHistoryService } from "../../../core/records";
 import { employmentRepository, locationRepository } from "../db";

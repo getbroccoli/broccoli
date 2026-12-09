@@ -1,4 +1,4 @@
-import type { Grant, RecordAction, Scope } from "@broccoli/sdk/security";
+import type { Grant, RecordAction, Scope } from "@getbroccoli/sdk/security";
 
 import { mayGrantAtScope, type PermissionCatalog, type StoredGrant } from "./customGrants";
 

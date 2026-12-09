@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { invalidInput } from "@broccoli/sdk";
-import { fieldErrorsOf } from "@broccoli/sdk";
-import type { TermsBase } from "@broccoli/sdk/employees";
+import { invalidInput } from "@getbroccoli/sdk";
+import { fieldErrorsOf } from "@getbroccoli/sdk";
+import type { TermsBase } from "@getbroccoli/sdk/employees";
 
 /** A named set of people who share a working week and time off rules. */
 export interface Terms extends TermsBase {

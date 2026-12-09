@@ -1,4 +1,4 @@
-import type { Jobs } from "@broccoli/sdk/jobs";
+import type { Jobs } from "@getbroccoli/sdk/jobs";
 import { pino } from "pino";
 
 import { calendarDate, createJobRunner, expect, notificationFlow, test } from "#test/support";

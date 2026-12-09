@@ -3,7 +3,7 @@ import {
   maxLinesPerFunctionConfig,
   moduleIdConfig,
   mutationPayloadsConfig,
-} from "@broccoli/config/eslint";
+} from "@getbroccoli/config/eslint";
 import { defineConfig } from "eslint/config";
 
 export default defineConfig(

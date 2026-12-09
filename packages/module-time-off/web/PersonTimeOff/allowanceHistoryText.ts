@@ -5,7 +5,7 @@ import {
   dayMonthYear,
   formatDayCount,
   formatDays,
-} from "@broccoli/web-sdk/format";
+} from "@getbroccoli/web-sdk/format";
 
 import type { AllowanceChangeCause, AllowanceHistoryQuery } from "../__generated__/graphql";
 import { type MessageKey, t } from "../i18n";

@@ -1,8 +1,12 @@
-import { ApplicationError, parseUuid } from "@broccoli/sdk";
-import type { ApplicationErrorCode, Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
-import type { RecordType, RecordTypeRegistration, RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import type { ApplicationErrorCode, Logger } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type {
+  RecordType,
+  RecordTypeRegistration,
+  RecordTypeRegistry,
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { recordAttachmentRepository, type StoredRecordAttachment } from "../db";
 import { registrationOf } from "../domain";

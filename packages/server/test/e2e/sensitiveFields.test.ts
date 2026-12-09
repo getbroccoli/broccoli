@@ -1,5 +1,5 @@
 import { onTestFinished } from "vitest";
-import type { ModuleGrant } from "@broccoli/sdk/security";
+import type { ModuleGrant } from "@getbroccoli/sdk/security";
 
 import {
   type Browser,

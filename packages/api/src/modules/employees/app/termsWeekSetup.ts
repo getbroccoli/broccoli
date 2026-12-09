@@ -1,5 +1,5 @@
-import type { Tx } from "@broccoli/sdk/db";
-import { type PatternWeek, SETUP_START_DATE, STANDARD_WEEKS } from "@broccoli/sdk/employees";
+import type { Tx } from "@getbroccoli/sdk/db";
+import { type PatternWeek, SETUP_START_DATE, STANDARD_WEEKS } from "@getbroccoli/sdk/employees";
 
 import { termsRepository, workingPatternRepository } from "../db";
 

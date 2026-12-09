@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { ApplicationError, type Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
-import type { SecretBox } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { SecretBox } from "@getbroccoli/sdk/module";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { browserSessionRepository } from "../../auth";
 import { createInstanceService } from "../../instance";

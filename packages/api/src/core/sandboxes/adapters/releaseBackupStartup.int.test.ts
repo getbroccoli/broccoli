@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { sql } from "@broccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
 import { onTestFinished, vi } from "vitest";
 
 import {

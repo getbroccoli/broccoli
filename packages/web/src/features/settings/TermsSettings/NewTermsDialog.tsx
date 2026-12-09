@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import {
   Button,
   Dialog,
@@ -8,7 +8,7 @@ import {
   DialogFooter,
   DialogTitle,
   Label,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import {
   type BankHolidayCalendar,

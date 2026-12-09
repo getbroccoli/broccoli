@@ -1,5 +1,5 @@
-import { MarkdownField } from "@broccoli/web-sdk/markdown";
-import { MAX_MARKDOWN_LENGTH } from "@broccoli/web-sdk/pages";
+import { MarkdownField } from "@getbroccoli/web-sdk/markdown";
+import { MAX_MARKDOWN_LENGTH } from "@getbroccoli/web-sdk/pages";
 
 import type { ListField } from "../listField";
 

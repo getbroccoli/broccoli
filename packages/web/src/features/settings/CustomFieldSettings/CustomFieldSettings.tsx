@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button, Label, Skeleton } from "@broccoli/web-sdk/ui";
+import { Button, Label, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import { CustomFieldRecordsDocument, ModuleOptionsSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

@@ -1,6 +1,6 @@
-import type { Orm } from "@broccoli/sdk/db";
-import type { FieldChange } from "@broccoli/sdk/records";
-import { queryCounter } from "@broccoli/sdk/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { FieldChange } from "@getbroccoli/sdk/records";
+import { queryCounter } from "@getbroccoli/sdk/testing";
 
 import {
   createRecordHistoryReaderService,

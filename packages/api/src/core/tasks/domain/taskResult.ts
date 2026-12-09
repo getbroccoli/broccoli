@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { ApplicationError } from "@broccoli/sdk";
-import type { TaskResult, TaskResultForm } from "@broccoli/sdk/tasks";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { TaskResult, TaskResultForm } from "@getbroccoli/sdk/tasks";
 
 /** Buttons sit in the task's header, which has room for three. */
 const MAX_BUTTONS = 3;

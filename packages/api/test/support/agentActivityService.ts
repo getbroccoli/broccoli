@@ -1,5 +1,5 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { createAgentActivityService } from "../../src/core/agentAccess";
 import { createLogger } from "../../src/core/logger";

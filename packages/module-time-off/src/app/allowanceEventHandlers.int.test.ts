@@ -1,7 +1,7 @@
-import { sql } from "@broccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
 import { assert } from "vitest";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
-import { ormOf } from "@broccoli/sdk/db";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import { ormOf } from "@getbroccoli/sdk/db";
 
 import {
   employeeRepository,

@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import type { Grant, RecordAction, Scope } from "@broccoli/sdk/security";
+import type { Grant, RecordAction, Scope } from "@getbroccoli/sdk/security";
 import { expect, test } from "vitest";
 
 import { explainPermission, type FixedRule, type ProfileGrantOf } from "./permissionCheck";

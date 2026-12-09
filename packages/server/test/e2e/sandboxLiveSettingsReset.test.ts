@@ -1,6 +1,6 @@
-import { sql } from "@broccoli/sdk/db";
-import { createLiveSettingsExporter } from "@broccoli/api";
-import { timeOffSandboxSeed } from "@broccoli/module-time-off";
+import { sql } from "@getbroccoli/sdk/db";
+import { createLiveSettingsExporter } from "@getbroccoli/api";
+import { timeOffSandboxSeed } from "@getbroccoli/module-time-off";
 import {
   claimedDatabase,
   connectDatabase,

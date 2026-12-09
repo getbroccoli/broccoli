@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
-import type { ManualProcessDeclaration, PageDeclaration } from "@broccoli/sdk/processes";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
+import type { ManualProcessDeclaration, PageDeclaration } from "@getbroccoli/sdk/processes";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import {
   backButton,

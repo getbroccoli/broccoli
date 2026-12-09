@@ -1,10 +1,10 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
 import type {
   ModuleDependencies,
   ModuleOptionDeclarations,
   ModuleOptionsContribution,
   ModuleOptionsReader,
-} from "@broccoli/sdk/module";
+} from "@getbroccoli/sdk/module";
 
 import { createLogger } from "../../src/core/logger";
 import { createRecordHistoryReaderService } from "../../src/core/records";

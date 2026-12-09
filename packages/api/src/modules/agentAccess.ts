@@ -1,5 +1,5 @@
-import type { AgentToolPart } from "@broccoli/sdk/agents";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { AgentToolPart } from "@getbroccoli/sdk/agents";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import { createAgentConnectionService, createAgentTokenService } from "../core/agentAccess";
 import type { AgentConnectionService, AgentTokenService } from "../core/agentAccess";

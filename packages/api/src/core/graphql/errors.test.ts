@@ -1,6 +1,6 @@
 import { buildSchema, execute, graphql, GraphQLError, parse } from "graphql";
 import { assert, expect, it, test } from "vitest";
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import { formatError } from "./errors";
 

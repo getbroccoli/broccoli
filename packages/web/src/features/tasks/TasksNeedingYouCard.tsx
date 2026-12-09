@@ -2,7 +2,7 @@ import { useQuery } from "@apollo/client/react";
 import { CheckSquare } from "@phosphor-icons/react";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useRef } from "react";
-import { Button, Card, cn } from "@broccoli/web-sdk/ui";
+import { Button, Card, cn } from "@getbroccoli/web-sdk/ui";
 
 import { MyTasksDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

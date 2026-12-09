@@ -1,7 +1,7 @@
 import type { BetterAuthPlugin } from "better-auth";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { createBetterAuth, fixedAuth, type AuthSource } from "../../auth";
 import type { AddApprovedPeople, PasswordResetEmailService, SetupDemo } from "../app";

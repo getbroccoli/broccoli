@@ -1,9 +1,9 @@
 import { useQuery } from "@apollo/client/react";
 import { CheckSquare, ClipboardText, WarningCircle } from "@phosphor-icons/react";
 import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
-import { Avatar } from "@broccoli/web-sdk/people";
-import { companyToday } from "@broccoli/web-sdk/terms";
-import { Button, cn, DataTable, type DataTableColumn, TableState } from "@broccoli/web-sdk/ui";
+import { Avatar } from "@getbroccoli/web-sdk/people";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
+import { Button, cn, DataTable, type DataTableColumn, TableState } from "@getbroccoli/web-sdk/ui";
 
 import { MyTasksDocument, type MyTasksQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

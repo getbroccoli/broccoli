@@ -1,8 +1,8 @@
 import fc from "fast-check";
-import { ApplicationError } from "@broccoli/sdk";
-import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
-import { BANK_HOLIDAY_CALENDARS } from "@broccoli/sdk/bankHolidays";
-import type { WeekdayMinutes } from "@broccoli/sdk/employees";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { BANK_HOLIDAY_CALENDARS } from "@getbroccoli/sdk/bankHolidays";
+import type { WeekdayMinutes } from "@getbroccoli/sdk/employees";
 
 import {
   calendarDate,

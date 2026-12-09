@@ -1,4 +1,4 @@
-import { Outlet } from "@broccoli/web-sdk/router";
+import { Outlet } from "@getbroccoli/web-sdk/router";
 
 import { TimeOffSettings } from "./TimeOffSettings";
 

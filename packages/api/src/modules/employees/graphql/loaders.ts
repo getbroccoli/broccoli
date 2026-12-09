@@ -1,14 +1,14 @@
 import DataLoader from "dataloader";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { GraphqlContext } from "@broccoli/sdk/graphql";
-import type { PermissionProfile, SecurityContext } from "@broccoli/sdk/security";
-import type { Employee } from "@broccoli/sdk/employees";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { GraphqlContext } from "@getbroccoli/sdk/graphql";
+import type { PermissionProfile, SecurityContext } from "@getbroccoli/sdk/security";
+import type { Employee } from "@getbroccoli/sdk/employees";
 import {
   parseRecordType,
   type HistoryLine,
   type RecordTypeRegistry,
   type WriteMode,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 
 import type { CustomFieldReading, CustomFields } from "../../../core/customFields";
 import { perRequest } from "../../../core/graphql";

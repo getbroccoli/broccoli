@@ -8,7 +8,7 @@ import {
   sandboxTest as test,
   SYSTEM,
 } from "#test/support";
-import { ormOf } from "@broccoli/sdk/db";
+import { ormOf } from "@getbroccoli/sdk/db";
 import { createSandboxService } from "../app";
 import { sandboxes, sandboxRepository, sandboxRuns } from "../db";
 import { buildDigest, sandboxDatabaseName } from "../domain";

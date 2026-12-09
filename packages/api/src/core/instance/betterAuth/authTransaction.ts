@@ -1,6 +1,6 @@
 import type { GenericEndpointContext } from "@better-auth/core";
 import { runWithAdapter } from "@better-auth/core/context";
-import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
+import { ormOf, type Transact, type Tx } from "@getbroccoli/sdk/db";
 
 import { authDatabase } from "../../auth";
 

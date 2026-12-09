@@ -1,7 +1,7 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import { parseUuid } from "@broccoli/sdk";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { timeOffPolicyRepository } from "../db";
 import {

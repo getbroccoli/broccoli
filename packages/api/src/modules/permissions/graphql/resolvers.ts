@@ -1,4 +1,4 @@
-import { mutationPayload } from "@broccoli/sdk/graphql";
+import { mutationPayload } from "@getbroccoli/sdk/graphql";
 
 import type { Resolvers, ResolversTypes } from "../../../core/graphql";
 import type { PermissionProfileService } from "../app";

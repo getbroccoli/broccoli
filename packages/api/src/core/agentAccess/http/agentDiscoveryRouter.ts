@@ -1,5 +1,5 @@
 import express from "express";
-import { AGENT_SCOPES } from "@broccoli/sdk/agents";
+import { AGENT_SCOPES } from "@getbroccoli/sdk/agents";
 
 import { type AuthSource, authHandler } from "../../auth";
 import { agentResourceOf, MCP_PATH } from "../domain";

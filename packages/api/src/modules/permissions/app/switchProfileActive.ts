@@ -1,7 +1,7 @@
-import { invalidInput } from "@broccoli/sdk";
-import type { Transact, Tx } from "@broccoli/sdk/db";
-import type { FieldChange } from "@broccoli/sdk/records";
-import type { ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { Transact, Tx } from "@getbroccoli/sdk/db";
+import type { FieldChange } from "@getbroccoli/sdk/records";
+import type { ProfileDefinitions, SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   catalogOperations,

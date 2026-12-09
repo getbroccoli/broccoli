@@ -1,6 +1,6 @@
 import { t } from "@/i18n";
 
-import type { AgentPart } from "@broccoli/web-sdk/agents";
+import type { AgentPart } from "@getbroccoli/web-sdk/agents";
 
 /** "Check your leave, …, see your tasks and approve with a click": what Your agent says the agent does. */
 export function agentAbilities(parts: readonly AgentPart[]): string {

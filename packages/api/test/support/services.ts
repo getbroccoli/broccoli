@@ -1,4 +1,4 @@
-import { PERMISSION_PROFILES, type ProfileDefinitions } from "@broccoli/sdk/security";
+import { PERMISSION_PROFILES, type ProfileDefinitions } from "@getbroccoli/sdk/security";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -6,12 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { onTestFinished } from "vitest";
-import type { Logger } from "@broccoli/sdk";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
-import type { Orm } from "@broccoli/sdk/db";
-import type { JobQueue, JobName, Jobs } from "@broccoli/sdk/jobs";
-import type { SecretBox } from "@broccoli/sdk/module";
-import type { Decisions } from "@broccoli/sdk/ai";
+import type { Logger } from "@getbroccoli/sdk";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { JobQueue, JobName, Jobs } from "@getbroccoli/sdk/jobs";
+import type { SecretBox } from "@getbroccoli/sdk/module";
+import type { Decisions } from "@getbroccoli/sdk/ai";
 
 import type { Mode } from "../../src/core/env";
 import {

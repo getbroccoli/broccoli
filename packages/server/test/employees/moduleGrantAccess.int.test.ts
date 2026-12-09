@@ -1,6 +1,6 @@
-import { actingAs, assembleProfiles } from "@broccoli/api/testing";
-import { queryCounter } from "@broccoli/sdk/testing";
-import { type Grant, PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import { actingAs, assembleProfiles } from "@getbroccoli/api/testing";
+import { queryCounter } from "@getbroccoli/sdk/testing";
+import { type Grant, PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 import {
   EXAMPLE_GRANTS,
   EXAMPLE_SALARY,

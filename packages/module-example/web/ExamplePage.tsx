@@ -1,5 +1,5 @@
 import { gql, type TypedDocumentNode } from "@apollo/client";
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 
 const ASSETS: TypedDocumentNode<{
   records: { edges: { node: { recordType: string; id: string; title: string } }[] };

@@ -2,7 +2,7 @@
 import { useApolloClient } from "@apollo/client/react";
 import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 
 import {
   SetPermissionProfilesDocument,

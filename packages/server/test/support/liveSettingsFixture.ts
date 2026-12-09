@@ -1,4 +1,4 @@
-import { sql, type Orm } from "@broccoli/sdk/db";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 
 import {
   calendarDate,
@@ -7,14 +7,14 @@ import {
   seedWorkingPattern,
   workingPatternRepository,
   type TestSeed,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 import {
   seedTermsPolicy,
   seedTimeOff,
   seedTimeOffAssignment,
   timeOffPolicyRepository,
   timeOffService,
-} from "@broccoli/module-time-off/testing";
+} from "@getbroccoli/module-time-off/testing";
 
 import { ADMIN } from "./securityContexts";
 

@@ -1,11 +1,11 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Orm, Tx } from "@broccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 import {
   type Assignment,
   earliestChangeDate,
   type PatternVersion,
   type PatternWeek,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import { locationRepository, termsRepository, workingPatternRepository } from "../../db";
 import { deleteBlockerOf, type Location, type Terms, type TermsDeleteBlocker } from "../../domain";

@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
-import type { EmploymentTermsPart, TermsTabEdit } from "@broccoli/web-sdk/terms";
-import { Button, Skeleton } from "@broccoli/web-sdk/ui";
+import type { EmploymentTermsPart, TermsTabEdit } from "@getbroccoli/web-sdk/terms";
+import { Button, Skeleton } from "@getbroccoli/web-sdk/ui";
 
 import { EmploymentTermsTabDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

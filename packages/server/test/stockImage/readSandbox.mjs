@@ -19,7 +19,7 @@ import {
   selfHostedSlots,
   selfHostedSandboxDatabases,
   transactor,
-} from "@broccoli/api";
+} from "@getbroccoli/api";
 
 const args = process.argv.slice(2);
 const asAnotherAgent = args.includes("--as-another-agent");

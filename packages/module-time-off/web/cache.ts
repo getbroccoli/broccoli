@@ -1,5 +1,5 @@
-import { type ApolloCache, evictRecord } from "@broccoli/web-sdk/data";
-import { forgetHistory } from "@broccoli/web-sdk/people";
+import { type ApolloCache, evictRecord } from "@getbroccoli/web-sdk/data";
+import { forgetHistory } from "@getbroccoli/web-sdk/people";
 
 import { TimeOffSettingsDocument } from "./__generated__/graphql";
 

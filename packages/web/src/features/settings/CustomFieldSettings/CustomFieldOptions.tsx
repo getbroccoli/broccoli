@@ -1,5 +1,5 @@
 import { CaretDown, CaretUp, Plus, X } from "@phosphor-icons/react";
-import { Button, Input } from "@broccoli/web-sdk/ui";
+import { Button, Input } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

@@ -1,8 +1,8 @@
 import { type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { type KeysetOrder, keysetOrder, keysetText, nullsLast } from "@broccoli/sdk/db";
-import type { RecordScope } from "@broccoli/sdk/security";
+import { type KeysetOrder, keysetOrder, keysetText, nullsLast } from "@getbroccoli/sdk/db";
+import type { RecordScope } from "@getbroccoli/sdk/security";
 
 import type { CustomField } from "../../../core/customFields";
 import type { EmployeeOrder, EmployeeOrderField } from "../domain";

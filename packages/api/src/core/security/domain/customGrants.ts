@@ -1,6 +1,6 @@
-import { invalidInput } from "@broccoli/sdk";
-import type { FieldError } from "@broccoli/sdk";
-import type { Grant, RecordAction, Scope } from "@broccoli/sdk/security";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { FieldError } from "@getbroccoli/sdk";
+import type { Grant, RecordAction, Scope } from "@getbroccoli/sdk/security";
 
 /**
  * What the editor may grant on one object: the actions it supports, its ordinary editable

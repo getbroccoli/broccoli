@@ -1,4 +1,4 @@
-import { seedItem } from "@broccoli/module-example/testing";
+import { seedItem } from "@getbroccoli/module-example/testing";
 
 import { type Browser, expect, exampleItems, exampleTest as test } from "#test/support";
 

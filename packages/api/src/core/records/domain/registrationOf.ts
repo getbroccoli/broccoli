@@ -4,8 +4,8 @@ import type {
   RecordType,
   RecordTypeRegistration,
   RecordTypeRegistry,
-} from "@broccoli/sdk/records";
-import type { PermissionObject } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/records";
+import type { PermissionObject } from "@getbroccoli/sdk/security";
 
 /** The type's registration, read as an own property, so a client's id such as `constructor` names none. */
 export function registrationOf(

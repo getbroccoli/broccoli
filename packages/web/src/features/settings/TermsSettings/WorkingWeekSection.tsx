@@ -9,8 +9,8 @@ import {
   plannedWeekLine,
   splitVersions,
   weekSummary,
-} from "@broccoli/web-sdk/terms";
-import { Button, cn } from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/terms";
+import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import type { EmploymentTermsStackQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { assert } from "vitest";
-import { ormOf } from "@broccoli/sdk/db";
+import { ormOf } from "@getbroccoli/sdk/db";
 
 import {
   recordChangedEvents,

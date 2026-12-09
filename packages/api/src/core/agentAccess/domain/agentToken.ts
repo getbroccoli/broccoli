@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { type FieldError, invalidInput } from "@broccoli/sdk";
-import { AGENT_SCOPES } from "@broccoli/sdk/agents";
+import { type FieldError, invalidInput } from "@getbroccoli/sdk";
+import { AGENT_SCOPES } from "@getbroccoli/sdk/agents";
 
 /** Marks a bearer as an agent token, so a check routes it without asking the OAuth provider. */
 export const AGENT_TOKEN_PREFIX = "broccoli_agent_";

@@ -1,7 +1,7 @@
 import { useLazyQuery, useQuery } from "@apollo/client/react";
 import { useRef, useState } from "react";
-import { useCache } from "@broccoli/web-sdk/data";
-import { Button } from "@broccoli/web-sdk/ui";
+import { useCache } from "@getbroccoli/web-sdk/data";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import {
   SandboxApprovalsDocument,

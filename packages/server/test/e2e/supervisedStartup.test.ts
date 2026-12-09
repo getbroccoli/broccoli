@@ -1,7 +1,11 @@
 import { once } from "node:events";
 import { connect } from "node:net";
-import { configuredCandidateAdmission, modulePackageCatalog, selfHostedSlots } from "@broccoli/api";
-import { sql, type Orm } from "@broccoli/sdk/db";
+import {
+  configuredCandidateAdmission,
+  modulePackageCatalog,
+  selfHostedSlots,
+} from "@getbroccoli/api";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 import pg from "pg";
 import { expect, vi } from "vitest";
 

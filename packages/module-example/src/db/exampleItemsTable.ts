@@ -1,4 +1,4 @@
-import { check, date, index, integer, pgTable, sql, text, uuid } from "@broccoli/sdk/db";
+import { check, date, index, integer, pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
 
 import { exampleAssets } from "./exampleAssetsTable";
 

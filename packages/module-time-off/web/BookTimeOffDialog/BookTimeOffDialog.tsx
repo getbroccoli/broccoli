@@ -1,9 +1,16 @@
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import { CaretDown } from "@phosphor-icons/react";
 import { useState } from "react";
-import { dateRange } from "@broccoli/web-sdk/format";
-import { companyToday } from "@broccoli/web-sdk/terms";
-import { Button, cn, Dialog, DialogContent, DialogFooter, DialogTitle } from "@broccoli/web-sdk/ui";
+import { dateRange } from "@getbroccoli/web-sdk/format";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
+import {
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+} from "@getbroccoli/web-sdk/ui";
 
 import { BookingPeopleDocument } from "../__generated__/graphql";
 import { modeOf } from "../timeOffRequestText";

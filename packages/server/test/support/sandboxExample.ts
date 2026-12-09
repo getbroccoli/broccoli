@@ -4,9 +4,9 @@ import {
   configuredCandidateAdmission,
   createFileStorageService,
   createSandboxService,
-} from "@broccoli/api";
-import { modulePackages, type SandboxLive } from "@broccoli/api/testing";
-import { buildExamplePackage, buildExampleVersion } from "@broccoli/module-example/testing";
+} from "@getbroccoli/api";
+import { modulePackages, type SandboxLive } from "@getbroccoli/api/testing";
+import { buildExamplePackage, buildExampleVersion } from "@getbroccoli/module-example/testing";
 
 type ExampleVersion = "0.1.0" | "0.1.1";
 const archives = new Map<ExampleVersion, { bytes: Buffer<ArrayBuffer>; digest: string }>();

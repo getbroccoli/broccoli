@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "@broccoli/sdk/db";
-import { createLiveSettingsExporter, prepareSandbox } from "@broccoli/api";
-import { timeOffSandboxSeed } from "@broccoli/module-time-off";
+import { eq, sql } from "@getbroccoli/sdk/db";
+import { createLiveSettingsExporter, prepareSandbox } from "@getbroccoli/api";
+import { timeOffSandboxSeed } from "@getbroccoli/module-time-off";
 import {
   createLogger,
   createProcessPrepareLauncher,

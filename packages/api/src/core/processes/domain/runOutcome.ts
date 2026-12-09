@@ -1,4 +1,4 @@
-import type { TaskResult } from "@broccoli/sdk/tasks";
+import type { TaskResult } from "@getbroccoli/sdk/tasks";
 import type { OutcomeRule } from "./processDefinition";
 import type { ProcessRunFields, RunStep } from "./processRun";
 

@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn } from "@broccoli/web-sdk/ui";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { FieldValue } from "./FieldValue";
 

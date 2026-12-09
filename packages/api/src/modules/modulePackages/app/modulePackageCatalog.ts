@@ -1,4 +1,4 @@
-import { ApplicationError } from "@broccoli/sdk";
+import { ApplicationError } from "@getbroccoli/sdk";
 
 import type { CatalogPackage, ModulePackageCatalog } from "../../../core/sandboxes";
 import { createFileStorageService } from "../../../core/files";

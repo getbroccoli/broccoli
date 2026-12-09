@@ -1,4 +1,4 @@
-import type { Transact } from "@broccoli/sdk/db";
+import type { Transact } from "@getbroccoli/sdk/db";
 
 import {
   expect,

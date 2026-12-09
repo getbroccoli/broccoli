@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { getConstructionPlans, PgBoss, type TestClock } from "pg-boss";
 import { vi } from "vitest";
-import { sql, type Orm } from "@broccoli/sdk/db";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 
 import { buildDigest } from "../../src/core/sandboxes";
 import { EXAMPLE_JOB } from "./exampleJob";

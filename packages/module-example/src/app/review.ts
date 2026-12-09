@@ -3,7 +3,7 @@ import type {
   EventProcessDeclaration,
   PageDeclaration,
   TriggeringEventRegistration,
-} from "@broccoli/sdk/processes";
+} from "@getbroccoli/sdk/processes";
 
 /** Connects an item update to the record it changed. */
 export const itemUpdated: TriggeringEventRegistration = {

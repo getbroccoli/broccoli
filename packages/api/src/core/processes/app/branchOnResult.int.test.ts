@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type Orm, ormOf } from "@broccoli/sdk/db";
+import { type Orm, ormOf } from "@getbroccoli/sdk/db";
 
 import {
   ADMIN,

@@ -1,6 +1,6 @@
 import { and, desc, eq, lt, not, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
-import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 import type {
   AuthorKind,
   CauseKind,
@@ -9,9 +9,9 @@ import type {
   HistoryLine,
   RecordOperation,
   RecordType,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 
-import type { KeysetRow } from "@broccoli/sdk/db";
+import type { KeysetRow } from "@getbroccoli/sdk/db";
 import { recordHistory } from "./recordHistoryTable";
 
 /** Record history stored in Postgres; lines are only ever appended or purged by record type. */

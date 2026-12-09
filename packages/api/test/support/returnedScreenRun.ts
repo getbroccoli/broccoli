@@ -1,7 +1,7 @@
 import { assert } from "vitest";
-import type { ManualProcessDeclaration } from "@broccoli/sdk/processes";
-import type { Orm } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { ManualProcessDeclaration } from "@getbroccoli/sdk/processes";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import { employeeDirectory } from "../../src/modules/employees";
 import { board, dispatch, resultPage } from "./manualProcessFixtures";
 import { screenRunProcess, createStep } from "./screenRunActions";

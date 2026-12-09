@@ -1,5 +1,5 @@
 import { eq, lt } from "drizzle-orm";
-import { isUniqueViolation, type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
+import { isUniqueViolation, type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
 
 import { managedTicket } from "./managedTicketTable";
 

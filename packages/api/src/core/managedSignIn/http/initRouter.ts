@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import type { Logger } from "@broccoli/sdk";
-import type { Transact } from "@broccoli/sdk/db";
-import type { SecretBox } from "@broccoli/sdk/module";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { SecretBox } from "@getbroccoli/sdk/module";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { createManagedInstanceService, AssignmentConflictError } from "../../instance";
 import type { Readiness } from "../../readiness";

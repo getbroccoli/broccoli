@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { beforeAll } from "vitest";
-import { SDK_VERSION } from "@broccoli/sdk/module";
-import { fileStorage } from "@broccoli/api/testing";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
+import { fileStorage } from "@getbroccoli/api/testing";
 import {
   archiveWithManifest,
   digestOf,

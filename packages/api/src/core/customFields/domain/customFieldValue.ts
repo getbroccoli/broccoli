@@ -1,6 +1,6 @@
-import { parseUuid } from "@broccoli/sdk";
-import type { CustomFieldValue } from "@broccoli/sdk/customFields";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { CustomFieldValue } from "@getbroccoli/sdk/customFields";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 import type { CustomField } from "./customField";
 

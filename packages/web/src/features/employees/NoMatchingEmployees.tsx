@@ -1,5 +1,5 @@
 import { MagnifyingGlass } from "@phosphor-icons/react";
-import { Button, TableState } from "@broccoli/web-sdk/ui";
+import { Button, TableState } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

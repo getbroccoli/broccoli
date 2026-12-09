@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import pg from "pg";
 import { onTestFinished } from "vitest";
-import { sql, type Orm } from "@broccoli/sdk/db";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 
 export { PG_RESTORE } from "../../src/core/sandboxes/adapters";
 

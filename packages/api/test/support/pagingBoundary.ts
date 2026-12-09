@@ -1,5 +1,5 @@
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { Connection, PageArgs } from "@broccoli/sdk/db";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { Connection, PageArgs } from "@getbroccoli/sdk/db";
 
 import { createRecordHistoryReaderService } from "../../src/core/records";
 import { termsRecordType } from "../../src/modules/employees";

@@ -3,9 +3,9 @@ import { APIError } from "@better-auth/core/error";
 import type { BetterAuthPlugin } from "better-auth";
 import { sessionMiddleware } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { createSetupDemoService, createInstanceService, type DemoReset } from "../app";
 import { SETUP_SESSION_DAYS } from "../domain";

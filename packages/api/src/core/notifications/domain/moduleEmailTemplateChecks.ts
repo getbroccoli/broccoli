@@ -1,5 +1,5 @@
-import type { NotificationEmailTemplate } from "@broccoli/sdk/notifications";
-import type { ProcessDeclaration } from "@broccoli/sdk/processes";
+import type { NotificationEmailTemplate } from "@getbroccoli/sdk/notifications";
+import type { ProcessDeclaration } from "@getbroccoli/sdk/processes";
 
 import { isNamespacedBy } from "../../../utils";
 

@@ -1,5 +1,5 @@
 import { PaperPlaneTilt } from "@phosphor-icons/react";
-import { Button, cn } from "@broccoli/web-sdk/ui";
+import { Button, cn } from "@getbroccoli/web-sdk/ui";
 
 import type { SignInStatusFragment } from "@/__generated__/graphql";
 

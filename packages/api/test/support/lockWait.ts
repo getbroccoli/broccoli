@@ -1,4 +1,4 @@
-import { ormOf, sql, type Orm, type Tx, type Transact } from "@broccoli/sdk/db";
+import { ormOf, sql, type Orm, type Tx, type Transact } from "@getbroccoli/sdk/db";
 import { expectBlockedBy } from "./expectBlockedBy";
 
 /** Holds the first transaction at the chosen lock until Postgres sees the second waiting on it. */

@@ -1,4 +1,4 @@
-import { DecisionsError } from "@broccoli/sdk/ai";
+import { DecisionsError } from "@getbroccoli/sdk/ai";
 import { urlUnder } from "../../utils";
 
 import { refusal } from "./decisions";

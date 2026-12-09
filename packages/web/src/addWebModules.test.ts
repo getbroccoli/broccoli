@@ -1,4 +1,4 @@
-import { defineWebModule, WEB_SDK_VERSION } from "@broccoli/web-sdk/module";
+import { defineWebModule, WEB_SDK_VERSION } from "@getbroccoli/web-sdk/module";
 import { expect, it } from "vitest";
 
 import { agentParts } from "@/features/mcpAgents";

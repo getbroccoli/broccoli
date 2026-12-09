@@ -1,12 +1,12 @@
-import { invalidInput } from "@broccoli/sdk";
-import type { Transact } from "@broccoli/sdk/db";
-import type { FieldChange, RecordTypeRegistry } from "@broccoli/sdk/records";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
+import type { FieldChange, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 import type {
   Operation,
   ProfileDefinition,
   ProfileDefinitions,
   SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import {
   builtInChanges,

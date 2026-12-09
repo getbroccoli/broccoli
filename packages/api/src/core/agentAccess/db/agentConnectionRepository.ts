@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import { and, desc, eq, inArray, isNotNull, lt, ne, type SQL } from "drizzle-orm";
-import { type Orm, ormOf, type Tx } from "@broccoli/sdk/db";
-import { AGENT_WRITE_SCOPE } from "@broccoli/sdk/security";
+import { type Orm, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import { AGENT_WRITE_SCOPE } from "@getbroccoli/sdk/security";
 
 import {
   oauthAccessToken,

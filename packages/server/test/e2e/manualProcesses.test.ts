@@ -1,5 +1,5 @@
-import { seedItem, seedAsset } from "@broccoli/module-example/testing";
-import { addDays, todayInLondon } from "@broccoli/sdk/dates";
+import { seedItem, seedAsset } from "@getbroccoli/module-example/testing";
+import { addDays, todayInLondon } from "@getbroccoli/sdk/dates";
 
 import {
   calendarDate,

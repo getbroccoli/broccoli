@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
-import type { ActionStepDeclaration, PageStepDeclaration } from "@broccoli/sdk/processes";
+import type { ActionStepDeclaration, PageStepDeclaration } from "@getbroccoli/sdk/processes";
 
 import { actionProblem, resolvedParam, selectedRecordTypeOf } from "./actionParams";
 import type { CheckedPageStep } from "./pageSteps";

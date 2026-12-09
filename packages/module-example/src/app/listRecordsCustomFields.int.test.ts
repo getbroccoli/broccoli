@@ -1,11 +1,11 @@
-import type { CustomFieldValues } from "@broccoli/sdk/customFields";
-import { jsonb, type Orm, pgTable, sql, text, uuid } from "@broccoli/sdk/db";
+import type { CustomFieldValues } from "@getbroccoli/sdk/customFields";
+import { jsonb, type Orm, pgTable, sql, text, uuid } from "@getbroccoli/sdk/db";
 import {
   listRecords,
   type FieldDescription,
   type RecordListArgs,
   type RecordListSource,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 
 import { expect, SYSTEM, test } from "#test/support";
 

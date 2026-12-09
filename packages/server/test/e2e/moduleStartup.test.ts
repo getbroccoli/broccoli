@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { expect, inject, it, onTestFinished } from "vitest";
-import type { OptionalModule, OptionalModuleDependencies } from "@broccoli/api";
-import { timeOffModule } from "@broccoli/module-time-off";
-import { defineModule, SDK_VERSION } from "@broccoli/sdk/module";
+import type { OptionalModule, OptionalModuleDependencies } from "@getbroccoli/api";
+import { timeOffModule } from "@getbroccoli/module-time-off";
+import { defineModule, SDK_VERSION } from "@getbroccoli/sdk/module";
 
 import {
   connectDatabase,

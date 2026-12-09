@@ -1,7 +1,7 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import type { AssignmentOwner, PatternWeek } from "@broccoli/sdk/employees";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { AssignmentOwner, PatternWeek } from "@getbroccoli/sdk/employees";
 
 import { createRecordHistoryService } from "../../../../core/records";
 

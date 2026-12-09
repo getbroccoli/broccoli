@@ -1,5 +1,5 @@
-import { parseCalendarDate } from "@broccoli/sdk/dates";
-import type { Employee } from "@broccoli/sdk/employees";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
+import type { Employee } from "@getbroccoli/sdk/employees";
 
 import {
   ADMIN,

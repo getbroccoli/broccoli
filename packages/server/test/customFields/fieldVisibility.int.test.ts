@@ -4,9 +4,9 @@ import {
   employeeRecordType,
   employeeServices,
   recordsHandle,
-} from "@broccoli/api/testing";
-import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
-import type { Orm } from "@broccoli/sdk/db";
+} from "@getbroccoli/api/testing";
+import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { ADMIN, EXAMPLE_FIELDS, expect, loadedExampleFields, signedIn, test } from "#test/support";
 

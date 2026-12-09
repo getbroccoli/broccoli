@@ -3,7 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { sql } from "drizzle-orm";
-import { MigrationFailed } from "@broccoli/api";
+import { MigrationFailed } from "@getbroccoli/api";
 import {
   expect,
   startTestBroccoliServer,

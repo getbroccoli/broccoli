@@ -1,7 +1,7 @@
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import type { Tx } from "@broccoli/sdk/db";
-import type { Records } from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { Records } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { rulesOfVersion, type TimeOffType } from "../domain";
 import { NOT_OFFERED, type OwnRules } from "./ownRulesStore";

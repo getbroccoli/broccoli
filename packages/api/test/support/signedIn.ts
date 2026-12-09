@@ -7,8 +7,8 @@ import {
   type PermissionProfile,
   type ProfileDefinitions,
   type SecurityContext,
-} from "@broccoli/sdk/security";
-import type { Orm } from "@broccoli/sdk/db";
+} from "@getbroccoli/sdk/security";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { employeeDirectory } from "../../src/modules/employees";
 

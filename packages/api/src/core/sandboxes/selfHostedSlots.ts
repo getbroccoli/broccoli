@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { EventHandlers } from "@broccoli/sdk/events";
-import type { JobHandlers } from "@broccoli/sdk/jobs";
-import type { Orm } from "@broccoli/sdk/db";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import type { EventHandlers } from "@getbroccoli/sdk/events";
+import type { JobHandlers } from "@getbroccoli/sdk/jobs";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 import type { Router } from "express";
 import {
   createProcessPrepareLauncher,

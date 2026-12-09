@@ -1,7 +1,7 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
-import type { Employee } from "@broccoli/sdk/employees";
-import type { WriteMode } from "@broccoli/sdk/records";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { Employee } from "@getbroccoli/sdk/employees";
+import type { WriteMode } from "@getbroccoli/sdk/records";
 import {
   type EmployeeDirectory,
   type Grant,
@@ -14,7 +14,7 @@ import {
   type RecordAction,
   type Scope,
   type SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import { createOwnerService, type ActingAsService } from "../../../core/instance";
 import { createWriteModeService } from "../../../core/records";

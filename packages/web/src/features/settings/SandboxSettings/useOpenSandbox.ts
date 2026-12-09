@@ -1,4 +1,4 @@
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useState } from "react";
 
 import { OpenSandboxDocument } from "@/__generated__/graphql";

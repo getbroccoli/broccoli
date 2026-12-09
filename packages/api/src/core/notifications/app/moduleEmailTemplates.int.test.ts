@@ -1,8 +1,8 @@
 import { vi } from "vitest";
-import type { Orm } from "@broccoli/sdk/db";
-import type { NotificationEmailTemplate } from "@broccoli/sdk/notifications";
-import type { RecordTypeRegistration } from "@broccoli/sdk/records";
-import { PERMISSION_PROFILES } from "@broccoli/sdk/security";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { NotificationEmailTemplate } from "@getbroccoli/sdk/notifications";
+import type { RecordTypeRegistration } from "@getbroccoli/sdk/records";
+import { PERMISSION_PROFILES } from "@getbroccoli/sdk/security";
 
 import {
   calendarDate,

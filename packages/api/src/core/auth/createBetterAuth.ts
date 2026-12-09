@@ -1,7 +1,7 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, OrmTransaction } from "@broccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, OrmTransaction } from "@getbroccoli/sdk/db";
 
 import * as schema from "./schema";
 

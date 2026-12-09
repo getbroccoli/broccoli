@@ -2,8 +2,8 @@ import { useQuery } from "@apollo/client/react";
 import { Plant } from "@phosphor-icons/react";
 import { useRouteContext } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
-import type { SetupWidth } from "@broccoli/web-sdk/setup";
-import { cn } from "@broccoli/web-sdk/ui";
+import type { SetupWidth } from "@getbroccoli/web-sdk/setup";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import { SetupWorkspaceDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

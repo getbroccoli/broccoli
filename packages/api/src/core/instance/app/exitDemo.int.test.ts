@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import { ormOf, type Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ormOf, type Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import {
   createEmployeeSetupService,

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { ApplicationError, type Logger } from "@broccoli/sdk";
-import { isUniqueViolation, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import { isUniqueViolation, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createRecordHistoryService, type RecordTypeChanges } from "../../records";
 import { type ModuleBuild, moduleBuildsRepository, ONE_RELEASE_IN_PROGRESS } from "../db";

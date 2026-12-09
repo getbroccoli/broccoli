@@ -1,5 +1,5 @@
-import { queryCounter } from "@broccoli/sdk/testing";
-import { actingAs } from "@broccoli/api/testing";
+import { queryCounter } from "@getbroccoli/sdk/testing";
+import { actingAs } from "@getbroccoli/api/testing";
 import {
   ADMIN,
   adminWith,

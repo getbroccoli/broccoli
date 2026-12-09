@@ -1,4 +1,4 @@
-import type { Json, JsonObject } from "@broccoli/sdk/ai";
+import type { Json, JsonObject } from "@getbroccoli/sdk/ai";
 import de from "./words/de.json" with { type: "json" };
 import en from "./words/en.json" with { type: "json" };
 import es from "./words/es.json" with { type: "json" };

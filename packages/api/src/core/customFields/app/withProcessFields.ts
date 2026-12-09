@@ -1,10 +1,10 @@
-import type { Employees } from "@broccoli/sdk/employees";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
   RecordCustomFields,
   RecordProcessCapabilities,
   RecordType,
   RecordTypeRegistry,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 
 import type { CustomField } from "../domain";
 

@@ -7,7 +7,7 @@ import {
   SheetContent,
   SheetTitle,
   Skeleton,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { EmploymentTermsStackDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

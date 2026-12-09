@@ -1,4 +1,4 @@
-import { formatCalendarDate } from "@broccoli/web-sdk/format";
+import { formatCalendarDate } from "@getbroccoli/web-sdk/format";
 
 import type { ModuleProfile } from "@/features/invites";
 import type { RecordDescription } from "@/features/records";

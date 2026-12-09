@@ -1,12 +1,12 @@
-import { invalidInput } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
-import { type Employee, employeeNotFound } from "@broccoli/sdk/employees";
-import type { HistoryLine } from "@broccoli/sdk/records";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
+import { type Employee, employeeNotFound } from "@getbroccoli/sdk/employees";
+import type { HistoryLine } from "@getbroccoli/sdk/records";
 import {
   type PermissionProfile,
   type ProfileDefinitions,
   type SecurityContext,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 import { createOwnerService } from "../../../core/instance";
 import { createRecordHistoryService } from "../../../core/records";

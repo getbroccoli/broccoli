@@ -3,7 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/hanken-grotesk";
 
-@import "@broccoli/web-sdk/styles.css";
+@import "@getbroccoli/web-sdk/styles.css";
 
 /* Modules' screens live outside this package, so Tailwind scans them for their classes. */
 @source "../../module-time-off/web";

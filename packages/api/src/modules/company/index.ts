@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { readSdl } from "@broccoli/sdk/graphql";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { readSdl } from "@getbroccoli/sdk/graphql";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { createCompanyService, type CompanyService } from "./app";
 import { createBrandLookup } from "../../integrations/brandLookup";

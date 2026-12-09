@@ -1,4 +1,4 @@
-import type { AgentPart } from "@broccoli/web-sdk/agents";
+import type { AgentPart } from "@getbroccoli/web-sdk/agents";
 
 import { extensionPoint } from "@/lib/modules";
 

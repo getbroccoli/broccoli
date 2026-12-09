@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
-import type { ProcessActionRegistration } from "@broccoli/sdk/processes";
-import type { HistoryCause, RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { ProcessActionRegistration } from "@getbroccoli/sdk/processes";
+import type { HistoryCause, RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { registrationOf, takesWritableCustomFields } from "../domain";
 import type { SetFieldsParams } from "./registrations";

@@ -1,8 +1,8 @@
-import { ApplicationError } from "@broccoli/sdk";
-import { addDays, type CalendarDate } from "@broccoli/sdk/dates";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import type { Employees } from "@broccoli/sdk/employees";
-import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
+import { ApplicationError } from "@getbroccoli/sdk";
+import { addDays, type CalendarDate } from "@getbroccoli/sdk/dates";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
 
 import {
   type IsWorkingDay,

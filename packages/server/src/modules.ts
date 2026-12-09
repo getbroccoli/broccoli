@@ -1,5 +1,5 @@
-import type { OptionalModule } from "@broccoli/api";
-import { timeOffMigrations, timeOffModule, timeOffSandboxSeed } from "@broccoli/module-time-off";
+import type { OptionalModule } from "@getbroccoli/api";
+import { timeOffMigrations, timeOffModule, timeOffSandboxSeed } from "@getbroccoli/module-time-off";
 
 import type { EnabledModules } from "./enabledModules";
 

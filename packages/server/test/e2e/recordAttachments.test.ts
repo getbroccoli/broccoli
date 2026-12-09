@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { seedItem } from "@broccoli/module-example/testing";
-import { todayInLondon } from "@broccoli/sdk/dates";
+import { seedItem } from "@getbroccoli/module-example/testing";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
 import {
   type Browser,
   type TestEnv,

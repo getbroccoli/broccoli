@@ -1,5 +1,5 @@
-import { sql } from "@broccoli/sdk/db";
-import { check, pgTable, text, unique, uniqueIndex, uuid } from "@broccoli/sdk/db";
+import { sql } from "@getbroccoli/sdk/db";
+import { check, pgTable, text, unique, uniqueIndex, uuid } from "@getbroccoli/sdk/db";
 
 import { timeOffTypes } from "./timeOffTypesTable";
 

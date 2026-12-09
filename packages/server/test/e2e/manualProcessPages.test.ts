@@ -1,5 +1,5 @@
-import { todayInLondon } from "@broccoli/sdk/dates";
-import { seedItem } from "@broccoli/module-example/testing";
+import { todayInLondon } from "@getbroccoli/sdk/dates";
+import { seedItem } from "@getbroccoli/module-example/testing";
 import {
   closeScreenRun,
   counts,

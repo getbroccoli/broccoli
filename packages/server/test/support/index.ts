@@ -127,7 +127,7 @@ export {
   workingPatternRepository,
   workingPatternService,
   seedEmploymentEnd,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 export {
   demoFillService,
   demoService,
@@ -151,7 +151,7 @@ export {
   timeOffService,
   transactWithTimeOffEvents,
   recordCloneService,
-} from "@broccoli/module-time-off/testing";
+} from "@getbroccoli/module-time-off/testing";
 export { seedCurrentAnnualLeaveCard } from "./seedCurrentAnnualLeaveCard";
 export { seedBookedTermsDay, seedNoTermsMove } from "./seedNoTermsMove";
 export {

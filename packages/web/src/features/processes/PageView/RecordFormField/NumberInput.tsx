@@ -1,4 +1,4 @@
-import { Input, Label } from "@broccoli/web-sdk/ui";
+import { Input, Label } from "@getbroccoli/web-sdk/ui";
 import { useState } from "react";
 
 import type { ListField } from "../listField";

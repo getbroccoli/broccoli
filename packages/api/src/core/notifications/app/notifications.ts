@@ -1,14 +1,14 @@
 import { z } from "zod";
-import { ApplicationError, type Logger } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
-import type { JobHandlers, JobQueue, Jobs } from "@broccoli/sdk/jobs";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { JobHandlers, JobQueue, Jobs } from "@getbroccoli/sdk/jobs";
 import type {
   NotificationEmailContext,
   Notifications,
   NotifyOutcome,
-} from "@broccoli/sdk/notifications";
-import type { ProcessActionRun } from "@broccoli/sdk/processes";
-import type { RecordProcessCapabilities, RecordTypeRegistry } from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/notifications";
+import type { ProcessActionRun } from "@getbroccoli/sdk/processes";
+import type { RecordProcessCapabilities, RecordTypeRegistry } from "@getbroccoli/sdk/records";
 
 import type { InstanceMailer } from "../../instance";
 import type { ProcessActionRegistration, ProcessActionRegistrations } from "../../processes";

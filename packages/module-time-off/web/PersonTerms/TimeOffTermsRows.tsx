@@ -1,10 +1,10 @@
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import {
   changeLineOn,
   type EmploymentTermsRowsProps,
   ruleSourceLabel,
-} from "@broccoli/web-sdk/terms";
-import { Button } from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/terms";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import { PersonTermsTimeOffDocument } from "../__generated__/graphql";
 

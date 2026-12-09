@@ -1,4 +1,4 @@
-import webSdk from "@broccoli/web-sdk/package.json" with { type: "json" };
+import webSdk from "@getbroccoli/web-sdk/package.json" with { type: "json" };
 import { expect, it } from "vitest";
 
 import { importMapOf, sharedModuleId, sharedSpecifiers } from "./sharedLibraries";
@@ -13,7 +13,7 @@ it("shares React, Apollo, TanStack Router and every browser web SDK export", () 
     "@apollo/client",
     "@apollo/client/react",
     "@tanstack/react-router",
-    ...browserExports.map((path) => "@broccoli/web-sdk" + path.slice(1)),
+    ...browserExports.map((path) => "@getbroccoli/web-sdk" + path.slice(1)),
   ]);
 });
 

@@ -1,7 +1,7 @@
-import { and, countDistinct, eq, gte, ne, sql } from "@broccoli/sdk/db";
-import type { CalendarDate } from "@broccoli/sdk/dates";
-import { anyOf, ormOf, type Tx } from "@broccoli/sdk/db";
-import type { HistoryAuthor } from "@broccoli/sdk/records";
+import { and, countDistinct, eq, gte, ne, sql } from "@getbroccoli/sdk/db";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
+import { anyOf, ormOf, type Tx } from "@getbroccoli/sdk/db";
+import type { HistoryAuthor } from "@getbroccoli/sdk/records";
 
 import type { LedgerLineKind, LedgerSum, NewLedgerLine, StoredLedgerLine } from "../domain";
 import { allowanceLedgerLines } from "./allowanceLedgerLinesTable";

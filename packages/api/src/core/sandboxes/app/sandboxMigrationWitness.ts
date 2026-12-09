@@ -1,5 +1,5 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Transact } from "@broccoli/sdk/db";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Transact } from "@getbroccoli/sdk/db";
 
 import { sandboxRepository, type StoredSandbox, type StoredSandboxRun } from "../db";
 import {

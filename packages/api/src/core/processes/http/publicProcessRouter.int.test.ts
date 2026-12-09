@@ -1,6 +1,6 @@
 import express from "express";
 import { onTestFinished } from "vitest";
-import { sql, type Orm } from "@broccoli/sdk/db";
+import { sql, type Orm } from "@getbroccoli/sdk/db";
 
 import {
   expect,

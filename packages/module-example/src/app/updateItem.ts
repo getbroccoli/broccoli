@@ -1,9 +1,9 @@
 import { z } from "zod";
-import type { Tx } from "@broccoli/sdk/db";
-import type { Employees } from "@broccoli/sdk/employees";
-import type { PageActionRegistration } from "@broccoli/sdk/module";
-import type { Records } from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
+import type { PageActionRegistration } from "@getbroccoli/sdk/module";
+import type { Records } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { assetRepository, ITEM_STATUSES, type Item, itemRepository } from "../db";
 import {

@@ -1,5 +1,5 @@
-import { companyToday, ReturnDateField, StartChoice } from "@broccoli/web-sdk/terms";
-import { FieldError } from "@broccoli/web-sdk/ui";
+import { companyToday, ReturnDateField, StartChoice } from "@getbroccoli/web-sdk/terms";
+import { FieldError } from "@getbroccoli/web-sdk/ui";
 
 import { WeekEditor } from "@/features/termsDisplay";
 import { t } from "@/i18n";

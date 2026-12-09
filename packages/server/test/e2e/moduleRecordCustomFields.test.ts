@@ -1,5 +1,5 @@
-import type { Browser } from "@broccoli/api/testing";
-import { seedAsset } from "@broccoli/module-example/testing";
+import type { Browser } from "@getbroccoli/api/testing";
+import { seedAsset } from "@getbroccoli/module-example/testing";
 
 import { databaseFor, expect, exampleTest as test, signInEmployee } from "#test/support";
 

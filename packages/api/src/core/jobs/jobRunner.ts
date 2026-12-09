@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { type Db, fromDrizzle, PgBoss } from "pg-boss";
-import type { Logger } from "@broccoli/sdk";
-import { ormOf } from "@broccoli/sdk/db";
-import type { JobHandler, JobHandlers, JobName, JobQueue, Jobs } from "@broccoli/sdk/jobs";
+import type { Logger } from "@getbroccoli/sdk";
+import { ormOf } from "@getbroccoli/sdk/db";
+import type { JobHandler, JobHandlers, JobName, JobQueue, Jobs } from "@getbroccoli/sdk/jobs";
 
 /** Runs the modules' jobs in this process; their queue lives in Postgres. */
 export interface JobRunner {

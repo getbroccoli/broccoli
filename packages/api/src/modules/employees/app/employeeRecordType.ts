@@ -1,6 +1,6 @@
-import { parseUuid } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
-import type { FieldDescription, RecordTypeRegistration } from "@broccoli/sdk/records";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { FieldDescription, RecordTypeRegistration } from "@getbroccoli/sdk/records";
 
 import {
   employeeFieldValuesRepository,

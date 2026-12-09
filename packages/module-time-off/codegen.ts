@@ -6,14 +6,14 @@ const config: CodegenConfig = {
   generates: {
     // Time off's resolver types, on the schema it extends: the API's own, without optional modules.
     "src/graphql/resolvers.gen.ts": {
-      schema: ["node_modules/@broccoli/api/schema.gen.graphql", "src/**/*.graphql"],
+      schema: ["node_modules/@getbroccoli/api/schema.gen.graphql", "src/**/*.graphql"],
       plugins: ["typescript", "typescript-resolvers"],
       config: {
         useTypeImports: true,
         strictScalars: true,
         enumsAsTypes: true,
         scalars: { Date: "string", DateTime: "Date", JSON: "unknown" },
-        contextType: "@broccoli/sdk/graphql#GraphqlContext",
+        contextType: "@getbroccoli/sdk/graphql#GraphqlContext",
         mappers: codegenMappers,
       },
     },

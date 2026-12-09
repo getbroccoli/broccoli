@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
 
 import type { ManagerCell_ManagerFragment } from "@/__generated__/graphql";
 import { t } from "@/i18n";

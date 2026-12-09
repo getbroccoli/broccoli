@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 import { sandboxes, sandboxRuns } from "../../src/core/sandboxes";
 import pg from "pg";
 

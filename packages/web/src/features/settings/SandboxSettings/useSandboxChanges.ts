@@ -1,4 +1,4 @@
-import { usePayloadMutation } from "@broccoli/web-sdk/data";
+import { usePayloadMutation } from "@getbroccoli/web-sdk/data";
 
 import {
   DeleteSandboxDocument,

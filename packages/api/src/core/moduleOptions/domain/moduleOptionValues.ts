@@ -1,4 +1,4 @@
-import { invalidInput, type FieldError } from "@broccoli/sdk";
+import { invalidInput, type FieldError } from "@getbroccoli/sdk";
 
 import type { DeclaredModuleOption, DeclaredModuleOptions } from "./moduleOptionsDeclaration";
 

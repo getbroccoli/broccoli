@@ -1,4 +1,4 @@
-import type { PermissionProfile } from "@broccoli/sdk/security";
+import type { PermissionProfile } from "@getbroccoli/sdk/security";
 
 import type { ModuleOptionsView } from "../../../core/moduleOptions";
 import { resultLabel, type Task } from "../../../core/tasks";

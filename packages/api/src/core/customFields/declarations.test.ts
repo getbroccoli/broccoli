@@ -1,5 +1,5 @@
 import { afterAll, expect, it } from "vitest";
-import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
+import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
 
 import { connectDatabase, createLogger, customFieldsService } from "#test/support";
 

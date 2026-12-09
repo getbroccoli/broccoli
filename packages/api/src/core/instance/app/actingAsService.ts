@@ -5,10 +5,10 @@ import {
   PrincipalSecurityContext,
   type ProfileDefinitions,
   type SecurityContext,
-} from "@broccoli/sdk/security";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+} from "@getbroccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import {
   liveProfilesOf,

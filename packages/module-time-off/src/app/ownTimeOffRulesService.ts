@@ -1,11 +1,11 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import type { Logger } from "@broccoli/sdk";
-import { parseUuid } from "@broccoli/sdk";
-import { addDays, type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import type { Transact, Tx } from "@broccoli/sdk/db";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import type { Records } from "@broccoli/sdk/records";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import type { Logger } from "@getbroccoli/sdk";
+import { parseUuid } from "@getbroccoli/sdk";
+import { addDays, type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Transact, Tx } from "@getbroccoli/sdk/db";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { Records } from "@getbroccoli/sdk/records";
 import {
   cancelOwnChange,
   employeeNotFound,
@@ -16,7 +16,7 @@ import {
   parsePersonChangeDate,
   withoutOwnStretches,
   withOwnStretch,
-} from "@broccoli/sdk/employees";
+} from "@getbroccoli/sdk/employees";
 
 import { timeOffPolicyRepository } from "../db";
 import {

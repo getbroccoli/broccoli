@@ -1,4 +1,8 @@
-import { configuredCandidateAdmission, modulePackageCatalog, selfHostedSlots } from "@broccoli/api";
+import {
+  configuredCandidateAdmission,
+  modulePackageCatalog,
+  selfHostedSlots,
+} from "@getbroccoli/api";
 import {
   callMcpMethod,
   callMcpTool,

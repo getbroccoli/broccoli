@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { addDays, parseCalendarDate } from "@broccoli/sdk/dates";
+import { addDays, parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 import { demoPeople } from ".";
 

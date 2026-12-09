@@ -1,11 +1,11 @@
-import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
-import type { Orm } from "@broccoli/sdk/db";
+import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
+import type { Orm } from "@getbroccoli/sdk/db";
 import {
   createRecordPortService,
   customFieldsService,
   employeesHandle,
   recordsHandle,
-} from "@broccoli/api/testing";
+} from "@getbroccoli/api/testing";
 
 import { exampleModule } from "../../src";
 

@@ -9,7 +9,7 @@ import {
   TabsList,
   TabsPanel,
   TabsTab,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { PermissionSettingsDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";

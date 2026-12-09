@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { isUniqueViolation, type Orm, ormOf, type Transact } from "@broccoli/sdk/db";
+import { isUniqueViolation, type Orm, ormOf, type Transact } from "@getbroccoli/sdk/db";
 
 import { demoSandbox, expect, lockWait, OWNER, test } from "#test/support";
 import { buildDigest } from "../domain";

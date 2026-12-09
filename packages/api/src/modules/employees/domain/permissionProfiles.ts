@@ -2,7 +2,7 @@ import {
   type PermissionProfile,
   type ProfileDefinitions,
   profilesOf,
-} from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/security";
 
 /**
  * How a person's stored profiles read in history: the loaded ones in the definitions' order, then

@@ -1,4 +1,4 @@
-import { OptionCard } from "@broccoli/web-sdk/ui";
+import { OptionCard } from "@getbroccoli/web-sdk/ui";
 
 import type { Policy } from "./timeOffOptions";
 import { t } from "../i18n";

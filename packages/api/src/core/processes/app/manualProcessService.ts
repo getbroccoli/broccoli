@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { ApplicationError, parseUuid } from "@broccoli/sdk";
-import type { RecordType, RecordTypeRegistry } from "@broccoli/sdk/records";
-import type { SecurityContext, SignedInUser } from "@broccoli/sdk/security";
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import type { RecordType, RecordTypeRegistry } from "@getbroccoli/sdk/records";
+import type { SecurityContext, SignedInUser } from "@getbroccoli/sdk/security";
 
 import { createRecordPortService } from "../../records";
 import {

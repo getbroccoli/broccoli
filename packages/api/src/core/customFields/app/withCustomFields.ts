@@ -1,6 +1,6 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
-import type { Employees } from "@broccoli/sdk/employees";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { Employees } from "@getbroccoli/sdk/employees";
 import type {
   FieldDescription,
   PortRecord,
@@ -8,8 +8,8 @@ import type {
   RecordPort,
   RecordType,
   RecordTypeRegistration,
-} from "@broccoli/sdk/records";
-import type { SecurityContext, Subject } from "@broccoli/sdk/security";
+} from "@getbroccoli/sdk/records";
+import type { SecurityContext, Subject } from "@getbroccoli/sdk/security";
 
 import { type CustomField, historyField } from "../domain";
 import { createCustomFieldVisibility } from "./customFieldVisibility";

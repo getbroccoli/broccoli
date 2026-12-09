@@ -1,12 +1,12 @@
 import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
-import { defineWebModule } from "@broccoli/web-sdk/module";
-import { stripSearchParams } from "@broccoli/web-sdk/router";
+import { defineWebModule } from "@getbroccoli/web-sdk/module";
+import { stripSearchParams } from "@getbroccoli/web-sdk/router";
 import {
   DEFAULT_SETUP_INVITE_SEARCH,
   type ModuleSetupPage,
   parseSetupInviteSearch,
   type SetupInviteSearch,
-} from "@broccoli/web-sdk/setup";
+} from "@getbroccoli/web-sdk/setup";
 import { createMemoryHistory, createRouter, isNotFound } from "@tanstack/react-router";
 import { of } from "rxjs";
 import { afterEach, expect, it, vi } from "vitest";

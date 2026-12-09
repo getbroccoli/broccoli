@@ -1,9 +1,9 @@
 import type { CodegenConfig } from "@graphql-codegen/cli";
-import { cacheOutputs, documentsOutput, schemaTypesOutput } from "@broccoli/web-sdk/codegen";
+import { cacheOutputs, documentsOutput, schemaTypesOutput } from "@getbroccoli/web-sdk/codegen";
 
 const config: CodegenConfig = {
   // Time off's SDL on the schema it extends: the API's own, without optional modules.
-  schema: ["node_modules/@broccoli/api/schema.gen.graphql", "src/**/*.graphql"],
+  schema: ["node_modules/@getbroccoli/api/schema.gen.graphql", "src/**/*.graphql"],
   documents: "web/**/*.graphql",
   // Its screens' typed documents, schema types and Apollo cache settings.
   generates: {

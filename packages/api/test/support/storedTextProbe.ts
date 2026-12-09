@@ -1,4 +1,4 @@
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { instanceRepository } from "../../src/core/instance/db";
 import { inviteRepository } from "../../src/modules/employees/db";

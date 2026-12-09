@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import express from "express";
 import { z } from "zod";
-import { ApplicationError, type Logger } from "@broccoli/sdk";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, type Logger } from "@getbroccoli/sdk";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { sendFile, type StoredFile } from "../../files";
 import type { ManualProcessService, OpenedScreenRun } from "../app";

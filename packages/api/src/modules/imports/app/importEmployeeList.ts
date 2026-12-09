@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { KeysetQuery, KeysetRow, ListOrder } from "@broccoli/sdk/db";
+import type { KeysetQuery, KeysetRow, ListOrder } from "@getbroccoli/sdk/db";
 import type { EmployeeOrderField } from "../../employees";
 import type { ImportEmployee } from "../domain";
 

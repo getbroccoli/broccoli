@@ -3,4 +3,4 @@ export type {
   ProcessActionRegistration,
   ProcessActionRegistrations,
   ProcessActions,
-} from "@broccoli/sdk/processes";
+} from "@getbroccoli/sdk/processes";

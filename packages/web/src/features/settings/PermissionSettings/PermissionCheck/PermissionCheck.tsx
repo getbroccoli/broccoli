@@ -1,6 +1,6 @@
 import { useQuery } from "@apollo/client/react";
 import { useState } from "react";
-import { Button, cn, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+import { Button, cn, Popover, PopoverContent, PopoverTrigger } from "@getbroccoli/web-sdk/ui";
 
 import {
   PermissionCheckDocument,

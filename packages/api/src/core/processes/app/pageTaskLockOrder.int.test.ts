@@ -1,4 +1,4 @@
-import { ormOf, sql, type Orm, type Transact } from "@broccoli/sdk/db";
+import { ormOf, sql, type Orm, type Transact } from "@getbroccoli/sdk/db";
 
 import {
   ADMIN,

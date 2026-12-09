@@ -1,11 +1,11 @@
 import { satisfies } from "semver";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 import type {
   FieldKind,
   RecordPort,
   RecordTypeRegistration,
   RecordTypeRegistry,
-} from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/records";
 import {
   PAGE_CATALOG_VERSION,
   type PageElement,
@@ -15,7 +15,7 @@ import {
   portFilterOf,
   type RecordListFilter,
   type RecordListProps,
-} from "@broccoli/web-sdk/pages";
+} from "@getbroccoli/web-sdk/pages";
 
 import { parseRecordListArgs } from "../../records";
 import { conditionWithToday, usesToday } from "./withToday";

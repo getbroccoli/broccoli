@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ManualProcessDeclaration } from "@broccoli/sdk/processes";
+import type { ManualProcessDeclaration } from "@getbroccoli/sdk/processes";
 
 import {
   backButton,

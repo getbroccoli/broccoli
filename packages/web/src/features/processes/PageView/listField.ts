@@ -1,4 +1,4 @@
-import { calendarDayOf, formatCalendarDate, utcDay } from "@broccoli/web-sdk/format";
+import { calendarDayOf, formatCalendarDate, utcDay } from "@getbroccoli/web-sdk/format";
 
 import type { RecordListTypeQuery } from "@/__generated__/graphql";
 import { t } from "@/i18n";

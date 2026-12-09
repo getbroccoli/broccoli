@@ -1,7 +1,7 @@
-import type { Logger } from "@broccoli/sdk";
-import { invalidInput } from "@broccoli/sdk";
-import type { Orm, Transact } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import type { Logger } from "@getbroccoli/sdk";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { Orm, Transact } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { createFileStorageService, type StoredFile } from "../../../core/files";
 import {

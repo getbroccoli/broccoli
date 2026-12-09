@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { HistoryChange } from "@broccoli/web-sdk/people";
+import type { HistoryChange } from "@getbroccoli/web-sdk/people";
 
 import { termsRulesChangeSentence } from "./termsRulesHistoryText";
 

@@ -1,10 +1,10 @@
-import type { AgentToolPart } from "@broccoli/sdk/agents";
-import type { Decisions } from "@broccoli/sdk/ai";
-import type { Approvals } from "@broccoli/sdk/approvals";
-import type { BankHolidays } from "@broccoli/sdk/bankHolidays";
-import type { Tx } from "@broccoli/sdk/db";
-import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
-import type { PerRequest } from "@broccoli/sdk/graphql";
+import type { AgentToolPart } from "@getbroccoli/sdk/agents";
+import type { Decisions } from "@getbroccoli/sdk/ai";
+import type { Approvals } from "@getbroccoli/sdk/approvals";
+import type { BankHolidays } from "@getbroccoli/sdk/bankHolidays";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { Employees, TermsPartPort } from "@getbroccoli/sdk/employees";
+import type { PerRequest } from "@getbroccoli/sdk/graphql";
 import type {
   AppPageDeclaration,
   ModuleDefinition,
@@ -12,17 +12,17 @@ import type {
   ModuleManifest,
   ModuleOptionsReader,
   PageActionRegistration,
-} from "@broccoli/sdk/module";
-import type { NotificationEmailTemplate } from "@broccoli/sdk/notifications";
+} from "@getbroccoli/sdk/module";
+import type { NotificationEmailTemplate } from "@getbroccoli/sdk/notifications";
 import type {
   ProcessDeclaration,
   TriggeringEventRegistration,
   PageDeclaration,
   ProcessActionRegistrations,
-} from "@broccoli/sdk/processes";
-import type { RecordTypeRegistry, Records } from "@broccoli/sdk/records";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import type { Tasks } from "@broccoli/sdk/tasks";
+} from "@getbroccoli/sdk/processes";
+import type { RecordTypeRegistry, Records } from "@getbroccoli/sdk/records";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import type { Tasks } from "@getbroccoli/sdk/tasks";
 
 import type { MigrationJournal } from "../../core/db";
 import type { PackageWeb } from "../../core/moduleManifest";

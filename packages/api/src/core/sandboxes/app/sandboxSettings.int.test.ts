@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import { queryCounter } from "@broccoli/sdk/testing";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
+import { queryCounter } from "@getbroccoli/sdk/testing";
 import {
   ADMIN,
   demoSandbox,

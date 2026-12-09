@@ -1,12 +1,12 @@
-import { ApplicationError } from "@broccoli/sdk";
-import type { CalendarDate } from "@broccoli/sdk/dates";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { CalendarDate } from "@getbroccoli/sdk/dates";
 import type {
   TaskRecord,
   TaskResult,
   TaskResultForm,
   Task as TaskFields,
   TaskStatus,
-} from "@broccoli/sdk/tasks";
+} from "@getbroccoli/sdk/tasks";
 
 import { acceptResult } from "./taskResult";
 

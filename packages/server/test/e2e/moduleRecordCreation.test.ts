@@ -1,5 +1,5 @@
-import type { OptionalModule } from "@broccoli/api";
-import { SDK_VERSION } from "@broccoli/sdk/module";
+import type { OptionalModule } from "@getbroccoli/api";
+import { SDK_VERSION } from "@getbroccoli/sdk/module";
 
 import { expect, signInEmployee, test, TestEnv } from "#test/support";
 
@@ -21,12 +21,12 @@ test("an admin can create a module record through its registered permission obje
   }
 });
 
-declare module "@broccoli/sdk/records" {
+declare module "@getbroccoli/sdk/records" {
   interface RecordTypes {
     "acme.depot.Visit": true;
   }
 }
-declare module "@broccoli/sdk/security" {
+declare module "@getbroccoli/sdk/security" {
   interface PermissionObjects {
     "acme.depot.visit": true;
   }

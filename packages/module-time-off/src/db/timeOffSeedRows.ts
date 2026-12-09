@@ -1,4 +1,4 @@
-import { parseCalendarDate, type CalendarDate } from "@broccoli/sdk/dates";
+import { parseCalendarDate, type CalendarDate } from "@getbroccoli/sdk/dates";
 import { z } from "zod";
 
 import { timeOffAllowanceRules } from "./timeOffAllowanceRulesTable";

@@ -1,4 +1,4 @@
-import type { TodayCardsPart } from "@broccoli/web-sdk/today";
+import type { TodayCardsPart } from "@getbroccoli/web-sdk/today";
 
 import { extensionPoint } from "@/lib/modules";
 

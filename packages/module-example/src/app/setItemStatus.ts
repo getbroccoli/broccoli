@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { ProcessActionRegistration } from "@broccoli/sdk/processes";
-import type { Records } from "@broccoli/sdk/records";
+import type { ProcessActionRegistration } from "@getbroccoli/sdk/processes";
+import type { Records } from "@getbroccoli/sdk/records";
 
 import { ITEM_STATUSES, itemRepository } from "../db";
 import { ITEM, lockItem, saveItemField } from "./itemChanges";

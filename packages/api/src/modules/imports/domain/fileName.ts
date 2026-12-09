@@ -1,4 +1,4 @@
-import { invalidInput } from "@broccoli/sdk";
+import { invalidInput } from "@getbroccoli/sdk";
 
 /** A staff file's name as the browser sent it; only `.csv`, `.xlsx` and `.pdf` files are read. */
 export function parseStaffFileName(name: unknown): string {

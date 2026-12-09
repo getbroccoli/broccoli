@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { type FieldError, invalidInput } from "@broccoli/sdk";
-import { parseCalendarDate } from "@broccoli/sdk/dates";
+import { type FieldError, invalidInput } from "@getbroccoli/sdk";
+import { parseCalendarDate } from "@getbroccoli/sdk/dates";
 
 import { nonBlank, parseEmail } from "../helpers";
 import type { ImportEmployeeValues, IncomingRecord } from "./importEmployee";

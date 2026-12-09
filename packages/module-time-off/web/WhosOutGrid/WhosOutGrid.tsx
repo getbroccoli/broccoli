@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { cn } from "@broccoli/web-sdk/ui";
+import { cn } from "@getbroccoli/web-sdk/ui";
 
 import type { WhosOutQuery } from "../__generated__/graphql";
 

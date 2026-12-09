@@ -1,6 +1,6 @@
-import { ApplicationError, parseUuid } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
-import type { SecurityContext } from "@broccoli/sdk/security";
+import { ApplicationError, parseUuid } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
 
 import { sandboxRepository, type StoredSandbox } from "../db";
 import {

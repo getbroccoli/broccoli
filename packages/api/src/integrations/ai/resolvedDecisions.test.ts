@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished } from "vitest";
-import { DecisionsError } from "@broccoli/sdk/ai";
+import { DecisionsError } from "@getbroccoli/sdk/ai";
 
 import { MANAGED_INSTANCE_CREDENTIAL, startFakeDecisions } from "#test/support";
 

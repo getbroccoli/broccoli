@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, OrmTransaction } from "@broccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, OrmTransaction } from "@getbroccoli/sdk/db";
 
 import {
   type JournalCount,

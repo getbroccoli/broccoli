@@ -1,8 +1,8 @@
-import { PayloadFailure, usePayloadMutation, useQuery } from "@broccoli/web-sdk/data";
+import { PayloadFailure, usePayloadMutation, useQuery } from "@getbroccoli/web-sdk/data";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { addDays } from "@broccoli/web-sdk/format";
-import { companyToday, versionOn } from "@broccoli/web-sdk/terms";
+import { addDays } from "@getbroccoli/web-sdk/format";
+import { companyToday, versionOn } from "@getbroccoli/web-sdk/terms";
 
 import {
   PersonRulesSinceDocument,

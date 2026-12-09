@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client/react";
-import { useViewer } from "@broccoli/web-sdk/people";
+import { useViewer } from "@getbroccoli/web-sdk/people";
 
 import { MyTasksDocument } from "@/__generated__/graphql";
 

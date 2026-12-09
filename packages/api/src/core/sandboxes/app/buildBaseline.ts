@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { ApplicationError } from "@broccoli/sdk";
-import type { Orm, Tx } from "@broccoli/sdk/db";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { Orm, Tx } from "@getbroccoli/sdk/db";
 
 import { type ModuleBuild, moduleBuildsRepository } from "../db";
 import { buildDigest, RELEASE_IDENTITY, type SandboxBuild } from "../domain";

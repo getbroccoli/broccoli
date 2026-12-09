@@ -1,7 +1,7 @@
-import type { WebModuleDefinition } from "@broccoli/web-sdk/module";
+import type { WebModuleDefinition } from "@getbroccoli/web-sdk/module";
 
 import { addWebModules } from "@/addWebModules";
-import { timeOffWebModule } from "@broccoli/module-time-off/web";
+import { timeOffWebModule } from "@getbroccoli/module-time-off/web";
 import { mountModulePages } from "@/mountModulePages";
 
 /**

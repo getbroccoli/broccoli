@@ -1,5 +1,5 @@
-import { assembledContexts, registerTestModule } from "@broccoli/api/testing";
-import { timeOffModule, timeOffPermissions } from "@broccoli/module-time-off";
+import { assembledContexts, registerTestModule } from "@getbroccoli/api/testing";
+import { timeOffModule, timeOffPermissions } from "@getbroccoli/module-time-off";
 
 const TIME_OFF = { id: timeOffModule.id, permissions: timeOffPermissions };
 

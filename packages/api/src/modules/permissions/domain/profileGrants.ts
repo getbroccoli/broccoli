@@ -1,5 +1,5 @@
-import { invalidInput } from "@broccoli/sdk";
-import type { Grant, RecordAction } from "@broccoli/sdk/security";
+import { invalidInput } from "@getbroccoli/sdk";
+import type { Grant, RecordAction } from "@getbroccoli/sdk/security";
 
 import { mayGrantAtScope, type PermissionCatalog, type StoredGrant } from "../../../core/security";
 

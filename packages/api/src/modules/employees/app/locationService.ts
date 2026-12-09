@@ -1,9 +1,9 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
-import { parseUuid } from "@broccoli/sdk";
-import type { Tx } from "@broccoli/sdk/db";
-import type { ModuleDependencies } from "@broccoli/sdk/module";
-import type { SecurityContext } from "@broccoli/sdk/security";
-import { parseLocationName } from "@broccoli/sdk/employees";
+import { ApplicationError, invalidInput } from "@getbroccoli/sdk";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { Tx } from "@getbroccoli/sdk/db";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
+import type { SecurityContext } from "@getbroccoli/sdk/security";
+import { parseLocationName } from "@getbroccoli/sdk/employees";
 
 import { locationRepository, termsRepository } from "../db";
 import { type Location, LocationNameTakenError } from "../domain";

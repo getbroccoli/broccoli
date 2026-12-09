@@ -1,5 +1,5 @@
-import { parseUuid } from "@broccoli/sdk";
-import type { Orm } from "@broccoli/sdk/db";
+import { parseUuid } from "@getbroccoli/sdk";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import type { EmailTemplate } from "../../../integrations/mail";
 import { taskRepository } from "../db";

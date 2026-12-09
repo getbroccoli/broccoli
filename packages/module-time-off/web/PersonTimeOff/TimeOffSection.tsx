@@ -1,8 +1,8 @@
-import { useViewer } from "@broccoli/web-sdk/people";
-import { useNavigate } from "@broccoli/web-sdk/router";
-import { formatCalendarDate, formatDays } from "@broccoli/web-sdk/format";
-import { companyToday } from "@broccoli/web-sdk/terms";
-import { Button } from "@broccoli/web-sdk/ui";
+import { useViewer } from "@getbroccoli/web-sdk/people";
+import { useNavigate } from "@getbroccoli/web-sdk/router";
+import { formatCalendarDate, formatDays } from "@getbroccoli/web-sdk/format";
+import { companyToday } from "@getbroccoli/web-sdk/terms";
+import { Button } from "@getbroccoli/web-sdk/ui";
 
 import type { PersonTimeOff_EmployeeFragment } from "../__generated__/graphql";
 import { t } from "../i18n";

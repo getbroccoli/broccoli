@@ -1,4 +1,4 @@
-import { FieldError, Input, Label } from "@broccoli/web-sdk/ui";
+import { FieldError, Input, Label } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

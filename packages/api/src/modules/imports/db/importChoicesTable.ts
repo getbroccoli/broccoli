@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import { jsonb } from "@broccoli/sdk/db";
+import { jsonb } from "@getbroccoli/sdk/db";
 
 /**
  * What the owner settled in review for one group of records of one type, such as the

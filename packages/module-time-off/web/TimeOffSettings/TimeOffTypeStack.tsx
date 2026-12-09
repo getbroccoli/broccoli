@@ -1,4 +1,4 @@
-import { useQuery } from "@broccoli/web-sdk/data";
+import { useQuery } from "@getbroccoli/web-sdk/data";
 import { X } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import {
@@ -8,7 +8,7 @@ import {
   SheetContent,
   SheetTitle,
   Skeleton,
-} from "@broccoli/web-sdk/ui";
+} from "@getbroccoli/web-sdk/ui";
 
 import { TimeOffSettingsDocument } from "../__generated__/graphql";
 import { t } from "../i18n";

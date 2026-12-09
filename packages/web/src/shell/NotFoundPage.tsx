@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { buttonVariants } from "@broccoli/web-sdk/ui";
+import { buttonVariants } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

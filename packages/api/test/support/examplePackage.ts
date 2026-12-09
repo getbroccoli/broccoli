@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Orm } from "@broccoli/sdk/db";
+import type { Orm } from "@getbroccoli/sdk/db";
 
 import { fileStorage } from "./statelessServices";
 import { modulePackages } from "../../src/modules/modulePackages";

@@ -1,6 +1,6 @@
 import { useFragment } from "@apollo/client/react";
 import { Link, Navigate, notFound, useNavigate } from "@tanstack/react-router";
-import { useCache, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { useCache, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 import { useEffect, useRef, useState } from "react";
 
 import {

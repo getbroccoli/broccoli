@@ -3,9 +3,9 @@ import type {
   RecordAction,
   SecurityContext,
   Subject,
-} from "@broccoli/sdk/security";
-import { ApplicationError } from "@broccoli/sdk";
-import type { WriteMode } from "@broccoli/sdk/records";
+} from "@getbroccoli/sdk/security";
+import { ApplicationError } from "@getbroccoli/sdk";
+import type { WriteMode } from "@getbroccoli/sdk/records";
 
 /** How the caller may write records: straight away, only by asking for approval, or not at all. */
 export interface WriteModeService {

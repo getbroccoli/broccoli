@@ -1,6 +1,6 @@
-import type { CustomFieldDeclaration } from "@broccoli/sdk/customFields";
-import type { Orm } from "@broccoli/sdk/db";
-import type { Grant } from "@broccoli/sdk/security";
+import type { CustomFieldDeclaration } from "@getbroccoli/sdk/customFields";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { Grant } from "@getbroccoli/sdk/security";
 
 import { ADMIN, assetCustomFields, expect, seedAsset, signedIn, test } from "#test/support";
 

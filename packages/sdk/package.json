@@ -1,5 +1,5 @@
 {
-  "name": "@broccoli/sdk",
+  "name": "@getbroccoli/sdk",
   "version": "0.1.1",
   "private": true,
   "type": "module",
@@ -111,11 +111,11 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --maxWorkers=2",
-    "api:check": "node node_modules/@broccoli/config/apiReports.js",
-    "api:update": "node node_modules/@broccoli/config/apiReports.js --local"
+    "api:check": "node node_modules/@getbroccoli/config/apiReports.js",
+    "api:update": "node node_modules/@getbroccoli/config/apiReports.js --local"
   },
   "devDependencies": {
-    "@broccoli/config": "workspace:*",
+    "@getbroccoli/config": "workspace:*",
     "@types/node": "24.19.1",
     "@types/pg": "8.23.1",
     "eslint": "10.12.0",

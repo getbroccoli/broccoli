@@ -1,4 +1,4 @@
-import { addDays } from "@broccoli/web-sdk/format";
+import { addDays } from "@getbroccoli/web-sdk/format";
 
 import type { TimeOffDayPart, WhosOutDayKind } from "./__generated__/graphql";
 

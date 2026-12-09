@@ -1,4 +1,4 @@
-import { invalidInput } from "@broccoli/sdk";
+import { invalidInput } from "@getbroccoli/sdk";
 
 const SEARCH_MAX_LENGTH = 100;
 

@@ -1,5 +1,5 @@
-import { addDays, type CalendarDate, daysBetween, weekdayOf } from "@broccoli/sdk/dates";
-import type { BankHolidayCalendar } from "@broccoli/sdk/bankHolidays";
+import { addDays, type CalendarDate, daysBetween, weekdayOf } from "@getbroccoli/sdk/dates";
+import type { BankHolidayCalendar } from "@getbroccoli/sdk/bankHolidays";
 
 import type { DatedWorkingWeek } from "./allowanceCalculator";
 

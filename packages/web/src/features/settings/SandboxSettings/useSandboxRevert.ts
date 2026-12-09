@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from "@apollo/client/react";
 import { useEffect, useRef, useState } from "react";
-import { PayloadFailure, usePayloadMutation } from "@broccoli/web-sdk/data";
+import { PayloadFailure, usePayloadMutation } from "@getbroccoli/web-sdk/data";
 
 import {
   RevertSandboxReleaseDocument,

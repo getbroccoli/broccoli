@@ -1,4 +1,4 @@
-import type { DomainEvents } from "@broccoli/sdk/events";
+import type { DomainEvents } from "@getbroccoli/sdk/events";
 
 /**
  * Tasks' events that may start a process on the task, each run keeping the event as it came; the

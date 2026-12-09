@@ -1,4 +1,4 @@
-import { mutationPayload, toEnum } from "@broccoli/sdk/graphql";
+import { mutationPayload, toEnum } from "@getbroccoli/sdk/graphql";
 
 import {
   AGENT_TOKEN_DEFAULT_DAYS,

@@ -1,5 +1,5 @@
-import { useQuery } from "@broccoli/web-sdk/data";
-import { companyToday, splitVersions } from "@broccoli/web-sdk/terms";
+import { useQuery } from "@getbroccoli/web-sdk/data";
+import { companyToday, splitVersions } from "@getbroccoli/web-sdk/terms";
 
 import { TermsTimeOffListDocument } from "../__generated__/graphql";
 

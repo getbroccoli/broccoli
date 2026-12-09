@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Toaster } from "@broccoli/web-sdk/ui";
+import { Toaster } from "@getbroccoli/web-sdk/ui";
 
 import { t } from "@/i18n";
 

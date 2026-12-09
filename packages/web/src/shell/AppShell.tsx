@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { cn, Toaster } from "@broccoli/web-sdk/ui";
+import { cn, Toaster } from "@getbroccoli/web-sdk/ui";
 
 import { ActingAsBanner } from "@/features/actingAs";
 import { DemoBanner } from "@/features/demo";

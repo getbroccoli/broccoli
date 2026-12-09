@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, notInArray, sql } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { ormOf, type Transact, type Tx } from "@broccoli/sdk/db";
-import type { Logger } from "@broccoli/sdk";
+import { ormOf, type Transact, type Tx } from "@getbroccoli/sdk/db";
+import type { Logger } from "@getbroccoli/sdk";
 
 import {
   type CapturedMail,

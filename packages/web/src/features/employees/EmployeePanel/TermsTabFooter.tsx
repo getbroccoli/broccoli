@@ -1,4 +1,8 @@
-import { companyToday, type EmploymentTermsPart, type TermsTabEdit } from "@broccoli/web-sdk/terms";
+import {
+  companyToday,
+  type EmploymentTermsPart,
+  type TermsTabEdit,
+} from "@getbroccoli/web-sdk/terms";
 
 import { saveLine } from "../ChangeTermsForm";
 

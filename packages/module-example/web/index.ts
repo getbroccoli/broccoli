@@ -1,5 +1,5 @@
-import { defineWebModule } from "@broccoli/web-sdk/module";
-import { lazyRouteComponent } from "@broccoli/web-sdk/router";
+import { defineWebModule } from "@getbroccoli/web-sdk/module";
+import { lazyRouteComponent } from "@getbroccoli/web-sdk/router";
 
 // eslint-disable-next-line boundaries/no-unknown-dependencies -- the package's own manifest, outside its source folders.
 import manifest from "../broccoli-module.json" with { type: "json" };

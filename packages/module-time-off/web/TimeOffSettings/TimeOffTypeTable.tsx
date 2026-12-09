@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@broccoli/web-sdk/router";
+import { Link, useNavigate } from "@getbroccoli/web-sdk/router";
 
 import type { TimeOffSettingsQuery } from "../__generated__/graphql";
 import { t } from "../i18n";

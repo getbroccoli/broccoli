@@ -1,5 +1,5 @@
-import { parseDateColumn } from "@broccoli/sdk/dates";
-import type { Answers, JsonObject, Question } from "@broccoli/sdk/ai";
+import { parseDateColumn } from "@getbroccoli/sdk/dates";
+import type { Answers, JsonObject, Question } from "@getbroccoli/sdk/ai";
 
 import { columnIndex, columnLetter, nonBlank, parseEmail } from "../helpers";
 import type { ImportEmployeeValues, IncomingRecord } from "./importEmployee";

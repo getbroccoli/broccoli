@@ -6,8 +6,8 @@ import { runWithAdapter } from "@better-auth/core/context";
 import type { BetterAuthPlugin } from "better-auth";
 import { setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
-import { ormOf, type Transact } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
+import { ormOf, type Transact } from "@getbroccoli/sdk/db";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
 
 import { authDatabase } from "../../auth";
 import type { ManagedAssignment } from "../../instance";

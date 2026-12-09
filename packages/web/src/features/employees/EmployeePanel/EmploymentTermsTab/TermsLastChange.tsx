@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client/react";
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
-import { calendarDayOf } from "@broccoli/web-sdk/format";
-import { shortDate } from "@broccoli/web-sdk/terms";
+import { calendarDayOf } from "@getbroccoli/web-sdk/format";
+import { shortDate } from "@getbroccoli/web-sdk/terms";
 
 import { RecordHistoryDocument } from "@/__generated__/graphql";
 import { authorName } from "@/features/records";

@@ -1,4 +1,4 @@
-import type { ModuleDependencies } from "@broccoli/sdk/module";
+import type { ModuleDependencies } from "@getbroccoli/sdk/module";
 
 import { createAgentConnectionService } from "../core/agentAccess";
 import { createFileStorageService } from "../core/files";

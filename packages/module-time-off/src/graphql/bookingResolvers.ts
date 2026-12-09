@@ -1,5 +1,5 @@
 import DataLoader from "dataloader";
-import { mutationPayload, type PerRequest, toEnum } from "@broccoli/sdk/graphql";
+import { mutationPayload, type PerRequest, toEnum } from "@getbroccoli/sdk/graphql";
 
 import type { Resolvers, ResolversTypes } from "./resolvers.gen";
 import type {

@@ -1,6 +1,6 @@
 import { assert } from "vitest";
-import type { Orm } from "@broccoli/sdk/db";
-import { MAX_MARKDOWN_LENGTH } from "@broccoli/web-sdk/pages";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { MAX_MARKDOWN_LENGTH } from "@getbroccoli/web-sdk/pages";
 
 import {
   createEventBus,

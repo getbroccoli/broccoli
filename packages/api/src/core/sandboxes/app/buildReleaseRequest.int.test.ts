@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { vi } from "vitest";
 import { z } from "zod";
-import { ormOf, sql, type Orm, type Transact, type Tx } from "@broccoli/sdk/db";
+import { ormOf, sql, type Orm, type Transact, type Tx } from "@getbroccoli/sdk/db";
 
 import {
   buildApproval,

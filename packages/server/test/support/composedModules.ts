@@ -1,4 +1,4 @@
-import { startServersWith } from "@broccoli/api/testing";
+import { startServersWith } from "@getbroccoli/api/testing";
 
 import { optionalModules } from "../../src/modules";
 

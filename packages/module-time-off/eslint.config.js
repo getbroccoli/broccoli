@@ -4,12 +4,12 @@ import {
   maxLinesPerFunctionConfig,
   mutationPayloadsConfig,
   webDocumentsConfig,
-} from "@broccoli/config/eslint";
+} from "@getbroccoli/config/eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 // Time off's SDL extends the API's core schema.
-const CORE_SCHEMA = "node_modules/@broccoli/api/schema.gen.graphql";
+const CORE_SCHEMA = "node_modules/@getbroccoli/api/schema.gen.graphql";
 
 // importRules.json keeps src/ and web/ apart and limits web/ to the web SDK, React and its UI libraries.
 export default defineConfig(

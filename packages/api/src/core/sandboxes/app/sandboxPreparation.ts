@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { Logger } from "@broccoli/sdk";
-import type { Orm, Transact, Tx } from "@broccoli/sdk/db";
-import type { SecretBox } from "@broccoli/sdk/module";
+import type { Logger } from "@getbroccoli/sdk";
+import type { Orm, Transact, Tx } from "@getbroccoli/sdk/db";
+import type { SecretBox } from "@getbroccoli/sdk/module";
 
 import { sandboxRepository, type StoredSandboxRun } from "../db";
 import {

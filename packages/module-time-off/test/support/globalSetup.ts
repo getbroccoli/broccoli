@@ -1,4 +1,4 @@
-import { migratedRun } from "@broccoli/api/testing/globalSetup";
+import { migratedRun } from "@getbroccoli/api/testing/globalSetup";
 
 import { timeOffMigrations, timeOffModule } from "../../src";
 

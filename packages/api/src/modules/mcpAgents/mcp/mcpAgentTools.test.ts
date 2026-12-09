@@ -2,8 +2,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { expect, it, vi } from "vitest";
-import { PrincipalSecurityContext } from "@broccoli/sdk/security";
-import type { AgentToolPart } from "@broccoli/sdk/agents";
+import { PrincipalSecurityContext } from "@getbroccoli/sdk/security";
+import type { AgentToolPart } from "@getbroccoli/sdk/agents";
 
 import type { AgentActivityService } from "../../../core/agentAccess";
 import { createLogger } from "../../../core/logger";

@@ -1,5 +1,5 @@
 {
-  "name": "@broccoli/web",
+  "name": "@getbroccoli/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "test": "vitest run --maxWorkers=2 --passWithNoTests"
   },
   "devDependencies": {
-    "@broccoli/config": "workspace:*",
+    "@getbroccoli/config": "workspace:*",
     "@graphql-codegen/cli": "7.4.3",
     "@graphql-codegen/client-preset": "6.2.2",
     "@graphql-codegen/fragment-matcher": "7.1.0",
@@ -40,8 +40,8 @@
   "dependencies": {
     "@apollo/client": "4.3.3",
     "@base-ui/react": "1.8.0",
-    "@broccoli/module-time-off": "workspace:*",
-    "@broccoli/web-sdk": "workspace:*",
+    "@getbroccoli/module-time-off": "workspace:*",
+    "@getbroccoli/web-sdk": "workspace:*",
     "@fontsource-variable/hanken-grotesk": "5.3.0",
     "@json-render/react": "0.23.0",
     "@phosphor-icons/react": "2.1.10",

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { AuthorKind } from "@broccoli/sdk/records";
+import type { AuthorKind } from "@getbroccoli/sdk/records";
 
 import { files } from "../../files";
 

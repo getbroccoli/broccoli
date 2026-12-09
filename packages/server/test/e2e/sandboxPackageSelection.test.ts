@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, it, onTestFinished } from "vitest";
-import { createLogger, loadSandboxPackages } from "@broccoli/api";
+import { createLogger, loadSandboxPackages } from "@getbroccoli/api";
 import { sandboxExampleArchive, tempSandboxFolder } from "#test/support";
 
 const sandbox = {

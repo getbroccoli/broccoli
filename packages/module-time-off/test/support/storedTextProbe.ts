@@ -1,5 +1,5 @@
-import type { Orm } from "@broccoli/sdk/db";
-import type { StoredTextProbe, TestSeed } from "@broccoli/api/testing";
+import type { Orm } from "@getbroccoli/sdk/db";
+import type { StoredTextProbe, TestSeed } from "@getbroccoli/api/testing";
 
 import { OWNER } from "./securityContexts";
 import { timeOffService } from "./timeOffService";

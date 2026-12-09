@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Orm } from "@broccoli/sdk/db";
-import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
+import type { Orm } from "@getbroccoli/sdk/db";
+import { PrincipalSecurityContext, type SecurityContext } from "@getbroccoli/sdk/security";
 
 import { actingAs, assetPages, expect, seedAsset, seedItem, signedIn, test } from "#test/support";
 import { assetRepository, exampleAssets } from "../db";

@@ -1,6 +1,6 @@
-import { type CalendarDate, todayInLondon } from "@broccoli/sdk/dates";
-import type { Employees, TermsPartPort } from "@broccoli/sdk/employees";
-import type { Records } from "@broccoli/sdk/records";
+import { type CalendarDate, todayInLondon } from "@getbroccoli/sdk/dates";
+import type { Employees, TermsPartPort } from "@getbroccoli/sdk/employees";
+import type { Records } from "@getbroccoli/sdk/records";
 
 import {
   copyTermsPolicies,
