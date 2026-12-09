@@ -264,12 +264,16 @@ const PERMISSION_TEST = `query Employee($id: ID!) {
   employee(id: $id) { id permissionTest { profiles joined reach { scope people } } }
 }`;
 
+async function seedAna(env: TestEnv, permissionProfiles: string[] = []) {
+  const credentials = { email: "ana@example.com", password: TEST_OWNER.password };
+  const user = await env.seed.user({ ...credentials, permissionProfiles });
+  const ana = await env.seed.employee({ firstName: "Ana", userId: user.id });
+  return { ana, credentials };
+}
+
 async function seedAnaWithHr(env: TestEnv) {
   const { key } = await env.seed.permissionProfile({ label: "HR" });
-  const credentials = { email: "ana@example.com", password: TEST_OWNER.password };
-  const user = await env.seed.user({ ...credentials, permissionProfiles: [key] });
-  const ana = await env.seed.employee({ firstName: "Ana", userId: user.id });
-  return { ana, key, credentials };
+  return { ...(await seedAna(env, [key])), key };
 }
 
 test("returns a person's permission test to an admin", async ({ env }) => {
@@ -314,7 +318,8 @@ test("returns no permission test to a caller without Manage permissions", async 
 
 test("returns no permission test while an admin acts as someone", async ({ env }) => {
   const { browser } = await env.signInAsOwner();
-  const { ana } = await seedAnaWithHr(env);
+  // The owner may act only as a person holding no profile the owner lacks.
+  const { ana } = await seedAna(env);
   const acting = await browser.post("/api/auth/act-as", { employeeId: ana.id });
   expect(acting.status).toBe(200);
 
