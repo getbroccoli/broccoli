@@ -1,0 +1,16 @@
+query PermissionTest($id: ID!) {
+  employee(id: $id) {
+    id
+    firstName
+    lastName
+    canActAs
+    permissionTest {
+      profiles
+      joined
+      reach {
+        scope
+        people
+      }
+    }
+  }
+}

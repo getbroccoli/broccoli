@@ -154,6 +154,7 @@
     "src/features/settings": [
       "src/__generated__",
       "src/apollo",
+      "src/features/actingAs",
       "src/features/demo",
       "src/features/employees",
       "src/features/records",

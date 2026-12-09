@@ -117,10 +117,10 @@ it("lists each operation once with the profiles that give it", () => {
 });
 
 it("keeps an object no profile ticks, as not reached", () => {
-  const { objects } = testGrid([EMPLOYEE], [{ object: "employee" }, { object: "timeOff" }]);
+  const { objects } = testGrid([EMPLOYEE], [{ object: "employee" }, { object: "time_off" }]);
 
   expect(objects.map(({ object, reached }) => ({ object, reached }))).toEqual([
     { object: "employee", reached: true },
-    { object: "timeOff", reached: false },
+    { object: "time_off", reached: false },
   ]);
 });

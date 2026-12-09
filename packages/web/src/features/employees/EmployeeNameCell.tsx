@@ -8,6 +8,8 @@ import {
   type EmployeeNameCell_EmployeeFragment,
 } from "@/__generated__/graphql";
 
+import { listSearchOf } from "./EmployeePanel/employeePanelSearch";
+
 /**
  * The name, a link to the person's panel, with the avatar, or initials without one or when it fails to load; owns the
  * `EmployeeNameCell_employee` fragment.
@@ -31,7 +33,7 @@ export function EmployeeNameCell({
       <Link
         to="/people/$employeeId"
         params={{ employeeId: id }}
-        search={(previous) => previous}
+        search={listSearchOf}
         className="truncate font-medium text-foreground hover:underline"
       >{`${firstName} ${lastName}`}</Link>
     </div>

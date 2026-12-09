@@ -14,6 +14,7 @@ import { Button, cn } from "@broccoli/web-sdk/ui";
 
 import type { DepartmentColour } from "../departmentColour";
 import { DepartmentChip } from "../DepartmentChip";
+import { listSearchOf } from "../EmployeePanel/employeePanelSearch";
 import { CARD_HEIGHT, CARD_WIDTH } from "./orgChartLayout";
 import { reportLabel } from "./orgChartSentence";
 import type { OrgChartPerson } from "./useOrgChartPeople";
@@ -104,7 +105,7 @@ export function OrgChartCard({ data, positionAbsoluteX, positionAbsoluteY }: Pro
           <Link
             to="/people/$employeeId"
             params={{ employeeId: id }}
-            search={(previous) => previous}
+            search={listSearchOf}
             onClick={onFollow}
             className="nodrag nopan relative min-w-0 truncate text-[13px] font-medium hover:underline"
           >

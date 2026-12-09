@@ -42,7 +42,7 @@ const OPERATION_LABELS: Partial<Record<string, MessageKey>> = {
   "employees.MANAGE_TERMS": "settings.permissions.operation.manageTerms",
 };
 
-const LIST = new Intl.ListFormat("en-GB", { type: "unit", style: "short" });
+export const LIST = new Intl.ListFormat("en-GB", { type: "unit", style: "short" });
 
 /** What a profile covers in one line: its actions and who they reach per object, then its operations. */
 export function profileCoverage(

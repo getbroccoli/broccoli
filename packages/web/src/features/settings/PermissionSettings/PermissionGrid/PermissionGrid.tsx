@@ -1,3 +1,7 @@
+import { Check } from "@phosphor-icons/react";
+import type { ReactNode } from "react";
+import { cn, Popover, PopoverContent, PopoverTrigger } from "@broccoli/web-sdk/ui";
+
 import type { PermissionSettingsQuery } from "@/__generated__/graphql";
 import { t, type MessageKey } from "@/i18n";
 
@@ -32,7 +36,14 @@ const COLUMNS: readonly { action: RecordAction; label: MessageKey }[] = [
   { action: "act_as", label: "settings.permissions.column.actAs" },
 ];
 
-type Props = {
+/** One read-only cell: whether a profile grants it, whether a wider row covers it, and the profiles it comes through. */
+export type ReadOnlyCell = {
+  granted: boolean;
+  covered: boolean;
+  via: readonly string[];
+};
+
+type EditableProps = {
   object: ObjectEntry;
   ticks: Ticks;
   /** Code's ticks when the profile is a built-in, so a row that differs shows Edited and Reset to built-in. */
@@ -49,17 +60,22 @@ type Props = {
   ) => void;
 };
 
-/** One object's grid: a row per who, a column per action it supports; a covered tick is grey and cannot change, and a ticked row opens its field list. */
-export function PermissionGrid({
-  object,
-  ticks,
-  codeTicks,
-  disabled,
-  onResetRow,
-  onToggle,
-  onToggleEdit,
-  onToggleSensitive,
-}: Props) {
+type ReadOnlyProps = {
+  object: ObjectEntry;
+  /** Each cell's profiles and a line under each row, instead of editing. */
+  readOnly: {
+    cell: (scope: Scope, action: RecordAction) => ReadOnlyCell | undefined;
+    rowSummary: (scope: Scope) => ReactNode;
+  };
+};
+
+type Props = EditableProps | ReadOnlyProps;
+
+/** One object's grid: a row per who, a column per action it supports; a covered tick is grey and cannot change, a ticked row opens its field list, and in read-only mode a tick names its profiles. */
+export function PermissionGrid(props: Props) {
+  const { object } = props;
+  const editable = "ticks" in props ? props : null;
+  const readOnly = "readOnly" in props ? props.readOnly : null;
   const columns = COLUMNS.filter(({ action }) => object.actions.includes(action));
   const title = objectLabel(object.object);
 
@@ -80,53 +96,100 @@ export function PermissionGrid({
         </thead>
         <tbody>
           {ROWS.map(({ scope, label }) => {
-            const edited = codeTicks !== undefined && isRowEdited(ticks, codeTicks, scope);
+            const edited =
+              editable?.codeTicks !== undefined &&
+              isRowEdited(editable.ticks, editable.codeTicks, scope);
             return (
               <tr key={scope} className="border-b border-border last:border-0">
                 <th scope="row" className="px-4 py-3 text-left font-semibold">
                   <div className="flex flex-col items-start gap-1.5">
                     <span>{t(label)}</span>
-                    {edited && (
+                    {editable
+                      ? object.fields.length > 0 &&
+                        rowOffersFields(editable.ticks, scope) && (
+                          <FieldsButton
+                            object={object}
+                            scope={scope}
+                            rowLabel={t(label)}
+                            ticks={editable.ticks}
+                            disabled={editable.disabled}
+                            onToggleEdit={editable.onToggleEdit}
+                            onToggleSensitive={editable.onToggleSensitive}
+                          />
+                        )
+                      : readOnly?.rowSummary(scope)}
+                    {editable && edited && (
                       <ResetToBuiltIn
                         label={t("settings.permissions.resetRow", {
                           object: title,
                           row: t(label),
                         })}
-                        disabled={disabled}
-                        onReset={() => onResetRow(scope)}
-                      />
-                    )}
-                    {object.fields.length > 0 && rowOffersFields(ticks, scope) && (
-                      <FieldsButton
-                        object={object}
-                        scope={scope}
-                        rowLabel={t(label)}
-                        ticks={ticks}
-                        disabled={disabled}
-                        onToggleEdit={onToggleEdit}
-                        onToggleSensitive={onToggleSensitive}
+                        disabled={editable.disabled}
+                        onReset={() => editable.onResetRow(scope)}
                       />
                     )}
                   </div>
                 </th>
-                {columns.map(({ action, label: columnLabel }) => (
-                  <PermissionCell
-                    key={action}
-                    object={title}
-                    row={t(label)}
-                    scope={scope}
-                    action={action}
-                    column={t(columnLabel)}
-                    ticks={ticks}
-                    disabled={disabled}
-                    onToggle={onToggle}
-                  />
-                ))}
+                {columns.map(({ action, label: columnLabel }) =>
+                  editable ? (
+                    <PermissionCell
+                      key={action}
+                      object={title}
+                      row={t(label)}
+                      scope={scope}
+                      action={action}
+                      column={t(columnLabel)}
+                      ticks={editable.ticks}
+                      disabled={editable.disabled}
+                      onToggle={editable.onToggle}
+                    />
+                  ) : (
+                    <td key={action} className="px-3 py-3 text-center">
+                      {readOnly && (
+                        <ReadOnlyTick
+                          cell={readOnly.cell(scope, action)}
+                          label={t("settings.permissions.cell", {
+                            object: title,
+                            row: t(label),
+                            column: t(columnLabel),
+                          })}
+                        />
+                      )}
+                    </td>
+                  ),
+                )}
               </tr>
             );
           })}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** A read-only tick with the profiles behind it: grey when a wider row covers it, and a tap or hover names them. */
+function ReadOnlyTick({ cell, label }: { cell: ReadOnlyCell | undefined; label: string }) {
+  if (!cell || (!cell.granted && !cell.covered)) return null;
+  const via = t("settings.permissions.test.via", { profiles: cell.via.join(", ") });
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            title={via}
+            aria-label={`${label}, ${via}`}
+            className="mx-auto grid size-6 place-items-center rounded outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+        }
+      >
+        <Check
+          aria-hidden
+          weight="bold"
+          className={cn("size-4", cell.granted ? "text-foreground" : "text-muted-foreground/50")}
+        />
+      </PopoverTrigger>
+      <PopoverContent className="w-auto px-2 py-1 text-xs">{via}</PopoverContent>
+    </Popover>
   );
 }

@@ -36,7 +36,7 @@ export type TestObject = {
 };
 
 /** One row of the read-only grid: the cells a held profile grants or a wider row covers, and the field limits the union gives it. */
-type TestRow = {
+export type TestRow = {
   cells: Partial<Record<RecordAction, TestCell>>;
   fields: RowFields;
 };
