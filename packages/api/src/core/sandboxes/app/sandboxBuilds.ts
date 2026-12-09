@@ -56,6 +56,12 @@ export interface SelectedBuild {
 export const RUN_IMAGE_CHANGED = "Broccoli has changed. Start the sandbox again.";
 
 /** Image-bound runs must match live, and a packaged live cannot adopt an unbound package run. */
+interface CandidateSites {
+  admission: CandidateAdmission;
+  slotSites?: SlotSites;
+  managedOrigin?: () => Promise<string | null>;
+}
+
 export function runBuildMatchesImage(build: SandboxBuild, liveIdentity: string | undefined) {
   return (
     build.releaseIdentity === liveIdentity ||
@@ -66,33 +72,15 @@ export function runBuildMatchesImage(build: SandboxBuild, liveIdentity: string |
 export function createSandboxBuilds({
   release,
   releaseIdentity,
-  admission,
   packages,
-  slotSites = {},
-  managedOrigin,
-}: {
-  admission: CandidateAdmission;
-  packages: ModulePackageCatalog;
-  slotSites?: SlotSites;
-  managedOrigin?: () => Promise<string | null>;
-} & LiveImage): SandboxBuilds {
+  ...candidates
+}: { packages: ModulePackageCatalog } & CandidateSites & LiveImage): SandboxBuilds {
   const image = { release, releaseIdentity };
-  /** A fixed slot origin on live's site would share live's cookies and storage with a candidate. */
-  const requireAdmitted = async (slot: SandboxSlot) => {
-    await admission.requireAdmitted(slot);
-    const site = slotSites[slot];
-    if (!site || !("fixedOrigin" in site)) return;
-    const liveOrigin = await managedOrigin?.();
-    if (liveOrigin && fixedOriginOwnSite(site.fixedOrigin, liveOrigin)) return;
-    throw new ApplicationError(
-      "UNAVAILABLE",
-      `Candidate packages need the ${slotLabel(slot)} slot on a site apart from live's.`,
-    );
-  };
   const builds: SandboxBuilds = {
     async resolve(tx, ctx, slot, packageIds) {
       const ids = [...new Set(packageIds)];
-      if (ids.length > 0 && admission.packageUploads === false) await requireAdmitted(slot);
+      if (ids.length > 0 && candidates.admission.packageUploads === false)
+        await requireAdmitted(candidates, slot);
       const usable = (await packages.findByIds(tx, ids)).filter(
         ({ viaAgentConnection }) =>
           !ctx.agentConnection || viaAgentConnection === ctx.agentConnection.id,
@@ -110,7 +98,7 @@ export function createSandboxBuilds({
       const sorted = [...selected.values()].sort((a, b) =>
         a.module < b.module ? -1 : a.module > b.module ? 1 : 0,
       );
-      if (sorted.length > 0) await requireAdmitted(slot);
+      if (sorted.length > 0) await requireAdmitted(candidates, slot);
       return {
         build: { ...image, packages: sorted.map(({ digest }) => digest) },
         baseline: live.baseline,
@@ -118,7 +106,7 @@ export function createSandboxBuilds({
     },
 
     async stored(db, { slot, build }, tested) {
-      if (build.packages.length > 0) await requireAdmitted(slot);
+      if (build.packages.length > 0) await requireAdmitted(candidates, slot);
       const live = await effectiveLiveBuildOf(db, image);
       const baseline =
         tested &&
@@ -177,5 +165,21 @@ async function keepsActivePackages(
     new Map(rows.map(({ digest, module }) => [digest, module])),
     selected,
     active,
+  );
+}
+
+/** A fixed slot origin on live's site would share live's cookies and storage with a candidate. */
+async function requireAdmitted(
+  { admission, slotSites = {}, managedOrigin }: CandidateSites,
+  slot: SandboxSlot,
+): Promise<void> {
+  await admission.requireAdmitted(slot);
+  const site = slotSites[slot];
+  if (!site || !("fixedOrigin" in site)) return;
+  const liveOrigin = await managedOrigin?.();
+  if (liveOrigin && fixedOriginOwnSite(site.fixedOrigin, liveOrigin)) return;
+  throw new ApplicationError(
+    "UNAVAILABLE",
+    `Candidate packages need the ${slotLabel(slot)} slot on a site apart from live's.`,
   );
 }
