@@ -85,6 +85,7 @@ export interface MenuItem {
     icon?: Icon;
     // (undocumented)
     label: string;
+    operation?: string;
     // (undocumented)
     to: LinkProps["to"];
 }
@@ -212,6 +213,7 @@ interface TermsSettingsPart {
         header: string;
         useValues: () => ReadonlyMap<string, string> | null;
     };
+    operation?: string;
     Section: ComponentType<TermsSectionProps>;
     useEdit: (terms: SettingsTerms) => TermsSectionEdit;
     usePublish: (termsId: string, startDate: string | null) => PublishPart;
