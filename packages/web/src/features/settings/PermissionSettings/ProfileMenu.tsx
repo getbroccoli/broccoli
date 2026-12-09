@@ -19,7 +19,7 @@ import {
 import { t } from "@/i18n";
 
 import { forgetProfile, isCustomProfile, type PermissionProfile, rememberProfile } from "../cache";
-import { deactivationRisk } from "./profileRisks";
+import { type DeactivationReason, deactivationRisk } from "./profileRisks";
 import { RiskyChangeDialog } from "./RiskyChangeDialog";
 
 type Props = {
@@ -82,23 +82,17 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
     }
   };
 
+  const deactivation = deactivationRisk(profile);
+
   const switchOrAsk = () => {
-    if (deactivationRisk(profile)) {
+    if (deactivation !== null) {
       setConfirmDeactivate(true);
       return;
     }
     void switchActive();
   };
 
-  const deactivationLines =
-    profile.key === "ADMIN"
-      ? [t("settings.permissions.deactivate.admin")]
-      : [
-          t("settings.permissions.deactivate.held", {
-            count: String(profile.peopleCount),
-            name: profile.label,
-          }),
-        ];
+  const deactivationLines = deactivationLinesOf(profile, deactivation);
 
   const remove = async () => {
     try {
@@ -176,7 +170,6 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
         title={t("settings.permissions.deactivate.title", { name: profile.label })}
         lines={deactivationLines}
         confirmLabel={t("settings.permissions.deactivate")}
-        pending={switching.loading}
         onConfirm={() => {
           setConfirmDeactivate(false);
           void switchActive();
@@ -185,6 +178,26 @@ export function ProfileMenu({ profile, onRefresh }: Props) {
       />
     </>
   );
+}
+
+/** Why the switch asks, in the dialog's words; an unrisky switch shows no line. */
+function deactivationLinesOf(
+  profile: PermissionProfile,
+  reason: DeactivationReason | null,
+): string[] {
+  switch (reason) {
+    case null:
+      return [];
+    case "DEACTIVATES_ADMIN":
+      return [t("settings.permissions.deactivate.admin")];
+    case "DEACTIVATES_PROFILE_HELD_BY_PEOPLE":
+      return [
+        t("settings.permissions.deactivate.held", {
+          count: String(profile.peopleCount),
+          name: profile.label,
+        }),
+      ];
+  }
 }
 
 /** Admin and a workspace's custom profiles switch off; Employee, Owner and module profiles stay on. */

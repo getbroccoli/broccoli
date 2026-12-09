@@ -16,8 +16,6 @@ type Props = {
   /** One line for each gain the change makes. */
   lines: readonly string[];
   confirmLabel: string;
-  /** The confirm's own work is still running, so Cancel waits. */
-  pending?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -28,12 +26,11 @@ export function RiskyChangeDialog({
   title,
   lines,
   confirmLabel,
-  pending = false,
   onConfirm,
   onCancel,
 }: Props) {
   return (
-    <AlertDialog open={open} onOpenChange={(nextOpen) => !nextOpen && !pending && onCancel()}>
+    <AlertDialog open={open} onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
       <AlertDialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col sm:!max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -44,12 +41,8 @@ export function RiskyChangeDialog({
           ))}
         </ul>
         <AlertDialogFooter className="shrink-0">
-          <AlertDialogCancel disabled={pending}>
-            {t("settings.permissions.cancel")}
-          </AlertDialogCancel>
-          <AlertDialogAction disabled={pending} onClick={onConfirm}>
-            {confirmLabel}
-          </AlertDialogAction>
+          <AlertDialogCancel>{t("settings.permissions.cancel")}</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>{confirmLabel}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

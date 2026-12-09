@@ -172,19 +172,23 @@ it("unticking anything is no risk", () => {
 });
 
 it("deactivating Admin is a risk", () => {
-  expect(deactivationRisk({ key: "ADMIN", active: true, peopleCount: 0 })).toBe(true);
+  expect(deactivationRisk({ key: "ADMIN", active: true, peopleCount: 0 })).toBe(
+    "DEACTIVATES_ADMIN",
+  );
 });
 
 it("deactivating a custom profile two people hold is a risk", () => {
-  expect(deactivationRisk({ key: HR, active: true, peopleCount: 2 })).toBe(true);
+  expect(deactivationRisk({ key: HR, active: true, peopleCount: 2 })).toBe(
+    "DEACTIVATES_PROFILE_HELD_BY_PEOPLE",
+  );
 });
 
 it.for([1, 0])("deactivating a custom profile %i people hold is no risk", (peopleCount) => {
-  expect(deactivationRisk({ key: HR, active: true, peopleCount })).toBe(false);
+  expect(deactivationRisk({ key: HR, active: true, peopleCount })).toBe(null);
 });
 
 it("activating a profile is no risk", () => {
-  expect(deactivationRisk({ key: "ADMIN", active: false, peopleCount: 5 })).toBe(false);
+  expect(deactivationRisk({ key: "ADMIN", active: false, peopleCount: 5 })).toBe(null);
 });
 
 function grant(

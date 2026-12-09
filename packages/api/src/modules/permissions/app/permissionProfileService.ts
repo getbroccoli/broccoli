@@ -30,7 +30,7 @@ import { failureCode, logProfileChange } from "./profileLog";
 import { profileChanges, storedProfile } from "./profileMapping";
 import { appendProfileChange } from "./permissionProfileHistory";
 import { permissionProfileRecordType } from "./permissionProfileRecordType";
-import { PROFILE_CONFLICT, parseUpdatedAt } from "./profileVersion";
+import { parseUpdatedAt, profileConflict } from "./profileVersion";
 import { readCustomProfile } from "./readCustomProfile";
 import { listProfiles, readProfiles } from "./readProfiles";
 import { saveBuiltInProfile } from "./saveBuiltInProfile";
@@ -217,7 +217,7 @@ export function createPermissionProfileService({
         const saved = await transact(async (tx) => {
           const row = await permissionProfilesRepository(tx).save(key, updatedAt, changes);
           if (!row) {
-            throw new ApplicationError("CONFLICT", PROFILE_CONFLICT);
+            throw profileConflict();
           }
           await appendProfileChange(ctx, tx, {
             operation: "UPDATED",

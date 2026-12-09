@@ -217,7 +217,6 @@ export function ProfileEditor({ profile, objects, operations, onEdit, onClose }:
           title={t("settings.permissions.risk.title")}
           lines={riskySave.lines ?? []}
           confirmLabel={t("settings.permissions.risk.save")}
-          pending={busy}
           onConfirm={riskySave.confirm}
           onCancel={riskySave.cancel}
         />

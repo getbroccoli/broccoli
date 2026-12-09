@@ -33,11 +33,16 @@ export function profileRisks(loaded: ProfileAccess, draft: ProfileAccess): Profi
   return [...operationRisks(loaded, draft), ...grantRisks(loaded.grants, draft.grants)];
 }
 
-/** Whether deactivating takes away what people rely on: Admin, or a profile more than one person holds. */
+/** Why deactivating takes away what people rely on; null when it is safe. */
+export type DeactivationReason = "DEACTIVATES_ADMIN" | "DEACTIVATES_PROFILE_HELD_BY_PEOPLE";
+
+/** Why deactivating takes away what people rely on: Admin, or a profile more than one person holds. */
 export function deactivationRisk(
   profile: Pick<PermissionProfile, "key" | "active" | "peopleCount">,
-): boolean {
-  return profile.active && (profile.key === "ADMIN" || profile.peopleCount > 1);
+): DeactivationReason | null {
+  if (!profile.active) return null;
+  if (profile.key === "ADMIN") return "DEACTIVATES_ADMIN";
+  return profile.peopleCount > 1 ? "DEACTIVATES_PROFILE_HELD_BY_PEOPLE" : null;
 }
 
 /** The words of one risk line. */

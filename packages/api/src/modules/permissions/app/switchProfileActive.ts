@@ -1,4 +1,4 @@
-import { ApplicationError, invalidInput } from "@broccoli/sdk";
+import { invalidInput } from "@broccoli/sdk";
 import type { Transact, Tx } from "@broccoli/sdk/db";
 import type { FieldChange } from "@broccoli/sdk/records";
 import type { ProfileDefinitions, SecurityContext } from "@broccoli/sdk/security";
@@ -11,7 +11,7 @@ import {
 import { definedLabel } from "../domain";
 import type { EditableProfile } from "./permissionProfileService";
 import { appendProfileChange } from "./permissionProfileHistory";
-import { isCodeVersion, parseUpdatedAt, PROFILE_CONFLICT } from "./profileVersion";
+import { parseUpdatedAt, profileConflict, refuseMissingBuiltInRow } from "./profileVersion";
 import { readCustomProfile } from "./readCustomProfile";
 import { listedDefinition } from "./readProfiles";
 import { storedProfile } from "./profileMapping";
@@ -56,10 +56,7 @@ async function switchBuiltIn(
   const definition = definitions.ADMIN;
   const repository = permissionProfilesRepository(tx);
   const before = await repository.lock(key);
-  // Only code's version may store Admin's first row; another one a writer changed since the caller looked.
-  if (!before && !isCodeVersion(expectedUpdatedAt)) {
-    throw profileConflict();
-  }
+  refuseMissingBuiltInRow(before, expectedUpdatedAt);
   const row = before
     ? await repository.setActive(key, active, expectedUpdatedAt)
     : await repository.insertBuiltIn({
@@ -116,8 +113,4 @@ function activeChange(before: boolean, after: boolean): FieldChange[] {
   return before === after
     ? []
     : [{ field: "active", oldValue: String(before), newValue: String(after) }];
-}
-
-function profileConflict(): ApplicationError {
-  return new ApplicationError("CONFLICT", PROFILE_CONFLICT);
 }
