@@ -42,6 +42,7 @@ export function PermissionStack({ profileKey, onClose }: Props) {
         key={profile ? `${profile.key}:${profile.updatedAt}` : "new"}
         profile={profile}
         objects={view.objects}
+        operations={view.operations}
         onEdit={() => setEdited((current) => current ?? { key: profileKey, profile: live })}
         onClose={onClose}
       />

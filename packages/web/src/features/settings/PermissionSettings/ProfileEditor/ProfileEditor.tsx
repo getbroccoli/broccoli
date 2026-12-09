@@ -1,4 +1,3 @@
-import { ShieldCheck, X } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import {
   Button,
@@ -6,7 +5,6 @@ import {
   Label,
   Sheet,
   SheetContent,
-  SheetTitle,
   Tabs,
   TabsList,
   TabsPanel,
@@ -23,9 +21,12 @@ import { useUnsavedChanges } from "../../useUnsavedChanges";
 import { PROFILE_DESCRIPTION } from "../permissionProfileDescription";
 import { changedCount, codeTicksOfProfile, ticksOfProfile } from "../profileDraft";
 import type { Ticks } from "../profileGrid";
+import { useAllowedOperations } from "../useAllowedOperations";
 import { useProfileSave } from "../useProfileSave";
 import { WhoHasIt } from "../WhoHasIt";
+import { AllowedSections } from "../AllowedSections";
 import { ObjectGrids, type ChangeTicks } from "./ObjectGrids";
+import { ProfileHeader } from "./ProfileHeader";
 
 /** Full screen on a phone, as the locations stack is. */
 export const PROFILE_SHEET = "max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0";
@@ -36,19 +37,22 @@ type Props = {
   /** Null: a new profile. */
   profile: PermissionProfile | null;
   objects: PermissionSettingsQuery["permissionProfiles"]["objects"];
+  /** Every operation the editor offers, in the server's order. */
+  operations: PermissionSettingsQuery["permissionProfiles"]["operations"];
   /** Called on every change, so the stack keeps the revision the edit started from. */
   onEdit: () => void;
   onClose: () => void;
 };
 
 /**
- * A profile's grants and who holds it, in its stack: Permissions saves the draft, Who has it gives
- * and removes it. A new profile has no holders yet, so no Who has it tab.
+ * A profile's Allowed operations and grants, and who holds it, in its stack: Permissions saves the
+ * draft, Who has it gives and removes it. A new profile has no holders yet, so no Who has it tab.
  */
-export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
+export function ProfileEditor({ profile, objects, operations, onEdit, onClose }: Props) {
   const [tab, setTab] = useState<ProfileTab>("permissions");
   const [edits, setEdits] = useState<{ label?: string; description?: string }>({});
   const [ticks, setTicks] = useState<Record<string, Ticks>>(() => ticksOfProfile(profile, objects));
+  const operationDraft = useAllowedOperations(profile, operations, onEdit);
   const builtIn = profile?.builtIn ?? false;
   const codeTicks = builtIn && profile ? codeTicksOfProfile(profile, objects) : {};
   const label = edits.label ?? profile?.label ?? "";
@@ -56,11 +60,14 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
   const { stored, busy, failure, save } = useProfileSave({
     profile,
     objects,
+    operations: operationDraft.changes,
     label,
     description,
     ticks,
   });
-  const changes = changedCount({ profile, objects, label, description, ticks });
+  const changes =
+    changedCount({ profile, objects, label, description, ticks }) +
+    (operationDraft.changes ? 1 : 0);
 
   const { blocker, finish } = useUnsavedChanges(changes, onClose);
   // A save in flight keeps the stack open, so its refusal still shows.
@@ -77,38 +84,11 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
   return (
     <Sheet open onOpenChange={(open) => !open && close()}>
       <SheetContent aria-describedby={undefined} className={PROFILE_SHEET}>
-        <header className="flex items-center gap-4 border-b border-border px-6 py-5">
-          <span
-            aria-hidden
-            className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
-          >
-            <ShieldCheck size={20} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <SheetTitle className="truncate">
-                {stored?.label ?? t("settings.permissions.new")}
-              </SheetTitle>
-              {builtIn && (
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  {t("settings.permissions.status.builtIn")}
-                </span>
-              )}
-            </div>
-            <p className="truncate text-[13px] text-muted-foreground">
-              {t("settings.permissions.title")}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("settings.permissions.close")}
-            onClick={close}
-          >
-            <X />
-          </Button>
-        </header>
+        <ProfileHeader
+          label={stored?.label ?? t("settings.permissions.new")}
+          builtIn={builtIn}
+          onClose={close}
+        />
 
         <Tabs
           value={tab}
@@ -172,6 +152,15 @@ export function ProfileEditor({ profile, objects, onEdit, onClose }: Props) {
                 codeTicks={codeTicks}
                 disabled={busy}
                 onChange={changeTicks}
+              />
+
+              <AllowedSections
+                profile={profile}
+                operations={operations}
+                allowed={operationDraft.allowed}
+                disabled={busy}
+                onToggle={operationDraft.toggle}
+                onReset={operationDraft.reset}
               />
 
               {stored && (

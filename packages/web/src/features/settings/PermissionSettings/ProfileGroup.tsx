@@ -9,13 +9,22 @@ type Props = {
   hint?: string;
   profiles: readonly PermissionProfile[];
   objects: PermissionSettingsQuery["permissionProfiles"]["objects"];
+  operations: PermissionSettingsQuery["permissionProfiles"]["operations"];
   empty: string;
   /** Reloads the list after a refused action. */
   onRefresh: () => void;
 };
 
 /** One group of profiles: each one's kind, what it covers and how many people hold it. */
-export function ProfileGroup({ title, hint, profiles, objects, empty, onRefresh }: Props) {
+export function ProfileGroup({
+  title,
+  hint,
+  profiles,
+  objects,
+  operations,
+  empty,
+  onRefresh,
+}: Props) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">{title}</h3>
@@ -49,6 +58,7 @@ export function ProfileGroup({ title, hint, profiles, objects, empty, onRefresh 
                   key={profile.key}
                   profile={profile}
                   objects={objects}
+                  operations={operations}
                   onRefresh={onRefresh}
                 />
               ))}

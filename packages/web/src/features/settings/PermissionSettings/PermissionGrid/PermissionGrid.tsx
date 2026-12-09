@@ -10,9 +10,9 @@ import {
   type SensitiveColumn,
   type Ticks,
 } from "../profileGrid";
+import { ResetToBuiltIn } from "../ResetToBuiltIn";
 import { FieldsButton } from "./FieldsButton";
 import { PermissionCell } from "./PermissionCell";
-import { RowResetToBuiltIn } from "./RowResetToBuiltIn";
 
 type ObjectEntry = PermissionSettingsQuery["permissionProfiles"]["objects"][number];
 
@@ -87,12 +87,13 @@ export function PermissionGrid({
                   <div className="flex flex-col items-start gap-1.5">
                     <span>{t(label)}</span>
                     {edited && (
-                      <RowResetToBuiltIn
-                        object={title}
-                        row={t(label)}
-                        scope={scope}
+                      <ResetToBuiltIn
+                        label={t("settings.permissions.resetRow", {
+                          object: title,
+                          row: t(label),
+                        })}
                         disabled={disabled}
-                        onReset={onResetRow}
+                        onReset={() => onResetRow(scope)}
                       />
                     )}
                     {object.fields.length > 0 && rowOffersFields(ticks, scope) && (

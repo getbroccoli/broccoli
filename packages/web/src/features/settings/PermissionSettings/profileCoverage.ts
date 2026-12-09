@@ -6,6 +6,9 @@ import { ACTIONS, type RecordAction, SCOPES, type Scope } from "./profileGrid";
 
 type ObjectEntry = { object: string; actions: readonly string[] };
 
+/** One operation the editor offers, as the server describes it. */
+type OperationEntry = { key: string; label: string | null };
+
 type CoverageGrant = {
   object: string;
   actions: readonly RecordAction[];
@@ -33,6 +36,8 @@ const OPERATION_LABELS: Partial<Record<string, MessageKey>> = {
   MANAGE_PERMISSIONS: "settings.permissions.operation.managePermissions",
   RESET_WORKSPACE: "settings.permissions.operation.resetWorkspace",
   DEVELOP_MODULES: "settings.permissions.operation.developModules",
+  MANAGE_MODULE_OPTIONS: "settings.permissions.operation.manageModuleOptions",
+  "employees.MANAGE_TERMS": "settings.permissions.operation.manageTerms",
 };
 
 const LIST = new Intl.ListFormat("en-GB", { type: "unit", style: "short" });
@@ -41,6 +46,7 @@ const LIST = new Intl.ListFormat("en-GB", { type: "unit", style: "short" });
 export function profileCoverage(
   profile: Pick<PermissionProfile, "grants" | "operations">,
   objects: readonly ObjectEntry[],
+  operations: readonly OperationEntry[] = [],
 ): string {
   const grants = effectiveGrants(profile.grants, objects);
   const parts = objects.flatMap(({ object }) => {
@@ -50,8 +56,8 @@ export function profileCoverage(
     );
     return coverage ? [coverage] : [];
   });
-  const operations = operationsCoverage(profile.operations);
-  if (operations) parts.push(operations);
+  const covered = operationsCoverage(profile.operations, operations);
+  if (covered) parts.push(covered);
   return parts.length > 0 ? parts.join(" · ") : t("settings.permissions.coverage.empty");
 }
 
@@ -90,16 +96,22 @@ function objectCoverage(object: string, grants: readonly CoverageGrant[]): strin
   });
 }
 
-function operationsCoverage(operations: readonly string[]): string | null {
-  if (operations.length === 0) return null;
+function operationsCoverage(
+  held: readonly string[],
+  operations: readonly OperationEntry[],
+): string | null {
+  if (held.length === 0) return null;
   return t("settings.permissions.coverage.operations", {
-    operations: LIST.format(operations.map(operationLabel)),
+    operations: LIST.format(held.map((operation) => operationLabel(operation, operations))),
   });
 }
 
-function operationLabel(operation: string): string {
+/** What the line calls one operation: the editor's words for a core one, the module's own label, else the key in words. */
+function operationLabel(operation: string, operations: readonly OperationEntry[]): string {
   const label = OPERATION_LABELS[operation];
   if (label) return t(label);
+  const declared = operations.find(({ key }) => key === operation)?.label;
+  if (declared) return declared;
   const words = (operation.split(".").at(-1) ?? operation).replaceAll("_", " ").toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

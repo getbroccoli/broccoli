@@ -7,6 +7,7 @@ fragment PermissionProfileFields on PermissionProfile {
   active
   peopleCount
   operations
+  codeOperations
   updatedAt
   grants {
     key
@@ -39,6 +40,12 @@ query PermissionSettings {
         label
         sensitive
       }
+    }
+    operations {
+      key
+      module
+      label
+      description
     }
   }
 }

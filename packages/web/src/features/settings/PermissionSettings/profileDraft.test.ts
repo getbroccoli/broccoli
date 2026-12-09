@@ -1,10 +1,15 @@
+/* eslint-disable max-lines -- the profile draft's tests, over the file limit the harness's tests already passed. */
 import { expect, it } from "vitest";
 
 import {
   changedCount,
   codeTicksOfProfile,
   grantInputsOf,
+  operationEdited,
+  operationInputsOf,
+  resetOperation,
   ticksOfProfile,
+  toggleOperation,
   toggleTick,
 } from "./profileDraft";
 import { isRowEdited, resetRow, toggleEditField, toggleSensitiveField } from "./profileGrid";
@@ -244,6 +249,65 @@ it("resets a built-in row to code and counts the reset as a change", () => {
   });
 });
 
+it("ticking an operation adds it to the draft", () => {
+  expect(toggleOperation(["MANAGE_WORKSPACE"], "timeOff.MANAGE_SETTINGS", true)).toEqual([
+    "MANAGE_WORKSPACE",
+    "timeOff.MANAGE_SETTINGS",
+  ]);
+});
+
+it("unticking an operation removes it from the draft", () => {
+  expect(
+    toggleOperation(["MANAGE_WORKSPACE", "timeOff.MANAGE_SETTINGS"], "MANAGE_WORKSPACE", false),
+  ).toEqual(["timeOff.MANAGE_SETTINGS"]);
+});
+
+it("marks a built-in operation that differs from code as edited", () => {
+  const profile = { builtIn: true, codeOperations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"] };
+
+  expect(operationEdited(profile, ["MANAGE_WORKSPACE"], "MANAGE_PERMISSIONS")).toBe(true);
+});
+
+it("marks a built-in operation that matches code as not edited", () => {
+  const profile = { builtIn: true, codeOperations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"] };
+
+  expect(operationEdited(profile, ["MANAGE_WORKSPACE"], "MANAGE_WORKSPACE")).toBe(false);
+});
+
+it("never marks a custom profile's operation as edited", () => {
+  const profile = { builtIn: false, codeOperations: [] };
+
+  expect(operationEdited(profile, ["timeOff.MANAGE_SETTINGS"], "timeOff.MANAGE_SETTINGS")).toBe(
+    false,
+  );
+});
+
+it("resetting an operation puts back code's choice", () => {
+  expect(
+    resetOperation(["MANAGE_WORKSPACE"], "MANAGE_PERMISSIONS", [
+      "MANAGE_WORKSPACE",
+      "MANAGE_PERMISSIONS",
+    ]),
+  ).toEqual(["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS"]);
+});
+
+it("omits operations from a draft that keeps the loaded ones", () => {
+  const profile = { ...COPY, operations: ["timeOff.MANAGE_SETTINGS", "MANAGE_WORKSPACE"] };
+
+  expect(
+    operationInputsOf(["MANAGE_WORKSPACE", "timeOff.MANAGE_SETTINGS"], profile),
+  ).toBeUndefined();
+});
+
+it("sends every draft operation once one changes", () => {
+  const profile = { ...COPY, operations: ["MANAGE_WORKSPACE"] };
+
+  expect(operationInputsOf(["MANAGE_WORKSPACE", "timeOff.MANAGE_SETTINGS"], profile)).toEqual([
+    "MANAGE_WORKSPACE",
+    "timeOff.MANAGE_SETTINGS",
+  ]);
+});
+
 const COPY = {
   key: "custom.00000000-0000-4000-8000-000000000000",
   id: "custom.00000000-0000-4000-8000-000000000000",
@@ -255,6 +319,7 @@ const COPY = {
   operations: [],
   updatedAt: "2026-12-07T00:00:00.000Z",
   codeGrants: [],
+  codeOperations: [],
 };
 
 const NI = "example.nationalInsuranceNumber";
