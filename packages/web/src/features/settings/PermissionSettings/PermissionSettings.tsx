@@ -64,20 +64,10 @@ export function PermissionSettings() {
           </TabsList>
           <TabsPanel value="profiles" className="flex flex-col gap-7">
             <ProfileGroup
-              title={t("settings.permissions.builtIn")}
               hint={t("settings.permissions.builtInHint")}
-              profiles={builtIn}
+              profiles={[...builtIn, ...custom]}
               objects={objects}
               operations={operations}
-              empty={t("settings.permissions.noProfiles")}
-              onRefresh={() => void refetch()}
-            />
-            <ProfileGroup
-              title={t("settings.permissions.custom")}
-              profiles={custom}
-              objects={objects}
-              operations={operations}
-              empty={t("settings.permissions.empty")}
               onRefresh={() => void refetch()}
             />
           </TabsPanel>

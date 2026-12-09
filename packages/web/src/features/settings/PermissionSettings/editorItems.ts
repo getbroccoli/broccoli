@@ -53,9 +53,11 @@ export function groupsOf(
   draft: Draft,
   hideNoAccess: boolean,
 ): EditorGroup[] {
-  const groups = groupsOfCatalog(objects, operations);
+  const groups = new Map(
+    groupsOfCatalog(objects, operations).map((group) => [group.module, group]),
+  );
   for (const { object } of objects) {
-    groups.get(moduleOf(object))?.items.push(objectItem(object, draft.ticks[object]));
+    groups.get(objectModule(object))?.items.push(objectItem(object, draft.ticks[object]));
   }
   for (const entry of operations) {
     groups.get(entry.module)?.items.push(operationItem(entry, draft.operations));
@@ -65,25 +67,23 @@ export function groupsOf(
     .filter((group) => group.items.length > 0);
 }
 
-// shortcut: objects carry no module; read it from the catalog once modules declare objects.
-function moduleOf(object: string): string | null {
-  return OBJECT_MODULES[object] ?? null;
-}
-
-/** The groups without items: Workspace first, then each module in the order its first object or operation appears. */
-function groupsOfCatalog(
+/** The list's captions without items: Workspace first, then each module in the order its first object or operation appears. */
+export function groupsOfCatalog(
   objects: readonly { object: string }[],
   operations: readonly OperationEntry[],
-): Map<string | null, EditorGroup> {
-  const groups: [string | null, EditorGroup][] = [[null, groupOf(null)]];
+): EditorGroup[] {
   const modules = [
-    ...objects.map(({ object }) => moduleOf(object)),
+    null,
+    ...objects.map(({ object }) => objectModule(object)),
     ...operations.map((entry) => entry.module),
   ];
-  for (const module of modules) {
-    if (!groups.some(([key]) => key === module)) groups.push([module, groupOf(module)]);
-  }
-  return new Map(groups);
+  return [...new Set(modules)].map(groupOf);
+}
+
+/** Which group an object sits in: the module the core objects belong to, else Workspace. */
+// shortcut: objects carry no module; read it from the catalog once modules declare objects.
+export function objectModule(object: string): string | null {
+  return OBJECT_MODULES[object] ?? null;
 }
 
 function groupOf(module: string | null): EditorGroup {

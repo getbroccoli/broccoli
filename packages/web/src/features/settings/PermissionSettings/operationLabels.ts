@@ -34,7 +34,10 @@ export function operationLabel({ key, label }: Labelled): string {
 }
 
 /** The name for an operation: its catalog label, else the words for a core one, else its key. */
-export function operationNameOf(key: string, catalog: readonly OperationEntry[]): string {
+export function operationNameOf(
+  key: string,
+  catalog: readonly Pick<OperationEntry, "key" | "label">[],
+): string {
   const entry = catalog.find((one) => one.key === key);
   return operationLabel(entry ?? { key, label: null });
 }
