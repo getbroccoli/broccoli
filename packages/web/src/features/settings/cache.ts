@@ -35,12 +35,13 @@ export function forgetLocation(cache: ApolloCache, id: string): void {
 }
 
 /**
- * Drops what a changed custom field leaves stale: the definitions the settings pages read, and the
- * field lists a person's panel and a task's panel show.
+ * Drops what a changed custom field leaves stale: the definitions the settings pages read, the
+ * field lists a person's panel and a task's panel show, and the record types a page part reads.
  */
 export function forgetCustomFields(cache: ApolloCache): void {
   cache.evict({ id: "ROOT_QUERY", fieldName: "customFields" });
   cache.evict({ id: "ROOT_QUERY", fieldName: "customFieldRecords" });
+  cache.evict({ id: "ROOT_QUERY", fieldName: "recordTypes" });
   // Apollo types the snapshot as unknown; it holds one entry per cached object, by its cache id.
   for (const id of Object.keys(cache.extract() as Record<string, unknown>)) {
     if (id.startsWith("Employee:") || id.startsWith("Task:")) {
