@@ -48,9 +48,14 @@ export function PermissionSettings() {
             {t("settings.permissions.description")}
           </p>
         </div>
-        <Link to="/settings/permissions/new" className={cn(buttonVariants({ variant: "outline" }))}>
-          {t("settings.permissions.new")}
-        </Link>
+        {tab === "profiles" && (
+          <Link
+            to="/settings/permissions/new"
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            {t("settings.permissions.new")}
+          </Link>
+        )}
       </div>
       {data ? (
         <Tabs value={tab} onValueChange={changeTab} className="gap-4">

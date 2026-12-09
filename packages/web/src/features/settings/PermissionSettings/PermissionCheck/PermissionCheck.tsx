@@ -138,7 +138,7 @@ export function PermissionCheck({ person, objects, profiles }: Props) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full justify-start sm:w-auto"
+                  className="min-w-0 flex-1 justify-start sm:flex-none"
                 />
               }
             >

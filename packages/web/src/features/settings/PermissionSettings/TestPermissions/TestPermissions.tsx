@@ -33,12 +33,13 @@ type Props = {
 export function TestPermissions({ profiles, objects, operations }: Props) {
   const { person: personId } = useSearch({ from: "/_authenticated/settings/permissions" });
   const navigate = useNavigate({ from: "/settings/permissions" });
-  const { data, error, refetch } = useQuery(PermissionTestDocument, {
+  const { data, previousData, error, refetch } = useQuery(PermissionTestDocument, {
     variables: { id: personId },
     skip: personId === "",
     fetchPolicy: "cache-and-network",
   });
-  const person = personId === "" ? null : (data?.employee ?? null);
+  // The previous person stays while the next one loads, so the check keeps its question.
+  const person = personId === "" || error ? null : ((data ?? previousData)?.employee ?? null);
   const pick = (option: PersonOption | null) =>
     void navigate({
       search: (previous) => ({ ...previous, tab: "test", person: option?.id ?? "" }),
