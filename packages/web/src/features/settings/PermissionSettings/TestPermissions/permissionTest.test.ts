@@ -67,6 +67,28 @@ it("adds nothing for an inactive profile", () => {
   expect(grid).toEqual(testGrid([EMPLOYEE], EMPLOYEES));
 });
 
+it("gives nothing for a deactivated built-in Admin whose data still lists its grants", () => {
+  const inactiveAdmin: HeldProfile = {
+    label: "Admin",
+    active: false,
+    grants: [
+      {
+        object: "employee",
+        actions: ["create", "read", "update", "delete", "act_as"],
+        scope: "all",
+        fields: "*",
+      },
+      { object: "working_pattern", actions: ["read"], scope: "all" },
+      { object: "time_off", actions: ["read"], scope: "all" },
+    ],
+    operations: ["MANAGE_WORKSPACE", "MANAGE_PERMISSIONS", "MANAGE_MODULE_OPTIONS"],
+  };
+
+  const grid = testGrid([EMPLOYEE, inactiveAdmin], EMPLOYEES);
+
+  expect(grid).toEqual(testGrid([EMPLOYEE], EMPLOYEES));
+});
+
 it("never lists a sensitive field for an Edit on every field", () => {
   const editor: HeldProfile = {
     label: "Editor",

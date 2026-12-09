@@ -35,19 +35,16 @@ const recordHistory = createRecordHistoryService();
 
 /** What a person's profiles let them reach, for Settings → Permissions → Test permissions. */
 export interface PermissionTest {
-  /** Their loaded profiles, `EMPLOYEE` first and `OWNER` for the owner's. */
+  /** Their loaded profiles, `EMPLOYEE` first, `OWNER` for the owner's; on joining, an unjoined person's. */
   profiles: PermissionProfile[];
-  /** False when nobody signs in as them yet; `profiles` are then what they get on joining. */
+  /** False when nobody signs in as them yet. */
   joined: boolean;
   /** How many people each scope reaches from them. */
   reach: PermissionScopeReach[];
 }
 
 /** How many people one scope reaches from a person. */
-export interface PermissionScopeReach {
-  scope: Scope;
-  people: number;
-}
+export type PermissionScopeReach = { scope: Scope; people: number };
 
 /** The permission profiles of the user each employee signs in as. */
 export interface EmployeePermissionService {
@@ -98,8 +95,7 @@ export interface EmployeePermissionService {
   /**
    * What each employee's profiles let them reach, by employee id: their loaded profiles, for an
    * unjoined person those of their open invite, and how many people each scope reaches from them.
-   * Empty for a caller without `MANAGE_PERMISSIONS`, while acting as someone, or for people they
-   * may not read.
+   * Empty for a caller without `MANAGE_PERMISSIONS`, while acting as someone, or for people they may not read.
    */
   readPermissionTest: (
     ctx: SecurityContext,
@@ -273,7 +269,7 @@ export function createEmployeePermissionService({
       const stored = await permissionProfileRepository(orm).findProfiles(userIds);
       const openInvites = await inviteRepository(orm).findOpen(unjoined);
       const ownerUserId = (await owners.readOwner(orm))?.userId;
-      const merged = await readListedProfileDefinitions(orm, definitions);
+      const listed = await readListedProfileDefinitions(orm, definitions);
       const directory = employeeDirectory(orm);
       const [managers, people, reports] = await Promise.all([
         directory.managersAbove(ids),
@@ -291,7 +287,7 @@ export function createEmployeePermissionService({
             profiles: profilesOf(
               userId === null ? (inviteProfilesOf.get(id) ?? []) : (stored.get(userId) ?? []),
               userId !== null && userId === ownerUserId,
-              merged,
+              listed,
             ),
             joined: userId !== null,
             reach: reachOf({
