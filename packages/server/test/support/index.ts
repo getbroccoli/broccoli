@@ -215,7 +215,9 @@ export {
   preparedSandboxTest,
   sandboxPrepareCommand,
   sandboxHost,
+  sandboxSettingsTest,
   sandboxSignIn,
+  settingsRunUrl,
   sandboxGraphql,
   tempSandboxFolder,
 } from "./sandboxHost";

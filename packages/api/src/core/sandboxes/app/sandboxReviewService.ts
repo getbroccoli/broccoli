@@ -22,6 +22,7 @@ import {
 } from "../domain";
 import type { SlotReadouts } from "../ports";
 import { createSandboxAccess } from "./sandboxAccess";
+import { RUN_IMAGE_CHANGED, runBuildMatchesImage } from "./sandboxBuilds";
 import { createSandboxReviewState, type ReviewRun, type SandboxReview } from "./sandboxReviewState";
 import { readSandboxSecrets } from "./sandboxSecrets";
 
@@ -77,10 +78,11 @@ export function createSandboxReviewService(dependencies: {
   secretBox: SecretBox;
   logger: Logger;
   clock: () => Date;
+  releaseIdentity?: string;
   runUrls: Partial<Record<SandboxSlot, string>>;
   readouts?: SlotReadouts;
 }): SandboxReviewService {
-  const { orm, clock, logger, readouts, runUrls } = dependencies;
+  const { orm, clock, logger, readouts, releaseIdentity, runUrls } = dependencies;
   const runs = sandboxRepository(orm);
   const state = createSandboxReviewState(clock);
   const current = reviewAuthority(orm, clock, state);
@@ -102,6 +104,9 @@ export function createSandboxReviewService(dependencies: {
       const run = await runs.findLiveRun(input.sandboxId);
       const key = readyRunOf(run);
       if (!key || !run) throw new ApplicationError("CONFLICT", "The sandbox isn't running yet.");
+      if (!runBuildMatchesImage(run.build, releaseIdentity)) {
+        throw new ApplicationError("CONFLICT", RUN_IMAGE_CHANGED);
+      }
       const session = await current.session(ownerId, input.sessionId);
       if (!session) throw new ApplicationError("FORBIDDEN", REOPEN);
       const origin = runOrigin(run, await input.publicOrigin(), runUrls[key.slot]);

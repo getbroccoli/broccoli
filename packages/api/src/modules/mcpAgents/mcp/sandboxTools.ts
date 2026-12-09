@@ -147,7 +147,7 @@ function registerRunTools(
 
 /** The sandbox excludes the demo owner from sample people, so a ticket naming them only fails on open. */
 function refuseSampleOwner(personName: string, demoOwnerName: string): void {
-  // shortcut: name match covers the stock demo owner only; a starting-data mode with another owner (BRO-334) still gets the sandbox's refusal.
+  // shortcut: name match covers the stock demo owner only; a starting-data mode with another owner still gets the sandbox's refusal.
   if (personName === demoOwnerName) {
     throw invalidInput([{ field: "personName", code: "owner_not_sample" }]);
   }
