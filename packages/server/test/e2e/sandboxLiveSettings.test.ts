@@ -15,12 +15,12 @@ import {
   sandboxPrepareCommand,
   sandboxRows,
   sandboxTest,
+  claimedDatabase,
   seedLiveSettings,
   SYSTEM,
   test,
   timeOffService,
   workingPatternService,
-  type SandboxLive,
 } from "#test/support";
 
 const startingData = "LIVE_SETTINGS_WITH_DEMO_PEOPLE" as const;
@@ -289,11 +289,4 @@ async function settingsTables(url: string) {
       rows: await sandboxRows<{ id: string }>(url, `select * from ${table} order by id`),
     })),
   );
-}
-
-async function claimedDatabase(live: SandboxLive, runId: string) {
-  const claim = await live.control.claim(SYSTEM, "AGENT");
-  expect(claim?.id).toBe(runId);
-  const secrets = await live.control.readRunSecrets(SYSTEM, claim!.credential);
-  return secrets!.databaseUrl;
 }

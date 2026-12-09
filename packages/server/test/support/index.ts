@@ -212,6 +212,7 @@ export {
   streamUpload,
 } from "./modulePackageFiles";
 export {
+  claimedDatabase,
   prepare as prepareSandbox,
   preparedSandboxTest,
   sandboxPrepareCommand,

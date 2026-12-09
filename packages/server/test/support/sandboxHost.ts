@@ -155,6 +155,14 @@ export async function prepare(
   assert.equal(run.state, "RELEASING");
   return ids;
 }
+/** Claims the next Agent run, which must be `runId`, and returns its database URL. */
+export async function claimedDatabase(live: SandboxLive, runId: string) {
+  const claim = await live.control.claim(SYSTEM, "AGENT");
+  assert.equal(claim?.id, runId);
+  const secrets = await live.control.readRunSecrets(SYSTEM, claim.credential);
+  return secrets!.databaseUrl;
+}
+
 function sourceCommand(entry: string) {
   return [
     process.execPath,
