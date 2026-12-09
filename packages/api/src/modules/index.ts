@@ -34,7 +34,8 @@ import { createInstanceMail } from "./instanceMail";
 import { createModuleNotifications } from "./moduleNotifications";
 import { moduleProfiles } from "./moduleProfiles";
 import { attachmentDeps } from "./recordAttachments";
-import { createOptionalModules } from "./createOptionalModules";
+import { createAgentAccess } from "./agentAccess";
+import { createOptionalModules, moduleDeclarationsOf } from "./createOptionalModules";
 import { createDemoFillService, demoModule } from "./demo";
 import {
   createEmployeeInviteService,
@@ -136,13 +137,9 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
   };
   const ordered = orderOptionalModules(modules);
   const { created, moduleOptions, packageDemo } = createOptionalModules(core, ordered, shared);
+  const agentAccess = createAgentAccess(core, ordered, created);
   const optionalModules = [...created.values()];
-  // The definition's id and dependencies, which startup ordered by, whatever the contribution holds.
-  const moduleDeclarations = ordered.map(({ definition: { id, dependsOn } }) => ({
-    ...created.get(id)!,
-    id,
-    dependsOn,
-  }));
+  const moduleDeclarations = moduleDeclarationsOf(ordered, created);
   checkRecordPorts(moduleDeclarations);
   checkModuleEmailTemplates(moduleDeclarations);
   // What the optional modules the build runs add to the modules they extend.
@@ -279,7 +276,8 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
       ...core,
       tasks,
       moduleOptions,
-      toolParts: partsOf("agentTools"),
+      toolParts: agentAccess.toolParts,
+      agentTokens: agentAccess.tokens,
       sandboxes: sandboxes?.composedSlots.includes("AGENT") ? sandboxes : undefined,
       sandboxReadouts,
     }),
@@ -306,6 +304,7 @@ export function createModules(core: ModuleDependencies, settings: ModuleSettings
     manifests: [...manifests, recordsManifest(core, allRecordTypes, attachmentDeps(core)), pages],
     setupDemo: { prepareStart: importServices.prepareDemoStart, deleteAllEmployees },
     addApprovedPeople: importServices.addApprovedPeople,
+    agentAccess: { connections: agentAccess.connections, tokens: agentAccess.tokens },
     employeeDirectory: employeeDirectory(core.orm),
     findSandboxSampleUserId: (tx, name) => employeeSetup.findSandboxSampleUserId(system, tx, name),
     profiles,

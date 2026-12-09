@@ -8,6 +8,7 @@ const AGENT_CONNECTION_QUERIES = new Set([
   "YourAgentActivity",
   "LeftNavAgentConnection",
   "AgentCallBubbles",
+  "AgentTokens",
 ]);
 
 /**

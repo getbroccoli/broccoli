@@ -34,11 +34,61 @@ enum AgentConnectionEndReason {
   ENDED_AFTER_30_DAYS_UNUSED
 }
 
+"A token a person made for their unattended agents: the areas it reaches and how long it lives."
+type AgentToken {
+  id: ID!
+  name: String!
+  "The areas it reaches, by module id."
+  modules: [String!]!
+  "Whether it may only read, or also change things."
+  access: AgentTokenAccess!
+  createdAt: DateTime!
+  "When it stops working; every token has one."
+  expiresAt: DateTime!
+  "When it last called Broccoli; null until its first call."
+  lastUsedAt: DateTime
+  "Whether its expiry has passed."
+  expired: Boolean!
+}
+
+enum AgentTokenAccess {
+  "The token may only read."
+  READ_ONLY
+  "The token may read and change things."
+  READ_AND_WRITE
+}
+
+type AgentTokenEdge {
+  cursor: String!
+  node: AgentToken!
+}
+
+type AgentTokenConnection {
+  edges: [AgentTokenEdge!]!
+  pageInfo: PageInfo!
+}
+
+"An area a token may reach: a module's id, or one of Broccoli's own."
+type AgentTokenArea {
+  id: String!
+  name: String!
+}
+
+"The areas and lifetimes a person may choose for a token."
+type AgentTokenOptions {
+  areas: [AgentTokenArea!]!
+  "How many days a token lives when the person picks none."
+  defaultDays: Int!
+  maxDays: Int!
+}
+
 "One tool call of the caller's agent: which tool and how Broccoli ended it, never what it read."
 type AgentActivity {
   id: ID!
   "The name the agent gave itself; null when it gave none."
   clientName: String
+  "The token the call used, named so it stays after a revoke; null for a connected agent."
+  tokenName: String
   "The tool's name, such as who_am_i."
   tool: String!
   outcome: AgentActivityOutcome!
@@ -73,11 +123,47 @@ type Query {
   myAgentConnection: AgentConnection
   "The caller's most recently ended agent connection; null when none has ended."
   myLastEndedAgentConnection: EndedAgentConnection
+  "The caller's live and expired agent tokens, newest first; never revoked ones."
+  myAgentTokens("Page size, 1 to 10000." first: Int = 50, after: String): AgentTokenConnection!
+  "The areas and lifetimes the caller may choose for a new token."
+  agentTokenOptions: AgentTokenOptions!
 }
+
+input CreateAgentTokenInput {
+  "1 to 60 characters, unique among the caller's live tokens."
+  name: String!
+  "At least one area from agentTokenOptions."
+  modules: [String!]!
+  access: AgentTokenAccess!
+  "1 to maxDays days; defaultDays when left out."
+  expiresInDays: Int
+}
+
+"The new token, and its secret the one time it is shown; or why it was refused."
+type CreateAgentTokenPayload {
+  agentToken: AgentToken
+  "The plain secret, shown only in this answer; null when the token was refused."
+  secret: String
+  error: CreateAgentTokenError
+}
+
+union CreateAgentTokenError = InvalidInputError
+
+"The revoked token, or why it was refused."
+type RevokeAgentTokenPayload {
+  agentToken: AgentToken
+  error: RevokeAgentTokenError
+}
+
+union RevokeAgentTokenError = NotFoundError
 
 type McpAgentsMutations {
   "Ends the caller's agent connection, so its next call is refused; does nothing without one."
   disconnect: AgentConnectionMutationPayload!
+  "Makes a scoped token for the caller's unattended agents, and shows its secret once."
+  createAgentToken(input: CreateAgentTokenInput!): CreateAgentTokenPayload!
+  "Revokes the caller's own token at once."
+  revokeAgentToken(id: ID!): RevokeAgentTokenPayload!
 }
 
 "After a change to the caller's agent connection."

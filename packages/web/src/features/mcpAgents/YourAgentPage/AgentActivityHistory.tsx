@@ -5,20 +5,22 @@ import { useEffect, useRef, useState } from "react";
 import { YourAgentActivityHistoryDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 
-import { agentActivityLabel } from "../agentActivityLabel";
+import { agentActivityAgent, agentActivityLabel } from "../agentActivityLabel";
 import { dateAndTime } from "./dateAndTime";
 import { OutcomeBadge } from "./OutcomeBadge";
 
 type Props = {
   /** Whether a call is from before the page opened; the live list shows the others. */
   isEarlier: (line: { id: string; calledAt: string }) => boolean;
+  /** Who the agent acts as: the person's name, or their email without an employee. */
+  personName: string;
 };
 
 /**
  * The person's earlier agent calls of the last 30 days, of every agent they connected, newest
  * first; the next page loads as the person scrolls to the end.
  */
-export function AgentActivityHistory({ isEarlier }: Props) {
+export function AgentActivityHistory({ isEarlier, personName }: Props) {
   const { data, error, fetchMore, networkStatus } = useQuery(YourAgentActivityHistoryDocument, {
     fetchPolicy: "network-only",
   });
@@ -73,7 +75,7 @@ export function AgentActivityHistory({ isEarlier }: Props) {
               <span className="min-w-40 flex-1">{agentActivityLabel(line)}</span>
               <OutcomeBadge outcome={line.outcome} />
               <span className="ml-auto max-w-28 shrink-0 truncate text-right text-muted-foreground">
-                {line.clientName ?? t("mcpAgents.unnamedClient")}
+                {agentActivityAgent(line, personName)}
               </span>
             </li>
           ))}

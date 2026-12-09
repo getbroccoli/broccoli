@@ -15,7 +15,12 @@ it("refuses a module's tool named like another, which would change that tool's s
       },
       {
         tools: {} as McpAgentToolService,
-        toolParts: [{ scopes: { show_approval: { scope: "broccoli:read" } }, register: () => {} }],
+        toolParts: [
+          {
+            module: "acme.example",
+            part: { scopes: { show_approval: { scope: "broccoli:read" } }, register: () => {} },
+          },
+        ],
         activity: {} as AgentActivityService,
         logger: createLogger("silent"),
       },

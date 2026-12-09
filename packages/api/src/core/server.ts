@@ -10,7 +10,6 @@ import {
   agentDiscoveryRouter,
   agentSecurityResolver,
   type AgentSecurityResolver,
-  createAgentConnectionService,
   createLiveNudges,
   type LiveNudges,
   MCP_PATH,
@@ -129,7 +128,6 @@ export async function startServer(
     secretBox,
     jobs: jobRunner.queue,
   };
-  const agentConnections = createAgentConnectionService({ orm: database.orm, transact, logger });
   let graphql: GraphqlApi;
   let live: LiveNudges;
   let slotServers: SlotServers | undefined;
@@ -143,6 +141,7 @@ export async function startServer(
       manifests,
       setupDemo,
       addApprovedPeople,
+      agentAccess,
       employeeDirectory,
       findSandboxSampleUserId,
       profiles,
@@ -175,7 +174,7 @@ export async function startServer(
       // First, so its refusal while acting comes before any other plugin's checks.
       actingAsPlugin(database.orm, people),
       ...modules.flatMap((module) => (module.authPlugin ? [module.authPlugin] : [])),
-      ...agentAccessPlugins(agentConnections),
+      ...agentAccessPlugins(agentAccess.connections),
     ];
     const services = { orm: database.orm, transact, secret: authSecret, logger, plugins };
     switch (env.deployment.mode) {
@@ -211,7 +210,7 @@ export async function startServer(
     resolveSecurity = (headers) => resolveSecurityContext(auth, database.orm, people, headers);
     live = createLiveNudges(resolveSecurity);
     eventBus.subscribe(live.events);
-    resolveAgentSecurity = agentSecurityResolver(auth, database.orm, permissions, agentConnections);
+    resolveAgentSecurity = agentSecurityResolver(auth, database.orm, permissions, agentAccess);
     graphql = await startGraphqlApi(
       modules,
       httpServer,

@@ -82,7 +82,7 @@ export interface RecordAttachmentLinkDependencies {
   transact: Transact;
   logger: Logger;
   files: Pick<FileStorageService, "storeFile">;
-  connections: Pick<AgentConnectionService, "holdConnection" | "readMyAgentConnection">;
+  connections: Pick<AgentConnectionService, "holdConnection" | "readConnectionOfCall">;
   /** Live's encryption key, from which the upload ticket key is derived. */
   uploadKey: () => Promise<string>;
   /** Now; tests pass their own. */
@@ -104,7 +104,7 @@ export function createRecordAttachmentLinkService({
   return {
     attachmentUploadLink: async (ctx, input) => {
       const agent = requireAgent(ctx);
-      const connection = await connections.readMyAgentConnection(ctx);
+      const connection = await connections.readConnectionOfCall(ctx);
       if (!connection || connection.id !== agent.connectionId) {
         throw new ApplicationError(
           "FORBIDDEN",

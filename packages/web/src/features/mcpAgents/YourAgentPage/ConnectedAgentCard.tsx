@@ -73,7 +73,12 @@ export function ConnectedAgentCard({ connection, openedAt, personName }: Props) 
           </Button>
         </div>
       </section>
-      <AgentActivity client={client} connectedAt={connection.connectedAt} openedAt={openedAt} />
+      <AgentActivity
+        client={client}
+        connectedAt={connection.connectedAt}
+        openedAt={openedAt}
+        personName={personName}
+      />
       <DisconnectAgentDialog
         open={confirming}
         onOpenChange={setConfirming}

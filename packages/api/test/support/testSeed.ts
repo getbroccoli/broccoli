@@ -3,7 +3,6 @@ import type { Orm } from "@broccoli/sdk/db";
 import { PrincipalSecurityContext, type SecurityContext } from "@broccoli/sdk/security";
 import type { Employee } from "@broccoli/sdk/employees";
 
-import { files } from "../../src/core/files";
 import { instanceRepository } from "../../src/core/instance/db";
 import type { AiSource, MailSource, SetupStep } from "../../src/core/instance/domain";
 import { hashSetupToken } from "../../src/core/instance/helpers";
@@ -23,6 +22,8 @@ import { defaultTermsId, insertTerms, leaveTerms, moveToTerms } from "./seedTerm
 import { type ProfileOptions, seedPermissionProfile } from "./seedPermissionProfile";
 import { seedUser } from "./seedUser";
 import { seedAgentConnection } from "./seedAgentConnection";
+import { seedFile } from "./seedFile";
+import { seedAgentToken } from "./seedAgentToken";
 import { seedTask } from "./seedTask";
 import { testTransactor } from "./testTransactor";
 
@@ -142,13 +143,7 @@ export class TestSeed {
     });
   }
 
-  async file({ content, mimeType }: { content: Buffer; mimeType: string }): Promise<string> {
-    const [file] = await this.orm
-      .insert(files)
-      .values({ content, mimeType })
-      .returning({ id: files.id });
-    return file!.id;
-  }
+  file = (options: Parameters<typeof seedFile>[1]) => seedFile(this.orm, options);
 
   async externalAgentSetup(): Promise<void> {
     const instance = instanceRepository(this.orm);
@@ -189,6 +184,9 @@ export class TestSeed {
   /** A person's agent connection, as Allow leaves it. */
   agentConnection = (options: Parameters<typeof seedAgentConnection>[1]) =>
     seedAgentConnection(this.orm, options);
+
+  /** A person's agent token with its plain secret, as the create response shows it once. */
+  agentToken = (options: Parameters<typeof seedAgentToken>[1]) => seedAgentToken(this.orm, options);
 
   /** The id of the seeded "England and Wales" terms, which every new employee joins. */
   defaultTermsId = () => defaultTermsId(this.orm);

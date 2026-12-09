@@ -3,6 +3,13 @@ import { t } from "@/i18n";
 import { agentParts } from "./agentParts";
 
 type AgentCall = { tool: string; resultCount?: number | null };
+type AgentCaller = { clientName: string | null; tokenName: string | null };
+
+/** Who a call belongs to: the person and their token, or the connected agent. */
+export function agentActivityAgent({ clientName, tokenName }: AgentCaller, person: string): string {
+  if (tokenName) return t("mcpAgents.activity.viaToken", { person, token: tokenName });
+  return clientName ?? t("mcpAgents.unnamedClient");
+}
 
 /** What the agent did, in the person's words; never what it read or asked. */
 export function agentActivityLabel({ tool, resultCount }: AgentCall): string {

@@ -46,6 +46,8 @@ query YourAgentActivity {
     edges {
       node {
         id
+        clientName
+        tokenName
         tool
         outcome
         resultCount
@@ -62,6 +64,7 @@ query YourAgentActivityHistory($after: String) {
       node {
         id
         clientName
+        tokenName
         tool
         outcome
         resultCount

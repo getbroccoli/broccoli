@@ -1,0 +1,85 @@
+# QA: agent tokens
+
+A manual check that a person without admin rights creates a scoped token on Your agent for an agent that runs unattended, that the agent uses it without a browser, that it reaches only the token's areas and access, that revoking it stops it at once, and that activity names it. Check at 1440 px and repeat the Your agent steps at 390 px. Never keep a token in evidence.
+
+## Setup
+
+1. Start the stack and create the owner as in [QA setup](setup.md), choosing "Fresh company", so time off is on with its defaults.
+2. Invite a second person with only the Employee profile and accept the invite in another browser profile; use their session below. As the owner, People → them shows Annual leave with a balance.
+3. Set `URL` to the address `pnpm dev` prints, and keep Mailpit open for the password reset.
+
+## Calls with curl
+
+With `TOKEN` set to the secret the panel shows:
+
+```sh
+call() {
+  curl -s "$URL/api/mcp" -H "authorization: Bearer $TOKEN" \
+    -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+    -d "$1"
+}
+
+call '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"who_am_i","arguments":{}}}'
+```
+
+## Create a token
+
+- [ ] Your agent shows Tokens below the address and connect steps, with "No tokens yet. Create one for an agent that runs without you." and **Create token**.
+- [ ] Create token shows Name, Areas, Access and Expires after; Areas lists Time off, People, Tasks, Module options and Sandboxes; Read only is chosen, Expires after is 90 days, and Create token stays disabled until there is a name and an area.
+- [ ] Name "Factory", tick Time off, choose Read and write, keep 90 days, Create token: "Copy Factory" shows the token once, its **Copy** button, named Copy token, copies it, and the example MCP config holds this address plus `/api/mcp` with `Authorization: Bearer <token>`, above "You will not see it again." and **Done**.
+- [ ] Done: the list shows Factory with "Time off · Read and write", "Expires in 90 days" and "Never used"; the secret is gone, also after a reload.
+
+## The token's calls
+
+- [ ] `tools/list` lists `my_leave_balance`, `preview_leave`, `request_leave`, `who_am_i` and `sandbox_module_guide`, and no other tool.
+- [ ] `who_am_i` answers with the person, and `my_leave_balance` answers their Annual leave figures.
+- [ ] `find_people` with `{"query":"Sam"}` answers 403 "This token does not reach employees.", and `tools/list` never listed it.
+- [ ] `claude mcp add --transport http --header "Authorization: Bearer $TOKEN" broccoli $URL/api/mcp`, then `/mcp`, shows the same tools, and "Who am I in Broccoli?" names the person.
+- [ ] Reload Your agent: Factory shows "Last used …". With no connected agent, "What your tokens are doing" lists the calls, each naming the person and Factory, such as "Sam via Factory"; its **Show history** has a line per call, its right column naming the person and Factory, with a Refused badge beside the `find_people` call.
+
+## Duplicate and revoke
+
+- [ ] Create a second token named "factory": Create token answers "A live token already has this name.", and no second token appears.
+- [ ] **Revoke** asks "Revoke Factory?" with "Factory is refused from its next call. Agents using it stop working."; **Cancel** keeps it.
+- [ ] **Revoke**, then **Revoke** in the dialog: Factory leaves the list, and the next call with its secret answers 401.
+
+## Read only
+
+- [ ] Create "Reporting", tick Time off, choose Read only, keep 90 days: the list shows it with "Time off · Read only" and "Never used".
+- [ ] `my_leave_balance` answers with `TOKEN` set to Reporting's secret, while `request_leave` answers 403 with `insufficient_scope` in `WWW-Authenticate`, and Show history marks it Refused.
+- [ ] Reload and Show history: these calls name Reporting in the right column, beside Factory's earlier ones.
+
+## GraphQL and sign-in
+
+In the browser console, with Reporting's secret:
+
+```js
+await fetch("/api/graphql", {
+  method: "POST",
+  headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+  body: JSON.stringify({ query: "{ me { email } }" }),
+}).then((response) => response.json());
+```
+
+- [ ] It answers 401 with a GraphQL `UNAUTHENTICATED` error, "Sign in to continue.", and no data.
+- [ ] `fetch("/api/auth/get-session", { headers: { authorization: `Bearer ${secret}` } })` answers 401.
+
+## Acting as the person
+
+- [ ] As the owner, act as the person from People, as [acting as](act-as.md) does: Your agent shows "Stop acting as someone else to connect your agent." and no Tokens section; stop acting.
+
+## Password reset
+
+- [ ] Reset the person's password by email as [email settings](email-settings.md#reset-password) does, and sign in with the new one: Your agent lists no tokens.
+- [ ] Reporting's next call answers 401.
+
+## At 390 px
+
+- [ ] The Tokens heading and Create token stack without sideways scroll, and the dialog's fields scroll inside it with Create token reachable.
+- [ ] The secret wraps or scrolls inside its box, and Copy and Done stay reachable.
+- [ ] A token row wraps its name, areas, access, expiry and last use without overflow, and Revoke stays reachable.
+
+## Afterwards
+
+- [ ] The API log has "Agent token created", "Agent token revoked", "Agent tokens revoked" (the password reset) and "Agent token refused" with the token id and reason, and "MCP call refused" with the tool and reason; none holds a secret.

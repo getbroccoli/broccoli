@@ -2,6 +2,7 @@ import { sql, type Orm } from "@broccoli/sdk/db";
 
 import {
   agentConnectionService,
+  agentTokenService,
   attachmentItems,
   expect,
   ITEM_TYPE,
@@ -220,6 +221,29 @@ test("a ticket expiring during upload is refused on read and at commit", async (
   expect(await storedFileIds(orm)).toEqual([]);
 });
 
+test("a token call gets an upload link and uploads", async ({ orm, seed }) => {
+  const { service, input, tokenAgent } = await attachmentTokenAgent(orm, seed);
+  const { command } = await service.attachmentUploadLink(tokenAgent, input);
+  const ticket = (await service.readUploadTicket(ticketOf(command)))!;
+
+  const added = await service.addByLink(tokenAgent, { ticket, bytes: PDF });
+
+  expect(added.name).toBe(input.fileName);
+  expect(await storedFileIds(orm)).toHaveLength(1);
+});
+
+test("revoking the token after the ticket is read refuses the upload", async ({ orm, seed }) => {
+  const { service, input, tokenAgent, coordinator, token } = await attachmentTokenAgent(orm, seed);
+  const { command } = await service.attachmentUploadLink(tokenAgent, input);
+  const ticket = (await service.readUploadTicket(ticketOf(command)))!;
+  await agentTokenService(orm).revokeToken(coordinator, { id: token.id });
+
+  await expect(service.addByLink(tokenAgent, { ticket, bytes: PDF })).rejects.toMatchObject(
+    REFUSED,
+  );
+  expect(await storedFileIds(orm)).toEqual([]);
+});
+
 async function attachmentAgent(
   orm: Orm,
   seed: TestSeed,
@@ -253,6 +277,18 @@ async function attachmentAgent(
       origin: "https://example.com",
     } as const,
   };
+}
+
+/** The coordinator's agent, calling with a read-and-write token instead of a connection. */
+async function attachmentTokenAgent(orm: Orm, seed: TestSeed) {
+  const items = await attachmentAgent(orm, seed);
+  const token = await seed.agentToken({ userId: items.coordinator.user!.userId });
+  const tokenAgent = signedIn(orm, {
+    employeeId: items.coordinator.user!.employeeId,
+    grants: items.coordinatorGrants,
+    agentConnection: { id: token.id, scopes: ["broccoli:read", "broccoli:write"] },
+  });
+  return { ...items, token, tokenAgent };
 }
 
 function ticketOf(command: string) {

@@ -5,7 +5,9 @@ import { YourAgentDocument } from "@/__generated__/graphql";
 import { t } from "@/i18n";
 import { PageHeader } from "@/shell";
 
+import { AgentTokensSection } from "../AgentTokens";
 import { agentAbilities } from "../agentAbilities";
+import { AgentActivity } from "./AgentActivity";
 import { ConnectAgentSteps } from "./ConnectAgentSteps";
 import { ConnectedAgentCard } from "./ConnectedAgentCard";
 import { CopyableText } from "./CopyableText";
@@ -30,6 +32,7 @@ export function YourAgentPage() {
   const ending = data?.myLastEndedAgentConnection;
   const me = data?.me;
   const employee = me?.employee;
+  const personName = employee ? `${employee.firstName} ${employee.lastName}` : (me?.email ?? "");
 
   return (
     <div className="flex max-w-2xl flex-col">
@@ -43,11 +46,7 @@ export function YourAgentPage() {
         </p>
       )}
       {data && connection && me && (
-        <ConnectedAgentCard
-          connection={connection}
-          openedAt={openedAt}
-          personName={employee ? `${employee.firstName} ${employee.lastName}` : me.email}
-        />
+        <ConnectedAgentCard connection={connection} openedAt={openedAt} personName={personName} />
       )}
       {/* An agent connection stays the signed-in user's own, so it can't be made as someone else. */}
       {me?.actingAs && (
@@ -65,6 +64,12 @@ export function YourAgentPage() {
           </section>
           <ConnectAgentSteps address={address} />
           <WaitingForAgent />
+          <AgentActivity tokenOnly openedAt={openedAt} personName={personName} />
+        </div>
+      )}
+      {data && me && !me.actingAs && (
+        <div className="mt-8">
+          <AgentTokensSection />
         </div>
       )}
     </div>
